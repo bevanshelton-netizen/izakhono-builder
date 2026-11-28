@@ -2,7 +2,6 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import pg from 'pg';
 import { authorizeBuildRequest } from './authorization-broker.mjs';
 import { createPostgresBuildStore } from './postgres-build-store.mjs';
 
@@ -39,6 +38,7 @@ async function main() {
   if(missing.length)throw new Error('Missing required broker environment: '+missing.join(', '));
   const policy=JSON.parse(process.env.BUILD_AUTH_POLICY_JSON);
   const privateKey=crypto.createPrivateKey(process.env.BUILD_BROKER_SIGNING_KEY_PEM.replaceAll('\\n','\n'));
+  const {default:pg}=await import('pg');
   const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:5000});
   const store=createPostgresBuildStore(pool);
   await store.initialize();
