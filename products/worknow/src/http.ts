@@ -1,0 +1,126 @@
+import { readCustomerSessionCookie, type CustomerAuthDB } from "../../../src/customer-auth.js";
+import { resolveWorknowCandidate } from "../../../src/worknow-auth.js";
+import { D1WorknowStore, type WorknowD1Database } from "./d1-store.js";
+import { WorknowServerAdapter, WorknowPolicyError } from "./server-adapter.js";
+
+interface WorknowHttpEnv {
+  DB: WorknowD1Database & CustomerAuthDB;
+  WORKNOW_PRIVACY_NOTICE_VERSION?: string;
+}
+const ROOT = "/api/worknow/v1";
+const json = (data: unknown, status = 200, headers?: HeadersInit) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", ...Object.fromEntries(new Headers(headers).entries()) } });
+const safeError = (requestId: string, code: string, message: string, status: number) =>
+  json({ ok:false, error:{ code, message, requestId } }, status);
+const requestId = () => crypto.randomUUID();
+
+function sameOriginMutation(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+}
+function sessionToken(request: Request): string | null {
+  return readCustomerSessionCookie(request);
+}
+async function candidate(request: Request, env: WorknowHttpEnv) {
+  const token = sessionToken(request);
+  if (!token) return null;
+  return resolveWorknowCandidate(env.DB, token);
+}
+async function parseJson(request: Request, maximumBytes = 16_384): Promise<any> {
+  if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+    throw new Error("Expected application/json");
+  }
+  const declared = Number(request.headers.get("content-length") || "0");
+  if (declared > maximumBytes) throw new Error("Request body is too large");
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > maximumBytes) throw new Error("Request body is too large");
+  return JSON.parse(raw);
+}
+
+/** Authenticated candidate and public discovery routes; employer/moderation routes are added separately. */
+export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith(ROOT + "/") && url.pathname !== ROOT + "/vacancies") return null;
+  const rid = requestId();
+
+  try {
+    if (url.pathname === ROOT + "/vacancies" && request.method === "GET") {
+      const rows = await env.DB.prepare(`SELECT v.id,v.title,v.description,v.country_code,v.published_at,e.legal_name AS employer_name
+        FROM worknow_vacancies v
+        JOIN worknow_employers e ON e.tenant_id=v.tenant_id AND e.id=v.employer_id
+        WHERE v.country_code='ZA' AND v.status='published' AND e.verification_status='verified'
+        ORDER BY v.published_at DESC,v.id DESC LIMIT 50`).all<{
+          id:string; title:string; description:string; country_code:string; published_at:string|null; employer_name:string;
+        }>();
+      return json({ ok:true, items:(rows.results || []).map(row => ({
+        id:row.id,title:row.title,description:row.description,country:row.country_code,
+        publishedAt:row.published_at,employerName:row.employer_name,
+      })) }, 200, { "cache-control":"public, max-age=60" });
+    }
+
+    const candidateRoute =
+      request.method === "POST" && /^\/api\/worknow\/v1\/vacancies\/[^/]+\/applications$/.test(url.pathname) ||
+      request.method === "GET" && /^\/api\/worknow\/v1\/me\/applications\/[^/]+$/.test(url.pathname) ||
+      request.method === "POST" && /^\/api\/worknow\/v1\/me\/applications\/[^/]+\/withdraw$/.test(url.pathname);
+    if (!candidateRoute) return null;
+
+    const actor = await candidate(request, env);
+    if (!actor) return safeError(rid,"UNAUTHENTICATED","Sign in to your IZAKHONO customer account.",401);
+
+    const adapter = new WorknowServerAdapter(new D1WorknowStore(env.DB));
+    if (request.method === "POST" && url.pathname.includes("/vacancies/") && url.pathname.endsWith("/applications")) {
+      if (!sameOriginMutation(request)) return safeError(rid,"CSRF_REJECTED","Request origin could not be verified.",403);
+      const vacancyId = decodeURIComponent(url.pathname.split("/").at(-2) || "");
+      const body = await parseJson(request);
+      const keys = Object.keys(body || {}).sort();
+      if (keys.join(",") !== "directEmployerConsent,privacyNoticeVersion" ||
+          body.directEmployerConsent !== true ||
+          typeof body.privacyNoticeVersion !== "string" ||
+          body.privacyNoticeVersion !== env.WORKNOW_PRIVACY_NOTICE_VERSION) {
+        return safeError(rid,"INVALID_APPLICATION","Current privacy notice acceptance is required.",400);
+      }
+      const saved = await adapter.applyDirect({
+        actor, requestId:rid, now:() => new Date().toISOString(),
+      }, {
+        vacancyId,
+        consent:{ directEmployerApplication:true, privacyNoticeVersion:body.privacyNoticeVersion, consentedAt:new Date().toISOString() },
+      });
+      const employer = await env.DB.prepare("SELECT legal_name FROM worknow_employers WHERE tenant_id=? AND id=? LIMIT 1")
+        .bind(saved.tenantId,saved.employerId).first<{legal_name:string}>();
+      return json({ ok:true, application:{
+        id:saved.id,vacancyId:saved.vacancyId,status:saved.status,submittedAt:saved.submittedAt,
+        employerName:employer?.legal_name || "Employer",
+      } },201);
+    }
+
+    const statusMatch = url.pathname.match(/^\/api\/worknow\/v1\/me\/applications\/([^/]+)$/);
+    if (request.method === "GET" && statusMatch) {
+      const saved = await adapter.getApplicantApplication({
+        actor, requestId:rid, now:() => new Date().toISOString(),
+      },decodeURIComponent(statusMatch[1]));
+      return json({ ok:true, application:{
+        id:saved.id,vacancyId:saved.vacancyId,status:saved.status,submittedAt:saved.submittedAt,
+      } });
+    }
+
+    const withdrawMatch = url.pathname.match(/^\/api\/worknow\/v1\/me\/applications\/([^/]+)\/withdraw$/);
+    if (request.method === "POST" && withdrawMatch) {
+      if (!sameOriginMutation(request)) return safeError(rid,"CSRF_REJECTED","Request origin could not be verified.",403);
+      const saved = await adapter.withdrawApplicantApplication({
+        actor, requestId:rid, now:() => new Date().toISOString(),
+      },decodeURIComponent(withdrawMatch[1]));
+      return json({ ok:true, application:{ id:saved.id,status:saved.status } });
+    }
+    return null;
+  } catch (error) {
+    if (error instanceof WorknowPolicyError) {
+      const notFound = /not found/i.test(error.message);
+      return safeError(rid,notFound?"NOT_FOUND":"INVALID_REQUEST",notFound?"Application or vacancy was not found.":error.message,notFound?404:400);
+    }
+    if (error instanceof SyntaxError || (error instanceof Error && /Expected application\/json|too large/.test(error.message))) {
+      return safeError(rid,"INVALID_REQUEST","Request body is invalid.",400);
+    }
+    return safeError(rid,"INTERNAL_ERROR","WORKNOW could not complete the request.",500);
+  }
+}
