@@ -61,6 +61,13 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
     }
   }
 
+  function approvedTargetRef(target) {
+    const id = requireId(target?.id, 'RUNTIME_TARGET_ID');
+    const configured = targets.get(id);
+    if (!configured || target.providerTargetRef !== configured.providerTargetRef) throw new Error('OCI_RUNTIME_TARGET_NOT_APPROVED');
+    return configured.providerTargetRef;
+  }
+
   async function assertEngineBoundary() {
     const caps = await engine.inspectHostCapabilities();
     if (caps?.rootless !== true || caps?.cgroupV2 !== true ||
@@ -80,9 +87,7 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
 
     async provision({ target, workload }) {
       const targetId = requireId(target?.id, 'RUNTIME_TARGET_ID');
-      if (!targets.has(targetId) || target.providerTargetRef !== targets.get(targetId).providerTargetRef) {
-        throw new Error('OCI_RUNTIME_TARGET_NOT_APPROVED');
-      }
+      const targetRef = approvedTargetRef(target);
       // Provenance and OCI policy inputs are resolved by trusted server-side
       // configuration. They are never read from a browser-supplied workload.
       const admissionRequest = await resolveAdmissionRequest({ workload, runtimeTargetId: targetId });
@@ -110,6 +115,7 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       const diskBytes = admitted.resources.diskMiB * 1024 * 1024;
 
       await engine.ensurePersistentVolume({
+        targetRef,
         name: volumeName,
         labels: { 'io.izakhono.workload': workloadId, 'io.izakhono.retention': admitted.persistentVolume.retentionPolicy },
         quotaBytes: diskBytes,
@@ -117,6 +123,7 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       });
 
       const container = await engine.createContainer({
+        targetRef,
         name: containerName,
         image,
         labels: {
@@ -152,40 +159,45 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       if (!container || typeof container.id !== 'string' || !ID.test(container.id)) {
         throw new Error('OCI_CONTAINER_ID_INVALID');
       }
-      return { id: container.id, volumeName, workloadId, imageDigest: admitted.imageDigest };
+      return { id: container.id, volumeName, workloadId, imageDigest: admitted.imageDigest, runtimeTargetId: targetId };
     },
 
-    async deploy({ resource }) {
+    async deploy({ target, resource }) {
+      const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      await engine.startContainer({ containerId, idempotencyKey: resource.workloadId + ':start' });
+      await engine.startContainer({ targetRef, containerId, idempotencyKey: resource.workloadId + ':start' });
       return { started: true };
     },
 
-    async inspect({ resource }) {
+    async inspect({ target, resource }) {
+      const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      const observed = await engine.inspectContainer({ containerId });
+      const observed = await engine.inspectContainer({ targetRef, containerId });
       return {
         healthy: observed?.running === true && observed?.healthy === true,
         releaseDigest: typeof observed?.imageDigest === 'string' ? observed.imageDigest.replace(/^sha256:/, '').toLowerCase() : ''
       };
     },
 
-    async stop({ resource }) {
+    async stop({ target, resource }) {
+      const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      await engine.stopContainer({ containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':stop' });
+      await engine.stopContainer({ targetRef, containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':stop' });
       return { stopped: true };
     },
 
-    async destroy({ resource }) {
+    async destroy({ target, resource }) {
+      const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      await engine.stopContainer({ containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':destroy-stop' });
-      await engine.removeContainer({ containerId, preserveVolumes: true, idempotencyKey: resource.workloadId + ':remove' });
+      await engine.stopContainer({ targetRef, containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':destroy-stop' });
+      await engine.removeContainer({ targetRef, containerId, preserveVolumes: true, idempotencyKey: resource.workloadId + ':remove' });
       return { destroyed: true, persistentVolumePreserved: true };
     },
 
-    async backup({ resource, idempotencyKey }) {
+    async backup({ target, resource, idempotencyKey }) {
+      const targetRef = approvedTargetRef(target);
       const backupKey = requireId(idempotencyKey, 'BACKUP_IDEMPOTENCY_KEY');
-      const result = await engine.backupVolume({ volumeName: resource.volumeName, idempotencyKey: backupKey });
+      const result = await engine.backupVolume({ targetRef, volumeName: resource.volumeName, idempotencyKey: backupKey });
       if (!result || typeof result.backupId !== 'string' || !ID.test(result.backupId) ||
           !/^[a-f0-9]{64}$/i.test(String(result.sha256 || '')) ||
           !Number.isSafeInteger(result.bytes) || result.bytes < 1) {
@@ -194,14 +206,15 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       return { backupId: result.backupId, sha256: result.sha256.toLowerCase(), bytes: result.bytes };
     },
 
-    async restore({ resource, backupId, expectedSha256, expectedBytes }) {
+    async restore({ target, resource, backupId, expectedSha256, expectedBytes }) {
+      const targetRef = approvedTargetRef(target);
       const id = requireId(backupId, 'BACKUP_ID');
       if (!/^[a-f0-9]{64}$/i.test(String(expectedSha256 || '')) || !Number.isSafeInteger(expectedBytes) || expectedBytes < 1) {
         throw new Error('OCI_RESTORE_EXPECTED_EVIDENCE_REQUIRED');
       }
       const expectedDigest = expectedSha256.toLowerCase();
       const result = await engine.restoreVolume({
-        volumeName: resource.volumeName, backupId: id,
+        targetRef, volumeName: resource.volumeName, backupId: id,
         expectedSha256: expectedDigest, expectedBytes,
         idempotencyKey: resource.workloadId + ':restore:' + id
       });
