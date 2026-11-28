@@ -6,6 +6,7 @@ on:
       - "feat/izakhono-sovereign-compute-fabric-v1"
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
+      - "products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh"
       - "products/izakhono-host/contracts/**"
       - "products/izakhono-host/runtime/build-boundary/**"
       - "products/izakhono-host/runtime/compute-manager/**"
@@ -30,6 +31,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate local broker key-generation script syntax
+        shell: bash
+        run: bash -n products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh
 
       - name: Validate documented isolation invariants
         shell: bash
