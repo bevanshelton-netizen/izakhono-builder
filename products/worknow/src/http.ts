@@ -1,7 +1,8 @@
 import { readCustomerSessionCookie, type CustomerAuthDB } from "../../../src/customer-auth.js";
 import { resolveWorknowCandidate } from "../../../src/worknow-auth.js";
 import { D1WorknowStore, type WorknowD1Database } from "./d1-store.js";
-import { WorknowServerAdapter } from "./server-adapter.js";\nimport { WorknowPolicyError } from "./core.js";
+import { WorknowServerAdapter } from "./server-adapter.js";
+import { WorknowPolicyError } from "./core.js";
 
 interface WorknowHttpEnv {
   DB: WorknowD1Database & CustomerAuthDB;
