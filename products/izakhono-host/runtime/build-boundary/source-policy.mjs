@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 
 const MAX_POLICY_BYTES=1024*1024;
 const POLICY_ID=/^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;
-const REPOSITORY_ID=/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,159}$/;
 const SHA=/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const DIGEST=/^sha256:[a-f0-9]{64}$/;
 const HOST=/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -37,7 +36,12 @@ export function verifySourcePolicyManifest(raw,expected) {
     if(imageRefs.has(image.reference))return fail('SOURCE_POLICY_DUPLICATE','Duplicate image source reference');
     imageRefs.add(image.reference);
     let url;try{url=new URL(image.reference)}catch{return fail('SOURCE_POLICY_IMAGE','Invalid image source reference')};
-    if(!HOST.test(url.hostname)||url.username||url.password||url.port||url.search||url.hash||url.pathname.split('/').some(part=>part==='.'||part==='..')||!url.pathname.includes(':')||!egress.has(url.hostname))return fail('SOURCE_POLICY_EGRESS','Image registry host is not in the exact egress allowlist');
+    const separator=url.pathname.lastIndexOf(':');
+    const imageName=url.pathname.slice(1,separator);
+    const imageTag=url.pathname.slice(separator+1);
+    const validName=/^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*$/.test(imageName);
+    const validTag=/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(imageTag);
+    if(!HOST.test(url.hostname)||url.username||url.password||url.port||url.search||url.hash||!validName||!validTag||!egress.has(url.hostname))return fail('SOURCE_POLICY_EGRESS','Image registry host and immutable image tag must match the exact source allowlist');
   }
   const httpUrls=new Set();
   for(const source of policy.http_sources) {
