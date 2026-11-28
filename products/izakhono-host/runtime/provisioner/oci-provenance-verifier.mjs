@@ -21,7 +21,7 @@ export function createEd25519ProvenanceVerifier(config) {
 
   const publicKeys = new Map();
   for (const [keyId, pem] of keys) {
-    if (!KEY_ID.test(keyId) || typeof pem !== 'string') throw new Error('PROVENANCE_TRUSTED_KEY_INVALID');
+    if (!KEY_ID.test(keyId) || typeof pem !== 'string' || !pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('PROVENANCE_TRUSTED_KEY_INVALID');
     const key = createPublicKey(pem);
     if (key.asymmetricKeyType !== 'ed25519') throw new Error('PROVENANCE_KEY_MUST_BE_ED25519');
     publicKeys.set(keyId, key);
@@ -47,7 +47,7 @@ export function createEd25519ProvenanceVerifier(config) {
       if (!Number.isSafeInteger(statement.issuedAt) || !Number.isSafeInteger(statement.expiresAt)) return false;
       const nowSeconds = Math.floor(clock() / 1000);
       if (statement.issuedAt > nowSeconds + 60 || statement.expiresAt <= nowSeconds) return false;
-      if (statement.expiresAt - statement.issuedAt > maxAgeSeconds) return false;
+      if (nowSeconds - statement.issuedAt > maxAgeSeconds || statement.expiresAt - statement.issuedAt > maxAgeSeconds) return false;
       return true;
     } catch {
       return false;
