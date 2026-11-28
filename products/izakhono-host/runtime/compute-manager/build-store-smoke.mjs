@@ -12,7 +12,7 @@ const jti=crypto.randomUUID();
 const expiresAt=new Date(Date.now()+60_000).toISOString();
 try{
   await store.initialize();
-  const record={jti,expires_at:expiresAt,project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40)};
+  const record={jti,expires_at:expiresAt,project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40),source_policy_id:'source-pinned-v1'};
   const event={action:'build.authorization_issued',request_id:requestId,jti,at:new Date().toISOString()};
   assert.equal(await store.authorizeOnce(requestId,record,event),true,'first authorization claim must succeed');
   assert.equal(await store.authorizeOnce(requestId,record,event),false,'duplicate request ID must be rejected');
