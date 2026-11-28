@@ -47,9 +47,7 @@ export interface WorknowStore {
   createApplicationWithAudit(input: {
     tenantId: string; application: Application; requestId: string; actorSubjectId: string;
   }): Promise<ApplicationRecord>;
-  acknowledgeWithAudit(input: {
-    tenantId: string; application: Application; requestId: string; actorSubjectId: string;
-  }): Promise<ApplicationRecord>;
+  acknowledgeWithAudit(input: { tenantId: string; application: Application; requestId: string; actorSubjectId: string; receivedAt: string }): Promise<ApplicationRecord>;
   appendAudit(event: AuditEvent): Promise<void>;
 }
 export interface WorknowRequestContext {
@@ -114,11 +112,7 @@ export class WorknowServerAdapter {
     const updated = markEmployerReceived(record, record.employerId);
     return this.store.acknowledgeWithAudit({
       tenantId: ctx.actor.tenantId, application: updated, requestId: ctx.requestId,
-      actorSubjectId: ctx.actor.subjectId,
-    });
-  }
-
-  /** Applicant can inspect only their own application; store query must bind subject + tenant. */
+      actorSubjectId: ctx.actor.subjectId, receivedAt: ctx.now(),\n    });\n  }\n\n  /** Applicant can inspect only their own application; store query must bind subject + tenant. */
   async getApplicantApplication(ctx: WorknowRequestContext, applicationId: string): Promise<ApplicationRecord> {
     requireContext(ctx);
     const record = await this.store.getApplicationForApplicant(ctx.actor, applicationId);
