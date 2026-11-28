@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
 import { authorizeBuildRequest as authorizeBuildCapability, verifyBuildAuthorization, redeemBuildAuthorization } from './authorization-broker.mjs';
+import { verifyBuildEvidence } from './build-evidence.mjs';
 import { authorizeBuildRequest } from './build-authorizer.mjs';
 
 const now = Date.parse('2026-11-28T15:00:00.000Z');
@@ -175,4 +176,52 @@ test('executor rejects a capability with a different project/source binding', as
   const issued=await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
   const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-OTHER-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
   assert.equal((await redeemBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,store,now)).code,'TOKEN_BINDING');
+});
+
+function evidenceFixture() {
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const manifest=Buffer.from(JSON.stringify({
+    schemaVersion:2,
+    mediaType:'application/vnd.oci.image.manifest.v1+json',
+    config:{mediaType:'application/vnd.oci.image.config.v1+json',digest:'sha256:'+'1'.repeat(64),size:128},
+    layers:[]
+  }));
+  const artifactDigest='sha256:'+crypto.createHash('sha256').update(manifest).digest('hex');
+  const sbom=Buffer.from(JSON.stringify({spdxVersion:'SPDX-2.3',dataLicense:'CC0-1.0',SPDXID:'SPDXRef-DOCUMENT',name:'IZAKHONO test artifact',documentNamespace:'https://izakhono.local/spdx/test',packages:[]}));
+  const statement={
+    _type:'https://in-toto.io/Statement/v1',
+    subject:[{name:'app',digest:{sha256:artifactDigest.slice(7)}}],
+    predicateType:'https://slsa.dev/provenance/v1',
+    predicate:{
+      buildDefinition:{externalParameters:{source:{repository_id:'github:bevanshelton-netizen/izakhono-builder',commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1'}}},
+      runDetails:{builder:{id:'https://host.izakhono.local/buildkit'}}
+    }
+  };
+  const signature=crypto.sign(null,Buffer.from(canonicalize(statement)),pair.privateKey).toString('base64');
+  const provenance=Buffer.from(JSON.stringify({statement,signer_key_id:'provenance-key-v1',signature}));
+  const expected={artifact_digest:artifactDigest,source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1'};
+  return {pair,manifest,sbom,provenance,expected};
+}
+test('verifies OCI manifest digest, SPDX SBOM and signed source-bound provenance',()=>{
+  const f=evidenceFixture();
+  const result=verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:f.sbom,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},f.expected);
+  assert.equal(result.ok,true);
+  assert.equal(result.sbom_format,'SPDX');
+});
+test('rejects an OCI manifest whose bytes do not match the expected digest',()=>{
+  const f=evidenceFixture();
+  const result=verifyBuildEvidence({artifactManifest:Buffer.from(f.manifest.toString()+' '),sbomBytes:f.sbom,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},f.expected);
+  assert.equal(result.code,'ARTIFACT_DIGEST');
+});
+test('rejects provenance tampering and source mismatch',()=>{
+  const f=evidenceFixture();
+  const tampered=JSON.parse(f.provenance.toString());tampered.statement.predicate.buildDefinition.externalParameters.source.commit_sha='f'.repeat(40);
+  const tamperedBytes=Buffer.from(JSON.stringify(tampered));
+  assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:f.sbom,provenanceBytes:tamperedBytes},{'provenance-key-v1':f.pair.publicKey},f.expected).code,'PROVENANCE_SIGNATURE');
+  const valid=verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:f.sbom,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},{...f.expected,source_commit_sha:'f'.repeat(40)});
+  assert.equal(valid.code,'PROVENANCE_SOURCE');
+});
+test('rejects unsupported or malformed SBOM documents',()=>{
+  const f=evidenceFixture();
+  assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:Buffer.from('{"bomFormat":"unknown"}'),provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},f.expected).code,'SBOM_FORMAT');
 });
