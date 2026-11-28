@@ -26,6 +26,33 @@ The owned-runtime workflow starts an ephemeral PostgreSQL 17 service and tests:
 
 CI uses a disposable database only. A passing CI run is not approval to run against an owner database.
 
+## Legacy schema compatibility review
+
+The current PostgreSQL draft has been compared with the repository's existing HOST migrations:
+
+- `products/izakhono-host/migrations/0001_host.sql`
+- `products/izakhono-host/migrations/0002_customer_001.sql`
+- `products/izakhono-host/migrations/0003_dns_authority.sql`
+
+The PostgreSQL schema retains the existing customer, domain, site, DNS, mailbox, plan, subscription, invoice, job, audit and owned-DNS concepts. It also adds native site/deployment fields and idempotency storage needed by the runtime.
+
+Reconciliation must explicitly handle these differences before any import:
+
+| Legacy representation | PostgreSQL target / required treatment |
+|---|---|
+| SQLite `INTEGER` booleans | Convert only validated 0/1 values to PostgreSQL `BOOLEAN` |
+| ISO/text timestamps | Parse and validate to `TIMESTAMPTZ`; preserve original values in migration evidence |
+| JSON stored as text | Validate every value before casting to `JSONB`; reject malformed rows |
+| Site `domain_id` relation | Resolve the canonical domain through `host_domains`; reject missing or ambiguous joins |
+| Site deployment provider/project/url | Preserve as historical metadata; do not activate provider integrations |
+| DNS TTL | Preserve legacy sentinel `1` and larger valid values; do not silently normalize |
+| DNS zone customer references | Check every customer reference for orphans before applying the new foreign key |
+| Customer/domain/site IDs | Preserve source IDs; detect duplicate IDs and domain collisions before import |
+
+The existing customer bootstrap migration is evidence of legacy records, not a command to recreate them blindly in a new database. Customer #001, mailbox, invoice, subscription, DNS and job records must be reconciled against the actual source database before import. Historical provider labels are data only and do not authorize external infrastructure adapters.
+
+The migration tests exercise the TTL compatibility boundary, including the legacy value `1` and a value above one day. They do not constitute a complete D1 data reconciliation test. That requires a separately authorized source export, deterministic field mapping, row counts, content hashes, orphan reports and a tested rollback.
+
 ## Owner-authorized execution procedure
 
 Do not run this procedure until the database owner has approved the exact target, change window, backup, restore test and operator.
