@@ -20,6 +20,13 @@ function writeJson(file, value) {
   fs.renameSync(tmp, file);
 }
 
+function checkpoint(state, queue) {
+  // Persist both ledgers at every transition so a process restart can reconcile
+  // the exact step that was in flight instead of silently losing progress.
+  writeJson(statePath, state);
+  writeJson(queuePath, queue);
+}
+
 async function execute(step, plan) {
   const nodeActions = new Set([
     'node-discovery',
@@ -94,9 +101,34 @@ function applyResult(step, result) {
   return 'failed';
 }
 
+function blockInterruptedWork(state, queue) {
+  let recovered = 0;
+  for (const item of queue.items) {
+    if (item.status !== 'queued' && item.status !== 'running') continue;
+    const plan = state.plans[item.planId];
+    if (!plan) continue;
+    const interrupted = plan.steps.find((step) => step.status === 'running');
+    if (!interrupted) continue;
+
+    // The adapter may have performed an external side effect before the worker
+    // died. Never replay it automatically: require evidence-based reconciliation.
+    interrupted.status = 'blocked';
+    interrupted.reason = 'worker-interrupted-step-requires-reconciliation';
+    interrupted.interruptedAt = new Date().toISOString();
+    plan.status = 'blocked';
+    plan.blockReason = interrupted.reason;
+    item.status = 'blocked';
+    item.reason = interrupted.reason;
+    recovered += 1;
+  }
+  return recovered;
+}
+
 export async function runAgentWorker() {
   const state = readJson(statePath, { schema: 'izakhono.agent-state/v1', plans: {} });
   const queue = readJson(queuePath, { schema: 'izakhono.agent-queue/v1', items: [] });
+  const recovered = blockInterruptedWork(state, queue);
+  if (recovered) checkpoint(state, queue);
   let progressed = 0;
 
   for (const item of queue.items.filter((entry) => entry.status === 'queued' || entry.status === 'running')) {
@@ -105,11 +137,13 @@ export async function runAgentWorker() {
     if (plan.approvalRequired && !plan.approved) {
       item.status = 'awaiting_approval';
       plan.status = 'awaiting_approval';
+      checkpoint(state, queue);
       continue;
     }
 
     item.status = 'running';
     plan.status = 'running';
+    checkpoint(state, queue);
 
     const maxStepsPerPlan = Math.max(1, Number(process.env.IZAKHONO_AGENT_MAX_STEPS_PER_RUN || 25));
     let stepsThisPlan = 0;
@@ -120,19 +154,35 @@ export async function runAgentWorker() {
 
       step.status = 'running';
       step.startedAt = new Date().toISOString();
-      const result = await execute(step, plan);
+      checkpoint(state, queue);
+
+      let result;
+      try {
+        result = await execute(step, plan);
+      } catch (error) {
+        result = {
+          status: 'failed',
+          reason: 'agent-step-threw',
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
       applyResult(step, result);
       progressed += 1;
       stepsThisPlan += 1;
+      checkpoint(state, queue);
 
       if (step.status === 'failed') {
         plan.status = 'blocked';
         item.status = 'blocked';
+        item.reason = step.reason;
+        checkpoint(state, queue);
         break;
       }
       if (step.status === 'waiting') {
         plan.status = 'waiting';
         item.status = 'waiting';
+        item.reason = step.reason;
+        checkpoint(state, queue);
         break;
       }
     }
@@ -147,15 +197,16 @@ export async function runAgentWorker() {
         plan.status = 'queued';
         item.status = 'queued';
       }
+      checkpoint(state, queue);
     }
   }
 
-  writeJson(statePath, state);
-  writeJson(queuePath, queue);
+  checkpoint(state, queue);
   return {
     schema: 'izakhono.agent-worker/v1',
-    status: progressed ? 'progressed' : 'idle',
+    status: progressed ? 'progressed' : recovered ? 'recovered-interrupted-work' : 'idle',
     progressed,
+    recovered,
     plans: Object.values(state.plans).map((plan) => ({ planId: plan.planId, status: plan.status })),
   };
 }
