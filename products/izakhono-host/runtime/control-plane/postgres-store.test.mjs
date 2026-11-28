@@ -58,6 +58,44 @@ test('PostgreSQL site store persists and reloads site and deployment state', { s
       customers: 1, domains: 1, sites: 1, active_jobs: 1, unpaid_invoices: 1,
     });
     assert.equal(dashboard.latest.customer.id, 'customer_store_test');
+
+    const onboardingInput = {
+      legal_name: 'Onboarding Test (Pty) Ltd', trading_name: 'Onboarding Test',
+      domain: 'onboard.example.test', email: 'owner@onboard.example.test',
+      phone: '+27110000000', source_ref: 'ci-test',
+    };
+    const onboarded = await store.onboardCustomer(onboardingInput, 'onboard-test-key-001');
+    assert.equal(onboarded.status, 201);
+    assert.equal(onboarded.replayed, false);
+    assert.equal(onboarded.body.mailboxes.length, 5);
+    const replay = await store.onboardCustomer(onboardingInput, 'onboard-test-key-001');
+    assert.equal(replay.replayed, true);
+    assert.deepEqual(replay.body, onboarded.body);
+    await assert.rejects(
+      () => store.onboardCustomer({ ...onboardingInput, domain: 'different.example.test' }, 'onboard-test-key-001'),
+      error => error.statusCode === 409,
+    );
+    const onboardCounts = await pool.query(`
+      SELECT
+        (SELECT count(*)::int FROM host_customers WHERE id = $1) AS customers,
+        (SELECT count(*)::int FROM host_domains WHERE customer_id = $1) AS domains,
+        (SELECT count(*)::int FROM host_sites WHERE customer_id = $1) AS sites,
+        (SELECT count(*)::int FROM host_mailboxes WHERE customer_id = $1) AS mailboxes,
+        (SELECT count(*)::int FROM host_subscriptions WHERE customer_id = $1) AS subscriptions,
+        (SELECT count(*)::int FROM host_invoices WHERE customer_id = $1) AS invoices,
+        (SELECT count(*)::int FROM host_jobs WHERE customer_id = $1) AS jobs,
+        (SELECT count(*)::int FROM host_audit_events WHERE customer_id = $1) AS audit_events
+    `, [onboarded.body.customer_id]);
+    assert.deepEqual(onboardCounts.rows[0], {
+      customers: 1, domains: 1, sites: 1, mailboxes: 5,
+      subscriptions: 1, invoices: 1, jobs: 3, audit_events: 1,
+    });
+    const nativeDns = await pool.query(
+      'SELECT dns_provider FROM host_domains WHERE id=$1',
+      [onboarded.body.domain_id],
+    );
+    assert.equal(nativeDns.rows[0].dns_provider, 'pending-owned-dns');
+
     await store.saveChanges(site, deployment);
     const count = await pool.query('SELECT count(*)::int AS n FROM host_deployments');
     assert.equal(count.rows[0].n, 1, 'deployment upsert must be idempotent');
