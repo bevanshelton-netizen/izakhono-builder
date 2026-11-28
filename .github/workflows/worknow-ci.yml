@@ -25,6 +25,9 @@ on:
       - "migrations/0034_worknow_atomic_mutation_markers.sql"
       - "src/worknow-auth.ts"
       - "src/worknow-auth.test.ts"
+      - "src/customer-auth.ts"
+      - "src/customer-auth.test.ts"
+      - "src/sovereign.ts"
       - "package.json"
       - ".github/workflows/worknow-ci.yml"
 
