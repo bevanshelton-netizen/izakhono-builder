@@ -70,7 +70,9 @@ try {
     headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
     body:JSON.stringify({https:true,dns:true,content:true}),
   });
-  if (booleanOnly.status !== 409) throw new Error('boolean-only acceptance bypassed evidence gate');
+  if (booleanOnly.status !== 503) throw new Error('site acceptance did not remain fail-closed without a trusted verifier');
+  const booleanOnlyBody = await booleanOnly.json();
+  if (booleanOnlyBody.error !== 'trusted_evidence_verifier_not_configured') throw new Error('site acceptance fail-closed reason was not explicit');
   const staleEvidence = Object.fromEntries(['https','dns','content'].map(kind => [kind, {
     verified:true, evidence_id:`stale-${kind}`, observed_at:new Date(Date.now()-48*60*60*1000).toISOString(),
   }]));
@@ -79,13 +81,20 @@ try {
     headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
     body:JSON.stringify({evidence:staleEvidence}),
   });
-  if (stale.status !== 409) throw new Error('stale acceptance evidence was accepted');
-  const observedAt = new Date().toISOString();
-  const evidence = Object.fromEntries(['https','dns','content'].map(kind => [kind, {
-    verified:true, evidence_id:`ci-${kind}`, observed_at:observedAt,
+  if (stale.status !== 503) throw new Error('site acceptance did not remain fail-closed for stale evidence');
+  const staleBody = await stale.json();
+  if (staleBody.error !== 'trusted_evidence_verifier_not_configured') throw new Error('stale evidence acceptance did not fail for the missing trusted verifier');
+  const forgedEvidence = Object.fromEntries(['https','dns','content'].map(kind => [kind, {
+    verified:true, evidence_id:`ci-${kind}`, observed_at:new Date().toISOString(),
   }]));
-  const accepted = await request('/api/sites/smoke_site/accept', {method:'POST',body:JSON.stringify({evidence})});
-  if (!accepted.site?.public_live) throw new Error('evidence-backed acceptance gate failed');
+  const acceptance = await fetch(base+'/api/sites/smoke_site/accept', {
+    method:'POST',
+    headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
+    body:JSON.stringify({evidence:forgedEvidence}),
+  });
+  if (acceptance.status !== 503) throw new Error('caller-submitted evidence incorrectly enabled public acceptance');
+  const acceptanceBody = await acceptance.json();
+  if (acceptanceBody.error !== 'trusted_evidence_verifier_not_configured') throw new Error('acceptance verifier containment reason was not explicit');
   console.log('IZAKHONO native runtime smoke test: PASS');
 } finally {
   if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
