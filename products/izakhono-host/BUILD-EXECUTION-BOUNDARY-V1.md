@@ -199,10 +199,21 @@ This audit is source-level evidence only. It does not prove that a current workf
 
 - **B0 — Existing pipeline audit:** identify Builder Alpha's current manifest validation, image build, runtime test and artifact interfaces. Preserve its existing acceptance logic; do not create a parallel Builder product.
 - **B1 — Contract and policy:** define typed request/result schemas, authorization, idempotency, quotas and audit events.
-- **B2 — Rootless executor prototype:** deploy only in a private test environment with pinned image digest and no public socket.
-- **B3 — Adversarial validation:** run the complete test matrix, including escape attempts, resource exhaustion, egress denial and cancellation.
-- **B4 — Artifact handoff:** integrate immutable OCI output and evidence into the existing Builder Alpha test path; no deployment authority.
+- **B2 — Broker and evidence foundation:** complete the scoped authorization service, durable replay/audit store, signed-result verification and artifact/SBOM/provenance verifier. Code is implemented; latest CI is still pending and the service is not deployed.
+- **B3 — Rootless executor prototype:** deploy only in a private test environment with pinned image digest, ephemeral workspaces and no public socket; verify the target host's user namespaces, snapshotter and cgroup controls.
+- **B4 — Adversarial validation and Alpha handoff:** run the complete test matrix, including escape attempts, resource exhaustion, egress denial and cancellation; then integrate immutable OCI output and evidence into the existing Builder Alpha test path with no deployment authority.
 - **B5 — Owner acceptance:** demonstrate reproducible builds, verified artifacts, cleanup, recovery and cost ceilings before enabling real project builds.
+
+## 10.1 Implementation status
+
+| Gate | Status | Evidence / remaining work |
+|---|---|---|
+| B0 — Alpha source audit | Complete | Existing workflow inspected; current Docker build/run and health gate documented |
+| B1 — Typed contract and policy | Implemented | Closed JSON Schemas, runtime validation, administrator-only manager authorization API, idempotency and audit tests |
+| B2 — Broker and evidence | Implemented in code; CI pending on latest changes | Ed25519 capability broker, loopback HTTP service, PostgreSQL atomic replay/redemption/audit store, OCI/SBOM/provenance verification |
+| B3 — Rootless executor | Not started | Requires pinned BuildKit image, owner-controlled Linux host and kernel/snapshotter validation |
+| B4 — Adversarial tests and Alpha handoff | Not started | Requires sandbox escape/resource/egress/cancellation tests and immutable artifact import into existing Alpha gate |
+| B5 — Owner acceptance | Not started | Requires reproducibility, recovery, measured resource/cost ceilings and explicit owner approval |
 
 ## 11. Current status and explicit exclusions
 
