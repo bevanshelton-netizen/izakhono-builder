@@ -44,6 +44,7 @@ test('rejects expired, future-dated, overlong and untrusted-issuer statements', 
   for (const statement of [
     { expiresAt: Math.floor(now / 1000) - 1 },
     { issuedAt: Math.floor(now / 1000) + 120 },
+    { issuedAt: Math.floor(now / 1000) - 601, expiresAt: Math.floor(now / 1000) + 100 },
     { expiresAt: Math.floor(now / 1000) + 601 },
     { issuer: 'unknown-builder' }
   ]) {
@@ -59,4 +60,8 @@ test('requires trusted Ed25519 keys, issuers and bounded statement age', () => {
   assert.throws(() => createEd25519ProvenanceVerifier({
     trustedKeys: { 'release-key-01': 'not a key' }, allowedIssuers: ['izakhono-ci'], maxAgeSeconds: 600
   }));
+  const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+  assert.throws(() => createEd25519ProvenanceVerifier({
+    trustedKeys: { 'release-key-01': privatePem }, allowedIssuers: ['izakhono-ci'], maxAgeSeconds: 600
+  }), /TRUSTED_KEY_INVALID/);
 });
