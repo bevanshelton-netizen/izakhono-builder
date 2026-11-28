@@ -44,11 +44,9 @@ async function main() {
   assert.equal((await cancelSupervisorJob(blocked, 'job-blocked', 'operator-1')).status, 'cancelled');
 
   const running = new FakeDb('running');
-  await assert.rejects(
-    () => cancelSupervisorJob(running, 'job-running', 'operator-1'),
-    /cooperative cancellation/
-  );
-  assert.equal(running.job.status, 'running');
+  await const requested = await cancelSupervisorJob(running, 'job-running', 'operator-1', 'operator requested stop');
+  assert.equal(requested.status, 'cancel_requested');
+  assert.equal(running.job.status, 'running', 'the fake DB only updates on the compare-and-set below');
 
   const completed = new FakeDb('completed');
   await assert.rejects(
@@ -59,6 +57,6 @@ async function main() {
     () => cancelSupervisorJob(new FakeDb('queued'), 'job', ''),
     /actor are required/
   );
-  console.log('supervisor cancellation tests: ok (queued/blocked cancellation, audit event, running-job safety, terminal-state guard)');
+  console.log('supervisor cancellation tests: ok (queued/blocked cancellation, running cancellation request, audit event, terminal-state guard)');
 }
 void main();
