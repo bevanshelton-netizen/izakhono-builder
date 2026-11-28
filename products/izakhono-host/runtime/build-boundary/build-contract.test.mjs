@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
 import { authorizeBuildRequest as authorizeBuildCapability, verifyBuildAuthorization, redeemBuildAuthorization } from './authorization-broker.mjs';
 import { verifyBuildEvidence } from './build-evidence.mjs';
+import { createAuthorizationBrokerServer } from './authorization-broker-http.mjs';
 import { authorizeBuildRequest } from './build-authorizer.mjs';
 
 const now = Date.parse('2026-11-28T15:00:00.000Z');
@@ -224,4 +225,32 @@ test('rejects provenance tampering and source mismatch',()=>{
 test('rejects unsupported or malformed SBOM documents',()=>{
   const f=evidenceFixture();
   assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:Buffer.from('{"bomFormat":"unknown"}'),provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},f.expected).code,'SBOM_FORMAT');
+});
+
+test('loopback HTTP broker requires authentication and returns single-use capabilities',async()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const used=new Set(),redeemed=new Set(),events=[];
+  const store={
+    async authorizeOnce(id,record,event){if(used.has(id))return false;used.add(id);events.push(event);return true},
+    async consumeJti(jti){if(redeemed.has(jti))return false;redeemed.add(jti);return true}
+  };
+  const server=createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,adminToken:'test-only-broker-secret'});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+  const address=server.address(),url='http://127.0.0.1:'+address.port;
+  try{
+    const health=await fetch(url+'/health');assert.equal(health.status,200);
+    const payload={...request(),expires_at:new Date(Date.now()+4*60_000).toISOString()};
+    const denied=await fetch(url+'/v1/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+    assert.equal(denied.status,401);
+    const headers={'content-type':'application/json',authorization:'Bearer test-only-broker-secret'};
+    const accepted=await fetch(url+'/v1/authorize',{method:'POST',headers,body:JSON.stringify(payload)});
+    const body=await accepted.json();assert.equal(accepted.status,201);assert.equal(body.ok,true);assert.ok(body.token);
+    const replay=await fetch(url+'/v1/authorize',{method:'POST',headers,body:JSON.stringify(payload)});
+    assert.equal(replay.status,409);
+    assert.equal(events.length,1);
+  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
+});
+test('HTTP broker refuses non-loopback binding',()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:{authorizeOnce(){}},adminToken:'secret',host:'0.0.0.0'}),/loopback/);
 });
