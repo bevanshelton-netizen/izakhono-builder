@@ -50,6 +50,7 @@ test('native authority schema applies once, is repeatable, and rejects edited hi
     await applyMigrations(client, temp);
     await writeFile(path.join(temp, '0001_probe.sql'), 'BEGIN; CREATE TABLE checksum_probe(id TEXT, value TEXT); COMMIT;');
     await assert.rejects(() => applyMigrations(client, temp), /checksum mismatch/);
+    await writeFile(path.join(temp, '0001_probe.sql'), 'BEGIN; CREATE TABLE checksum_probe(id TEXT); COMMIT;');
     await writeFile(path.join(temp, '0002_bad.sql'), 'CREATE TABLE malformed_migration(id TEXT);');
     await assert.rejects(() => applyMigrations(client, temp), /transaction-wrapped/);
   } finally {
