@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
+import { authorizeBuildRequest, verifyBuildAuthorization, redeemBuildAuthorization } from './authorization-broker.mjs';
 import { authorizeBuildRequest } from './build-authorizer.mjs';
 
 const now = Date.parse('2026-11-28T15:00:00.000Z');
@@ -144,4 +145,35 @@ test('rejects malformed optional policy lists rather than substring matching', (
 test('rejects signed results completed after authorization expiry', () => {
   const expired = { ...expected, expires_at:new Date(now - 1000).toISOString() };
   assert.equal(verifyBuildResult(signed(),publicKeys,expired,now).code,'AUTHORIZATION_EXPIRED');
+});
+
+test('broker issues short-lived request-bound capability and enforces single-use redemption', async () => {
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const state={requests:new Set(),jtis:new Set(),audit:[]};
+  const store={
+    async claimRequestId(id){if(state.requests.has(id))return false;state.requests.add(id);return true},
+    async appendAudit(event){state.audit.push(event)},
+    async consumeJti(jti){if(state.jtis.has(jti))return false;state.jtis.add(jti);return true}
+  };
+  const issued=await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
+  assert.equal(issued.ok,true);
+  const trusted={'broker-key-v1':pair.publicKey};
+  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
+  assert.equal(verifyBuildAuthorization(issued.token,trusted,binding,now).ok,true);
+  assert.equal((await redeemBuildAuthorization(issued.token,trusted,binding,store,now)).ok,true);
+  assert.equal((await redeemBuildAuthorization(issued.token,trusted,binding,store,now)).code,'TOKEN_REPLAY');
+  assert.equal(state.audit.length,1);
+});
+test('broker fails closed when durable store is unavailable or request is replayed', async () => {
+  const pair=crypto.generateKeyPairSync('ed25519');
+  assert.equal((await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:null,now})).code,'BROKER_NOT_CONFIGURED');
+  const store={async claimRequestId(){return false},async appendAudit(){}};
+  assert.equal((await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now})).code,'REPLAY');
+});
+test('executor rejects a capability with a different project/source binding', async () => {
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const store={async claimRequestId(){return true},async appendAudit(){},async consumeJti(){return true}};
+  const issued=await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
+  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-OTHER-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
+  assert.equal((await redeemBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,store,now)).code,'TOKEN_BINDING');
 });
