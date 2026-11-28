@@ -18,6 +18,11 @@ jobs:
         working-directory: products/izakhono-host
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install native runtime dependencies
+        run: npm install --prefix runtime/control-plane --no-audit --no-fund
       - name: Validate Node runtime syntax
         run: node --check runtime/control-plane/server.mjs
       - name: Run native runtime smoke test
