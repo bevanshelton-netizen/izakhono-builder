@@ -146,6 +146,21 @@ A systemd user-service template is supplied at `izakhono-rootless-buildkit.servi
 The service template is not installed or enabled. It intentionally remains a long-running daemon; a separate executor must enforce per-build wall-clock deadlines and cleanup. It sets `Delegate=yes` so the rootless worker can use its delegated cgroup subtree. The unit deliberately does not set `NoNewPrivileges` or `RestrictSUIDSGID`, because subordinate-ID mapping helpers may require their setuid behavior; the process remains unprivileged and the helper binaries/ranges are checked by preflight. The actual host must prove that systemd user cgroup delegation is active and that the configured resource limits apply to BuildKit child processes. The 4 GiB/2-core ceiling is a conservative starting profile and must be checked against host capacity before activation.
 
 
+## 5.4 Immutable source-policy manifest
+
+Added `contracts/source-policy.v1.schema.json` and `runtime/build-boundary/source-policy.mjs`.
+
+The source-policy manifest is a separate, strict JSON contract that lists:
+- Exact egress DNS hosts (wildcards and IP literals are rejected)
+- OCI base-image references paired with immutable SHA-256 digests
+- HTTPS download URLs paired with SHA-256 checksums
+- HTTPS Git repositories paired with full immutable commit SHAs
+- The source repository and build profile to which the policy applies
+
+The verifier hashes the exact manifest bytes, checks the signed request's `source_policy_id` and `source_policy_digest`, validates the repository/profile binding, rejects undeclared fields, and confirms every source host is in the exact egress allowlist. The authorization policy uses an explicit ID-to-digest pair, so a valid policy ID cannot be combined with an unrelated digest.
+
+This verifier does not yet compile the manifest into BuildKit's native source-policy JSON or fetch the manifest from a trusted policy store. That adapter and executor-side call are still required. The broker binds the approved ID/digest pair; the executor must verify the actual manifest bytes with this module before any BuildKit invocation. No build is authorized for execution until that check is wired in.
+
 ## 6. Rootless BuildKit deployment requirements
 
 The proposed implementation uses the upstream `moby/buildkit:rootless` image only after its digest is pinned and its behavior is validated on the target host.
