@@ -165,7 +165,8 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
     async deploy({ target, resource }) {
       const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      await engine.startContainer({ targetRef, containerId, idempotencyKey: resource.workloadId + ':start' });
+      const workloadId = requireId(resource?.workloadId, 'WORKLOAD_ID');
+      await engine.startContainer({ targetRef, containerId, idempotencyKey: workloadId + ':start' });
       return { started: true };
     },
 
@@ -182,22 +183,25 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
     async stop({ target, resource }) {
       const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      await engine.stopContainer({ targetRef, containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':stop' });
+      const workloadId = requireId(resource?.workloadId, 'WORKLOAD_ID');
+      await engine.stopContainer({ targetRef, containerId, timeoutSeconds: 20, idempotencyKey: workloadId + ':stop' });
       return { stopped: true };
     },
 
     async destroy({ target, resource }) {
       const targetRef = approvedTargetRef(target);
       const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
-      await engine.stopContainer({ targetRef, containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':destroy-stop' });
-      await engine.removeContainer({ targetRef, containerId, preserveVolumes: true, idempotencyKey: resource.workloadId + ':remove' });
+      const workloadId = requireId(resource?.workloadId, 'WORKLOAD_ID');
+      await engine.stopContainer({ targetRef, containerId, timeoutSeconds: 20, idempotencyKey: workloadId + ':destroy-stop' });
+      await engine.removeContainer({ targetRef, containerId, preserveVolumes: true, idempotencyKey: workloadId + ':remove' });
       return { destroyed: true, persistentVolumePreserved: true };
     },
 
     async backup({ target, resource, idempotencyKey }) {
       const targetRef = approvedTargetRef(target);
       const backupKey = requireId(idempotencyKey, 'BACKUP_IDEMPOTENCY_KEY');
-      const result = await engine.backupVolume({ targetRef, volumeName: resource.volumeName, idempotencyKey: backupKey });
+      const volumeName = requireId(resource?.volumeName, 'OCI_VOLUME_NAME');
+      const result = await engine.backupVolume({ targetRef, volumeName, idempotencyKey: backupKey });
       if (!result || typeof result.backupId !== 'string' || !ID.test(result.backupId) ||
           !/^[a-f0-9]{64}$/i.test(String(result.sha256 || '')) ||
           !Number.isSafeInteger(result.bytes) || result.bytes < 1) {
@@ -209,19 +213,21 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
     async restore({ target, resource, backupId, expectedSha256, expectedBytes }) {
       const targetRef = approvedTargetRef(target);
       const id = requireId(backupId, 'BACKUP_ID');
+      const volumeName = requireId(resource?.volumeName, 'OCI_VOLUME_NAME');
+      const workloadId = requireId(resource?.workloadId, 'WORKLOAD_ID');
       if (!/^[a-f0-9]{64}$/i.test(String(expectedSha256 || '')) || !Number.isSafeInteger(expectedBytes) || expectedBytes < 1) {
         throw new Error('OCI_RESTORE_EXPECTED_EVIDENCE_REQUIRED');
       }
       const expectedDigest = expectedSha256.toLowerCase();
       const result = await engine.restoreVolume({
-        targetRef, volumeName: resource.volumeName, backupId: id,
+        targetRef, volumeName, backupId: id,
         expectedSha256: expectedDigest, expectedBytes,
-        idempotencyKey: resource.workloadId + ':restore:' + id
+        idempotencyKey: workloadId + ':restore:' + id
       });
       if (String(result?.sha256 || '').toLowerCase() !== expectedDigest || result?.bytes !== expectedBytes) {
         throw new Error('OCI_VOLUME_RESTORE_EVIDENCE_MISMATCH');
       }
-      return { restored: true, volumeName: resource.volumeName, sha256: expectedDigest, bytes: expectedBytes };
+      return { restored: true, volumeName, sha256: expectedDigest, bytes: expectedBytes };
     }
   });
 }
