@@ -24,7 +24,6 @@ TasksMax=512
 LimitNOFILE=8192
 
 # Restrict the daemon service while preserving its private runtime/build directories.
-NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectKernelTunables=true
@@ -33,9 +32,8 @@ ProtectKernelLogs=true
 ProtectClock=true
 ProtectHostname=true
 LockPersonality=true
-RestrictSUIDSGID=true
 RestrictRealtime=true
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 ReadWritePaths=%h/.local/share/buildkit %t/izakhono-buildkit
 
 [Install]
