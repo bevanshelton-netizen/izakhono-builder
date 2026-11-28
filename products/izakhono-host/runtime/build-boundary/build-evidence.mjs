@@ -59,7 +59,7 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   if(artifactSubject?.digest?.sha256!==artifactDigest.slice(7))return fail('PROVENANCE_SUBJECT','Provenance subject does not identify the verified OCI manifest');
   if(sbomSubject?.digest?.sha256!==sbomDigest.slice(7))return fail('PROVENANCE_SBOM','Provenance does not bind the exact SBOM bytes');
   const source=statement.predicate?.buildDefinition?.externalParameters?.source;
-  if(!source||source.repository_id!==expected.source_repository_id||source.commit_sha!==expected.source_commit_sha||source.manifest_digest!==expected.manifest_digest||source.build_profile!==expected.build_profile)return fail('PROVENANCE_SOURCE','Provenance source binding does not match the authorized build request');
+  if(!source||source.repository_id!==expected.source_repository_id||source.commit_sha!==expected.source_commit_sha||source.manifest_digest!==expected.manifest_digest||source.build_profile!==expected.build_profile||source.source_policy_id!==expected.source_policy_id)return fail('PROVENANCE_SOURCE','Provenance source binding does not match the authorized build request');
   const builder=statement.predicate?.runDetails?.builder?.id;
   if(typeof builder!=='string'||!builder.length||builder.length>256)return fail('PROVENANCE_BUILDER','Provenance builder identity is missing or invalid');
   return {ok:true,artifact_digest:artifactDigest,sbom_format:sbomParsed.value.spdxVersion?'SPDX':'CycloneDX',provenance_signer_key_id:envelope.signer_key_id,builder};
