@@ -42,6 +42,9 @@ test('native authority schema applies once, is repeatable, and rejects edited hi
     await client.query("INSERT INTO host_dns_records(id, domain_id, record_type, name, content, ttl) VALUES ('migration-test-dns', 'migration-test-domain', 'A', '@', '192.0.2.10', 1)");
     const legacyTtl = await client.query("SELECT ttl FROM host_dns_records WHERE id = 'migration-test-dns'");
     assert.equal(legacyTtl.rows[0].ttl, 1, 'legacy provider-default TTL must remain importable');
+    await client.query("INSERT INTO host_dns_records(id, domain_id, record_type, name, content, ttl) VALUES ('migration-test-dns-long', 'migration-test-domain', 'A', 'archive', '192.0.2.11', 172800)");
+    const longTtl = await client.query("SELECT ttl FROM host_dns_records WHERE id = 'migration-test-dns-long'");
+    assert.equal(longTtl.rows[0].ttl, 172800, 'legacy DNS TTL values above one day must remain importable');
 
 
     const temp = await mkdtemp(path.join(os.tmpdir(), 'izakhono-migration-checksum-'));
