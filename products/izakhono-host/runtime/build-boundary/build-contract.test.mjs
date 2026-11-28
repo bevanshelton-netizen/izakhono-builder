@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
 import { authorizeBuildRequest as authorizeBuildCapability, verifyBuildAuthorization, redeemBuildAuthorization } from './authorization-broker.mjs';
 import { verifyBuildEvidence } from './build-evidence.mjs';
+import { verifySourcePolicyManifest } from './source-policy.mjs';
 import { createAuthorizationBrokerServer } from './authorization-broker-http.mjs';
 import { authorizeBuildRequest } from './build-authorizer.mjs';
 
@@ -322,4 +323,49 @@ test('rejects OCI artifact reference whose digest differs from signed digest',()
   const unsigned={...value};delete unsigned.signature;
   value.signature=crypto.sign(null,Buffer.from(canonicalize(unsigned)),keys.privateKey).toString('base64');
   assert.equal(verifyBuildResult(value,publicKeys,expected,now).code,'ARTIFACT');
+});
+
+function sourcePolicyFixture(overrides={}) {
+  const policy={
+    schema_version:'izakhono.host.source-policy.v1',
+    policy_id:'source-pinned-v1',
+    source_repository_id:'github:bevanshelton-netizen/izakhono-builder',
+    build_profile:'node-web-v1',
+    egress_hosts:['docker.io','downloads.example.com','github.com'],
+    images:[{reference:'docker-image://docker.io/library/node:22-alpine',digest:'sha256:'+'1'.repeat(64)}],
+    http_sources:[{url:'https://downloads.example.com/tool.tar.gz',checksum:'sha256:'+'2'.repeat(64)}],
+    git_sources:[{repository_url:'https://github.com/example/library.git',commit_sha:'a'.repeat(40)}],
+    ...overrides
+  };
+  const raw=Buffer.from(JSON.stringify(policy));
+  const expected={source_policy_id:'source-pinned-v1',source_policy_digest:'sha256:'+crypto.createHash('sha256').update(raw).digest('hex'),source_repository_id:'github:bevanshelton-netizen/izakhono-builder',build_profile:'node-web-v1'};
+  return {policy,raw,expected};
+}
+test('accepts an immutable source policy with exact registry, HTTPS checksum and Git commit pins',()=>{
+  const f=sourcePolicyFixture();
+  const result=verifySourcePolicyManifest(f.raw,f.expected);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.counts,{images:1,http_sources:1,git_sources:1});
+});
+test('rejects source policy bytes that differ from the authorized digest',()=>{
+  const f=sourcePolicyFixture();
+  assert.equal(verifySourcePolicyManifest(Buffer.from(f.raw.toString()+' '),f.expected).code,'SOURCE_POLICY_DIGEST_MISMATCH');
+});
+test('rejects source policy references outside the exact egress allowlist',()=>{
+  const f=sourcePolicyFixture({http_sources:[{url:'https://untrusted.example.net/tool.tar.gz',checksum:'sha256:'+'2'.repeat(64)}]});
+  const expected={...f.expected,source_policy_digest:'sha256:'+crypto.createHash('sha256').update(f.raw).digest('hex')};
+  assert.equal(verifySourcePolicyManifest(f.raw,expected).code,'SOURCE_POLICY_EGRESS');
+});
+test('rejects mutable Git branches, wildcard hosts and unknown policy properties',()=>{
+  const git=sourcePolicyFixture({git_sources:[{repository_url:'https://github.com/example/library.git',commit_sha:'main'}]});
+  assert.equal(verifySourcePolicyManifest(git.raw,git.expected).code,'SOURCE_POLICY_GIT');
+  const wildcard=sourcePolicyFixture({egress_hosts:['*.example.com']});
+  assert.equal(verifySourcePolicyManifest(wildcard.raw,wildcard.expected).code,'SOURCE_POLICY_HOSTS');
+  const unknown=sourcePolicyFixture({shell:'npm install'});
+  assert.equal(verifySourcePolicyManifest(unknown.raw,unknown.expected).code,'SOURCE_POLICY_SHAPE');
+});
+test('rejects source policies bound to a different repository or build profile',()=>{
+  const f=sourcePolicyFixture();
+  assert.equal(verifySourcePolicyManifest(f.raw,{...f.expected,source_repository_id:'github:other/repo'}).code,'SOURCE_POLICY_BINDING');
+  assert.equal(verifySourcePolicyManifest(f.raw,{...f.expected,build_profile:'static-site-v1'}).code,'SOURCE_POLICY_BINDING');
 });
