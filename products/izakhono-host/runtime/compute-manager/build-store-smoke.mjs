@@ -35,7 +35,9 @@ try{
   ]);
   assert.equal(redemptionResults.filter(Boolean).length,1,'concurrent duplicate token redemptions must have one winner');
   const pruned=await store.pruneExpired(new Date(Date.now()+120_000));
-  assert.ok(pruned.authorizations>=1,'expired authorization should be prunable');
+  assert.equal(pruned.authorizations,0,'request-ID tombstones must never be pruned by expiry cleanup');
   assert.ok(pruned.redemptions>=1,'expired redemption should be prunable');
+  const tombstone=await pool.query('SELECT request_id FROM izakhono_build_authorizations WHERE request_id=$1',[requestId]);
+  assert.equal(tombstone.rowCount,1,'expired request ID must remain reserved against replay');
   console.log('[PASS] PostgreSQL build store: atomic request claim + audit, single-use JTI redemption, unique replay rejection and expiry cleanup.');
 }finally{await pool.end()}
