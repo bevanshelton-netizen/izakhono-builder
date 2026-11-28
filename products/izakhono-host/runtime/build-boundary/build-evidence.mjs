@@ -28,9 +28,6 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   const manifestParsed=parseJson(manifestRaw,'ARTIFACT_MANIFEST',MAX_ARTIFACT_BYTES);
   if(manifestParsed.error)return manifestParsed.error;
   const manifest=manifestParsed.value;
-  if(manifest.schemaVersion!==2||manifest.mediaType!==OCI_MEDIA_TYPE||!Array.isArray(manifest.layers)||!Array.isArray(manifest.config?.digest)) {
-    // OCI config is an object; this branch is replaced below with explicit digest checks.
-  }
   if(manifest.schemaVersion!==2||manifest.mediaType!==OCI_MEDIA_TYPE||!manifest.config||typeof manifest.config.digest!=='string'||!/^sha256:[a-f0-9]{64}$/.test(manifest.config.digest)||!Array.isArray(manifest.layers))return fail('OCI_MANIFEST','Artifact is not a valid OCI image manifest');
   const artifactDigest=digest(manifestRaw);
   if(artifactDigest!==expected?.artifact_digest)return fail('ARTIFACT_DIGEST','OCI manifest digest does not match the signed build result');
