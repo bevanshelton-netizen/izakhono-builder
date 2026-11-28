@@ -4,7 +4,8 @@ import type {
   Vacancy,
 } from "./core.js";
 import type {
-  ApplicationRecord,\n  AuditEvent,\n  TenantScopedVacancy,
+  ApplicationRecord,
+  AuditEvent,\n  TenantScopedVacancy,
   AuthenticatedActor,
   EmployerMembership,
   WorknowStore,
