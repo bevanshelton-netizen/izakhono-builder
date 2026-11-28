@@ -36,7 +36,7 @@ export function createOciWorkloadPolicy(config) {
       if (typeof request.imageDigest !== 'string' || !DIGEST.test(request.imageDigest)) throw new Error('OCI_IMAGE_DIGEST_INVALID');
       if (!digests.has(request.imageDigest)) throw new Error('OCI_IMAGE_DIGEST_NOT_ALLOWLISTED');
       if (!request.provenance || typeof request.provenance !== 'object' || Array.isArray(request.provenance)) throw new Error('OCI_PROVENANCE_REQUIRED');
-      if (await config.verifyProvenance({ digest: request.imageDigest, provenance: request.provenance }) !== true) throw new Error('OCI_PROVENANCE_NOT_VERIFIED');
+      if (await config.verifyProvenance({ digest: request.imageDigest, workloadClass: request.workloadClass, provenance: request.provenance }) !== true) throw new Error('OCI_PROVENANCE_NOT_VERIFIED');
 
       exactKeys(request.resources, RESOURCE_KEYS, 'OCI_RESOURCES');
       const cpuMillicores = boundedInteger(request.resources.cpuMillicores, 1, limits.maxCpuMillicores, 'OCI_CPU');
