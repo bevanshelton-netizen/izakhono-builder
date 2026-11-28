@@ -115,7 +115,10 @@ test('persists a new authorized request and emits an audit event', () => {
   assert.equal(result.status,201);
   assert.equal(result.body.execution_started,false);
   assert.equal(state.build_requests.length,1);
+  assert.equal(state.build_requests[0].source_policy_id,'source-pinned-v1');
+  assert.equal(state.build_requests[0].source_policy_digest,'sha256:'+'c'.repeat(64));
   assert.equal(events[0][0],'build.request_authorized');
+  assert.equal(events[0][2].source_policy_digest,'sha256:'+'c'.repeat(64));
 });
 test('returns the same authorization for an identical idempotent replay', () => {
   const state = { build_requests:[] };
