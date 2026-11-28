@@ -8,9 +8,11 @@ CREATE TABLE IF NOT EXISTS izakhono_build_authorizations (
   project_id text NOT NULL,
   source_commit_sha text NOT NULL,
   source_policy_id text NOT NULL,
+  source_policy_digest text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE izakhono_build_authorizations ADD COLUMN IF NOT EXISTS source_policy_id text NOT NULL DEFAULT 'legacy-unbound';
+ALTER TABLE izakhono_build_authorizations ADD COLUMN IF NOT EXISTS source_policy_digest text NOT NULL DEFAULT 'sha256:' || repeat('0',64);
 CREATE INDEX IF NOT EXISTS izakhono_build_authorizations_expiry_idx
   ON izakhono_build_authorizations (expires_at);
 CREATE TABLE IF NOT EXISTS izakhono_build_token_redemptions (
@@ -45,8 +47,8 @@ export function createPostgresBuildStore(pool) {
       try {
         await client.query('BEGIN');
         await client.query(
-          'INSERT INTO izakhono_build_authorizations(request_id,jti,expires_at,project_id,source_commit_sha,source_policy_id) VALUES($1,$2,$3,$4,$5,$6)',
-          [requestId,record.jti,record.expires_at,record.project_id,record.source_commit_sha,record.source_policy_id]
+          'INSERT INTO izakhono_build_authorizations(request_id,jti,expires_at,project_id,source_commit_sha,source_policy_id,source_policy_digest) VALUES($1,$2,$3,$4,$5,$6,$7)',
+          [requestId,record.jti,record.expires_at,record.project_id,record.source_commit_sha,record.source_policy_id,record.source_policy_digest]
         );
         await client.query(
           'INSERT INTO izakhono_build_audit(event_id,event) VALUES($1,$2::jsonb)',
