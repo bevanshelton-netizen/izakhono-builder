@@ -9,6 +9,7 @@ if(missing.length)throw new Error('Missing required broker environment: '+missin
 if(!/^[A-Za-z0-9._:-]{3,160}$/.test(process.env.BUILD_BROKER_KEY_ID))throw new Error('BUILD_BROKER_KEY_ID is invalid');
 const policy=JSON.parse(process.env.BUILD_AUTH_POLICY_JSON);
 const privateKey=crypto.createPrivateKey(process.env.BUILD_BROKER_SIGNING_KEY_PEM.replaceAll('\\n','\n'));
+if(privateKey.asymmetricKeyType!=='ed25519')throw new Error('Build broker signing key must be Ed25519');
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:5000});
 const store=createPostgresBuildStore(pool);
 await store.initialize();
