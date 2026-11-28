@@ -150,7 +150,7 @@ export class D1WorknowStore implements WorknowStore {
          SELECT ?,?,?,?,?,?,'success',?,?,?
          WHERE changes()=1`,
       ).bind(auditId, input.tenantId, input.actorSubjectId, "application.submit", "application",
-        a.id, a.submittedAt, input.requestId, "{}"),
+        a.id, input.receivedAt, input.requestId, "{}"),
     ];
     await this.db.batch(statements);
     const row = await this.db.prepare(
@@ -169,7 +169,7 @@ export class D1WorknowStore implements WorknowStore {
       this.db.prepare(
         `UPDATE worknow_applications SET status='employer_received',employer_received_at=?
          WHERE tenant_id=? AND id=? AND employer_id=? AND status='submitted'`,
-      ).bind(a.submittedAt, input.tenantId, a.id, a.employerId),
+      ).bind(input.receivedAt, input.tenantId, a.id, a.employerId),
       this.db.prepare(
         `INSERT INTO worknow_audit_events
          (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
