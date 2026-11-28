@@ -314,6 +314,45 @@ export function createPostgresStore(pool) {
     }));
   }
 
+  async function updateJobStatus(jobId, status, result = {}) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const current = await client.query('SELECT id, customer_id, job_type FROM host_jobs WHERE id=$1 FOR UPDATE', [jobId]);
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      await client.query(
+        'UPDATE host_jobs SET status=$2, result_json=$3::jsonb, updated_at=CURRENT_TIMESTAMP WHERE id=$1',
+        [jobId, status, JSON.stringify(result)],
+      );
+      await client.query(`
+        INSERT INTO host_audit_events(id,customer_id,event_type,actor,detail_json)
+        VALUES($1,$2,'job.status_changed','owner',$3::jsonb)
+      `, [
+        `evt_${crypto.randomUUID().replaceAll('-', '')}`,
+        current.rows[0].customer_id,
+        JSON.stringify({ job_id: jobId, job_type: current.rows[0].job_type, status }),
+      ]);
+      const updated = await client.query('SELECT * FROM host_jobs WHERE id=$1', [jobId]);
+      await client.query('COMMIT');
+      const row = updated.rows[0];
+      return {
+        ...row,
+        input_json: JSON.stringify(row.input_json || {}),
+        result_json: JSON.stringify(row.result_json || {}),
+        created_at: new Date(row.created_at).toISOString(),
+        updated_at: new Date(row.updated_at).toISOString(),
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async function dashboard() {
     const [customers, domains, sites, jobs, invoices, customer, domain, site] = await Promise.all([
       pool.query('SELECT count(*)::bigint AS n FROM host_customers'),
@@ -346,7 +385,7 @@ export function createPostgresStore(pool) {
     return true;
   }
 
-  return { loadState, findSiteByDomain, saveChanges, saveState, listCustomers, listJobs, dashboard, onboardCustomer, health, close: () => pool.end() };
+  return { loadState, findSiteByDomain, saveChanges, saveState, listCustomers, listJobs, dashboard, onboardCustomer, updateJobStatus, health, close: () => pool.end() };
 }
 
 export function createConfiguredPostgresStore(env = process.env) {
