@@ -131,17 +131,12 @@ class ProvisionerWorker:
         return WorkerResult(job.job_id, job.state, "verified")
 
     def run_once(self) -> WorkerResult | None:
-        item = self.queue.claim_next()
-        if item is None:
-            return None
-        job = self.store.get(item.job_id)
+        job = self.queue.claim_next()
         if job is None:
             return None
         result = self.process_job(job)
-        if result.status in {"verified", "accepted", "blocked", "terminal"}:
-            self.queue.complete(item.lease_id)
-        else:
-            self.queue.release(item.lease_id, retry_at=utc_now())
+        if result.status == "retry":
+            self.queue.retry(job, retryable=True, error_code="ADAPTER_EXECUTION_FAILED")
         return result
 
 if __name__ == "__main__":
