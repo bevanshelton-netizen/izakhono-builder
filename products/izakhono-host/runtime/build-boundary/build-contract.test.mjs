@@ -191,7 +191,7 @@ function evidenceFixture() {
   const sbom=Buffer.from(JSON.stringify({spdxVersion:'SPDX-2.3',dataLicense:'CC0-1.0',SPDXID:'SPDXRef-DOCUMENT',name:'IZAKHONO test artifact',documentNamespace:'https://izakhono.local/spdx/test',packages:[]}));
   const statement={
     _type:'https://in-toto.io/Statement/v1',
-    subject:[{name:'app',digest:{sha256:artifactDigest.slice(7)}}],
+    subject:[{name:'oci-image-manifest',digest:{sha256:artifactDigest.slice(7)}},{name:'sbom',digest:{sha256:crypto.createHash('sha256').update(sbom).digest('hex')}}],
     predicateType:'https://slsa.dev/provenance/v1',
     predicate:{
       buildDefinition:{externalParameters:{source:{repository_id:'github:bevanshelton-netizen/izakhono-builder',commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1'}}},
@@ -270,4 +270,10 @@ test('HTTP broker rejects weak administrator tokens and non-Ed25519 keys',()=>{
   assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,adminToken:'short'}),/32-character/);
   const rsa=crypto.generateKeyPairSync('rsa',{modulusLength:2048});
   assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:rsa.privateKey,keyId:'broker-key-v1',store,adminToken:'a-strong-test-only-broker-secret-with-over-32-characters'}),/Ed25519/);
+});
+
+test('rejects a substituted SBOM even when it is otherwise valid JSON',()=>{
+  const f=evidenceFixture();
+  const substituted=Buffer.from(JSON.stringify({spdxVersion:'SPDX-2.3',dataLicense:'CC0-1.0',SPDXID:'SPDXRef-DOCUMENT',name:'Different SBOM',documentNamespace:'https://izakhono.local/spdx/other',packages:[]}));
+  assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:substituted,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},f.expected).code,'PROVENANCE_SBOM');
 });
