@@ -8,6 +8,8 @@ on:
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   push:
     branches: [feat/host-nav-oci-executor-policy-v1]
@@ -32,7 +34,9 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Syntax-check policy
-        run: node --check products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs
-      - name: Run admission security tests
-        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs
+      - name: Syntax-check OCI policy and runtime adapter
+        run: |
+          node --check products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs
+          node --check products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs
+      - name: Run OCI admission, provenance and execution-boundary tests
+        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs
