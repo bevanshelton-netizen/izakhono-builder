@@ -8,7 +8,7 @@ const safeEqual=(a,b)=>{const x=Buffer.from(String(a));const y=Buffer.from(Strin
 export async function authorizeBuildRequest(request,{policy,privateKey,keyId,store,now=Date.now(),tokenTtlMs=60_000}={}) {
   const checked=validateBuildRequest(request,policy,now);
   if(!checked.ok)return checked;
-  if(!privateKey||!keyId||!store||typeof store.claimRequestId!=='function'||typeof store.appendAudit!=='function')return {ok:false,code:'BROKER_NOT_CONFIGURED',message:'Signing key, key ID and durable replay/audit store are required'};
+  if(!privateKey||!keyId||!store||typeof store.authorizeOnce!=='function')return {ok:false,code:'BROKER_NOT_CONFIGURED',message:'Signing key, key ID and transactional durable authorization/audit store are required'};
   if(!Number.isInteger(tokenTtlMs)||tokenTtlMs<1000||tokenTtlMs>MAX_TOKEN_TTL_MS)return {ok:false,code:'TOKEN_TTL',message:'Authorization token TTL is outside the permitted range'};
   const expiresAt=Math.min(Date.parse(request.expires_at),now+tokenTtlMs);
   const claims={iss:'izakhono-host-build-broker',aud:'izakhono-host-rootless-executor',jti:crypto.randomUUID(),iat:Math.floor(now/1000),exp:Math.floor(expiresAt/1000),request_id:request.request_id,project_id:request.project_id,source_repository_id:request.source_repository_id,source_commit_sha:request.source_commit_sha,manifest_digest:request.manifest_digest,build_profile:request.build_profile,resource_class:request.resource_class,network_policy_id:request.network_policy_id,artifact_policy_id:request.artifact_policy_id};
@@ -17,8 +17,8 @@ export async function authorizeBuildRequest(request,{policy,privateKey,keyId,sto
   try{signature=crypto.sign(null,Buffer.from(input),privateKey).toString('base64url')}catch{return {ok:false,code:'SIGNING_FAILED',message:'Broker could not sign authorization'}};
   const token=input+'.'+signature,record={request_id:request.request_id,jti:claims.jti,expires_at:new Date(expiresAt).toISOString(),project_id:request.project_id,source_commit_sha:request.source_commit_sha};
   try{
-    if(!await store.claimRequestId(request.request_id,record))return {ok:false,code:'REPLAY',message:'Request ID has already been authorized or claimed'};
-    await store.appendAudit({action:'build.authorization_issued',at:new Date(now).toISOString(),actor:request.requested_by,request_id:request.request_id,jti:claims.jti,project_id:request.project_id,source_commit_sha:request.source_commit_sha,expires_at:record.expires_at});
+    const auditEvent={action:'build.authorization_issued',at:new Date(now).toISOString(),actor:request.requested_by,request_id:request.request_id,jti:claims.jti,project_id:request.project_id,source_commit_sha:request.source_commit_sha,expires_at:record.expires_at};
+    if(!await store.authorizeOnce(request.request_id,record,auditEvent))return {ok:false,code:'REPLAY',message:'Request ID has already been authorized or claimed'};
   }catch{return {ok:false,code:'BROKER_STORE_FAILURE',message:'Durable replay protection or audit write failed; authorization denied'}}
   return {ok:true,token,key_id:keyId,expires_at:record.expires_at,request_id:request.request_id,jti:claims.jti};
 }
