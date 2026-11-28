@@ -2,7 +2,8 @@
 """Deterministic end-to-end Provisioner service smoke tests."""
 from __future__ import annotations
 
-from adapter_catalog import CAPABILITY_TO_ADAPTER, build_catalog
+from adapter_catalog import CAPABILITY_TO_ADAPTER
+from test_fixtures import build_test_implementations
 from job_queue import JobQueue
 from job_store import MemoryJobStore
 from service import CreateJobRequest, ProvisionerService, ServiceError
@@ -15,7 +16,7 @@ def main() -> None:
         "adapters": {key: {"owned": value} for key, value in CAPABILITY_TO_ADAPTER.items()},
         "bindings": {name: {"operation": "smoke"} for name in set(STATE_CAPABILITY.values())},
     }
-    service = ProvisionerService(store, queue, build_catalog(), registry)
+    service = ProvisionerService(store, queue, build_test_implementations(), registry)
     request = CreateJobRequest(
         "tenant-smoke",
         "order-001",
