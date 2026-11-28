@@ -33,11 +33,16 @@ async function candidate(request: Request, env: WorknowHttpEnv) {
   if (!token) return null;
   return resolveWorknowCandidate(env.DB, token);
 }
-async function consumeCandidateApplicationLimit(env: WorknowHttpEnv, subjectId: string, now = new Date()): Promise<boolean> {
+async function consumeRateLimit(env: WorknowHttpEnv, key: string, limit: number, now = new Date()): Promise<boolean> {
   const windowStart = new Date(Math.floor(now.getTime() / 3600000) * 3600000).toISOString();
-  const key = 'candidate-application:' + subjectId;
   const row = await env.DB.prepare("INSERT INTO worknow_rate_limit_buckets(scope_key,window_start,request_count,updated_at) VALUES(?,?,1,?) ON CONFLICT(scope_key) DO UPDATE SET request_count=CASE WHEN worknow_rate_limit_buckets.window_start < excluded.window_start THEN 1 ELSE worknow_rate_limit_buckets.request_count+1 END, window_start=excluded.window_start, updated_at=excluded.updated_at RETURNING request_count").bind(key,windowStart,now.toISOString()).first<{request_count:number}>();
-  return Boolean(row && row.request_count <= 10);
+  return Boolean(row && row.request_count <= limit);
+}
+async function consumeCandidateApplicationLimit(env: WorknowHttpEnv, subjectId: string): Promise<boolean> {
+  return consumeRateLimit(env,'candidate-application:' + subjectId,10);
+}
+async function consumeEmployerAcknowledgementLimit(env: WorknowHttpEnv, subjectId: string): Promise<boolean> {
+  return consumeRateLimit(env,'employer-acknowledgement:' + subjectId,30);
 }
 
 async function parseJson(request: Request, maximumBytes = 16_384): Promise<any> {
@@ -96,6 +101,8 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
       if (!employerActor || !["owner","admin","recruiter"].includes(employerActor.role)) {
         return safeError(rid,"FORBIDDEN","Employer membership does not permit this action.",403);
       }
+      const allowed = await consumeEmployerAcknowledgementLimit(env,employerActor.subjectId);
+      if (!allowed) return safeError(rid,"RATE_LIMITED","Employer acknowledgement limit reached. Try again later.",429);
       const saved = await adapter.acknowledgeReceipt({
         actor:{subjectId:employerActor.subjectId,tenantId:employerActor.tenantId},
         requestId:rid,now:() => new Date().toISOString(),
