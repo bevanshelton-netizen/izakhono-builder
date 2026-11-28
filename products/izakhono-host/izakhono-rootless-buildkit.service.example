@@ -6,6 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+Delegate=yes
 UMask=0077
 EnvironmentFile=%h/.config/izakhono/buildkit.env
 ExecStart=%h/izakhono-host/START-ROOTLESS-BUILDKIT.sh
