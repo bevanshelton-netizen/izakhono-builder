@@ -186,6 +186,31 @@ jobs:
           print('[PASS] One-click Builder autopilot stops at controlled release-candidate readiness.')
           PY
 
+
+      - name: Validate IZAKHONO FILES service
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check products/izakhono-host/runtime/files/server.mjs
+          node --check products/izakhono-host/runtime/files/smoke.mjs
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          migration=Path('products/izakhono-host/migrations/0004_files.sql').read_text()
+          compose=Path('products/izakhono-host/docker-compose.owned.yml').read_text()
+          policy=json.loads(Path('products/izakhono-host/minio/files-policy.json').read_text())
+          required=['host_files','host_file_links','host_file_audit_events','upload_token_hash','upload_expires_at','token_hash','download_count','revoked_at']
+          missing=[x for x in required if x not in migration]
+          if missing: raise SystemExit('FILES migration contract missing: '+', '.join(missing))
+          for value in ('host-files:','minio-files-init:','FILES_S3_ACCESS_KEY','FILES_S3_SECRET_KEY','service_completed_successfully'):
+              if value not in compose: raise SystemExit('FILES Compose contract missing: '+value)
+          if not any('s3:GetObject' in s.get('Action',[]) and 's3:PutObject' in s.get('Action',[]) for s in policy['Statement']):
+              raise SystemExit('MinIO service policy does not permit required object operations.')
+          if 'ports:' in compose[compose.find('  host-files:'):compose.find('  host-runtime:')]:
+              raise SystemExit('FILES service must not publish a direct host port.')
+          print('[PASS] FILES migration, private service topology and scoped MinIO policy contracts.')
+          PY
+
       - name: Validate Fast Build templates
         shell: bash
         run: |
