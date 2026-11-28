@@ -92,7 +92,7 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
         consent:{ directEmployerApplication:true, privacyNoticeVersion:body.privacyNoticeVersion, consentedAt:new Date().toISOString() },
       });
       const employer = await env.DB.prepare("SELECT public_display_name FROM worknow_employers WHERE tenant_id=? AND id=? AND public_display_name_approved_at IS NOT NULL LIMIT 1")
-        .bind(saved.tenantId,saved.employerId).first<{legal_name:string}>();
+        .bind(saved.tenantId,saved.employerId).first<{public_display_name:string}>();
       return json({ ok:true, application:{
         id:saved.id,vacancyId:saved.vacancyId,status:saved.status,submittedAt:saved.submittedAt,
         employerName:employer?.public_display_name || "Employer",
