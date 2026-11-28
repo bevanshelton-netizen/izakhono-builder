@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import pg from 'pg';
+import { canonicalize, validateBuildRequest } from '../build-boundary/build-contract.mjs';
 
 const {Pool}=pg;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000}):null;
@@ -17,7 +18,7 @@ const TYPES=new Set(['health-check','sha256','echo']);
 let writeChain=Promise.resolve();
 const id=p=>p+'_'+crypto.randomUUID().replaceAll('-','');
 const now=()=>new Date().toISOString();
-const fresh=()=>({version:1,nodes:[],jobs:[],audit:[]});
+const fresh=()=>({version:1,nodes:[],jobs:[],audit:[],build_requests:[]});
 const hash=v=>crypto.createHash('sha256').update(String(v)).digest('hex');
 function same(a,b){const x=Buffer.from(String(a||''));const y=Buffer.from(String(b||''));return x.length===y.length&&x.length>0&&crypto.timingSafeEqual(x,y)}
 async function ensureDb(){
@@ -87,6 +88,36 @@ const server=http.createServer(async(req,res)=>{
    return send(res,404,{ok:false,error:'Not found'});
   }
   if(!admin(req))return send(res,401,{ok:false,error:'Administrator authentication required'});
+  if(req.method==='POST'&&u.pathname==='/api/builds/authorize'){
+   const b=await readBody(req);
+   let policy={};
+   try{policy=JSON.parse(process.env.BUILD_AUTH_POLICY_JSON||'{}')}catch{return send(res,503,{ok:false,error:'Build authorization policy is invalid'})}
+   const validation=validateBuildRequest(b,policy);
+   if(!validation.ok)return send(res,validation.code==='POLICY_UNAVAILABLE'?503:403,{ok:false,error:validation.message,code:validation.code});
+   const result=await mutate(s=>{
+    if(!Array.isArray(s.build_requests))s.build_requests=[];
+    const prior=s.build_requests.find(x=>x.request_id===b.request_id);
+    if(prior){
+     if(prior.request_fingerprint!==crypto.createHash('sha256').update(canonicalize(b)).digest('hex'))return {conflict:true};
+     return {existing:true,record:prior};
+    }
+    if(s.build_requests.length>=5000)return {capacity:true};
+    const record={request_id:b.request_id,project_id:b.project_id,source_repository_id:b.source_repository_id,source_commit_sha:b.source_commit_sha,manifest_digest:b.manifest_digest,build_profile:b.build_profile,resource_class:b.resource_class,network_policy_id:b.network_policy_id,artifact_policy_id:b.artifact_policy_id,requested_by:b.requested_by,correlation_id:b.correlation_id||null,expires_at:b.expires_at,status:'authorized',authorized_at:now(),request_fingerprint:crypto.createHash('sha256').update(canonicalize(b)).digest('hex')};
+    s.build_requests.push(record);
+    audit(s,'build.request_authorized',b.requested_by,{request_id:b.request_id,project_id:b.project_id,source_commit_sha:b.source_commit_sha,manifest_digest:b.manifest_digest});
+    return {record};
+   });
+   if(result.conflict)return send(res,409,{ok:false,error:'Request ID was already used with different request content',code:'IDEMPOTENCY_CONFLICT'});
+   if(result.capacity)return send(res,429,{ok:false,error:'Build authorization history capacity reached'});
+   return send(res,result.existing?200:201,{ok:true,authorization:{...result.record,request_fingerprint:undefined},idempotent_replay:Boolean(result.existing),execution_started:false});
+  }
+  const buildRequestMatch=u.pathname.match(/^\\/api\\/builds\\/([A-Za-z0-9._:-]+)$/);
+  if(req.method==='GET'&&buildRequestMatch){
+   const s=await load(),record=(s.build_requests||[]).find(x=>x.request_id===buildRequestMatch[1]);
+   if(!record)return send(res,404,{ok:false,error:'Build authorization not found'});
+   const {request_fingerprint,...safe}=record;
+   return send(res,200,{ok:true,authorization:safe,execution_started:false});
+  }
   if(req.method==='POST'&&u.pathname==='/api/compute/nodes/enroll'){
    const b=await readBody(req),workerId=String(b.worker_id||'');
    if(!/^[-a-zA-Z0-9_.]{3,80}$/.test(workerId))return send(res,400,{ok:false,error:'Invalid worker_id'});
