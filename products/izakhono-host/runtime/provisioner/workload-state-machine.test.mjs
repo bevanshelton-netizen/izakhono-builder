@@ -30,6 +30,17 @@ test('rejects mutable or invalid release identities', () => {
   assert.throws(() => createWorkloadRecord({ ...spec, healthPath:'/health?debug=1' }, { id:'nav-workload-001' }), /safe absolute path/);
 });
 
+test('keeps NODE01 software identity separate from the HOST runtime target binding', () => {
+  assert.throws(
+    () => createWorkloadRecord({ ...spec, runtimeTargetId:'NODE01' }, { id:'nav-workload-001' }),
+    /separate from the logical NODE software identity/
+  );
+  const record = createWorkloadRecord({ ...spec, runtimeTargetId:'host-target-nav-prod-a' }, { id:'nav-workload-001' });
+  assert.equal(record.logical_node_id, 'NODE01');
+  assert.equal(record.runtime_target_id, 'host-target-nav-prod-a');
+  assert.notEqual(record.logical_node_id, record.runtime_target_id);
+});
+
 test('enforces lifecycle and requires service acceptance before READY', () => {
   let record = createWorkloadRecord(spec, { id:'nav-workload-001' });
   for (const state of ['VALIDATING','PROVISIONING','IMPORTING_DATA','STARTING','VERIFYING']) {
