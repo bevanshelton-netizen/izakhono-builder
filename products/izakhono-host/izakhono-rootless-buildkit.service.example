@@ -1,0 +1,41 @@
+[Unit]
+Description=IZAKHONO HOST isolated rootless BuildKit executor
+Documentation=https://github.com/moby/buildkit/blob/master/docs/rootless.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+UMask=0077
+EnvironmentFile=%h/.config/izakhono/buildkit.env
+ExecStart=%h/izakhono-host/START-ROOTLESS-BUILDKIT.sh
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=30
+
+# Hard service-level ceilings for this dedicated executor.
+CPUQuota=200%
+MemoryMax=4G
+MemorySwapMax=0
+TasksMax=512
+LimitNOFILE=8192
+RuntimeMaxSec=1800
+
+# Restrict the daemon service while preserving its private runtime/build directories.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=%h/.local/share/buildkit %t/izakhono-buildkit
+
+[Install]
+WantedBy=default.target
