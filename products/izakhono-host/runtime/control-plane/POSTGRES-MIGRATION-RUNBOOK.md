@@ -19,7 +19,9 @@ The owned-runtime workflow starts an ephemeral PostgreSQL 17 service and tests:
 - first application of the native authority schema;
 - presence of the HOST and owned DNS authority tables;
 - the starter plan seed;
-- import compatibility for legacy DNS TTL value `1`;
+- import compatibility for legacy DNS TTL values `1` and values above one day;
+- required legacy business-table columns and PostgreSQL boolean/JSONB types;
+- transactional site/deployment writes, idempotent deployment insertion and rollback on a failed foreign-key write;
 - safe repeat execution (no reapplication);
 - rejection of modified migration history;
 - rejection of files without transaction boundaries.
@@ -74,11 +76,11 @@ The command fails closed without the exact confirmation variable and a configure
 
 ## Runtime storage mode
 
-The native control plane now includes an opt-in PostgreSQL persistence adapter for site metadata and deployment records.
+The native control plane now includes an opt-in PostgreSQL persistence adapter for site metadata and deployment records. The current API-backed PostgreSQL scope is limited to site lifecycle state; customer, domain, mailbox, subscription, invoice, job, audit and owned-DNS tables are schema foundations, not yet fully wired business APIs.
 
 - `HOST_STORAGE_DRIVER` defaults to `filesystem` in the container and Compose configuration.
 - Set `HOST_STORAGE_DRIVER=postgres` only in an approved test or owner-authorized environment after the schema is migrated and existing site state has been reconciled.
-- PostgreSQL mode requires `PGHOST`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`. It fails at startup if any are missing and reports an unhealthy `/health` response if the database becomes unavailable.
+- PostgreSQL mode requires `PGHOST`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`. It fails at startup if any are missing and reports an unhealthy `/health` response if the database becomes unavailable. Configure a dedicated least-privilege application role; do not use the PostgreSQL superuser for the runtime.
 - Site metadata and deployment changes are written transactionally. Static site files remain on the persistent `DATA_DIR`; this change does not move site content into PostgreSQL or object storage.
 - The filesystem store remains the default. No existing deployment is switched by this change.
 
@@ -95,6 +97,7 @@ Legacy SQLite/D1 data import is a separate future change. It must include explic
 This runbook and runner do not:
 - enable PostgreSQL storage by default (the runtime remains on filesystem storage unless explicitly configured);
 - migrate existing customer or site data from legacy stores;
+- provide complete PostgreSQL API parity for customers, domains, mailboxes, billing, jobs, audit or DNS;
 - activate DNS, edge, mail or public routing;
 - start or activate NODE01;
 - authorize a production database change.
