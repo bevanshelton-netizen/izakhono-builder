@@ -206,7 +206,7 @@ export async function finishSupervisorLease(
   if(!owned)return false;
   const current=await db.prepare('SELECT status FROM supervisor_jobs WHERE id=?').bind(lease.jobId).first<{status:SupervisorStatus}>();
   if(!current || (outcome==='cancelled'?current.status!=='cancel_requested':current.status!=='running'))return false;
-  const updated=await db.prepare('UPDATE supervisor_jobs SET status=?,updated_at=?,evidence_json=? WHERE id=? AND status=\'running\'')
+  const updated=await db.prepare('UPDATE supervisor_jobs SET status=?,updated_at=?,evidence_json=? WHERE id=? AND status=?')
     .bind(outcome,at,JSON.stringify(detail),lease.jobId,current.status).run() as {meta?:{changes?:number}};
   if(updated.meta?.changes!==1)return false;
   await db.prepare('UPDATE supervisor_execution_attempts SET outcome=?,detail_json=?,finished_at=? WHERE job_id=? AND attempt=? AND outcome=\'running\'')
