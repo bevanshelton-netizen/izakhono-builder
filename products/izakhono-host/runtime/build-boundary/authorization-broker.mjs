@@ -4,7 +4,7 @@ import { validateBuildRequest, canonicalize } from './build-contract.mjs';
 const MAX_TOKEN_TTL_MS=300_000;
 const b64url=value=>Buffer.from(value).toString('base64url');
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a));const y=Buffer.from(String(b));return x.length===y.length&&x.length>0&&crypto.timingSafeEqual(x,y)};
-const isDate=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&/^\\d{4}-\\d\\d-\\d\\dT.*(?:Z|[+-]\\d\\d:\\d\\d)$/.test(value);
+const isDate=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(value);
 
 export async function authorizeBuildRequest(request,{policy,privateKey,keyId,store,now=Date.now(),tokenTtlMs=60_000}={}) {
   const checked=validateBuildRequest(request,policy,now);
