@@ -8,8 +8,12 @@ interface WorknowHttpEnv {
   WORKNOW_PRIVACY_NOTICE_VERSION?: string;
 }
 const ROOT = "/api/worknow/v1";
-const json = (data: unknown, status = 200, headers?: HeadersInit) =>
-  new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", ...Object.fromEntries(new Headers(headers).entries()) } });
+const json = (data: unknown, status = 200, init?: HeadersInit) => {
+  const headers = new Headers(init);
+  headers.set("content-type","application/json; charset=utf-8");
+  if (!headers.has("cache-control")) headers.set("cache-control","no-store");
+  return new Response(JSON.stringify(data), { status, headers });
+};
 const safeError = (requestId: string, code: string, message: string, status: number) =>
   json({ ok:false, error:{ code, message, requestId } }, status);
 const requestId = () => crypto.randomUUID();
