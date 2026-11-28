@@ -6,7 +6,7 @@ on:
       - "products/izakhono-host/**"
       - ".github/workflows/izakhono-host-mvp.yml"
   push:
-    branches: [main]
+    branches: [main, feat/izakhono-sovereign-compute-fabric-v1]
     paths:
       - "products/izakhono-host/**"
       - ".github/workflows/izakhono-host-mvp.yml"
