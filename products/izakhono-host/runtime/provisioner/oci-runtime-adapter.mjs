@@ -186,10 +186,21 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       return { backupId: result.backupId, sha256: result.sha256.toLowerCase(), bytes: result.bytes };
     },
 
-    async restore({ resource, backupId }) {
+    async restore({ resource, backupId, expectedSha256, expectedBytes }) {
       const id = requireId(backupId, 'BACKUP_ID');
-      await engine.restoreVolume({ volumeName: resource.volumeName, backupId: id, idempotencyKey: resource.workloadId + ':restore:' + id });
-      return { restored: true, volumeName: resource.volumeName };
+      if (!/^[a-f0-9]{64}$/i.test(String(expectedSha256 || '')) || !Number.isSafeInteger(expectedBytes) || expectedBytes < 1) {
+        throw new Error('OCI_RESTORE_EXPECTED_EVIDENCE_REQUIRED');
+      }
+      const expectedDigest = expectedSha256.toLowerCase();
+      const result = await engine.restoreVolume({
+        volumeName: resource.volumeName, backupId: id,
+        expectedSha256: expectedDigest, expectedBytes,
+        idempotencyKey: resource.workloadId + ':restore:' + id
+      });
+      if (String(result?.sha256 || '').toLowerCase() !== expectedDigest || result?.bytes !== expectedBytes) {
+        throw new Error('OCI_VOLUME_RESTORE_EVIDENCE_MISMATCH');
+      }
+      return { restored: true, volumeName: resource.volumeName, sha256: expectedDigest, bytes: expectedBytes };
     }
   });
 }
