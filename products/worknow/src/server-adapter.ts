@@ -35,9 +35,7 @@ export interface WorknowStore {
   createApplicationWithAudit(input: {
     tenantId: string; application: Application; requestId: string; actorSubjectId: string;
   }): Promise<ApplicationRecord>;
-  acknowledgeWithAudit(input: {
-    tenantId: string; application: Application; requestId: string; actorSubjectId: string;
-  }): Promise<ApplicationRecord>;
+  acknowledgeWithAudit(input: { tenantId: string; application: Application; requestId: string; actorSubjectId: string; receivedAt: string }): Promise<ApplicationRecord>;
   appendAudit(event: AuditEvent): Promise<void>;
 }
 export interface WorknowRequestContext { actor: AuthenticatedActor; requestId: string; now: () => string; }
