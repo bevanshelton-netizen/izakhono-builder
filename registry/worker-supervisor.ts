@@ -99,9 +99,9 @@ export async function workerControl(request:Request,authorized:boolean,db:D1Data
   try{const renewed=await heartbeatSupervisorLease(db,body.lease,body.leaseSeconds);return json({ok:renewed,renewed},renewed?200:409);}catch(error){return json({ok:false,error:String(error)},400);}
  }
  if(url.pathname==='/workers/finish'&&request.method==='POST'){
-  let body:{lease?:SupervisorLease;outcome?:'verified'|'failed'|'blocked';detail?:unknown};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
+  let body:{lease?:SupervisorLease;outcome?:'verified'|'failed'|'blocked'|'cancelled';detail?:unknown};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
   if(!body.lease||!body.outcome)return json({ok:false,error:'lease and outcome required'},400);
-  if(!['verified','failed','blocked'].includes(body.outcome))return json({ok:false,error:'invalid outcome'},400);
+  if(!['verified','failed','blocked','cancelled'].includes(body.outcome))return json({ok:false,error:'invalid outcome'},400);
   try{const finished=await finishSupervisorLease(db,body.lease,body.outcome,body.detail??{});return json({ok:finished,finished},finished?200:409);}catch(error){return json({ok:false,error:String(error)},400);}
  }
  if(url.pathname==='/workers/dispatch'&&request.method==='POST'){
