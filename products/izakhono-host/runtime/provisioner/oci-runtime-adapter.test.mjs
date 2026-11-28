@@ -65,6 +65,8 @@ test('provisions a digest-pinned, rootless container with bounded resources and 
   assert.equal(resource.id, 'container-001');
   assert.equal(volume.quotaBytes, 4096 * 1024 * 1024);
   assert.equal(create.image, 'registry.example/izakhono/nav@' + digest);
+  assert.equal(create.name, 'izakhono-' + createHash('sha256').update('izakhono-nav:' + digest).digest('hex').slice(0, 32));
+  assert.equal(create.labels['io.izakhono.logical-node-id'], 'NODE01');
   assert.equal(create.user, '65532:65532');
   assert.equal(create.readOnlyRootfs, true);
   assert.deepEqual(create.capDrop, ['ALL']);
