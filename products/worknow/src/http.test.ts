@@ -16,7 +16,8 @@ class FakeStatement implements D1PreparedStatement {
   async run():Promise<D1Result> { return { success:true }; }
 }
 class FakeDB implements WorknowD1Database {
-  prepare(sql:string):D1PreparedStatement { return new FakeStatement(sql,this); }
+  lastSql="";
+  prepare(sql:string):D1PreparedStatement { this.lastSql=sql; return new FakeStatement(sql,this); }
   async batch<T>():Promise<Array<D1Result<T>>> { return []; }
 }
 async function main() {
@@ -25,6 +26,7 @@ async function main() {
   assert.equal(publicResponse?.status,200);
   const publicBody=await publicResponse!.json() as any;
   assert.equal(publicBody.items[0].employerName,"Example Employer");
+  assert.match((env.DB as FakeDB).lastSql,/public_display_name_approved_at IS NOT NULL/);
   assert.equal(JSON.stringify(publicBody).includes("tenant_id"),false);
   assert.equal(JSON.stringify(publicBody).includes("tenantId"),false);
 
