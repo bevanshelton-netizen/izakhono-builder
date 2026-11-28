@@ -80,6 +80,11 @@ jobs:
           curl -fsS -X POST http://127.0.0.1:18081/api/sites/provision -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"domain":"ci-owned-runtime.example"}' >/tmp/izakhono-host-provision.json
           grep -q 'ci-owned-runtime.example' /tmp/izakhono-host-provision.json
           curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-owned-runtime.example'
+          curl -fsS http://127.0.0.1:18081/api/health | grep -q '"ok":true'
+          curl -fsS http://127.0.0.1:18081/api/dashboard -H 'Authorization: Bearer ci-token' | grep -q '"metrics"'
+          curl -fsS http://127.0.0.1:18081/api/customers -H 'x-host-admin-secret: ci-token' | grep -q '"customers"'
+          curl -fsS http://127.0.0.1:18081/api/jobs -H 'Authorization: Bearer ci-token' | grep -q '"jobs"'
+          curl -fsS http://127.0.0.1:18081/api/provisioning-plan -H 'Authorization: Bearer ci-token' | grep -q '"owned_first":true'
           curl -fsS http://127.0.0.1:18081/ -H 'Host: ci-owned-runtime.example' | grep -q 'IZAKHONO HOST'
       - name: Container build
         run: docker build -t izakhono-host-runtime:ci .
