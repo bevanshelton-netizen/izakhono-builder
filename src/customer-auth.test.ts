@@ -88,7 +88,7 @@ async function main() {
   const sessionToken = 'a'.repeat(64);
   const setCookie = customerSessionSetCookie(sessionToken, '2026-11-20T10:00:00.000Z');
   assert.match(setCookie, new RegExp('^' + CUSTOMER_SESSION_COOKIE + '='));
-  assert.match(setCookie, /; Path=\\/; Secure; HttpOnly; SameSite=Lax;/);
+  assert.ok(setCookie.includes('; Path=/; Secure; HttpOnly; SameSite=Lax;'));
   assert.equal(readCustomerSessionCookie(new Request('https://example.test/', { headers: { cookie: 'other=x; ' + CUSTOMER_SESSION_COOKIE + '=' + sessionToken } })), sessionToken);
   assert.equal(readCustomerSessionCookie(new Request('https://example.test/', { headers: { cookie: CUSTOMER_SESSION_COOKIE + '=bad' } })), null);
   assert.match(customerSessionClearCookie(), /Max-Age=0/);
