@@ -36,6 +36,7 @@ export interface WorknowStore {
     tenantId: string; application: Application; requestId: string; actorSubjectId: string;
   }): Promise<ApplicationRecord>;
   acknowledgeWithAudit(input: { tenantId: string; application: Application; requestId: string; actorSubjectId: string; receivedAt: string }): Promise<ApplicationRecord>;
+  withdrawApplicationWithAudit(input: { tenantId: string; applicationId: string; requestId: string; actorSubjectId: string; withdrawnAt: string }): Promise<ApplicationRecord>;
   appendAudit(event: AuditEvent): Promise<void>;
 }
 export interface WorknowRequestContext { actor: AuthenticatedActor; requestId: string; now: () => string; }
@@ -92,6 +93,25 @@ export class WorknowServerAdapter {
     const updated = markEmployerReceived(record, record.employerId);
     return this.store.acknowledgeWithAudit({
       tenantId, application: updated, requestId: ctx.requestId, actorSubjectId: ctx.actor.subjectId, receivedAt: ctx.now(),
+    });
+  }
+
+  /** Applicant withdrawal is subject-scoped and persisted with its audit event atomically. */
+  async withdrawApplicantApplication(ctx: WorknowRequestContext, applicationId: string): Promise<ApplicationRecord> {
+    requireSubject(ctx);
+    const record = await this.store.getApplicationForApplicant(ctx.actor, applicationId);
+    if (!record || record.applicantId !== ctx.actor.subjectId) {
+      throw new WorknowPolicyError("Application not found for this applicant");
+    }
+    if (record.status === "withdrawn") {
+      throw new WorknowPolicyError("Application has already been withdrawn");
+    }
+    return this.store.withdrawApplicationWithAudit({
+      tenantId: record.tenantId,
+      applicationId: record.id,
+      requestId: ctx.requestId,
+      actorSubjectId: ctx.actor.subjectId,
+      withdrawnAt: ctx.now(),
     });
   }
 
