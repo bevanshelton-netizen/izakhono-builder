@@ -148,7 +148,7 @@ export async function runAgentWorker(options = {}) {
 
     const configuredMaxSteps = Number(process.env.IZAKHONO_AGENT_MAX_STEPS_PER_RUN ?? 25);
     const maxStepsPerPlan = Number.isFinite(configuredMaxSteps) && configuredMaxSteps > 0
-      ? Math.floor(configuredMaxSteps)
+      ? Math.max(1, Math.floor(configuredMaxSteps))
       : 25;
     let stepsThisPlan = 0;
 
