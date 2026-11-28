@@ -45,16 +45,18 @@ except sqlite3.IntegrityError:
 print("WORKNOW SQL migration: schema and safety constraints passed")
 
 
-# Mutation + conditional audit behave as one transaction batch.
-db.execute("UPDATE worknow_applications SET last_mutation_request_id=? WHERE id=?", ("submit-1","a1"))
+# A real state transition + conditional audit behave as one transaction batch.
+db.execute("UPDATE worknow_applications SET status='employer_received',employer_received_at=? WHERE id=? AND status='submitted'",
+           ("2026-11-28T08:04:00Z","a1"))
 db.execute("""INSERT OR IGNORE INTO worknow_audit_events
   (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
   SELECT ?,?,?,?,?,?,'success',?,?,? WHERE changes()=1""",
   ("audit-submit-1","t1","candidate1","application.submit","application","a1","2026-11-28T08:04:00Z","submit-1","{}"))
 assert db.execute("SELECT count(*) FROM worknow_audit_events WHERE request_id='submit-1' AND outcome='success'").fetchone()[0] == 1
 
-# A replayed/no-op mutation must not manufacture a second success audit.
-db.execute("UPDATE worknow_applications SET last_mutation_request_id=? WHERE id=? AND status='withdrawn'", ("submit-replay","a1"))
+# A replayed/no-op transition must not manufacture a second success audit.
+db.execute("UPDATE worknow_applications SET status='employer_received',employer_received_at=? WHERE id=? AND status='submitted'",
+           ("2026-11-28T08:05:00Z","a1"))
 db.execute("""INSERT OR IGNORE INTO worknow_audit_events
   (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
   SELECT ?,?,?,?,?,?,'success',?,?,? WHERE changes()=1""",
