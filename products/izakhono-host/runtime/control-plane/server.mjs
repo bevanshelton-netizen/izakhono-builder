@@ -183,7 +183,7 @@ async function handleRequest(req, res) {
     return json(res, 200, {ok:true,jobs});
   }
 
-  const jobStatusMatch = url.pathname.match(/^\\/api\\/jobs\\/([^/]+)\\/status$/);
+  const jobStatusMatch = url.pathname.match(new RegExp('^/api/jobs/([^/]+)/status$'));
   if (req.method === 'PATCH' && jobStatusMatch) {
     if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
     const input = await body(req);
