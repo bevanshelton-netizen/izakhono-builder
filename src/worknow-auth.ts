@@ -36,3 +36,19 @@ export async function resolveWorknowActor(
   if (!roles.includes(membership.role as WorknowCustomerRole)) return null;
   return { subjectId: customer.id, tenantId: requestedTenantId, role: membership.role as WorknowCustomerRole };
 }
+
+
+/**
+ * Candidate authentication does not require WORKNOW membership in an employer
+ * tenant. The verified IZAKHONO customer session is the candidate identity.
+ */
+export async function resolveWorknowCandidate(
+  db: CustomerAuthDB,
+  sessionToken: string,
+  now = new Date(),
+): Promise<{ subjectId: string; role: "candidate" } | null> {
+  if (!sessionToken) return null;
+  const customer = await resolveCustomerSession(db, sessionToken, now);
+  if (!customer || customer.status !== "active") return null;
+  return { subjectId: customer.id, role: "candidate" };
+}
