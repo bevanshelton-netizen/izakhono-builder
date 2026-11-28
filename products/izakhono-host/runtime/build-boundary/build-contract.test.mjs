@@ -254,3 +254,12 @@ test('HTTP broker refuses non-loopback binding',()=>{
   const pair=crypto.generateKeyPairSync('ed25519');
   assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:{authorizeOnce(){}},adminToken:'secret',host:'0.0.0.0'}),/loopback/);
 });
+
+test('executor rejects expired capabilities and untrusted signer keys',async()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const store={async authorizeOnce(){return true},async consumeJti(){return true}};
+  const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
+  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
+  assert.equal(verifyBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,now+61_000).code,'TOKEN_EXPIRED');
+  assert.equal(verifyBuildAuthorization(issued.token,{},binding,now).code,'VERIFIER_CONFIG');
+});
