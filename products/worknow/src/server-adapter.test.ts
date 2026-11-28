@@ -31,7 +31,8 @@ const application = await adapter.applyDirect(ctx("candidate-1"), {
   consent: { directEmployerApplication: true, privacyNoticeVersion: "v1", consentedAt: "2026-01-02T23:00:00Z" },
 });
 assert.equal(application.applicantId, "candidate-1");
-assert.equal(application.employerId, "emp-1");\nassert.equal(application.tenantId, "employer-tenant", "candidate applications must be stored under the employer tenant");
+assert.equal(application.employerId, "emp-1");
+assert.equal(application.tenantId, "employer-tenant", "candidate applications must be stored under the employer tenant");
 assert.equal(lastAudit, "created");
 
 const visible = await adapter.getApplicantApplication(ctx("candidate-1"), application.id);
