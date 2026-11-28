@@ -51,7 +51,8 @@ export class D1WorknowStore implements WorknowStore {
   async getPublishedVacancy(_actor:AuthenticatedActor, vacancyId:string):Promise<TenantScopedVacancy|null> {
     const r=await this.db.prepare(`SELECT v.id,v.tenant_id,v.employer_id,v.title,v.description,v.country_code,v.status,v.published_at
       FROM worknow_vacancies v JOIN worknow_employers e ON e.tenant_id=v.tenant_id AND e.id=v.employer_id
-      WHERE v.id=? AND v.country_code='ZA' AND v.status='published' AND e.verification_status='verified' LIMIT 1`)
+      WHERE v.id=? AND v.country_code='ZA' AND v.status='published' AND e.verification_status='verified'
+        AND e.public_display_name IS NOT NULL AND e.public_display_name_approved_at IS NOT NULL LIMIT 1`)
       .bind(vacancyId).first<VacancyRow>();
     return r?mapVacancy(r):null;
   }
@@ -76,7 +77,8 @@ export class D1WorknowStore implements WorknowStore {
         (id,tenant_id,vacancy_id,employer_id,applicant_subject_id,status,direct_employer_consent,privacy_notice_version,consented_at,submitted_at)
         SELECT ?,v.tenant_id,v.id,v.employer_id,?,'submitted',1,?,?,?
         FROM worknow_vacancies v JOIN worknow_employers e ON e.tenant_id=v.tenant_id AND e.id=v.employer_id
-        WHERE v.id=? AND v.tenant_id=? AND v.status='published' AND v.country_code='ZA' AND e.verification_status='verified'`)
+        WHERE v.id=? AND v.tenant_id=? AND v.status='published' AND v.country_code='ZA' AND e.verification_status='verified'
+          AND e.public_display_name IS NOT NULL AND e.public_display_name_approved_at IS NOT NULL`)
         .bind(a.id,input.actorSubjectId,a.consent.privacyNoticeVersion,a.consent.consentedAt,a.submittedAt,a.vacancyId,input.tenantId),
       this.db.prepare(`INSERT OR IGNORE INTO worknow_audit_events
         (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
