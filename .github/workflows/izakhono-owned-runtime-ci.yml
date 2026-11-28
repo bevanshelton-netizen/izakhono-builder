@@ -82,6 +82,10 @@ jobs:
           curl -fsS -X POST http://127.0.0.1:18081/api/sites/provision -H "Authorization: Bearer ${HOST_RUNTIME_TOKEN}" -H 'Content-Type: application/json' -d '{"domain":"ci-owned-runtime.example"}' >/tmp/izakhono-host-provision.json
           grep -q 'ci-owned-runtime.example' /tmp/izakhono-host-provision.json
           curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-owned-runtime.example'
+          site_id=$(curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | jq -r '.sites[0].id')
+          acceptance_status=$(curl -sS -o /tmp/izakhono-host-acceptance.json -w '%{http_code}' -X POST "http://127.0.0.1:18081/api/sites/$site_id/accept" -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"evidence":{"https":{"verified":true,"evidence_id":"forged-ci","observed_at":"2026-11-28T00:00:00Z"},"dns":{"verified":true,"evidence_id":"forged-ci","observed_at":"2026-11-28T00:00:00Z"},"content":{"verified":true,"evidence_id":"forged-ci","observed_at":"2026-11-28T00:00:00Z"}}}')
+          test "$acceptance_status" = "503"
+          grep -q 'trusted_evidence_verifier_not_configured' /tmp/izakhono-host-acceptance.json
           curl -fsS http://127.0.0.1:18081/api/health | grep -q '"ok":true'
           curl -fsS http://127.0.0.1:18081/api/dashboard -H 'Authorization: Bearer ci-token' | grep -q '"metrics"'
           curl -fsS http://127.0.0.1:18081/api/customers -H "x-host-admin-secret: ${HOST_RUNTIME_TOKEN}" | grep -q '"customers"'
