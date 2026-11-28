@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.izakhono.local/host/source-policy.v1.schema.json",
+  "title": "IZAKHONO HOST immutable source policy manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_id",
+    "source_repository_id",
+    "build_profile",
+    "egress_hosts",
+    "images",
+    "http_sources",
+    "git_sources"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "izakhono.host.source-policy.v1"
+    },
+    "policy_id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]+$"
+    },
+    "source_repository_id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 160,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]+$"
+    },
+    "build_profile": {
+      "type": "string",
+      "enum": [
+        "node-web-v1",
+        "static-site-v1"
+      ]
+    },
+    "egress_hosts": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+      }
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reference",
+          "digest"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 512,
+            "pattern": "^docker-image://[^\\s@]+$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "http_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "checksum"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048
+          },
+          "checksum": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "git_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository_url",
+          "commit_sha"
+        ],
+        "properties": {
+          "repository_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048
+          },
+          "commit_sha": {
+            "type": "string",
+            "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$"
+          }
+        }
+      }
+    }
+  }
+}
