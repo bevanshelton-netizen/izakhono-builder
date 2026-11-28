@@ -96,6 +96,21 @@ Example policy (configure as a protected server-side environment variable; do no
 
 The validator and broker endpoint still do not issue worker-bound execution credentials, enforce a durable distributed replay nonce, create isolated workspaces, or execute BuildKit. Request-ID idempotency is persisted, but a separately scoped executor credential and its replay protection remain unimplemented. No build request is dispatched to a worker.
 
+
+## 5.1 Runtime authorization broker foundation
+
+The runtime broker implementation now lives in `runtime/build-boundary/authorization-broker.mjs` and uses the strict request validator in `build-contract.mjs`.
+
+- Authorization is restricted to project, repository, source commit, manifest digest, profile, resource class and named network/artifact policies that pass the explicit allowlist.
+- The broker signs a short-lived Ed25519 capability for the dedicated rootless-executor audience. The default TTL is 60 seconds and the hard maximum is five minutes; request expiry can shorten it.
+- The request ID must be claimed in a durable store before an authorization is issued. The store contract requires an atomic unique claim; the executor separately redeems the token JTI through an atomic one-time consume operation.
+- The broker requires a durable audit append. Missing keys, missing store functions, replay, or store failures fail closed.
+- The verifier checks the signature, audience, expiry, and exact request/project/source/manifest binding. Redemption rejects a second use of the same JTI.
+- The broker module is a library boundary, not yet a network service. A PostgreSQL-backed implementation of the atomic claim, JTI redemption and append-only audit adapter, service authentication, key rotation and HTTP endpoint remain rollout work. No executor consumes these tokens yet.
+
+The broker's store interface is intentionally explicit:
+`claimRequestId(requestId, record)`, `consumeJti(jti, expiresAt)`, and `appendAudit(event)`. Production adapters must enforce unique constraints and transaction semantics in PostgreSQL; a process-local Map is not an acceptable production implementation.
+
 ## 6. Rootless BuildKit deployment requirements
 
 The proposed implementation uses the upstream `moby/buildkit:rootless` image only after its digest is pinned and its behavior is validated on the target host.
