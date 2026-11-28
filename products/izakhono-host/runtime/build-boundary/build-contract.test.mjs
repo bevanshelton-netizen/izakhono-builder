@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
-import { authorizeBuildRequest, verifyBuildAuthorization, redeemBuildAuthorization } from './authorization-broker.mjs';
+import { authorizeBuildRequest as authorizeBuildCapability, verifyBuildAuthorization, redeemBuildAuthorization } from './authorization-broker.mjs';
 import { authorizeBuildRequest } from './build-authorizer.mjs';
 
 const now = Date.parse('2026-11-28T15:00:00.000Z');
@@ -155,7 +155,7 @@ test('broker issues short-lived request-bound capability and enforces single-use
     async appendAudit(event){state.audit.push(event)},
     async consumeJti(jti){if(state.jtis.has(jti))return false;state.jtis.add(jti);return true}
   };
-  const issued=await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
+  const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
   assert.equal(issued.ok,true);
   const trusted={'broker-key-v1':pair.publicKey};
   const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
@@ -166,9 +166,9 @@ test('broker issues short-lived request-bound capability and enforces single-use
 });
 test('broker fails closed when durable store is unavailable or request is replayed', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
-  assert.equal((await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:null,now})).code,'BROKER_NOT_CONFIGURED');
+  assert.equal((await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:null,now})).code,'BROKER_NOT_CONFIGURED');
   const store={async claimRequestId(){return false},async appendAudit(){}};
-  assert.equal((await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now})).code,'REPLAY');
+  assert.equal((await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now})).code,'REPLAY');
 });
 test('executor rejects a capability with a different project/source binding', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
