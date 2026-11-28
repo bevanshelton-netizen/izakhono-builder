@@ -6,7 +6,7 @@
 
 - requires a FORTRESS URL and server-side workload API key;
 - requires HTTPS except loopback development addresses;
-- sends contract v1 decision requests;
+- sends contract v1 decision requests with a fresh UUID request ID and verifies the exact signed response echo to prevent cross-request decision replay;
 - bounds the response size and request timeout;
 - verifies the HMAC-SHA256 decision signature with a timing-safe comparison;
 - checks contract and policy versions;
