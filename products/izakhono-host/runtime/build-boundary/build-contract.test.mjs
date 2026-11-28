@@ -11,8 +11,7 @@ const now = Date.parse('2026-11-28T15:00:00.000Z');
 const policy = {
   projects: ['IZK-HOST-001'],
   repositories: ['github:bevanshelton-netizen/izakhono-builder'],
-  sourcePolicies: ['source-pinned-v1'],
-  sourcePolicyDigests: ['sha256:'+'c'.repeat(64)],
+  sourcePolicyBindings: [{id:'source-pinned-v1',digest:'sha256:'+'c'.repeat(64)}],
   networkPolicies: ['network-none-v1'],
   artifactPolicies: ['oci-private-v1'],
   profiles: ['node-web-v1','static-site-v1'],
@@ -81,7 +80,8 @@ test('rejects projects, repositories, profiles and policies outside the allowlis
   assert.equal(validateBuildRequest({ ...request(), source_repository_id:'github:attacker/repo' }, policy, now).code, 'REPOSITORY_DENIED');
   assert.equal(validateBuildRequest({ ...request(), build_profile:'arbitrary-shell-v1' }, policy, now).code, 'BUILD_PROFILE');
   assert.equal(validateBuildRequest({ ...request(), resource_class:'unlimited' }, policy, now).code, 'RESOURCE_CLASS');
-  assert.equal(validateBuildRequest({ ...request(), source_policy_id:'source-unreviewed-v1' }, policy, now).code, 'SOURCE_POLICY_DENIED');
+  assert.equal(validateBuildRequest({ ...request(), source_policy_id:'source-unreviewed-v1' }, policy, now).code, 'SOURCE_POLICY_BINDING_DENIED');
+  assert.equal(validateBuildRequest({ ...request(), source_policy_digest:'sha256:'+'d'.repeat(64) }, policy, now).code, 'SOURCE_POLICY_BINDING_DENIED');
 });
 test('fails closed when authorization policy is unavailable', () => {
   assert.equal(validateBuildRequest(request(), null, now).code, 'POLICY_UNAVAILABLE');
