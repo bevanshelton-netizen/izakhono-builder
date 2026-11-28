@@ -35,7 +35,7 @@ function harness(overrides = {}) {
     networkProfiles: { 'nav-private-egress': { name: 'nav-egress-a', enforced: true, egressPolicy: 'nav-private-egress-v1' } },
     maxPids: 192
   });
-  return { adapter, calls };
+  return { adapter, calls, engine };
 }
 
 const workload = {
@@ -133,7 +133,7 @@ test('rejects invalid engine capabilities, backup evidence and unsafe configurat
 test('requires a trusted admission resolver and never consumes workload-supplied provenance', async () => {
   assert.throws(() => createOciRuntimeAdapter({
     policy: { authorize: async () => admitted },
-    engine: harness().adapter,
+    engine: harness().engine,
     runtimeTargets: { 'host-target-nav-a': { enabled: true, providerTargetRef: 'opaque-target-a' } },
     imageRefsByDigest: { [digest]: 'registry.example/izakhono/nav' },
     networkProfiles: { 'nav-private-egress': { name: 'nav-egress-a', enforced: true } }
