@@ -69,7 +69,7 @@ Creates an independently stored backup and returns `{ backupId, sha256, bytes }`
 
 ### restoreVolume({ volumeName, backupId, idempotencyKey })
 
-Restores the named persistent volume from an independently stored backup. It must validate the backup identity and integrity before replacing data. A restore must not silently overwrite unrelated volumes.
+Restores the named persistent volume from an independently stored backup. The adapter supplies the expected SHA-256 and byte count from the approved backup record. The engine must validate backup identity and integrity before replacing data and return the actual restored SHA-256 and byte count; the adapter compares both values and fails if either differs. A restore must not silently overwrite unrelated volumes.
 
 ## Trust and configuration boundary
 
