@@ -73,3 +73,9 @@ Current owner-level audit actor labels are placeholders unless tied to an authen
 ## Completion criteria
 
 This review is closed only when each finding has an implementation commit, tests executed with the restricted runtime role, cross-tenant denial evidence, a FORTRESS decision/audit correlation example using non-production credentials, and a documented rollback. Documentation and CI green alone do not satisfy these criteria.
+
+## Remediation update — fail-closed acceptance containment
+
+The site acceptance route has now been changed to return HTTP 503 with `trusted_evidence_verifier_not_configured`. It no longer accepts caller-submitted `verified: true` flags or changes a site's `public_live` state. This is a containment measure, not completion of F-03: a trusted, independently verifiable HTTPS/DNS/content evidence service still needs to be designed and integrated.
+
+The PostgreSQL-backed runtime CI smoke test now submits deliberately forged acceptance assertions and requires the route to reject them with HTTP 503. The workflow change and runtime change are committed on the review branch; CI has not yet returned a run for the latest commit, so this remediation is pending automated verification.
