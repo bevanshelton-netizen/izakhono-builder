@@ -95,7 +95,8 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       const workloadId = requireId(workload.workload_id, 'WORKLOAD_ID');
       const resourceKey = createHash('sha256').update(workloadId).digest('hex').slice(0, 32);
       const volumeName = 'izakhono-' + resourceKey + '-data';
-      const containerName = 'izakhono-' + resourceKey;
+      const containerKey = createHash('sha256').update(workloadId + ':' + admitted.imageDigest).digest('hex').slice(0, 32);
+      const containerName = 'izakhono-' + containerKey;
       const image = imageBase + '@' + admitted.imageDigest;
       const memoryBytes = admitted.resources.memoryMiB * 1024 * 1024;
       const nanoCpus = admitted.resources.cpuMillicores * 1000000;
@@ -115,7 +116,7 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
           'io.izakhono.workload': workloadId,
           'io.izakhono.workload-class': admitted.workloadClass,
           'io.izakhono.image-digest': admitted.imageDigest,
-          'io.izakhono.logical-node-id': 'NODE01'
+          'io.izakhono.logical-node-id': workload.logical_node_id
         },
         user: '65532:65532',
         readOnlyRootfs: true,
