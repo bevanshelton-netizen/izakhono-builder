@@ -5,7 +5,8 @@ on:
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
       - "products/izakhono-host/contracts/**"
-      - "products/izakhono-host/runtime/compute-worker/**"\n      - "products/izakhono-host/runtime/build-boundary/**"
+      - "products/izakhono-host/runtime/compute-worker/**"
+      - "products/izakhono-host/runtime/build-boundary/**"
       - ".github/workflows/izakhono-host-build-boundary.yml"
   workflow_dispatch:
 
