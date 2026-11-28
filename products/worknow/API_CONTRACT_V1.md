@@ -5,8 +5,8 @@ This contract defines the HTTP boundary for the first South African Connector Mo
 ## Security invariants
 
 - Authentication is performed by trusted identity middleware. Never accept subject, tenant, employer role or verification state from request JSON.
-- Resolve active tenant membership server-side for every request.
-- All SQL is parameterized. Every query is tenant-scoped; employer reads/writes enforce employer membership and permitted role.
+- Resolve the authenticated customer identity server-side for every request. Employer operations additionally resolve active membership in the employer's tenant; candidates do not need membership in an employer tenant.
+- All SQL is parameterized. Employer reads/writes enforce employer-tenant scope and employer membership. Candidate application reads are scoped by authenticated applicant subject across employer tenants, never by a client-supplied tenant.
 - Public vacancy reads expose only approved fields for published ZA vacancies.
 - Candidate applications go directly to the named employer. Connector Mode does not shortlist, rank, refer or charge fees.
 - No CV/document upload in this first API slice.
@@ -47,12 +47,12 @@ Requires authenticated candidate. Request body only:
 - directEmployerConsent: true
 - privacyNoticeVersion: current published notice version
 
-The server derives applicant subject and tenant context, verifies the vacancy is published and accepts applications, records consent time, and creates the application. No employer ID, applicant ID, status, consent timestamp or tenant ID may be client supplied. Return application receipt and named employer; do not expose other applicants.
+The server derives applicant subject from the verified customer session, resolves the published vacancy and its employer tenant from the database, records consent time, and creates an application under the employer tenant. The candidate is not required to join or learn the employer's tenant ID. No employer ID, applicant ID, status, consent timestamp or tenant ID may be client supplied. Return application receipt and named employer; do not expose other applicants.
 
 ### Applicant application status
 GET /api/worknow/v1/me/applications/:applicationId
 
-Requires applicant ownership. Return only that applicant's application status, vacancy summary, named employer, submission/receipt timestamps and withdrawal options. A mismatch returns generic not-found and is audited as denied.
+Requires applicant ownership by authenticated subject ID. The lookup is subject-scoped across employer tenants and returns only that applicant's application status, vacancy summary, named employer, submission/receipt timestamps and withdrawal options. A mismatch returns generic not-found and is audited as denied.
 
 ### Employer receipt acknowledgement
 POST /api/worknow/v1/employers/:employerId/applications/:applicationId/acknowledge
@@ -62,7 +62,7 @@ Requires verified employer and owner/admin/recruiter membership for the exact em
 ### Candidate withdrawal
 POST /api/worknow/v1/me/applications/:applicationId/withdraw
 
-Requires applicant ownership. Only valid from an active application state. Record withdrawal timestamp, retain minimum legally required evidence and trigger applicable employer notification. Never erase audit history; handle deletion requests under a separately reviewed retention policy.
+Requires applicant ownership by authenticated subject ID, independent of employer tenant membership. Only valid from an active application state. Record withdrawal timestamp, retain minimum legally required evidence and trigger applicable employer notification. Never erase audit history; handle deletion requests under a separately reviewed retention policy.
 
 ## Standard responses
 
