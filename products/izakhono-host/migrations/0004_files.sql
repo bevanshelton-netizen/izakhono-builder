@@ -9,14 +9,13 @@ CREATE TABLE IF NOT EXISTS host_files (
   status TEXT NOT NULL DEFAULT 'pending_upload'
     CHECK (status IN ('pending_upload','active','quarantined','deleting','deleted','failed')),
   created_by TEXT NOT NULL DEFAULT 'system',
+  upload_token_hash TEXT,
+  upload_expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at TIMESTAMPTZ
 );
-
-CREATE INDEX IF NOT EXISTS host_files_customer_created_idx
-  ON host_files(customer_id, created_at DESC);
-
+CREATE INDEX IF NOT EXISTS host_files_customer_created_idx ON host_files(customer_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS host_file_links (
   id TEXT PRIMARY KEY,
   file_id TEXT NOT NULL REFERENCES host_files(id) ON DELETE RESTRICT,
@@ -32,12 +31,11 @@ CREATE TABLE IF NOT EXISTS host_file_links (
   last_downloaded_at TIMESTAMPTZ,
   CHECK (download_count <= max_downloads)
 );
-
 CREATE INDEX IF NOT EXISTS host_file_links_file_idx ON host_file_links(file_id);
 CREATE INDEX IF NOT EXISTS host_file_links_expiry_idx ON host_file_links(expires_at);
-
 CREATE TABLE IF NOT EXISTS host_file_audit_events (
   id TEXT PRIMARY KEY,
+  customer_id TEXT REFERENCES host_customers(id) ON DELETE RESTRICT,
   file_id TEXT REFERENCES host_files(id) ON DELETE RESTRICT,
   link_id TEXT REFERENCES host_file_links(id) ON DELETE RESTRICT,
   event_type TEXT NOT NULL,
@@ -46,6 +44,4 @@ CREATE TABLE IF NOT EXISTS host_file_audit_events (
   detail_json JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
-CREATE INDEX IF NOT EXISTS host_file_audit_file_created_idx
-  ON host_file_audit_events(file_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS host_file_audit_file_created_idx ON host_file_audit_events(file_id, created_at DESC);
