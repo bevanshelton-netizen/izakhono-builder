@@ -84,7 +84,7 @@ export function verifyBuildResult(result, publicKeys, expected, now = Date.now()
   if (result.request_id !== expected?.request_id || result.project_id !== expected?.project_id || result.source_commit_sha !== expected?.source_commit_sha || result.manifest_digest !== expected?.manifest_digest) return fail('BINDING_MISMATCH','Result does not match the authorized request');
   if (expected?.expires_at && (!isDate(expected.expires_at) || Date.parse(result.completed_at) > Date.parse(expected.expires_at))) return fail('AUTHORIZATION_EXPIRED','Result completed after the request authorization expired');
   const key = publicKeys?.[result.signer_key_id];
-  if (typeof key !== 'string' || typeof result.signature !== 'string' || result.signature.length < 32 || result.signature.length > 2048) return fail('SIGNATURE_KEY','Unknown signer or invalid signature encoding');
+  if (!key || typeof result.signature !== 'string' || result.signature.length < 32 || result.signature.length > 2048) return fail('SIGNATURE_KEY','Unknown signer or invalid signature encoding');
   let signature;
   try { signature = Buffer.from(result.signature, 'base64'); } catch { return fail('SIGNATURE_ENCODING','Invalid signature encoding'); }
   if (signature.length === 0 || signature.toString('base64') !== result.signature) return fail('SIGNATURE_ENCODING','Signature must be canonical base64');
