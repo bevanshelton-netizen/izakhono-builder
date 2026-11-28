@@ -48,8 +48,9 @@ export async function prepareSourceMedia(
   maxBytes = 100 * 1024 * 1024,
 ): Promise<PreparedSourceMedia> {
   const source = asset.sourceEvidence;
-  if (asset.role !== 'source' || asset.status !== 'completed' || !asset.storageKey || !asset.contentHash
+  if (!['image', 'video', 'audio'].includes(asset.kind) || asset.role !== 'source' || asset.status !== 'completed' || !asset.storageKey || !asset.contentHash
     || !source || source.schema !== 'izakhono.creator/source-media-evidence-v1'
+    || source.mimeType !== asset.mimeType
     || !hasVerifiedSourceRights(asset)) {
     throw new Error('Source preparation requires a completed, stored source asset with verified rights.');
   }
