@@ -252,7 +252,7 @@ test('loopback HTTP broker requires authentication and returns single-use capabi
 });
 test('HTTP broker refuses non-loopback binding',()=>{
   const pair=crypto.generateKeyPairSync('ed25519');
-  assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:{authorizeOnce(){}},adminToken:'secret',host:'0.0.0.0'}),/loopback/);
+  assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:{authorizeOnce(){}},adminToken:'a-strong-test-only-broker-secret-with-over-32-characters',host:'0.0.0.0'}),/loopback/);
 });
 
 test('executor rejects expired capabilities and untrusted signer keys',async()=>{
@@ -262,4 +262,12 @@ test('executor rejects expired capabilities and untrusted signer keys',async()=>
   const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
   assert.equal(verifyBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,now+61_000).code,'TOKEN_EXPIRED');
   assert.equal(verifyBuildAuthorization(issued.token,{},binding,now).code,'VERIFIER_CONFIG');
+});
+
+test('HTTP broker rejects weak administrator tokens and non-Ed25519 keys',()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const store={authorizeOnce(){}};
+  assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,adminToken:'short'}),/32-character/);
+  const rsa=crypto.generateKeyPairSync('rsa',{modulusLength:2048});
+  assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:rsa.privateKey,keyId:'broker-key-v1',store,adminToken:'a-strong-test-only-broker-secret-with-over-32-characters'}),/Ed25519/);
 });
