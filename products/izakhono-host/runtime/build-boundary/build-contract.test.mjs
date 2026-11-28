@@ -285,3 +285,35 @@ test('rejects OCI artifact reference whose digest differs from signed digest',()
   value.signature=crypto.sign(null,Buffer.from(canonicalize(unsigned)),keys.privateKey).toString('base64');
   assert.equal(verifyBuildResult(value,publicKeys,expected,now).code,'ARTIFACT');
 });
+
+test('HTTP broker binds to loopback, authenticates callers and issues scoped capabilities', async () => {
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const claims=new Set(),jtis=new Set(),audit=[];
+  const store={
+    async authorizeOnce(id,record,event){if(claims.has(id))return false;claims.add(id);audit.push(event);return true},
+    async consumeJti(jti){if(jtis.has(jti))return false;jtis.add(jti);return true}
+  };
+  const server=createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'http-test-key',store,adminToken:'test-only-secret'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const address=server.address();
+    assert.equal(address.address,'127.0.0.1');
+    const base='http://127.0.0.1:'+address.port;
+    const health=await fetch(base+'/health');
+    assert.equal(health.status,200);
+    const unauthorized=await fetch(base+'/v1/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(request())});
+    assert.equal(unauthorized.status,401);
+    const payload={...request(),request_id:'req_http_'+crypto.randomUUID().slice(0,8),expires_at:new Date(Date.now()+120_000).toISOString()};
+    const issued=await fetch(base+'/v1/authorize',{method:'POST',headers:{authorization:'Bearer test-only-secret','content-type':'application/json'},body:JSON.stringify(payload)});
+    assert.equal(issued.status,201);
+    const body=await issued.json();
+    assert.equal(body.ok,true);
+    assert.equal(audit.length,1);
+    const replay=await fetch(base+'/v1/authorize',{method:'POST',headers:{authorization:'Bearer test-only-secret','content-type':'application/json'},body:JSON.stringify(payload)});
+    assert.equal(replay.status,409);
+  } finally { await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
+});
+test('HTTP broker refuses non-loopback binding',()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'test',store:{},adminToken:'secret',host:'0.0.0.0'}),/loopback/);
+});
