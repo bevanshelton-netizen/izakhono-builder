@@ -299,6 +299,19 @@ export function createPostgresStore(pool) {
     }));
   }
 
+  async function listDomains() {
+    const result = await pool.query(`
+      SELECT id, customer_id, domain, registrar, dns_provider, verification_status,
+             created_at, updated_at
+      FROM host_domains ORDER BY created_at DESC, id DESC LIMIT 200
+    `);
+    return result.rows.map(row => ({
+      ...row,
+      created_at: new Date(row.created_at).toISOString(),
+      updated_at: new Date(row.updated_at).toISOString(),
+    }));
+  }
+
   async function listJobs() {
     const result = await pool.query(`
       SELECT id, customer_id, job_type, target_id, provider, status, attempts,
@@ -385,7 +398,7 @@ export function createPostgresStore(pool) {
     return true;
   }
 
-  return { loadState, findSiteByDomain, saveChanges, saveState, listCustomers, listJobs, dashboard, onboardCustomer, updateJobStatus, health, close: () => pool.end() };
+  return { loadState, findSiteByDomain, saveChanges, saveState, listCustomers, listDomains, listJobs, dashboard, onboardCustomer, updateJobStatus, health, close: () => pool.end() };
 }
 
 export function createConfiguredPostgresStore(env = process.env) {
