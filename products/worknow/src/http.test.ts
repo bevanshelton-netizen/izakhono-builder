@@ -22,6 +22,9 @@ class FakeDB implements WorknowD1Database {
 }
 async function main() {
   const env={ DB:new FakeDB(), WORKNOW_PRIVACY_NOTICE_VERSION:"za-v1" } as any;
+  const disabled=await worknowHttpRoute(new Request("https://worknow.test/api/worknow/v1/vacancies"),env);
+  assert.equal(disabled?.status,503);
+  env.WORKNOW_ENABLED="true";
   const publicResponse=await worknowHttpRoute(new Request("https://worknow.test/api/worknow/v1/vacancies"),env);
   assert.equal(publicResponse?.status,200);
   const publicBody=await publicResponse!.json() as any;
