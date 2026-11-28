@@ -40,3 +40,5 @@ Before route enforcement is enabled:
 No FORTRESS credentials have been provisioned. No live tenant mappings or grants have been created. No production route behavior has changed.
 
 The signature canonicalization is cross-language deterministic: UTF-8 JSON, object keys sorted by Unicode code point, compact separators, unescaped UTF-8 characters, and the signature field excluded from the signed payload. The client uses the same ordering and UTF-8 JSON representation before HMAC verification.
+
+FORTRESS persists each decision and enforces per-workload request-ID idempotency. Reusing the same request ID and identical payload returns the original decision; reusing it with a different payload returns HTTP 409. HOST generates a new UUID for every decision call and does not cache decisions. The 15-second expiry is the maximum validity window, including after a grant is revoked.
