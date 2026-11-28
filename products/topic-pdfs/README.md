@@ -78,6 +78,10 @@ Topic selection is global, but advice must be localised when laws, regulators, p
 - Never market an independent guide as institution-approved without documented permission.
 - Keep revision history and withdraw or correct material when important errors are found.
 
+## Editorial and specialist review
+
+Use `EDITORIAL-AND-SPECIALIST-REVIEW-RECORD.md` for a version-specific review decision and `templates/review-record.template.json` for structured records. Reviewer approval is limited to declared competence and scope; the publisher's release decision remains separate.
+
 ## Evidence and source control
 
 Every guide maintains an internal evidence source ledger mapping material claims to named sources, exact passages, jurisdiction, access date, reliability limitations and rights notes. See `EVIDENCE-SOURCE-LEDGER-GUIDE.md`. The TPDF-001 working ledger is `products/TPDF-001-source-ledger.json`; it is deliberately marked pending until a human verifies each source and claim.
