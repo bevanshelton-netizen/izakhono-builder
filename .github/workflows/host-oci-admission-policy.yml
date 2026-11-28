@@ -6,6 +6,8 @@ on:
     paths:
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   push:
     branches: [feat/host-nav-oci-executor-policy-v1]
@@ -31,4 +33,4 @@ jobs:
       - name: Syntax-check policy
         run: node --check products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs
       - name: Run admission security tests
-        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs
+        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs
