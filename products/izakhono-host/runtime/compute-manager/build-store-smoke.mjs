@@ -13,7 +13,7 @@ const expiresAt=new Date(Date.now()+60_000).toISOString();
 try{
   await store.initialize();
   const record={jti,expires_at:expiresAt,project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40)};
-  const event={action:'build.authorization_issued',request_id:requestId,at:new Date().toISOString()};
+  const event={action:'build.authorization_issued',request_id:requestId,jti,at:new Date().toISOString()};
   assert.equal(await store.authorizeOnce(requestId,record,event),true,'first authorization claim must succeed');
   assert.equal(await store.authorizeOnce(requestId,record,event),false,'duplicate request ID must be rejected');
   assert.equal(await store.consumeJti(jti,expiresAt,{action:'build.authorization_redeemed',request_id:requestId,jti}),true,'first token redemption must succeed');
