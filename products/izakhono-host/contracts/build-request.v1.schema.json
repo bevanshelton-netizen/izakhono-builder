@@ -14,6 +14,7 @@
     "build_profile",
     "resource_class",
     "source_policy_id",
+    "source_policy_digest",
     "network_policy_id",
     "artifact_policy_id",
     "requested_by",
@@ -95,6 +96,10 @@
       "minLength": 3,
       "maxLength": 80,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]+$"
+    },
+    "source_policy_digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
     }
   }
 }
