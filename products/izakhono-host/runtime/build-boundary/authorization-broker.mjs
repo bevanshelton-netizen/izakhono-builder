@@ -44,7 +44,7 @@ export async function redeemBuildAuthorization(token,publicKeys,expected,store,n
   const checked=verifyBuildAuthorization(token,publicKeys,expected,now);
   if(!checked.ok)return checked;
   if(!store||typeof store.consumeJti!=='function')return {ok:false,code:'REDEMPTION_STORE_REQUIRED',message:'Durable single-use token redemption is required'};
-  try{if(!await store.consumeJti(checked.claims.jti,new Date(checked.claims.exp*1000).toISOString()))return {ok:false,code:'TOKEN_REPLAY',message:'Authorization token has already been redeemed'}}
+  try{const auditEvent={action:'build.authorization_redeemed',at:new Date(now).toISOString(),request_id:checked.claims.request_id,jti:checked.claims.jti,project_id:checked.claims.project_id,source_commit_sha:checked.claims.source_commit_sha};if(!await store.consumeJti(checked.claims.jti,new Date(checked.claims.exp*1000).toISOString(),auditEvent))return {ok:false,code:'TOKEN_REPLAY',message:'Authorization token has already been redeemed'}}
   catch{return {ok:false,code:'REDEMPTION_STORE_FAILURE',message:'Token redemption store failed; execution denied'}}
   return {ok:true,claims:checked.claims};
 }
