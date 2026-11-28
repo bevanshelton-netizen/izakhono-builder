@@ -45,7 +45,7 @@ class ProvisionerWorker:
         self.recovery = None
         if recovery_store is not None:
             from recovery_orchestrator import RecoveryOrchestrator
-            self.recovery = RecoveryOrchestrator(recovery_store, recovery_executors or {})
+            self.recovery = RecoveryOrchestrator(self.store, recovery_store, recovery_executors or {})
 
     def _executor(self) -> AdapterExecutor:
         return AdapterExecutor(self.registry, self.implementations)
@@ -137,6 +137,10 @@ class ProvisionerWorker:
         result = self.process_job(job)
         if result.status == "retry":
             self.queue.retry(job, retryable=True, error_code="ADAPTER_EXECUTION_FAILED")
+        elif result.status == "verified" and job.state not in {State.HANDOVER_READY.value, State.BLOCKED.value}:
+            # A job advances one capability per execution; put the next state back
+            # on the queue so the durable worker can continue the pipeline.
+            self.queue.enqueue(job)
         return result
 
 if __name__ == "__main__":
