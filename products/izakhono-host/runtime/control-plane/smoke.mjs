@@ -9,7 +9,7 @@ const port = 18080 + Math.floor(Math.random() * 500);
 const token = 'smoke-token';
 const child = spawn(process.execPath, ['server.mjs'], {
   cwd: new URL('.', import.meta.url).pathname,
-  env: {...process.env, PORT:String(port), DATA_DIR:root, HOST_RUNTIME_TOKEN:token},
+  env: {...process.env, PORT:String(port), DATA_DIR:root, HOST_RUNTIME_TOKEN:token, HOST_STORAGE_DRIVER:'filesystem'},
   stdio:['ignore','pipe','pipe']
 });
 const childExit = new Promise(resolve => {
@@ -18,11 +18,11 @@ const childExit = new Promise(resolve => {
 
 const base = `http://127.0.0.1:${port}`;
 async function waitForHealth() {
-  for (let i=0;i<40;i++) {
+  for (let i=0;i<100;i++) {
     try { const r=await fetch(base+'/health'); if(r.ok) return; } catch {}
-    await new Promise(r=>setTimeout(r,100));
+    await new Promise(r=>setTimeout(r,200));
   }
-  throw new Error('runtime did not become healthy');
+  throw new Error(`runtime did not become healthy; child=${JSON.stringify(await Promise.race([childExit, Promise.resolve('still-running')]))}`);
 }
 async function request(path, init={}) {
   const r=await fetch(base+path, {headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},...init});
