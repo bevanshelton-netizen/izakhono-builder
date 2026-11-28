@@ -45,11 +45,10 @@ export function validateBuildRequest(request, policy, now = Date.now()) {
   if (expiry <= now) return fail('EXPIRED','Build request has expired');
   if (expiry > now + 15 * 60 * 1000) return fail('EXPIRY_TOO_LONG','Build request expiry may not exceed 15 minutes');
   if (request.correlation_id !== undefined && (typeof request.correlation_id !== 'string' || !ID.test(request.correlation_id))) return fail('CORRELATION_ID','Invalid correlation identifier');
-  if (!policy || !Array.isArray(policy.projects) || !Array.isArray(policy.repositories) || !Array.isArray(policy.sourcePolicies) || !Array.isArray(policy.sourcePolicyDigests) || !Array.isArray(policy.networkPolicies) || !Array.isArray(policy.artifactPolicies)) return fail('POLICY_UNAVAILABLE','A complete authorization policy is required');
+  if (!policy || !Array.isArray(policy.projects) || !Array.isArray(policy.repositories) || !Array.isArray(policy.sourcePolicyBindings) || !Array.isArray(policy.networkPolicies) || !Array.isArray(policy.artifactPolicies)) return fail('POLICY_UNAVAILABLE','A complete authorization policy is required');
   if (!policy.projects.includes(request.project_id)) return fail('PROJECT_DENIED','Project is not authorized');
   if (!policy.repositories.includes(request.source_repository_id)) return fail('REPOSITORY_DENIED','Repository is not authorized');
-  if (!policy.sourcePolicies.includes(request.source_policy_id)) return fail('SOURCE_POLICY_DENIED','Source policy is not authorized');
-  if (!policy.sourcePolicyDigests.includes(request.source_policy_digest)) return fail('SOURCE_POLICY_DIGEST_DENIED','Source policy manifest digest is not authorized');
+  if (!policy.sourcePolicyBindings.some(binding => binding && binding.id === request.source_policy_id && binding.digest === request.source_policy_digest)) return fail('SOURCE_POLICY_BINDING_DENIED','Source policy ID and exact manifest digest are not an approved pair');
   if (!policy.networkPolicies.includes(request.network_policy_id)) return fail('NETWORK_POLICY_DENIED','Network policy is not authorized');
   if (!policy.artifactPolicies.includes(request.artifact_policy_id)) return fail('ARTIFACT_POLICY_DENIED','Artifact policy is not authorized');
   if ((policy.profiles !== undefined && !Array.isArray(policy.profiles)) || (policy.resourceClasses !== undefined && !Array.isArray(policy.resourceClasses))) return fail('POLICY_INVALID','Optional build policy lists must be arrays');
