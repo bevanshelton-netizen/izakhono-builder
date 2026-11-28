@@ -16,7 +16,7 @@ export async function authorizeBuildRequest(request,{policy,privateKey,keyId,sto
   const payload=b64url(canonicalize(claims)),input='IZKH-BUILD-AUTH-V1.'+payload;
   let signature;
   try{signature=crypto.sign(null,Buffer.from(input),privateKey).toString('base64url')}catch{return {ok:false,code:'SIGNING_FAILED',message:'Broker could not sign authorization'}};
-  const token=input+'.'+signature,record={request_id:request.request_id,jti:claims.jti,expires_at:new Date(expiresAt).toISOString(),project_id:request.project_id,source_commit_sha:request.source_commit_sha};
+  const token=input+'.'+signature,record={request_id:request.request_id,jti:claims.jti,expires_at:new Date(expiresAt).toISOString(),project_id:request.project_id,source_commit_sha:request.source_commit_sha,source_policy_id:request.source_policy_id};
   try{
     const auditEvent={action:'build.authorization_issued',at:new Date(now).toISOString(),actor:request.requested_by,request_id:request.request_id,jti:claims.jti,project_id:request.project_id,source_commit_sha:request.source_commit_sha,source_policy_id:request.source_policy_id,expires_at:record.expires_at};
     if(!await store.authorizeOnce(request.request_id,record,auditEvent))return {ok:false,code:'REPLAY',message:'Request ID has already been authorized or claimed'};
