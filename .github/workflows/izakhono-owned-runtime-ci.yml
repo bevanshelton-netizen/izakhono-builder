@@ -41,11 +41,11 @@ jobs:
       - name: Install runtime dependencies
         run: npm install --no-audit --no-fund
       - name: Syntax check
-        run: node --check server.mjs && node --check migrate.mjs
+        run: node --check server.mjs && node --check migrate.mjs && node --check postgres-store.mjs
       - name: PostgreSQL migration integration tests
         env:
           DATABASE_URL: postgresql://izakhono_test:izakhono_test@127.0.0.1:5432/izakhono_test
-        run: npm run test:migrations
+        run: npm run test:migrations && npm run test:store
       - name: Container build
         run: docker build -t izakhono-host-runtime:ci .
       - name: Smoke start
