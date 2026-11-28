@@ -22,6 +22,18 @@ try{
   assert.equal(audit.rowCount,1,'authorization and audit must commit together exactly once');
   const redemptionAudit=await pool.query('SELECT event FROM izakhono_build_audit WHERE event->>\'jti\'=$1',[jti]);
   assert.equal(redemptionAudit.rowCount,2,'authorization and redemption must each have an audit event');
+  const concurrentId='ci_'+crypto.randomUUID(),concurrentJti=crypto.randomUUID();
+  const concurrentRecord={...record,jti:concurrentJti};
+  const concurrentResults=await Promise.all([
+    store.authorizeOnce(concurrentId,concurrentRecord,{action:'build.authorization_issued',request_id:concurrentId,jti:concurrentJti}),
+    store.authorizeOnce(concurrentId,concurrentRecord,{action:'build.authorization_issued',request_id:concurrentId,jti:concurrentJti})
+  ]);
+  assert.equal(concurrentResults.filter(Boolean).length,1,'concurrent duplicate request claims must have one winner');
+  const redemptionResults=await Promise.all([
+    store.consumeJti(concurrentJti,expiresAt,{action:'build.authorization_redeemed',request_id:concurrentId,jti:concurrentJti}),
+    store.consumeJti(concurrentJti,expiresAt,{action:'build.authorization_redeemed',request_id:concurrentId,jti:concurrentJti})
+  ]);
+  assert.equal(redemptionResults.filter(Boolean).length,1,'concurrent duplicate token redemptions must have one winner');
   const pruned=await store.pruneExpired(new Date(Date.now()+120_000));
   assert.ok(pruned.authorizations>=1,'expired authorization should be prunable');
   assert.ok(pruned.redemptions>=1,'expired redemption should be prunable');
