@@ -90,8 +90,8 @@ export class D1WorknowStore implements WorknowStore {
     return mapApplication(r);
   }
 
-  async acknowledgeWithAudit(input:{tenantId:string;application:Application;requestId:string;actorSubjectId:string}):Promise<ApplicationRecord> {
-    const a=input.application, now=this.clock();
+  async acknowledgeWithAudit(input:{tenantId:string;application:Application;requestId:string;actorSubjectId:string;receivedAt:string}):Promise<ApplicationRecord> {
+    const a=input.application, now=input.receivedAt;
     await this.db.batch([
       this.db.prepare(`UPDATE worknow_applications SET status='employer_received',employer_received_at=?
         WHERE tenant_id=? AND id=? AND employer_id=? AND status='submitted'`)
