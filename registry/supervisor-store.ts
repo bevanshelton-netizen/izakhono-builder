@@ -1,7 +1,7 @@
 import {D1Database} from './d1-store';
 import {evaluateWorkerPolicy} from './workers';
 
-export type SupervisorStatus='queued'|'running'|'verified'|'completed'|'blocked'|'failed';
+export type SupervisorStatus='queued'|'running'|'verified'|'completed'|'blocked'|'failed'|'cancelled';
 export type SupervisorRisk='low'|'medium'|'high';
 export type SupervisorJob={
   id:string; source:string; sourceId:string; title:string; workerId:string;
@@ -77,8 +77,32 @@ export async function listSupervisorJobs(db:D1Database,status?:SupervisorStatus)
 
 export async function supervisorCounts(db:D1Database){
  const r=await db.prepare('SELECT status,COUNT(*) as count FROM supervisor_jobs GROUP BY status').all<{status:SupervisorStatus;count:number}>();
- const counts={queued:0,running:0,verified:0,completed:0,blocked:0,failed:0};
+ const counts={queued:0,running:0,verified:0,completed:0,blocked:0,failed:0,cancelled:0};
  for(const row of r.results)counts[row.status]=Number(row.count); return counts;
+}
+
+
+/**
+ * Cancels work only before execution has been claimed. Running work must use a
+ * cooperative cancellation protocol; invalidating its lease alone cannot undo
+ * a side effect already in progress.
+ */
+export async function cancelSupervisorJob(db:D1Database,id:string,actor:string,reason='cancelled by operator'){
+  if(!id.trim()||!actor.trim())throw new Error('job id and actor are required');
+  const current=await db.prepare('SELECT status FROM supervisor_jobs WHERE id=?').bind(id).first<{status:SupervisorStatus}>();
+  if(!current)throw new Error(`Unknown supervisor job: ${id}`);
+  if(!['queued','blocked','failed'].includes(current.status)){
+    throw new Error(current.status==='running'
+      ? 'Running jobs require cooperative cancellation and cannot be force-cancelled'
+      : `Job cannot be cancelled from ${current.status}`);
+  }
+  const at=new Date().toISOString();
+  const updated=await db.prepare('UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status=?')
+    .bind('cancelled',at,id,current.status).run() as {meta?:{changes?:number}};
+  if(updated.meta?.changes!==1)throw new Error('Job changed while cancellation was being requested');
+  await db.prepare('INSERT INTO supervisor_job_events(id,job_id,at,from_status,to_status,actor,detail_json) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(),id,at,current.status,'cancelled',actor,JSON.stringify({reason})).run();
+  return {id,status:'cancelled' as const,updatedAt:at};
 }
 
 export type SupervisorLease = {
