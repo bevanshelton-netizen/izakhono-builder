@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createOciRuntimeAdapter } from './oci-runtime-adapter.mjs';
@@ -80,7 +81,7 @@ test('provisions a digest-pinned, rootless container with bounded resources and 
   assert.equal(Object.hasOwn(create, 'command'), false);
   assert.equal(Object.hasOwn(create, 'entrypoint'), false);
   assert.deepEqual(create.mounts, [{
-    type: 'volume', source: 'izakhono-izakhono-nav-data',
+    type: 'volume', source: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data',
     target: '/var/lib/izakhono/workload-data', readOnly: false, quotaBytes: 4096 * 1024 * 1024
   }]);
   assert.equal(calls[0][0], 'authorize');
@@ -104,7 +105,7 @@ test('rejects unmapped digests and unapproved runtime bindings before container 
 
 test('starts, inspects and compares the exact immutable image digest', async () => {
   const { adapter } = harness();
-  const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-izakhono-nav-data' };
+  const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
   await adapter.deploy({ resource });
   assert.deepEqual(await adapter.inspect({ resource }), { healthy: true, releaseDigest: 'a'.repeat(64) });
 });
