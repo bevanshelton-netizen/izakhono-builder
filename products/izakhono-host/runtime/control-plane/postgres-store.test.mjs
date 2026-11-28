@@ -96,6 +96,15 @@ test('PostgreSQL site store persists and reloads site and deployment state', { s
     );
     assert.equal(nativeDns.rows[0].dns_provider, 'pending-owned-dns');
 
+    const updatedJob = await store.updateJobStatus('job_store_test', 'verified', { operator: 'ci-test' });
+    assert.equal(updatedJob.status, 'verified');
+    assert.deepEqual(JSON.parse(updatedJob.result_json), { operator: 'ci-test' });
+    assert.equal(await store.updateJobStatus('missing-job', 'failed'), null);
+    const jobAudit = await pool.query(
+      "SELECT count(*)::int AS n FROM host_audit_events WHERE customer_id='customer_store_test' AND event_type='job.status_changed'",
+    );
+    assert.equal(jobAudit.rows[0].n, 1, 'job status changes must produce an audit event');
+
     await store.saveChanges(site, deployment);
     const count = await pool.query('SELECT count(*)::int AS n FROM host_deployments');
     assert.equal(count.rows[0].n, 1, 'deployment upsert must be idempotent');
