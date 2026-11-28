@@ -32,6 +32,13 @@ async function candidate(request: Request, env: WorknowHttpEnv) {
   if (!token) return null;
   return resolveWorknowCandidate(env.DB, token);
 }
+async function consumeCandidateApplicationLimit(env: WorknowHttpEnv, subjectId: string, now = new Date()): Promise<boolean> {
+  const windowStart = new Date(Math.floor(now.getTime() / 3600000) * 3600000).toISOString();
+  const key = 'candidate-application:' + subjectId;
+  const row = await env.DB.prepare("INSERT INTO worknow_rate_limit_buckets(scope_key,window_start,request_count,updated_at) VALUES(?,?,1,?) ON CONFLICT(scope_key) DO UPDATE SET request_count=CASE WHEN worknow_rate_limit_buckets.window_start < excluded.window_start THEN 1 ELSE worknow_rate_limit_buckets.request_count+1 END, window_start=excluded.window_start, updated_at=excluded.updated_at RETURNING request_count").bind(key,windowStart,now.toISOString()).first<{request_count:number}>();
+  return Boolean(row && row.request_count <= 10);
+}
+
 async function parseJson(request: Request, maximumBytes = 16_384): Promise<any> {
   if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
     throw new Error("Expected application/json");
@@ -76,6 +83,8 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
 
     const adapter = new WorknowServerAdapter(new D1WorknowStore(env.DB));
     if (request.method === "POST" && url.pathname.includes("/vacancies/") && url.pathname.endsWith("/applications")) {
+      const allowed = await consumeCandidateApplicationLimit(env, actor.subjectId);
+      if (!allowed) return safeError(rid,"RATE_LIMITED","Application submission limit reached. Try again later.",429);
       if (!sameOriginMutation(request)) return safeError(rid,"CSRF_REJECTED","Request origin could not be verified.",403);
       const vacancyId = decodeURIComponent(url.pathname.split("/").at(-2) || "");
       const body = await parseJson(request);
