@@ -13,6 +13,16 @@ if [[ "$NAV_DOMAIN" == *"://"* || "$NAV_DOMAIN" == */* || "$NAV_DOMAIN" == *" "*
   exit 31
 fi
 
+ENGINE_URL="http://127.0.0.1:${NAV_ENGINE_PORT:-8788}"
+WEB_URL="http://127.0.0.1:${NAV_WEB_PORT:-8787}"
+curl -fsS --max-time 8 "$ENGINE_URL/api/health" >/dev/null || {
+  echo "Private NAV engine is not healthy; refusing public edge activation." >&2
+  exit 32
+}
+curl -fsS --max-time 8 "$WEB_URL/" | grep -q 'IZAKHONO NAV' || {
+  echo "Private NAV web gateway is not ready; refusing public edge activation." >&2
+  exit 33
+}
 docker compose -f infra/contabo/nav-compose.yml config --quiet
 echo "[NAV] enabling Caddy HTTPS edge for $NAV_DOMAIN"
 NAV_DOMAIN="$NAV_DOMAIN" docker compose -f infra/contabo/nav-compose.yml up -d
