@@ -21,3 +21,8 @@ The policy must be called by a future trusted server-side executor before provis
 ## Verification
 
 The test suite exercises allow-list enforcement, provenance fail-closed behavior, closed request fields, isolation requirements, resource ceilings, network policy and persistent-volume retention. CI is required before any follow-on executor integration.
+
+
+## Signed provenance verifier
+
+The follow-on verifier uses Node.js built-in Ed25519 verification. It accepts only a server-configured trusted-key map and issuer allow-list. The signature covers the exact base64url payload bytes; the parsed statement must bind the expected immutable image digest and workload class, carry a trusted issuer, and fall within the configured age/expiry window. Unknown keys, malformed payloads, invalid signatures, mismatched subjects, expired/future statements and verifier errors all reject. Private signing keys are not stored in this repository.
