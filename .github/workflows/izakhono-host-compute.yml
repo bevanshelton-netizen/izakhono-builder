@@ -50,6 +50,7 @@ jobs:
           node --check products/izakhono-host/runtime/compute-worker/worker.mjs
           node --check products/izakhono-host/runtime/compute-manager/smoke.mjs
           node --check products/izakhono-host/runtime/compute-manager/build-store-smoke.mjs
+          node --check products/izakhono-host/runtime/compute-manager/build-broker.mjs
           node --check products/izakhono-host/runtime/build-boundary/postgres-build-store.mjs
           bash -n products/izakhono-host/COMPUTE-ONLY-ACTIVATE.sh
           bash -n products/izakhono-host/ENROLL-COMPUTE-NODE.sh
