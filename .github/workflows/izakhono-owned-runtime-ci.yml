@@ -68,6 +68,8 @@ jobs:
           PORT: 18081
           DATA_DIR: /tmp/izakhono-host-ci-data
         run: |
+          set -euo pipefail
+          test "${HOST_RUNTIME_TOKEN}" = "ci-token"
           mkdir -p "$DATA_DIR"
           node server.mjs >/tmp/izakhono-host-ci.log 2>&1 &
           server_pid=$!
@@ -77,12 +79,12 @@ jobs:
             sleep 1
           done
           grep -q '"storage":"postgres"' /tmp/izakhono-host-health.json
-          curl -fsS -X POST http://127.0.0.1:18081/api/sites/provision -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"domain":"ci-owned-runtime.example"}' >/tmp/izakhono-host-provision.json
+          curl -fsS -X POST http://127.0.0.1:18081/api/sites/provision -H "Authorization: Bearer ${HOST_RUNTIME_TOKEN}" -H 'Content-Type: application/json' -d '{"domain":"ci-owned-runtime.example"}' >/tmp/izakhono-host-provision.json
           grep -q 'ci-owned-runtime.example' /tmp/izakhono-host-provision.json
           curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-owned-runtime.example'
           curl -fsS http://127.0.0.1:18081/api/health | grep -q '"ok":true'
           curl -fsS http://127.0.0.1:18081/api/dashboard -H 'Authorization: Bearer ci-token' | grep -q '"metrics"'
-          curl -fsS http://127.0.0.1:18081/api/customers -H 'x-host-admin-secret: ci-token' | grep -q '"customers"'
+          curl -fsS http://127.0.0.1:18081/api/customers -H "x-host-admin-secret: ${HOST_RUNTIME_TOKEN}" | grep -q '"customers"'
           curl -fsS -X POST http://127.0.0.1:18081/api/onboard -H 'Authorization: Bearer ci-token' -H 'Idempotency-Key: ci-onboard-key-001' -H 'Content-Type: application/json' -d '{"legal_name":"CI Onboarding Ltd","domain":"ci-onboard.example"}' >/tmp/izakhono-host-onboard.json
           grep -q '"customer_id"' /tmp/izakhono-host-onboard.json
           curl -fsS -X POST http://127.0.0.1:18081/api/onboard -H 'Authorization: Bearer ci-token' -H 'Idempotency-Key: ci-onboard-key-001' -H 'Content-Type: application/json' -d '{"legal_name":"CI Onboarding Ltd","domain":"ci-onboard.example"}' | grep -q '"replayed":true'
