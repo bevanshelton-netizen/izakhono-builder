@@ -29,6 +29,7 @@ function signedDecision(overrides = {}) {
 }
 
 function clientFor(decision, options = {}) {
+  const { corruptSignature = false, responseRequestId = null, ...clientOptions } = options;
   return createFortressAuthorizationClient({
     baseUrl: 'https://fortress.example',
     apiKey,
@@ -41,10 +42,11 @@ function clientFor(decision, options = {}) {
       assert.equal(requestBody.contract_version, '1');
       assert.ok(requestBody.request_id);
       const { decision_signature, ...fields } = decision;
-      const responseDecision = signedDecision({ ...fields, request_id: requestBody.request_id });
+      const responseDecision = signedDecision({ ...fields, request_id: responseRequestId || requestBody.request_id });
+      if (corruptSignature) responseDecision.decision_signature = '0'.repeat(64);
       return new Response(JSON.stringify(responseDecision), { status: 200, headers: { 'content-type': 'application/json' } });
     },
-    ...options,
+    ...clientOptions,
   });
 }
 
@@ -63,9 +65,10 @@ test('accepts a signed, fresh, exact tenant/action/resource allow decision', asy
 });
 
 test('fails closed on invalid response signature', async () => {
-  const decision = signedDecision();
-  decision.host_tenant_id = 'attacker-tenant';
-  await assert.rejects(clientFor(decision).authorize(request), { code: 'SIGNATURE_INVALID' });
+  await assert.rejects(
+    clientFor(signedDecision(), { corruptSignature: true }).authorize(request),
+    { code: 'SIGNATURE_INVALID' },
+  );
 });
 
 test('fails closed when the signed tenant mapping differs from the expected tenant', async () => {
