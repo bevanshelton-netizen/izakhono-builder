@@ -49,6 +49,8 @@ jobs:
           node --check products/izakhono-host/runtime/compute-manager/server.mjs
           node --check products/izakhono-host/runtime/compute-worker/worker.mjs
           node --check products/izakhono-host/runtime/compute-manager/smoke.mjs
+          node --check products/izakhono-host/runtime/compute-manager/build-store-smoke.mjs
+          node --check products/izakhono-host/runtime/build-boundary/postgres-build-store.mjs
           bash -n products/izakhono-host/COMPUTE-ONLY-ACTIVATE.sh
           bash -n products/izakhono-host/ENROLL-COMPUTE-NODE.sh
           bash -n products/izakhono-host/worker-node/ACTIVATE-WORKER.sh
@@ -58,7 +60,9 @@ jobs:
         run: npm install --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Test compute manager and real worker
         working-directory: products/izakhono-host/runtime/compute-manager
-        run: node smoke.mjs
+        run: |
+          node smoke.mjs
+          node build-store-smoke.mjs
       - name: Validate owned Docker Compose configuration
         working-directory: products/izakhono-host
         run: |
