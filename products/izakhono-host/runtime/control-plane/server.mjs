@@ -80,7 +80,8 @@ async function ensureSiteFiles(site) {
 }
 
 async function findSite(hostname) {
-  const host = String(hostname || '').split(':')[0].toLowerCase().replace(/^www\./, '');
+  const host = String(hostname || '').split(':')[0].toLowerCase().replace(/^www\\./, '');
+  if (postgresStore) return postgresStore.findSiteByDomain(host);
   const state = await loadState();
   return state.sites.find(s => s.domain === host || `www.${s.domain}` === host) || null;
 }
