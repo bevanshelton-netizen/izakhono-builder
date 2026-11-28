@@ -271,37 +271,14 @@ async function handleRequest(req, res) {
     } catch (e) { return json(res,e?.statusCode || 400,{ok:false,error:e?.message || 'Invalid deployment'}); }
   }
 
-  if (req.method === 'POST' && url.pathname.match(/^\/api\/sites\/[^/]+\/accept$/)) {
-    const siteId=url.pathname.split('/')[3];
-    let input;
-    try { input=await body(req); }
-    catch (error) { return json(res,error?.statusCode || 400,{ok:false,error:error?.message || 'Invalid acceptance evidence'}); }
-    const state=await loadState();
-    const site=state.sites.find(s=>s.id===siteId);
-    if(!site) return json(res,404,{ok:false,error:'Site not found'});
-    const required=['https','dns','content'];
-    const evidence=input?.evidence && typeof input.evidence === 'object' ? input.evidence : {};
-    const acceptedEvidence={};
-    for (const kind of required) {
-      const item=evidence[kind] || {};
-      const evidenceId=String(item.evidence_id || '').trim();
-      const observedAt=String(item.observed_at || '');
-      const observedMs=Date.parse(observedAt);
-      const ageMs=Date.now()-observedMs;
-      acceptedEvidence[kind]={
-        verified:item.verified === true && evidenceId.length > 0 && evidenceId.length <= 256
-          && Number.isFinite(observedMs) && ageMs >= -60000 && ageMs <= 24*60*60*1000,
-        evidence_id:evidenceId.slice(0,256),
-        observed_at:observedAt
-      };
-    }
-    site.acceptance=acceptedEvidence;
-    site.public_live=required.every(kind=>acceptedEvidence[kind].verified);
-    site.status=site.public_live?'live':'provisioned';
-    site.accepted_at=site.public_live?new Date().toISOString():null;
-    await persistStateChange(state,site,null);
-    if (!site.public_live) return json(res,409,{ok:false,error:'acceptance_evidence_incomplete',site});
-    return json(res,200,{ok:true,site});
+  if (req.method === 'POST' && url.pathname.match(/^\\/api\\/sites\\/[^/]+\\/accept$/)) {
+    // Fail closed: caller-supplied evidence assertions are not independently verified.
+    // A site cannot be marked public-live until a trusted evidence verifier is integrated.
+    return json(res, 503, {
+      ok: false,
+      error: 'trusted_evidence_verifier_not_configured',
+      message: 'Site acceptance is disabled until HTTPS, DNS and content evidence can be independently verified.'
+    });
   }
 
   return json(res,404,{ok:false,error:'Not found'});
