@@ -65,7 +65,7 @@ async function ensureBucket() {
 async function health() {
   if (!READY) return false;
   await pool.query('SELECT 1');
-  const schema = await pool.query(\"SELECT to_regclass('public.host_customers') AS customers, to_regclass('public.host_files') AS files\");
+  const schema = await pool.query("SELECT to_regclass('public.host_customers') AS customers, to_regclass('public.host_files') AS files");
   if (!schema.rows[0]?.customers || !schema.rows[0]?.files) throw new Error('HOST_SCHEMA_MIGRATIONS_REQUIRED');
   await ensureBucket();
   return true;
