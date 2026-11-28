@@ -104,9 +104,7 @@ export class WorknowServerAdapter {
     if (!record || record.applicantId !== ctx.actor.subjectId) {
       throw new WorknowPolicyError("Application not found for this applicant");
     }
-    if (record.status === "withdrawn") {
-      throw new WorknowPolicyError("Application has already been withdrawn");
-    }
+    if (record.status === "withdrawn") return record;
     return this.store.withdrawApplicationWithAudit({
       tenantId: record.tenantId,
       applicationId: record.id,
