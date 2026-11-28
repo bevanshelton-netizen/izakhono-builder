@@ -43,19 +43,19 @@ export function createPostgresStore(pool) {
         await client.query(`
           INSERT INTO host_sites (
             id, customer_id, domain, name, source_ref, runtime, status, public_live,
-            acceptance_json, accepted_at, canonical_host, updated_at
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$3,CURRENT_TIMESTAMP)
+            acceptance_json, accepted_at, created_at, canonical_host, updated_at
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$3,CURRENT_TIMESTAMP)
           ON CONFLICT (id) DO UPDATE SET
             customer_id=EXCLUDED.customer_id, domain=EXCLUDED.domain, name=EXCLUDED.name,
             source_ref=EXCLUDED.source_ref, runtime=EXCLUDED.runtime, status=EXCLUDED.status,
             public_live=EXCLUDED.public_live, acceptance_json=EXCLUDED.acceptance_json,
             accepted_at=EXCLUDED.accepted_at, canonical_host=EXCLUDED.canonical_host,
-            updated_at=CURRENT_TIMESTAMP
+            created_at=LEAST(host_sites.created_at, EXCLUDED.created_at), updated_at=CURRENT_TIMESTAMP
         `, [
           site.id, site.customer_id || null, site.domain, site.name || site.domain,
           site.source_ref || 'internal', site.runtime || 'izakhono-native',
           site.status || 'provisioned', site.public_live === true,
-          JSON.stringify(site.acceptance || {}), site.accepted_at || null,
+          JSON.stringify(site.acceptance || {}), site.accepted_at || null, site.created_at || new Date().toISOString(),
         ]);
       }
       for (const deployment of state.deployments || []) {
