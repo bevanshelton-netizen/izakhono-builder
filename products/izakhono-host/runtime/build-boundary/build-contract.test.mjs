@@ -174,6 +174,13 @@ test('broker fails closed when durable store is unavailable or request is replay
   const store={async authorizeOnce(){return false}};
   assert.equal((await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now})).code,'REPLAY');
 });
+test('executor rejects a capability when source-policy ID differs',async()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const store={async authorizeOnce(){return true},async consumeJti(){return true}};
+  const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
+  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',resource_class:'build-small',source_policy_id:'source-unreviewed-v1',network_policy_id:'network-none-v1',artifact_policy_id:'oci-private-v1',expires_at:request().expires_at};
+  assert.equal(verifyBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,now).code,'TOKEN_BINDING');
+});
 test('executor rejects a capability with a different project/source binding', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
   const store={async authorizeOnce(){return true},async consumeJti(){return true}};
@@ -224,6 +231,10 @@ test('rejects provenance tampering and source mismatch',()=>{
   assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:f.sbom,provenanceBytes:tamperedBytes},{'provenance-key-v1':f.pair.publicKey},f.expected).code,'PROVENANCE_SIGNATURE');
   const valid=verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:f.sbom,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},{...f.expected,source_commit_sha:'f'.repeat(40)});
   assert.equal(valid.code,'PROVENANCE_SOURCE');
+});
+test('rejects provenance created under a different source-policy ID',()=>{
+  const f=evidenceFixture();
+  assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:f.sbom,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},{...f.expected,source_policy_id:'source-unreviewed-v1'}).code,'PROVENANCE_SOURCE');
 });
 test('rejects unsupported or malformed SBOM documents',()=>{
   const f=evidenceFixture();
