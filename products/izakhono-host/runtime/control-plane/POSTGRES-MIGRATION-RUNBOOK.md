@@ -45,6 +45,18 @@ Do not run this procedure until the database owner has approved the exact target
 
 The command fails closed without the exact confirmation variable and a configured `DATABASE_URL`. It is not called by `npm start`, Docker startup or Compose.
 
+## Runtime storage mode
+
+The native control plane now includes an opt-in PostgreSQL persistence adapter for site metadata and deployment records.
+
+- `HOST_STORAGE_DRIVER` defaults to `filesystem` in the container and Compose configuration.
+- Set `HOST_STORAGE_DRIVER=postgres` only in an approved test or owner-authorized environment after the schema is migrated and existing site state has been reconciled.
+- PostgreSQL mode requires `PGHOST`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`. It fails at startup if any are missing and reports an unhealthy `/health` response if the database becomes unavailable.
+- Site metadata and deployment changes are written transactionally. Static site files remain on the persistent `DATA_DIR`; this change does not move site content into PostgreSQL or object storage.
+- The filesystem store remains the default. No existing deployment is switched by this change.
+
+The CI workflow tests migration execution and a disposable PostgreSQL-backed HTTP provisioning, read and site-serving path. This validates the adapter in CI only; it does not prove production readiness or authorize switching a live installation.
+
 ## Rollback and data handling
 
 The initial schema migration is additive; it does not copy or delete customer records and it does not switch application reads or writes. Do not attempt an improvised reverse-DDL rollback. If a migration must be backed out, stop dependent changes and restore the verified pre-change backup into an isolated recovery target, then follow the approved recovery plan.
