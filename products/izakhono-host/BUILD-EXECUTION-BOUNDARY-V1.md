@@ -104,7 +104,7 @@ The runtime broker implementation now lives in `runtime/build-boundary/authoriza
 - Authorization is restricted to project, repository, source commit, manifest digest, profile, resource class and named network/artifact policies that pass the explicit allowlist.
 - The broker signs a short-lived Ed25519 capability for the dedicated rootless-executor audience. The default TTL is 60 seconds and the hard maximum is five minutes; request expiry can shorten it.
 - The request ID must be claimed in a durable store before an authorization is issued. The store contract requires an atomic unique claim; the executor separately redeems the token JTI through an atomic one-time consume operation.
-- The broker requires a durable audit append. Missing keys, missing store functions, replay, or store failures fail closed.
+- The broker requires a single transactional `authorizeOnce` operation that inserts the request claim and audit event together. Missing keys, missing store functions, replay, or store failures fail closed.
 - The verifier checks the signature, audience, expiry, and exact request/project/source/manifest binding. Redemption rejects a second use of the same JTI.
 - The broker module is a library boundary, not yet a network service. A PostgreSQL-backed implementation of the atomic claim, JTI redemption and append-only audit adapter, service authentication, key rotation and HTTP endpoint remain rollout work. No executor consumes these tokens yet.
 
