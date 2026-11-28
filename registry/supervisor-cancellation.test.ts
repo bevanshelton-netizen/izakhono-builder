@@ -46,7 +46,7 @@ async function main() {
   const running = new FakeDb('running');
   await const requested = await cancelSupervisorJob(running, 'job-running', 'operator-1', 'operator requested stop');
   assert.equal(requested.status, 'cancel_requested');
-  assert.equal(running.job.status, 'running', 'the fake DB only updates on the compare-and-set below');
+  assert.equal(running.job.status, 'cancel_requested');
 
   const completed = new FakeDb('completed');
   await assert.rejects(
