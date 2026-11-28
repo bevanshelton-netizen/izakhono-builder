@@ -42,6 +42,7 @@ function harness(overrides = {}) {
 const workload = {
   workload_id: 'izakhono-nav',
   logical_node_id: 'NODE01',
+  release_digest: 'a'.repeat(64),
   health_path: '/health',
   internal_port: 8080,
   // Deliberately untrusted: the adapter must obtain provenance elsewhere.
@@ -161,4 +162,15 @@ test('rejects a restore whose engine-reported checksum or size differs from the 
     resource: { volumeName: 'nav-volume', workloadId: 'izakhono-nav' },
     backupId: 'backup-001', expectedSha256: 'b'.repeat(64), expectedBytes: 2048
   }), /RESTORE_EVIDENCE_MISMATCH/);
+});
+
+test('rejects a trusted admission response that is not bound to the requested workload release', async () => {
+  const { adapter, calls } = harness();
+  const target = await adapter.resolveTarget({ runtimeTargetId: 'host-target-nav-a' });
+  await assert.rejects(adapter.provision({
+    target,
+    workload: { ...workload, release_digest: 'c'.repeat(64) }
+  }), /RELEASE_DIGEST_MISMATCH/);
+  assert.equal(calls.some(([name]) => name === 'volume'), false);
+  assert.equal(calls.some(([name]) => name === 'create'), false);
 });
