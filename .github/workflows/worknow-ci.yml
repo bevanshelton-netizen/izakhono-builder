@@ -6,6 +6,7 @@ on:
       - "products/worknow/**"
       - "migrations/0032_worknow_connector_core.sql"
       - "migrations/0033_worknow_customer_tenant_memberships.sql"
+      - "migrations/0034_worknow_atomic_mutation_markers.sql"
       - "src/worknow-auth.ts"
       - "src/worknow-auth.test.ts"
       - "package.json"
@@ -17,6 +18,10 @@ on:
     paths:
       - "products/worknow/**"
       - "migrations/0032_worknow_connector_core.sql"
+      - "migrations/0033_worknow_customer_tenant_memberships.sql"
+      - "migrations/0034_worknow_atomic_mutation_markers.sql"
+      - "src/worknow-auth.ts"
+      - "src/worknow-auth.test.ts"
       - "package.json"
       - ".github/workflows/worknow-ci.yml"
 
