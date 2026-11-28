@@ -1,6 +1,6 @@
 # WORKNOW Connector API Contract — v1
 
-This contract defines the HTTP boundary for the first South African Connector Mode slice. It is an implementation specification, not a statement that routes are live.
+This contract defines the HTTP boundary for the first South African Connector Mode slice. Public vacancy discovery and candidate application/status/withdrawal handlers are now mounted in the sovereign Worker. They still require a customer login flow that issues the canonical session cookie and a configured current privacy-notice version before candidates can use them in production.
 
 ## Security invariants
 
@@ -78,12 +78,19 @@ Requires applicant ownership by authenticated subject ID, independent of employe
 
 Errors should use a stable machine code, safe human message and request ID. Do not return SQL errors or internal policy details to unauthorised callers.
 
-## Release gates before route activation
+## Current implementation status
 
-1. Confirm the existing identity/session system and trusted tenant resolution.
-2. Implement concrete tenant-scoped D1 methods and atomic state/audit writes.
-3. Add route-level authorization tests, cross-tenant tests and applicant/employer isolation tests.
-4. Add idempotency, rate limits, CSRF/session protections as appropriate, and request validation.
-5. Verify migration against an isolated local D1/SQLite database; do not apply remote migration in this step.
-6. Review privacy notice, retention, employer disclosure and applicable South African legal requirements with qualified counsel.
-7. CI, security review and deployment approval must pass before production activation.
+- Implemented and mounted: public published-vacancy discovery; candidate direct application; applicant-owned application status; applicant-owned withdrawal.
+- Implemented: canonical `__Host-izakhono_customer_session` cookie parser/set/clear helpers; secure cookie attributes; customer-session resolver reuse.
+- Implemented in source: parameterized D1 persistence and conditional audit batching.
+- Not yet implemented: customer login/session-issuance HTTP route that sets the canonical cookie; employer vacancy management; moderation endpoints; employer acknowledgement HTTP route; rate limiting; privacy/account UX.
+- Candidate POST routes require same-origin `Origin`, strict JSON fields and a configured `WORKNOW_PRIVACY_NOTICE_VERSION`. Without the configured version, application submission is intentionally unavailable.
+
+## Release gates before production activation
+
+1. Integrate the customer login/session issuance flow with `customerSessionSetCookie`; test expiry, logout/revocation and session rotation.
+2. Add route-level authorization tests, cross-tenant tests and applicant/employer isolation tests against local D1.
+3. Add rate limiting, request quotas, CSRF/session protections, monitoring and abuse controls.
+4. Verify migrations against isolated local D1 and a backup/rollback plan; do not apply remote migrations without approval.
+5. Review privacy notice, retention, employer disclosure and applicable South African legal requirements with qualified counsel.
+6. CI, security review, operational readiness and explicit deployment approval must pass before production activation.
