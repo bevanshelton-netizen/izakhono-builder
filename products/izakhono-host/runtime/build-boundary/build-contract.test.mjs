@@ -12,6 +12,7 @@ const policy = {
   projects: ['IZK-HOST-001'],
   repositories: ['github:bevanshelton-netizen/izakhono-builder'],
   sourcePolicies: ['source-pinned-v1'],
+  sourcePolicyDigests: ['sha256:'+'c'.repeat(64)],
   networkPolicies: ['network-none-v1'],
   artifactPolicies: ['oci-private-v1'],
   profiles: ['node-web-v1','static-site-v1'],
@@ -27,6 +28,7 @@ const request = () => ({
   build_profile: 'node-web-v1',
   resource_class: 'build-small',
   source_policy_id: 'source-pinned-v1',
+  source_policy_digest: 'sha256:' + 'c'.repeat(64),
   network_policy_id: 'network-none-v1',
   artifact_policy_id: 'oci-private-v1',
   requested_by: 'owner',
@@ -162,7 +164,7 @@ test('broker issues short-lived request-bound capability and enforces single-use
   const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
   assert.equal(issued.ok,true);
   const trusted={'broker-key-v1':pair.publicKey};
-  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',resource_class:'build-small',source_policy_id:'source-pinned-v1',network_policy_id:'network-none-v1',artifact_policy_id:'oci-private-v1',expires_at:request().expires_at};
+  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',resource_class:'build-small',source_policy_id:'source-pinned-v1',source_policy_digest:'sha256:'+'c'.repeat(64),network_policy_id:'network-none-v1',artifact_policy_id:'oci-private-v1',expires_at:request().expires_at};
   assert.equal(verifyBuildAuthorization(issued.token,trusted,binding,now).ok,true);
   assert.equal((await redeemBuildAuthorization(issued.token,trusted,binding,store,now)).ok,true);
   assert.equal((await redeemBuildAuthorization(issued.token,trusted,binding,store,now)).code,'TOKEN_REPLAY');
@@ -178,7 +180,7 @@ test('executor rejects a capability when source-policy ID differs',async()=>{
   const pair=crypto.generateKeyPairSync('ed25519');
   const store={async authorizeOnce(){return true},async consumeJti(){return true}};
   const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
-  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',resource_class:'build-small',source_policy_id:'source-unreviewed-v1',network_policy_id:'network-none-v1',artifact_policy_id:'oci-private-v1',expires_at:request().expires_at};
+  const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-HOST-001',source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',resource_class:'build-small',source_policy_id:'source-unreviewed-v1',source_policy_digest:'sha256:'+'c'.repeat(64),network_policy_id:'network-none-v1',artifact_policy_id:'oci-private-v1',expires_at:request().expires_at};
   assert.equal(verifyBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,now).code,'TOKEN_BINDING');
 });
 test('executor rejects a capability with a different project/source binding', async () => {
@@ -204,13 +206,13 @@ function evidenceFixture() {
     subject:[{name:'oci-image-manifest',digest:{sha256:artifactDigest.slice(7)}},{name:'sbom',digest:{sha256:crypto.createHash('sha256').update(sbom).digest('hex')}}],
     predicateType:'https://slsa.dev/provenance/v1',
     predicate:{
-      buildDefinition:{externalParameters:{source:{repository_id:'github:bevanshelton-netizen/izakhono-builder',commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',source_policy_id:'source-pinned-v1'}}},
+      buildDefinition:{externalParameters:{source:{repository_id:'github:bevanshelton-netizen/izakhono-builder',commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',source_policy_id:'source-pinned-v1',source_policy_digest:'sha256:'+'c'.repeat(64)}}},
       runDetails:{builder:{id:'https://host.izakhono.local/buildkit'}}
     }
   };
   const signature=crypto.sign(null,Buffer.from(canonicalize(statement)),pair.privateKey).toString('base64');
   const provenance=Buffer.from(JSON.stringify({statement,signer_key_id:'provenance-key-v1',signature}));
-  const expected={artifact_digest:artifactDigest,source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',source_policy_id:'source-pinned-v1'};
+  const expected={artifact_digest:artifactDigest,source_repository_id:'github:bevanshelton-netizen/izakhono-builder',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64),build_profile:'node-web-v1',source_policy_id:'source-pinned-v1',source_policy_digest:'sha256:'+'c'.repeat(64)};
   return {pair,manifest,sbom,provenance,expected};
 }
 test('verifies OCI manifest digest, SPDX SBOM and signed source-bound provenance',()=>{
