@@ -20,7 +20,7 @@ const DIGEST = /^sha256:[a-f0-9]{64}$/;
 const POLICY = /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;
 const fail = (code, message) => ({ ok: false, code, message });
 const hasOnly = (value, allowed) => Object.keys(value).every(key => allowed.has(key));
-const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) && /^\d{4}-\d\d-\d\dT/.test(value);
+const isDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) && /^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(value);
 
 export function validateBuildRequest(request, policy, now = Date.now()) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) return fail('INVALID_OBJECT','Request must be a JSON object');
