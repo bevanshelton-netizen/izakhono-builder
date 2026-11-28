@@ -8,6 +8,7 @@ const apiKey = 'ft_live_test_workload_key';
 function signedDecision(overrides = {}) {
   const value = {
     contract_version: '1',
+    request_id: 'request-placeholder-123',
     decision_id: 'decision-123',
     decision: 'allow',
     reason_code: 'explicit_grant',
@@ -36,7 +37,12 @@ function clientFor(decision, options = {}) {
       assert.equal(String(url), 'https://fortress.example/api/v1/partner/host/authorization/decide');
       assert.equal(init.method, 'POST');
       assert.equal(init.headers['x-fortress-api-key'], apiKey);
-      return new Response(JSON.stringify(decision), { status: 200, headers: { 'content-type': 'application/json' } });
+      const requestBody = JSON.parse(init.body);
+      assert.equal(requestBody.contract_version, '1');
+      assert.ok(requestBody.request_id);
+      const { decision_signature, ...fields } = decision;
+      const responseDecision = signedDecision({ ...fields, request_id: requestBody.request_id });
+      return new Response(JSON.stringify(responseDecision), { status: 200, headers: { 'content-type': 'application/json' } });
     },
     ...options,
   });
@@ -115,4 +121,16 @@ test('uses matching UTF-8 canonicalization for international resource identifier
   const decision = signedDecision({ resource_id: resourceId });
   const result = await clientFor(decision).authorize({ ...request, resourceId });
   assert.equal(result.resource_id, resourceId);
+});
+
+test('fails closed when a validly signed decision is replayed for another request ID', async () => {
+  const client = createFortressAuthorizationClient({
+    baseUrl: 'https://fortress.example',
+    apiKey,
+    now: () => 1_800_000_001_000,
+    fetchImpl: async () => {
+      return new Response(JSON.stringify(signedDecision({ request_id: 'replayed-request-id-123' })), { status: 200 });
+    },
+  });
+  await assert.rejects(client.authorize(request), { code: 'REQUEST_ID_MISMATCH' });
 });
