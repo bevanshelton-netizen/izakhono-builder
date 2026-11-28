@@ -32,6 +32,24 @@ test('native authority schema applies once, is repeatable, and rejects edited hi
       'host_schema_migrations',
     ]) assert.ok(tableNames.has(name), `missing table: ${name}`);
 
+    const columns = await client.query(
+      "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = $1",
+      [schema],
+    );
+    const columnTypes = new Map(columns.rows.map(row => [`${row.table_name}.${row.column_name}`, row.data_type]));
+    for (const key of [
+      'host_customers.legal_name','host_domains.auto_renew','host_sites.domain',
+      'host_sites.acceptance_json','host_sites.public_live','host_deployments.deployment_json',
+      'host_dns_records.ttl','host_mailboxes.address','host_plans.monthly_price_cents',
+      'host_subscriptions.plan_id','host_invoices.invoice_number','host_jobs.input_json',
+      'host_jobs.result_json','host_audit_events.detail_json','dns_zones.zone_name',
+      'dns_records.priority','dns_audit_events.details_json','dns_delegations.verified',
+    ]) assert.ok(columnTypes.has(key), `missing compatibility column: ${key}`);
+    assert.equal(columnTypes.get('host_domains.auto_renew'), 'boolean');
+    assert.equal(columnTypes.get('host_sites.acceptance_json'), 'jsonb');
+    assert.equal(columnTypes.get('host_jobs.input_json'), 'jsonb');
+    assert.equal(columnTypes.get('host_audit_events.detail_json'), 'jsonb');
+
     const plan = await client.query("SELECT code, monthly_price_cents, included_mailboxes FROM host_plans WHERE id = 'plan_business'");
     assert.deepEqual(plan.rows[0], { code: 'business', monthly_price_cents: '24900', included_mailboxes: 5 });
 
