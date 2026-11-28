@@ -93,13 +93,15 @@ The native control plane now exposes PostgreSQL-backed read paths for:
 - `GET /api/dashboard`
 - `GET /api/customers`
 - `GET /api/jobs`
+- `PATCH /api/jobs/:id/status` (transactional update with audit event)
+- `POST /api/onboard` (atomic customer/domain/site/subscription/invoice/job/mailbox/audit creation with optional idempotency key)
 - `GET /api/provisioning-plan`
 - `GET /api/health` (public health probe)
 - the existing site list, provisioning, content and evidence-backed acceptance paths
 
 The owner API accepts the native bearer token and the existing `x-host-admin-secret` header for compatibility. Both are checked against the configured runtime secret using constant-time comparison.
 
-This is a partial parity milestone, not a D1 retirement gate. Customer onboarding writes, job execution/status mutation, full DNS lifecycle, mailbox operations, invoice/subscription operations and FORTRESS-backed audit workflows still require PostgreSQL repository methods, transactional API handlers and end-to-end tests. Do not redirect production callers or retire Worker/D1 until those paths have equivalent authorization, idempotency, tenant isolation and recovery evidence.
+This is a partial parity milestone, not a D1 retirement gate. Job execution, full DNS lifecycle, mailbox operations, invoice/subscription management and FORTRESS-backed audit workflows still require additional PostgreSQL repository methods, transactional API handlers and end-to-end tests. The onboarding endpoint creates the initial subscription and invoice ledger rows, but payment collection and reconciliation are not implemented. Do not redirect production callers or retire Worker/D1 until those paths have equivalent authorization, idempotency, tenant isolation and recovery evidence.
 
 ## Rollback and data handling
 
