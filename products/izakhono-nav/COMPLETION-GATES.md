@@ -40,8 +40,9 @@ The owned NAV engine, web client, Android wrapper and runtime-neutral release pi
 
 ## Current blockers and evidence
 
-- The latest verified PR head is `7e2170249f70847b1e53e043da82d5195708c6f9`. All 19 GitHub Actions workflow runs associated with that commit completed successfully.
-- GitHub commit status separately reports Vercel deployment rate-limit failures across multiple connected projects, including NAV and PAY. These are external deployment checks, not failures in the 19 successful repository workflows. No Vercel deployment is accepted as proof of owned-runtime readiness.
+- The previously verified PR head `7e2170249f70847b1e53e043da82d5195708c6f9` had 19 successful GitHub Actions workflow runs. This is historical evidence for that commit, not a claim about the current head.
+- The current PR head at this review is `5b8b8a9a092c0f377ace9a37304c333f78c10662`. Its latest check set contains 19 check runs; several are still queued or in progress. The completed NAV runtime, Runtime Fabric, Provisioner, NODE01-SW and Builder CI checks are successful. Recheck the live PR before treating validation as complete.
+- Earlier commits showed Vercel deployment rate-limit failures on connected projects. The current head's commit-status endpoint returned no legacy status entries at this review; do not carry forward earlier Vercel failures as a confirmed current-head result. Vercel deployments are not accepted as proof of owned-runtime readiness.
 - The NAV execution-target decision record remains **OPEN — no execution target approved**. No production deployment adapter has been bound to an approved target.
 - The GitHub-hosted CI runner validates source and packages artifacts only; it is not the production runtime.
 - The owned South Africa imports, public DNS cutover, TLS issuance, public endpoint tests, Android device tests and backup/restore execution have not been evidenced as completed.
