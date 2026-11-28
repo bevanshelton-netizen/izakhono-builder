@@ -104,7 +104,7 @@ export class D1WorknowStore implements WorknowStore {
 
   async getPublishedVacancy(_actor: AuthenticatedActor, vacancyId: string): Promise<TenantScopedVacancy | null> {
     const row = await this.db.prepare(
-      `SELECT id,tenant_id,employer_id,title,description,country_code,status,published_at
+      `SELECT v.id,v.tenant_id,v.employer_id,v.title,v.description,v.country_code,v.status,v.published_at
        FROM worknow_vacancies v JOIN worknow_employers e ON e.tenant_id=v.tenant_id AND e.id=v.employer_id\n       WHERE v.id=? AND v.country_code='ZA' AND v.status='published' AND e.verification_status='verified' LIMIT 1`,
     ).bind(vacancyId).first<VacancyRow>();
     return row ? mapVacancy(row) : null;
