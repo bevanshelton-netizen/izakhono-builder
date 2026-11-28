@@ -73,7 +73,28 @@ The runtime contract foundation now exists in `runtime/build-boundary/build-cont
 - `build-contract.test.mjs` supplies adversarial Node test cases for command injection fields, mutable source refs, expired/overlong authorization, allowlist violations, missing policy, signature tampering, source binding mismatch, nested undeclared fields and honest failure results.
 - The Build Boundary CI now runs these tests using Node's built-in test runner.
 
-This is a validation and verification library, not yet a live authorization broker. It does not persist idempotency/replay state, issue worker-bound one-time execution credentials, create isolated workspaces, or execute BuildKit. No build request is accepted by the HOST manager through this library yet. Those functions remain gated on a durable broker store and a verified owned Linux host.
+The HOST compute manager now exposes an administrator-authenticated authorization boundary:
+
+- `POST /api/builds/authorize` validates the request against `BUILD_AUTH_POLICY_JSON`, persists an authorization record in the existing PostgreSQL-backed state store (or local test store), and records an audit event.
+- `request_id` is an idempotency key. Repeating the identical request returns the existing authorization; reusing the same ID with different content returns HTTP 409.
+- `GET /api/builds/:request_id` returns the persisted authorization record without its internal request fingerprint.
+- The policy must explicitly list `projects`, `repositories`, `networkPolicies` and `artifactPolicies`; optional `profiles` and `resourceClasses` further restrict access. Missing or malformed policy fails closed.
+- Authorization responses explicitly report `execution_started:false`. This endpoint does not dispatch a compute job or run customer code.
+
+Example policy (configure as a protected server-side environment variable; do not commit real project allowlists or secrets):
+
+```json
+{
+  "projects": ["IZK-HOST-001"],
+  "repositories": ["github:bevanshelton-netizen/izakhono-builder"],
+  "networkPolicies": ["network-none-v1"],
+  "artifactPolicies": ["oci-private-v1"],
+  "profiles": ["node-web-v1", "static-site-v1"],
+  "resourceClasses": ["build-small", "build-medium"]
+}
+```
+
+The validator and broker endpoint still do not issue worker-bound execution credentials, enforce a durable distributed replay nonce, create isolated workspaces, or execute BuildKit. Request-ID idempotency is persisted, but a separately scoped executor credential and its replay protection remain unimplemented. No build request is dispatched to a worker.
 
 ## 6. Rootless BuildKit deployment requirements
 
