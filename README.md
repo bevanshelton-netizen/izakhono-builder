@@ -34,6 +34,12 @@ The native Builder now includes a provider-neutral local-model adapter (Ollama-c
 - native containerized runtime with Caddy, CoreDNS, PostgreSQL, MinIO and Valkey baseline
 - FORTRESS security and owner-gated operations
 
+## Integrated technology ecosystem strategy
+
+IZAKHONO's strategic direction is an integrated technology company, not a collection of disconnected service labels. The ecosystem combines AI and intelligent automation, cloud and infrastructure engineering, software development, cybersecurity, networking and customer-facing business solutions while preserving each existing product's identity and release lifecycle.
+
+The strategy, product boundaries, capability map, delivery model, commercial presentation and phased implementation are documented in [IZAKHONO Technology Ecosystem Strategy](architecture/IZAKHONO-TECHNOLOGY-ECOSYSTEM-STRATEGY.md).
+
 ## IZAKHONO Visual Engine
 
 The Visual Engine is a first-class reusable presentation capability rather than a one-off website effect. It provides replaceable adapters for React Three Fiber, shader-gradient rendering, liquid-glass surfaces and liquid-logo motion, with progressive fallbacks for constrained devices and reduced-motion users.
@@ -73,7 +79,6 @@ Validated generated applications are canonicalized, content-hashed and stored in
 **OWNED-FIRST. EXTERNALLY REVERSIBLE. NO HOSTAGE PLATFORM.**
 
 Production activation requires an eligible Software NODE, public network reachability, DNS delegation, TLS validation, backups/restore testing and end-to-end acceptance evidence. A physical server is not a prerequisite for Software NODE instantiation or software-level build execution.
-
 
 ## Mandatory NODE01 identity standard
 
