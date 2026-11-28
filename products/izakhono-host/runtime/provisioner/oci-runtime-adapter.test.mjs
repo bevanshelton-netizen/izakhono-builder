@@ -112,7 +112,7 @@ test('starts, inspects and compares the exact immutable image digest', async () 
 
 test('destroy removes only the runtime container and preserves its persistent volume', async () => {
   const { adapter, calls } = harness();
-  const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-izakhono-nav-data' };
+  const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
   const result = await adapter.destroy({ resource });
   assert.deepEqual(result, { destroyed: true, persistentVolumePreserved: true });
   assert.equal(calls.some(([name, args]) => name === 'remove' && args.preserveVolumes === true), true);
@@ -120,7 +120,7 @@ test('destroy removes only the runtime container and preserves its persistent vo
 
 test('backup and restore require durable integrity evidence and preserve volume identity', async () => {
   const { adapter, calls } = harness();
-  const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-izakhono-nav-data' };
+  const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
   const backup = await adapter.backup({ resource, idempotencyKey: 'backup-run-0001' });
   assert.deepEqual(backup, { backupId: 'backup-001', sha256: 'b'.repeat(64), bytes: 2048 });
   await adapter.restore({ resource, backupId: backup.backupId });
