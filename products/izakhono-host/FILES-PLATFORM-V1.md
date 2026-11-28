@@ -1,87 +1,38 @@
 # IZAKHONO FILES — Platform v1
 
-**Status:** Source-build specification only; no deployment or production activation is implied.  
+**Status:** Initial service implementation committed to the feature branch. Not deployed or production-ready.  
 **Owner:** IZAKHONO HOST  
 **Metadata and policy:** HOST PostgreSQL  
 **Private object storage:** Existing HOST MinIO  
 **Public HTTP edge:** Existing HOST Caddy  
-**Identity authority:** FORTRESS
+**Identity authority:** FORTRESS (integration remains a production gate)
 
-## Purpose and boundaries
+## Implemented source
 
-IZAKHONO FILES is the owned file-storage and controlled file-delivery service within IZAKHONO HOST. It replaces reliance on third-party temporary file-link services for IZAKHONO operational files and later customer file delivery.
+- Dedicated Node 22 service in runtime/files.
+- PostgreSQL migration 0004 for file metadata, one-time link metadata and audit events.
+- Private MinIO bucket auto-creation using the service credentials.
+- Operator-authorized upload initiation and short-lived single-use upload capability.
+- Server-proxied binary upload with size verification and server-computed SHA-256.
+- Private object streaming through /d/:token with expiry, atomic maximum-download accounting and revocation.
+- Tenant/customer metadata listing and audit records.
+- Dedicated Compose service on the existing private HOST network.
+- Caddy routes for /api/files and /d/* to the file service.
 
-Do not create a second database, public HTTP edge, identity authority, scheduler or object-storage engine. SentinelX remains an optional operations tool; file availability must not depend on SentinelX-generated links.
+## Security boundaries and limitations
 
-## V1 scope
+The current admin bearer token is a bootstrap operator credential, not the final FORTRESS identity integration. It must remain server-side and must not be embedded in a public browser application. Upload tokens and download tokens are random capabilities; only hashes are persisted. Upload authorization expires after 15 minutes. Default download policy is 24 hours and one redemption; configured maximum lifetime is 168 hours and maximum download count is 100.
 
-- Private, tenant-scoped uploads and file metadata.
-- Server-generated opaque object keys in a private MinIO bucket.
-- Upload finalization only after object existence, size and SHA-256 verification.
-- Tenant-scoped listing, metadata inspection and controlled deletion.
-- Download links with expiry, maximum download count and immediate revocation.
-- Audit events for upload, finalize, link creation, redemption, expiry, revocation and deletion.
-- Quota and file-size checks before upload authorization.
-- Safe health/readiness endpoints.
+V1 does not yet implement customer self-service authentication, quota enforcement, malware scanning/quarantine, file deletion lifecycle, customer billing, retention automation, customer-facing UI, backup/restore automation or production-grade per-tenant operator RBAC. The customer ID supplied to operator endpoints is validated against HOST but operator authorization remains broad. Do not expose the administrative API directly to customers.
 
-No anonymous uploads, public buckets, permanent public object URLs, customer billing, production deployment or customer data migration in v1.
+## Staging sequence (not executed)
 
-## Link security
+1. Inspect and approve the actual Linux execution host; no host has been enrolled/verified for this task.
+2. Review .env.example; generate unique secrets outside source control.
+3. Apply migrations 0001 and the applicable HOST migrations in the approved PostgreSQL environment, then apply 0004_files.sql. Existing historical migrations may include dialect-specific statements; verify the current database schema before applying.
+4. Build and start only after explicit staging approval. The Compose service is private on the existing izakhono network; no host port is published.
+5. Configure a dedicated files hostname and TLS only after domain ownership, DNS and edge routing are approved. FILES_PUBLIC_BASE_URL must match that hostname.
+6. Test upload, checksum, link expiry, one-time redemption, concurrent redemption, revocation, tenant separation, audit and recovery.
+7. Do not enable customer traffic until FORTRESS authorization, quota enforcement, backups, abuse controls and incident procedures are complete.
 
-Generate high-entropy cryptographically random bearer tokens. Persist only SHA-256 token hashes; show the raw link once at creation. Bind each link to a file and tenant, expiry, maximum downloads, download count, creator and revocation state.
-
-Redemption atomically reserves a download in PostgreSQL before streaming the private object through the file service. Concurrent requests must never exceed the configured count. Do not redirect to a long-lived object URL: streaming through HOST enables immediate revocation, one-time links and auditability.
-
-Unknown, expired, revoked and exhausted links return the same generic unavailable response. Use private/no-store cache controls, safe Content-Disposition filenames and X-Content-Type-Options: nosniff. Never log raw tokens or credentials. Default policy: 24-hour expiry and one download, with server-enforced maximums.
-
-## Data model
-
-Migration: migrations/0004_files.sql.
-
-- host_files: opaque ID, customer/tenant owner, random object key, display filename, content type, byte size, SHA-256, lifecycle status, creator and timestamps.
-- host_file_links: file and tenant IDs, unique token hash, expiry, maximum/download count, revocation actor/time, creator and last-download time.
-- host_file_audit_events: tenant, file, link, event type, actor, request ID, safe detail JSON and timestamp.
-
-Use restrictive foreign keys and indexes for tenant/file lookup, token hash, expiry and audit chronology. Apply tenant predicates to every metadata query. Object keys are never authorization.
-
-## Internal API contract
-
-- POST /api/files/uploads — authorize upload after quota, size and media-type checks; return a short-lived private upload authorization.
-- POST /api/files/:id/finalize — verify object existence, exact size and SHA-256 before activation.
-- GET /api/files and GET /api/files/:id — tenant-scoped metadata only.
-- POST /api/files/:id/links — create a bounded download capability and return the raw link once.
-- GET /d/:token — atomically redeem and stream the private object.
-- DELETE /api/files/links/:id — immediate revocation.
-- DELETE /api/files/:id — controlled deletion lifecycle.
-- GET /health and /ready — safe process and dependency status.
-
-Administrative routes require authenticated service/operator identity and tenant authorization. Public download redemption is the only unauthenticated route and requires the capability token. Add request IDs, strict validation, bounded bodies, rate limits and generic invalid-link responses.
-
-## Storage and recovery
-
-Use the existing private MinIO service and a dedicated bucket such as izakhono-files. Credentials remain server-side and scoped to the bucket; never expose MinIO root credentials. Generate object keys server-side; browser filenames and MIME types are untrusted. No file is downloadable before finalization.
-
-Include object data and metadata in coordinated encrypted backups. A restore is accepted only after metadata/object consistency checks and successful retrieval of a restored test file. Define retention, quotas, maximum upload size, maximum link lifetime and orphan cleanup before production. Keep MinIO console and administrative routes private.
-
-## Required security tests
-
-1. Tenant A cannot list, inspect, link, delete or download Tenant B files.
-2. Unknown, expired, revoked and exhausted tokens have indistinguishable responses.
-3. One-download links cannot be redeemed twice, including concurrent requests.
-4. Expired/revoked links fail before object-store access.
-5. Only token hashes are persisted.
-6. Traversal, control-character and header-injection filenames are normalized safely.
-7. Oversized, unsupported and checksum-mismatched uploads never become active.
-8. Secrets and private object keys never appear in public responses or logs.
-9. Deletion/retry remains consistent across restarts.
-10. Backup/restore preserves objects and metadata without reviving expired/revoked links.
-
-## Delivery gates
-
-**Build:** implement migration, service, tests, container definition and HOST edge routing in a reviewed PR; CI must pass.
-
-**Staging:** requires an identified and authorized Linux host, read-only capacity/security inspection, approved configuration and cost estimate. Use existing HOST PostgreSQL and MinIO. No paid infrastructure without explicit owner approval.
-
-**Production:** requires FORTRESS authorization integration, tenant-isolation evidence, encryption and restore acceptance, external HTTPS/download tests, abuse controls, monitoring, incident/rollback runbook and explicit owner authorization. No DNS or customer cutover by default.
-
-The HOST foundation identifies PostgreSQL and MinIO as canonical components, but the execution host is not yet verified/enrolled and production infrastructure remains unprovisioned. Continue source and CI work only; do not provision or incur cost.
+No infrastructure, DNS, secrets, data migration or paid resources were changed by this source-only implementation.
