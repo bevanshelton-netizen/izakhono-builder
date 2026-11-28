@@ -1,4 +1,5 @@
 import secureApp from './secure';
+import { worknowHttpRoute } from '../products/worknow/src/http';
 import { jarvisExecutiveSnapshotRoute } from '../products/izakhono-jarvis/src/api';
 import { jarvisTasksRoute } from '../products/izakhono-jarvis/src/tasks';
 import { jarvisContextRoute, jarvisTaskContextRoute } from '../products/izakhono-jarvis/src/context';
@@ -1327,6 +1328,9 @@ async function publicAiCoreHost(req: Request, env: any, url: URL): Promise<Respo
 export default {
   async fetch(req: Request, env: any): Promise<Response> {
     const url = new URL(req.url);
+
+    const worknow = await worknowHttpRoute(req, env);
+    if (worknow) return worknow;
 
     if ((url.pathname === '/jarvis' || url.pathname === '/jarvis/') && req.method === 'GET') {
       const page = new URL(req.url);
