@@ -71,10 +71,12 @@ export function verifyBuildResult(result, publicKeys, expected, now = Date.now()
   if (typeof result.signer_key_id !== 'string' || result.signer_key_id.length < 3 || result.signer_key_id.length > 160) return fail('SIGNER','Invalid signer key identifier');
   if (result.status === 'completed') {
     if (!result.artifact || !result.evidence || result.failure !== undefined) return fail('COMPLETED_EVIDENCE','Completed result requires artifact and evidence and cannot contain failure');
+    if (!hasOnly(result.artifact, new Set(['media_type','digest','reference'])) || !hasOnly(result.evidence, new Set(['sbom_reference','provenance_reference']))) return fail('UNKNOWN_NESTED_PROPERTY','Artifact or evidence contains an undeclared property');
     if (result.artifact.media_type !== 'application/vnd.oci.image.manifest.v1+json' || !DIGEST.test(String(result.artifact.digest)) || !/^registry:\/\/[A-Za-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(String(result.artifact.reference))) return fail('ARTIFACT','Invalid OCI artifact descriptor');
     if (!/^evidence:\/\/[A-Za-z0-9._/-]+$/.test(String(result.evidence.sbom_reference)) || !/^evidence:\/\/[A-Za-z0-9._/-]+$/.test(String(result.evidence.provenance_reference))) return fail('EVIDENCE','Invalid SBOM or provenance reference');
   } else {
     if (!result.failure || result.artifact !== undefined || result.evidence !== undefined) return fail('FAILURE_EVIDENCE','Failed/rejected result requires failure and must not claim an artifact');
+    if (!hasOnly(result.failure, new Set(['code','message']))) return fail('UNKNOWN_NESTED_PROPERTY','Failure contains an undeclared property');
     if (!/^[A-Z0-9_]{1,80}$/.test(String(result.failure.code)) || typeof result.failure.message !== 'string' || !result.failure.message.length || result.failure.message.length > 500) return fail('FAILURE','Invalid bounded failure descriptor');
   }
   if (result.correlation_id !== undefined && !ID.test(String(result.correlation_id))) return fail('CORRELATION_ID','Invalid correlation identifier');
