@@ -66,8 +66,8 @@ Legacy SQLite/D1 data import is a separate future change. It must include explic
 ## Current boundary
 
 This runbook and runner do not:
-- connect the HOST API to PostgreSQL;
-- migrate customer or site data;
+- enable PostgreSQL storage by default (the runtime remains on filesystem storage unless explicitly configured);
+- migrate existing customer or site data from legacy stores;
 - activate DNS, edge, mail or public routing;
 - start or activate NODE01;
 - authorize a production database change.
