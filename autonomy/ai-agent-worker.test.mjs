@@ -102,8 +102,8 @@ function addQueuedFixture(planId, action = 'plan-only', stepCount = 1) {
     queuedAt: new Date().toISOString(),
     status: 'queued',
   });
-  fs.writeFileSync(process.env.IZAKHONO_AGENT_STATE_PATH, JSON.stringify(currentState, null, 2) + '\\n');
-  fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(currentQueue, null, 2) + '\\n');
+  fs.writeFileSync(process.env.IZAKHONO_AGENT_STATE_PATH, JSON.stringify(currentState, null, 2) + '\n');
+  fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(currentQueue, null, 2) + '\n');
 }
 
 addQueuedFixture('throwing-adapter-fixture');
