@@ -45,8 +45,9 @@ export function createPostgresStore(pool) {
 
   async function findSiteByDomain(domain) {
     const result = await pool.query(`
-      SELECT id, customer_id, domain, source_ref, runtime, status, public_live,
-             acceptance_json, accepted_at, created_at
+      SELECT id, customer_id, domain, name, source_ref, runtime, deployment_provider,
+             provider_project_id, deployment_url, status, ssl_status, canonical_host,
+             public_live, acceptance_json, accepted_at, created_at, updated_at
       FROM host_sites
       WHERE domain = $1 OR domain = $2
       ORDER BY CASE WHEN domain = $1 THEN 0 ELSE 1 END
