@@ -34,14 +34,16 @@ test('PostgreSQL site store persists and reloads site and deployment state', { s
       id: 'dep_store_test', site_id: site.id, action: 'content',
       status: 'verified', file_count: 1, total_bytes: 42, created_at: createdAt,
     };
-    await store.saveState({ sites: [site], deployments: [deployment] });
+    await store.saveChanges(site, deployment);
+    const found = await store.findSiteByDomain('www.store-test.example');
+    assert.equal(found.domain, site.domain);
     const state = await store.loadState();
     assert.equal(state.sites.length, 1);
     assert.equal(state.sites[0].domain, site.domain);
     assert.equal(state.sites[0].created_at, createdAt);
     assert.deepEqual(state.sites[0].acceptance, site.acceptance);
     assert.deepEqual(state.deployments, [deployment]);
-    await store.saveState(state);
+    await store.saveChanges(site, deployment);
     const count = await pool.query('SELECT count(*)::int AS n FROM host_deployments');
     assert.equal(count.rows[0].n, 1, 'deployment upsert must be idempotent');
     assert.equal(await store.health(), true);
