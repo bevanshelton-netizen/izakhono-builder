@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import pg from 'pg';
-import { canonicalize, validateBuildRequest } from '../build-boundary/build-contract.mjs';
+import { authorizeBuildRequest } from '../build-boundary/build-authorizer.mjs';
 
 const {Pool}=pg;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000}):null;
@@ -92,24 +92,8 @@ const server=http.createServer(async(req,res)=>{
    const b=await readBody(req);
    let policy={};
    try{policy=JSON.parse(process.env.BUILD_AUTH_POLICY_JSON||'{}')}catch{return send(res,503,{ok:false,error:'Build authorization policy is invalid'})}
-   const validation=validateBuildRequest(b,policy);
-   if(!validation.ok)return send(res,validation.code==='POLICY_UNAVAILABLE'?503:403,{ok:false,error:validation.message,code:validation.code});
-   const result=await mutate(s=>{
-    if(!Array.isArray(s.build_requests))s.build_requests=[];
-    const prior=s.build_requests.find(x=>x.request_id===b.request_id);
-    if(prior){
-     if(prior.request_fingerprint!==crypto.createHash('sha256').update(canonicalize(b)).digest('hex'))return {conflict:true};
-     return {existing:true,record:prior};
-    }
-    if(s.build_requests.length>=5000)return {capacity:true};
-    const record={request_id:b.request_id,project_id:b.project_id,source_repository_id:b.source_repository_id,source_commit_sha:b.source_commit_sha,manifest_digest:b.manifest_digest,build_profile:b.build_profile,resource_class:b.resource_class,network_policy_id:b.network_policy_id,artifact_policy_id:b.artifact_policy_id,requested_by:b.requested_by,correlation_id:b.correlation_id||null,expires_at:b.expires_at,status:'authorized',authorized_at:now(),request_fingerprint:crypto.createHash('sha256').update(canonicalize(b)).digest('hex')};
-    s.build_requests.push(record);
-    audit(s,'build.request_authorized',b.requested_by,{request_id:b.request_id,project_id:b.project_id,source_commit_sha:b.source_commit_sha,manifest_digest:b.manifest_digest});
-    return {record};
-   });
-   if(result.conflict)return send(res,409,{ok:false,error:'Request ID was already used with different request content',code:'IDEMPOTENCY_CONFLICT'});
-   if(result.capacity)return send(res,429,{ok:false,error:'Build authorization history capacity reached'});
-   return send(res,result.existing?200:201,{ok:true,authorization:{...result.record,request_fingerprint:undefined},idempotent_replay:Boolean(result.existing),execution_started:false});
+   const result=await mutate(s=>authorizeBuildRequest(s,b,policy,{audit:(action,actor,details)=>audit(s,action,actor,details)}));
+   return send(res,result.status,result.body);
   }
   const buildRequestMatch=u.pathname.match(/^\\/api\\/builds\\/([A-Za-z0-9._:-]+)$/);
   if(req.method==='GET'&&buildRequestMatch){
