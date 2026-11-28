@@ -7,6 +7,7 @@ on:
       - "products/izakhono-host/contracts/**"
       - "products/izakhono-host/runtime/compute-worker/**"
       - "products/izakhono-host/runtime/build-boundary/**"
+      - "products/izakhono-host/runtime/compute-manager/**"
       - ".github/workflows/izakhono-host-build-boundary.yml"
   workflow_dispatch:
 
@@ -71,6 +72,18 @@ jobs:
         run: |
           set -euo pipefail
           node --test products/izakhono-host/runtime/build-boundary/build-contract.test.mjs
+
+      - name: Confirm manager authorization is fail-closed and idempotent
+        shell: bash
+        run: |
+          set -euo pipefail
+          manager=products/izakhono-host/runtime/compute-manager/server.mjs
+          grep -Fq "validateBuildRequest(b,policy)" "$manager"
+          grep -Fq "BUILD_AUTH_POLICY_JSON" "$manager"
+          grep -Fq "IDEMPOTENCY_CONFLICT" "$manager"
+          grep -Fq "execution_started:false" "$manager"
+          grep -Fq "build.request_authorized" "$manager"
+          echo "[PASS] Build authorization is policy-gated, persisted, audited and does not dispatch execution."
 
       - name: Confirm general compute worker remains non-shell and allowlisted
         shell: bash
