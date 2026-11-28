@@ -224,7 +224,7 @@ export async function recoverExpiredSupervisorLeases(db:D1Database,maxAttempts=3
   let requeued=0,failed=0;
   for(const lease of expired.results){
     const target=Number(lease.attempt)<maxAttempts?'queued':'failed';
-    const updated=await db.prepare("UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status='running' AND risk!='high' AND human_gate IS NULL")
+    const updated=await db.prepare("UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status=? AND risk!='high' AND human_gate IS NULL")
       .bind(target,at,lease.job_id).run() as {meta?:{changes?:number}};
     if(updated.meta?.changes===1){
       const outcome=target==='queued'?'lease_expired_requeued':'lease_expired_retry_limit';
