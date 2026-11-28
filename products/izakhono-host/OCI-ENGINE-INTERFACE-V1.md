@@ -8,7 +8,7 @@ The interface is intentionally provider-neutral. A concrete implementation may u
 
 ## Required engine methods
 
-The engine object must implement every method below. Methods must be asynchronous, idempotent where indicated, and must reject if the underlying runtime cannot enforce the requested controls.
+The engine object must implement every method below. Methods must be asynchronous, idempotent where indicated, and must reject if the underlying runtime cannot enforce the requested controls. Every target-scoped operation receives a server-resolved opaque `targetRef`; it must not accept a provider URL or target selection from a workload request.
 
 ### inspectHostCapabilities()
 
@@ -24,11 +24,11 @@ A configuration flag or static claim is not proof. The concrete engine implement
 
 ### ensurePersistentVolume({ name, labels, quotaBytes, idempotencyKey })
 
-Creates or resolves a named persistent data volume with the exact byte quota. It must not silently ignore or round the quota upward. A repeated idempotency key must resolve to the same volume and configuration. It must not delete an existing volume on retry.
+Creates or resolves a named persistent data volume for `targetRef` with the exact byte quota. It must not silently ignore or round the quota upward. A repeated idempotency key must resolve to the same volume and configuration. It must not delete an existing volume on retry.
 
 ### createContainer(config)
 
-Creates a stopped container with the exact adapter-generated configuration. Required properties include:
+Creates a stopped container for `targetRef` with the exact adapter-generated configuration. Required properties include:
 
 - digest-pinned image reference;
 - fixed non-root UID/GID;
@@ -49,27 +49,27 @@ It must return an opaque container ID. It must not pull a mutable tag or substit
 
 ### startContainer({ containerId, idempotencyKey })
 
-Starts only the previously created container. Must be replay-safe.
+Starts only the previously created container on `targetRef`. Must be replay-safe.
 
 ### inspectContainer({ containerId })
 
-Returns `{ running, healthy, imageDigest }`. `imageDigest` must be the digest observed from the runtime, not copied from the create request. Health must be an independent runtime observation of the configured health check.
+Returns `{ running, healthy, imageDigest }` for `targetRef`. `imageDigest` must be the digest observed from the runtime, not copied from the create request. Health must be an independent runtime observation of the configured health check.
 
 ### stopContainer({ containerId, timeoutSeconds, idempotencyKey })
 
-Stops the container with a bounded timeout. Does not delete persistent data.
+Stops the container on `targetRef` with a bounded timeout. Does not delete persistent data.
 
 ### removeContainer({ containerId, preserveVolumes, idempotencyKey })
 
-Removes only the ephemeral container. The adapter always requests `preserveVolumes: true`. Volume deletion is a separate owner-approved operation and is not implemented by this interface.
+Removes only the ephemeral container on `targetRef`. The adapter always requests `preserveVolumes: true`. Volume deletion is a separate owner-approved operation and is not implemented by this interface.
 
 ### backupVolume({ volumeName, idempotencyKey })
 
-Creates an independently stored backup and returns `{ backupId, sha256, bytes }`. The checksum and byte count must describe the actual stored backup. The backup must not reside solely inside the volume being backed up.
+Creates an independently stored backup of the volume on `targetRef` and returns `{ backupId, sha256, bytes }`. The checksum and byte count must describe the actual stored backup. The backup must not reside solely inside the volume being backed up.
 
 ### restoreVolume({ volumeName, backupId, idempotencyKey })
 
-Restores the named persistent volume from an independently stored backup. The adapter supplies the expected SHA-256 and byte count from the approved backup record. The engine must validate backup identity and integrity before replacing data and return the actual restored SHA-256 and byte count; the adapter compares both values and fails if either differs. A restore must not silently overwrite unrelated volumes.
+Restores the named persistent volume on `targetRef` from an independently stored backup. The adapter supplies the expected SHA-256 and byte count from the approved backup record. The engine must validate backup identity and integrity before replacing data and return the actual restored SHA-256 and byte count; the adapter compares both values and fails if either differs. A restore must not silently overwrite unrelated volumes.
 
 ## Trust and configuration boundary
 
