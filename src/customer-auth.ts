@@ -151,3 +151,33 @@ export async function consumeEmailVerificationToken(
   ).bind(consumed.customer_id, now.toISOString()).first<{ id: string }>();
   return check?.id || null;
 }
+
+
+/** Canonical browser cookie for customer sessions. Login handlers must use this helper. */
+export const CUSTOMER_SESSION_COOKIE = "__Host-izakhono_customer_session";
+
+/** Reads only the canonical HttpOnly customer session cookie; never a query/body token. */
+export function readCustomerSessionCookie(request: Request): string | null {
+  const header = request.headers.get("cookie") || "";
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 0) continue;
+    const name = part.slice(0, separator).trim();
+    if (name !== CUSTOMER_SESSION_COOKIE) continue;
+    const value = part.slice(separator + 1).trim();
+    return /^[a-f0-9]{64}$/i.test(value) ? value : null;
+  }
+  return null;
+}
+
+/** __Host- cookies require Secure, Path=/ and no Domain attribute. */
+export function customerSessionSetCookie(token: string, expiresAt: string): string {
+  if (!/^[a-f0-9]{64}$/i.test(token) || !Number.isFinite(Date.parse(expiresAt))) {
+    throw new Error("Invalid customer session cookie material");
+  }
+  return `${CUSTOMER_SESSION_COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Expires=${new Date(expiresAt).toUTCString()}`;
+}
+
+export function customerSessionClearCookie(): string {
+  return `${CUSTOMER_SESSION_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`;
+}
