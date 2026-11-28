@@ -124,7 +124,8 @@ function blockInterruptedWork(state, queue) {
   return recovered;
 }
 
-export async function runAgentWorker() {
+export async function runAgentWorker(options = {}) {
+  const executeStep = typeof options.executeStep === 'function' ? options.executeStep : execute;
   const state = readJson(statePath, { schema: 'izakhono.agent-state/v1', plans: {} });
   const queue = readJson(queuePath, { schema: 'izakhono.agent-queue/v1', items: [] });
   const recovered = blockInterruptedWork(state, queue);
@@ -145,7 +146,10 @@ export async function runAgentWorker() {
     plan.status = 'running';
     checkpoint(state, queue);
 
-    const maxStepsPerPlan = Math.max(1, Number(process.env.IZAKHONO_AGENT_MAX_STEPS_PER_RUN || 25));
+    const configuredMaxSteps = Number(process.env.IZAKHONO_AGENT_MAX_STEPS_PER_RUN ?? 25);
+    const maxStepsPerPlan = Number.isFinite(configuredMaxSteps) && configuredMaxSteps > 0
+      ? Math.floor(configuredMaxSteps)
+      : 25;
     let stepsThisPlan = 0;
 
     while (stepsThisPlan < maxStepsPerPlan) {
@@ -158,13 +162,16 @@ export async function runAgentWorker() {
 
       let result;
       try {
-        result = await execute(step, plan);
+        result = await executeStep(step, plan);
       } catch (error) {
         result = {
           status: 'failed',
           reason: 'agent-step-threw',
           error: error instanceof Error ? error.message : String(error),
         };
+      }
+      if (!result || typeof result !== 'object' || Array.isArray(result) || typeof result.status !== 'string') {
+        result = { status: 'failed', reason: 'invalid-agent-adapter-response' };
       }
       applyResult(step, result);
       progressed += 1;
