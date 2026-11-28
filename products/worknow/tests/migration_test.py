@@ -3,9 +3,11 @@ import sqlite3
 
 ROOT = Path(__file__).resolve().parents[3]
 migration = ROOT / "migrations" / "0032_worknow_connector_core.sql"
+audit_migration = ROOT / "migrations" / "0034_worknow_atomic_mutation_markers.sql"
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")
 db.executescript(migration.read_text(encoding="utf-8"))
+db.executescript(audit_migration.read_text(encoding="utf-8"))
 
 db.execute("INSERT INTO worknow_employers(id,tenant_id,legal_name,registration_number,country_code,verification_status,verified_by,verified_at) VALUES(?,?,?,?,?,?,?,?)",
            ("e1","t1","Example Pty Ltd","REG-1","ZA","verified","reviewer","2026-11-28T08:00:00Z"))
@@ -41,3 +43,28 @@ try:
 except sqlite3.IntegrityError:
     pass
 print("WORKNOW SQL migration: schema and safety constraints passed")
+
+
+# Mutation + conditional audit behave as one transaction batch.
+db.execute("UPDATE worknow_applications SET last_mutation_request_id=? WHERE id=?", ("submit-1","a1"))
+db.execute("""INSERT OR IGNORE INTO worknow_audit_events
+  (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
+  SELECT ?,?,?,?,?,?,'success',?,?,? WHERE changes()=1""",
+  ("audit-submit-1","t1","candidate1","application.submit","application","a1","2026-11-28T08:04:00Z","submit-1","{}"))
+assert db.execute("SELECT count(*) FROM worknow_audit_events WHERE request_id='submit-1' AND outcome='success'").fetchone()[0] == 1
+
+# A replayed/no-op mutation must not manufacture a second success audit.
+db.execute("UPDATE worknow_applications SET last_mutation_request_id=? WHERE id=? AND status='withdrawn'", ("submit-replay","a1"))
+db.execute("""INSERT OR IGNORE INTO worknow_audit_events
+  (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
+  SELECT ?,?,?,?,?,?,'success',?,?,? WHERE changes()=1""",
+  ("audit-submit-replay","t1","candidate1","application.submit","application","a1","2026-11-28T08:05:00Z","submit-replay","{}"))
+assert db.execute("SELECT count(*) FROM worknow_audit_events WHERE request_id='submit-replay'").fetchone()[0] == 0
+
+# Unique request/action index blocks duplicate audit events even if a caller retries.
+try:
+    db.execute("INSERT INTO worknow_audit_events(id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id) VALUES(?,?,?,?,?,?,?,?,?)",
+      ("audit-submit-duplicate","t1","candidate1","application.submit","application","a1","success","2026-11-28T08:06:00Z","submit-1"))
+    raise AssertionError("duplicate request/action audit unexpectedly accepted")
+except sqlite3.IntegrityError:
+    pass
