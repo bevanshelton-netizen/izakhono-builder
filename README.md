@@ -38,7 +38,7 @@ The native Builder now includes a provider-neutral local-model adapter (Ollama-c
 
 IZAKHONO's strategic direction is an integrated technology company, not a collection of disconnected service labels. The ecosystem combines AI and intelligent automation, cloud and infrastructure engineering, software development, cybersecurity, networking and customer-facing business solutions while preserving each existing product's identity and release lifecycle.
 
-The strategy, product boundaries, capability map, delivery model, commercial presentation and phased implementation are documented in [IZAKHONO Technology Ecosystem Strategy](architecture/IZAKHONO-TECHNOLOGY-ECOSYSTEM-STRATEGY.md).
+The strategy, product boundaries, capability map, delivery model, commercial presentation and phased implementation are documented in [IZAKHONO Technology Ecosystem Strategy](architecture/IZAKHONO-TECHNOLOGY-ECOSYSTEM-STRATEGY.md). The customer-facing service catalogue, delivery lifecycle, client workspace principles, managed-service boundaries, ownership commitments and evidence-led case-study rules are specified in [IZAKHONO Customer Solutions and Delivery Model](architecture/IZAKHONO-CUSTOMER-SOLUTIONS-AND-DELIVERY.md).
 
 ## IZAKHONO Visual Engine
 
