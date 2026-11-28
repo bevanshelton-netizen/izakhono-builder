@@ -65,7 +65,9 @@ test('provisions a digest-pinned, rootless container with bounded resources and 
   const create = calls.find(([name]) => name === 'create')[1];
   assert.equal(resource.id, 'container-001');
   assert.equal(volume.quotaBytes, 4096 * 1024 * 1024);
+  assert.equal(volume.targetRef, 'opaque-target-a');
   assert.equal(create.image, 'registry.example/izakhono/nav@' + digest);
+  assert.equal(create.targetRef, 'opaque-target-a');
   assert.equal(create.name, 'izakhono-' + createHash('sha256').update('izakhono-nav:' + digest).digest('hex').slice(0, 32));
   assert.equal(create.labels['io.izakhono.logical-node-id'], 'NODE01');
   assert.equal(create.user, '65532:65532');
@@ -109,14 +111,14 @@ test('rejects unmapped digests and unapproved runtime bindings before container 
 test('starts, inspects and compares the exact immutable image digest', async () => {
   const { adapter } = harness();
   const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
-  await adapter.deploy({ resource });
-  assert.deepEqual(await adapter.inspect({ resource }), { healthy: true, releaseDigest: 'a'.repeat(64) });
+  await adapter.deploy({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource });
+  assert.deepEqual(await adapter.inspect({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource }), { healthy: true, releaseDigest: 'a'.repeat(64) });
 });
 
 test('destroy removes only the runtime container and preserves its persistent volume', async () => {
   const { adapter, calls } = harness();
   const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
-  const result = await adapter.destroy({ resource });
+  const result = await adapter.destroy({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource });
   assert.deepEqual(result, { destroyed: true, persistentVolumePreserved: true });
   assert.equal(calls.some(([name, args]) => name === 'remove' && args.preserveVolumes === true), true);
 });
@@ -124,17 +126,17 @@ test('destroy removes only the runtime container and preserves its persistent vo
 test('backup and restore require durable integrity evidence and preserve volume identity', async () => {
   const { adapter, calls } = harness();
   const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
-  const backup = await adapter.backup({ resource, idempotencyKey: 'backup-run-0001' });
+  const backup = await adapter.backup({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource, idempotencyKey: 'backup-run-0001' });
   assert.deepEqual(backup, { backupId: 'backup-001', sha256: 'b'.repeat(64), bytes: 2048 });
-  const restored = await adapter.restore({ resource, backupId: backup.backupId, expectedSha256: backup.sha256, expectedBytes: backup.bytes });
+  const restored = await adapter.restore({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource, backupId: backup.backupId, expectedSha256: backup.sha256, expectedBytes: backup.bytes });
   assert.equal(restored.restored, true);
   assert.equal(calls.find(([name]) => name === 'restore')[1].volumeName, resource.volumeName);
-  await assert.rejects(adapter.restore({ resource, backupId: backup.backupId }), /RESTORE_EXPECTED_EVIDENCE_REQUIRED/);
+  await assert.rejects(adapter.restore({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource, backupId: backup.backupId }), /RESTORE_EXPECTED_EVIDENCE_REQUIRED/);
 });
 
 test('rejects invalid engine capabilities, backup evidence and unsafe configuration', async () => {
   const bad = harness({ backupVolume: async () => ({ backupId: 'backup-001', sha256: 'bad', bytes: 10 }) });
-  await assert.rejects(bad.adapter.backup({ resource: { volumeName: 'vol', workloadId: 'izakhono-nav' }, idempotencyKey: 'backup-run-0001' }), /BACKUP_EVIDENCE_INVALID/);
+  await assert.rejects(bad.adapter.backup({ target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' }, resource: { volumeName: 'vol', workloadId: 'izakhono-nav' }, idempotencyKey: 'backup-run-0001' }), /BACKUP_EVIDENCE_INVALID/);
   assert.throws(() => createOciRuntimeAdapter({
     policy: { authorize: async () => admitted }, engine: bad.adapter,
     resolveAdmissionRequest: async () => ({}),
@@ -159,6 +161,7 @@ test('rejects a restore whose engine-reported checksum or size differs from the 
     restoreVolume: async () => ({ sha256: 'c'.repeat(64), bytes: 2048 })
   });
   await assert.rejects(adapter.restore({
+    target: { id: 'host-target-nav-a', providerTargetRef: 'opaque-target-a' },
     resource: { volumeName: 'nav-volume', workloadId: 'izakhono-nav' },
     backupId: 'backup-001', expectedSha256: 'b'.repeat(64), expectedBytes: 2048
   }), /RESTORE_EVIDENCE_MISMATCH/);
