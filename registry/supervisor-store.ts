@@ -220,18 +220,18 @@ export async function finishSupervisorLease(
 /** Requeue only expired, ungated jobs below the retry ceiling; otherwise fail closed. */
 export async function recoverExpiredSupervisorLeases(db:D1Database,maxAttempts=3):Promise<{requeued:number;failed:number}>{
   const at=new Date().toISOString();
-  const expired=await db.prepare('SELECT l.job_id,l.worker_id,l.attempt FROM supervisor_execution_leases l WHERE l.expires_at<=?').bind(at).all<{job_id:string;worker_id:string;attempt:number}>();
+  const expired=await db.prepare('SELECT l.job_id,l.worker_id,l.attempt,j.status FROM supervisor_execution_leases l JOIN supervisor_jobs j ON j.id=l.job_id WHERE l.expires_at<=?').bind(at).all<{job_id:string;worker_id:string;attempt:number;status:SupervisorStatus}>();
   let requeued=0,failed=0;
   for(const lease of expired.results){
-    const target=Number(lease.attempt)<maxAttempts?'queued':'failed';
+    const target=lease.status==='cancel_requested'?'cancelled':Number(lease.attempt)<maxAttempts?'queued':'failed';
     const updated=await db.prepare("UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status=? AND risk!='high' AND human_gate IS NULL")
-      .bind(target,at,lease.job_id).run() as {meta?:{changes?:number}};
+      .bind(target,at,lease.job_id,lease.status).run() as {meta?:{changes?:number}};
     if(updated.meta?.changes===1){
-      const outcome=target==='queued'?'lease_expired_requeued':'lease_expired_retry_limit';
+      const outcome=target==='cancelled'?'cancellation_completed_after_worker_exit':target==='queued'?'lease_expired_requeued':'lease_expired_retry_limit';
       await db.prepare("UPDATE supervisor_execution_attempts SET outcome=?,detail_json=?,finished_at=? WHERE job_id=? AND attempt=? AND outcome='running'")
         .bind(outcome,JSON.stringify({reason:'worker lease expired'}),at,lease.job_id,lease.attempt).run();
       await db.prepare('INSERT INTO supervisor_job_events(id,job_id,at,from_status,to_status,actor,detail_json) VALUES(?,?,?,?,?,?,?)')
-        .bind(crypto.randomUUID(),lease.job_id,at,'running',target,'lease-reaper',JSON.stringify({attempt:lease.attempt})).run();
+        .bind(crypto.randomUUID(),lease.job_id,at,lease.status,target,'lease-reaper',JSON.stringify({attempt:lease.attempt})).run();
       if(target==='queued')requeued++;else failed++;
     }
     await db.prepare('DELETE FROM supervisor_execution_leases WHERE job_id=? AND expires_at<=?').bind(lease.job_id,at).run();
