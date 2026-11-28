@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createConfiguredPostgresStore } from './postgres-store.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -9,17 +10,22 @@ const STATE_FILE = path.join(DATA_DIR, 'sites.json');
 const SITES_DIR = path.join(DATA_DIR, 'sites');
 const ADMIN_TOKEN = process.env.HOST_RUNTIME_TOKEN || '';
 if (!ADMIN_TOKEN) throw new Error('HOST_RUNTIME_TOKEN_REQUIRED');
+const STORAGE_DRIVER = process.env.HOST_STORAGE_DRIVER || 'filesystem';
+if (!['filesystem', 'postgres'].includes(STORAGE_DRIVER)) throw new Error('HOST_STORAGE_DRIVER_INVALID');
+const postgresStore = STORAGE_DRIVER === 'postgres' ? createConfiguredPostgresStore() : null;
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 200;
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 
 async function loadState() {
+  if (postgresStore) return postgresStore.loadState();
   await fs.mkdir(SITES_DIR, { recursive: true });
   try { return JSON.parse(await fs.readFile(STATE_FILE, 'utf8')); }
   catch { return { version: 2, sites: [], deployments: [] }; }
 }
 async function saveState(state) {
+  if (postgresStore) return postgresStore.saveState(state);
   const tmp = STATE_FILE + '.tmp';
   await fs.writeFile(tmp, JSON.stringify(state, null, 2), 'utf8');
   await fs.rename(tmp, STATE_FILE);
@@ -98,9 +104,17 @@ async function serveSite(req, res) {
   } catch { return json(res, 404, {ok:false,error:'Not found'}); }
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
+  try {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, {ok:true, service:'IZAKHONO HOST Runtime', version:'0.3.0'});
+  if (req.method === 'GET' && url.pathname === '/health') {
+    try {
+      if (postgresStore) await postgresStore.health();
+      return json(res, 200, {ok:true, service:'IZAKHONO HOST Runtime', version:'0.3.0', storage:STORAGE_DRIVER});
+    } catch {
+      return json(res, 503, {ok:false, service:'IZAKHONO HOST Runtime', storage:STORAGE_DRIVER, error:'database_unavailable'});
+    }
+  }
   if (req.method === 'GET' && url.pathname === '/api/tls/ask') {
     const site = await findSite(url.searchParams.get('domain') || '');
     return site ? json(res, 200, {ok:true,domain:site.domain}) : json(res, 403, {ok:false,error:'Domain is not provisioned'});
@@ -122,7 +136,8 @@ const server = http.createServer(async (req, res) => {
       const existing=state.sites.find(s=>s.domain===domain);
       if (existing) { await ensureSiteFiles(existing); return json(res,200,{ok:true,created:false,site:existing}); }
       const site={
-        id:String(input.site_id || id('site')), domain, source_ref:String(input.source_ref||'internal'),
+        id:String(input.site_id || id('site')), customer_id:input.customer_id ? String(input.customer_id) : null,
+        domain, name:domain, source_ref:String(input.source_ref||'internal'),
         runtime:'izakhono-native', status:'provisioned', created_at:new Date().toISOString(),
         public_live:false, acceptance:{https:false,content:true,dns:false}
       };
@@ -206,6 +221,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   return json(res,404,{ok:false,error:'Not found'});
+  } catch (error) {
+    console.error('HOST_REQUEST_FAILED', error?.message || 'unknown_error');
+    if (!res.headersSent) return json(res, 503, {ok:false,error:'service_unavailable'});
+    res.destroy();
+  }
+}
+
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch(error => {
+    console.error('HOST_HANDLER_FAILED', error?.message || 'unknown_error');
+    if (!res.headersSent) json(res, 503, {ok:false,error:'service_unavailable'});
+    else res.destroy();
+  });
 });
 
 server.listen(PORT, '0.0.0.0', () => console.log(`IZAKHONO HOST Runtime listening on ${PORT}`));
