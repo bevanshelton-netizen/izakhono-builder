@@ -68,3 +68,21 @@ try:
     raise AssertionError("duplicate request/action audit unexpectedly accepted")
 except sqlite3.IntegrityError:
     pass
+
+
+# Candidate reads are subject-scoped across employer tenants; employer reads are tenant-scoped.
+db.execute("INSERT INTO worknow_employers(id,tenant_id,legal_name,registration_number,country_code,verification_status) VALUES(?,?,?,?,?,?)",
+           ("e2","t2","Other Employer","REG-2","ZA","verified"))
+db.execute("INSERT INTO worknow_vacancies(id,tenant_id,employer_id,title,description,country_code,status,created_by) VALUES(?,?,?,?,?,?,?,?)",
+           ("v2","t2","e2","Designer","Description","ZA","published","owner2"))
+db.execute("INSERT INTO worknow_applications(id,tenant_id,vacancy_id,employer_id,applicant_subject_id,direct_employer_consent,privacy_notice_version,consented_at,submitted_at) VALUES(?,?,?,?,?,?,?,?,?)",
+           ("a2","t2","v2","e2","candidate1",1,"notice-v1","2026-11-28T08:01:00Z","2026-11-28T08:02:00Z"))
+candidate_rows = db.execute("SELECT id,tenant_id FROM worknow_applications WHERE id=? AND applicant_subject_id=?",
+                             ("a2","candidate1")).fetchall()
+assert candidate_rows == [("a2","t2")]
+assert db.execute("SELECT id FROM worknow_applications WHERE id=? AND applicant_subject_id=?",
+                  ("a2","candidate2")).fetchone() is None
+assert db.execute("SELECT id FROM worknow_applications WHERE id=? AND tenant_id=?",
+                  ("a2","t1")).fetchone() is None
+assert db.execute("SELECT id FROM worknow_applications WHERE id=? AND tenant_id=?",
+                  ("a2","t2")).fetchone() == ("a2",)
