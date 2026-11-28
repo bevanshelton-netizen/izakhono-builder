@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   worknow-core:
-    name: WORKNOW policy, adapter-contract and migration tests
+    name: WORKNOW policy, D1 persistence, identity and migration tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
