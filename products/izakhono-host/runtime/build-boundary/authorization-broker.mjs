@@ -31,12 +31,14 @@ export function verifyBuildAuthorization(token,publicKeys,expected,now=Date.now(
   const allowed=new Set(['iss','aud','jti','iat','exp','request_id','project_id','source_repository_id','source_commit_sha','manifest_digest','build_profile','resource_class','network_policy_id','artifact_policy_id']);
   if(!claims||typeof claims!=='object'||Array.isArray(claims)||Object.keys(claims).length!==allowed.size||Object.keys(claims).some(k=>!allowed.has(k)))return {ok:false,code:'TOKEN_CLAIMS',message:'Unexpected or missing authorization claims'};
   if(claims.iss!=='izakhono-host-build-broker'||claims.aud!=='izakhono-host-rootless-executor')return {ok:false,code:'TOKEN_AUDIENCE',message:'Authorization token audience mismatch'};
-  if(!Number.isInteger(claims.exp)||!Number.isInteger(claims.iat)||claims.exp<=Math.floor(now/1000)||claims.iat>Math.floor(now/1000)+30||claims.exp-claims.iat>300)return {ok:false,code:'TOKEN_EXPIRED',message:'Authorization token is expired or has invalid lifetime'};
+  if(!Number.isInteger(claims.exp)||!Number.isInteger(claims.iat)||claims.exp<=Math.floor(now/1000)||claims.iat>Math.floor(now/1000)+30||claims.exp-claims.iat>300||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(claims.jti)))return {ok:false,code:'TOKEN_EXPIRED',message:'Authorization token is expired or has invalid lifetime'};
   const key=publicKeys?.[expected?.key_id];
-  if(!key||!expected?.request_id||!expected?.project_id||!expected?.source_commit_sha||!expected?.manifest_digest)return {ok:false,code:'VERIFIER_CONFIG',message:'Expected request binding or trusted key is missing'};
+  const bindingFields=['request_id','project_id','source_repository_id','source_commit_sha','manifest_digest','build_profile','resource_class','network_policy_id','artifact_policy_id'];
+  if(!key||bindingFields.some(field=>typeof expected?.[field]!=='string')||!isDate(expected?.expires_at))return {ok:false,code:'VERIFIER_CONFIG',message:'Complete expected request binding, expiry and trusted key are required'};
   let valid=false;try{valid=crypto.verify(null,Buffer.from(parts[0]+'.'+parts[1]),key,Buffer.from(parts[2],'base64url'))}catch{valid=false};
   if(!valid)return {ok:false,code:'TOKEN_SIGNATURE',message:'Authorization token signature is invalid'};
-  for(const field of ['request_id','project_id','source_commit_sha','manifest_digest'])if(!safeEqual(claims[field],expected[field]))return {ok:false,code:'TOKEN_BINDING',message:'Authorization token is not bound to the expected request'};
+  for(const field of bindingFields)if(!safeEqual(claims[field],expected[field]))return {ok:false,code:'TOKEN_BINDING',message:'Authorization token is not bound to the complete expected request'};
+  if(claims.exp*1000>Date.parse(expected.expires_at))return {ok:false,code:'TOKEN_EXPIRY_BINDING',message:'Authorization capability outlives its build request'};
   return {ok:true,claims};
 }
 
