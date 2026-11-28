@@ -61,7 +61,7 @@ Do not make the first week a performance. Record honestly. If you hide an expens
 
 At the end of the month, group expenses into categories. Common household categories include housing, electricity and water, groceries, transport, school and childcare, communication, medical costs, insurance, debt payments, savings, family support, personal spending and occasional costs.
 
-South African consumer education and financial-literacy material commonly recommends listing income and expenses, including fixed and variable costs, and comparing planned spending with actual spending. The point is not to use someone else’s categories exactly. It is to create a picture that fits your household.
+South African budgeting guidance commonly recommends listing income and expenses, distinguishing fixed and variable costs, and comparing planned spending with actual spending. SAQA's replacement personal-budget unit standard (119913) describes these as budgeting skills; its registration has passed its end date, so it is cited here only as a reference to the subject matter, not as a current qualification or endorsement. The point is not to use someone else’s categories exactly. It is to create a picture that fits your household.
 
 ## 3. Separate fixed, variable and occasional costs
 
@@ -289,9 +289,10 @@ Start with the money you have, the responsibilities you carry, and the month in 
 ## Sources and further reading
 
 1. National Credit Regulator (South Africa), *Household Monthly Budget* brochure: https://www.ncr.org.za/brochures/Ncra/1475AD%20NCR%20NCAA%20Brochure%20ENG.pdf
-2. SAQA, Unit Standard 10718, *Manage own money affairs*: https://pcqs.saqa.org.za/showUnitStandard.php?id=10718
+2. SAQA, Unit Standard 119913, *Use a personal budget to manage own money* (replacement for 10718; registration end date passed): https://regqs.saqa.org.za/showUnitStandard.php?id=119913
 3. South African Government, *Financially smart citizens build resilient households* (2026): https://www.gov.za/blog/financially-smart-citizens-build-resilient-households
 4. National Credit Regulator, consumer rights under the National Credit Act: https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf
 5. First National Bank, *Budgeting* consumer education: https://www.fnb.co.za/education/budgeting.html
+6. South African Government, *National Credit Act 34 of 2005*: https://www.gov.za/documents/national-credit-act
 
 **Editorial note:** This is general educational information, not individual financial, legal or debt-counselling advice. Review source dates and local guidance before publication. The South African edition must be checked by an appropriate reviewer before release.
