@@ -24,7 +24,7 @@ function harness(overrides = {}) {
     stopContainer: async args => { calls.push(['stop', args]); },
     removeContainer: async args => { calls.push(['remove', args]); },
     backupVolume: async args => ({ backupId: 'backup-001', sha256: 'b'.repeat(64), bytes: 2048 }),
-    restoreVolume: async args => { calls.push(['restore', args]); },
+    restoreVolume: async args => { calls.push(['restore', args]); return { sha256: 'b'.repeat(64), bytes: 2048 }; },
     ...overrides
   };
   const policy = { authorize: async request => { calls.push(['authorize', request]); return admitted; } };
@@ -123,8 +123,10 @@ test('backup and restore require durable integrity evidence and preserve volume 
   const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-' + createHash('sha256').update('izakhono-nav').digest('hex').slice(0, 32) + '-data' };
   const backup = await adapter.backup({ resource, idempotencyKey: 'backup-run-0001' });
   assert.deepEqual(backup, { backupId: 'backup-001', sha256: 'b'.repeat(64), bytes: 2048 });
-  await adapter.restore({ resource, backupId: backup.backupId });
+  const restored = await adapter.restore({ resource, backupId: backup.backupId, expectedSha256: backup.sha256, expectedBytes: backup.bytes });
+  assert.equal(restored.restored, true);
   assert.equal(calls.find(([name]) => name === 'restore')[1].volumeName, resource.volumeName);
+  await assert.rejects(adapter.restore({ resource, backupId: backup.backupId }), /RESTORE_EXPECTED_EVIDENCE_REQUIRED/);
 });
 
 test('rejects invalid engine capabilities, backup evidence and unsafe configuration', async () => {
@@ -147,4 +149,14 @@ test('requires a trusted admission resolver and never consumes workload-supplied
     imageRefsByDigest: { [digest]: 'registry.example/izakhono/nav' },
     networkProfiles: { 'nav-private-egress': { name: 'nav-egress-a', enforced: true } }
   }), /TRUSTED_ADMISSION_RESOLVER_REQUIRED/);
+});
+
+test('rejects a restore whose engine-reported checksum or size differs from the approved backup', async () => {
+  const { adapter } = harness({
+    restoreVolume: async () => ({ sha256: 'c'.repeat(64), bytes: 2048 })
+  });
+  await assert.rejects(adapter.restore({
+    resource: { volumeName: 'nav-volume', workloadId: 'izakhono-nav' },
+    backupId: 'backup-001', expectedSha256: 'b'.repeat(64), expectedBytes: 2048
+  }), /RESTORE_EVIDENCE_MISMATCH/);
 });
