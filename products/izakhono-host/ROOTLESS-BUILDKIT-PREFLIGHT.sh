@@ -11,9 +11,9 @@ for tool in buildkitd buildctl rootlesskit slirp4netns newuidmap newgidmap unsha
   command -v "$tool" >/dev/null 2>&1 || fail "Required rootless BuildKit dependency is missing: $tool"
 done
 pass "Rootless BuildKit, RootlessKit, slirp4netns and user-namespace helper binaries are installed."
-BUILD_VERSION=$(buildkitd --version | grep -oE 'v[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1 | tr -d 'v')
+BUILD_VERSION=$(buildkitd --version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -n1 | tr -d 'v')
 [[ -n "$BUILD_VERSION" ]] || fail "Could not determine the BuildKit daemon version."
-[[ "$(printf '%s\\n' 0.34.2 "$BUILD_VERSION" | sort -V | head -n1)" == "0.34.2" ]] || fail "BuildKit v0.34.2 or newer is required for enforced proxy networking."
+[[ "$(printf '%s\n' 0.34.2 "$BUILD_VERSION" | sort -V | head -n1)" == "0.34.2" ]] || fail "BuildKit v0.34.2 or newer is required for enforced proxy networking."
 pass "BuildKit version $BUILD_VERSION supports mandatory proxy-network enforcement."
 
 unshare -Ur true >/dev/null 2>&1 || fail "Unprivileged user namespaces are unavailable or blocked by host policy."
