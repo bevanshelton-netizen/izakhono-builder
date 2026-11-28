@@ -29,6 +29,7 @@ function harness(overrides = {}) {
   const policy = { authorize: async request => { calls.push(['authorize', request]); return admitted; } };
   const adapter = createOciRuntimeAdapter({
     policy, engine,
+    resolveAdmissionRequest: async ({ workload: candidate, runtimeTargetId }) => ({ workloadId: candidate.workload_id, runtimeTargetId, trusted: true }),
     runtimeTargets: { 'host-target-nav-a': { enabled: true, providerTargetRef: 'opaque-target-a' } },
     imageRefsByDigest: { [digest]: 'registry.example/izakhono/nav' },
     networkProfiles: { 'nav-private-egress': { name: 'nav-egress-a', enforced: true, egressPolicy: 'nav-private-egress-v1' } },
@@ -105,7 +106,7 @@ test('destroy removes only the runtime container and preserves its persistent vo
   const resource = { id: 'container-001', workloadId: 'izakhono-nav', volumeName: 'izakhono-izakhono-nav-data' };
   const result = await adapter.destroy({ resource });
   assert.deepEqual(result, { destroyed: true, persistentVolumePreserved: true });
-  assert.equal(calls.some(([name]) => name === 'remove'), false);
+  assert.equal(calls.some(([name, args]) => name === 'remove' && args.preserveVolumes === true), true);
 });
 
 test('backup and restore require durable integrity evidence and preserve volume identity', async () => {
@@ -122,8 +123,19 @@ test('rejects invalid engine capabilities, backup evidence and unsafe configurat
   await assert.rejects(bad.adapter.backup({ resource: { volumeName: 'vol', workloadId: 'izakhono-nav' }, idempotencyKey: 'backup-run-0001' }), /BACKUP_EVIDENCE_INVALID/);
   assert.throws(() => createOciRuntimeAdapter({
     policy: { authorize: async () => admitted }, engine: bad.adapter,
+    resolveAdmissionRequest: async () => ({}),
     runtimeTargets: { 'host-target-nav-a': { enabled: true, providerTargetRef: 'opaque-target-a' } },
     imageRefsByDigest: { latest: 'registry.example/izakhono/nav' },
     networkProfiles: { 'nav-private-egress': { name: 'nav-egress-a', enforced: true } }
   }), /ENGINE_INTERFACE_INCOMPLETE/);
+});
+
+test('requires a trusted admission resolver and never consumes workload-supplied provenance', async () => {
+  assert.throws(() => createOciRuntimeAdapter({
+    policy: { authorize: async () => admitted },
+    engine: harness().adapter,
+    runtimeTargets: { 'host-target-nav-a': { enabled: true, providerTargetRef: 'opaque-target-a' } },
+    imageRefsByDigest: { [digest]: 'registry.example/izakhono/nav' },
+    networkProfiles: { 'nav-private-egress': { name: 'nav-egress-a', enforced: true } }
+  }), /TRUSTED_ADMISSION_RESOLVER_REQUIRED/);
 });
