@@ -6,7 +6,7 @@ from rollback_store import RollbackStore
 from job_store import AuditEvent, JobStore, StoredJob, utc_now
 
 RECOVERY_ACTIONS: dict[str, str] = {
-    "PAYMENT_VERIFIED": "reconcile_payment",
+    "PAYMENT_VERIFIED": "reconcile_tenant",
     "TENANT_CREATED": "reconcile_tenant",
     "DOMAIN_READY": "reconcile_domain",
     "DNS_READY": "reconcile_dns",
