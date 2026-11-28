@@ -29,7 +29,7 @@ V1 does not yet implement customer self-service authentication, quota enforcemen
 
 1. Inspect and approve the actual Linux execution host; no host has been enrolled/verified for this task.
 2. Review .env.example; generate unique secrets outside source control.
-3. Apply migrations 0001 and the applicable HOST migrations in the approved PostgreSQL environment, then apply 0004_files.sql. Existing historical migrations may include dialect-specific statements; verify the current database schema before applying.
+3. Start PostgreSQL and MinIO first. Run migrations/apply-postgres.sh from the approved HOST directory. This applies the HOST base schema, Customer #001 bootstrap, DNS schema and FILES schema in order. The PostgreSQL migrations use ON CONFLICT DO NOTHING for repeatable seed inserts.
 4. Build and start only after explicit staging approval. The Compose service is private on the existing izakhono network; no host port is published.
 5. Configure a dedicated files hostname and TLS only after domain ownership, DNS and edge routing are approved. FILES_PUBLIC_BASE_URL must match that hostname.
 6. Test upload, checksum, link expiry, one-time redemption, concurrent redemption, revocation, tenant separation, audit and recovery.

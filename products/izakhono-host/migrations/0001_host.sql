@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS host_audit_events (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT OR IGNORE INTO host_plans(id,code,name,monthly_price_cents,included_mailboxes)
+INSERT INTO host_plans(id,code,name,monthly_price_cents,included_mailboxes)
 VALUES
- ('plan_business','business','IZAKHONO HOST Business',24900,5);
+ ('plan_business','business','IZAKHONO HOST Business',24900,5)
+ON CONFLICT DO NOTHING;
