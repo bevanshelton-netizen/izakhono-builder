@@ -17,6 +17,7 @@ BUILD_VERSION=$(buildkitd --version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head 
 [[ -n "${IZKH_EGRESS_POLICY_ID:-}" ]] || fail "IZKH_EGRESS_POLICY_ID must identify the active, reviewed egress allowlist policy."
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+"$SCRIPT_DIR/ROOTLESS-BUILDKIT-PREFLIGHT.sh"
 CONFIG="${IZKH_BUILDKIT_CONFIG:-$SCRIPT_DIR/buildkitd.rootless.toml}"
 [[ -r "$CONFIG" ]] || fail "Rootless BuildKit configuration is missing."
 grep -Eq '^proxyNetwork[[:space:]]*=[[:space:]]*true$' "$CONFIG" || fail "BuildKit proxy network enforcement must be enabled."
