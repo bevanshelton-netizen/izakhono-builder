@@ -40,7 +40,7 @@ export interface AuditEvent {
 export interface WorknowStore {
   getMembership(actor: AuthenticatedActor, employerId: string): Promise<EmployerMembership | null>;
   getEmployer(actor: AuthenticatedActor, employerId: string): Promise<Employer | null>;
-  getPublishedVacancy(actor: AuthenticatedActor, vacancyId: string): Promise<Vacancy | null>;
+  getPublishedVacancy(actor: AuthenticatedActor, vacancyId: string): Promise<TenantScopedVacancy | null>;
   getApplicationForApplicant(actor: AuthenticatedActor, applicationId: string): Promise<ApplicationRecord | null>;
   getApplicationForEmployer(actor: AuthenticatedActor, applicationId: string): Promise<ApplicationRecord | null>;
   createApplicationWithAudit(input: {
@@ -121,7 +121,7 @@ export class WorknowServerAdapter {
   async getApplicantApplication(ctx: WorknowRequestContext, applicationId: string): Promise<ApplicationRecord> {
     requireContext(ctx);
     const record = await this.store.getApplicationForApplicant(ctx.actor, applicationId);
-    if (!record || record.tenantId !== ctx.actor.tenantId || record.applicantId !== ctx.actor.subjectId) {
+    if (!record || record.applicantId !== ctx.actor.subjectId) {
       await this.store.appendAudit(audit(ctx, "application.read", "application", applicationId, "denied"));
       throw new WorknowPolicyError("Application not found for this applicant");
     }
