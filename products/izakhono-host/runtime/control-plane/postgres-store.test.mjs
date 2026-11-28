@@ -50,6 +50,10 @@ test('PostgreSQL site store persists and reloads site and deployment state', { s
     const customers = await store.listCustomers();
     assert.equal(customers.length, 1);
     assert.equal(customers[0].legal_name, 'Store Test Ltd');
+    const domains = await store.listDomains();
+    assert.equal(domains.length, 1);
+    assert.equal(domains[0].domain, 'store.example.test');
+    assert.equal(domains[0].dns_provider, 'pending-owned-dns');
     const jobs = await store.listJobs();
     assert.equal(jobs.length, 1);
     assert.deepEqual(JSON.parse(jobs[0].input_json), { domain: 'store.example.test' });
