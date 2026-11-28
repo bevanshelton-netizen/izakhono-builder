@@ -127,7 +127,7 @@ This is an evidence-verification library, not yet a registry fetcher or Alpha wo
 
 The proposed implementation uses the upstream `moby/buildkit:rootless` image only after its digest is pinned and its behavior is validated on the target host.
 
-Required checks before activation:
+`ROOTLESS-BUILDKIT-PREFLIGHT.sh` is the host-side first-pass readiness check. It requires a dedicated non-root account, user namespaces and subordinate UID/GID ranges, cgroup v2 CPU/memory/pids controllers, rootless BuildKit binaries, no Docker socket, no TCP BuildKit endpoint and no `--oci-worker-no-process-sandbox` shortcut. Its output is necessary but not sufficient: it does not prove daemon isolation, network egress policy, filesystem containment or sandbox-escape resistance.\n\nRequired checks before activation:
 
 - verify rootless user and user-namespace behavior inside the actual container;
 - verify the selected snapshotter works on the target kernel and storage driver;
