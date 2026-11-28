@@ -93,7 +93,7 @@ export class WorknowServerAdapter {
     }
     const updated = markEmployerReceived(record, record.employerId);
     return this.store.acknowledgeWithAudit({
-      tenantId, application: updated, requestId: ctx.requestId, actorSubjectId: ctx.actor.subjectId,
+      tenantId, application: updated, requestId: ctx.requestId, actorSubjectId: ctx.actor.subjectId, receivedAt: ctx.now(),
     });
   }
 
