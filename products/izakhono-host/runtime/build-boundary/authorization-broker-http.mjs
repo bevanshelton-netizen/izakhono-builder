@@ -14,7 +14,9 @@ async function readBody(req) {
 }
 
 export function createAuthorizationBrokerServer({policy,privateKey,keyId,store,adminToken,host='127.0.0.1'}={}) {
-  if(!adminToken||!store||!privateKey||!keyId)throw new TypeError('Broker token, signing key, key ID and durable store are required');
+  if(typeof adminToken!=='string'||adminToken.length<32||!store||!privateKey||!keyId)throw new TypeError('A 32-character broker token, signing key, key ID and durable store are required');
+  if(privateKey.asymmetricKeyType!=='ed25519')throw new TypeError('Broker signing key must be Ed25519');
+  if(!/^[A-Za-z0-9._:-]{3,160}$/.test(keyId))throw new TypeError('Broker key ID is invalid');
   if(!['127.0.0.1','::1','localhost'].includes(host))throw new TypeError('Build authorization broker may bind only to loopback');
   return http.createServer(async(req,res)=>{
     try{
