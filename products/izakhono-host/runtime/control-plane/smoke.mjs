@@ -12,6 +12,10 @@ const child = spawn(process.execPath, ['server.mjs'], {
   env: {...process.env, PORT:String(port), DATA_DIR:root, HOST_RUNTIME_TOKEN:token, HOST_STORAGE_DRIVER:'filesystem'},
   stdio:['ignore','pipe','pipe']
 });
+let childStdout = '';
+let childStderr = '';
+child.stdout.setEncoding('utf8').on('data', chunk => { childStdout = (childStdout + chunk).slice(-4000); });
+child.stderr.setEncoding('utf8').on('data', chunk => { childStderr = (childStderr + chunk).slice(-4000); });
 const childExit = new Promise(resolve => {
   child.once('exit', (code, signal) => resolve({code, signal}));
 });
@@ -22,7 +26,7 @@ async function waitForHealth() {
     try { const r=await fetch(base+'/health'); if(r.ok) return; } catch {}
     await new Promise(r=>setTimeout(r,200));
   }
-  throw new Error(`runtime did not become healthy; child=${JSON.stringify(await Promise.race([childExit, Promise.resolve('still-running')]))}`);
+  throw new Error(`runtime did not become healthy; child=${JSON.stringify(await Promise.race([childExit, Promise.resolve('still-running')]))}; stdout=${childStdout}; stderr=${childStderr}`);
 }
 async function request(path, init={}) {
   const r=await fetch(base+path, {headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},...init});
