@@ -40,6 +40,10 @@ IZAKHONO's strategic direction is an integrated technology company, not a collec
 
 The strategy, product boundaries, capability map, delivery model, commercial presentation and phased implementation are documented in [IZAKHONO Technology Ecosystem Strategy](architecture/IZAKHONO-TECHNOLOGY-ECOSYSTEM-STRATEGY.md). The customer-facing service catalogue, delivery lifecycle, client workspace principles, managed-service boundaries, ownership commitments and evidence-led case-study rules are specified in [IZAKHONO Customer Solutions and Delivery Model](architecture/IZAKHONO-CUSTOMER-SOLUTIONS-AND-DELIVERY.md).
 
+## IZAKHONO Corporate Website
+
+The corporate website is served separately from the Builder interface at `public/izakhono/index.html` (`/izakhono/`). It presents IZAKHONO Products and IZAKHONO Business Solutions as two connected but distinct business lines. Its project enquiry currently generates a local brief for the visitor; it does not transmit leads or upload attachments. See [IZAKHONO Corporate Website](architecture/IZAKHONO-CORPORATE-WEBSITE.md) for route, privacy, content-governance and release boundaries.
+
 ## IZAKHONO Visual Engine
 
 The Visual Engine is a first-class reusable presentation capability rather than a one-off website effect. It provides replaceable adapters for React Three Fiber, shader-gradient rendering, liquid-glass surfaces and liquid-logo motion, with progressive fallbacks for constrained devices and reduced-motion users.
