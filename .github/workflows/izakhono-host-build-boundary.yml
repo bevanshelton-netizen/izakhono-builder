@@ -14,6 +14,7 @@ on:
       - "products/izakhono-host/buildkitd.rootless.toml"
       - "products/izakhono-host/.gitignore"
       - "products/izakhono-host/contracts/**"
+      - "products/izakhono-host/runtime/build-boundary/source-policy.mjs"
       - "products/izakhono-host/runtime/build-boundary/**"
       - "products/izakhono-host/runtime/compute-manager/**"
       - "products/izakhono-host/runtime/compute-worker/**"
@@ -146,8 +147,12 @@ jobs:
           from pathlib import Path
           request=json.loads(Path('products/izakhono-host/contracts/build-request.v1.schema.json').read_text())
           result=json.loads(Path('products/izakhono-host/contracts/build-result.v1.schema.json').read_text())
+          source_policy=json.loads(Path('products/izakhono-host/contracts/source-policy.v1.schema.json').read_text())
           assert request['additionalProperties'] is False
           assert result['additionalProperties'] is False
+          assert source_policy['additionalProperties'] is False
+          assert source_policy['properties']['schema_version']['const']=='izakhono.host.source-policy.v1'
+          assert set(source_policy['required'])=={'schema_version','policy_id','source_repository_id','build_profile','egress_hosts','images','http_sources','git_sources'}
           assert request['properties']['schema_version']['const']=='izakhono.host.build-request.v1'
           assert result['properties']['schema_version']['const']=='izakhono.host.build-result.v1'
           assert 'source_commit_sha' in request['required'] and 'manifest_digest' in request['required']
@@ -171,6 +176,7 @@ jobs:
           set -euo pipefail
           node --check products/izakhono-host/runtime/build-boundary/build-contract.mjs
           node --check products/izakhono-host/runtime/build-boundary/build-evidence.mjs
+          node --check products/izakhono-host/runtime/build-boundary/source-policy.mjs
           node --check products/izakhono-host/runtime/build-boundary/authorization-broker-http.mjs
           node --check products/izakhono-host/runtime/build-boundary/authorization-broker.mjs
           node --check products/izakhono-host/runtime/build-boundary/postgres-build-store.mjs
