@@ -141,6 +141,11 @@ Important limitation: Rootless BuildKit's worker networking has rootless-specifi
 
 The configuration and launch controls are statically checked in Build Boundary CI. CI does not start BuildKit or claim a sandbox test.
 
+A systemd user-service template is supplied at `izakhono-rootless-buildkit.service.example`. It applies hard service-level ceilings (2 CPU cores, 4 GiB memory, no swap, 512 tasks, 8,192 open files and a 30-minute daemon lifetime), private temporary storage, kernel protection settings and explicit writable paths. `buildkit.env.example` contains placeholders only; the owner must configure a real default-deny egress proxy, policy ID and private environment file. The example unit assumes the project is installed at `$HOME/izakhono-host`; adjust `ExecStart` if the installation path differs.
+
+The service template is not installed or enabled. The actual host must prove that systemd user cgroup delegation is active and that the configured resource limits apply to BuildKit child processes. The 4 GiB/2-core ceiling is a conservative starting profile and must be checked against host capacity before activation.
+
+
 ## 6. Rootless BuildKit deployment requirements
 
 The proposed implementation uses the upstream `moby/buildkit:rootless` image only after its digest is pinned and its behavior is validated on the target host.
