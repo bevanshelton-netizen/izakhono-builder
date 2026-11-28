@@ -123,6 +123,24 @@ The broker's store interface is intentionally explicit:
 
 This is an evidence-verification library, not yet a registry fetcher or Alpha workflow integration. The future adapter must fetch artifact/evidence by immutable reference, pass the exact bytes to this verifier, and only then import the image into Alpha's existing independent health gate. Unit tests cover tampering, mismatched source binding, artifact digest mismatch, SBOM substitution and invalid SBOM format.
 
+## 5.3 Rootless BuildKit launch profile
+
+Added `buildkitd.rootless.toml`, `START-ROOTLESS-BUILDKIT.sh` and an expanded `ROOTLESS-BUILDKIT-PREFLIGHT.sh`.
+
+The profile is intentionally conservative:
+
+- BuildKit v0.34.2 or newer is required for the enforced `proxyNetwork` feature.
+- OCI worker is rootless, process sandboxing remains enabled, parallelism is capped at one, and containerd/Gateway frontend/CDI are disabled.
+- No insecure entitlements are enabled (`network.host`, `security.insecure` and `device` remain unavailable).
+- The launcher uses RootlessKit with `slirp4netns` and `--disable-host-loopback`; BuildKit is reachable only through a per-user Unix socket.
+- The launcher refuses to start without HTTP and HTTPS upstream proxy configuration, an explicit egress-policy ID and an empty `NO_PROXY` bypass list.
+- The upstream proxy is an external prerequisite and must enforce a reviewed destination allowlist with default-deny behavior. The policy ID is an auditable reference, not proof that the proxy enforces the policy.
+- Every build request must also supply a source-policy file that pins or denies image, Git and HTTP sources. BuildKit proxy-network enforcement covers build-step exec traffic; it does not replace source policy for non-exec resolver/Git/HTTP fetches.
+
+Important limitation: Rootless BuildKit's worker networking has rootless-specific host-network behavior. RootlessKit isolates the daemon network namespace from the host, while BuildKit's proxy-network feature routes build-step HTTP(S) traffic through its proxy. This does not by itself prove complete egress isolation or a sandbox boundary. Raw network paths, source resolver behavior, DNS, proxy bypass attempts, kernel behavior and sandbox escape resistance must be tested on the actual dedicated Linux host. The executor remains disabled until those tests pass.
+
+The configuration and launch controls are statically checked in Build Boundary CI. CI does not start BuildKit or claim a sandbox test.
+
 ## 6. Rootless BuildKit deployment requirements
 
 The proposed implementation uses the upstream `moby/buildkit:rootless` image only after its digest is pinned and its behavior is validated on the target host.
