@@ -1,0 +1,36 @@
+# IZAKHONO HOST dedicated rootless build worker.
+# Keep this daemon private; the launcher binds only a per-user Unix socket.
+# proxyNetwork is mandatory so build-step HTTP(S) traffic cannot silently
+# bypass the configured upstream egress-filtering proxy.
+proxyNetwork = true
+insecure-entitlements = []
+
+[log]
+  format = "json"
+  level = "info"
+
+[history]
+  maxAge = 86400
+  maxEntries = 100
+
+[cdi]
+  disabled = true
+
+[worker.oci]
+  enabled = true
+  rootless = true
+  noProcessSandbox = false
+  max-parallelism = 1
+  gc = true
+  reservedSpace = "2GB"
+  maxUsedSpace = "70%"
+  minFreeSpace = "5GB"
+
+[worker.containerd]
+  enabled = false
+
+[frontend."dockerfile.v0"]
+  enabled = true
+
+[frontend."gateway.v0"]
+  enabled = false
