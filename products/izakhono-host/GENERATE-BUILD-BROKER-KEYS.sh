@@ -21,7 +21,7 @@ openssl pkey -in "$TMP_DIR/private-key.pem" -pubout -out "$TMP_DIR/public-key.pe
 openssl rand -base64 48 | tr -d '\n' > "$TMP_DIR/admin-token"
 chmod 600 "$TMP_DIR/private-key.pem" "$TMP_DIR/admin-token"
 chmod 644 "$TMP_DIR/public-key.pem"
-mv "$TMP_DIR" "$OUT_DIR"
+mv -T "$TMP_DIR" "$OUT_DIR"
 trap - EXIT
 chmod 700 "$OUT_DIR"
 printf 'Created broker key material in %s\n' "$OUT_DIR"
