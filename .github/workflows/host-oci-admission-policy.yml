@@ -2,13 +2,13 @@ name: HOST OCI workload admission policy
 
 on:
   pull_request:
-    branches: [main]
+    branches: [feat/host-nav-managed-workload-v7]
     paths:
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   push:
-    branches: [main]
+    branches: [feat/host-nav-oci-executor-policy-v1]
     paths:
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
