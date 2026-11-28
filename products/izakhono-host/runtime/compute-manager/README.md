@@ -21,6 +21,14 @@ Administrator bearer token:
 - `GET /api/compute/audit`
 - `POST /api/compute/jobs` with `{ "type": "health-check|sha256|echo", "input": {}, "priority": 0 }`
 
+## Build authorization (no execution dispatch)
+
+- `POST /api/builds/authorize` validates an immutable build request against `BUILD_AUTH_POLICY_JSON`, persists the authorization and audit event, and returns `execution_started:false`.
+- `GET /api/builds/:request_id` retrieves the persisted authorization record.
+- The policy must include an exact `sourcePolicyBindings` entry pairing `source_policy_id` with its reviewed `source_policy_digest`, in addition to project, repository, profile, resource, network and artifact allowlists.
+- The manager rejects missing/invalid policy and conflicting idempotency-key reuse. It does not invoke a shell, start BuildKit, or dispatch a build job.
+- The executor capability broker, source-policy manifest verifier and artifact evidence verifier are separate layers. Rootless BuildKit execution and Builder Alpha artifact handoff are not active.
+
 Worker enrollment is administrator-issued and one-time:
 - `POST /api/compute/nodes/enroll` with `{ "worker_id": "node-01" }` returns a short-lived enrollment token exactly once.
 - The worker consumes that token at `POST /worker/register` and receives a unique worker credential.
