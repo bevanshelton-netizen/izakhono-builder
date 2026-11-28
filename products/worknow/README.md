@@ -65,19 +65,16 @@ See [`PRODUCT_BLUEPRINT.md`](./PRODUCT_BLUEPRINT.md) for the Africa-to-world pro
 
 ## Authenticated server adapter contract
 
-`src/server-adapter.ts` defines the next server-side boundary for direct applications, applicant-owned reads and employer receipt acknowledgements. It accepts only trusted middleware-derived actor/tenant context, requires tenant-scoped store methods, checks employer membership and role for employer actions, and requires transactional state-plus-audit persistence for writes. It deliberately does not implement a database driver, HTTP route, authentication provider, CV upload, notification, or production integration. A concrete adapter must implement every store query with tenant and subject predicates, parameterized SQL, and transactionally appended audit records; these requirements must be reviewed before integration.
+`src/server-adapter.ts` defines the server-side boundary for direct applications, applicant-owned reads and employer receipt acknowledgements. Candidate identity is established by a verified IZAKHONO customer session and does not require membership in an employer tenant. Employer actions require a trusted tenant context, employer membership and an allowed role. `src/d1-store.ts` implements parameterized D1 queries with candidate-subject predicates and employer-tenant predicates. Application creation/acknowledgement and conditional success-audit inserts are submitted in one D1 `batch()` transaction; migration `0034_worknow_atomic_mutation_markers.sql` adds a unique tenant/request/action audit key. The store is implemented in source but must pass CI and isolated D1 integration tests before route activation.
 
-`src/server-adapter.test.ts` adds focused tests to the `worknow:core:test` script. Tests have been authored but have not been executed in this session; CI and local validation remain required.
+`src/server-adapter.test.ts` covers candidate application without employer-tenant membership, applicant ownership, employer tenant isolation and acknowledgement. The WORKNOW test command now typechecks the D1 store and auth modules before running the policy, adapter, identity and SQL migration tests. CI must pass before the implementation is treated as verified.
 
 See [`API_CONTRACT_V1.md`](./API_CONTRACT_V1.md) for the proposed route contract, tenant/auth boundaries, candidate direct-application flow, employer acknowledgement, response codes and release gates. Routes are specified only; they are not live.
 
 ## Identity and tenant boundary
 
 WORKNOW reuses the IZAKHONO Builder customer session resolver in `src/customer-auth.ts`.
-The new `src/worknow-auth.ts` resolves a customer session and then requires an active
-row in `worknow_customer_tenant_memberships` for the explicitly selected tenant.
-The tenant selector is not an identity claim: access is granted only after the database
-confirms the customer, tenant and role tuple. No identity or tenant may be accepted
+The new `src/worknow-auth.ts` provides two paths: `resolveWorknowCandidate` resolves an active customer session without requiring employer-tenant membership; `resolveWorknowActor` additionally requires an active row in `worknow_customer_tenant_memberships` for employer-side tenant access. The tenant selector is not an identity claim: access is granted only after the database confirms the customer, tenant and role tuple. No identity or tenant may be accepted
 from a JSON request body.
 
 Migration `0033_worknow_customer_tenant_memberships.sql` defines the explicit grant
@@ -86,6 +83,4 @@ Session-cookie extraction and route integration remain separate release gates un
 the application's canonical customer cookie contract and secure route middleware
 are confirmed. Do not substitute Builder owner authorization for customer identity.
 
-The WORKNOW CI suite includes actor-resolution tests. Concrete D1 store implementation,
-atomic state-plus-audit persistence, moderation route integration, and cross-tenant
-HTTP isolation tests remain outstanding.
+The WORKNOW CI suite includes candidate/employer identity tests, D1-store typechecking, adapter tests and SQLite migration/audit checks. Secure cookie parsing, live HTTP routes, moderation, withdrawal, rate limiting, cross-tenant HTTP tests and local legal review remain release gates. Neither migrations 0032–0034 nor the WORKNOW routes have been applied or activated in production.
