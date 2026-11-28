@@ -55,7 +55,7 @@ export async function upsertSupervisorJob(db:D1Database,job:SupervisorJob){
 export async function transitionSupervisorJob(db:D1Database,id:string,to:SupervisorStatus,actor:string,detail:unknown={}){
  const current=await db.prepare('SELECT status,attempts FROM supervisor_jobs WHERE id=?').bind(id).first<{status:SupervisorStatus;attempts:number}>();
  if(!current)throw new Error(`Unknown supervisor job: ${id}`);
- const allowed:Record<SupervisorStatus,SupervisorStatus[]>={queued:['running','blocked'],running:['verified','failed','blocked'],verified:['completed','failed'],completed:[],blocked:['queued','running'],failed:['queued']};
+ const allowed:Record<SupervisorStatus,SupervisorStatus[]>={queued:['running','blocked'],running:['verified','failed','blocked'],verified:['completed','failed'],completed:[],blocked:['queued','running'],failed:['queued'],cancelled:[]};
  if(!allowed[current.status].includes(to))throw new Error(`Invalid supervisor transition ${current.status} -> ${to}`);
  const attempts=to==='running'?Number(current.attempts||0)+1:Number(current.attempts||0);
  const at=new Date().toISOString();
