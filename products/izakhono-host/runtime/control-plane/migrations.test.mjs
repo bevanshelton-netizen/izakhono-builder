@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -37,6 +37,12 @@ test('native authority schema applies once, is repeatable, and rejects edited hi
 
     const second = await applyMigrations(client, migrationDir);
     assert.deepEqual(second.applied, []);
+    await client.query("INSERT INTO host_customers(id, legal_name) VALUES ('migration-test-customer', 'Migration Test')");
+    await client.query("INSERT INTO host_domains(id, customer_id, domain) VALUES ('migration-test-domain', 'migration-test-customer', 'migration-test.example')");
+    await client.query("INSERT INTO host_dns_records(id, domain_id, record_type, name, content, ttl) VALUES ('migration-test-dns', 'migration-test-domain', 'A', '@', '192.0.2.10', 1)");
+    const legacyTtl = await client.query("SELECT ttl FROM host_dns_records WHERE id = 'migration-test-dns'");
+    assert.equal(legacyTtl.rows[0].ttl, 1, 'legacy provider-default TTL must remain importable');
+
 
     const temp = await mkdtemp(path.join(os.tmpdir(), 'izakhono-migration-checksum-'));
     t.after(async () => rm(temp, { recursive: true, force: true }));
@@ -44,6 +50,8 @@ test('native authority schema applies once, is repeatable, and rejects edited hi
     await applyMigrations(client, temp);
     await writeFile(path.join(temp, '0001_probe.sql'), 'BEGIN; CREATE TABLE checksum_probe(id TEXT, value TEXT); COMMIT;');
     await assert.rejects(() => applyMigrations(client, temp), /checksum mismatch/);
+    await writeFile(path.join(temp, '0002_bad.sql'), 'CREATE TABLE malformed_migration(id TEXT);');
+    await assert.rejects(() => applyMigrations(client, temp), /transaction-wrapped/);
   } finally {
     await client.query('RESET search_path');
     await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
