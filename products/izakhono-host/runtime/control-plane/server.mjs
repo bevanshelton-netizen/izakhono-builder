@@ -53,7 +53,9 @@ async function body(req) {
 function authorized(req) {
   const provided = Buffer.from(String(req.headers.authorization || ''), 'utf8');
   const expected = Buffer.from(`Bearer ${ADMIN_TOKEN}`, 'utf8');
-  return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+  const legacyProvided = Buffer.from(String(req.headers['x-host-admin-secret'] || ''), 'utf8');
+  return (provided.length === expected.length && crypto.timingSafeEqual(provided, expected))
+    || (legacyProvided.length === expected.length && crypto.timingSafeEqual(legacyProvided, expected));
 }
 function id(prefix) { return `${prefix}_${crypto.randomUUID().replaceAll('-','')}`; }
 function validDomain(domain) {
@@ -112,7 +114,7 @@ async function serveSite(req, res) {
 async function handleRequest(req, res) {
   try {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  if (req.method === 'GET' && url.pathname === '/health') {
+  if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/api/health')) {
     try {
       if (postgresStore) await postgresStore.health();
       return json(res, 200, {ok:true, service:'IZAKHONO HOST Runtime', version:'0.3.0', storage:STORAGE_DRIVER});
@@ -130,6 +132,32 @@ async function handleRequest(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/sites') {
     const state=await loadState();
     return json(res, 200, {ok:true,sites:state.sites});
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/dashboard') {
+    if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
+    const result = await postgresStore.dashboard();
+    return json(res, 200, {ok:true,...result});
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/customers') {
+    if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
+    const customers = await postgresStore.listCustomers();
+    return json(res, 200, {ok:true,customers});
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/jobs') {
+    if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
+    const jobs = await postgresStore.listJobs();
+    return json(res, 200, {ok:true,jobs});
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/provisioning-plan') {
+    return json(res, 200, {ok:true,plan:{
+      service:'IZAKHONO HOST',owned_first:true,reversible_external_fallback:true,
+      stages:['customer + domain','owned DNS','native site runtime','HTTPS/SSL','IZAKHONO mail','billing + payment reconciliation','acceptance evidence'],
+      provider_adapters:{registrar:'replaceable-registrar',dns:'owned-authority',deployment:'izakhono-native-runtime',mail:'izakhono-mail',payments:'ikhokha-or-payfast'}
+    }});
   }
 
   if (req.method === 'POST' && url.pathname === '/api/sites/provision') {
