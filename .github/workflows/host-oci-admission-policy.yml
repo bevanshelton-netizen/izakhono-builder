@@ -14,6 +14,8 @@ on:
     paths:
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   workflow_dispatch:
 
