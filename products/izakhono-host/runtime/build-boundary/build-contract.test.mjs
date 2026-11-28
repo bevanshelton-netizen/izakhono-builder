@@ -277,3 +277,11 @@ test('rejects a substituted SBOM even when it is otherwise valid JSON',()=>{
   const substituted=Buffer.from(JSON.stringify({spdxVersion:'SPDX-2.3',dataLicense:'CC0-1.0',SPDXID:'SPDXRef-DOCUMENT',name:'Different SBOM',documentNamespace:'https://izakhono.local/spdx/other',packages:[]}));
   assert.equal(verifyBuildEvidence({artifactManifest:f.manifest,sbomBytes:substituted,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},f.expected).code,'PROVENANCE_SBOM');
 });
+
+test('rejects OCI artifact reference whose digest differs from signed digest',()=>{
+  const value=signed();
+  value.artifact.reference='registry://host/builds/app@sha256:'+'d'.repeat(64);
+  const unsigned={...value};delete unsigned.signature;
+  value.signature=crypto.sign(null,Buffer.from(canonicalize(unsigned)),keys.privateKey).toString('base64');
+  assert.equal(verifyBuildResult(value,publicKeys,expected,now).code,'ARTIFACT');
+});
