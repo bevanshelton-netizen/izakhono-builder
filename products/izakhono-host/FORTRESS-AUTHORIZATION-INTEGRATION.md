@@ -38,3 +38,5 @@ Before route enforcement is enabled:
 6. Pass positive, negative and cross-tenant integration tests with FORTRESS unavailable, credentials revoked, stale/forged decisions and policy denials all failing closed.
 
 No FORTRESS credentials have been provisioned. No live tenant mappings or grants have been created. No production route behavior has changed.
+
+The signature canonicalization is cross-language deterministic: UTF-8 JSON, object keys sorted by Unicode code point, compact separators, unescaped UTF-8 characters, and the signature field excluded from the signed payload. The client uses the same ordering and UTF-8 JSON representation before HMAC verification.
