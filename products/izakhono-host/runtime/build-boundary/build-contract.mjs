@@ -48,6 +48,7 @@ export function validateBuildRequest(request, policy, now = Date.now()) {
   if (!policy.repositories.includes(request.source_repository_id)) return fail('REPOSITORY_DENIED','Repository is not authorized');
   if (!policy.networkPolicies.includes(request.network_policy_id)) return fail('NETWORK_POLICY_DENIED','Network policy is not authorized');
   if (!policy.artifactPolicies.includes(request.artifact_policy_id)) return fail('ARTIFACT_POLICY_DENIED','Artifact policy is not authorized');
+  if ((policy.profiles !== undefined && !Array.isArray(policy.profiles)) || (policy.resourceClasses !== undefined && !Array.isArray(policy.resourceClasses))) return fail('POLICY_INVALID','Optional build policy lists must be arrays');
   if (policy.profiles && !policy.profiles.includes(request.build_profile)) return fail('PROFILE_DENIED','Build profile is not authorized for this policy');
   if (policy.resourceClasses && !policy.resourceClasses.includes(request.resource_class)) return fail('RESOURCE_DENIED','Resource class is not authorized for this policy');
   return { ok: true, request_id: request.request_id, project_id: request.project_id, source_repository_id: request.source_repository_id, source_commit_sha: request.source_commit_sha, manifest_digest: request.manifest_digest, expires_at: request.expires_at };
@@ -81,6 +82,7 @@ export function verifyBuildResult(result, publicKeys, expected, now = Date.now()
   }
   if (result.correlation_id !== undefined && !ID.test(String(result.correlation_id))) return fail('CORRELATION_ID','Invalid correlation identifier');
   if (result.request_id !== expected?.request_id || result.project_id !== expected?.project_id || result.source_commit_sha !== expected?.source_commit_sha || result.manifest_digest !== expected?.manifest_digest) return fail('BINDING_MISMATCH','Result does not match the authorized request');
+  if (expected?.expires_at && (!isDate(expected.expires_at) || Date.parse(result.completed_at) > Date.parse(expected.expires_at))) return fail('AUTHORIZATION_EXPIRED','Result completed after the request authorization expired');
   const key = publicKeys?.[result.signer_key_id];
   if (typeof key !== 'string' || typeof result.signature !== 'string' || result.signature.length < 32 || result.signature.length > 2048) return fail('SIGNATURE_KEY','Unknown signer or invalid signature encoding');
   let signature;
