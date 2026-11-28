@@ -18,7 +18,8 @@ export function authorizeBuildRequest(state, request, policy, options = {}) {
     request_id:request.request_id, project_id:request.project_id,
     source_repository_id:request.source_repository_id, source_commit_sha:request.source_commit_sha,
     manifest_digest:request.manifest_digest, build_profile:request.build_profile,
-    resource_class:request.resource_class, network_policy_id:request.network_policy_id,
+    resource_class:request.resource_class, source_policy_id:request.source_policy_id,
+    source_policy_digest:request.source_policy_digest, network_policy_id:request.network_policy_id,
     artifact_policy_id:request.artifact_policy_id, requested_by:request.requested_by,
     correlation_id:request.correlation_id || null, expires_at:request.expires_at,
     status:'authorized', authorized_at:new Date(now).toISOString(), request_fingerprint:fingerprint
@@ -26,7 +27,8 @@ export function authorizeBuildRequest(state, request, policy, options = {}) {
   state.build_requests.push(record);
   options.audit?.('build.request_authorized',request.requested_by,{
     request_id:request.request_id,project_id:request.project_id,
-    source_commit_sha:request.source_commit_sha,manifest_digest:request.manifest_digest
+    source_commit_sha:request.source_commit_sha,manifest_digest:request.manifest_digest,
+    source_policy_id:request.source_policy_id,source_policy_digest:request.source_policy_digest
   });
   const { request_fingerprint, ...authorization } = record;
   return { status:201, body:{ok:true,authorization,idempotent_replay:false,execution_started:false} };
