@@ -26,3 +26,24 @@ The test suite exercises allow-list enforcement, provenance fail-closed behavior
 ## Signed provenance verifier
 
 The follow-on verifier uses Node.js built-in Ed25519 verification. It accepts only a server-configured trusted-key map and issuer allow-list. The signature covers the exact base64url payload bytes; the parsed statement must bind the expected immutable image digest and workload class, carry a trusted issuer, and fall within the configured age/expiry window. Unknown keys, malformed payloads, invalid signatures, mismatched subjects, expired/future statements and verifier errors all reject. Private signing keys are not stored in this repository.
+
+## Rootless OCI runtime adapter boundary
+
+`runtime/provisioner/oci-runtime-adapter.mjs` adds the HOST-facing adapter implementation. It requires a trusted server-side admission resolver, a fail-closed policy, explicitly configured runtime-target/image/network allow-lists, and an injected OCI engine implementing the documented engine interface.
+
+Before creating a workload, it verifies engine capabilities for rootless operation, cgroup v2 resource enforcement, disk quotas, network isolation and no-new-privileges. It then constructs the container configuration itself:
+
+- immutable image reference pinned to the admitted SHA-256 digest;
+- non-root UID/GID, read-only root filesystem, all Linux capabilities dropped and no-new-privileges;
+- no privileged mode, host namespaces, host paths, published ports, browser-supplied command or entrypoint;
+- bounded CPU, memory, PID and persistent-volume disk quota;
+- preconfigured network with an explicit egress policy;
+- a separate named persistent volume at the fixed workload-data mount path;
+- health check derived from the validated workload record;
+- stop/remove operations preserve persistent data; backup/restore are explicit adapter operations with checksum and size validation.
+
+The trusted admission resolver is mandatory. The adapter never reads provenance, image references, provider settings, credentials or container options from browser-controlled workload fields.
+
+## Verification boundary and remaining work
+
+The adapter tests use a deterministic fake engine to verify the configuration sent across the engine boundary and fail-closed behavior. They do **not** prove a real OCI engine enforces these settings. A production-ready engine implementation still needs to be integrated and tested against an approved rootless Podman/OCI runtime with cgroup, quota, network policy and persistent-volume enforcement. The runtime target, registry trust anchors, provider credentials and network policy remain server-side owner-approved configuration. No engine is connected and no production workload is launched by this change.
