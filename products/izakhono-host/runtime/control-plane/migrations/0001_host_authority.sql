@@ -17,11 +17,19 @@ CREATE TABLE IF NOT EXISTS host_domains (
  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS host_sites (
- id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES host_customers(id), domain_id TEXT REFERENCES host_domains(id),
- name TEXT NOT NULL, deployment_provider TEXT NOT NULL DEFAULT 'izakhono-native', provider_project_id TEXT NOT NULL DEFAULT '',
- deployment_url TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned', ssl_status TEXT NOT NULL DEFAULT 'pending',
- canonical_host TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ id TEXT PRIMARY KEY, customer_id TEXT REFERENCES host_customers(id), domain_id TEXT REFERENCES host_domains(id),
+ domain TEXT NOT NULL UNIQUE, name TEXT NOT NULL, source_ref TEXT NOT NULL DEFAULT 'internal',
+ runtime TEXT NOT NULL DEFAULT 'izakhono-native', deployment_provider TEXT NOT NULL DEFAULT 'izakhono-native',
+ provider_project_id TEXT NOT NULL DEFAULT '', deployment_url TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL DEFAULT 'planned', ssl_status TEXT NOT NULL DEFAULT 'pending',
+ canonical_host TEXT NOT NULL DEFAULT '', public_live BOOLEAN NOT NULL DEFAULT FALSE,
+ acceptance_json JSONB NOT NULL DEFAULT '{"https":false,"content":true,"dns":false}'::jsonb,
+ accepted_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS host_deployments (
+ id TEXT PRIMARY KEY, site_id TEXT NOT NULL REFERENCES host_sites(id) ON DELETE CASCADE,
+ deployment_json JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 -- Legacy host_dns_records used TTL=1 as a provider-default sentinel; preserve it during reconciliation.
 CREATE TABLE IF NOT EXISTS host_dns_records (
