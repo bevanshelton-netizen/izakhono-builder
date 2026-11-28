@@ -70,7 +70,8 @@ test('requires an explicit provenance verifier and non-empty allow-lists', () =>
   assert.throws(() => createOciWorkloadPolicy({}), /ALLOWLISTS_REQUIRED/);
   assert.throws(() => createOciWorkloadPolicy({
     approvedWorkloadClasses: ['izakhono-nav'], allowedImageDigests: [digest],
-    allowedNetworkProfiles: ['nav-private-egress'], limits: {}
+    allowedNetworkProfiles: ['nav-private-egress'],
+    limits: { maxCpuMillicores: 2000, maxMemoryMiB: 4096, maxDiskMiB: 20000 }
   }), /PROVENANCE_VERIFIER_REQUIRED/);
   assert.throws(() => createOciWorkloadPolicy({
     approvedWorkloadClasses: ['izakhono-nav'], allowedImageDigests: [digest],
