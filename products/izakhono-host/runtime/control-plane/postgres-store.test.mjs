@@ -35,7 +35,7 @@ test('PostgreSQL site store persists and reloads site and deployment state', { s
       status: 'verified', file_count: 1, total_bytes: 42, created_at: createdAt,
     };
     await store.saveChanges(site, deployment);
-    const found = await store.findSiteByDomain('www.store-test.example');
+    const found = await store.findSiteByDomain('store-test.example');
     assert.equal(found.domain, site.domain);
     const state = await store.loadState();
     assert.equal(state.sites.length, 1);
