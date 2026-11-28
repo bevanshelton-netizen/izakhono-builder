@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 const REQUEST_KEYS = new Set([
   'schema_version','request_id','project_id','source_repository_id','source_commit_sha',
-  'manifest_digest','build_profile','resource_class','network_policy_id',
+  'manifest_digest','build_profile','resource_class','source_policy_id','network_policy_id',
   'artifact_policy_id','requested_by','expires_at','correlation_id'
 ]);
 const RESULT_KEYS = new Set([
@@ -35,6 +35,7 @@ export function validateBuildRequest(request, policy, now = Date.now()) {
   if (typeof request.manifest_digest !== 'string' || !DIGEST.test(request.manifest_digest)) return fail('MANIFEST_DIGEST','Invalid manifest SHA-256 digest');
   if (!PROFILES.has(request.build_profile)) return fail('BUILD_PROFILE','Build profile is not allowlisted');
   if (!RESOURCE_CLASSES.has(request.resource_class)) return fail('RESOURCE_CLASS','Resource class is not allowlisted');
+  if (typeof request.source_policy_id !== 'string' || !POLICY.test(request.source_policy_id)) return fail('SOURCE_POLICY','Invalid source policy identifier');
   if (typeof request.network_policy_id !== 'string' || !POLICY.test(request.network_policy_id)) return fail('NETWORK_POLICY','Invalid network policy identifier');
   if (typeof request.artifact_policy_id !== 'string' || !POLICY.test(request.artifact_policy_id)) return fail('ARTIFACT_POLICY','Invalid artifact policy identifier');
   if (typeof request.requested_by !== 'string' || request.requested_by.trim().length < 1 || request.requested_by.length > 160) return fail('REQUESTER','Invalid requester');
@@ -43,15 +44,16 @@ export function validateBuildRequest(request, policy, now = Date.now()) {
   if (expiry <= now) return fail('EXPIRED','Build request has expired');
   if (expiry > now + 15 * 60 * 1000) return fail('EXPIRY_TOO_LONG','Build request expiry may not exceed 15 minutes');
   if (request.correlation_id !== undefined && (typeof request.correlation_id !== 'string' || !ID.test(request.correlation_id))) return fail('CORRELATION_ID','Invalid correlation identifier');
-  if (!policy || !Array.isArray(policy.projects) || !Array.isArray(policy.repositories) || !Array.isArray(policy.networkPolicies) || !Array.isArray(policy.artifactPolicies)) return fail('POLICY_UNAVAILABLE','A complete authorization policy is required');
+  if (!policy || !Array.isArray(policy.projects) || !Array.isArray(policy.repositories) || !Array.isArray(policy.sourcePolicies) || !Array.isArray(policy.networkPolicies) || !Array.isArray(policy.artifactPolicies)) return fail('POLICY_UNAVAILABLE','A complete authorization policy is required');
   if (!policy.projects.includes(request.project_id)) return fail('PROJECT_DENIED','Project is not authorized');
   if (!policy.repositories.includes(request.source_repository_id)) return fail('REPOSITORY_DENIED','Repository is not authorized');
+  if (!policy.sourcePolicies.includes(request.source_policy_id)) return fail('SOURCE_POLICY_DENIED','Source policy is not authorized');
   if (!policy.networkPolicies.includes(request.network_policy_id)) return fail('NETWORK_POLICY_DENIED','Network policy is not authorized');
   if (!policy.artifactPolicies.includes(request.artifact_policy_id)) return fail('ARTIFACT_POLICY_DENIED','Artifact policy is not authorized');
   if ((policy.profiles !== undefined && !Array.isArray(policy.profiles)) || (policy.resourceClasses !== undefined && !Array.isArray(policy.resourceClasses))) return fail('POLICY_INVALID','Optional build policy lists must be arrays');
   if (policy.profiles && !policy.profiles.includes(request.build_profile)) return fail('PROFILE_DENIED','Build profile is not authorized for this policy');
   if (policy.resourceClasses && !policy.resourceClasses.includes(request.resource_class)) return fail('RESOURCE_DENIED','Resource class is not authorized for this policy');
-  return { ok: true, request_id: request.request_id, project_id: request.project_id, source_repository_id: request.source_repository_id, source_commit_sha: request.source_commit_sha, manifest_digest: request.manifest_digest, expires_at: request.expires_at };
+  return { ok: true, request_id: request.request_id, project_id: request.project_id, source_repository_id: request.source_repository_id, source_commit_sha: request.source_commit_sha, manifest_digest: request.manifest_digest, source_policy_id: request.source_policy_id, expires_at: request.expires_at };
 }
 
 export function canonicalize(value) {
