@@ -4,8 +4,7 @@ import type {
   Vacancy,
 } from "./core.js";
 import type {
-  ApplicationRecord,
-  AuditEvent,
+  ApplicationRecord,\n  AuditEvent,\n  TenantScopedVacancy,
   AuthenticatedActor,
   EmployerMembership,
   WorknowStore,
@@ -25,10 +24,6 @@ export interface D1PreparedStatement {
 export interface WorknowD1Database {
   prepare(sql: string): D1PreparedStatement;
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
-}
-
-export interface TenantScopedVacancy extends Vacancy {
-  tenantId: string;
 }
 
 type EmployerRow = {
@@ -161,9 +156,7 @@ export class D1WorknowStore implements WorknowStore {
     return mapApplication(row);
   }
 
-  async acknowledgeWithAudit(input: {
-    tenantId: string; application: Application; requestId: string; actorSubjectId: string;
-  }): Promise<ApplicationRecord> {
+  async acknowledgeWithAudit(input: { tenantId: string; application: Application; requestId: string; actorSubjectId: string; receivedAt: string }): Promise<ApplicationRecord> {
     const a = input.application;
     const statements = [
       this.db.prepare(
@@ -176,7 +169,7 @@ export class D1WorknowStore implements WorknowStore {
          SELECT ?,?,?,?,?,?,'success',?,?,?
          WHERE changes()=1`,
       ).bind(`wa_${input.requestId}`, input.tenantId, input.actorSubjectId,
-        "application.acknowledge", "application", a.id, a.submittedAt, input.requestId, "{}"),
+        "application.acknowledge", "application", a.id, input.receivedAt, input.requestId, "{}"),
     ];
     await this.db.batch(statements);
     const row = await this.db.prepare(
