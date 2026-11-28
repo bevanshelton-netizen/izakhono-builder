@@ -1,6 +1,7 @@
 -- IZAKHONO HOST native PostgreSQL authority schema.
 -- Additive migration draft. NOT executed by CI or against any live database.
 -- TEXT identifiers preserve existing D1 IDs for a future reconciled import.
+-- SQLite legacy booleans/JSON/timestamps require explicit conversion during import.
 BEGIN;
 CREATE TABLE IF NOT EXISTS host_customers (
  id TEXT PRIMARY KEY, legal_name TEXT NOT NULL, trading_name TEXT NOT NULL DEFAULT '',
@@ -22,10 +23,11 @@ CREATE TABLE IF NOT EXISTS host_sites (
  canonical_host TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- Legacy host_dns_records used TTL=1 as a provider-default sentinel; preserve it during reconciliation.
 CREATE TABLE IF NOT EXISTS host_dns_records (
  id TEXT PRIMARY KEY, domain_id TEXT NOT NULL REFERENCES host_domains(id) ON DELETE CASCADE,
  record_type TEXT NOT NULL, name TEXT NOT NULL, content TEXT NOT NULL,
- ttl INTEGER NOT NULL DEFAULT 300 CHECK (ttl BETWEEN 30 AND 86400), proxied BOOLEAN NOT NULL DEFAULT FALSE,
+ ttl INTEGER NOT NULL DEFAULT 300 CHECK (ttl BETWEEN 1 AND 86400), proxied BOOLEAN NOT NULL DEFAULT FALSE,
  status TEXT NOT NULL DEFAULT 'planned', provider_record_id TEXT NOT NULL DEFAULT '',
  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -66,6 +68,33 @@ CREATE TABLE IF NOT EXISTS host_idempotency_keys (
  response_status INTEGER, response_json JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
  expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- Preserve the separate owned DNS Authority v1 model as well as legacy customer DNS records.
+CREATE TABLE IF NOT EXISTS dns_zones (
+ id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES host_customers(id), zone_name TEXT NOT NULL UNIQUE,
+ status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','active','paused','failed')),
+ serial INTEGER NOT NULL DEFAULT 1, primary_nameserver TEXT NOT NULL, secondary_nameserver TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS dns_records (
+ id TEXT PRIMARY KEY, zone_id TEXT NOT NULL REFERENCES dns_zones(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, type TEXT NOT NULL CHECK (type IN ('A','AAAA','CNAME','MX','TXT','NS','SRV','CAA','SOA')),
+ ttl INTEGER NOT NULL DEFAULT 300 CHECK (ttl BETWEEN 1 AND 86400), priority INTEGER, value TEXT NOT NULL,
+ proxied BOOLEAN NOT NULL DEFAULT FALSE, enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(zone_id,name,type,priority,value)
+);
+CREATE TABLE IF NOT EXISTS dns_audit_events (
+ id TEXT PRIMARY KEY, zone_id TEXT REFERENCES dns_zones(id), action TEXT NOT NULL, actor TEXT NOT NULL,
+ details_json JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS dns_delegations (
+ id TEXT PRIMARY KEY, zone_id TEXT NOT NULL REFERENCES dns_zones(id) ON DELETE CASCADE,
+ nameserver TEXT NOT NULL, address TEXT,
+ role TEXT NOT NULL CHECK (role IN ('primary','secondary','tertiary')),
+ verified BOOLEAN NOT NULL DEFAULT FALSE, last_checked_at TIMESTAMPTZ
+);
+
 CREATE INDEX IF NOT EXISTS host_domains_customer_created_idx ON host_domains(customer_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS host_sites_customer_created_idx ON host_sites(customer_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS host_mailboxes_customer_idx ON host_mailboxes(customer_id);
@@ -75,6 +104,8 @@ CREATE INDEX IF NOT EXISTS host_jobs_status_created_idx ON host_jobs(status, cre
 CREATE INDEX IF NOT EXISTS host_jobs_customer_created_idx ON host_jobs(customer_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS host_audit_customer_created_idx ON host_audit_events(customer_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS host_audit_event_created_idx ON host_audit_events(event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dns_records_zone_name ON dns_records(zone_id,name);
+CREATE INDEX IF NOT EXISTS idx_dns_zones_customer ON dns_zones(customer_id);
 INSERT INTO host_plans(id, code, name, monthly_price_cents, included_mailboxes)
 VALUES ('plan_business','business','IZAKHONO HOST Business',24900,5)
 ON CONFLICT (id) DO NOTHING;
