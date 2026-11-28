@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { WorknowServerAdapter, type WorknowStore, type AuthenticatedActor, type ApplicationRecord } from "./server-adapter.js";
 import type { Employer, Vacancy, Application } from "./core.js";
 
+async function main(): Promise<void> {
 const employer: Employer = { id: "emp-1", legalName: "Example (Pty) Ltd", registrationNumber: "ZA-123", country: "ZA", verified: true, verifiedAt: "2026-01-01T00:00:00Z" };
 const vacancy: Vacancy = { id: "vac-1", employerId: "emp-1", title: "Developer", description: "Role", country: "ZA", status: "published", publishedAt: "2026-01-02T00:00:00Z" };
 let stored: ApplicationRecord | null = null;
@@ -47,3 +48,9 @@ await assert.rejects(() => adapter.applyDirect({ ...ctx("candidate-1"), actor: {
 }), /Authenticated actor and tenant context are required/);
 
 console.log("WORKNOW server adapter tests passed");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
