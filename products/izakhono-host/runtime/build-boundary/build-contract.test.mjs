@@ -137,3 +137,11 @@ test('enforces the persisted authorization history cap', () => {
   assert.equal(result.status,429);
   assert.equal(state.build_requests.length,5000);
 });
+
+test('rejects malformed optional policy lists rather than substring matching', () => {
+  assert.equal(validateBuildRequest(request(),{...policy,profiles:'node-web-v1'},now).code,'POLICY_INVALID');
+});
+test('rejects signed results completed after authorization expiry', () => {
+  const expired = { ...expected, expires_at:new Date(now - 1000).toISOString() };
+  assert.equal(verifyBuildResult(signed(),publicKeys,expired,now).code,'AUTHORIZATION_EXPIRED');
+});
