@@ -28,8 +28,9 @@ function requireEngine(engine) {
  * It deliberately accepts no command, entrypoint, environment, mount or
  * provider settings from a workload request.
  */
-export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageRefsByDigest, networkProfiles, maxPids = 256 }) {
+export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageRefsByDigest, networkProfiles, resolveAdmissionRequest, maxPids = 256 }) {
   if (!policy || typeof policy.authorize !== 'function') throw new TypeError('OCI_ADMISSION_POLICY_REQUIRED');
+  if (typeof resolveAdmissionRequest !== 'function') throw new TypeError('OCI_TRUSTED_ADMISSION_RESOLVER_REQUIRED');
   requireEngine(engine);
   if (!runtimeTargets || typeof runtimeTargets !== 'object' || !Object.keys(runtimeTargets).length) throw new Error('OCI_RUNTIME_TARGETS_REQUIRED');
   if (!imageRefsByDigest || typeof imageRefsByDigest !== 'object' || !Object.keys(imageRefsByDigest).length) throw new Error('OCI_IMAGE_REGISTRY_ALLOWLIST_REQUIRED');
@@ -80,7 +81,9 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       if (!targets.has(targetId) || target.providerTargetRef !== targets.get(targetId).providerTargetRef) {
         throw new Error('OCI_RUNTIME_TARGET_NOT_APPROVED');
       }
-      const admissionRequest = workload?.oci_admission_request;
+      // Provenance and OCI policy inputs are resolved by trusted server-side
+      // configuration. They are never read from a browser-supplied workload.
+      const admissionRequest = await resolveAdmissionRequest({ workload, runtimeTargetId: targetId });
       const admitted = await policy.authorize(admissionRequest);
       const imageBase = images.get(admitted.imageDigest);
       const network = networks.get(admitted.resources.networkProfile);
