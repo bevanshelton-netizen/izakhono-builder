@@ -53,6 +53,7 @@ export function createFortressAuthorizationClient({
           throw new FortressAuthorizationError('REQUEST_INVALID', `Missing or invalid ${name}`);
         }
       }
+      const requestId = crypto.randomUUID();
       let response;
       try {
         response = await fetchImpl(endpoint, {
@@ -63,6 +64,7 @@ export function createFortressAuthorizationClient({
           },
           body: JSON.stringify({
             contract_version: '1',
+            request_id: requestId,
             external_tenant_ref: tenantRef,
             action,
             resource_type: resourceType,
@@ -90,6 +92,9 @@ export function createFortressAuthorizationClient({
       }
       if (decision.contract_version !== '1' || decision.policy_version !== 'host-authz-v1') {
         throw new FortressAuthorizationError('CONTRACT_UNSUPPORTED', 'FORTRESS authorization contract or policy version is unsupported');
+      }
+      if (decision.request_id !== requestId) {
+        throw new FortressAuthorizationError('REQUEST_ID_MISMATCH', 'FORTRESS decision does not match this authorization request');
       }
       if (decision.action !== action || decision.resource_type !== resourceType || decision.resource_id !== resourceId) {
         throw new FortressAuthorizationError('DECISION_MISMATCH', 'FORTRESS decision does not match the requested action and resource');
