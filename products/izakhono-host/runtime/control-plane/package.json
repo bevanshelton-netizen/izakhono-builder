@@ -7,7 +7,8 @@
     "start": "node server.mjs",
     "smoke": "node smoke.mjs",
     "migrate": "node migrate.mjs",
-    "test:migrations": "node --test migrations.test.mjs"
+    "test:migrations": "node --test migrations.test.mjs",
+    "test:store": "node --test postgres-store.test.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3"
