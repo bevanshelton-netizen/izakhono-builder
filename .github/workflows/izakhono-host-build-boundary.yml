@@ -5,7 +5,7 @@ on:
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
       - "products/izakhono-host/contracts/**"
-      - "products/izakhono-host/runtime/compute-worker/**"
+      - "products/izakhono-host/runtime/compute-worker/**"\n      - "products/izakhono-host/runtime/build-boundary/**"
       - ".github/workflows/izakhono-host-build-boundary.yml"
   workflow_dispatch:
 
@@ -64,6 +64,12 @@ jobs:
           assert artifact['properties']['digest']['pattern'].startswith('^sha256:')
           print('[PASS] Strict typed build request/result schemas validated.')
           PY
+
+      - name: Run build contract authorization and signature tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test products/izakhono-host/runtime/build-boundary/build-contract.test.mjs
 
       - name: Confirm general compute worker remains non-shell and allowlisted
         shell: bash
