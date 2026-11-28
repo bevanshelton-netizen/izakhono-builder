@@ -46,6 +46,14 @@ test('PostgreSQL site store persists and reloads site and deployment state', { s
     await store.saveChanges(site, deployment);
     const count = await pool.query('SELECT count(*)::int AS n FROM host_deployments');
     assert.equal(count.rows[0].n, 1, 'deployment upsert must be idempotent');
+    await assert.rejects(() => store.saveChanges({
+      ...site, id: 'site_transaction_rollback', domain: 'rollback-test.example',
+    }, {
+      id: 'dep_transaction_rollback', site_id: 'missing-site-reference',
+      action: 'test', status: 'verified',
+    }));
+    const rolledBack = await pool.query("SELECT count(*)::int AS n FROM host_sites WHERE id = 'site_transaction_rollback'");
+    assert.equal(rolledBack.rows[0].n, 0, 'site insert must roll back if deployment insert fails');
     assert.equal(await store.health(), true);
   } finally {
     if (pool) await pool.end();
