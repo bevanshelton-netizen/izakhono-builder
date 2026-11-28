@@ -80,11 +80,11 @@ Errors should use a stable machine code, safe human message and request ID. Do n
 
 ## Current implementation status
 
-- Implemented and mounted: public published-vacancy discovery; candidate direct application; applicant-owned application status; applicant-owned withdrawal.
+- Implemented and mounted: public published-vacancy discovery; candidate direct application; applicant-owned application status; applicant-owned withdrawal; verified employer receipt acknowledgement.
 - Implemented: canonical `__Host-izakhono_customer_session` cookie parser/set/clear helpers; secure cookie attributes; customer-session resolver reuse.
 - Implemented in source: parameterized D1 persistence and conditional audit batching.
 - Implemented: candidate application submissions are limited to 10 per authenticated customer per UTC hour using an atomic D1 upsert bucket. The bucket schema is in migration 0035 and must be applied before candidate submission is enabled.
-- Not yet implemented: customer login/session-issuance HTTP route that sets the canonical cookie; employer vacancy management; moderation endpoints; employer acknowledgement HTTP route; privacy/account UX.
+- Not yet implemented: customer login/session-issuance HTTP route that sets the canonical cookie; employer vacancy create/edit/submit routes; moderation endpoints; privacy/account UX.
 - Candidate POST routes require same-origin `Origin`, strict JSON fields and a configured `WORKNOW_PRIVACY_NOTICE_VERSION`. Without the configured version, application submission is intentionally unavailable.
 
 ## Release gates before production activation
