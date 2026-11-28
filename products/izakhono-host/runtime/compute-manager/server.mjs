@@ -95,7 +95,7 @@ const server=http.createServer(async(req,res)=>{
    const result=await mutate(s=>authorizeBuildRequest(s,b,policy,{audit:(action,actor,details)=>audit(s,action,actor,details)}));
    return send(res,result.status,result.body);
   }
-  const buildRequestMatch=u.pathname.match(/^\\/api\\/builds\\/([A-Za-z0-9._:-]+)$/);
+  const buildRequestMatch=u.pathname.match(/^\/api\/builds\/([A-Za-z0-9._:-]+)$/);
   if(req.method==='GET'&&buildRequestMatch){
    const s=await load(),record=(s.build_requests||[]).find(x=>x.request_id===buildRequestMatch[1]);
    if(!record)return send(res,404,{ok:false,error:'Build authorization not found'});
