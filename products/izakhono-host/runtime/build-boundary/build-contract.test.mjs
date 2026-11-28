@@ -367,6 +367,12 @@ test('rejects mutable Git branches, wildcard hosts and unknown policy properties
   const unknown=sourcePolicyFixture({shell:'npm install'});
   assert.equal(verifySourcePolicyManifest(unknown.raw,unknown.expected).code,'SOURCE_POLICY_SHAPE');
 });
+test('rejects source URLs with query parameters or mutable image locator syntax',()=>{
+  const image=sourcePolicyFixture({images:[{reference:'docker-image://docker.io/library/node:22-alpine?redirect=1',digest:'sha256:'+'1'.repeat(64)}]});
+  assert.equal(verifySourcePolicyManifest(image.raw,image.expected).code,'SOURCE_POLICY_EGRESS');
+  const http=sourcePolicyFixture({http_sources:[{url:'https://downloads.example.com/tool.tar.gz?token=secret',checksum:'sha256:'+'2'.repeat(64)}]});
+  assert.equal(verifySourcePolicyManifest(http.raw,http.expected).code,'SOURCE_POLICY_HTTP');
+});
 test('rejects source policies bound to a different repository or build profile',()=>{
   const f=sourcePolicyFixture();
   assert.equal(verifySourcePolicyManifest(f.raw,{...f.expected,source_repository_id:'github:other/repo'}).code,'SOURCE_POLICY_BINDING');
