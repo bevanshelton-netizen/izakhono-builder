@@ -73,7 +73,7 @@ export function verifyBuildResult(result, publicKeys, expected, now = Date.now()
   if (result.status === 'completed') {
     if (!result.artifact || !result.evidence || result.failure !== undefined) return fail('COMPLETED_EVIDENCE','Completed result requires artifact and evidence and cannot contain failure');
     if (!hasOnly(result.artifact, new Set(['media_type','digest','reference'])) || !hasOnly(result.evidence, new Set(['sbom_reference','provenance_reference']))) return fail('UNKNOWN_NESTED_PROPERTY','Artifact or evidence contains an undeclared property');
-    if (result.artifact.media_type !== 'application/vnd.oci.image.manifest.v1+json' || !DIGEST.test(String(result.artifact.digest)) || !/^registry:\/\/[A-Za-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(String(result.artifact.reference))) return fail('ARTIFACT','Invalid OCI artifact descriptor');
+    if (result.artifact.media_type !== 'application/vnd.oci.image.manifest.v1+json' || !DIGEST.test(String(result.artifact.digest)) || !/^registry:\/\/[A-Za-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(String(result.artifact.reference)) || !String(result.artifact.reference).endsWith('@'+result.artifact.digest)) return fail('ARTIFACT','Invalid OCI artifact descriptor or digest/reference mismatch');
     if (!/^evidence:\/\/[A-Za-z0-9._/-]+$/.test(String(result.evidence.sbom_reference)) || !/^evidence:\/\/[A-Za-z0-9._/-]+$/.test(String(result.evidence.provenance_reference))) return fail('EVIDENCE','Invalid SBOM or provenance reference');
   } else {
     if (!result.failure || result.artifact !== undefined || result.evidence !== undefined) return fail('FAILURE_EVIDENCE','Failed/rejected result requires failure and must not claim an artifact');
