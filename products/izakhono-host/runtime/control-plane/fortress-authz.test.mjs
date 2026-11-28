@@ -109,3 +109,10 @@ test('requires TLS except loopback development endpoints', () => {
 test('requires complete request context', async () => {
   await assert.rejects(clientFor(signedDecision()).authorize({ ...request, expectedHostTenantId: '' }), { code: 'REQUEST_INVALID' });
 });
+
+test('uses matching UTF-8 canonicalization for international resource identifiers', async () => {
+  const resourceId = 'site-über-01';
+  const decision = signedDecision({ resource_id: resourceId });
+  const result = await clientFor(decision).authorize({ ...request, resourceId });
+  assert.equal(result.resource_id, resourceId);
+});
