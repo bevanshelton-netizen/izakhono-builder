@@ -111,6 +111,18 @@ The runtime broker implementation now lives in `runtime/build-boundary/authoriza
 The broker's store interface is intentionally explicit:
 `claimRequestId(requestId, record)`, `consumeJti(jti, expiresAt)`, and `appendAudit(event)`. Production adapters must enforce unique constraints and transaction semantics in PostgreSQL; a process-local Map is not an acceptable production implementation.
 
+## 5.2 Artifact and evidence verification foundation
+
+`runtime/build-boundary/build-evidence.mjs` adds a pre-acceptance verifier for an OCI manifest, SBOM and signed in-toto/SLSA provenance statement.
+
+- Recomputes the SHA-256 digest from the exact OCI manifest bytes and requires the OCI image-manifest media type and core manifest structure.
+- Accepts bounded SPDX 2.x or CycloneDX 1.5/1.6 SBOM JSON and rejects unknown or malformed formats.
+- Verifies an Ed25519 signature over canonicalized provenance and checks that the sole provenance subject digest matches the recomputed OCI manifest digest.
+- Binds provenance to the authorized repository identity, immutable source commit, manifest digest and allowlisted build profile; requires a declared builder identity.
+- Applies input-size ceilings to manifest, SBOM and provenance before parsing.
+
+This is an evidence-verification library, not yet a registry fetcher or Alpha workflow integration. The future adapter must fetch artifact/evidence by immutable reference, pass the exact bytes to this verifier, and only then import the image into Alpha's existing independent health gate. Unit tests cover tampering, mismatched source binding, artifact digest mismatch and invalid SBOM format.
+
 ## 6. Rootless BuildKit deployment requirements
 
 The proposed implementation uses the upstream `moby/buildkit:rootless` image only after its digest is pinned and its behavior is validated on the target host.
