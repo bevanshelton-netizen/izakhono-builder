@@ -21,7 +21,8 @@ export interface EmployerMembership {
 export interface ApplicationRecord extends Application {
   tenantId: string;
 }
-export interface TenantScopedVacancy extends Vacancy { tenantId: string; }\nexport interface AuditEvent {
+export interface TenantScopedVacancy extends Vacancy { tenantId: string; }
+export interface AuditEvent {
   tenantId: string;
   actorSubjectId: string;
   action: string;
