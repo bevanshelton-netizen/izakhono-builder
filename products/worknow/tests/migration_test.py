@@ -4,10 +4,12 @@ import sqlite3
 ROOT = Path(__file__).resolve().parents[3]
 migration = ROOT / "migrations" / "0032_worknow_connector_core.sql"
 audit_migration = ROOT / "migrations" / "0034_worknow_atomic_mutation_markers.sql"
+rate_limit_migration = ROOT / "migrations" / "0035_worknow_rate_limits.sql"
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")
 db.executescript(migration.read_text(encoding="utf-8"))
 db.executescript(audit_migration.read_text(encoding="utf-8"))
+db.executescript(rate_limit_migration.read_text(encoding="utf-8"))
 
 db.execute("INSERT INTO worknow_employers(id,tenant_id,legal_name,registration_number,country_code,verification_status,verified_by,verified_at) VALUES(?,?,?,?,?,?,?,?)",
            ("e1","t1","Example Pty Ltd","REG-1","ZA","verified","reviewer","2026-11-28T08:00:00Z"))
@@ -88,3 +90,21 @@ assert db.execute("SELECT id FROM worknow_applications WHERE id=? AND tenant_id=
                   ("a2","t1")).fetchone() is None
 assert db.execute("SELECT id FROM worknow_applications WHERE id=? AND tenant_id=?",
                   ("a2","t2")).fetchone() == ("a2",)
+
+# Candidate application rate-limit bucket: first 10 requests allowed, 11th denied.
+bucket_sql = """INSERT INTO worknow_rate_limit_buckets(scope_key,window_start,request_count,updated_at)
+VALUES(?,?,1,?)
+ON CONFLICT(scope_key) DO UPDATE SET
+  request_count=CASE WHEN worknow_rate_limit_buckets.window_start < excluded.window_start
+    THEN 1 ELSE worknow_rate_limit_buckets.request_count+1 END,
+  window_start=excluded.window_start,updated_at=excluded.updated_at
+RETURNING request_count"""
+for request_number in range(1, 12):
+    count = db.execute(bucket_sql, ("candidate-application:candidate1", "2026-11-28T10:00:00Z",
+                                    f"2026-11-28T10:{request_number:02d}:00Z")).fetchone()[0]
+    assert (count <= 10) == (request_number <= 10)
+# A new hourly window resets the bucket.
+count = db.execute(bucket_sql, ("candidate-application:candidate1", "2026-11-28T11:00:00Z",
+                                "2026-11-28T11:00:00Z")).fetchone()[0]
+assert count == 1
+print("WORKNOW rate-limit bucket: hourly reset and threshold passed")
