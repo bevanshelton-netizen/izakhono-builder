@@ -87,9 +87,11 @@ jobs:
         run: |
           docker run -d --name izakhono-host-runtime-ci -e HOST_RUNTIME_TOKEN=ci-token -p 18080:8080 izakhono-host-runtime:ci
           trap 'docker rm -f izakhono-host-runtime-ci >/dev/null 2>&1 || true' EXIT
+          ready=0
           for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:18080/health; then exit 0; fi
+            if curl -fsS http://127.0.0.1:18080/health; then ready=1; break; fi
             sleep 1
           done
-          docker logs izakhono-host-runtime-ci
-          exit 1
+          if [ "$ready" -ne 1 ]; then docker logs izakhono-host-runtime-ci; exit 1; fi
+          curl -fsS -X POST http://127.0.0.1:18080/api/sites/provision -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"domain":"ci-filesystem-runtime.example"}' | grep -q 'ci-filesystem-runtime.example'
+          curl -fsS http://127.0.0.1:18080/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-filesystem-runtime.example'
