@@ -8,7 +8,8 @@
     "smoke": "node smoke.mjs",
     "migrate": "node migrate.mjs",
     "test:migrations": "node --test migrations.test.mjs",
-    "test:store": "node --test postgres-store.test.mjs"
+    "test:store": "node --test postgres-store.test.mjs",
+    "test:fortress-authz": "node --test fortress-authz.test.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3"
