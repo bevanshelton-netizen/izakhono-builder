@@ -67,6 +67,13 @@ jobs:
           print('[PASS] Strict typed build request/result schemas validated.')
           PY
 
+      - name: Parse runtime modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check products/izakhono-host/runtime/build-boundary/build-contract.mjs
+          node --check products/izakhono-host/runtime/compute-manager/server.mjs
+
       - name: Run build contract authorization and signature tests
         shell: bash
         run: |
