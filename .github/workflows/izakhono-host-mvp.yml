@@ -12,6 +12,10 @@ on:
       - ".github/workflows/izakhono-host-mvp.yml"
   workflow_dispatch:
 
+concurrency:
+  group: izakhono-host-private-mvp-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
