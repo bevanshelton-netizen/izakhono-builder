@@ -86,6 +86,21 @@ The native control plane now includes an opt-in PostgreSQL persistence adapter f
 
 The CI workflow tests migration execution and a disposable PostgreSQL-backed HTTP provisioning, read and site-serving path. This validates the adapter in CI only; it does not prove production readiness or authorize switching a live installation.
 
+## Current native API parity
+
+The native control plane now exposes PostgreSQL-backed read paths for:
+
+- `GET /api/dashboard`
+- `GET /api/customers`
+- `GET /api/jobs`
+- `GET /api/provisioning-plan`
+- `GET /api/health` (public health probe)
+- the existing site list, provisioning, content and evidence-backed acceptance paths
+
+The owner API accepts the native bearer token and the existing `x-host-admin-secret` header for compatibility. Both are checked against the configured runtime secret using constant-time comparison.
+
+This is a partial parity milestone, not a D1 retirement gate. Customer onboarding writes, job execution/status mutation, full DNS lifecycle, mailbox operations, invoice/subscription operations and FORTRESS-backed audit workflows still require PostgreSQL repository methods, transactional API handlers and end-to-end tests. Do not redirect production callers or retire Worker/D1 until those paths have equivalent authorization, idempotency, tenant isolation and recovery evidence.
+
 ## Rollback and data handling
 
 The initial schema migration is additive; it does not copy or delete customer records and it does not switch application reads or writes. Do not attempt an improvised reverse-DDL rollback. If a migration must be backed out, stop dependent changes and restore the verified pre-change backup into an isolated recovery target, then follow the approved recovery plan.
