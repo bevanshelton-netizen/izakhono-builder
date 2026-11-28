@@ -18,7 +18,7 @@ permissions:
 jobs:
   private-mvp-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +60,21 @@ jobs:
           print('[PASS] Private MVP topology, loopback-only runtime and no privileged/Docker-socket access.')
           PY
           rm -f .env.mvp.ci
+
+      - name: Run complete private MVP activation on an ephemeral CI Docker host
+        working-directory: products/izakhono-host
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cleanup() {
+            if [[ -f .env.mvp ]]; then
+              docker compose --env-file .env.mvp -f docker-compose.mvp.yml down -v --remove-orphans || true
+            fi
+            rm -f .env.mvp
+          }
+          trap cleanup EXIT
+          bash ./MVP-ACTIVATE.sh
+          docker compose --env-file .env.mvp -f docker-compose.mvp.yml ps
 
       - name: Verify MVP documentation and activation entrypoint
         run: |
