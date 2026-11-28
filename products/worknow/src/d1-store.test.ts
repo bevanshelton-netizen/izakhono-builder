@@ -10,7 +10,7 @@ class Statement implements D1PreparedStatement {
     if (this.call.sql.includes("FROM worknow_applications")) {
       return {
         id: "app-1", tenant_id: "tenant-b", vacancy_id: "vac-1", employer_id: "emp-1",
-        applicant_subject_id: "candidate-1", status: "submitted", direct_employer_consent: 1,
+        applicant_subject_id: "candidate-1", status: this.db.status, direct_employer_consent: 1,
         privacy_notice_version: "notice-v1", consented_at: "2026-11-28T10:00:00Z",
         submitted_at: "2026-11-28T10:01:00Z",
       } as T;
@@ -21,11 +21,14 @@ class Statement implements D1PreparedStatement {
   async run(): Promise<{ success: boolean }> { this.db.calls.push(this.call); return { success: true }; }
 }
 class FakeD1 implements WorknowD1Database {
+  status = "submitted";
   calls: Call[] = [];
   batches: Call[][] = [];
   prepare(sql: string): D1PreparedStatement { return new Statement({ sql, values: [] }, this); }
   async batch<T>(statements: D1PreparedStatement[]): Promise<Array<{ success: boolean }>> {
     const calls = statements.map(s => (s as Statement)["call"]);
+    if (calls[0]?.sql.includes("SET status='employer_received'")) this.status = "employer_received";
+    if (calls[0]?.sql.includes("SET status='withdrawn'")) this.status = "withdrawn";
     this.batches.push(calls);
     return calls.map(() => ({ success: true }));
   }
@@ -59,10 +62,15 @@ async function main() {
   assert.deepEqual(db.batches[0][0].values.slice(-2), ["vac-1", "tenant-a"]);
   assert.match(db.batches[0][1].sql, /WHERE changes\(\)=1/);
 
-  await store.acknowledgeWithAudit({ tenantId: "tenant-a", application: { ...app, status: "employer_received" }, requestId: "req-ack", actorSubjectId: "recruiter-1" });
+  await store.acknowledgeWithAudit({ tenantId: "tenant-a", application: { ...app, status: "employer_received" }, requestId: "req-ack", actorSubjectId: "recruiter-1", receivedAt: "2026-11-28T10:03:00Z" });
   assert.equal(db.batches.length, 2);
   assert.match(db.batches[1][0].sql, /tenant_id=\? AND id=\? AND employer_id=\? AND status='submitted'/);
   assert.match(db.batches[1][1].sql, /WHERE changes\(\)=1/);
+
+  await store.withdrawApplicationWithAudit({ tenantId: "tenant-b", applicationId: "app-1", requestId: "req-withdraw", actorSubjectId: "candidate-1", withdrawnAt: "2026-11-28T10:04:00Z" });
+  assert.equal(db.batches.length, 3);
+  assert.match(db.batches[2][0].sql, /tenant_id=\? AND id=\? AND applicant_subject_id=\? AND status IN/);
+  assert.match(db.batches[2][1].sql, /WHERE changes\(\)=1/);
   console.log("WORKNOW D1 store boundary and atomic-batch contract tests passed");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
