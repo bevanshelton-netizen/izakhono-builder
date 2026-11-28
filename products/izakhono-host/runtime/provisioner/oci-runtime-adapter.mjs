@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const ID = /^[a-z0-9][a-z0-9._-]{1,62}$/;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
 const IMAGE = /^[a-z0-9][a-z0-9._:/-]{2,250}$/;
@@ -91,8 +93,9 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       await assertEngineBoundary();
 
       const workloadId = requireId(workload.workload_id, 'WORKLOAD_ID');
-      const volumeName = 'izakhono-' + workloadId + '-data';
-      const containerName = 'izakhono-' + workloadId;
+      const resourceKey = createHash('sha256').update(workloadId).digest('hex').slice(0, 32);
+      const volumeName = 'izakhono-' + resourceKey + '-data';
+      const containerName = 'izakhono-' + resourceKey;
       const image = imageBase + '@' + admitted.imageDigest;
       const memoryBytes = admitted.resources.memoryMiB * 1024 * 1024;
       const nanoCpus = admitted.resources.cpuMillicores * 1000000;
