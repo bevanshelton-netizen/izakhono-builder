@@ -17,6 +17,7 @@ const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 200;
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+const JOB_STATUSES = new Set(['planned','queued','running','verified','failed','paused']);
 
 async function loadState() {
   if (postgresStore) return postgresStore.loadState();
@@ -180,6 +181,18 @@ async function handleRequest(req, res) {
     if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
     const jobs = await postgresStore.listJobs();
     return json(res, 200, {ok:true,jobs});
+  }
+
+  const jobStatusMatch = url.pathname.match(/^\\/api\\/jobs\\/([^/]+)\\/status$/);
+  if (req.method === 'PATCH' && jobStatusMatch) {
+    if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
+    const input = await body(req);
+    const status = String(input.status || '').trim();
+    if (!JOB_STATUSES.has(status)) return json(res, 400, {ok:false,error:'Invalid job status'});
+    const result = input.result && typeof input.result === 'object' ? input.result : {};
+    const job = await postgresStore.updateJobStatus(decodeURIComponent(jobStatusMatch[1]), status, result);
+    if (!job) return json(res, 404, {ok:false,error:'Job not found'});
+    return json(res, 200, {ok:true,id:job.id,status:job.status});
   }
 
   if (req.method === 'GET' && url.pathname === '/api/provisioning-plan') {
