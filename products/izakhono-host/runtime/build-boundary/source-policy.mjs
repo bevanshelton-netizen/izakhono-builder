@@ -13,7 +13,7 @@ const digest=bytes=>'sha256:'+crypto.createHash('sha256').update(bytes).digest('
 function secureHttpsUrl(value) {
   try {
     const url=new URL(value);
-    return url.protocol==='https:'&&!url.username&&!url.password&&!url.hash&&(!url.port||url.port==='443')&&HOST.test(url.hostname);
+    return url.protocol==='https:'&&!url.username&&!url.password&&!url.hash&&!url.search&&(!url.port||url.port==='443')&&HOST.test(url.hostname);
   } catch { return false; }
 }
 
@@ -37,7 +37,7 @@ export function verifySourcePolicyManifest(raw,expected) {
     if(imageRefs.has(image.reference))return fail('SOURCE_POLICY_DUPLICATE','Duplicate image source reference');
     imageRefs.add(image.reference);
     let url;try{url=new URL(image.reference)}catch{return fail('SOURCE_POLICY_IMAGE','Invalid image source reference')};
-    if(!HOST.test(url.hostname)||url.username||url.password||url.port||!egress.has(url.hostname))return fail('SOURCE_POLICY_EGRESS','Image registry host is not in the exact egress allowlist');
+    if(!HOST.test(url.hostname)||url.username||url.password||url.port||url.search||url.hash||url.pathname.split('/').some(part=>part==='.'||part==='..')||!url.pathname.includes(':')||!egress.has(url.hostname))return fail('SOURCE_POLICY_EGRESS','Image registry host is not in the exact egress allowlist');
   }
   const httpUrls=new Set();
   for(const source of policy.http_sources) {
