@@ -15,6 +15,8 @@ try{
   const record={jti,expires_at:expiresAt,project_id:'IZK-HOST-001',source_commit_sha:'a'.repeat(40),source_policy_id:'source-pinned-v1'};
   const event={action:'build.authorization_issued',request_id:requestId,jti,at:new Date().toISOString()};
   assert.equal(await store.authorizeOnce(requestId,record,event),true,'first authorization claim must succeed');
+  const persisted=await pool.query('SELECT source_policy_id FROM izakhono_build_authorizations WHERE request_id=$1',[requestId]);
+  assert.equal(persisted.rows[0]?.source_policy_id,'source-pinned-v1','source policy ID must persist with the authorization');
   assert.equal(await store.authorizeOnce(requestId,record,event),false,'duplicate request ID must be rejected');
   assert.equal(await store.consumeJti(jti,expiresAt,{action:'build.authorization_redeemed',request_id:requestId,jti}),true,'first token redemption must succeed');
   assert.equal(await store.consumeJti(jti,expiresAt,{action:'build.authorization_redeemed',request_id:requestId,jti}),false,'duplicate token redemption must be rejected');
