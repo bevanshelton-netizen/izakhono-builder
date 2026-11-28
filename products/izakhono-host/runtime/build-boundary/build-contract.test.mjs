@@ -154,7 +154,7 @@ test('broker issues short-lived request-bound capability and enforces single-use
   const state={requests:new Set(),jtis:new Set(),audit:[]};
   const store={
     async authorizeOnce(id,record,event){if(state.requests.has(id))return false;state.requests.add(id);state.audit.push(event);return true},
-    async consumeJti(jti){if(state.jtis.has(jti))return false;state.jtis.add(jti);return true}
+    async consumeJti(jti,expiresAt,event){if(state.jtis.has(jti))return false;state.jtis.add(jti);state.audit.push(event);return true}
   };
   const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
   assert.equal(issued.ok,true);
@@ -163,7 +163,7 @@ test('broker issues short-lived request-bound capability and enforces single-use
   assert.equal(verifyBuildAuthorization(issued.token,trusted,binding,now).ok,true);
   assert.equal((await redeemBuildAuthorization(issued.token,trusted,binding,store,now)).ok,true);
   assert.equal((await redeemBuildAuthorization(issued.token,trusted,binding,store,now)).code,'TOKEN_REPLAY');
-  assert.equal(state.audit.length,1);
+  assert.equal(state.audit.length,2);
 });
 test('broker fails closed when durable store is unavailable or request is replayed', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
