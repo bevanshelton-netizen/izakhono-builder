@@ -100,7 +100,7 @@ async function route(req, res) {
   if (req.method === 'GET' && pathname === '/v1/apps') return json(res, 200, { apps: computer.apps.list() });
   if (req.method === 'GET' && pathname === '/v1/services') return json(res, 200, { services: services.list() });
 
-  const serviceHealthMatch = pathname.match(/^\\/v1\\/services\\/([^/]+)\\/health$/);
+  const serviceHealthMatch = pathname.match(/^\/v1\/services\/([^/]+)\/health$/);
   if (req.method === 'GET' && serviceHealthMatch) {
     const result = await services.health(serviceHealthMatch[1]);
     return result
