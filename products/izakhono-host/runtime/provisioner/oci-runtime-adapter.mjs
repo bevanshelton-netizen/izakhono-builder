@@ -54,7 +54,7 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
   }
   for (const [profile, network] of networks) {
     requireId(profile, 'OCI_NETWORK_PROFILE');
-    if (!network || typeof network.name !== 'string' || !ID.test(network.name) || network.enforced !== true) {
+    if (!network || typeof network.name !== 'string' || !ID.test(network.name) || network.enforced !== true || typeof network.egressPolicy !== 'string' || !network.egressPolicy.trim()) {
       throw new Error('OCI_NETWORK_PROFILE_CONFIG_INVALID');
     }
   }
@@ -134,6 +134,8 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
           readOnly: false, quotaBytes: diskBytes
         }],
         restartPolicy: 'no',
+        healthCheck: { path: workload.health_path, port: workload.internal_port },
+        publishPorts: [],
         idempotencyKey: workloadId + ':' + admitted.imageDigest + ':container'
       });
       if (!container || typeof container.id !== 'string' || !ID.test(container.id)) {
