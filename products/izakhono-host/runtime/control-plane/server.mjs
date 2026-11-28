@@ -271,7 +271,7 @@ async function handleRequest(req, res) {
     } catch (e) { return json(res,e?.statusCode || 400,{ok:false,error:e?.message || 'Invalid deployment'}); }
   }
 
-  if (req.method === 'POST' && url.pathname.match(/^\\/api\\/sites\\/[^/]+\\/accept$/)) {
+  if (req.method === 'POST' && url.pathname.startsWith('/api/sites/') && url.pathname.endsWith('/accept') && url.pathname.split('/').length === 5) {
     // Fail closed: caller-supplied evidence assertions are not independently verified.
     // A site cannot be marked public-live until a trusted evidence verifier is integrated.
     return json(res, 503, {
