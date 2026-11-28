@@ -11,7 +11,7 @@ export class FortressAuthorizationError extends Error {
 
 function canonicalDecision(value) {
   const fields = Object.fromEntries(
-    Object.entries(value).filter(([key]) => key !== 'decision_signature').sort(([a], [b]) => a.localeCompare(b))
+    Object.entries(value).filter(([key]) => key !== 'decision_signature').sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   );
   return JSON.stringify(fields);
 }
