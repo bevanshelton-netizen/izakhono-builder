@@ -8,6 +8,7 @@ on:
       - "products/izakhono-host/runtime/compute-worker/**"
       - "products/izakhono-host/runtime/build-boundary/**"
       - "products/izakhono-host/runtime/compute-manager/**"
+      - "products/izakhono-host/runtime/compute-manager/**"
       - ".github/workflows/izakhono-host-build-boundary.yml"
   workflow_dispatch:
 
