@@ -81,7 +81,7 @@ export class WorknowServerAdapter {
     const vacancy = await this.store.getPublishedVacancy(ctx.actor, input.vacancyId);
     if (!vacancy || vacancy.status !== "published") {
       await this.store.appendAudit(audit(ctx, "application.submit", "vacancy", input.vacancyId, "denied"));
-      throw new WorknowPolicyError("Published vacancy not found in the authenticated tenant context");
+      throw new WorknowPolicyError("Published vacancy not found in the authenticated employer tenant");
     }
     const application = createDirectApplication({
       id: `${ctx.requestId}:application`, vacancy, applicantId: ctx.actor.subjectId,
