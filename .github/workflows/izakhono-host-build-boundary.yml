@@ -1,14 +1,23 @@
 name: IZAKHONO HOST Build Boundary Contract
 
 on:
+  push:
+    branches:
+      - "feat/izakhono-sovereign-compute-fabric-v1"
+    paths:
+      - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
+      - "products/izakhono-host/contracts/**"
+      - "products/izakhono-host/runtime/build-boundary/**"
+      - "products/izakhono-host/runtime/compute-manager/**"
+      - "products/izakhono-host/runtime/compute-worker/**"
+      - ".github/workflows/izakhono-host-build-boundary.yml"
   pull_request:
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
       - "products/izakhono-host/contracts/**"
-      - "products/izakhono-host/runtime/compute-worker/**"
       - "products/izakhono-host/runtime/build-boundary/**"
       - "products/izakhono-host/runtime/compute-manager/**"
-      - "products/izakhono-host/runtime/compute-manager/**"
+      - "products/izakhono-host/runtime/compute-worker/**"
       - ".github/workflows/izakhono-host-build-boundary.yml"
   workflow_dispatch:
 
@@ -73,9 +82,10 @@ jobs:
         run: |
           set -euo pipefail
           node --check products/izakhono-host/runtime/build-boundary/build-contract.mjs
+          node --check products/izakhono-host/runtime/build-boundary/build-authorizer.mjs
           node --check products/izakhono-host/runtime/compute-manager/server.mjs
 
-      - name: Run build contract authorization and signature tests
+      - name: Run build contract, signature and authorization tests
         shell: bash
         run: |
           set -euo pipefail
@@ -86,11 +96,12 @@ jobs:
         run: |
           set -euo pipefail
           manager=products/izakhono-host/runtime/compute-manager/server.mjs
-          grep -Fq "validateBuildRequest(b,policy)" "$manager"
+          broker=products/izakhono-host/runtime/build-boundary/build-authorizer.mjs
+          grep -Fq "authorizeBuildRequest(s,b,policy" "$manager"
           grep -Fq "BUILD_AUTH_POLICY_JSON" "$manager"
-          grep -Fq "IDEMPOTENCY_CONFLICT" "$manager"
-          grep -Fq "execution_started:false" "$manager"
-          grep -Fq "build.request_authorized" "$manager"
+          grep -Fq "IDEMPOTENCY_CONFLICT" "$broker"
+          grep -Fq "execution_started:false" "$broker"
+          grep -Fq "build.request_authorized" "$manager" || grep -Fq "build.request_authorized" "$broker"
           echo "[PASS] Build authorization is policy-gated, persisted, audited and does not dispatch execution."
 
       - name: Confirm general compute worker remains non-shell and allowlisted
@@ -100,5 +111,5 @@ jobs:
           worker=products/izakhono-host/runtime/compute-worker/worker.mjs
           grep -Fq "const CAPABILITIES=['health-check','sha256','echo'];" "$worker"
           grep -Fq "if(job.type==='health-check')" "$worker"
-          ! grep -Eiq "child_process|execSync|spawn\(" "$worker"
+          ! grep -Eiq "child_process|execSync|spawn\\(" "$worker"
           echo "[PASS] General compute worker retains its fixed task allow-list and no shell execution APIs."
