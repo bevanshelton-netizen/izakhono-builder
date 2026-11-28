@@ -3,38 +3,45 @@
 
 **NODE01 IS SOFTWARE. NODE01 IS NOT PHYSICAL INFRASTRUCTURE.**
 
-NODE01 is the logical identity of IZAKHONO software: its software runtime, control-plane identity, execution logic and governed capabilities. It is not a physical server, computer, laptop, VM, machine, hardware device, network appliance, cloud instance, container host or hostname.
+NODE01 is the persistent logical identity of the IZAKHONO software node: its software runtime, control-plane identity, execution logic and governed capabilities. NODE01 is not a physical or virtual machine, server, computer, laptop, hardware device, network appliance, cloud instance, container host or hostname.
 
-### Required separation
-- **Software identity:** NODE01. This identity is stable and independent of where it executes.
-- **Execution environment:** a separately managed and replaceable environment in which NODE01 software runs. It may be physical, virtual, containerised, distributed, cloud-based or another approved substrate.
-- **Runtime binding:** an explicit configuration relationship connecting NODE01 software to an execution environment. The binding does not turn that environment into NODE01.
-- **Infrastructure:** compute, storage, network, operating systems, containers, edge services and other supporting resources. None of these is NODE01.
+## Required architecture
 
-### Invariants
-1. NODE01 always refers to software.
-2. Never describe, label, configure, provision, monitor, bill or document a physical machine or host as NODE01.
-3. Hostnames, server names, IP addresses, VM names, container IDs and cloud resource IDs belong to the execution-environment layer, never to NODE01's identity.
-4. Moving, replacing, scaling, migrating or losing an execution environment does not change NODE01's software identity.
-5. Multiple execution environments may support the same NODE01 software identity where the architecture permits.
-6. NODE01 software may orchestrate or govern infrastructure, but must not be conflated with that infrastructure.
-7. Configurations must use distinct fields for logical software identity and execution-environment locator; never overload one field for both.
-8. Logs, APIs, manifests, CI/CD, installers, service definitions, telemetry, AI-agent instructions and documentation must preserve this distinction.
-9. Any ambiguous or contradictory mapping must fail closed and require correction; it must not silently redefine NODE01 as hardware.
+- **NODE01 software identity:** the stable logical identity of the software. It exists independently of any execution provider or infrastructure resource.
+- **IZAKHONO HOST:** the software infrastructure/control plane that provisions, binds, supervises, updates, monitors, backs up, restores and retires approved execution environments for workloads.
+- **Execution environment:** a replaceable runtime substrate managed through HOST. It may be containerised, virtualised, distributed, cloud-based, or another owner-approved execution service. It is not NODE01.
+- **Runtime binding:** a separately stored, explicit association between the NODE01 software identity and an approved HOST execution target. A binding is configuration, not identity.
+- **Workload:** an application or service deployed under HOST governance. NAV is one such workload.
+
+No physical machine is inherently required to define NODE01. HOST may use an approved managed execution provider; provider selection and credentials are deployment configuration, not NODE01 identity.
+
+## Mandatory invariants
+
+1. NODE01 always means software identity.
+2. Never assign NODE01 as a hostname, server name, VM name, container-host name, machine ID or cloud-resource ID.
+3. Keep `logical_node_id` and `runtime_target_id` in separate fields. They must never be interchangeable or equal.
+4. Replacing, migrating, scaling, suspending or losing an execution environment must not change NODE01's identity.
+5. HOST owns the execution lifecycle. Provider-specific implementation stays behind a trusted, server-side adapter.
+6. Browser or customer workload requests cannot choose arbitrary providers, endpoints, commands, entrypoints, credentials, image sources or host configuration.
+7. An unconfigured, unapproved, unhealthy or unverifiable runtime binding fails closed. It must not be represented as deployed or live.
+8. Production activation requires verified immutable release identity, runtime health, required workload/data acceptance, persistence, tested backup/restore, and separately approved edge/DNS/TLS evidence.
+9. No infrastructure spend, provider enrollment, credential creation, public DNS/TLS change or production activation occurs without explicit owner approval.
 10. This standard takes precedence over older wording anywhere in the IZAKHONO system.
 
-### Canonical configuration vocabulary
-- `logical_node_id: NODE01`
-- `identity_type: software-runtime`
-- `runtime_host` or equivalent: locator for the separate execution environment only
-- `runtime_host_is_separate: true`
+## Canonical vocabulary
 
-### Required language
-Say: “NODE01 software runs in/on the separately managed execution environment.”
-Do not say: “NODE01 server”, “NODE01 machine”, “the NODE01 hardware”, or use NODE01 as a hostname or infrastructure resource.
+- `logical_node_id: NODE01` — stable software identity.
+- `identity_type: software-runtime` — identifies the kind of entity.
+- `runtime_target_id` — opaque HOST binding to a separately managed execution environment.
+- `runtime_host_is_separate: true` — explicit declaration that the execution environment is not NODE01.
+- `public_live: false` — default until the complete activation evidence gate passes.
 
-### Scope
+## Required language
+
+Use: “HOST runs NODE01 software in an approved, separately managed execution environment.”
+
+Do not call NODE01 a machine, server, computer, VM, hardware asset or hostname. Do not ask the owner to provide a physical NODE01 machine.
+
+## Scope
+
 This standard applies to every IZAKHONO company system, product, repository, service, agent, workflow, environment, integration and future project. Product-specific documentation may explain implementation details but may not weaken or redefine this identity rule.
-
-### Machine replacement continuity — mandatory
-The previous execution machine has been replaced. The replacement is a separate execution environment running the existing NODE01 software identity. Preserve NODE01 across this replacement. Update only the runtime binding to the replacement's verified locator. Never derive or regenerate the NODE01 software identity from a machine fingerprint, machine-id, hostname, IP address, serial number, VM ID or cloud-provider instance ID. Never carry forward the former machine's locator as the active binding. If the replacement locator is not verified, record the binding as unverified and block production promotion.
