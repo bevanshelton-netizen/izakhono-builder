@@ -5,6 +5,9 @@ umask 077
 fail(){ echo "[BLOCKED] $*" >&2; exit 1; }
 [[ "$(id -u)" -ne 0 ]] || fail "Rootless BuildKit must never run as root."
 for tool in rootlesskit slirp4netns buildkitd; do command -v "$tool" >/dev/null 2>&1 || fail "Missing required executable: $tool"; done
+BUILD_VERSION=$(buildkitd --version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -n1 | tr -d 'v')
+[[ -n "$BUILD_VERSION" ]] || fail "Could not determine the BuildKit daemon version."
+[[ "$(printf '%s\n' 0.34.2 "$BUILD_VERSION" | sort -V | head -n1)" == "0.34.2" ]] || fail "BuildKit v0.34.2 or newer is required."
 
 # All build-step HTTP(S) traffic must pass through an owner-operated filtering proxy.
 # The proxy must enforce an explicit destination allowlist and deny by default.
