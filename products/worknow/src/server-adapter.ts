@@ -126,17 +126,4 @@ export class WorknowServerAdapter {
     return record;
   }
 
-  /** Candidate withdrawal remains scoped to the employer tenant recorded on the application. */
-  async withdrawApplicantApplication(ctx: WorknowRequestContext, applicationId: string): Promise<ApplicationRecord> {
-    requireSubject(ctx);
-    const record = await this.store.getApplicationForApplicant(ctx.actor, applicationId);
-    if (!record || record.applicantId !== ctx.actor.subjectId) {
-      throw new WorknowPolicyError("Application not found for this applicant");
-    }
-    if (record.status === "withdrawn") return record;
-    return this.store.withdrawApplicationWithAudit({
-      tenantId: record.tenantId, applicationId: record.id,
-      requestId: ctx.requestId, actorSubjectId: ctx.actor.subjectId, withdrawnAt: ctx.now(),
-    });
-  }
 }
