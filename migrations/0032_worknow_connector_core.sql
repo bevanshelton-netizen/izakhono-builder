@@ -8,6 +8,9 @@ CREATE TABLE IF NOT EXISTS worknow_employers (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   legal_name TEXT NOT NULL,
+  public_display_name TEXT,
+  public_display_name_approved_by TEXT,
+  public_display_name_approved_at TEXT,
   registration_number TEXT NOT NULL,
   country_code TEXT NOT NULL CHECK(country_code = 'ZA'),
   verification_status TEXT NOT NULL DEFAULT 'pending'
