@@ -63,6 +63,13 @@ export async function executeLeasedSupervisorJob(
       : { ok: false, jobId: lease.jobId, outcome: "failed", reason: valid ? "one_or_more_checks_failed" : "missing_or_invalid_verification_checks", checks };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
+    if (await isSupervisorCancellationRequested(db, lease.jobId)) {
+      const cancelled = await finishSupervisorLease(db, lease, "cancelled", {
+        workerId: lease.workerId, attempt: lease.attempt, idempotencyKey: lease.idempotencyKey,
+        reason: "cooperative_cancellation_observed", handlerError: reason,
+      });
+      return { ok: false, jobId: lease.jobId, outcome: cancelled ? "cancelled" : "blocked", reason: cancelled ? "cancellation_observed" : "lease_lost_before_cancellation" };
+    }
     const finished = await finishSupervisorLease(db, lease, "failed", {
       workerId: lease.workerId, attempt: lease.attempt, idempotencyKey: lease.idempotencyKey,
       error: reason, checks: [{ name: "handler_execution", passed: false, detail: "Worker handler threw before verification." }],
