@@ -5,6 +5,11 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "smoke": "node smoke.mjs"
+    "smoke": "node smoke.mjs",
+    "migrate": "node migrate.mjs",
+    "test:migrations": "node --test migrations.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
   }
 }
