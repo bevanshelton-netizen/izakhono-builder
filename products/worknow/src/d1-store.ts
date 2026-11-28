@@ -109,6 +109,24 @@ export class D1WorknowStore implements WorknowStore {
     return mapApplication(r);
   }
 
+  async withdrawApplicationWithAudit(input:{tenantId:string;applicationId:string;requestId:string;actorSubjectId:string;withdrawnAt:string}):Promise<ApplicationRecord> {
+    const now=input.withdrawnAt;
+    await this.db.batch([
+      this.db.prepare(`UPDATE worknow_applications SET status='withdrawn',withdrawn_at=?
+        WHERE tenant_id=? AND id=? AND applicant_subject_id=? AND status IN ('submitted','employer_received')`)
+        .bind(now,input.tenantId,input.applicationId,input.actorSubjectId),
+      this.db.prepare(`INSERT OR IGNORE INTO worknow_audit_events
+        (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
+        SELECT ?,?,?,?,?,?,'success',?,?,? WHERE changes()=1`)
+        .bind(`wa_${input.requestId}_withdraw`,input.tenantId,input.actorSubjectId,"application.withdraw","application",input.applicationId,now,input.requestId,"{}"),
+    ]);
+    const r=await this.db.prepare(`SELECT ${APP_COLUMNS} FROM worknow_applications
+      WHERE tenant_id=? AND id=? AND applicant_subject_id=? LIMIT 1`)
+      .bind(input.tenantId,input.applicationId,input.actorSubjectId).first<ApplicationRow>();
+    if(!r || r.status!=="withdrawn") throw new Error("Application withdrawal did not commit");
+    return mapApplication(r);
+  }
+
   async appendAudit(event:AuditEvent):Promise<void> {
     await this.db.prepare(`INSERT OR IGNORE INTO worknow_audit_events
       (id,tenant_id,actor_subject_id,action,resource_type,resource_id,outcome,event_time,request_id,metadata_json)
