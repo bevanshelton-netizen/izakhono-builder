@@ -7,7 +7,9 @@ on:
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
       - "products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh"
-      - "products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh"\n      - "products/izakhono-host/START-ROOTLESS-BUILDKIT.sh"\n      - "products/izakhono-host/buildkitd.rootless.toml"
+      - "products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh"
+      - "products/izakhono-host/START-ROOTLESS-BUILDKIT.sh"
+      - "products/izakhono-host/buildkitd.rootless.toml"
       - "products/izakhono-host/.gitignore"
       - "products/izakhono-host/contracts/**"
       - "products/izakhono-host/runtime/build-boundary/**"
