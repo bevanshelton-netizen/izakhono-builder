@@ -4,7 +4,7 @@
   "edition": "South Africa",
   "language": "en-ZA",
   "status": "research-verification-pending",
-  "note": "Prepared from the manuscript bibliography and product record. Source existence, contents, currentness, claim mapping and reuse terms have not yet been independently re-verified. Do not treat this ledger as passed research or rights review.",
+  "note": "Source metadata has been checked against accessible official pages and secondary consumer education pages on 2026-11-28. Claim-level passage verification, current legal interpretation, independent human review and rights review remain pending. Do not treat this ledger as approved.",
   "claims": [
     {
       "claim_id": "CLAIM-001",
@@ -48,10 +48,11 @@
       "claim_summary": "Contact credit providers early and use reputable South African credit/debt support information.",
       "source_ids": [
         "S003",
-        "S004"
+        "S004",
+        "S006"
       ],
       "verification_status": "pending",
-      "reviewer_notes": "Verify all current NCR routes, debt-counselling statements and legal implications against current primary sources."
+      "reviewer_notes": "NCR brochure is older consumer guidance; cross-check with current NCR information and National Credit Act/amendments. No personalised legal or debt advice."
     },
     {
       "claim_id": "CLAIM-005",
@@ -90,12 +91,12 @@
     },
     {
       "source_id": "S002",
-      "title": "Unit Standard 10718 — Manage own money affairs",
+      "title": "Unit Standard 119913 — Use a personal budget to manage own money",
       "publisher": "South African Qualifications Authority",
-      "url": "https://pcqs.saqa.org.za/showUnitStandard.php?id=10718",
+      "url": "https://regqs.saqa.org.za/showUnitStandard.php?id=119913",
       "source_type": "official qualification standard",
       "published_on": null,
-      "accessed_on": "2026-11-27",
+      "accessed_on": "2026-11-28",
       "relevant_passages": [],
       "jurisdiction": "South Africa",
       "claims_supported": [
@@ -103,11 +104,13 @@
         "CLAIM-002",
         "CLAIM-003"
       ],
-      "reliability_notes": "Official standards record; confirm status/currentness and exact unit-standard wording.",
-      "rights_notes": "Do not reproduce protected learning materials or imply the guide is an accredited course.",
+      "reliability_notes": "Official SAQA record; 119913 replaces 10718. The record shows registration passed its end date and last date for achievement of 2027-06-30. Do not describe it as currently registered.",
+      "rights_notes": "SAQA record states 119913 replaces 10718. The record shows registration passed its end date, with last date for achievement 2027-06-30. Use as a factual reference only; do not reproduce unit-standard content or imply this guide is accredited.",
       "verification_status": "pending",
       "reviewer": null,
-      "reviewed_on": null
+      "reviewed_on": null,
+      "use": "Replacement record for legacy Unit Standard 10718. It describes personal budgeting, recording and analysing spending, comparing estimated and actual costs, and planning savings.",
+      "reviewer_notes": ""
     },
     {
       "source_id": "S003",
@@ -165,6 +168,25 @@
       ],
       "reliability_notes": "Commercial bank education page; verify current availability, date and exact content; treat as secondary guidance.",
       "rights_notes": "No permission to reproduce text, graphics or page design is recorded.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null
+    },
+    {
+      "source_id": "S006",
+      "title": "National Credit Act 34 of 2005",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/documents/national-credit-act",
+      "source_type": "official legislation record",
+      "published_on": "2005",
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-004"
+      ],
+      "reliability_notes": "Official government legislation page. Check the consolidated Act and all amendments in force at publication; the Act landing page is not a substitute for qualified legal review.",
+      "rights_notes": "Use as a legal reference with attribution; do not reproduce substantial protected annotations or third-party material.",
       "verification_status": "pending",
       "reviewer": null,
       "reviewed_on": null
