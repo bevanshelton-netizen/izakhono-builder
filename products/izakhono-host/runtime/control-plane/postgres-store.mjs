@@ -159,12 +159,67 @@ export function createPostgresStore(pool) {
     }
   }
 
+  async function listCustomers() {
+    const result = await pool.query(`
+      SELECT id, legal_name, trading_name, registration_number, primary_contact,
+             email, phone, status, created_at, updated_at
+      FROM host_customers ORDER BY created_at DESC, id DESC LIMIT 200
+    `);
+    return result.rows.map(row => ({
+      ...row,
+      created_at: new Date(row.created_at).toISOString(),
+      updated_at: new Date(row.updated_at).toISOString(),
+    }));
+  }
+
+  async function listJobs() {
+    const result = await pool.query(`
+      SELECT id, customer_id, job_type, target_id, provider, status, attempts,
+             input_json, result_json, created_at, updated_at
+      FROM host_jobs ORDER BY created_at DESC, id DESC LIMIT 200
+    `);
+    return result.rows.map(row => ({
+      ...row,
+      input_json: JSON.stringify(row.input_json || {}),
+      result_json: JSON.stringify(row.result_json || {}),
+      created_at: new Date(row.created_at).toISOString(),
+      updated_at: new Date(row.updated_at).toISOString(),
+    }));
+  }
+
+  async function dashboard() {
+    const [customers, domains, sites, jobs, invoices, customer, domain, site] = await Promise.all([
+      pool.query('SELECT count(*)::bigint AS n FROM host_customers'),
+      pool.query('SELECT count(*)::bigint AS n FROM host_domains'),
+      pool.query('SELECT count(*)::bigint AS n FROM host_sites'),
+      pool.query("SELECT count(*)::bigint AS n FROM host_jobs WHERE status IN ('queued','running')"),
+      pool.query("SELECT count(*)::bigint AS n FROM host_invoices WHERE status='unpaid'"),
+      pool.query('SELECT * FROM host_customers ORDER BY created_at DESC, id DESC LIMIT 1'),
+      pool.query('SELECT * FROM host_domains ORDER BY created_at DESC, id DESC LIMIT 1'),
+      pool.query('SELECT * FROM host_sites ORDER BY created_at DESC, id DESC LIMIT 1'),
+    ]);
+    return {
+      metrics: {
+        customers: Number(customers.rows[0].n),
+        domains: Number(domains.rows[0].n),
+        sites: Number(sites.rows[0].n),
+        active_jobs: Number(jobs.rows[0].n),
+        unpaid_invoices: Number(invoices.rows[0].n),
+      },
+      latest: {
+        customer: customer.rows[0] || null,
+        domain: domain.rows[0] || null,
+        site: site.rows[0] || null,
+      },
+    };
+  }
+
   async function health() {
     await pool.query('SELECT 1');
     return true;
   }
 
-  return { loadState, findSiteByDomain, saveChanges, saveState, health, close: () => pool.end() };
+  return { loadState, findSiteByDomain, saveChanges, saveState, listCustomers, listJobs, dashboard, health, close: () => pool.end() };
 }
 
 export function createConfiguredPostgresStore(env = process.env) {
