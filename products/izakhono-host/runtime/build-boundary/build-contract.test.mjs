@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
+import { authorizeBuildRequest } from './build-authorizer.mjs';
 
 const now = Date.parse('2026-11-28T15:00:00.000Z');
 const policy = {
@@ -97,4 +98,42 @@ test('accepts signed failures without fabricating artifacts', () => {
 test('rejects failed results that claim an artifact', () => {
   const value = signed({ status:'failed', failure:{code:'BUILD_FAILED',message:'failed'} });
   assert.equal(verifyBuildResult(value, publicKeys, expected, now).code, 'FAILURE_EVIDENCE');
+});
+
+test('persists a new authorized request and emits an audit event', () => {
+  const state = { build_requests:[] }; const events=[];
+  const result = authorizeBuildRequest(state,request(),policy,{now,audit:(...event)=>events.push(event)});
+  assert.equal(result.status,201);
+  assert.equal(result.body.execution_started,false);
+  assert.equal(state.build_requests.length,1);
+  assert.equal(events[0][0],'build.request_authorized');
+});
+test('returns the same authorization for an identical idempotent replay', () => {
+  const state = { build_requests:[] };
+  const first = authorizeBuildRequest(state,request(),policy,{now});
+  const second = authorizeBuildRequest(state,request(),policy,{now});
+  assert.equal(first.status,201);
+  assert.equal(second.status,200);
+  assert.equal(second.body.idempotent_replay,true);
+  assert.equal(state.build_requests.length,1);
+});
+test('rejects reuse of a request ID with different content', () => {
+  const state = { build_requests:[] };
+  authorizeBuildRequest(state,request(),policy,{now});
+  const changed = request(); changed.source_commit_sha='f'.repeat(40);
+  const result = authorizeBuildRequest(state,changed,policy,{now});
+  assert.equal(result.status,409);
+  assert.equal(result.body.code,'IDEMPOTENCY_CONFLICT');
+  assert.equal(state.build_requests.length,1);
+});
+test('fails closed when project policy denies the request', () => {
+  const result = authorizeBuildRequest({build_requests:[]},request(),{...policy,projects:[]},{now});
+  assert.equal(result.status,403);
+  assert.equal(result.body.code,'PROJECT_DENIED');
+});
+test('enforces the persisted authorization history cap', () => {
+  const state = {build_requests:Array.from({length:5000},(_,i)=>({request_id:'old_'+String(i).padStart(8,'0')}))};
+  const result = authorizeBuildRequest(state,request(),policy,{now});
+  assert.equal(result.status,429);
+  assert.equal(state.build_requests.length,5000);
 });
