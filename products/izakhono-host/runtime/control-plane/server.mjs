@@ -55,8 +55,9 @@ function authorized(req) {
   const provided = Buffer.from(String(req.headers.authorization || ''), 'utf8');
   const expected = Buffer.from(`Bearer ${ADMIN_TOKEN}`, 'utf8');
   const legacyProvided = Buffer.from(String(req.headers['x-host-admin-secret'] || ''), 'utf8');
+  const legacyExpected = Buffer.from(ADMIN_TOKEN, 'utf8');
   return (provided.length === expected.length && crypto.timingSafeEqual(provided, expected))
-    || (legacyProvided.length === expected.length && crypto.timingSafeEqual(legacyProvided, expected));
+    || (legacyProvided.length === legacyExpected.length && crypto.timingSafeEqual(legacyProvided, legacyExpected));
 }
 function id(prefix) { return `${prefix}_${crypto.randomUUID().replaceAll('-','')}`; }
 function validDomain(domain) {
