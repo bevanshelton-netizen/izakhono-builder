@@ -19,7 +19,7 @@ try{
   assert.equal(await store.consumeJti(jti,expiresAt,{action:'build.authorization_redeemed',request_id:requestId,jti}),true,'first token redemption must succeed');
   assert.equal(await store.consumeJti(jti,expiresAt,{action:'build.authorization_redeemed',request_id:requestId,jti}),false,'duplicate token redemption must be rejected');
   const audit=await pool.query('SELECT event FROM izakhono_build_audit WHERE event->>\'request_id\'=$1',[requestId]);
-  assert.equal(audit.rowCount,1,'authorization and audit must commit together exactly once');
+  assert.equal(audit.rowCount,2,'authorization and redemption must each have one audit event');
   const redemptionAudit=await pool.query('SELECT event FROM izakhono_build_audit WHERE event->>\'jti\'=$1',[jti]);
   assert.equal(redemptionAudit.rowCount,2,'authorization and redemption must each have an audit event');
   const concurrentId='ci_'+crypto.randomUUID(),concurrentJti=crypto.randomUUID();
