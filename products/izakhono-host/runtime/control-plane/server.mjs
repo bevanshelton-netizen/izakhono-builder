@@ -30,6 +30,10 @@ async function saveState(state) {
   await fs.writeFile(tmp, JSON.stringify(state, null, 2), 'utf8');
   await fs.rename(tmp, STATE_FILE);
 }
+async function persistStateChange(state, site, deployment = null) {
+  if (postgresStore) return postgresStore.saveChanges(site, deployment);
+  return saveState(state);
+}
 function json(res, status, value) {
   res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'});
   res.end(JSON.stringify(value));
@@ -142,9 +146,10 @@ async function handleRequest(req, res) {
         public_live:false, acceptance:{https:false,content:true,dns:false}
       };
       await ensureSiteFiles(site);
+      const deployment={id:id('dep'),site_id:site.id,action:'provision',status:'verified',created_at:new Date().toISOString()};
       state.sites.push(site);
-      state.deployments.push({id:id('dep'),site_id:site.id,action:'provision',status:'verified',created_at:new Date().toISOString()});
-      await saveState(state);
+      state.deployments.push(deployment);
+      await persistStateChange(state,site,deployment);
       return json(res,201,{ok:true,created:true,site});
     } catch (e) { return json(res,e?.statusCode || 400,{ok:false,error:e?.message || 'Invalid request'}); }
   }
@@ -182,7 +187,7 @@ async function handleRequest(req, res) {
       site.acceptance={https:Boolean(site.acceptance?.https),dns:Boolean(site.acceptance?.dns),content:true};
       const deployment={id:id('dep'),site_id:site.id,action:'content',status:'verified',file_count:normalized.length,total_bytes:total,created_at:new Date().toISOString()};
       state.deployments.push(deployment);
-      await saveState(state);
+      await persistStateChange(state,site,deployment);
       return json(res,200,{ok:true,site,deployment});
     } catch (e) { return json(res,e?.statusCode || 400,{ok:false,error:e?.message || 'Invalid deployment'}); }
   }
@@ -215,7 +220,7 @@ async function handleRequest(req, res) {
     site.public_live=required.every(kind=>acceptedEvidence[kind].verified);
     site.status=site.public_live?'live':'provisioned';
     site.accepted_at=site.public_live?new Date().toISOString():null;
-    await saveState(state);
+    await persistStateChange(state,site,null);
     if (!site.public_live) return json(res,409,{ok:false,error:'acceptance_evidence_incomplete',site});
     return json(res,200,{ok:true,site});
   }
