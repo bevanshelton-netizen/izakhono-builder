@@ -21,7 +21,7 @@ export interface EmployerMembership {
 export interface ApplicationRecord extends Application {
   tenantId: string;
 }
-export interface AuditEvent {
+export interface TenantScopedVacancy extends Vacancy { tenantId: string; }\nexport interface AuditEvent {
   tenantId: string;
   actorSubjectId: string;
   action: string;
@@ -88,7 +88,7 @@ export class WorknowServerAdapter {
       consent: input.consent, submittedAt: ctx.now(),
     });
     return this.store.createApplicationWithAudit({
-      tenantId: ctx.actor.tenantId, application, requestId: ctx.requestId,
+      tenantId: vacancy.tenantId, application, requestId: ctx.requestId,
       actorSubjectId: ctx.actor.subjectId,
     });
   }
