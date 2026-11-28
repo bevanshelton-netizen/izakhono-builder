@@ -92,6 +92,7 @@ The native control plane now exposes PostgreSQL-backed read paths for:
 
 - `GET /api/dashboard`
 - `GET /api/customers`
+- `GET /api/domains` (read-only native domain inventory; no registrar or DNS side effects)
 - `GET /api/jobs`
 - `PATCH /api/jobs/:id/status` (transactional update with audit event)
 - `POST /api/onboard` (atomic customer/domain/site/subscription/invoice/job/mailbox/audit creation with optional idempotency key)
