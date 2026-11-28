@@ -38,3 +38,6 @@ export { recordHumanMediaReview, hasPassingHumanMediaReview, type HumanMediaRevi
 export { resolveOriginalSourceImage, type ResolvedOriginalSourceImage, type PrivateSourceReader } from './cinematic-source-media';
 
 export { createPrivateObjectStore, type PrivateObjectStore, type PrivateObjectClient, type PrivateObjectStoreOptions } from './private-object-store';
+
+export { prepareSourceMedia } from './cinematic-source-preparation';
+export type { InspectedMediaMetadata, PreparedSourceMedia, SourceMediaInspectionEvidence, SourceMediaInspector } from './cinematic-source-preparation';
