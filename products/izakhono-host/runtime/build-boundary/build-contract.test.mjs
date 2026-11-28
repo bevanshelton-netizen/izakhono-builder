@@ -317,3 +317,12 @@ test('HTTP broker refuses non-loopback binding',()=>{
   const pair=crypto.generateKeyPairSync('ed25519');
   assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'test',store:{},adminToken:'secret',host:'0.0.0.0'}),/loopback/);
 });
+
+test('rejects OCI manifests containing malformed or remotely fetched layer descriptors',()=>{
+  const f=evidenceFixture();
+  const manifest=JSON.parse(f.manifest.toString());
+  manifest.layers=[{mediaType:'application/vnd.oci.image.layer.v1.tar',digest:'sha256:'+'1'.repeat(64),size:10,urls:['https://untrusted.invalid/layer']}];
+  const bytes=Buffer.from(JSON.stringify(manifest));
+  const expected={...f.expected,artifact_digest:'sha256:'+crypto.createHash('sha256').update(bytes).digest('hex')};
+  assert.equal(verifyBuildEvidence({artifactManifest:bytes,sbomBytes:f.sbom,provenanceBytes:f.provenance},{'provenance-key-v1':f.pair.publicKey},expected).code,'OCI_MANIFEST');
+});
