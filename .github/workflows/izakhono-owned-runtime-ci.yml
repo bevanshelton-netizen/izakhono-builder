@@ -46,6 +46,40 @@ jobs:
         env:
           DATABASE_URL: postgresql://izakhono_test:izakhono_test@127.0.0.1:5432/izakhono_test
         run: npm run test:migrations && npm run test:store
+      - name: Apply schema to disposable CI database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: izakhono_test
+          PGUSER: izakhono_test
+          PGPASSWORD: izakhono_test
+          HOST_MIGRATIONS_CONFIRM: APPLY_TO_CONFIGURED_DATABASE
+        run: npm run migrate
+      - name: PostgreSQL-backed runtime HTTP smoke test
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: izakhono_test
+          PGUSER: izakhono_test
+          PGPASSWORD: izakhono_test
+          HOST_STORAGE_DRIVER: postgres
+          HOST_RUNTIME_TOKEN: ci-token
+          PORT: 18081
+          DATA_DIR: /tmp/izakhono-host-ci-data
+        run: |
+          mkdir -p "$DATA_DIR"
+          node server.mjs >/tmp/izakhono-host-ci.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18081/health >/tmp/izakhono-host-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"storage":"postgres"' /tmp/izakhono-host-health.json
+          curl -fsS -X POST http://127.0.0.1:18081/api/sites/provision -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"domain":"ci-owned-runtime.example"}' >/tmp/izakhono-host-provision.json
+          grep -q 'ci-owned-runtime.example' /tmp/izakhono-host-provision.json
+          curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-owned-runtime.example'
+          curl -fsS http://127.0.0.1:18081/ -H 'Host: ci-owned-runtime.example' | grep -q 'IZAKHONO HOST'
       - name: Container build
         run: docker build -t izakhono-host-runtime:ci .
       - name: Smoke start
