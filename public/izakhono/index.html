@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07110f">
+  <meta name="description" content="IZAKHONO builds technology products and practical digital solutions: AI, automation, business software, integrations, security and digital experiences.">
+  <title>IZAKHONO — Technology that moves business forward</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07110f;--surface:#0d1b18;--surface2:#11241f;--line:#244239;--ink:#f3faf6;--muted:#a7bbb2;--green:#79f0b1;--cyan:#79d9ec;--gold:#f1d28a;--max:1180px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:86px}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1b4639 0,transparent 35%),linear-gradient(180deg,#07110f,#091613 60%,#07110f);color:var(--ink);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit}.wrap{width:min(var(--max),calc(100% - 40px));margin:auto}.skip{position:absolute;left:-9999px;top:10px}.skip:focus{left:12px;z-index:100;background:#fff;color:#000;padding:10px}
+    .header{position:sticky;top:0;z-index:30;background:#07110feF;border-bottom:1px solid #ffffff16;backdrop-filter:blur(18px)}.nav{min-height:76px;display:flex;align-items:center;gap:26px}.brand{display:flex;align-items:center;gap:12px;font-weight:950;letter-spacing:.16em;font-size:14px}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,var(--green),var(--cyan));color:#07110f;display:grid;place-items:center;font-size:20px;font-weight:1000;box-shadow:0 8px 28px #79f0b122}.navlinks{display:flex;align-items:center;gap:23px;margin-left:auto}.navlinks a{font-size:13px;color:#c2d2ca}.navlinks a:hover,.navlinks a:focus{color:var(--green)}.navcta,.btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:11px 17px;font-size:13px;font-weight:800}.navcta,.btn.primary{background:linear-gradient(120deg,var(--green),var(--cyan));border:0;color:#06120e}.menu{display:none;margin-left:auto;background:transparent;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:8px 11px}
+    .hero{padding:96px 0 82px;display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}.eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:900;color:var(--green)}h1{font-size:clamp(48px,7vw,84px);letter-spacing:-.065em;line-height:.98;margin:18px 0 22px;max-width:760px}h1 em{font-style:normal;background:linear-gradient(90deg,var(--green),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}.lead{max-width:650px;font-size:18px;color:#b6c9c0;line-height:1.75}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.btn.secondary{background:#ffffff08;color:var(--ink)}.btn:hover,.navcta:hover{transform:translateY(-1px);filter:brightness(1.08)}.hero-note{font-size:12px;color:#91aaa0;margin-top:18px}.orbit{position:relative;min-height:430px;border:1px solid #ffffff1a;border-radius:30px;background:radial-gradient(circle at 50% 42%,#1d5744 0,#12352d 25%,#0b1b18 62%);overflow:hidden;display:grid;place-items:center;box-shadow:0 28px 100px #0005}.orbit:before,.orbit:after{content:"";position:absolute;width:330px;height:330px;border:1px solid #8ef5c033;border-radius:50%;transform:rotate(-25deg) scaleX(1.5)}.orbit:after{width:230px;height:230px;transform:rotate(55deg) scaleX(1.5);border-color:#7bd8ee35}.core{width:150px;height:150px;border-radius:38px;display:grid;place-items:center;background:linear-gradient(145deg,#9bffd0,#64c8d8);color:#06130e;font-size:44px;font-weight:1000;box-shadow:0 0 85px #79f0b155;z-index:2}.orbit-label{position:absolute;border:1px solid #ffffff24;background:#0a1916d9;backdrop-filter:blur(12px);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:800;color:#e2f5eb}.l1{top:15%;left:8%}.l2{top:20%;right:7%}.l3{bottom:18%;left:7%}.l4{bottom:13%;right:8%}
+    .trustline{border-top:1px solid #ffffff15;border-bottom:1px solid #ffffff15;padding:20px 0}.trustitems{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;color:#a8beb4;font-size:12px}.trustitems span:before{content:"◆";color:var(--green);font-size:9px;margin-right:9px}
+    section{padding:86px 0}.sectionhead{max-width:720px;margin-bottom:34px}.sectionhead h2{font-size:clamp(32px,4.5vw,52px);line-height:1.05;letter-spacing:-.045em;margin:12px 0}.sectionhead p{color:var(--muted);font-size:16px;line-height:1.75}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:18px}.linecard,.service,.step,.principle,.faq,.formpanel{border:1px solid var(--line);border-radius:22px;background:linear-gradient(155deg,#10221d,#0b1714);padding:27px}.linecard{min-height:300px;position:relative;overflow:hidden}.linecard:after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;right:-85px;bottom:-105px;background:#79f0b115;filter:blur(2px)}.linecard h3{font-size:26px;letter-spacing:-.03em;margin:18px 0 10px}.linecard p{color:var(--muted);max-width:500px}.tag{display:inline-block;border:1px solid #3d715b;color:var(--green);font-size:10px;text-transform:uppercase;letter-spacing:.14em;border-radius:99px;padding:6px 10px;font-weight:900}.linecard.solutions .tag{border-color:#376b7a;color:var(--cyan)}.textlink{display:inline-flex;margin-top:14px;color:var(--green);font-size:13px;font-weight:850}.solutions .textlink{color:var(--cyan)}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.service{padding:23px;min-height:225px}.icon{width:42px;height:42px;border:1px solid #ffffff20;border-radius:13px;display:grid;place-items:center;color:var(--green);font-size:19px;background:#ffffff08}.service h3{font-size:18px;margin:18px 0 8px}.service p{font-size:13px;color:var(--muted);line-height:1.7;margin:0}.service small{display:block;margin-top:14px;color:#88a99a;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+    .portfolio{background:linear-gradient(180deg,#0b1714aa,#0a1714aa);border-top:1px solid #ffffff12;border-bottom:1px solid #ffffff12}.productgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.product{padding:19px;border:1px solid var(--line);border-radius:17px;background:#0c1b17}.product b{display:block;font-size:16px}.product span{display:block;color:var(--muted);font-size:12px;margin-top:5px}.product .maturity{display:inline-block;margin-top:13px;font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);border:1px solid #79663b;border-radius:99px;padding:4px 8px}
+    .process{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;counter-reset:step}.step{padding:21px;min-height:180px}.step:before{counter-increment:step;content:"0" counter(step);font-size:12px;font-weight:900;color:var(--green);letter-spacing:.1em}.step h3{font-size:16px;margin:15px 0 7px}.step p{font-size:12px;color:var(--muted);margin:0;line-height:1.7}
+    .principles{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.principle h3{font-size:16px;margin:0 0 7px}.principle p{font-size:12px;color:var(--muted);margin:0;line-height:1.7}
+    .enquiry{background:radial-gradient(ellipse at 10% 30%,#164638 0,transparent 42%),#0a1714;border-top:1px solid #ffffff12}.enquirygrid{display:grid;grid-template-columns:.85fr 1.15fr;gap:35px;align-items:start}.enquirycopy h2{font-size:clamp(34px,4.5vw,52px);line-height:1.05;letter-spacing:-.05em;margin:12px 0 16px}.enquirycopy p{color:var(--muted);line-height:1.75}.formpanel{background:#0b1916}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;font-weight:800;color:#c9d9d1}.field input,.field select,.field textarea{width:100%;background:#07120f;border:1px solid #315246;border-radius:10px;padding:12px;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px #79f0b118}.field textarea{min-height:118px;resize:vertical}.consent{display:flex;gap:10px;align-items:flex-start;font-size:11px;color:var(--muted);line-height:1.5;margin:16px 0}.consent input{margin-top:3px;accent-color:var(--green)}.privacyhint{font-size:10px;color:#8ba69a;line-height:1.55;margin:12px 0}.formstatus{font-size:12px;color:var(--green);margin-top:12px;min-height:20px}.footer{padding:34px 0 44px;border-top:1px solid #ffffff16}.footrow{display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}.footcopy{font-size:11px;color:#91a79d}.footlinks{display:flex;gap:18px;flex-wrap:wrap}.footlinks a{font-size:11px;color:#b7c9c0}.footlinks a:hover{color:var(--green)}
+    @media(max-width:900px){.hero{grid-template-columns:1fr;gap:30px;padding-top:70px}.orbit{min-height:340px}.grid3,.productgrid{grid-template-columns:repeat(2,1fr)}.process{grid-template-columns:repeat(2,1fr)}.enquirygrid{grid-template-columns:1fr}.navlinks{gap:13px}.navlinks a{font-size:12px}}
+    @media(max-width:650px){.wrap{width:min(var(--max),calc(100% - 30px))}.nav{min-height:68px}.menu{display:block}.navlinks{display:none;position:absolute;left:0;right:0;top:68px;padding:16px 20px 20px;background:#081411;border-bottom:1px solid var(--line);flex-direction:column;align-items:stretch}.navlinks.open{display:flex}.navlinks a{padding:8px 0;font-size:14px}.navcta{display:none}.hero{padding:62px 0 56px}h1{font-size:clamp(46px,14vw,66px)}.lead{font-size:16px}.orbit{min-height:300px}.core{width:112px;height:112px;border-radius:30px;font-size:34px}.orbit:before{width:230px;height:230px}.orbit:after{width:170px;height:170px}.l1{top:12%;left:4%}.l2{top:15%;right:4%}.l3{bottom:12%;left:4%}.l4{bottom:10%;right:4%}.orbit-label{font-size:10px;padding:8px 10px}.trustitems{display:grid;grid-template-columns:1fr 1fr}section{padding:64px 0}.twocol,.grid3,.productgrid,.process,.principles{grid-template-columns:1fr}.linecard{min-height:0}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.actions .btn{width:100%}.footrow{align-items:flex-start;flex-direction:column}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="IZAKHONO home"><span class="mark">I</span><span>IZAKHONO</span></a>
+    <button class="menu" id="menu" aria-expanded="false" aria-controls="navlinks">Menu</button>
+    <nav class="navlinks" id="navlinks" aria-label="Main navigation">
+      <a href="#ecosystem">Ecosystem</a><a href="#solutions">Business solutions</a><a href="#products">Products</a><a href="#approach">How we work</a><a href="#principles">Our principles</a>
+    </nav>
+    <a class="navcta" href="#enquire">Start a conversation ↗</a>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap hero" id="top">
+    <div>
+      <div class="eyebrow">An integrated technology company</div>
+      <h1>Technology that moves <em>business forward.</em></h1>
+      <p class="lead">We create technology products and build practical digital systems that help organisations work smarter, serve customers better and turn ambitious ideas into useful outcomes.</p>
+      <div class="actions"><a class="btn primary" href="#enquire">Tell us what you want to improve ↗</a><a class="btn secondary" href="#ecosystem">Explore IZAKHONO</a></div>
+      <p class="hero-note">Start with the challenge. We will help identify the right next step—configure, connect, improve or build.</p>
+    </div>
+    <div class="orbit" aria-label="IZAKHONO technology ecosystem illustration">
+      <span class="orbit-label l1">AI &amp; automation</span><span class="orbit-label l2">Business software</span><span class="orbit-label l3">Security &amp; trust</span><span class="orbit-label l4">Cloud &amp; integration</span><div class="core">I</div>
+    </div>
+  </div>
+  <div class="trustline"><div class="wrap trustitems"><span>Outcome-led problem solving</span><span>Connected technology capabilities</span><span>Human-guided delivery</span><span>Ownership and portability in focus</span></div></div>
+
+  <section id="ecosystem">
+    <div class="wrap">
+      <div class="sectionhead"><div class="eyebrow">One ecosystem. Two clear ways to work with us.</div><h2>Products we develop. Solutions we deliver.</h2><p>IZAKHONO brings its own technology portfolio together with a customer-focused delivery practice. The two work alongside each other without losing their separate identities, roadmaps or responsibilities.</p></div>
+      <div class="twocol">
+        <article class="linecard"><span class="tag">IZAKHONO Products</span><h3>Technology built within our ecosystem.</h3><p>Our product portfolio explores AI, workflow automation, digital workforces, software creation, hosting and security capabilities. Each product retains its own purpose and release path.</p><a class="textlink" href="#products">Explore the product portfolio →</a></article>
+        <article class="linecard solutions"><span class="tag">IZAKHONO Business Solutions</span><h3>Technology shaped around your business.</h3><p>We help organisations plan and deliver websites, business applications, CRM, integrations, automation and managed technology—starting with the real operating need.</p><a class="textlink" href="#solutions">Explore business solutions →</a></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="solutions">
+    <div class="wrap">
+      <div class="sectionhead"><div class="eyebrow">Business solutions</div><h2>Make the systems behind your business work better.</h2><p>Technology should remove friction, connect people and information, and make important work easier to manage. We shape the scope around your goals, existing tools and operating environment.</p></div>
+      <div class="grid3">
+        <article class="service"><div class="icon">↗</div><h3>Websites &amp; digital experiences</h3><p>Business websites, landing pages, portals and e-commerce experiences designed around clear journeys and useful customer actions.</p><small>Attract · explain · convert</small></article>
+        <article class="service"><div class="icon">◎</div><h3>CRM &amp; sales operations</h3><p>Lead capture, customer records, sales pipelines, follow-up workflows, quotations and visibility across the customer journey.</p><small>Capture · follow up · retain</small></article>
+        <article class="service"><div class="icon">▦</div><h3>Business applications</h3><p>Purpose-built tools for bookings, scheduling, internal operations, case management, documents and management reporting.</p><small>Organise · coordinate · measure</small></article>
+        <article class="service"><div class="icon">✳</div><h3>AI &amp; workflow automation</h3><p>Practical automation for repetitive processes, document handling, task routing and decision support—with human approval where it matters.</p><small>Assist · automate · supervise</small></article>
+        <article class="service"><div class="icon">⌘</div><h3>Systems integration</h3><p>Connect existing software, data and services through APIs, webhooks and carefully governed integrations.</p><small>Connect · synchronise · simplify</small></article>
+        <article class="service"><div class="icon">◇</div><h3>Security &amp; managed technology</h3><p>Security-conscious design, access controls, audit, maintenance and operational support scoped to the agreed environment.</p><small>Protect · maintain · improve</small></article>
+      </div>
+      <p class="hero-note">Every engagement is scoped individually. Availability, delivery timing, support coverage and service commitments are confirmed in a written proposal—not assumed from this catalogue.</p>
+    </div>
+  </section>
+
+  <section class="portfolio" id="products">
+    <div class="wrap">
+      <div class="sectionhead"><div class="eyebrow">Our product ecosystem</div><h2>Connected capabilities. Distinct product identities.</h2><p>These portfolio names describe areas of product development and capability. Product access, release status and availability are confirmed separately; this page does not imply that every capability is generally available.</p></div>
+      <div class="productgrid">
+        <article class="product"><b>IZAKHONO AI</b><span>AI assistance, reasoning and intelligent workflows.</span><i class="maturity">Portfolio capability</i></article>
+        <article class="product"><b>IZAKHONO AUTOPILOT</b><span>Workflow orchestration, task execution and automation.</span><i class="maturity">Portfolio capability</i></article>
+        <article class="product"><b>IZAKHONO AI WORKFORCE</b><span>Specialised digital agents with bounded responsibilities.</span><i class="maturity">Portfolio capability</i></article>
+        <article class="product"><b>IZAKHONO BUILDER</b><span>Software project creation, engineering and validation.</span><i class="maturity">Portfolio capability</i></article>
+        <article class="product"><b>IZAKHONO HOST</b><span>Owned-first hosting and application infrastructure.</span><i class="maturity">Portfolio capability</i></article>
+        <article class="product"><b>FORTRESS</b><span>Security, risk and compliance-focused capabilities.</span><i class="maturity">Portfolio capability</i></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="approach">
+    <div class="wrap">
+      <div class="sectionhead"><div class="eyebrow">A clear delivery journey</div><h2>Understand first. Build with purpose.</h2><p>Good delivery begins before code is written. We establish what is needed, what already exists and what success should look like.</p></div>
+      <div class="process">
+        <article class="step"><h3>Listen &amp; discover</h3><p>Understand your goals, people, workflows, existing systems and constraints.</p></article>
+        <article class="step"><h3>Assess &amp; recommend</h3><p>Decide whether to configure, repair, connect or build—and explain why.</p></article>
+        <article class="step"><h3>Scope &amp; agree</h3><p>Set deliverables, exclusions, responsibilities, assumptions, pricing and acceptance criteria.</p></article>
+        <article class="step"><h3>Design &amp; build</h3><p>Deliver in reviewable stages with version control and visible progress.</p></article>
+        <article class="step"><h3>Test &amp; verify</h3><p>Check agreed functionality, accessibility, security and integrations.</p></article>
+        <article class="step"><h3>Handover</h3><p>Provide agreed deliverables, documentation, access and knowledge transfer.</p></article>
+        <article class="step"><h3>Operate</h3><p>Provide ongoing support or managed services only where separately agreed.</p></article>
+        <article class="step"><h3>Improve</h3><p>Review outcomes and prioritise the next improvements together.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="principles">
+    <div class="wrap">
+      <div class="sectionhead"><div class="eyebrow">How we think</div><h2>Useful technology. Clear responsibilities.</h2><p>Our principles guide how we recommend, build and support solutions.</p></div>
+      <div class="principles">
+        <article class="principle"><h3>Work with what you have</h3><p>We assess current systems before proposing replacement. Configuration or integration may be the better answer.</p></article>
+        <article class="principle"><h3>Keep ownership visible</h3><p>Data, code, domains, content, access and exit arrangements should be clearly documented in the agreement.</p></article>
+        <article class="principle"><h3>Protect customer information</h3><p>Collect only what is needed, define access and retention, and agree how information is handled before work begins.</p></article>
+        <article class="principle"><h3>Evidence over exaggeration</h3><p>We do not invent client results, testimonials, certifications, uptime figures or delivery claims.</p></article>
+        <article class="principle"><h3>Human approval matters</h3><p>Material changes, spending, data migration and consequential actions require the agreed customer authorisation.</p></article>
+        <article class="principle"><h3>Build for continuity</h3><p>We favour documented interfaces, portable data and replaceable providers to reduce unnecessary lock-in.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="enquiry" id="enquire">
+    <div class="wrap enquirygrid">
+      <div class="enquirycopy"><div class="eyebrow">Start a project conversation</div><h2>Tell us what needs to work better.</h2><p>Share the challenge, the outcome you want and any systems already involved. A useful first brief does not need to be technical or perfectly formed.</p><p>We use the information to frame a discovery conversation and identify what should be clarified before a proposal is prepared.</p><p><strong>What happens next?</strong><br>Prepare your brief, review it, and send it through your preferred contact channel. No project is treated as approved or chargeable until scope and terms are agreed.</p></div>
+      <div class="formpanel">
+        <form id="briefForm">
+          <div class="formgrid">
+            <div class="field"><label for="name">Your name *</label><input id="name" name="name" autocomplete="name" required maxlength="120"></div>
+            <div class="field"><label for="email">Email address *</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="180"></div>
+            <div class="field"><label for="organisation">Organisation</label><input id="organisation" name="organisation" autocomplete="organization" maxlength="160"></div>
+            <div class="field"><label for="role">Your role</label><input id="role" name="role" maxlength="120"></div>
+            <div class="field full"><label for="need">What would you like help with? *</label><select id="need" name="need" required><option value="">Choose a starting point</option><option>Website or customer portal</option><option>CRM or sales operations</option><option>Business application or dashboard</option><option>AI or workflow automation</option><option>Systems integration</option><option>Security or managed technology</option><option>Not sure yet — help me assess the options</option></select></div>
+            <div class="field full"><label for="brief">Describe the challenge and desired outcome *</label><textarea id="brief" name="brief" required maxlength="5000" placeholder="What is happening today? What would a better outcome look like? Which tools or systems are involved?"></textarea></div>
+            <div class="field"><label for="timing">Preferred timeframe</label><select id="timing" name="timing"><option value="">Not decided</option><option>As soon as practical</option><option>Within 1–3 months</option><option>Within 3–6 months</option><option>More than 6 months</option></select></div>
+            <div class="field"><label for="budget">Indicative budget (optional)</label><select id="budget" name="budget"><option value="">Prefer to discuss</option><option>Under R10,000</option><option>R10,000–R30,000</option><option>R30,000–R75,000</option><option>R75,000–R150,000</option><option>R150,000+</option></select></div>
+            <div class="field full"><label for="files">Supporting file names (optional)</label><input id="files" name="files" type="file" multiple><span class="privacyhint">Files are not uploaded. Their names are included in the brief you generate, so you can attach them yourself when sending it.</span></div>
+          </div>
+          <label class="consent"><input id="consent" type="checkbox" required><span>I agree that the details I enter may be included in a project brief that I choose to save and send to IZAKHONO. This page does not transmit or store my information. I will review the brief before sharing it.</span></label>
+          <button class="btn primary" type="submit">Prepare my project brief ↗</button>
+          <p class="privacyhint">Your entries stay in this browser session and are not submitted to a server by this page. The generated text file is for you to review and share yourself. Do not include passwords, identity numbers, payment details or confidential customer records.</p>
+          <div class="formstatus" id="formstatus" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="footer"><div class="wrap footrow"><a class="brand" href="#top"><span class="mark">I</span><span>IZAKHONO</span></a><div class="footcopy">© <span id="year"></span> IZAKHONO. Technology with purpose.</div><div class="footlinks"><a href="#ecosystem">Ecosystem</a><a href="#solutions">Solutions</a><a href="#approach">Delivery</a><a href="#enquire">Project enquiry</a></div></div></footer>
+<script>
+  const menu=document.getElementById("menu");
+  const nav=document.getElementById("navlinks");
+  menu.addEventListener("click",()=>{const open=nav.classList.toggle("open");menu.setAttribute("aria-expanded",String(open));});
+  nav.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{nav.classList.remove("open");menu.setAttribute("aria-expanded","false");}));
+  document.getElementById("year").textContent=String(new Date().getFullYear());
+  document.getElementById("briefForm").addEventListener("submit",event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    if(!form.reportValidity())return;
+    if(!document.getElementById("consent").checked)return;
+    const get=id=>document.getElementById(id).value.trim();
+    const fileNames=Array.from(document.getElementById("files").files).map(file=>file.name);
+    const lines=[
+      "IZAKHONO — PROJECT ENQUIRY BRIEF",
+      "Prepared: "+new Date().toLocaleString(),
+      "",
+      "CONTACT",
+      "Name: "+get("name"),
+      "Email: "+get("email"),
+      "Organisation: "+(get("organisation")||"Not supplied"),
+      "Role: "+(get("role")||"Not supplied"),
+      "",
+      "PROJECT",
+      "Area: "+get("need"),
+      "Preferred timeframe: "+(get("timing")||"Not decided"),
+      "Indicative budget: "+(get("budget")||"Prefer to discuss"),
+      "",
+      "CHALLENGE AND DESIRED OUTCOME",
+      get("brief"),
+      "",
+      "SUPPORTING FILES TO ATTACH SEPARATELY",
+      fileNames.length?fileNames.join("\n"):"None listed",
+      "",
+      "PRIVACY NOTE",
+      "This brief was generated locally in the browser. The page did not transmit or store the entered information. The sender reviewed and chose to share this file."
+    ];
+    const blob=new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="izakhono-project-brief.txt";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    document.getElementById("formstatus").textContent="Your project brief has been prepared. Review the downloaded file, attach any supporting documents yourself, and send it using your chosen contact channel.";
+  });
+</script>
+</body>
+</html>
