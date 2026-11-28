@@ -18,6 +18,8 @@ on:
       - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   workflow_dispatch:
 
