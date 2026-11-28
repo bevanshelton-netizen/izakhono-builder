@@ -58,15 +58,20 @@ export function createPostgresBuildStore(pool) {
         throw error;
       } finally { client.release(); }
     },
-    async consumeJti(jti, expiresAt) {
+    async consumeJti(jti, expiresAt, auditEvent = { action:'build.authorization_redeemed', jti }) {
       await initialize();
+      const client = await pool.connect();
       try {
-        await pool.query('INSERT INTO izakhono_build_token_redemptions(jti,expires_at) VALUES($1,$2)',[jti,expiresAt]);
+        await client.query('BEGIN');
+        await client.query('INSERT INTO izakhono_build_token_redemptions(jti,expires_at) VALUES($1,$2)',[jti,expiresAt]);
+        await client.query('INSERT INTO izakhono_build_audit(event_id,event) VALUES($1,$2::jsonb)',[crypto.randomUUID(),JSON.stringify(auditEvent)]);
+        await client.query('COMMIT');
         return true;
       } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
         if (error.code === '23505') return false;
         throw error;
-      }
+      } finally { client.release(); }
     },
     async appendAudit(event) {
       await initialize();
