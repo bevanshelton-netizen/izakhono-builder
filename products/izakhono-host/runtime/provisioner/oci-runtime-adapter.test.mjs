@@ -41,7 +41,10 @@ function harness(overrides = {}) {
 const workload = {
   workload_id: 'izakhono-nav',
   logical_node_id: 'NODE01',
-  oci_admission_request: { workloadClass: 'izakhono-nav', imageDigest: digest, provenance: {}, resources: {}, isolation: {}, persistentVolume: {} }
+  health_path: '/health',
+  internal_port: 8080,
+  // Deliberately untrusted: the adapter must obtain provenance elsewhere.
+  oci_admission_request: { command: 'do-not-use', provenance: { signature: 'browser-data' } }
 };
 
 test('resolves only explicitly configured HOST runtime targets', async () => {
@@ -71,6 +74,11 @@ test('provisions a digest-pinned, rootless container with bounded resources and 
   assert.equal(create.nanoCpus, 750000000);
   assert.equal(create.memoryBytes, 1536 * 1024 * 1024);
   assert.equal(create.networkName, 'nav-egress-a');
+  assert.equal(create.networkEgressPolicy, 'nav-private-egress-v1');
+  assert.deepEqual(create.healthCheck, { path: '/health', port: 8080 });
+  assert.deepEqual(create.publishPorts, []);
+  assert.equal(Object.hasOwn(create, 'command'), false);
+  assert.equal(Object.hasOwn(create, 'entrypoint'), false);
   assert.deepEqual(create.mounts, [{
     type: 'volume', source: 'izakhono-izakhono-nav-data',
     target: '/var/lib/izakhono/workload-data', readOnly: false, quotaBytes: 4096 * 1024 * 1024
