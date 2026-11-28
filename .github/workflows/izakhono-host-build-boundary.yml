@@ -7,6 +7,7 @@ on:
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
       - "products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh"
+      - "products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh"
       - "products/izakhono-host/contracts/**"
       - "products/izakhono-host/runtime/build-boundary/**"
       - "products/izakhono-host/runtime/compute-manager/**"
@@ -16,6 +17,7 @@ on:
     paths:
       - "products/izakhono-host/BUILD-EXECUTION-BOUNDARY-V1.md"
       - "products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh"
+      - "products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh"
       - "products/izakhono-host/contracts/**"
       - "products/izakhono-host/runtime/build-boundary/**"
       - "products/izakhono-host/runtime/compute-manager/**"
