@@ -81,6 +81,23 @@ jobs:
           grep -Fq -- '--disable-host-loopback' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
           grep -Fq 'IZKH_EGRESS_POLICY_ID' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
           echo "[PASS] Rootless BuildKit config, process sandbox, one-job cap and proxy gate validated."
+          grep -Fq '0.34.2' products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh
+          grep -Fq '0.34.2' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          config=tomllib.loads(Path('products/izakhono-host/buildkitd.rootless.toml').read_text())
+          assert config['proxyNetwork'] is True
+          assert config['insecure-entitlements'] == []
+          oci=config['worker']['oci']
+          assert oci['enabled'] is True and oci['rootless'] is True
+          assert oci['noProcessSandbox'] is False and oci['max-parallelism'] == 1
+          assert config['worker']['containerd']['enabled'] is False
+          assert config['frontend']['dockerfile.v0']['enabled'] is True
+          assert config['frontend']['gateway.v0']['enabled'] is False
+          assert config['cdi']['disabled'] is True
+          print('[PASS] Rootless BuildKit TOML parses and enforces the declared secure worker profile.')
+          PY
 
       - name: Validate documented isolation invariants
         shell: bash
