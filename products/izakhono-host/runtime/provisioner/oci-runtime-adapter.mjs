@@ -56,7 +56,7 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
   }
   for (const [profile, network] of networks) {
     requireId(profile, 'OCI_NETWORK_PROFILE');
-    if (!network || typeof network.name !== 'string' || !ID.test(network.name) || network.enforced !== true || typeof network.egressPolicy !== 'string' || !network.egressPolicy.trim()) {
+    if (!network || typeof network.name !== 'string' || !ID.test(network.name) || network.enforced !== true || typeof network.egressPolicy !== 'string' || !ID.test(network.egressPolicy)) {
       throw new Error('OCI_NETWORK_PROFILE_CONFIG_INVALID');
     }
   }
@@ -87,6 +87,13 @@ export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageR
       // configuration. They are never read from a browser-supplied workload.
       const admissionRequest = await resolveAdmissionRequest({ workload, runtimeTargetId: targetId });
       const admitted = await policy.authorize(admissionRequest);
+      if (admitted?.admitted !== true) throw new Error('OCI_WORKLOAD_NOT_ADMITTED');
+      if (admitted.imageDigest !== 'sha256:' + String(workload.release_digest || '').toLowerCase()) {
+        throw new Error('OCI_RELEASE_DIGEST_MISMATCH');
+      }
+      if (!/^NODE[0-9]{2}$/.test(String(workload.logical_node_id || ''))) throw new Error('OCI_LOGICAL_NODE_ID_INVALID');
+      if (typeof workload.health_path !== 'string' || !/^\/[A-Za-z0-9/_-]*$/.test(workload.health_path) || workload.health_path.includes('..')) throw new Error('OCI_HEALTH_PATH_INVALID');
+      if (!Number.isSafeInteger(workload.internal_port) || workload.internal_port < 1 || workload.internal_port > 65535) throw new Error('OCI_INTERNAL_PORT_INVALID');
       const imageBase = images.get(admitted.imageDigest);
       const network = networks.get(admitted.resources.networkProfile);
       if (!imageBase || !network) throw new Error('OCI_ADMITTED_CONFIGURATION_NOT_MAPPED');
