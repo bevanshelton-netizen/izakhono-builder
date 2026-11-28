@@ -127,6 +127,7 @@ test('returns the same authorization for an identical idempotent replay', () => 
   assert.equal(first.status,201);
   assert.equal(second.status,200);
   assert.equal(second.body.idempotent_replay,true);
+  assert.equal(second.body.authorization.source_policy_digest,'sha256:'+'c'.repeat(64));
   assert.equal(state.build_requests.length,1);
 });
 test('rejects reuse of a request ID with different content', () => {
