@@ -16,9 +16,10 @@ unshare -Ur true >/dev/null 2>&1 || fail "Unprivileged user namespaces are unava
 pass "Unprivileged user namespaces are available."
 
 USER_NAME=$(id -un)
+USER_ID=$(id -u)
 for file in /etc/subuid /etc/subgid; do
   [[ -r "$file" ]] || fail "$file is missing or unreadable."
-  awk -F: -v user="$USER_NAME" '$1==user && $3>=65536 {found=1} END{exit !found}' "$file" || fail "$USER_NAME needs a subordinate ID range of at least 65,536 in $file."
+  awk -F: -v user="$USER_NAME" -v uid="$USER_ID" '($1==user || $1==uid) && $3>=65536 {found=1} END{exit !found}' "$file" || fail "$USER_NAME needs a subordinate ID range of at least 65,536 in $file."
 done
 pass "Dedicated executor has subordinate UID and GID ranges."
 
@@ -29,8 +30,8 @@ for controller in cpu memory pids; do
 done
 pass "cgroup v2 exposes CPU, memory and process controllers."
 
-if [[ -S /var/run/docker.sock ]]; then
-  fail "Host Docker socket exists; do not mount or expose it to the build executor."
+if [[ -S /var/run/docker.sock ]] && { [[ -r /var/run/docker.sock ]] || [[ -w /var/run/docker.sock ]]; }; then
+  fail "Docker socket is accessible to the executor identity; remove the mount and group permission."
 fi
 if [[ "${BUILDKIT_HOST:-}" == tcp://* ]]; then
   fail "TCP BuildKit endpoints are forbidden; use a private Unix socket."
