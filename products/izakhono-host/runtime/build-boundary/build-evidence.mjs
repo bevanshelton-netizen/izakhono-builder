@@ -35,6 +35,7 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   const sbomParsed=parseJson(sbomBytes,'SBOM',MAX_SBOM_BYTES);
   if(sbomParsed.error)return sbomParsed.error;
   if(!validSbom(sbomParsed.value))return fail('SBOM_FORMAT','SBOM must be a minimally valid SPDX 2.x or CycloneDX 1.5/1.6 document');
+  const sbomDigest=digest(bytes(sbomBytes));
 
   const provenanceParsed=parseJson(provenanceBytes,'PROVENANCE',MAX_PROVENANCE_BYTES);
   if(provenanceParsed.error)return provenanceParsed.error;
@@ -50,9 +51,11 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   if(!valid)return fail('PROVENANCE_SIGNATURE','Provenance signature verification failed');
 
   const statement=envelope.statement;
-  if(statement._type!=='https://in-toto.io/Statement/v1'||statement.predicateType!=='https://slsa.dev/provenance/v1'||!Array.isArray(statement.subject)||statement.subject.length!==1)return fail('PROVENANCE_TYPE','Unsupported provenance statement type');
-  const subject=statement.subject[0];
-  if(subject.digest?.sha256!==artifactDigest.slice(7))return fail('PROVENANCE_SUBJECT','Provenance subject does not identify the verified OCI manifest');
+  if(statement._type!=='https://in-toto.io/Statement/v1'||statement.predicateType!=='https://slsa.dev/provenance/v1'||!Array.isArray(statement.subject)||statement.subject.length!==2)return fail('PROVENANCE_TYPE','Provenance must identify exactly the OCI manifest and SBOM subjects');
+  const artifactSubject=statement.subject.find(subject=>subject.name==='oci-image-manifest');
+  const sbomSubject=statement.subject.find(subject=>subject.name==='sbom');
+  if(artifactSubject?.digest?.sha256!==artifactDigest.slice(7))return fail('PROVENANCE_SUBJECT','Provenance subject does not identify the verified OCI manifest');
+  if(sbomSubject?.digest?.sha256!==sbomDigest.slice(7))return fail('PROVENANCE_SBOM','Provenance does not bind the exact SBOM bytes');
   const source=statement.predicate?.buildDefinition?.externalParameters?.source;
   if(!source||source.repository_id!==expected.source_repository_id||source.commit_sha!==expected.source_commit_sha||source.manifest_digest!==expected.manifest_digest||source.build_profile!==expected.build_profile)return fail('PROVENANCE_SOURCE','Provenance source binding does not match the authorized build request');
   const builder=statement.predicate?.runDetails?.builder?.id;
