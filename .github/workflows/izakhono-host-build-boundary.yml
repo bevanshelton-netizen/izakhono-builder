@@ -41,6 +41,25 @@ jobs:
         shell: bash
         run: bash -n products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh
 
+      - name: Exercise local broker key generation in an isolated temporary directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          out="$tmp/secrets/build-broker"
+          bash products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh "$out"
+          test "$(stat -c '%a' "$out")" = "700"
+          test "$(stat -c '%a' "$out/private-key.pem")" = "600"
+          test "$(stat -c '%a' "$out/admin-token")" = "600"
+          test "$(stat -c '%a' "$out/public-key.pem")" = "644"
+          test "$(wc -c < "$out/admin-token")" -ge 64
+          if bash products/izakhono-host/GENERATE-BUILD-BROKER-KEYS.sh "$out"; then
+            echo "Key generator unexpectedly overwrote existing material" >&2
+            exit 1
+          fi
+          echo "[PASS] Local Ed25519 key generation, restrictive permissions and overwrite refusal verified."
+ 
       - name: Validate documented isolation invariants
         shell: bash
         run: |
