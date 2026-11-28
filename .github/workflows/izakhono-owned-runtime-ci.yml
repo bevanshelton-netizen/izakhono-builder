@@ -83,6 +83,9 @@ jobs:
           curl -fsS http://127.0.0.1:18081/api/health | grep -q '"ok":true'
           curl -fsS http://127.0.0.1:18081/api/dashboard -H 'Authorization: Bearer ci-token' | grep -q '"metrics"'
           curl -fsS http://127.0.0.1:18081/api/customers -H 'x-host-admin-secret: ci-token' | grep -q '"customers"'
+          curl -fsS -X POST http://127.0.0.1:18081/api/onboard -H 'Authorization: Bearer ci-token' -H 'Idempotency-Key: ci-onboard-key-001' -H 'Content-Type: application/json' -d '{"legal_name":"CI Onboarding Ltd","domain":"ci-onboard.example"}' >/tmp/izakhono-host-onboard.json
+          grep -q '"customer_id"' /tmp/izakhono-host-onboard.json
+          curl -fsS -X POST http://127.0.0.1:18081/api/onboard -H 'Authorization: Bearer ci-token' -H 'Idempotency-Key: ci-onboard-key-001' -H 'Content-Type: application/json' -d '{"legal_name":"CI Onboarding Ltd","domain":"ci-onboard.example"}' | grep -q '"replayed":true'
           curl -fsS http://127.0.0.1:18081/api/jobs -H 'Authorization: Bearer ci-token' | grep -q '"jobs"'
           curl -fsS http://127.0.0.1:18081/api/provisioning-plan -H 'Authorization: Bearer ci-token' | grep -q '"owned_first":true'
           curl -fsS http://127.0.0.1:18081/ -H 'Host: ci-owned-runtime.example' | grep -q 'IZAKHONO HOST'
