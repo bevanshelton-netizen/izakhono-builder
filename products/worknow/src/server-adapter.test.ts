@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   assert.equal(withdrawn.status,"withdrawn");
   assert.equal(lastAudit,"withdrawn");
   await assert.rejects(()=>adapter.withdrawApplicantApplication(ctx("candidate-2"),application.id),/not found for this applicant/);
-  assert.equal((await adapter.withdrawApplicantApplication(ctx("candidate-1"),application.id)).status,"withdrawn","withdrawal retries are idempotent");
+  await assert.rejects(()=>adapter.withdrawApplicantApplication(ctx("candidate-1"),application.id),/already been withdrawn/);
 
   await assert.rejects(()=>adapter.applyDirect({...ctx(""),actor:{subjectId:""}},{
     vacancyId:"vac-1",consent:{directEmployerApplication:true,privacyNoticeVersion:"v1",consentedAt:"2026-01-02T23:00:00Z"},
