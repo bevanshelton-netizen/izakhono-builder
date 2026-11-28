@@ -1,6 +1,10 @@
 name: IZAKHONO NAV Runtime-Neutral Release Package
 
 on:
+  pull_request:
+    paths:
+      - 'products/izakhono-nav/engine/**'
+      - '.github/workflows/izakhono-nav-node01-production.yml'
   workflow_dispatch:
     inputs:
       release_sha:
@@ -68,3 +72,16 @@ jobs:
         run: |
           echo "PACKAGE VERIFIED. No runtime target was selected."
           echo "No host enrollment, infrastructure provisioning, DNS change, or production deployment occurred."
+
+  verify-source:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test NAV engine
+        working-directory: products/izakhono-nav/engine
+        run: |
+          node --version
+          npm test
+      - name: Build NAV engine image
+        run: docker build -t izakhono-nav-engine:pr products/izakhono-nav/engine
