@@ -2,7 +2,8 @@
 set -euo pipefail
 umask 077
 
-OUT_DIR=${1:-./secrets/build-broker}
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+OUT_DIR=${1:-"$SCRIPT_DIR/secrets/build-broker"}
 PARENT_DIR=$(dirname "$OUT_DIR")
 command -v openssl >/dev/null 2>&1 || { echo "Missing required command: openssl" >&2; exit 1; }
 if [[ -e "$OUT_DIR" ]]; then
