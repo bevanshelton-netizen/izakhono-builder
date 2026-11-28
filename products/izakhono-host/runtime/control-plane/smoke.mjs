@@ -12,6 +12,9 @@ const child = spawn(process.execPath, ['server.mjs'], {
   env: {...process.env, PORT:String(port), DATA_DIR:root, HOST_RUNTIME_TOKEN:token},
   stdio:['ignore','pipe','pipe']
 });
+const childExit = new Promise(resolve => {
+  child.once('exit', (code, signal) => resolve({code, signal}));
+});
 
 const base = `http://127.0.0.1:${port}`;
 async function waitForHealth() {
@@ -81,7 +84,7 @@ try {
   if (!accepted.site?.public_live) throw new Error('evidence-backed acceptance gate failed');
   console.log('IZAKHONO native runtime smoke test: PASS');
 } finally {
-  child.kill('SIGTERM');
-  await new Promise(resolve => child.once('exit', resolve));
+  if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+  await childExit;
   await rm(root,{recursive:true,force:true});
 }
