@@ -28,7 +28,7 @@ export function createAuthorizationBrokerServer({policy,privateKey,keyId,store,a
       const request=await readBody(req);
       const result=await authorizeBuildRequest(request,{policy,privateKey,keyId,store});
       return send(res,result.ok?201:result.code==='REPLAY'?409:result.code==='BROKER_NOT_CONFIGURED'||result.code==='BROKER_STORE_FAILURE'||result.code==='POLICY_UNAVAILABLE'?503:403,result);
-    }catch(error){return send(res,error.status||500,{ok:false,error:error.message||'Internal broker error'})}
+    }catch(error){const status=error.status===400||error.status===413?error.status:500;return send(res,status,{ok:false,error:status===500?'Internal broker error':error.message})}
   });
 }
 
