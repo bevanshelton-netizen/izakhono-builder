@@ -13,6 +13,7 @@ on:
       - "src/customer-auth.ts"
       - "src/customer-auth.test.ts"
       - "src/sovereign.ts"
+      - "wrangler.jsonc"
       - "package.json"
       - ".github/workflows/worknow-ci.yml"
   push:
