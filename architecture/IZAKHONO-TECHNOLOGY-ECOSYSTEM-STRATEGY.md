@@ -54,20 +54,30 @@ These are capability boundaries, not a mandate to create duplicate applications.
 7. **Operate:** monitor service health, incidents, backups, changes and support obligations.
 8. **Improve:** review outcomes and prioritise measurable improvements.
 
-Never fabricate customer logos, testimonials, case studies, certifications, uptime, production deployments or performance results. Publish only evidence-backed claims and obtain permission before naming customers.
+Never fabricate customer logos, testimonials, case studies, certifications, uptime, production deployments or performance results. Publish only evidence-backed claims and obtain permission before naming customers. Label measured, client-reported, calculated and forecast metrics distinctly; define what each metric does and does not represent.
+
+## Customer solutions and delivery
+
+The ecosystem serves customers through two connected business lines: distinct IZAKHONO Products and IZAKHONO Business Solutions. The latter delivers outcome-led websites, CRM and sales systems, operational applications, AI and automation, integrations, security and managed technology services. It must assess existing systems before recommending replacement and must not advertise capabilities beyond their verified maturity.
+
+Customer delivery follows enquire → discover → assess → propose → approve → design → build → verify → handover → operate → improve. Customer workspace functions may provide a unified experience while preserving tenant isolation and product ownership boundaries. Customer ownership, portability, support scope, service levels and exit arrangements must be explicit.
+
+Public case studies and metrics require customer permission, a defined measurement period, traceable evidence and clear labels distinguishing measured, customer-reported, calculated and forecast results. Never borrow another provider's logos, testimonials, client claims or performance evidence.
+
+See [IZAKHONO Customer Solutions and Delivery Model](IZAKHONO-CUSTOMER-SOLUTIONS-AND-DELIVERY.md) for the detailed service catalogue, delivery lifecycle, customer workspace, managed service principles, ownership model and corporate website structure.
 
 ## Commercial presentation
 
 The corporate website should make the ecosystem understandable without overwhelming visitors:
 
-- **Solutions:** AI and automation; software development; hosting and cloud; cybersecurity; networking and integrations.
+- **Solutions:** outcome-led paths for attracting customers, closing sales, running operations, removing repetitive work, connecting existing tools and protecting/operating systems.
 - **Products:** dedicated pages for each existing IZAKHONO product, with distinct descriptions and maturity labels.
 - **Industries:** sector-specific use cases only where delivery capability and regulatory requirements have been assessed.
-- **How delivery works:** discovery through ongoing operation, with clear approval points.
+- **How delivery works:** enquiry, discovery, assessment, proposal, approval, design, build, verification, handover, operation and improvement.
 - **Case studies:** verified outcomes with customer permission and transparent scope.
 - **Insights:** technical explainers, demonstrations, product updates and practical guides.
-- **Client workspace:** project status, deliverables, support and approval history.
-- **Contact and proposals:** a clear route to request a consultation or scoped proposal.
+- **Client workspace:** tenant-isolated project status, deliverables, support, decisions, approvals and service reporting.
+- **Contact and proposals:** a clear route to request a consultation or scoped proposal, with no unassessed promises.
 
 Do not imply that every capability is already commercially available. Mark each capability as **available**, **pilot**, **in development** or **planned**, based on current evidence.
 
