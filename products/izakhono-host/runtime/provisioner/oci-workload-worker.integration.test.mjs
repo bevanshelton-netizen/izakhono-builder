@@ -60,8 +60,7 @@ test('HOST worker executes only an admitted OCI workload and durably records its
         provenance: { issuer: 'trusted-ci', attestationRef: 'server-side-release-record' },
         resources: { cpuMillicores: 1000, memoryMiB: 2048, diskMiB: 8192, networkProfile: 'nav-private-egress' },
         isolation: { rootless: true, privileged: false, hostNetwork: false, hostPid: false, hostIpc: false, hostPaths: [], dockerSocket: false },
-        persistentVolume: { volumeId: 'nav-data-volume', mountPath: '/var/lib/izakhono/workload-data', retentionPolicy: 'retain' },
-        binding: runtimeTargetId
+        persistentVolume: { volumeId: 'nav-data-volume', mountPath: '/var/lib/izakhono/workload-data', retentionPolicy: 'retain' }
       })
     });
 
