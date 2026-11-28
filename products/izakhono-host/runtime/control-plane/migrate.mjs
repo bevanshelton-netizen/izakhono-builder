@@ -9,7 +9,7 @@ const MIGRATION_NAME = /^\d{4}_[a-z0-9_]+\.sql$/;
 const LOCK_ID = '731904220261128';
 
 function migrationBody(sql, filename) {
-  const withoutBegin = sql.replace(/^\s*BEGIN\s*;\s*/i, '');
+  const withoutBegin = sql.replace(/^\\s*(?:--[^\\n]*\\n\\s*)*BEGIN\\s*;\\s*/i, '');
   const withoutCommit = withoutBegin.replace(/\s*COMMIT\s*;\s*$/i, '');
   if (withoutCommit === sql.trim()) {
     throw new Error(`Migration must be transaction-wrapped with BEGIN/COMMIT: ${filename}`);
