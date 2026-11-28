@@ -61,3 +61,6 @@ jobs:
 
       - name: Run WORKNOW test suite
         run: npm run worknow:test
+
+      - name: Validate Worker bundle without deploying
+        run: npx --yes wrangler@4.127.1 deploy --dry-run --config wrangler.jsonc
