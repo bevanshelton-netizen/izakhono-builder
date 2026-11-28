@@ -1,10 +1,10 @@
 import { strict as assert } from "node:assert";
-import { WorknowServerAdapter, type WorknowStore, type AuthenticatedActor, type ApplicationRecord } from "./server-adapter.js";
+import { WorknowServerAdapter, type WorknowStore, type AuthenticatedActor, type ApplicationRecord, type TenantScopedVacancy } from "./server-adapter.js";
 import type { Employer, Vacancy, Application } from "./core.js";
 
 async function main(): Promise<void> {
 const employer: Employer = { id: "emp-1", legalName: "Example (Pty) Ltd", registrationNumber: "ZA-123", country: "ZA", verified: true, verifiedAt: "2026-01-01T00:00:00Z" };
-const vacancy: Vacancy = { id: "vac-1", employerId: "emp-1", title: "Developer", description: "Role", country: "ZA", status: "published", publishedAt: "2026-01-02T00:00:00Z" };
+const vacancy: TenantScopedVacancy = { tenantId: "employer-tenant", id: "vac-1", employerId: "emp-1", title: "Developer", description: "Role", country: "ZA", status: "published", publishedAt: "2026-01-02T00:00:00Z" };
 let stored: ApplicationRecord | null = null;
 let lastAudit: string | null = null;
 const store: WorknowStore = {
@@ -31,7 +31,7 @@ const application = await adapter.applyDirect(ctx("candidate-1"), {
   consent: { directEmployerApplication: true, privacyNoticeVersion: "v1", consentedAt: "2026-01-02T23:00:00Z" },
 });
 assert.equal(application.applicantId, "candidate-1");
-assert.equal(application.employerId, "emp-1");
+assert.equal(application.employerId, "emp-1");\nassert.equal(application.tenantId, "employer-tenant", "candidate applications must be stored under the employer tenant");
 assert.equal(lastAudit, "created");
 
 const visible = await adapter.getApplicantApplication(ctx("candidate-1"), application.id);
