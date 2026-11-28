@@ -178,6 +178,12 @@ async function handleRequest(req, res) {
     return json(res, 200, {ok:true,customers});
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/domains') {
+    if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
+    const domains = await postgresStore.listDomains();
+    return json(res, 200, {ok:true,domains});
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/jobs') {
     if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
     const jobs = await postgresStore.listJobs();
