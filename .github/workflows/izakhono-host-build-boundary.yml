@@ -90,7 +90,8 @@ jobs:
           grep -Fq 'MemoryMax=4G' "$unit"
           grep -Fq 'MemorySwapMax=0' "$unit"
           grep -Fq 'TasksMax=512' "$unit"
-          grep -Fq 'RuntimeMaxSec=1800' "$unit"
+          grep -Fq 'RuntimeDirectory=izakhono-buildkit' "$unit"
+          grep -Fq 'RuntimeDirectoryMode=0700' "$unit"
           grep -Fq 'EnvironmentFile=%h/.config/izakhono/buildkit.env' "$unit"
           grep -Fq 'NO_PROXY=' products/izakhono-host/buildkit.env.example
           echo "[PASS] Rootless BuildKit config, process sandbox, one-job cap and proxy gate validated."
