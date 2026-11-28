@@ -22,7 +22,7 @@ function signedDecision(overrides = {}) {
     expires_at: new Date(1_800_000_015_000).toISOString(),
     ...overrides,
   };
-  const canonical = JSON.stringify(Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))));
+  const canonical = JSON.stringify(Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
   value.decision_signature = crypto.createHmac('sha256', apiKey).update(canonical).digest('hex');
   return value;
 }
