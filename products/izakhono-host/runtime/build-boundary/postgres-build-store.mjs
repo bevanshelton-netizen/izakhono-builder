@@ -82,10 +82,10 @@ export function createPostgresBuildStore(pool) {
       const client=await pool.connect();
       try {
         await client.query('BEGIN');
-        const authorizations=await client.query('DELETE FROM izakhono_build_authorizations WHERE expires_at < $1',[now]);
         const redemptions=await client.query('DELETE FROM izakhono_build_token_redemptions WHERE expires_at < $1',[now]);
         await client.query('COMMIT');
-        return {authorizations:authorizations.rowCount,redemptions:redemptions.rowCount};
+        // Keep request-ID tombstones permanently: pruning them would permit an old idempotency key to be replayed.
+        return {authorizations:0,redemptions:redemptions.rowCount};
       } catch(error) { await client.query('ROLLBACK').catch(()=>{}); throw error; }
       finally { client.release(); }
     }
