@@ -41,7 +41,9 @@ jobs:
       - name: Install runtime dependencies
         run: npm install --no-audit --no-fund
       - name: Syntax check
-        run: node --check server.mjs && node --check migrate.mjs && node --check postgres-store.mjs
+        run: node --check server.mjs && node --check migrate.mjs && node --check postgres-store.mjs && node --check fortress-authz.mjs
+      - name: FORTRESS authorization client tests
+        run: npm run test:fortress-authz
       - name: PostgreSQL migration integration tests
         env:
           DATABASE_URL: postgresql://izakhono_test:izakhono_test@127.0.0.1:5432/izakhono_test
