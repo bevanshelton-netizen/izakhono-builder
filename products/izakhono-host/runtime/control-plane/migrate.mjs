@@ -12,7 +12,7 @@ function migrationBody(sql, filename) {
   const beginPattern = /^\s*(?:--[^\n]*\n\s*)*BEGIN\s*;\s*/i;
   const commitPattern = /\s*COMMIT\s*;\s*$/i;
   if (!beginPattern.test(sql) || !commitPattern.test(sql)) {
-    throw new Error(\`Migration must be transaction-wrapped with BEGIN/COMMIT: \${filename}\`);
+    throw new Error(`Migration must be transaction-wrapped with BEGIN/COMMIT: ${filename}`);
   }
   return sql.replace(beginPattern, '').replace(commitPattern, '');
 }
