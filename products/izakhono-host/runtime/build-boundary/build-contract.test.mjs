@@ -151,8 +151,7 @@ test('broker issues short-lived request-bound capability and enforces single-use
   const pair=crypto.generateKeyPairSync('ed25519');
   const state={requests:new Set(),jtis:new Set(),audit:[]};
   const store={
-    async claimRequestId(id){if(state.requests.has(id))return false;state.requests.add(id);return true},
-    async appendAudit(event){state.audit.push(event)},
+    async authorizeOnce(id,record,event){if(state.requests.has(id))return false;state.requests.add(id);state.audit.push(event);return true},
     async consumeJti(jti){if(state.jtis.has(jti))return false;state.jtis.add(jti);return true}
   };
   const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now,tokenTtlMs:60_000});
@@ -167,12 +166,12 @@ test('broker issues short-lived request-bound capability and enforces single-use
 test('broker fails closed when durable store is unavailable or request is replayed', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
   assert.equal((await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:null,now})).code,'BROKER_NOT_CONFIGURED');
-  const store={async claimRequestId(){return false},async appendAudit(){}};
+  const store={async authorizeOnce(){return false}};
   assert.equal((await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now})).code,'REPLAY');
 });
 test('executor rejects a capability with a different project/source binding', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
-  const store={async claimRequestId(){return true},async appendAudit(){},async consumeJti(){return true}};
+  const store={async authorizeOnce(){return true},async consumeJti(){return true}};
   const issued=await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
   const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-OTHER-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
   assert.equal((await redeemBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,store,now)).code,'TOKEN_BINDING');
