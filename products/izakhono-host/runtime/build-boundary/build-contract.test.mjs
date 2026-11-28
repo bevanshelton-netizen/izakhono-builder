@@ -234,7 +234,7 @@ test('loopback HTTP broker requires authentication and returns single-use capabi
     async authorizeOnce(id,record,event){if(used.has(id))return false;used.add(id);events.push(event);return true},
     async consumeJti(jti){if(redeemed.has(jti))return false;redeemed.add(jti);return true}
   };
-  const server=createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,adminToken:'test-only-broker-secret'});
+  const server=createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,adminToken:'test-only-broker-secret-with-more-than-32-characters'});
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
   const address=server.address(),url='http://127.0.0.1:'+address.port;
   try{
@@ -242,7 +242,7 @@ test('loopback HTTP broker requires authentication and returns single-use capabi
     const payload={...request(),expires_at:new Date(Date.now()+4*60_000).toISOString()};
     const denied=await fetch(url+'/v1/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
     assert.equal(denied.status,401);
-    const headers={'content-type':'application/json',authorization:'Bearer test-only-broker-secret'};
+    const headers={'content-type':'application/json',authorization:'Bearer test-only-broker-secret-with-more-than-32-characters'};
     const accepted=await fetch(url+'/v1/authorize',{method:'POST',headers,body:JSON.stringify(payload)});
     const body=await accepted.json();assert.equal(accepted.status,201);assert.equal(body.ok,true);assert.ok(body.token);
     const replay=await fetch(url+'/v1/authorize',{method:'POST',headers,body:JSON.stringify(payload)});
