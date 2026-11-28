@@ -181,6 +181,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     const linkMatch = url.pathname.match(/^\/api\/files\/([^/]+)\/links$/);
+    if (req.method === 'GET' && linkMatch) {
+      const file = await pool.query("SELECT id FROM host_files WHERE id=$1 AND status='active'", [linkMatch[1]]);
+      if (!file.rows[0]) return send(res, 404, { ok: false, error: 'File unavailable' });
+      const links = await pool.query(`SELECT id, expires_at, max_downloads, download_count, revoked_at, created_at, last_downloaded_at,
+        CASE WHEN revoked_at IS NOT NULL THEN 'revoked'
+             WHEN expires_at <= CURRENT_TIMESTAMP THEN 'expired'
+             WHEN download_count >= max_downloads THEN 'exhausted'
+             ELSE 'active' END AS status
+       FROM host_file_links WHERE file_id=$1 ORDER BY created_at DESC LIMIT 100`, [linkMatch[1]]);
+      return send(res, 200, { ok: true, links: links.rows });
+    }
     if (req.method === 'POST' && linkMatch) {
       const input = await readJson(req);
       const file = await pool.query("SELECT id,customer_id,status FROM host_files WHERE id=$1 AND status='active'", [linkMatch[1]]);
