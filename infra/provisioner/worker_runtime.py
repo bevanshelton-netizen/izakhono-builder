@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from acceptance_engine import AcceptanceEngine, AcceptanceResult, EvidenceAcceptanceProbe
-from adapter_catalog import CAPABILITY_TO_ADAPTER, build_catalog
+from adapter_catalog import CAPABILITY_TO_ADAPTER
+from test_fixtures import build_test_implementations
 from adapter_executor import AdapterExecutor
 from execution_contract import validate_request, validate_result
 from job_queue import JobQueue
@@ -148,7 +149,7 @@ if __name__ == "__main__":
     store = MemoryJobStore(); queue = JobQueue(store)
     registry = {"adapters": {k: {"owned": v} for k, v in CAPABILITY_TO_ADAPTER.items()},
                 "bindings": {name: {"operation": "smoke"} for name in STATE_CAPABILITY.values()}}
-    implementations = build_catalog()
+    implementations = build_test_implementations()
     job, _ = store.create_or_get("tenant-demo", "idem-demo", "prov-demo")
     job.evidence["PAYMENT_VERIFIED"] = {"evidence_id": "pay-demo", "observed_at": utc_now(), "verified": True, "checks": ["payment.verified"]}
     store.save(job); queue.enqueue(job)
