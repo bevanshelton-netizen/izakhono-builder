@@ -89,12 +89,15 @@ jobs:
           grep -Fq 'CPUQuota=200%' "$unit"
           grep -Fq 'MemoryMax=4G' "$unit"
           grep -Fq 'MemorySwapMax=0' "$unit"
+          grep -Fq 'Delegate=yes' "$unit"
+          grep -Fq 'AF_NETLINK' "$unit"
+          ! grep -Fq 'NoNewPrivileges=true' "$unit"
           grep -Fq 'TasksMax=512' "$unit"
           grep -Fq 'RuntimeDirectory=izakhono-buildkit' "$unit"
           grep -Fq 'RuntimeDirectoryMode=0700' "$unit"
           grep -Fq 'EnvironmentFile=%h/.config/izakhono/buildkit.env' "$unit"
           grep -Fq 'NO_PROXY=' products/izakhono-host/buildkit.env.example
-          echo "[PASS] Rootless BuildKit config, process sandbox, one-job cap and proxy gate validated."
+
           grep -Fq '0.34.2' products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh
           grep -Fq '0.34.2' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
           python3 - <<'PY'
@@ -112,6 +115,7 @@ jobs:
           assert config['cdi']['disabled'] is True
           print('[PASS] Rootless BuildKit TOML parses and enforces the declared secure worker profile.')
           PY
+          echo "[PASS] Rootless BuildKit config, process sandbox, one-job cap and proxy gate validated."
 
       - name: Validate documented isolation invariants
         shell: bash
