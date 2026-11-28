@@ -50,10 +50,11 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
 
   try {
     if (url.pathname === ROOT + "/vacancies" && request.method === "GET") {
-      const rows = await env.DB.prepare(`SELECT v.id,v.title,v.description,v.country_code,v.published_at,e.legal_name AS employer_name
+      const rows = await env.DB.prepare(`SELECT v.id,v.title,v.description,v.country_code,v.published_at,e.public_display_name AS employer_name
         FROM worknow_vacancies v
         JOIN worknow_employers e ON e.tenant_id=v.tenant_id AND e.id=v.employer_id
         WHERE v.country_code='ZA' AND v.status='published' AND e.verification_status='verified'
+          AND e.public_display_name IS NOT NULL AND e.public_display_name_approved_at IS NOT NULL
         ORDER BY v.published_at DESC,v.id DESC LIMIT 50`).all<{
           id:string; title:string; description:string; country_code:string; published_at:string|null; employer_name:string;
         }>();
@@ -90,11 +91,11 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
         vacancyId,
         consent:{ directEmployerApplication:true, privacyNoticeVersion:body.privacyNoticeVersion, consentedAt:new Date().toISOString() },
       });
-      const employer = await env.DB.prepare("SELECT legal_name FROM worknow_employers WHERE tenant_id=? AND id=? LIMIT 1")
+      const employer = await env.DB.prepare("SELECT public_display_name FROM worknow_employers WHERE tenant_id=? AND id=? AND public_display_name_approved_at IS NOT NULL LIMIT 1")
         .bind(saved.tenantId,saved.employerId).first<{legal_name:string}>();
       return json({ ok:true, application:{
         id:saved.id,vacancyId:saved.vacancyId,status:saved.status,submittedAt:saved.submittedAt,
-        employerName:employer?.legal_name || "Employer",
+        employerName:employer?.public_display_name || "Employer",
       } },201);
     }
 
