@@ -80,6 +80,7 @@ jobs:
           grep -Fq -- '--net=slirp4netns' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
           grep -Fq -- '--disable-host-loopback' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
           grep -Fq 'IZKH_EGRESS_POLICY_ID' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
+          grep -Fq 'ROOTLESS-BUILDKIT-PREFLIGHT.sh' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
           echo "[PASS] Rootless BuildKit config, process sandbox, one-job cap and proxy gate validated."
           grep -Fq '0.34.2' products/izakhono-host/ROOTLESS-BUILDKIT-PREFLIGHT.sh
           grep -Fq '0.34.2' products/izakhono-host/START-ROOTLESS-BUILDKIT.sh
