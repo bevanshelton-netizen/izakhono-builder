@@ -39,6 +39,8 @@ async function main() {
     headers:{cookie:"__Host-izakhono_customer_session=not-a-token"},
   }),env);
   assert.equal(badCookie?.status,401);
+  const employerAckUnauth=await worknowHttpRoute(new Request("https://worknow.test/api/worknow/v1/employers/emp-1/applications/app-1/acknowledge",{method:"POST",headers:{origin:"https://worknow.test"}}),env);
+  assert.equal(employerAckUnauth?.status,401);
   assert.equal(await worknowHttpRoute(new Request("https://worknow.test/not-worknow"),env),null);
   console.log("WORKNOW HTTP route smoke tests passed");
 }
