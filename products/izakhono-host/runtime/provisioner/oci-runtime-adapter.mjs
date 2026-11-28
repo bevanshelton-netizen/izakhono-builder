@@ -1,0 +1,187 @@
+const ID = /^[a-z0-9][a-z0-9._-]{1,62}$/;
+const DIGEST = /^sha256:[a-f0-9]{64}$/;
+const IMAGE = /^[a-z0-9][a-z0-9._:/-]{2,250}$/;
+
+function requireId(value, label) {
+  if (typeof value !== 'string' || !ID.test(value)) throw new Error(label + '_INVALID');
+  return value;
+}
+
+function requireEngine(engine) {
+  const methods = [
+    'inspectHostCapabilities', 'ensurePersistentVolume', 'createContainer',
+    'startContainer', 'inspectContainer', 'stopContainer', 'removeContainer',
+    'backupVolume', 'restoreVolume'
+  ];
+  if (!engine || methods.some(name => typeof engine[name] !== 'function')) {
+    throw new TypeError('OCI_ENGINE_INTERFACE_INCOMPLETE');
+  }
+  return engine;
+}
+
+/**
+ * Trusted server-side OCI runtime adapter.
+ *
+ * This adapter constructs the complete container security/resource envelope
+ * itself. The injected engine must be a rootless OCI implementation and must
+ * enforce the supplied settings (including volume quotas and network policy).
+ * It deliberately accepts no command, entrypoint, environment, mount or
+ * provider settings from a workload request.
+ */
+export function createOciRuntimeAdapter({ policy, engine, runtimeTargets, imageRefsByDigest, networkProfiles, maxPids = 256 }) {
+  if (!policy || typeof policy.authorize !== 'function') throw new TypeError('OCI_ADMISSION_POLICY_REQUIRED');
+  requireEngine(engine);
+  if (!runtimeTargets || typeof runtimeTargets !== 'object' || !Object.keys(runtimeTargets).length) throw new Error('OCI_RUNTIME_TARGETS_REQUIRED');
+  if (!imageRefsByDigest || typeof imageRefsByDigest !== 'object' || !Object.keys(imageRefsByDigest).length) throw new Error('OCI_IMAGE_REGISTRY_ALLOWLIST_REQUIRED');
+  if (!networkProfiles || typeof networkProfiles !== 'object' || !Object.keys(networkProfiles).length) throw new Error('OCI_NETWORK_PROFILE_CONFIG_REQUIRED');
+  if (!Number.isSafeInteger(maxPids) || maxPids < 16 || maxPids > 4096) throw new Error('OCI_PIDS_LIMIT_INVALID');
+
+  const targets = new Map(Object.entries(runtimeTargets));
+  const images = new Map(Object.entries(imageRefsByDigest));
+  const networks = new Map(Object.entries(networkProfiles));
+
+  for (const [id, target] of targets) {
+    requireId(id, 'RUNTIME_TARGET');
+    if (!target || target.enabled !== true || typeof target.providerTargetRef !== 'string' || !ID.test(target.providerTargetRef)) {
+      throw new Error('OCI_RUNTIME_TARGET_CONFIG_INVALID');
+    }
+  }
+  for (const [digest, image] of images) {
+    if (!DIGEST.test(digest) || typeof image !== 'string' || !IMAGE.test(image) || image.includes('@') || image.includes('..')) {
+      throw new Error('OCI_IMAGE_REGISTRY_CONFIG_INVALID');
+    }
+  }
+  for (const [profile, network] of networks) {
+    requireId(profile, 'OCI_NETWORK_PROFILE');
+    if (!network || typeof network.name !== 'string' || !ID.test(network.name) || network.enforced !== true) {
+      throw new Error('OCI_NETWORK_PROFILE_CONFIG_INVALID');
+    }
+  }
+
+  async function assertEngineBoundary() {
+    const caps = await engine.inspectHostCapabilities();
+    if (caps?.rootless !== true || caps?.cgroupV2 !== true ||
+        caps?.diskQuota !== true || caps?.networkIsolation !== true ||
+        caps?.noNewPrivileges !== true) {
+      throw new Error('OCI_ENGINE_SECURITY_CAPABILITIES_NOT_MET');
+    }
+  }
+
+  return Object.freeze({
+    async resolveTarget({ runtimeTargetId }) {
+      const id = requireId(runtimeTargetId, 'RUNTIME_TARGET_ID');
+      const configured = targets.get(id);
+      if (!configured) return null;
+      return Object.freeze({ id, providerTargetRef: configured.providerTargetRef });
+    },
+
+    async provision({ target, workload }) {
+      const targetId = requireId(target?.id, 'RUNTIME_TARGET_ID');
+      if (!targets.has(targetId) || target.providerTargetRef !== targets.get(targetId).providerTargetRef) {
+        throw new Error('OCI_RUNTIME_TARGET_NOT_APPROVED');
+      }
+      const admissionRequest = workload?.oci_admission_request;
+      const admitted = await policy.authorize(admissionRequest);
+      const imageBase = images.get(admitted.imageDigest);
+      const network = networks.get(admitted.resources.networkProfile);
+      if (!imageBase || !network) throw new Error('OCI_ADMITTED_CONFIGURATION_NOT_MAPPED');
+      await assertEngineBoundary();
+
+      const workloadId = requireId(workload.workload_id, 'WORKLOAD_ID');
+      const volumeName = 'izakhono-' + workloadId + '-data';
+      const containerName = 'izakhono-' + workloadId;
+      const image = imageBase + '@' + admitted.imageDigest;
+      const memoryBytes = admitted.resources.memoryMiB * 1024 * 1024;
+      const nanoCpus = admitted.resources.cpuMillicores * 1000000;
+      const diskBytes = admitted.resources.diskMiB * 1024 * 1024;
+
+      await engine.ensurePersistentVolume({
+        name: volumeName,
+        labels: { 'io.izakhono.workload': workloadId, 'io.izakhono.retention': admitted.persistentVolume.retentionPolicy },
+        quotaBytes: diskBytes,
+        idempotencyKey: workloadId + ':volume'
+      });
+
+      const container = await engine.createContainer({
+        name: containerName,
+        image,
+        labels: {
+          'io.izakhono.workload': workloadId,
+          'io.izakhono.workload-class': admitted.workloadClass,
+          'io.izakhono.image-digest': admitted.imageDigest,
+          'io.izakhono.logical-node-id': 'NODE01'
+        },
+        user: '65532:65532',
+        readOnlyRootfs: true,
+        capDrop: ['ALL'],
+        noNewPrivileges: true,
+        privileged: false,
+        hostNetwork: false,
+        hostPid: false,
+        hostIpc: false,
+        pidsLimit: maxPids,
+        nanoCpus,
+        memoryBytes,
+        networkName: network.name,
+        networkEgressPolicy: network.egressPolicy,
+        tmpfs: { '/tmp': { sizeBytes: 64 * 1024 * 1024, noexec: true, nosuid: true, nodev: true } },
+        mounts: [{
+          type: 'volume', source: volumeName,
+          target: admitted.persistentVolume.mountPath,
+          readOnly: false, quotaBytes: diskBytes
+        }],
+        restartPolicy: 'no',
+        idempotencyKey: workloadId + ':' + admitted.imageDigest + ':container'
+      });
+      if (!container || typeof container.id !== 'string' || !ID.test(container.id)) {
+        throw new Error('OCI_CONTAINER_ID_INVALID');
+      }
+      return { id: container.id, volumeName, workloadId, imageDigest: admitted.imageDigest };
+    },
+
+    async deploy({ resource }) {
+      const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
+      await engine.startContainer({ containerId, idempotencyKey: resource.workloadId + ':start' });
+      return { started: true };
+    },
+
+    async inspect({ resource }) {
+      const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
+      const observed = await engine.inspectContainer({ containerId });
+      return {
+        healthy: observed?.running === true && observed?.healthy === true,
+        releaseDigest: typeof observed?.imageDigest === 'string' ? observed.imageDigest.replace(/^sha256:/, '').toLowerCase() : ''
+      };
+    },
+
+    async stop({ resource }) {
+      const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
+      await engine.stopContainer({ containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':stop' });
+      return { stopped: true };
+    },
+
+    async destroy({ resource }) {
+      const containerId = requireId(resource?.id, 'OCI_CONTAINER_ID');
+      await engine.stopContainer({ containerId, timeoutSeconds: 20, idempotencyKey: resource.workloadId + ':destroy-stop' });
+      await engine.removeContainer({ containerId, preserveVolumes: true, idempotencyKey: resource.workloadId + ':remove' });
+      return { destroyed: true, persistentVolumePreserved: true };
+    },
+
+    async backup({ resource, idempotencyKey }) {
+      const backupKey = requireId(idempotencyKey, 'BACKUP_IDEMPOTENCY_KEY');
+      const result = await engine.backupVolume({ volumeName: resource.volumeName, idempotencyKey: backupKey });
+      if (!result || typeof result.backupId !== 'string' || !ID.test(result.backupId) ||
+          !/^[a-f0-9]{64}$/i.test(String(result.sha256 || '')) ||
+          !Number.isSafeInteger(result.bytes) || result.bytes < 1) {
+        throw new Error('OCI_VOLUME_BACKUP_EVIDENCE_INVALID');
+      }
+      return { backupId: result.backupId, sha256: result.sha256.toLowerCase(), bytes: result.bytes };
+    },
+
+    async restore({ resource, backupId }) {
+      const id = requireId(backupId, 'BACKUP_ID');
+      await engine.restoreVolume({ volumeName: resource.volumeName, backupId: id, idempotencyKey: resource.workloadId + ':restore:' + id });
+      return { restored: true, volumeName: resource.volumeName };
+    }
+  });
+}
