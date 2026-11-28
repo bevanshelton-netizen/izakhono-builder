@@ -28,7 +28,8 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   const manifestParsed=parseJson(manifestRaw,'ARTIFACT_MANIFEST',MAX_ARTIFACT_BYTES);
   if(manifestParsed.error)return manifestParsed.error;
   const manifest=manifestParsed.value;
-  if(manifest.schemaVersion!==2||manifest.mediaType!==OCI_MEDIA_TYPE||!manifest.config||typeof manifest.config.digest!=='string'||!/^sha256:[a-f0-9]{64}$/.test(manifest.config.digest)||!Array.isArray(manifest.layers))return fail('OCI_MANIFEST','Artifact is not a valid OCI image manifest');
+  const descriptorValid=value=>value&&typeof value==='object'&&!Array.isArray(value)&&typeof value.mediaType==='string'&&/^[-A-Za-z0-9.+/]+$/.test(value.mediaType)&&typeof value.digest==='string'&&/^sha256:[a-f0-9]{64}$/.test(value.digest)&&Number.isSafeInteger(value.size)&&value.size>=0&&!('urls' in value);
+  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||manifest.schemaVersion!==2||manifest.mediaType!==OCI_MEDIA_TYPE||!descriptorValid(manifest.config)||!Array.isArray(manifest.layers)||manifest.layers.some(layer=>!descriptorValid(layer)))return fail('OCI_MANIFEST','Artifact is not a valid OCI image manifest with local digest-addressed descriptors');
   const artifactDigest=digest(manifestRaw);
   if(artifactDigest!==expected?.artifact_digest)return fail('ARTIFACT_DIGEST','OCI manifest digest does not match the signed build result');
 
@@ -40,7 +41,7 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   const provenanceParsed=parseJson(provenanceBytes,'PROVENANCE',MAX_PROVENANCE_BYTES);
   if(provenanceParsed.error)return provenanceParsed.error;
   const envelope=provenanceParsed.value;
-  if(!envelope||typeof envelope!=='object'||!envelope.statement||typeof envelope.signer_key_id!=='string'||typeof envelope.signature!=='string'||Object.keys(envelope).some(k=>!['statement','signer_key_id','signature'].includes(k)))return fail('PROVENANCE_ENVELOPE','Provenance envelope is malformed');
+  if(!envelope||typeof envelope!=='object'||Array.isArray(envelope)||!envelope.statement||typeof envelope.statement!=='object'||Array.isArray(envelope.statement)||typeof envelope.signer_key_id!=='string'||envelope.signer_key_id.length<3||envelope.signer_key_id.length>160||typeof envelope.signature!=='string'||Object.keys(envelope).some(k=>!['statement','signer_key_id','signature'].includes(k)))return fail('PROVENANCE_ENVELOPE','Provenance envelope is malformed');
   const key=publicKeys?.[envelope.signer_key_id];
   if(!key)return fail('PROVENANCE_KEY','Provenance signer is not trusted');
   let signature;
@@ -51,7 +52,8 @@ export function verifyBuildEvidence({artifactManifest,sbomBytes,provenanceBytes}
   if(!valid)return fail('PROVENANCE_SIGNATURE','Provenance signature verification failed');
 
   const statement=envelope.statement;
-  if(statement._type!=='https://in-toto.io/Statement/v1'||statement.predicateType!=='https://slsa.dev/provenance/v1'||!Array.isArray(statement.subject)||statement.subject.length!==2)return fail('PROVENANCE_TYPE','Provenance must identify exactly the OCI manifest and SBOM subjects');
+  if(!statement||typeof statement!=='object'||Array.isArray(statement)||statement._type!=='https://in-toto.io/Statement/v1'||statement.predicateType!=='https://slsa.dev/provenance/v1'||!Array.isArray(statement.subject)||statement.subject.length!==2)return fail('PROVENANCE_TYPE','Provenance must identify exactly the OCI manifest and SBOM subjects');
+  if(statement.subject.some(subject=>!subject||typeof subject!=='object'||Array.isArray(subject)||typeof subject.name!=='string'||!subject.digest||typeof subject.digest!=='object'))return fail('PROVENANCE_SUBJECT','Provenance subjects must be named digest descriptors');
   const artifactSubject=statement.subject.find(subject=>subject.name==='oci-image-manifest');
   const sbomSubject=statement.subject.find(subject=>subject.name==='sbom');
   if(artifactSubject?.digest?.sha256!==artifactDigest.slice(7))return fail('PROVENANCE_SUBJECT','Provenance subject does not identify the verified OCI manifest');
