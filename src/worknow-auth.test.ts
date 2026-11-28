@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveWorknowActor } from "./worknow-auth";
+import { resolveWorknowActor, resolveWorknowCandidate } from "./worknow-auth";
 
 class AuthDB {
   membership: { role: string } | null = { role: "candidate" };
@@ -25,6 +25,8 @@ class AuthDB {
 
 async function main() {
   const db = new AuthDB();
+  const candidate = await resolveWorknowCandidate(db as any, "a".repeat(64), new Date("2026-11-28T00:00:00Z"));
+  assert.deepEqual(candidate, { subjectId: "customer-1", role: "candidate" });
   const actor = await resolveWorknowActor(db as any, "a".repeat(64), "tenant-1", new Date("2026-11-28T00:00:00Z"));
   assert.deepEqual(actor, { subjectId: "customer-1", tenantId: "tenant-1", role: "candidate" });
   assert.equal(await resolveWorknowActor(db as any, "", "tenant-1"), null);
