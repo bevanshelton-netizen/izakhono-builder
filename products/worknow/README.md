@@ -70,3 +70,22 @@ See [`PRODUCT_BLUEPRINT.md`](./PRODUCT_BLUEPRINT.md) for the Africa-to-world pro
 `src/server-adapter.test.ts` adds focused tests to the `worknow:core:test` script. Tests have been authored but have not been executed in this session; CI and local validation remain required.
 
 See [`API_CONTRACT_V1.md`](./API_CONTRACT_V1.md) for the proposed route contract, tenant/auth boundaries, candidate direct-application flow, employer acknowledgement, response codes and release gates. Routes are specified only; they are not live.
+
+## Identity and tenant boundary
+
+WORKNOW reuses the IZAKHONO Builder customer session resolver in `src/customer-auth.ts`.
+The new `src/worknow-auth.ts` resolves a customer session and then requires an active
+row in `worknow_customer_tenant_memberships` for the explicitly selected tenant.
+The tenant selector is not an identity claim: access is granted only after the database
+confirms the customer, tenant and role tuple. No identity or tenant may be accepted
+from a JSON request body.
+
+Migration `0033_worknow_customer_tenant_memberships.sql` defines the explicit grant
+table. It is source code only and has not been applied to any remote database.
+Session-cookie extraction and route integration remain separate release gates until
+the application's canonical customer cookie contract and secure route middleware
+are confirmed. Do not substitute Builder owner authorization for customer identity.
+
+The WORKNOW CI suite includes actor-resolution tests. Concrete D1 store implementation,
+atomic state-plus-audit persistence, moderation route integration, and cross-tenant
+HTTP isolation tests remain outstanding.
