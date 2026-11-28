@@ -3,11 +3,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-if [[ "\${IZAKHONO_NAV_EDGE_CONFIRM:-}" != "ENABLE" ]]; then
+if [[ "${IZAKHONO_NAV_EDGE_CONFIRM:-}" != "ENABLE" ]]; then
   echo "Refusing public edge activation. Set IZAKHONO_NAV_EDGE_CONFIRM=ENABLE only after approving DNS, ports 80/443 and TLS exposure." >&2
   exit 30
 fi
-: "\${NAV_DOMAIN:?Set NAV_DOMAIN to the approved public NAV hostname}"
+: "${NAV_DOMAIN:?Set NAV_DOMAIN to the approved public NAV hostname}"
 if [[ "$NAV_DOMAIN" == *"://"* || "$NAV_DOMAIN" == */* || "$NAV_DOMAIN" == *" "* ]]; then
   echo "NAV_DOMAIN must be a hostname only, without scheme, path or spaces." >&2
   exit 31
