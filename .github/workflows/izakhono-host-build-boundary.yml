@@ -83,6 +83,7 @@ jobs:
           set -euo pipefail
           node --check products/izakhono-host/runtime/build-boundary/build-contract.mjs
           node --check products/izakhono-host/runtime/build-boundary/build-evidence.mjs
+          node --check products/izakhono-host/runtime/build-boundary/authorization-broker-http.mjs
           node --check products/izakhono-host/runtime/build-boundary/authorization-broker.mjs
           node --check products/izakhono-host/runtime/build-boundary/postgres-build-store.mjs
           node --check products/izakhono-host/runtime/build-boundary/build-authorizer.mjs
