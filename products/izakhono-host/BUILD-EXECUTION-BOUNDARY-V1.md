@@ -66,7 +66,14 @@ The first machine-readable contracts are now defined:
 
 Both schemas reject undeclared properties. Neither contains a free-form shell/command field. The contract CI parses both JSON schemas and checks the critical closed-schema and artifact/evidence requirements.
 
-These files define the wire contract only. Runtime JSON Schema enforcement, signature verification, broker authorization and replay protection still need implementation and tests before any build request can be executed.
+The runtime contract foundation now exists in `runtime/build-boundary/build-contract.mjs`:
+
+- `validateBuildRequest` enforces a closed request shape, full immutable commit SHA, SHA-256 manifest digest, bounded expiry (no more than 15 minutes), allowlisted build profiles/resource classes and explicit project/repository/network/artifact policy membership.
+- `verifyBuildResult` enforces closed top-level and nested result shapes, success-versus-failure evidence rules, exact binding to the authorized request, and Ed25519 signature verification over deterministic canonical JSON.
+- `build-contract.test.mjs` supplies adversarial Node test cases for command injection fields, mutable source refs, expired/overlong authorization, allowlist violations, missing policy, signature tampering, source binding mismatch, nested undeclared fields and honest failure results.
+- The Build Boundary CI now runs these tests using Node's built-in test runner.
+
+This is a validation and verification library, not yet a live authorization broker. It does not persist idempotency/replay state, issue worker-bound one-time execution credentials, create isolated workspaces, or execute BuildKit. No build request is accepted by the HOST manager through this library yet. Those functions remain gated on a durable broker store and a verified owned Linux host.
 
 ## 6. Rootless BuildKit deployment requirements
 
