@@ -140,6 +140,36 @@ async function handleRequest(req, res) {
     return json(res, 200, {ok:true,...result});
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/onboard') {
+    if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
+    try {
+      const input = await body(req);
+      const legalName = String(input.legal_name || '').trim().slice(0,180);
+      const tradingName = String(input.trading_name || '').trim().slice(0,180);
+      const domain = String(input.domain || '').trim().toLowerCase();
+      const email = String(input.email || '').trim().toLowerCase().slice(0,320);
+      const phone = String(input.phone || '').trim().slice(0,60);
+      const sourceRef = String(input.source_ref || 'internal').trim().slice(0,200);
+      if (!legalName || !validDomain(domain)) {
+        return json(res, 400, {ok:false,error:'Legal name and a valid domain are required'});
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json(res, 400, {ok:false,error:'Invalid email address'});
+      }
+      const idempotencyKey = String(req.headers['idempotency-key'] || '').trim();
+      if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+        return json(res, 400, {ok:false,error:'Invalid Idempotency-Key'});
+      }
+      const result = await postgresStore.onboardCustomer({
+        legal_name: legalName, trading_name: tradingName, domain, email, phone, source_ref: sourceRef,
+      }, idempotencyKey || null);
+      return json(res, result.status, {...result.body, replayed: result.replayed});
+    } catch (error) {
+      if (error?.code === '23505') return json(res, 409, {ok:false,error:'Customer or domain already exists'});
+      return json(res, error?.statusCode || 500, {ok:false,error:error?.message || 'Onboarding failed'});
+    }
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/customers') {
     if (!postgresStore) return json(res, 503, {ok:false,error:'postgres_storage_required'});
     const customers = await postgresStore.listCustomers();
