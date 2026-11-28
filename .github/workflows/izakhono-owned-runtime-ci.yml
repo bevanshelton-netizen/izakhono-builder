@@ -54,6 +54,7 @@ jobs:
           PGUSER: izakhono_test
           PGPASSWORD: izakhono_test
           HOST_MIGRATIONS_CONFIRM: APPLY_TO_CONFIGURED_DATABASE
+          DATABASE_URL: postgresql://izakhono_test:izakhono_test@127.0.0.1:5432/izakhono_test
         run: npm run migrate
       - name: PostgreSQL-backed runtime HTTP smoke test
         env:
