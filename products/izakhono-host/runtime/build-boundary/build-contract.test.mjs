@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { canonicalize, validateBuildRequest, verifyBuildResult } from './build-contract.mjs';
+import { authorizeBuildRequest } from './build-authorizer.mjs';
+
+const now = Date.parse('2026-11-28T15:00:00.000Z');
+const policy = {
+  projects: ['IZK-HOST-001'],
+  repositories: ['github:bevanshelton-netizen/izakhono-builder'],
+  networkPolicies: ['network-none-v1'],
+  artifactPolicies: ['oci-private-v1'],
+  profiles: ['node-web-v1','static-site-v1'],
+  resourceClasses: ['build-small','build-medium']
+};
+const request = () => ({
+  schema_version: 'izakhono.host.build-request.v1',
+  request_id: 'req_12345678',
+  project_id: 'IZK-HOST-001',
+  source_repository_id: 'github:bevanshelton-netizen/izakhono-builder',
+  source_commit_sha: 'a'.repeat(40),
+  manifest_digest: 'sha256:' + 'b'.repeat(64),
+  build_profile: 'node-web-v1',
+  resource_class: 'build-small',
+  network_policy_id: 'network-none-v1',
+  artifact_policy_id: 'oci-private-v1',
+  requested_by: 'owner',
+  expires_at: new Date(now + 5 * 60_000).toISOString()
+});
+const keys = crypto.generateKeyPairSync('ed25519');
+const signed = (overrides = {}) => {
+  const value = {
+    schema_version: 'izakhono.host.build-result.v1',
+    request_id: 'req_12345678',
+    project_id: 'IZK-HOST-001',
+    source_commit_sha: 'a'.repeat(40),
+    manifest_digest: 'sha256:' + 'b'.repeat(64),
+    status: 'completed',
+    artifact: {
+      media_type: 'application/vnd.oci.image.manifest.v1+json',
+      digest: 'sha256:' + 'c'.repeat(64),
+      reference: 'registry://host/builds/app@sha256:' + 'c'.repeat(64)
+    },
+    evidence: {
+      sbom_reference: 'evidence://builds/req_12345678/sbom',
+      provenance_reference: 'evidence://builds/req_12345678/provenance'
+    },
+    completed_at: new Date(now).toISOString(),
+    signer_key_id: 'host-ed25519-v1',
+    ...overrides
+  };
+  const unsigned = { ...value };
+  const signature = crypto.sign(null, Buffer.from(canonicalize(unsigned)), keys.privateKey).toString('base64');
+  return { ...unsigned, signature };
+};
+const expected = { request_id:'req_12345678', project_id:'IZK-HOST-001', source_commit_sha:'a'.repeat(40), manifest_digest:'sha256:'+'b'.repeat(64) };
+const publicKeys = { 'host-ed25519-v1': keys.publicKey };
+
+test('accepts a valid, allowlisted immutable build request', () => {
+  assert.equal(validateBuildRequest(request(), policy, now).ok, true);
+});
+test('rejects unknown request properties and command injection fields', () => {
+  assert.equal(validateBuildRequest({ ...request(), command:'npm install' }, policy, now).code, 'UNKNOWN_PROPERTY');
+});
+test('rejects mutable or malformed source references', () => {
+  assert.equal(validateBuildRequest({ ...request(), source_commit_sha:'main' }, policy, now).code, 'SOURCE_SHA');
+});
+test('rejects expired requests and excessive authorization lifetime', () => {
+  assert.equal(validateBuildRequest({ ...request(), expires_at:new Date(now).toISOString() }, policy, now).code, 'EXPIRED');
+  assert.equal(validateBuildRequest({ ...request(), expires_at:new Date(now + 16*60_000).toISOString() }, policy, now).code, 'EXPIRY_TOO_LONG');
+});
+test('rejects projects, repositories, profiles and policies outside the allowlist', () => {
+  assert.equal(validateBuildRequest({ ...request(), project_id:'IZK-OTHER-001' }, policy, now).code, 'PROJECT_DENIED');
+  assert.equal(validateBuildRequest({ ...request(), source_repository_id:'github:attacker/repo' }, policy, now).code, 'REPOSITORY_DENIED');
+  assert.equal(validateBuildRequest({ ...request(), build_profile:'arbitrary-shell-v1' }, policy, now).code, 'BUILD_PROFILE');
+  assert.equal(validateBuildRequest({ ...request(), resource_class:'unlimited' }, policy, now).code, 'RESOURCE_CLASS');
+});
+test('fails closed when authorization policy is unavailable', () => {
+  assert.equal(validateBuildRequest(request(), null, now).code, 'POLICY_UNAVAILABLE');
+});
+test('verifies a signed result bound to the exact request', () => {
+  assert.equal(verifyBuildResult(signed(), publicKeys, expected, now).ok, true);
+});
+test('rejects a tampered result signature', () => {
+  const value = signed(); value.artifact.digest = 'sha256:' + 'd'.repeat(64);
+  assert.equal(verifyBuildResult(value, publicKeys, expected, now).code, 'SIGNATURE_INVALID');
+});
+test('rejects a result bound to a different source commit', () => {
+  assert.equal(verifyBuildResult(signed(), publicKeys, { ...expected, source_commit_sha:'f'.repeat(40) }, now).code, 'BINDING_MISMATCH');
+});
+test('rejects undeclared nested artifact properties', () => {
+  assert.equal(verifyBuildResult(signed({ artifact:{...signed().artifact, command:'run'} }), publicKeys, expected, now).code, 'UNKNOWN_NESTED_PROPERTY');
+});
+test('accepts signed failures without fabricating artifacts', () => {
+  const failure = signed({ status:'failed', artifact:undefined, evidence:undefined, failure:{code:'BUILD_FAILED',message:'Build failed safely'} });
+  assert.equal(verifyBuildResult(failure, publicKeys, expected, now).ok, true);
+});
+test('rejects failed results that claim an artifact', () => {
+  const value = signed({ status:'failed', failure:{code:'BUILD_FAILED',message:'failed'} });
+  assert.equal(verifyBuildResult(value, publicKeys, expected, now).code, 'FAILURE_EVIDENCE');
+});
+
+test('persists a new authorized request and emits an audit event', () => {
+  const state = { build_requests:[] }; const events=[];
+  const result = authorizeBuildRequest(state,request(),policy,{now,audit:(...event)=>events.push(event)});
+  assert.equal(result.status,201);
+  assert.equal(result.body.execution_started,false);
+  assert.equal(state.build_requests.length,1);
+  assert.equal(events[0][0],'build.request_authorized');
+});
+test('returns the same authorization for an identical idempotent replay', () => {
+  const state = { build_requests:[] };
+  const first = authorizeBuildRequest(state,request(),policy,{now});
+  const second = authorizeBuildRequest(state,request(),policy,{now});
+  assert.equal(first.status,201);
+  assert.equal(second.status,200);
+  assert.equal(second.body.idempotent_replay,true);
+  assert.equal(state.build_requests.length,1);
+});
+test('rejects reuse of a request ID with different content', () => {
+  const state = { build_requests:[] };
+  authorizeBuildRequest(state,request(),policy,{now});
+  const changed = request(); changed.source_commit_sha='f'.repeat(40);
+  const result = authorizeBuildRequest(state,changed,policy,{now});
+  assert.equal(result.status,409);
+  assert.equal(result.body.code,'IDEMPOTENCY_CONFLICT');
+  assert.equal(state.build_requests.length,1);
+});
+test('fails closed when project policy denies the request', () => {
+  const result = authorizeBuildRequest({build_requests:[]},request(),{...policy,projects:[]},{now});
+  assert.equal(result.status,403);
+  assert.equal(result.body.code,'PROJECT_DENIED');
+});
+test('enforces the persisted authorization history cap', () => {
+  const state = {build_requests:Array.from({length:5000},(_,i)=>({request_id:'old_'+String(i).padStart(8,'0')}))};
+  const result = authorizeBuildRequest(state,request(),policy,{now});
+  assert.equal(result.status,429);
+  assert.equal(state.build_requests.length,5000);
+});
+
+test('rejects malformed optional policy lists rather than substring matching', () => {
+  assert.equal(validateBuildRequest(request(),{...policy,profiles:'node-web-v1'},now).code,'POLICY_INVALID');
+});
+test('rejects signed results completed after authorization expiry', () => {
+  const expired = { ...expected, expires_at:new Date(now - 1000).toISOString() };
+  assert.equal(verifyBuildResult(signed(),publicKeys,expired,now).code,'AUTHORIZATION_EXPIRED');
+});
