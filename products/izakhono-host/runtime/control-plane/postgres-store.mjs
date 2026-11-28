@@ -8,8 +8,9 @@ export function createPostgresStore(pool) {
   async function loadState() {
     const [sitesResult, deploymentsResult] = await Promise.all([
       pool.query(`
-        SELECT id, customer_id, domain, source_ref, runtime, status, public_live,
-               acceptance_json, accepted_at, created_at
+        SELECT id, customer_id, domain, name, source_ref, runtime, deployment_provider,
+               provider_project_id, deployment_url, status, ssl_status, canonical_host,
+               public_live, acceptance_json, accepted_at, created_at, updated_at
         FROM host_sites ORDER BY created_at, id
       `),
       pool.query(`
@@ -23,13 +24,20 @@ export function createPostgresStore(pool) {
         id: row.id,
         ...(row.customer_id ? { customer_id: row.customer_id } : {}),
         domain: row.domain,
+        name: row.name,
         source_ref: row.source_ref,
         runtime: row.runtime,
+        deployment_provider: row.deployment_provider,
+        provider_project_id: row.provider_project_id,
+        deployment_url: row.deployment_url,
         status: row.status,
+        ssl_status: row.ssl_status,
+        canonical_host: row.canonical_host,
         public_live: row.public_live,
         acceptance: row.acceptance_json || {},
         created_at: new Date(row.created_at).toISOString(),
         accepted_at: row.accepted_at ? new Date(row.accepted_at).toISOString() : null,
+        updated_at: new Date(row.updated_at).toISOString(),
       })),
       deployments: deploymentsResult.rows.map(row => row.deployment_json),
     };
@@ -50,13 +58,20 @@ export function createPostgresStore(pool) {
       id: row.id,
       ...(row.customer_id ? { customer_id: row.customer_id } : {}),
       domain: row.domain,
+      name: row.name,
       source_ref: row.source_ref,
       runtime: row.runtime,
+      deployment_provider: row.deployment_provider,
+      provider_project_id: row.provider_project_id,
+      deployment_url: row.deployment_url,
       status: row.status,
+      ssl_status: row.ssl_status,
+      canonical_host: row.canonical_host,
       public_live: row.public_live,
       acceptance: row.acceptance_json || {},
       created_at: new Date(row.created_at).toISOString(),
       accepted_at: row.accepted_at ? new Date(row.accepted_at).toISOString() : null,
+      updated_at: new Date(row.updated_at).toISOString(),
     };
   }
 
