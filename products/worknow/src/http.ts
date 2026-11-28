@@ -7,6 +7,7 @@ import { WorknowPolicyError } from "./core.js";
 interface WorknowHttpEnv {
   DB: WorknowD1Database & CustomerAuthDB;
   WORKNOW_PRIVACY_NOTICE_VERSION?: string;
+  WORKNOW_ENABLED?: string;
 }
 const ROOT = "/api/worknow/v1";
 const json = (data: unknown, status = 200, init?: HeadersInit) => {
@@ -55,6 +56,9 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
   const url = new URL(request.url);
   if (!url.pathname.startsWith(ROOT + "/") && url.pathname !== ROOT + "/vacancies") return null;
   const rid = requestId();
+  if (env.WORKNOW_ENABLED !== "true") {
+    return safeError(rid,"SERVICE_UNAVAILABLE","WORKNOW is not enabled in this environment.",503);
+  }
 
   try {
     if (url.pathname === ROOT + "/vacancies" && request.method === "GET") {
