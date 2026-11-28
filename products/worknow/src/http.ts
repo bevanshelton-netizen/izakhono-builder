@@ -1,5 +1,5 @@
 import { readCustomerSessionCookie, type CustomerAuthDB } from "../../../src/customer-auth.js";
-import { resolveWorknowCandidate } from "../../../src/worknow-auth.js";
+import { resolveWorknowActor, resolveWorknowCandidate } from "../../../src/worknow-auth.js";
 import { D1WorknowStore, type WorknowD1Database } from "./d1-store.js";
 import { WorknowServerAdapter } from "./server-adapter.js";
 import { WorknowPolicyError } from "./core.js";
@@ -80,12 +80,31 @@ export async function worknowHttpRoute(request: Request, env: WorknowHttpEnv): P
       request.method === "POST" && /^\/api\/worknow\/v1\/vacancies\/[^/]+\/applications$/.test(url.pathname) ||
       request.method === "GET" && /^\/api\/worknow\/v1\/me\/applications\/[^/]+$/.test(url.pathname) ||
       request.method === "POST" && /^\/api\/worknow\/v1\/me\/applications\/[^/]+\/withdraw$/.test(url.pathname);
-    if (!candidateRoute) return null;
+    const employerAckMatch = request.method === "POST" ? url.pathname.match(/^\/api\/worknow\/v1\/employers\/([^/]+)\/applications\/([^/]+)\/acknowledge$/) : null;
+    if (!candidateRoute && !employerAckMatch) return null;
+
+    const adapter = new WorknowServerAdapter(new D1WorknowStore(env.DB));
+    if (employerAckMatch) {
+      if (!sameOriginMutation(request)) return safeError(rid,"CSRF_REJECTED","Request origin could not be verified.",403);
+      const token = sessionToken(request);
+      if (!token) return safeError(rid,"UNAUTHENTICATED","Sign in to your IZAKHONO customer account.",401);
+      const employerId = decodeURIComponent(employerAckMatch[1]);
+      const applicationId = decodeURIComponent(employerAckMatch[2]);
+      const employer = await env.DB.prepare("SELECT tenant_id FROM worknow_employers WHERE id=? LIMIT 1").bind(employerId).first<{tenant_id:string}>();
+      if (!employer) return safeError(rid,"NOT_FOUND","Application or employer was not found.",404);
+      const employerActor = await resolveWorknowActor(env.DB,token,employer.tenant_id);
+      if (!employerActor || !["owner","admin","recruiter"].includes(employerActor.role)) {
+        return safeError(rid,"FORBIDDEN","Employer membership does not permit this action.",403);
+      }
+      const saved = await adapter.acknowledgeReceipt({
+        actor:{subjectId:employerActor.subjectId,tenantId:employerActor.tenantId},
+        requestId:rid,now:() => new Date().toISOString(),
+      },applicationId);
+      return json({ok:true,application:{id:saved.id,status:saved.status}});
+    }
 
     const actor = await candidate(request, env);
     if (!actor) return safeError(rid,"UNAUTHENTICATED","Sign in to your IZAKHONO customer account.",401);
-
-    const adapter = new WorknowServerAdapter(new D1WorknowStore(env.DB));
     if (request.method === "POST" && url.pathname.includes("/vacancies/") && url.pathname.endsWith("/applications")) {
       const allowed = await consumeCandidateApplicationLimit(env, actor.subjectId);
       if (!allowed) return safeError(rid,"RATE_LIMITED","Application submission limit reached. Try again later.",429);
