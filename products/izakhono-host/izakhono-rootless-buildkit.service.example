@@ -13,6 +13,8 @@ Restart=on-failure
 RestartSec=5
 KillMode=mixed
 TimeoutStopSec=30
+RuntimeDirectory=izakhono-buildkit
+RuntimeDirectoryMode=0700
 
 # Hard service-level ceilings for this dedicated executor.
 CPUQuota=200%
@@ -20,7 +22,6 @@ MemoryMax=4G
 MemorySwapMax=0
 TasksMax=512
 LimitNOFILE=8192
-RuntimeMaxSec=1800
 
 # Restrict the daemon service while preserving its private runtime/build directories.
 NoNewPrivileges=true
