@@ -15,6 +15,10 @@ async function main(): Promise<void> {
     async getApplicationForEmployer(actor,id){return stored?.id===id && stored.tenantId===actor.tenantId?stored:null;},
     async createApplicationWithAudit(input){stored={...input.application,tenantId:input.tenantId};lastAudit="created";return stored;},
     async acknowledgeWithAudit(input){stored={...input.application,tenantId:input.tenantId};lastAudit="acknowledged";return stored;},
+    async withdrawApplicationWithAudit(input){
+      if(!stored || stored.id!==input.applicationId || stored.applicantId!==input.actorSubjectId) throw new Error("not found");
+      stored={...stored,status:"withdrawn"};lastAudit="withdrawn";return stored;
+    },
     async appendAudit(event){lastAudit=event.outcome;},
   };
   const ctx=(subjectId:string,tenantId?:string)=>({actor:{subjectId,...(tenantId?{tenantId}:{})} as AuthenticatedActor,requestId:"req-1",now:()=>"2026-01-03T00:00:00Z"});
@@ -35,6 +39,12 @@ async function main(): Promise<void> {
   assert.equal(acknowledged.status,"employer_received");
   assert.equal(lastAudit,"acknowledged");
   await assert.rejects(()=>adapter.acknowledgeReceipt(ctx("other-employer","different-tenant"),application.id),/not found in the authenticated employer tenant/);
+
+  const withdrawn=await adapter.withdrawApplicantApplication(ctx("candidate-1"),application.id);
+  assert.equal(withdrawn.status,"withdrawn");
+  assert.equal(lastAudit,"withdrawn");
+  await assert.rejects(()=>adapter.withdrawApplicantApplication(ctx("candidate-2"),application.id),/not found for this applicant/);
+  await assert.rejects(()=>adapter.withdrawApplicantApplication(ctx("candidate-1"),application.id),/already been withdrawn/);
 
   await assert.rejects(()=>adapter.applyDirect({...ctx(""),actor:{subjectId:""}},{
     vacancyId:"vac-1",consent:{directEmployerApplication:true,privacyNoticeVersion:"v1",consentedAt:"2026-01-02T23:00:00Z"},
