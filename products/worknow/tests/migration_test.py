@@ -108,3 +108,9 @@ count = db.execute(bucket_sql, ("candidate-application:candidate1", "2026-11-28T
                                 "2026-11-28T11:00:00Z")).fetchone()[0]
 assert count == 1
 print("WORKNOW rate-limit bucket: hourly reset and threshold passed")
+
+# Employer receipt acknowledgement has a separate 30-per-hour actor bucket.
+for request_number in range(1, 32):
+    count = db.execute(bucket_sql, ("employer-acknowledgement:recruiter1", "2026-11-28T10:00:00Z",
+                                    f"2026-11-28T10:{request_number:02d}:00Z")).fetchone()[0]
+    assert (count <= 30) == (request_number <= 30)
