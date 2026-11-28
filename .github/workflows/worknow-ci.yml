@@ -7,6 +7,7 @@ on:
       - "migrations/0032_worknow_connector_core.sql"
       - "migrations/0033_worknow_customer_tenant_memberships.sql"
       - "migrations/0034_worknow_atomic_mutation_markers.sql"
+      - "migrations/0035_worknow_rate_limits.sql"
       - "src/worknow-auth.ts"
       - "src/worknow-auth.test.ts"
       - "src/customer-auth.ts"
