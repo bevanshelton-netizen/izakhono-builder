@@ -35,14 +35,6 @@
       "rights_notes": "Use facts and brief references only; do not reproduce brochure tables or design."
     },
     {
-      "title": "SAQA Unit Standard 10718 — Manage own money affairs",
-      "publisher": "South African Qualifications Authority",
-      "url": "https://pcqs.saqa.org.za/showUnitStandard.php?id=10718",
-      "accessed_on": "2026-11-27",
-      "use": "Conceptual source for income, fixed/variable/discretionary expenses and planned-versus-actual budgeting.",
-      "rights_notes": "Use as a factual reference; no copying of protected course content."
-    },
-    {
       "title": "Financially smart citizens build resilient households",
       "publisher": "South African Government",
       "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
@@ -65,6 +57,14 @@
       "accessed_on": "2026-11-27",
       "use": "Secondary consumer education reference for budgeting categories and practical budget planning; exact content and current availability must be verified before release.",
       "rights_notes": "No permission to reproduce text, graphics or page design is recorded; use factual reference only."
+    },
+    {
+      "title": "National Credit Act 34 of 2005",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/documents/national-credit-act",
+      "accessed_on": "2026-11-28",
+      "use": "Primary legislative reference for the South African credit framework; legal interpretation and current amendments require qualified review.",
+      "rights_notes": "Reference legislation with attribution; do not reproduce substantial protected annotations or third-party material."
     }
   ],
   "author": "Bevan Shelton",
