@@ -250,6 +250,17 @@ test('loopback HTTP broker requires authentication and returns single-use capabi
     assert.equal(events.length,1);
   }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });
+test('HTTP broker rejects oversized request bodies before parsing',async()=>{
+  const pair=crypto.generateKeyPairSync('ed25519');
+  const store={async authorizeOnce(){return true}};
+  const server=createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,adminToken:'test-only-broker-secret-with-more-than-32-characters'});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+  try {
+    const url='http://127.0.0.1:'+server.address().port+'/v1/authorize';
+    const response=await fetch(url,{method:'POST',headers:{authorization:'Bearer test-only-broker-secret-with-more-than-32-characters','content-type':'application/json'},body:' '.repeat(65*1024)});
+    assert.equal(response.status,413);
+  } finally { await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
+});
 test('HTTP broker refuses non-loopback binding',()=>{
   const pair=crypto.generateKeyPairSync('ed25519');
   assert.throws(()=>createAuthorizationBrokerServer({policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store:{authorizeOnce(){}},adminToken:'a-strong-test-only-broker-secret-with-over-32-characters',host:'0.0.0.0'}),/loopback/);
