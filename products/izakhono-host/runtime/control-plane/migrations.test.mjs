@@ -28,7 +28,7 @@ test('native authority schema applies once, is repeatable, and rejects edited hi
     for (const name of [
       'host_customers','host_domains','host_sites','host_dns_records','host_mailboxes',
       'host_plans','host_subscriptions','host_invoices','host_jobs','host_audit_events',
-      'host_idempotency_keys','dns_zones','dns_records','dns_audit_events','dns_delegations',
+      'host_idempotency_keys','host_deployments','dns_zones','dns_records','dns_audit_events','dns_delegations',
       'host_schema_migrations',
     ]) assert.ok(tableNames.has(name), `missing table: ${name}`);
 
