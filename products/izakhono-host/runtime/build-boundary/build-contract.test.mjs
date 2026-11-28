@@ -173,7 +173,7 @@ test('broker fails closed when durable store is unavailable or request is replay
 test('executor rejects a capability with a different project/source binding', async () => {
   const pair=crypto.generateKeyPairSync('ed25519');
   const store={async authorizeOnce(){return true},async consumeJti(){return true}};
-  const issued=await authorizeBuildRequest(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
+  const issued=await authorizeBuildCapability(request(),{policy,privateKey:pair.privateKey,keyId:'broker-key-v1',store,now});
   const binding={key_id:'broker-key-v1',request_id:'req_12345678',project_id:'IZK-OTHER-001',source_commit_sha:'a'.repeat(40),manifest_digest:'sha256:'+'b'.repeat(64)};
   assert.equal((await redeemBuildAuthorization(issued.token,{'broker-key-v1':pair.publicKey},binding,store,now)).code,'TOKEN_BINDING');
 });
