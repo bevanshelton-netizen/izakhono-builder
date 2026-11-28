@@ -5,7 +5,8 @@ import type {
 } from "./core.js";
 import type {
   ApplicationRecord,
-  AuditEvent,\n  TenantScopedVacancy,
+  AuditEvent,
+  TenantScopedVacancy,
   AuthenticatedActor,
   EmployerMembership,
   WorknowStore,
