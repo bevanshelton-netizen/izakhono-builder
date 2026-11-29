@@ -81,6 +81,7 @@ jobs:
           node --check products/izakhono-super-cloud/control-plane/migrate.mjs
           node --check products/izakhono-super-cloud/control-plane/postgres-store.test.mjs
           node --check products/izakhono-super-cloud/control-plane/migration-contract.test.mjs
+          node --check products/izakhono-super-cloud/control-plane/postgres-integration.test.mjs
       - name: Test SUPER CLOUD promotion evidence gate
         run: node products/izakhono-super-cloud/control-plane/promotion-evidence.test.mjs
       - name: Test SUPER CLOUD request safety
