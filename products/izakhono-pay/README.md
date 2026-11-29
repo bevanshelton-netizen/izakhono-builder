@@ -2,26 +2,44 @@
 
 **The African Business Money Operating System**
 
-IZAKHONO PAY V1 owns the merchant experience, payment intent lifecycle, idempotency, event model, ledger metadata and reconciliation control plane. Regulated partners handle regulated money movement until IZAKHONO is appropriately authorised.
+IZAKHONO PAY owns the merchant experience, payment intent lifecycle, idempotency, event model, ledger metadata and reconciliation control plane. Regulated partners handle regulated money movement until IZAKHONO is appropriately authorised.
 
-## V1
-- Merchant registration/status
-- Payment intents
-- Payment links
+## V1 capabilities
+
+- Merchant registration/status and merchant API keys
+- Payment intents and payment links
 - Hosted-checkout contract
 - Idempotency keys
-- Provider adapter contract
-- Signed webhook ingestion
+- Replaceable provider adapter contract
+- iKhokha payment-link creation adapter
+- Signed iKhokha webhook ingestion
 - Transaction/event ledger records
-- Refund request records
-- Settlement/reconciliation records
+- Refund request, dispute and settlement records
+- Reconciliation controls
 - Merchant dashboard API
-- Sandbox mode
+- Merchant-scoped token vault for provider payment-method references
+- Controlled database acceptance suite
 
 ## Flow
-Merchant → IZAKHONO PAY API → Payment Intent → Provider Adapter → Webhook → Ledger → Reconciliation → Merchant Dashboard
+
+Merchant → IZAKHONO PAY API → Payment Intent → iKhokha Payment Link → Signed Webhook → Ledger → Reconciliation → Merchant Dashboard
 
 Providers are replaceable capacity adapters. No provider is the system of record.
 
 ## Security
-Never store PAN/CVV or banking credentials. Require idempotency for money-moving commands. Verify provider webhooks before state mutation. Record provenance. Keep secrets server-side. Separate sandbox from production credentials.
+
+- Never store PAN, CVV or track data.
+- Require merchant API-key authentication and merchant scoping.
+- Require idempotency for money-moving commands.
+- Verify provider webhooks before state mutation.
+- Keep provider secrets server-side in Supabase Edge Function secrets.
+- Require explicit customer consent references before tokenizing provider payment-method references.
+- Keep live checkout behind the independently evaluated launch gate.
+
+## Deployment source
+
+Supabase Edge Function source is versioned under `supabase/functions/`. See [iKhokha pilot deployment](docs/IKHOKHA-PILOT-DEPLOYMENT.md) for required secrets, provider connection setup and launch controls.
+
+## Live status
+
+The internal iKhokha-labeled acceptance suite passed 6/6 checks without calling the provider or moving money. The platform remains controlled-pilot only until provider credentials, account binding, acquiring approval, external provider testing and public-domain DNS/SSL are verified.
