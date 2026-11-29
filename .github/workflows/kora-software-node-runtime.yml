@@ -54,7 +54,6 @@ jobs:
           node autonomy/kora-workload-executor.mjs | tee /tmp/kora-runtime.json
 
       - name: Record public KORA route evidence without blocking isolated runtime tests
-        continue-on-error: false
         run: |
           set -euo pipefail
           status=$(curl -sS --retry 2 --retry-delay 2 -o /tmp/kora-public-health-body.json -w '%{http_code}' https://streamkoraafrica.com/api/health || true)
@@ -73,6 +72,53 @@ jobs:
             printf '{"status":"pending","httpStatus":"%s","reason":"Public route is not currently returning HTTP 200; isolated workload validation remains independent."}\\n' "$status" | tee /tmp/kora-public-health.json
           fi
 
+      - name: Diagnose public DNS and TLS without changing configuration
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, socket, ssl, urllib.request, urllib.error
+          host = "streamkoraafrica.com"
+          result = {"host": host, "dns": {"status": "pending"}, "tls": {"status": "pending"}, "http": {"status": "pending"}}
+          try:
+              result["dns"] = {"status": "passed", "addresses": sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})}
+          except Exception as exc:
+              result["dns"] = {"status": "failed", "error": type(exc).__name__}
+          try:
+              context = ssl.create_default_context()
+              with socket.create_connection((host, 443), timeout=10) as raw:
+                  with context.wrap_socket(raw, server_hostname=host) as conn:
+                      cert = conn.getpeercert()
+                      result["tls"] = {
+                          "status": "passed",
+                          "protocol": conn.version(),
+                          "cipher": conn.cipher()[0] if conn.cipher() else None,
+                          "certificateSubject": cert.get("subject"),
+                          "certificateIssuer": cert.get("issuer"),
+                          "certificateNotAfter": cert.get("notAfter")
+                      }
+          except Exception as exc:
+              result["tls"] = {"status": "failed", "error": type(exc).__name__}
+          try:
+              request = urllib.request.Request("https://" + host + "/api/health", method="GET")
+              try:
+                  response = urllib.request.urlopen(request, timeout=15)
+              except urllib.error.HTTPError as exc:
+                  response = exc
+              result["http"] = {
+                  "status": "passed" if response.status == 200 else "pending",
+                  "httpStatus": response.status,
+                  "finalUrl": response.geturl(),
+                  "server": response.headers.get("Server"),
+                  "contentType": response.headers.get("Content-Type")
+              }
+          except Exception as exc:
+              result["http"] = {"status": "failed", "error": type(exc).__name__}
+          with open("/tmp/kora-edge-diagnostics.json", "w") as handle:
+              json.dump(result, handle, indent=2)
+              handle.write("\\n")
+          print(json.dumps(result, indent=2))
+          PY
+
       - name: Publish runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,5 +131,6 @@ jobs:
             /tmp/kora-image.json
             /tmp/kora-runtime.json
             /tmp/kora-public-health.json
+            /tmp/kora-edge-diagnostics.json
             autonomy/workload-execution.json
           if-no-files-found: warn
