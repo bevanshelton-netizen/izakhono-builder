@@ -1,0 +1,30 @@
+name: IZAKHONO Admin Passkey Core CI
+
+on:
+  pull_request:
+    paths:
+      - 'products/izakhono-identity/**'
+      - '.github/workflows/izakhono-admin-passkey.yml'
+  push:
+    branches:
+      - security/android-trusted-admin-passkey-standard-v1
+    paths:
+      - 'products/izakhono-identity/**'
+      - '.github/workflows/izakhono-admin-passkey.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  passkey-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Typecheck passkey core
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts
+      - name: Run passkey orchestration tests
+        run: npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts
