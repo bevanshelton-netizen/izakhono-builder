@@ -7,6 +7,7 @@ services:
     environment:
       PORT: 8192
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -22,6 +23,7 @@ services:
     environment:
       PORT: 8191
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -39,6 +41,7 @@ services:
       NODE_REGION: za-jhb-01
       CAPACITY_CLASS: owned
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -54,6 +57,7 @@ services:
     environment:
       PORT: 8194
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -69,6 +73,7 @@ services:
     environment:
       PORT: 8195
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
