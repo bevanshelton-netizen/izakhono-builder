@@ -22,7 +22,7 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
 
   async allow(input: {
     subjectId: string;
-    action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:revoke";
+    action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:step-up" | "admin:passkey:revoke";
     credentialId?: string;
   }): Promise<boolean> {
     const principal: FortressPrincipal = {
@@ -31,8 +31,17 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
       role: "OWNER",
       active: true,
     };
+    const permission = input.action === "passkey:enroll"
+      ? "admin:passkey:enroll"
+      : input.action === "admin:login"
+        ? "admin:passkey:login"
+        : input.action === "admin:access"
+          ? "admin:session:access"
+          : input.action === "admin:passkey:step-up"
+            ? "admin:passkey:step-up"
+            : "admin:passkey:revoke";
     try {
-      authorize(principal, this.tenantId, "admin:access");
+      authorize(principal, this.tenantId, permission);
       return true;
     } catch {
       await this.record({
