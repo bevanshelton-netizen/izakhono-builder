@@ -52,11 +52,11 @@ async function main() {
   await assert.rejects(() => service.finishEnrollment({ subjectId: "owner_1", challengeId: enrollment.challengeId, response: {} }), /invalid, expired, or already used/);
 
   const auth = await service.beginAuthentication(new Date("2026-11-29T00:01:00Z"));
-  const result = await service.finishAuthentication({ challengeId: auth.challengeId, credentialId: "credential_1", response: {} }, new Date("2026-11-29T00:01:01Z"));
+  const result = await service.finishAuthentication({ challengeId: auth.challengeId, credentialId: "credential_1", response: { id: "credential_1" } }, new Date("2026-11-29T00:01:01Z"));
   assert.match(result.cookie, /^__Host-izakhono_admin=.*; Path=\/; Secure; HttpOnly; SameSite=Strict;/);
   assert.equal(sessions.length, 1);
   assert.notEqual(sessions[0].tokenHash, result.cookie.split("=")[1].split(";")[0]);
-  await assert.rejects(() => service.finishAuthentication({ challengeId: auth.challengeId, credentialId: "credential_1", response: {} }), /invalid, expired, or already used/);
+  await assert.rejects(() => service.finishAuthentication({ challengeId: auth.challengeId, credentialId: "credential_1", response: { id: "credential_1" } }), /invalid, expired, or already used/);
 
   const wrongAction = await service.beginStepUp("owner_1", "admin:passkey:revoke");
   await assert.rejects(() => service.finishStepUp({
@@ -73,7 +73,7 @@ async function main() {
   const id = credentials.rows[0].id;
   await service.revokeCredential("owner_1", id, new Date("2026-11-29T00:02:00Z"));
   const revokedAuth = await service.beginAuthentication();
-  await assert.rejects(() => service.finishAuthentication({ challengeId: revokedAuth.challengeId, credentialId: "credential_1", response: {} }), /unavailable/);
+  await assert.rejects(() => service.finishAuthentication({ challengeId: revokedAuth.challengeId, credentialId: "credential_1", response: { id: "credential_1" } }), /unavailable/);
 
   allow = false;
   await assert.rejects(() => service.beginEnrollment("owner_1"), /FORTRESS denied/);
