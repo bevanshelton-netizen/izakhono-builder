@@ -94,12 +94,13 @@ Source code and CI can be built and tested independently. Actual production oper
 - `NODE-AGENT-PROTOCOL-V1.md` — host identity, mutually authenticated agent channel, signed typed job envelope and narrow operation allowlist.
 - `operations.mjs` / `operations.test.mjs` — dependency-free typed operation-envelope validation, allowlisted action names, expiry checks, explicit separation of request data from trusted policy decisions, and fail-closed state-transition gates.
 - `operation-store.mjs` / `operation-store.test.mjs` — durable file-backed operation projection with atomic replacement, idempotency-key conflict detection and an append-only event history. The store is a persistence primitive, not an API, approval service or executor; its trusted transition method must remain behind the future policy/approval boundary.
+- `owner-bff.mjs` / `owner-bff.test.mjs` — same-origin, read-only overview BFF. It requires a trusted owner-session resolver, an active owner role, strict Origin matching, a server-only HOST token, TLS upstream (except loopback development), bounded response size and no-store responses. Missing identity integration fails closed.
 - `AUTONOMY-AND-APPROVALS.md` — risk and approval matrix.
 
 ## Implementation status
 
 **Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, protected read-only overview endpoint in the existing HOST runtime, API contract, node-agent protocol, typed operation contract, durable operation journal and policy/persistence tests wired into Builder CI.
 
-**Not yet implemented or connected:** authenticated owner portal/session integration and its same-origin BFF (required to call the protected runtime API without exposing its bearer token), production-integrated job store (the durable local store primitive is built but not yet connected to the runtime), trusted policy-decision/approval service, actual node agent, production execution host, live telemetry and production deployment. The operation contract does not execute jobs or accept client-supplied policy approval.
+**Not yet implemented or connected:** authenticated owner portal/session integration and deployment wiring for the BFF's trusted owner-session resolver (the secure BFF boundary is implemented but deliberately fails closed until that identity provider is connected), production-integrated job store (the durable local store primitive is built but not yet connected to the runtime), trusted policy-decision/approval service, actual node agent, production execution host, live telemetry and production deployment. The operation contract does not execute jobs or accept client-supplied policy approval.
 
 The dashboard is not a live monitoring service until those connections exist. It must remain honest about unavailable sources.
