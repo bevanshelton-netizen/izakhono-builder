@@ -10,7 +10,10 @@ const currentTime=Date.parse('2026-11-29T12:00:00.000Z');
 const freshHeartbeat=()=>({
   nodeId:'NODE01',region:'za-jhb-01',capacityClass:'owned',status:'agent-responsive',
   heartbeatAt:new Date(currentTime-1000).toISOString(),
-  leaseExpiresAt:new Date(currentTime+29_000).toISOString(),leaseSeconds:30
+  leaseExpiresAt:new Date(currentTime+29_000).toISOString(),leaseSeconds:30,
+  capacity:{scope:'agent-visible-os',sampledAt:new Date(currentTime-500).toISOString(),
+    cpuCount:4,load1:1,loadPerCpu:0.25,totalMemoryBytes:8_000_000_000,
+    freeMemoryBytes:4_000_000_000,memoryAvailablePercent:50}
 });
 
 async function withServer(options, run, dataDir) {
@@ -26,6 +29,29 @@ async function withServer(options, run, dataDir) {
 }
 
 const headers={'content-type':'application/json',authorization:'Bearer scheduler-secret'};
+
+
+test('refuses scheduling and dispatch for missing, stale, overloaded or memory-starved capacity',async()=>{
+  const badReports=[
+    null,
+    {...freshHeartbeat(),capacity:undefined},
+    {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,sampledAt:new Date(currentTime-31_000).toISOString()}},
+    {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,load1:8,loadPerCpu:2}},
+    {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,freeMemoryBytes:800_000_000,memoryAvailablePercent:10}},
+    {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,scope:'host-hardware-unverified'}}
+  ];
+  for(const report of badReports) {
+    let calls=0;
+    await withServer({adminToken:'scheduler-secret',heartbeat:async()=>report,dispatch:async()=>{calls++;}},async base=>{
+      for(const route of ['/v1/schedule','/v1/dispatch']) {
+        const response=await fetch(base+route,{method:'POST',headers,body:JSON.stringify({workloadId:'capacity-gated-job',image})});
+        assert.equal(response.status,503);
+        assert.equal((await response.json()).error,'node_capacity_unavailable');
+      }
+      assert.equal(calls,0);
+    });
+  }
+});
 
 test('authenticated dispatch requires a fresh NODE01 lease and persists its plan', async()=>{
   const received=[];
