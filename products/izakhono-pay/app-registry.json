@@ -1,9 +1,11 @@
 {
-  "version": 5,
-  "updated": "2026-09-24",
+  "version": 6,
+  "updated": "2026-11-29",
   "policy": {
     "defaultCurrency": "ZAR",
-    "defaultProvider": "smart",
+    "defaultProvider": "ikhokha",
+    "allowedProviders": ["ikhokha"],
+    "providerFailover": "disabled",
     "modes": [
       "mock",
       "sandbox",
