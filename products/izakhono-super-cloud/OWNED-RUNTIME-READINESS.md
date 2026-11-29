@@ -75,3 +75,12 @@ Until then use **CODE READY**, **HOST NOT CONNECTED**, or **BLOCKED** as appropr
 - Provider-neutral adapters and migration/export tooling.
 
 Do not generate a real enrollment token until the actual target host and OS are confirmed and the operator is ready to run the installer.
+
+## NODE01 lease and scheduler recovery controls
+
+- The scheduler reads the authenticated `/v1/heartbeat` endpoint before either scheduling or dispatching a workload.
+- NODE01 renews its process-liveness timestamp every 10 seconds and reports a 30-second lease. The scheduler rejects a missing, expired, wrong-node, wrong-region, or non-owned lease with `node_capacity_unavailable`.
+- A successful lease proves the agent process is responsive; it does **not** prove spare CPU/RAM, OCI execution is enabled, or that a workload has completed.
+- Scheduler plans and node-agent workload records are written atomically to separate persistent named volumes. The Compose initialization service assigns those volumes to the non-root engine UID before the services start.
+- Restart recovery restores plan and workload records from those volumes. These local records are not off-host backups, and a single JSON-file store is a single-instance baseline—not a multi-scheduler HA database.
+- OCI container state reconciliation after host/agent restart remains a separate release task. OCI execution remains opt-in and must be verified on a commissioned host before any execution claim.
