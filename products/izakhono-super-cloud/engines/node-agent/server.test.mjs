@@ -33,7 +33,11 @@ test('admin routes require a valid bearer token', async () => {
     assert.equal(denied.status, 401);
     const allowed = await fetch(`${base}/v1/heartbeat`, { headers: { authorization: 'Bearer test-secret' } });
     assert.equal(allowed.status, 200);
-    assert.equal((await allowed.json()).executionMode, 'registry-only');
+    const heartbeat = await allowed.json();
+    assert.equal(heartbeat.executionMode, 'registry-only');
+    assert.equal(heartbeat.status, 'agent-responsive');
+    assert.equal(heartbeat.leaseSeconds, 30);
+    assert.ok(Date.parse(heartbeat.leaseExpiresAt) > Date.parse(heartbeat.heartbeatAt));
   });
 });
 
