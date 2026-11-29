@@ -2,7 +2,7 @@ name: IZAKHONO PAY Alpha CI
 
 on:
   push:
-    branches: [main, build/izakhono-pay-alpha]
+    branches: [main, build/izakhono-pay-alpha, feat/7-dollar-topic-pdf-publishing-v1]
     paths:
       - 'products/izakhono-pay/**'
       - '.github/workflows/izakhono-pay-ci.yml'
