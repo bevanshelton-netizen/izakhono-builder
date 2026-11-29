@@ -266,10 +266,13 @@ async function loadPasskeyDevices(){
     const data=await api('/api/admin/passkeys');
     const items=data.credentials||[];
     if(!items.length){root.innerHTML='<div class="note">No trusted passkeys are enrolled yet.</div>';return}
+    const activeCount=items.filter(item=>!item.revokedAt).length;
     root.innerHTML=items.map(item=>{
       const revoked=Boolean(item.revokedAt);
       const created=item.createdAt?new Date(item.createdAt).toLocaleString():'Date unavailable';
-      return '<article class="project"><div class="projectTop"><b>IZAKHONO trusted passkey</b><span class="badge '+(revoked?'':'ready')+'">'+(revoked?'revoked':'active')+'</span></div><div class="projectMeta">Enrolled '+esc(created)+'</div><div class="projectActions">'+(!revoked?'<button class="btn danger" type="button" data-revoke-passkey="'+esc(item.id)+'">Revoke this device</button>':'')+'</div></article>';
+      const revokeButton=!revoked&&activeCount>1?'<button class="btn danger" type="button" data-revoke-passkey="'+esc(item.id)+'">Revoke this device</button>':'';
+      const finalNote=!revoked&&activeCount===1?'<span class="note">Final active passkey — enroll another trusted device before revoking this one.</span>':'';
+      return '<article class="project"><div class="projectTop"><b>IZAKHONO trusted passkey</b><span class="badge '+(revoked?'':'ready')+'">'+(revoked?'revoked':'active')+'</span></div><div class="projectMeta">Enrolled '+esc(created)+'</div><div class="projectActions">'+revokeButton+finalNote+'</div></article>';
     }).join('');
     root.querySelectorAll('[data-revoke-passkey]').forEach(button=>button.addEventListener('click',()=>revokePasskey(button.getAttribute('data-revoke-passkey'))));
   }catch(error){root.innerHTML='<div class="note bad">'+esc(error?.message||'Device inventory unavailable')+'</div>'}
