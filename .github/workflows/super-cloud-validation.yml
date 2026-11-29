@@ -16,6 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate Compose
+        env:
+          # Disposable validation-only values; never production credentials.
+          SUPER_CLOUD_ADMIN_TOKEN: ci-validation-token
+          POSTGRES_PASSWORD: ci-validation-password
+          MINIO_ROOT_USER: ci-minio-user
+          MINIO_ROOT_PASSWORD: ci-minio-validation-password
         run: docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
       - name: Syntax check control plane
         run: node --check products/izakhono-super-cloud/control-plane/server.mjs
