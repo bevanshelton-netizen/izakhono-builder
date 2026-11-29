@@ -75,9 +75,9 @@ export function createSchedulerServer({ dispatch = dispatcher.dispatch } = {}) {
           return json(res,error.statusCode || (error.code==='INVALID_IMAGE_DIGEST'||error.code==='INVALID_WORKLOAD_ID'?400:502),{ok:false,plan});
         }
       }
-      const match=url.pathname.match(/^\\/v1\\/plans\\/([a-f0-9-]{36})$/);
-      if(req.method==='GET'&&match) {
-        const plan=plans.get(match[1]);
+      const planId=url.pathname.startsWith('/v1/plans/') ? url.pathname.slice('/v1/plans/'.length) : '';
+      if(req.method==='GET'&&/^[a-f0-9-]{36}$/.test(planId)) {
+        const plan=plans.get(planId);
         if(!plan) return json(res,404,{error:'plan_not_found'});
         return json(res,200,{ok:true,plan});
       }
