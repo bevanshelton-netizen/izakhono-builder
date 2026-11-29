@@ -64,6 +64,15 @@ export function createNodeAgentServer({
     } catch (error) {
       if (error.code !== 'ENOENT') throw Object.assign(new Error('workload_state_unavailable'), { publicCode: 'workload_state_unavailable', statusCode: 503 });
     }
+    if (ociRuntime) {
+      for (const workload of workloads.values()) {
+        const actual = await ociRuntime.inspect(workload.workloadId, workload.image);
+        workload.status = actual?.status || 'not-found';
+        if (actual?.containerId) workload.containerId = actual.containerId;
+        if (actual?.containerName) workload.containerName = actual.containerName;
+      }
+      await persistState();
+    }
     stateLoaded = true;
   }
 
