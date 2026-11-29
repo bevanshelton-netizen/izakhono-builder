@@ -113,6 +113,28 @@ export function createNodeAgentServer({
       return send(res, 200, { ok: true, engine: 'node-agent', mode: executionMode, nodeId });
     }
 
+    if (req.method === 'GET' && url.pathname === '/ready') {
+      const checks = { adminAuthConfigured: Boolean(adminToken), workloadState: false, capacitySample: false };
+      if (!checks.adminAuthConfigured) return send(res, 503, { ok: false, status: 'not-ready', checks });
+      try {
+        await loadState();
+        checks.workloadState = stateLoaded;
+        const capacity = await getCapacity();
+        const sampledAt = Date.parse(capacity?.sampledAt);
+        const sampleAge = Date.now() - sampledAt;
+        checks.capacitySample = capacity?.scope === 'agent-visible-os' &&
+          Number.isInteger(capacity.cpuCount) && capacity.cpuCount > 0 &&
+          Number.isFinite(capacity.totalMemoryBytes) && capacity.totalMemoryBytes > 0 &&
+          Number.isFinite(capacity.freeMemoryBytes) && capacity.freeMemoryBytes >= 0 &&
+          capacity.freeMemoryBytes <= capacity.totalMemoryBytes &&
+          Number.isFinite(sampledAt) && sampleAge >= -5_000 && sampleAge <= 30_000;
+      } catch {}
+      const ready = Object.values(checks).every(Boolean);
+      return send(res, ready ? 200 : 503, {
+        ok: ready, status: ready ? 'ready' : 'not-ready', nodeId, executionMode, checks
+      });
+    }
+
     try { await loadState(); }
     catch { return send(res, 503, { ok: false, error: 'workload_state_unavailable' }); }
 
