@@ -120,7 +120,11 @@ The approved list prices are **R100 (ZAR) per guide for South African customers*
 Build a repeatable, quality-controlled publishing system before attempting volume. Start with a small set of carefully chosen, well-researched topics; learn from reader needs and product performance; then expand the catalogue systematically.
 
 
-## Payment integration\n\nThe reusable iKhokha integration boundary, owner credential setup, provider contract and launch acceptance tests are documented in `IKHOKHA-CHECKOUT-INTEGRATION.md`. iKhokha secrets belong only in the central IZAKHONO PAY server-side secret store; this storefront must never receive them.\n\n## International market and storefront artefacts
+## Payment integration
+
+The reusable iKhokha integration boundary, owner credential setup, provider contract and launch acceptance tests are documented in `IKHOKHA-CHECKOUT-INTEGRATION.md`. iKhokha secrets belong only in the central IZAKHONO PAY server-side secret store; this storefront must never receive them.
+
+## International market and storefront artefacts
 
 - Static storefront homepage prototype: `storefront-prototype/index.html` (non-production; no checkout, analytics or customer-data collection)
 - International storefront specification: `INTERNATIONAL-STOREFRONT-SPECIFICATION.md`
