@@ -18,6 +18,11 @@ on:
       - security/android-trusted-admin-passkey-standard-v1
     paths:
       - 'products/izakhono-identity/**'
+      - 'products/fortress-security/src/access-control.ts'
+      - 'src/index.ts'
+      - 'src/secure.ts'
+      - 'src/sovereign.ts'
+      - 'migrations/**'
       - 'public/**'
       - 'scripts/validate-izakhono-pwa.mjs'
       - '.github/workflows/izakhono-admin-passkey.yml'
