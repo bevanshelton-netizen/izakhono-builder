@@ -1,0 +1,44 @@
+name: IZAKHONO HOST Control Plane
+
+on:
+  pull_request:
+    paths:
+      - "infra/izakhono-host/control-plane/**"
+      - ".github/workflows/izakhono-host-control-plane.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/izakhono-host/control-plane/**"
+      - ".github/workflows/izakhono-host-control-plane.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-container-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run control-plane acceptance tests
+        working-directory: infra/izakhono-host/control-plane
+        run: npm test
+      - name: Build container
+        run: docker build -t izakhono-host-control-plane:test infra/izakhono-host/control-plane
+      - name: Container smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name izakhono-host-test -p 127.0.0.1:18080:8080 izakhono-host-control-plane:test
+          trap 'docker rm -f izakhono-host-test >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/health >/tmp/host-health.json; then break; fi
+            sleep 1
+          done
+          node -e "const d=require('/tmp/host-health.json'); if(d.status!=='control-plane-ready'||d.runtimeConnected!==false) process.exit(1)"
+          curl -fsS http://127.0.0.1:18080/ | grep -q "IZAKHONO HOST"
+          curl -fsS http://127.0.0.1:18080/api/v1/overview | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=JSON.parse(s);if(d.launch.allowed!==false||d.capabilities.provisioning!==false)process.exit(1)})"
