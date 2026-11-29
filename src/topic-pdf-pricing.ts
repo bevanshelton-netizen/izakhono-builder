@@ -1,6 +1,11 @@
 export type TopicPdfCurrency = 'ZAR' | 'USD';
 
-export const TOPIC_PDF_LIST_PRICES = {\n  southAfrica: { amountMinor: 10000, currency: 'ZAR', display: 'R100' },\n  international: { amountMinor: 700, currency: 'USD', display: 'US$7' },\n} as const;\n\nexport interface TopicPdfPrice {
+export const TOPIC_PDF_LIST_PRICES = {
+  southAfrica: { amountMinor: 10000, currency: 'ZAR', display: 'R100' },
+  international: { amountMinor: 700, currency: 'USD', display: 'US$7' },
+} as const;
+
+export interface TopicPdfPrice {
   market: 'south_africa' | 'international';
   amountMinor: 10000 | 700;
   currency: TopicPdfCurrency;
