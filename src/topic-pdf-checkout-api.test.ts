@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { topicPdfCheckoutRoute } from './topic-pdf-checkout-api';
+
+const url=new URL('https://guides.example.test/api/topic-pdfs/checkout');
+async function main(){
+  const disabled=await topicPdfCheckoutRoute(new Request(url,{method:'POST'}),{DB:{prepare(){throw new Error('DB must not be reached');}}} as any,url);
+  assert.equal(disabled?.status,503);
+  const enabledEnv:any={TOPIC_PDF_CHECKOUT_ENABLED:'true',DB:{prepare(sql:string){return {bind(){return this;},async first(){if(sql.includes('FROM builder_customer_sessions'))return {id:'customer_1',email:'reader@example.test',display_name:'Reader',organization:'',status:'active',session_id:'session_1'};return null;},async run(){return {success:true};}};}}};
+  const missingVerifier=await topicPdfCheckoutRoute(new Request(url,{method:'POST',headers:{authorization:'Bearer '+'a'.repeat(64),'content-type':'application/json','idempotency-key':'topic-pdf-order-0001'},body:JSON.stringify({publicationSlug:'household-budget-guide-1234',billingCountry:'ZA'})}),enabledEnv,url);
+  assert.equal(missingVerifier?.status,503);
+  assert.match(String((await missingVerifier!.json() as any).error),/independently verified/);
+  console.log('Topic PDF checkout guard tests passed.');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
