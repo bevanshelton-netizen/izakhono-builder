@@ -45,7 +45,7 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
       return true;
     } catch {
       await this.record({
-        type: "fortress.admin.authorization",
+        type: "fortress.admin.authorization." + input.action,
         subjectId: input.subjectId,
         credentialId: input.credentialId,
         at: new Date().toISOString(),
