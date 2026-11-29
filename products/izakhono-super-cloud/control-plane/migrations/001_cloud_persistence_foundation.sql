@@ -67,7 +67,11 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   completed_at TIMESTAMPTZ,
   FOREIGN KEY (project_id, tenant_id)
     REFERENCES cloud_projects(id, tenant_id) ON DELETE CASCADE,
-  CHECK ((status IN ('leased','running')) = (lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)),
+  CHECK (
+    (status IN ('leased','running') AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)
+    OR
+    (status NOT IN ('leased','running') AND lease_owner IS NULL AND lease_expires_at IS NULL)
+  ),
   CHECK (attempt_count <= max_attempts)
 );
 
