@@ -1,0 +1,25 @@
+services:
+  izakhono-pay-web:
+    build:
+      context: ..
+      dockerfile: hosting/Dockerfile
+    image: izakhono-pay-web:local
+    container_name: izakhono-pay-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${IZAKHONO_PAY_PORT:-8088}:8080"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:uid=101,gid=101,mode=0700
+      - /var/run:uid=101,gid=101,mode=0700
+      - /tmp:uid=101,gid=101,mode=0700
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
