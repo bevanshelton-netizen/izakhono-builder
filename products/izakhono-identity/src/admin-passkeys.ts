@@ -162,6 +162,9 @@ export class IzakhonoAdminPasskeys {
   async finishAuthentication(input: { challengeId: string; credentialId: string; response: unknown }, now = new Date()): Promise<{ cookie: string; expiresAt: string }> {
     const challenge = await this.challenges.consume(input.challengeId, "authentication", now.toISOString());
     if (!challenge) throw new Error("Authentication challenge is invalid, expired, or already used");
+    const responseId = input.response && typeof input.response === "object" && "id" in input.response
+      ? String((input.response as { id: unknown }).id) : "";
+    if (!responseId || responseId !== input.credentialId) throw new Error("Passkey response credential ID does not match the selected credential");
     const credential = await this.credentials.getByCredentialId(input.credentialId);
     if (!credential || credential.revokedAt) throw new Error("Passkey credential is unavailable");
     const principal = await this.principals.get(credential.subjectId);
