@@ -24,7 +24,7 @@ These are platform capabilities, not proof that a production acquiring route is 
 
 ### 1. iKhokha merchant and API activation
 
-The account owner must complete the iKhokha merchant/API setup and configure the Application ID and Application Secret only in the authorised server-side secret store. Credentials must never be committed to source, exposed to browsers, pasted into ChatGPT, or placed in pull-request comments.
+The account owner must first confirm that the iKhokha profile is approved for trading. iKhokha's current Help Centre directs merchants to sign in to the iK Dashboard, open **Integrations → Payment API**, and select **Generate New iK API Key**. Copy the Application Key and Application Secret at creation time, then place them directly into the authorised server-side secret store. Never commit credentials to source, expose them to browsers, paste them into ChatGPT, or place them in pull-request comments. iKhokha states that profile verification may require business and identity details, a residential address and bank details, with supporting documents depending on business type; API keys are a separate integration step after account approval.
 
 The immediate engineering task is to validate the explicit JavaScript production/sandbox deployment target and its isolated D1 migration set, then register it behind explicit environment and merchant-readiness controls. Do not use the generic TypeScript runtime for Topic PDF checkout.
 
