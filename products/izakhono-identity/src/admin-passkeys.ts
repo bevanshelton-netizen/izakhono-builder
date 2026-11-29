@@ -196,8 +196,10 @@ export class IzakhonoAdminPasskeys {
     if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "passkey:enroll" }))) throw new Error("FORTRESS denied credential revocation");
     const owned = (await this.credentials.listForSubject(subjectId)).find(item => item.id === credentialRecordId);
     if (!owned || owned.revokedAt) throw new Error("Credential not found or already revoked");
-    await this.credentials.revoke(owned.id, now.toISOString());
+    // Invalidate every session issued by this device before disabling its credential.
+    // If session revocation fails, do not report the credential as safely revoked.
     await this.sessions.revokeByCredentialId(owned.credentialId, now.toISOString());
+    await this.credentials.revoke(owned.id, now.toISOString());
     await this.fortress.record({ type: "admin.passkey.revocation", subjectId, credentialId: owned.credentialId, at: now.toISOString(), outcome: "success" });
   }
 
