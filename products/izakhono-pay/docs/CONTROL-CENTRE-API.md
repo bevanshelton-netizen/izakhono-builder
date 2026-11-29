@@ -1,10 +1,10 @@
-# IZAKHONO PAY Merchant Control Centre API
+# I-Pay Merchant Control Centre API
 
 ## Endpoint
 
 `GET /v1/merchants/:merchantId/control-centre`
 
-Requires the configured IZAKHONO PAY API bearer credential.
+Requires the configured I-Pay API bearer credential.
 
 ## Response domains
 
@@ -16,7 +16,7 @@ Requires the configured IZAKHONO PAY API bearer credential.
 
 ## Boundary
 
-The endpoint is a control-plane view. It does not itself move customer funds, approve merchants, or represent that a regulated service is live. Settlement data is reporting data supplied to the IZAKHONO PAY reconciliation layer.
+The endpoint is a control-plane view. It does not itself move customer funds, approve merchants, or represent that a regulated service is live. Settlement data is reporting data supplied to the I-Pay reconciliation layer.
 
 ## Ownership
 
