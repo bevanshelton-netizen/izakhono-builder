@@ -23,6 +23,9 @@ assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_inventory_observations
 assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_audit_events/);
 assert.match(migration, /BEFORE UPDATE OR DELETE ON cloud_audit_events/);
 assert.match(migration, /CHECK \(approved_by IS NULL OR approved_by <> requested_by\)/);
+assert.match(migration, /DO \$\$[\s\S]*?END \$\$;/, 'migration procedural blocks must use valid PostgreSQL dollar quoting');
+assert.match(migration, /status IN \('leased','running'\) AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL/);
+assert.match(migration, /status NOT IN \('leased','running'\) AND lease_owner IS NULL AND lease_expires_at IS NULL/);
 
 const runner = await readFile(path.join(root, 'migrate.mjs'), 'utf8');
 assert.match(runner, /pg_advisory_lock/);
