@@ -12,6 +12,8 @@ on:
       - security/android-trusted-admin-passkey-standard-v1
     paths:
       - 'products/izakhono-identity/**'
+      - 'public/**'
+      - 'scripts/validate-izakhono-pwa.mjs'
       - '.github/workflows/izakhono-admin-passkey.yml'
 
 permissions:
