@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
+COMPOSE_FILE="$ROOT_DIR/products/izakhono-super-cloud/engines/docker-compose.engines.yml"
+BACKUP_DIR="${STATE_BACKUP_DIR:-$ROOT_DIR/backups/super-cloud}"
+
+: "${AGE_RECIPIENT:?Set AGE_RECIPIENT to the public age recipient key}"
+command -v age >/dev/null 2>&1 || { echo "age is required on the operator host" >&2; exit 1; }
+command -v docker >/dev/null 2>&1 || { echo "docker is required on the operator host" >&2; exit 1; }
+docker compose version >/dev/null
+
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+BACKUP_DIR="$(cd -- "$BACKUP_DIR" && pwd)"
+export STATE_BACKUP_DIR="$BACKUP_DIR"
+
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+BACKUP_NAME="izakhono-state-$STAMP-$$.tar.gz"
+PLAIN="$BACKUP_DIR/$BACKUP_NAME"
+ENCRYPTED="$PLAIN.age"
+trap 'rm -f "$PLAIN"' EXIT
+
+docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
+  -e "BACKUP_NAME=$BACKUP_NAME" state-ops \
+  'mkdir -p /tmp/snapshot/node-agent /tmp/snapshot/scheduler-engine &&
+   cp -a /node-state/. /tmp/snapshot/node-agent/ &&
+   cp -a /scheduler-state/. /tmp/snapshot/scheduler-engine/ &&
+   tar -czf "/backups/$BACKUP_NAME" -C /tmp/snapshot node-agent scheduler-engine'
+
+tar -tzf "$PLAIN" >/dev/null
+age -r "$AGE_RECIPIENT" -o "$ENCRYPTED" "$PLAIN"
+test -s "$ENCRYPTED"
+(cd "$BACKUP_DIR" && sha256sum "$(basename "$ENCRYPTED")" > "$(basename "$ENCRYPTED").sha256")
+chmod 600 "$ENCRYPTED" "$ENCRYPTED.sha256"
+rm -f "$PLAIN"
+trap - EXIT
+
+echo "Encrypted state backup created: $ENCRYPTED"
+echo "Checksum: $ENCRYPTED.sha256"
