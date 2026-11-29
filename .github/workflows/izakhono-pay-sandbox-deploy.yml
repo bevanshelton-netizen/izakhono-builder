@@ -92,7 +92,7 @@ jobs:
           key="izp_sandbox_$(openssl rand -hex 32)"
           echo "::add-mask::$key"
           hash="$(printf '%s' "$key" | sha256sum | awk '{print $1}')"
-          sql="UPDATE merchant_apps SET api_key_hash='$hash', status='active', return_origin='https://kora-network.vercel.app', updated_at=CURRENT_TIMESTAMP WHERE slug='kora' AND status IN ('staged','active');"
+          sql="UPDATE merchant_apps SET api_key_hash='$hash', status='active', return_origin='$KORA_SANDBOX_RETURN_ORIGIN', updated_at=CURRENT_TIMESTAMP WHERE slug='kora' AND status IN ('staged','active');"
           npx wrangler d1 execute DB ${D1_FLAGS:- --remote} --config wrangler.sandbox.jsonc --command "$sql"
           echo "KORA_SANDBOX_KEY=$key" >> "$GITHUB_ENV"
           echo 'KORA activated in sandbox only with an ephemeral merchant key and approved return origin.' >> "$GITHUB_STEP_SUMMARY"
@@ -165,8 +165,8 @@ jobs:
               email: 'sandbox-proof@izakhono.invalid',
               description: 'KORA IZAKHONO PAY sandbox proof',
               provider: 'mock',
-              return_url: 'https://kora-network.vercel.app/?payment=return',
-              cancel_url: 'https://kora-network.vercel.app/?payment=cancelled'
+              return_url: process.env.KORA_SANDBOX_RETURN_ORIGIN + '/?payment=return',
+              cancel_url: process.env.KORA_SANDBOX_RETURN_ORIGIN + '/?payment=cancelled'
             })
           });
           const data = await response.json().catch(() => null);
