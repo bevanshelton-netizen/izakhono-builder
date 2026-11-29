@@ -103,6 +103,7 @@ export function createSchedulerServer({
     const validCapacity=capacity?.scope==='agent-visible-os' &&
       Number.isInteger(capacity.cpuCount) && capacity.cpuCount>=1 && capacity.cpuCount<=1024 &&
       Number.isFinite(capacity.effectiveCpuCores) && capacity.effectiveCpuCores>0 && capacity.effectiveCpuCores<=capacity.cpuCount &&
+      capacity.loadScope==='host-load-average' &&
       Number.isFinite(capacity.load1) && capacity.load1>=0 &&
       Number.isFinite(capacity.loadPerCpu) && capacity.loadPerCpu>=0 &&
       Math.abs(capacity.loadPerCpu-(capacity.load1/capacity.effectiveCpuCores))<0.05 &&
