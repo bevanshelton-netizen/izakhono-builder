@@ -12,6 +12,7 @@ on:
       - 'migrations/**'
       - 'public/**'
       - 'scripts/validate-izakhono-pwa.mjs'
+      - 'scripts/validate-admin-passkey-migration.mjs'
       - '.github/workflows/izakhono-admin-passkey.yml'
   push:
     branches:
@@ -47,3 +48,5 @@ jobs:
         run: npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/simplewebauthn-verifier.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-session.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/fortress-passkey-policy.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkey-http.test.ts
       - name: Validate IZAKHONO AI PWA shell
         run: node scripts/validate-izakhono-pwa.mjs
+      - name: Exercise passkey and FORTRESS database migration
+        run: node scripts/validate-admin-passkey-migration.mjs
