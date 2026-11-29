@@ -18,11 +18,10 @@
   ],
   "vars": {
     "APP_ENV": "sandbox",
-    "PAYMENT_MODE": "sandbox",
+    "PAYMENT_MODE": "mock",
+    "IKHOKHA_ENABLED": "false",
     "PAYSTACK_ENABLED": "false",
-    "PAYFAST_ENABLED": "true",
-    "PAYFAST_SANDBOX": "true",
-    "PAYFAST_REQUIRE_IP": "true",
+    "PAYFAST_ENABLED": "false",
     "MERCHANT_WEBHOOK_ALLOWED_HOSTS": ""
   }
 }
