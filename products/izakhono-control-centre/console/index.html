@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>IZAKHONO Control Centre</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#edf2f7;background:#0b1118;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% -10%,#193047 0,transparent 38%),#0b1118}
+button{font:inherit}.shell{max-width:1440px;margin:auto;padding:28px}.top{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #263545;padding-bottom:22px}.brand{display:flex;align-items:center;gap:14px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#b6d5e8,#4d7996);display:grid;place-items:center;color:#07121b;font-weight:900;letter-spacing:-2px}.eyebrow{font-size:11px;letter-spacing:.18em;color:#8fa6b8;text-transform:uppercase}.brand h1{font-size:19px;margin:3px 0 0;letter-spacing:.02em}.status{display:flex;align-items:center;gap:9px;color:#a8bac8;font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#d6a64b;box-shadow:0 0 0 4px #d6a64b1b}.hero{padding:34px 0 25px;display:flex;justify-content:space-between;align-items:end;gap:20px}.hero h2{font-size:clamp(27px,4vw,42px);letter-spacing:-.04em;margin:0 0 8px}.hero p{color:#9db0bf;margin:0;max-width:680px;line-height:1.6}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:1px solid #34495b;color:#dce8f1;background:#13202b;border-radius:10px;padding:10px 14px;cursor:pointer}.btn:hover{background:#1b2c3b}.btn.primary{background:#c4dce9;color:#10202c;border-color:#c4dce9;font-weight:700}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.panel{background:linear-gradient(160deg,#14212d,#101923);border:1px solid #283b4b;border-radius:15px;padding:18px;min-width:0}.metric .label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#91a8b9}.metric .value{font-size:26px;font-weight:700;margin:13px 0 5px;letter-spacing:-.04em}.metric .hint{font-size:12px;color:#91a8b9}.section{margin-top:22px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h3{font-size:15px;margin:0;letter-spacing:.02em}.section-head span{font-size:11px;color:#8da4b6}.split{display:grid;grid-template-columns:1.2fr .8fr;gap:13px}.rows{display:grid;gap:0}.item{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #263746}.item:last-child{border-bottom:0}.item strong{display:block;font-size:13px}.item small{display:block;color:#8fa5b5;margin-top:4px;font-size:11px}.pill{white-space:nowrap;border:1px solid #4b5360;border-radius:999px;padding:5px 9px;font-size:10px;color:#c3ced7;text-transform:uppercase;letter-spacing:.06em}.pill.warn{border-color:#8b6b34;color:#e7c17c}.pill.good{border-color:#34765e;color:#8dd6b5}.empty{padding:22px 12px;text-align:center;color:#8fa5b5;font-size:12px;line-height:1.65}.empty b{display:block;color:#d5e0e8;font-size:13px;margin-bottom:5px}.foot{margin-top:22px;border-top:1px solid #263545;padding:16px 0;color:#71899b;font-size:11px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.notice{border:1px solid #725b31;background:#211d15;border-radius:12px;padding:13px 15px;color:#dfc38c;font-size:12px;line-height:1.55;margin-top:18px}.notice strong{color:#f1d69e}.hidden{display:none}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.hero{align-items:start;flex-direction:column}}@media(max-width:520px){.shell{padding:18px}.top{align-items:start;flex-direction:column}.grid{grid-template-columns:1fr 1fr}.metric .value{font-size:22px}.actions{width:100%}.btn{flex:1}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="top">
+ <div class="brand"><div class="mark">IZ</div><div><div class="eyebrow">IZAKHONO Network</div><h1>CONTROL CENTRE</h1></div></div>
+ <div class="status"><span class="dot" id="connection-dot"></span><span id="connection-label">Awaiting trusted operations connection</span></div>
+</header>
+<section class="hero">
+ <div><div class="eyebrow">Owner operations</div><h2>One centre. Full oversight.</h2><p>Observe your platforms, infrastructure, deployments and operational evidence from one place. Changes remain approval-gated and every status must be backed by current evidence.</p></div>
+ <div class="actions"><button class="btn" id="refresh">Refresh status</button><button class="btn primary" id="evidence">View evidence rules</button></div>
+</section>
+<div class="notice" id="connection-notice"><strong>Read-only shell — not yet connected.</strong> This dashboard does not currently have a verified Control Centre API connection. It will not invent node counts, uptime, deployment status or incidents. Connect the IZAKHONO operations API to populate live information.</div>
+<section class="section grid" aria-label="Portfolio overview">
+ <article class="panel metric"><div class="label">Applications</div><div class="value" id="apps">—</div><div class="hint">Verified inventory only</div></article>
+ <article class="panel metric"><div class="label">Runtime hosts</div><div class="value" id="hosts">—</div><div class="hint">Actual execution hosts</div></article>
+ <article class="panel metric"><div class="label">Healthy nodes</div><div class="value" id="nodes">—</div><div class="hint">Fresh health evidence</div></article>
+ <article class="panel metric"><div class="label">Open incidents</div><div class="value" id="incidents">—</div><div class="hint">From connected incident feed</div></article>
+</section>
+<section class="section split">
+ <article class="panel"><div class="section-head"><h3>Runtime inventory</h3><span id="inventory-updated">NO LIVE DATA</span></div><div class="rows" id="inventory"><div class="empty"><b>No runtime inventory connected</b>Logical node names are not proof of a running server. Actual host identity and health must be reported by an authenticated agent.</div></div></article>
+ <article class="panel"><div class="section-head"><h3>Approval queue</h3><span>OWNER CONTROL</span></div><div class="rows" id="approvals"><div class="empty"><b>No approval feed connected</b>Pending changes will appear here once the policy and job services are connected.</div></div></article>
+</section>
+<section class="section split">
+ <article class="panel"><div class="section-head"><h3>Recent operations</h3><span>VERIFIED JOB HISTORY</span></div><div class="rows" id="operations"><div class="empty"><b>No operation history connected</b>Operations must carry an ID, actor, target, policy decision and verification result.</div></div></article>
+ <article class="panel"><div class="section-head"><h3>Platform safeguards</h3><span>ALWAYS ENFORCED</span></div><div class="rows">
+ <div class="item"><div><strong>Owner approval</strong><small>Required for sensitive production changes</small></div><span class="pill good">Enforced by policy</span></div>
+ <div class="item"><div><strong>Secret isolation</strong><small>Values never shown in the browser or AI logs</small></div><span class="pill good">Required</span></div>
+ <div class="item"><div><strong>Evidence-first status</strong><small>No simulated health or fabricated completion</small></div><span class="pill good">Required</span></div>
+ <div class="item"><div><strong>Fail-closed deployment</strong><small>Unverified target means no production promotion</small></div><span class="pill good">Required</span></div>
+ </div></article>
+</section>
+<footer class="foot"><span>IZAKHONO CONTROL CENTRE · FOUNDATION BUILD</span><span id="last-check">Last checked: not connected</span><span>OWNED-FIRST · AUDITABLE · REVERSIBLE</span></footer>
+</main>
+<script>
+const API_BASE = document.documentElement.dataset.apiBase || "/api/control-centre/v1";
+const byId = id => document.getElementById(id);
+const safeText = value => String(value ?? "—");
+function setMetric(id,value){byId(id).textContent=value==null?"—":safeText(value)}
+function renderRows(id,items,emptyTitle,emptyText,render){
+ const root=byId(id); root.replaceChildren();
+ if(!Array.isArray(items)||items.length===0){const box=document.createElement("div");box.className="empty";const b=document.createElement("b");b.textContent=emptyTitle;box.append(b,document.createTextNode(emptyText));root.append(box);return}
+ for(const item of items){const row=document.createElement("div");row.className="item";const main=document.createElement("div");const strong=document.createElement("strong");strong.textContent=safeText(item.name||item.title||item.id);main.append(strong);if(item.detail||item.description){const small=document.createElement("small");small.textContent=safeText(item.detail||item.description);main.append(small)}const pill=document.createElement("span");pill.className="pill";pill.textContent=safeText(item.status||"REPORTED");row.append(main,pill);root.append(row)}
+}
+async function refresh(){
+ byId("last-check").textContent="Last checked: checking…";
+ try{
+  const response=await fetch(API_BASE+"/overview",{headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
+  if(!response.ok)throw new Error("API returned "+response.status);
+  const data=await response.json();
+  if(data.schemaVersion!=="1.0"||data.evidenceState!=="VERIFIED")throw new Error("Overview response is not certified as verified");
+  setMetric("apps",data.summary?.applications);setMetric("hosts",data.summary?.executionHosts);setMetric("nodes",data.summary?.healthyNodes);setMetric("incidents",data.summary?.openIncidents);
+  renderRows("inventory",data.inventory,"No registered runtime hosts","Register and verify an execution host to see it here.");
+  renderRows("approvals",data.approvals,"No pending approvals","No approval requests are currently reported.");
+  renderRows("operations",data.recentOperations,"No operations recorded","Completed and failed operations will be listed with evidence.");
+  byId("inventory-updated").textContent="VERIFIED · "+safeText(data.generatedAt);
+  byId("connection-label").textContent="Operations API connected";
+  byId("connection-dot").style.background="#57bd91";
+  byId("connection-notice").classList.add("hidden");
+  byId("last-check").textContent="Last checked: "+new Date().toLocaleString();
+ }catch(error){
+  byId("connection-label").textContent="Awaiting trusted operations connection";
+  byId("connection-dot").style.background="#d6a64b";
+  byId("last-check").textContent="Last checked: "+new Date().toLocaleString()+" · "+error.message;
+ }
+}
+byId("refresh").addEventListener("click",refresh);
+byId("evidence").addEventListener("click",()=>alert("A status is verified only when it comes from an authenticated actual execution host, is timestamped, tied to an approved release and passes the relevant health and acceptance checks. Repository configuration and CI alone are not runtime evidence."));
+refresh();
+</script>
+</body>
+</html>
