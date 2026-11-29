@@ -115,7 +115,7 @@ export function createNodeAgentServer({
       }
     }
 
-    const stopMatch = url.pathname.match(/^\\/v1\\/workloads\\/([a-zA-Z0-9][a-zA-Z0-9._:-]{0,127})\\/stop$/);
+    const stopMatch = url.pathname.match(/^\/v1\/workloads\/([a-zA-Z0-9][a-zA-Z0-9._:-]{0,127})\/stop$/);
     if (req.method === 'POST' && stopMatch) {
       const workload = workloads.get(stopMatch[1]);
       if (!workload) return send(res, 404, { ok: false, error: 'workload_not_found' });
