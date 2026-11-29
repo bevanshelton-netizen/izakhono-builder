@@ -34,7 +34,8 @@ async function createIntent(env:CheckoutEnv,input:{orderId:string;amountMinor:nu
   if(input.currency!=='ZAR') throw new Error('PAYMENT_CURRENCY_NOT_SUPPORTED');
   const response=await fetch(new URL('/api/v1/intents',base.origin),{method:'POST',headers:{accept:'application/json','content-type':'application/json','x-izakhono-app':slug,'x-izakhono-key':env.IZAKHONO_PAY_API_KEY,'idempotency-key':input.idempotencyKey},body:JSON.stringify({amount_minor:input.amountMinor,currency:input.currency,email:input.email,description:'Topic PDF order '+input.orderId,provider:'smart',metadata:{order_id:input.orderId},return_url:input.returnUrl,cancel_url:input.cancelUrl}),redirect:'error',signal:AbortSignal.timeout(15000)});
   const data:any=await response.json().catch(()=>null), intent=data?.intent;
-  if(!response.ok||data?.ok!==true||!intent||intent.merchant_reference!==input.orderId||intent.app_slug!==slug||Number(intent.amount_minor)!==input.amountMinor||intent.currency!==input.currency||typeof intent.id!=='string'||typeof intent.reference!=='string'||!['requires_action','paid'].includes(intent.status)||!['ikhokha','payfast','paystack'].includes(intent.routed_provider)||(intent.status==='requires_action'&&(typeof intent.checkout_url!=='string'||!intent.checkout_url.startsWith('https://')))) throw new Error('IZAKHONO_PAY_INTENT_MISMATCH');
+  if(!response.ok||data?.ok!==true||!intent||intent.app_slug!==slug||Number(intent.amount_minor)!==input.amountMinor||String(intent.currency).toUpperCase()!==input.currency||typeof intent.id!=='string'||!intent.id||typeof intent.reference!=='string'||!intent.reference||intent.routed_provider!=='ikhokha'||!['requires_action','paid'].includes(intent.status)) throw new Error('IZAKHONO_PAY_INTENT_MISMATCH');
+  if(intent.status==='requires_action') { let checkout:URL; try { checkout=httpsUrl(String(intent.checkout_url||'')); } catch { throw new Error('IZAKHONO_PAY_CHECKOUT_URL_INVALID'); } if(!checkout.hostname.endsWith('ikhokha.red')&&!checkout.hostname.endsWith('ikhokha.com')) throw new Error('IZAKHONO_PAY_CHECKOUT_HOST_INVALID'); }
   return {intent,slug};
 }
 async function verifyIntent(env:CheckoutEnv,order:any):Promise<any|null> {
@@ -42,7 +43,7 @@ async function verifyIntent(env:CheckoutEnv,order:any):Promise<any|null> {
   const r=await fetch(new URL('/api/v1/intents/'+encodeURIComponent(order.intent_id),base.origin),{headers:{accept:'application/json','x-izakhono-app':order.merchant_slug,'x-izakhono-key':String(env.IZAKHONO_PAY_API_KEY||'')},redirect:'error',signal:AbortSignal.timeout(12000)}).catch(()=>null);
   if(!r?.ok) return null;
   const data:any=await r.json().catch(()=>null), i=data?.intent;
-  if(data?.ok!==true||!i||i.id!==order.intent_id||i.app_slug!==order.merchant_slug||i.merchant_reference!==order.id||Number(i.amount_minor)!==Number(order.amount_minor)||String(i.currency).toUpperCase()!==order.currency||i.status!=='paid'||i.routed_provider!=='ikhokha'||typeof i.provider_reference!=='string'||!i.provider_reference.trim()||!i.paid_at||!Number.isFinite(Date.parse(i.paid_at))) return null;
+  if(data?.ok!==true||!i||i.id!==order.intent_id||i.app_slug!==order.merchant_slug||!i.reference||Number(i.amount_minor)!==Number(order.amount_minor)||String(i.currency).toUpperCase()!==String(order.currency).toUpperCase()||i.status!=='paid'||i.routed_provider!=='ikhokha'||typeof i.provider_reference!=='string'||!i.provider_reference.trim()||!i.paid_at||!Number.isFinite(Date.parse(i.paid_at))) return null;
   return {providerReference:i.provider_reference.trim(),paidAt:new Date(i.paid_at).toISOString()};
 }
 async function verifyAndGrant(env:CheckoutEnv,order:any,customerId:string):Promise<boolean> {
