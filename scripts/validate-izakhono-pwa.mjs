@@ -20,7 +20,6 @@ assert.match(icon, /<svg[\s>]/);
 assert.match(icon, /IZAKHONO AI/);
 assert.match(installer, /beforeinstallprompt/);
 assert.match(installer, /serviceWorker\.register\("\/service-worker\.js"/);
-assert.match(worker, /url\.pathname\.startsWith\("\/api\/"\)/) === false; // API is excluded by the shell allow-list instead.
 assert.match(worker, /SHELL_PATHS\.has\(url\.pathname\)/);
 assert.match(worker, /request\.method !== "GET"/);
 console.log("IZAKHONO AI PWA static acceptance checks passed.");
