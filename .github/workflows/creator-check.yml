@@ -35,3 +35,4 @@ jobs:
       - run: npm run creator:media-export:test
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/media-export-profile.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-pipeline.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts\n
