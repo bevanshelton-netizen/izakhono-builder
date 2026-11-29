@@ -16,6 +16,8 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 export function createPodmanCliEngine({
   targetConnections,
   verifyHostPolicy,
+  ensureQuotaVolume,
+  backupProvider,
   execFile = execFileDefault,
   binary = 'podman'
 } = {}) {
@@ -23,6 +25,8 @@ export function createPodmanCliEngine({
     throw new TypeError('PODMAN_TARGET_CONNECTIONS_REQUIRED');
   }
   if (typeof verifyHostPolicy !== 'function') throw new TypeError('PODMAN_HOST_POLICY_VERIFIER_REQUIRED');
+  if (typeof ensureQuotaVolume !== 'function') throw new TypeError('PODMAN_QUOTA_VOLUME_PROVISIONER_REQUIRED');
+  if (!backupProvider || typeof backupProvider.backupVolume !== 'function' || typeof backupProvider.restoreVolume !== 'function') throw new TypeError('PODMAN_EXTERNAL_BACKUP_PROVIDER_REQUIRED');
   if (typeof binary !== 'string' || !SAFE.test(binary)) throw new TypeError('PODMAN_BINARY_INVALID');
 
   const connections = new Map(Object.entries(targetConnections));
@@ -69,7 +73,12 @@ export function createPodmanCliEngine({
       if (!SAFE.test(name) || !Number.isSafeInteger(quotaBytes) || quotaBytes < 1 || !SAFE.test(idempotencyKey)) {
         throw new Error('PODMAN_VOLUME_ARGUMENT_INVALID');
       }
-      const existing = await run(targetRef, ['volume', 'inspect', name], { json: true }).catch(() => null);
+      const quota = await ensureQuotaVolume({ targetRef, name, labels, quotaBytes, idempotencyKey });
+      if (quota?.name !== name || quota?.quotaBytes !== quotaBytes || quota?.enforced !== true) throw new Error('PODMAN_VOLUME_QUOTA_NOT_ENFORCED');
+      const existing = await run(targetRef, ['volume', 'inspect', name], { json: true }).catch(error => {
+        if (/no such volume|volume .* not found/i.test(String(error?.stderr || error?.message))) return null;
+        throw error;
+      });
       if (existing) {
         const volume = Array.isArray(existing) ? existing[0] : existing;
         const actualLabels = volume?.Labels || volume?.labels || {};
@@ -79,12 +88,12 @@ export function createPodmanCliEngine({
         }
         return { name };
       }
-      // Podman volume size options vary by driver/filesystem. HOST requires
-      // verified quota support from host policy; metadata alone is not quota.
+      // Create only after the trusted quota provisioner has configured and
+      // verified the actual backing filesystem quota for this exact volume.
       await run(targetRef, ['volume', 'create', '--label', 'io.izakhono.quota-bytes=' + quotaBytes,
         '--label', 'io.izakhono.idempotency-key=' + idempotencyKey,
         ...Object.entries(labels).flatMap(([k, v]) => ['--label', k + '=' + String(v)]), name]);
-      return { name };
+      return { name, quotaBytes, enforced: true };
     },
 
     async createContainer(config) {
@@ -100,6 +109,27 @@ export function createPodmanCliEngine({
       if (!volume || config.mounts.length !== 1 || volume.type !== 'volume' ||
           volume.target !== '/var/lib/izakhono/workload-data' || volume.readOnly !== false) {
         throw new Error('PODMAN_VOLUME_MOUNT_INVALID');
+      }
+      if (!SAFE.test(config.name) || !SAFE.test(config.networkName) || !SAFE.test(config.networkEgressPolicy) ||
+          !SAFE.test(volume.source) || !Number.isSafeInteger(config.memoryBytes) || config.memoryBytes < 1 ||
+          !Number.isSafeInteger(config.nanoCpus) || config.nanoCpus < 1 || !Number.isSafeInteger(config.pidsLimit) ||
+          config.pidsLimit < 1 || !Number.isSafeInteger(config.healthCheck?.port) || config.healthCheck.port < 1 ||
+          config.healthCheck.port > 65535 || typeof config.healthCheck.path !== 'string' ||
+          !/^\/[A-Za-z0-9/_-]*$/.test(config.healthCheck.path) || config.healthCheck.path.includes('..')) {
+        throw new Error('PODMAN_CONTAINER_ARGUMENT_INVALID');
+      }
+      const hostEvidence = await verifyHostPolicy({
+        operation: 'container', targetRef, networkName: config.networkName,
+        egressPolicy: config.networkEgressPolicy, volumeName: volume.source,
+        quotaBytes: volume.quotaBytes, memoryBytes: config.memoryBytes,
+        nanoCpus: config.nanoCpus, pidsLimit: config.pidsLimit
+      });
+      if (hostEvidence?.verified !== true || hostEvidence?.rootless !== true ||
+          hostEvidence?.cgroupV2 !== true || hostEvidence?.diskQuota !== true ||
+          hostEvidence?.networkIsolation !== true || hostEvidence?.noNewPrivileges !== true ||
+          hostEvidence?.networkName !== config.networkName || hostEvidence?.egressPolicy !== config.networkEgressPolicy ||
+          hostEvidence?.volumeName !== volume.source || hostEvidence?.quotaBytes !== volume.quotaBytes) {
+        throw new Error('PODMAN_HOST_ENFORCEMENT_EVIDENCE_MISMATCH');
       }
       const args = ['create', '--name', config.name, '--label', 'io.izakhono.engine=host-podman-cli',
         '--user', config.user, '--read-only', '--cap-drop=all', '--security-opt=no-new-privileges',
@@ -124,7 +154,7 @@ export function createPodmanCliEngine({
     async inspectContainer({ targetRef, containerId }) {
       const values = await run(targetRef, ['inspect', containerId], { json: true });
       const item = Array.isArray(values) ? values[0] : values;
-      const digest = item?.ImageDigest || item?.ImageName?.match(/@sha256:([a-f0-9]{64})/i)?.[0];
+      const digest = item?.ImageDigest || (item?.ImageName?.match(/@sha256:([a-f0-9]{64})/i)?.[1] ? 'sha256:' + item.ImageName.match(/@sha256:([a-f0-9]{64})/i)[1] : '');
       return {
         running: item?.State?.Running === true,
         healthy: item?.State?.Health?.Status === 'healthy',
@@ -146,17 +176,17 @@ export function createPodmanCliEngine({
     },
 
     async backupVolume({ targetRef, volumeName, idempotencyKey }) {
-      // Backup/export is intentionally delegated to a separately approved,
-      // encrypted backup service. Podman local volume export is not by itself
-      // an independently stored durable backup.
-      throw new Error('PODMAN_EXTERNAL_BACKUP_PROVIDER_REQUIRED');
+      connectionFor(targetRef);
+      if (!SAFE.test(volumeName) || !SAFE.test(idempotencyKey)) throw new Error('PODMAN_BACKUP_ARGUMENT_INVALID');
+      return backupProvider.backupVolume({ targetRef, volumeName, idempotencyKey });
     },
 
     async restoreVolume({ targetRef, volumeName, backupId, expectedSha256, expectedBytes, idempotencyKey }) {
-      if (!SAFE.test(backupId) || !SHA256.test(expectedSha256) || !Number.isSafeInteger(expectedBytes) || expectedBytes < 1) {
+      connectionFor(targetRef);
+      if (!SAFE.test(volumeName) || !SAFE.test(idempotencyKey) || !SAFE.test(backupId) || !SHA256.test(expectedSha256) || !Number.isSafeInteger(expectedBytes) || expectedBytes < 1) {
         throw new Error('PODMAN_RESTORE_EVIDENCE_INVALID');
       }
-      throw new Error('PODMAN_EXTERNAL_BACKUP_PROVIDER_REQUIRED');
+      return backupProvider.restoreVolume({ targetRef, volumeName, backupId, expectedSha256, expectedBytes, idempotencyKey });
     }
   });
 }
