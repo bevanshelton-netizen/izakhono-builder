@@ -28,7 +28,7 @@ test('health remains public while admin routes fail closed without a token', asy
 });
 
 test('admin routes require a valid bearer token', async () => {
-  await withServer({ adminToken: 'test-secret' }, async base => {
+  await withServer({ adminToken: 'test-secret', getCapacity: async () => ({ scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 4, load1: 2, loadPerCpu: 0.5, totalMemoryBytes: 8_000_000_000, freeMemoryBytes: 4_000_000_000, memoryAvailablePercent: 50 }) }, async base => {
     const denied = await fetch(`${base}/v1/heartbeat`);
     assert.equal(denied.status, 401);
     const allowed = await fetch(`${base}/v1/heartbeat`, { headers: { authorization: 'Bearer test-secret' } });
@@ -38,6 +38,8 @@ test('admin routes require a valid bearer token', async () => {
     assert.equal(heartbeat.status, 'agent-responsive');
     assert.equal(heartbeat.leaseSeconds, 30);
     assert.ok(Date.parse(heartbeat.leaseExpiresAt) > Date.parse(heartbeat.heartbeatAt));
+    assert.equal(heartbeat.capacity.scope, 'agent-visible-os');
+    assert.equal(heartbeat.capacity.memoryAvailablePercent, 50);
   });
 });
 
