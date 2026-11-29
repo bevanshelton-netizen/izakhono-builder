@@ -1,5 +1,3 @@
-import crypto from 'node:crypto';
-
 const ACTIONS = new Set([
   'workload:create',
   'workload:read',
@@ -17,7 +15,9 @@ const ROLE_ACTIONS = Object.freeze({
 });
 
 function bearer(request) {
-  const value = request?.headers?.get?.('authorization') || '';
+  const value = typeof request?.headers?.get === 'function'
+    ? request.headers.get('authorization') || ''
+    : typeof request?.headers?.authorization === 'string' ? request.headers.authorization : '';
   const match = value.match(/^Bearer\s+([^\s]+)$/i);
   return match && match[1].length <= 8192 ? match[1] : null;
 }
