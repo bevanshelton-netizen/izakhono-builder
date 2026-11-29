@@ -22,7 +22,7 @@ V1 intentionally has no provider mutation method and no provider credentials. In
 From the repository root:
 
 ```bash
-npx --yes tsx@4.20.3 products/izakhono-cloud/src/resource-contract.test.ts
+npx --yes tsx@4.20.3 products/izakhono-cloud/src/resource-contract.test.ts\nnpx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
 ```
 
-This command is documented but has not been executed as part of the GitHub source commit.
+These commands are documented but have not been executed as part of the GitHub source commits. The authorization module is a policy contract only: it does not authenticate tokens or replace a trusted FORTRESS/identity verifier.
