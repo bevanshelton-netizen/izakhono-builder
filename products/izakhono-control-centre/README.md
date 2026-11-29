@@ -88,7 +88,8 @@ Source code and CI can be built and tested independently. Actual production oper
 
 ## Foundation artifacts
 
-- `console/index.html` — responsive, read-only owner dashboard shell. It starts in an explicit unconnected state and only renders values returned by the API. It accepts verified or partial snapshots and keeps unavailable values unknown.
+- `console/index.html` — responsive, read-only owner dashboard shell.
+- `console/validate.mjs` — dependency-free dashboard contract and JavaScript syntax validation, run by Builder CI via `npm run control-centre:validate`. It starts in an explicit unconnected state and only renders values returned by the API. It accepts verified or partial snapshots and keeps unavailable values unknown.
 - `API-READ-ONLY-MVP.md` — read-only overview endpoint contract with per-source evidence status.
 - `NODE-AGENT-PROTOCOL-V1.md` — host identity, mutually authenticated agent channel, signed typed job envelope and narrow operation allowlist.
 - `AUTONOMY-AND-APPROVALS.md` — risk and approval matrix.
