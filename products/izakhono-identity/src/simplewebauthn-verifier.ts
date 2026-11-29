@@ -27,7 +27,7 @@ export class SimpleWebAuthnVerifier implements WebAuthnVerifier {
   }) {
     const verification = await verifyRegistrationResponse({
       response: input.response as RegistrationResponseJSON,
-      expectedChallenge: isoBase64URL.fromString(input.expectedChallenge),
+      expectedChallenge: isoBase64URL.fromUTF8String(input.expectedChallenge),
       expectedOrigin: input.expectedOrigin,
       expectedRPID: input.expectedRpId,
       requireUserPresence: true,
@@ -59,7 +59,7 @@ export class SimpleWebAuthnVerifier implements WebAuthnVerifier {
     };
     const verification = await verifyAuthenticationResponse({
       response: input.response as AuthenticationResponseJSON,
-      expectedChallenge: isoBase64URL.fromString(input.expectedChallenge),
+      expectedChallenge: isoBase64URL.fromUTF8String(input.expectedChallenge),
       expectedOrigin: input.expectedOrigin,
       expectedRPID: input.expectedRpId,
       credential,
