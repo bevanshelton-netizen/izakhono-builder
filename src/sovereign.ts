@@ -1,4 +1,8 @@
 import secureApp from './secure';
+import { D1PasskeyStores } from '../products/izakhono-identity/src/d1-passkey-stores';
+import { D1FortressPasskeyPolicy } from '../products/izakhono-identity/src/fortress-passkey-policy';
+import { resolveAdminSession } from '../products/izakhono-identity/src/admin-session';
+import { adminPasskeyHttpRoute } from '../products/izakhono-identity/src/admin-passkey-http';
 import { jarvisExecutiveSnapshotRoute } from '../products/izakhono-jarvis/src/api';
 import { jarvisTasksRoute } from '../products/izakhono-jarvis/src/tasks';
 import { jarvisContextRoute, jarvisTaskContextRoute } from '../products/izakhono-jarvis/src/context';
@@ -1326,7 +1330,36 @@ async function publicAiCoreHost(req: Request, env: any, url: URL): Promise<Respo
 
 export default {
   async fetch(req: Request, env: any): Promise<Response> {
+    // Never trust a client-supplied internal authorization marker. Recreate it
+    // only after resolving a live server-side passkey session and FORTRESS policy.
+    const trustedHeaders = new Headers(req.headers);
+    trustedHeaders.delete('x-izakhono-admin-session');
+    req = new Request(req, { headers: trustedHeaders });
+    try {
+      const stores = new D1PasskeyStores(env.DB);
+      const principal = await resolveAdminSession({
+        cookieHeader: req.headers.get('cookie'),
+        store: stores,
+        idleTtlSeconds: 1800,
+      });
+      if (principal?.status === 'active' && principal.roles.includes('owner')) {
+        const allowed = await new D1FortressPasskeyPolicy(env.DB).allow({
+          subjectId: principal.subjectId,
+          action: 'admin:access',
+        });
+        if (allowed) {
+          const authenticatedHeaders = new Headers(req.headers);
+          authenticatedHeaders.set('x-izakhono-admin-session', 'verified');
+          req = new Request(req, { headers: authenticatedHeaders });
+        }
+      }
+    } catch {
+      // Fail closed: the request continues without the internal owner marker.
+    }
+
     const url = new URL(req.url);
+    const passkeyRoute = await adminPasskeyHttpRoute(req, env, ownerAuthorized);
+    if (passkeyRoute) return passkeyRoute;
 
     if ((url.pathname === '/jarvis' || url.pathname === '/jarvis/') && req.method === 'GET') {
       const page = new URL(req.url);
