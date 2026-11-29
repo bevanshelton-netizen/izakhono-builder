@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 
-const [html, manifestText, icon, installer, worker] = await Promise.all([
+const [html, manifestText, icon, installer, worker, migration] = await Promise.all([
   readFile("public/index.html", "utf8"),
   readFile("public/manifest.webmanifest", "utf8"),
   readFile("public/icons/izakhono-ai.svg", "utf8"),
   readFile("public/pwa-install.js", "utf8"),
   readFile("public/service-worker.js", "utf8"),
+  readFile("migrations/0032_admin_passkeys_fortress_audit.sql", "utf8"),
 ]);
 const manifest = JSON.parse(manifestText);
 assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest">/);
@@ -30,6 +31,13 @@ assert.match(html, /\/api\/admin\/passkeys\/authentication\/options/);
 assert.match(html, /\/api\/admin\/passkeys\/authentication\/verify/);
 assert.match(html, /\/api\/admin\/passkeys\/enrollment\/options/);
 assert.match(html, /\/api\/admin\/passkeys\/enrollment\/verify/);
+assert.match(html, /\/api\/admin\/passkeys\/([^/]+)\/revoke\/options/);
+assert.match(html, /\/api\/admin\/passkeys\/([^/]+)\/revoke/);
+assert.match(migration, /CHECK \\(purpose IN \\('registration','authentication','step-up'\\)\\)/);
+assert.match(migration, /fortress_security_audit_events/);
+assert.match(migration, /izakhono_admin_passkey_rate_limits/);
+assert.match(migration, /credential_id TEXT NOT NULL REFERENCES izakhono_admin_passkey_credentials/);
+
 for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   new Script(match[1], { filename: "public/index.html:inline-script" });
 }
