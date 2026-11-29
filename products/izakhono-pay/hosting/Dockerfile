@@ -10,7 +10,8 @@ EXPOSE 8080
 HEALTHCHECK --interval=20s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
 
-# Bypass the upstream entrypoint's startup chown/tuning scripts. The runtime
-# mounts writable Nginx temp paths with the nginx worker's UID/GID instead.
+# Run Nginx entirely as its unprivileged image user. The writable runtime
+# paths are tmpfs mounts owned by UID/GID 101; no startup chown is required.
+USER 101:101
 ENTRYPOINT ["nginx"]
-CMD ["-g", "daemon off;"]
+CMD ["-g", "daemon off; pid /tmp/nginx.pid;"]
