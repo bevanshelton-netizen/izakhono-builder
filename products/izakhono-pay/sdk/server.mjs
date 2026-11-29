@@ -79,7 +79,13 @@ export class IzakhonoPayClient {
     return payload;
   }
 
-  async createIntent({ amountMinor, currency = 'ZAR', email, description, provider = 'smart', metadata = {}, idempotencyKey, returnUrl, cancelUrl }) {
+  async createIntent({ amountMinor, currency = 'ZAR', email, description, provider = 'ikhokha', metadata = {}, idempotencyKey, returnUrl, cancelUrl }) {
+    if (String(provider).toLowerCase() !== 'ikhokha') {
+      throw new IzakhonoPayError('iKhokha is the only enabled payment provider', { status: 422, code: 'provider_disabled' });
+    }
+    if (String(currency).toUpperCase() !== 'ZAR') {
+      throw new IzakhonoPayError('IZAKHONO PAY currently accepts ZAR payments through iKhokha only', { status: 422, code: 'unsupported_currency' });
+    }
     if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
       throw new IzakhonoPayError('amountMinor must be a positive integer', { status: 422, code: 'invalid_amount' });
     }
