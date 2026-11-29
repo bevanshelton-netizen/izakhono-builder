@@ -40,4 +40,4 @@ Keep the previous immutable image or release available. Revert the Compose image
 
 ## Image pinning
 
-The Dockerfile currently references the official Nginx Alpine tag for local build portability. Before production release, resolve and pin the approved Nginx base image by immutable SHA-256 digest, record the digest in the release evidence, and rebuild. Do not treat a mutable tag as a production release identity.
+The Dockerfile pins the tested official Nginx Alpine base image by immutable SHA-256 digest. Record the exact digest in release evidence. Update it only through a reviewed dependency refresh, rebuild, and the full container acceptance workflow; do not use a mutable tag as a production release identity.
