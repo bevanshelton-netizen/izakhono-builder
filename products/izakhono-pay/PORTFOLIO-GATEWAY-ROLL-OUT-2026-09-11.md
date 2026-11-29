@@ -4,9 +4,9 @@ Date: 2026-09-11
 
 ## Decision
 
-IZAKHONO PAY is the shared payment-orchestration layer for all deployable IZAKHONO portfolio applications.
+IZAKHONO PAY is the shared payment-orchestration layer for all deployable IZAKHONO portfolio applications. iKhokha is the sole approved external payment provider; Stripe, PayFast and Paystack are not permitted for new payment traffic. No provider failover is configured.
 
-Every customer-facing application awaiting deployment is registered against IZAKHONO PAY in `app-registry.json`. Applications integrate in `sandbox` first. No application is allowed to switch itself to `live` merely because the UI is deployed.
+Every customer-facing application awaiting deployment is registered against IZAKHONO PAY in `app-registry.json`. Applications integrate in an isolated mock/sandbox environment first, then use iKhokha for approved ZAR payment traffic. No application is allowed to switch itself to `live` merely because the UI is deployed. Mock checkout is test-only and is not an alternate payment gateway.
 
 ## Standard integration contract
 
