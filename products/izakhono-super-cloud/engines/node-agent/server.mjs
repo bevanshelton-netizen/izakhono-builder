@@ -27,6 +27,7 @@ async function sampleCapacity(dataDir, getCgroupLimits = readCgroupV2Limits) {
   const diskAvailableBytes = disk.bavail * disk.bsize;
   return {
     scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount, effectiveCpuCores,
+    loadScope: 'host-load-average',
     load1: Number.isFinite(load1) ? load1 : 0,
     loadPerCpu: (Number.isFinite(load1) ? load1 : 0) / effectiveCpuCores,
     totalMemoryBytes, freeMemoryBytes,
