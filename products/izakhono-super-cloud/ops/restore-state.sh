@@ -7,10 +7,10 @@ COMPOSE_FILE="$ROOT_DIR/products/izakhono-super-cloud/engines/docker-compose.eng
 BACKUP_DIR="$ROOT_DIR/backups/super-cloud"
 if printenv STATE_BACKUP_DIR >/dev/null 2>&1; then BACKUP_DIR="$(printenv STATE_BACKUP_DIR)"; fi
 
-: "$AGE_IDENTITY" 
-: "$AGE_RECIPIENT"
-: "$BACKUP_FILE"
-: "$CONFIRM_RESTORE"
+: "${AGE_IDENTITY:?Set AGE_IDENTITY to the private age identity file}"
+: "${AGE_RECIPIENT:?Set AGE_RECIPIENT so a pre-restore safety backup can be made}"
+: "${BACKUP_FILE:?Set BACKUP_FILE to the encrypted backup filename}"
+: "${CONFIRM_RESTORE:?Set CONFIRM_RESTORE=YES to confirm the destructive restore}"
 if [[ "$CONFIRM_RESTORE" != "YES" ]]; then
   echo "Restore cancelled: CONFIRM_RESTORE must equal YES" >&2
   exit 1
@@ -22,6 +22,8 @@ fi
 [[ -r "$AGE_IDENTITY" ]] || { echo "AGE_IDENTITY is not readable" >&2; exit 1; }
 command -v age >/dev/null 2>&1 || { echo "age is required on the operator host" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "docker is required on the operator host" >&2; exit 1; }
+: "${SUPER_CLOUD_ADMIN_TOKEN:=state-ops-placeholder}"
+export SUPER_CLOUD_ADMIN_TOKEN
 docker compose version >/dev/null
 
 mkdir -p "$BACKUP_DIR"
