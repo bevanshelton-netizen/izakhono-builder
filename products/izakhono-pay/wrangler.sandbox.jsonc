@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "izakhono-pay-sandbox",
-      "migrations_dir": "migrations"
+      "migrations_dir": "migrations-merchant-runtime"
     }
   ],
   "vars": {
