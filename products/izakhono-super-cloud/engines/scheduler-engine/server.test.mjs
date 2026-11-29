@@ -167,3 +167,16 @@ test('scheduler restart marks interrupted dispatch outcome unknown without repla
     assert.equal(stored[0].state,'dispatch-outcome-unknown');
   } finally { await fs.rm(directory,{recursive:true,force:true}); }
 });
+
+test('scheduler admin authentication rejects missing, malformed and incorrect bearer tokens',async()=>{
+  await withServer({adminToken:'scheduler-secret',heartbeat:async()=>freshHeartbeat()},async base=>{
+    for(const authorization of [undefined,'Basic scheduler-secret','Bearer wrong','Bearer scheduler-secret-extra','']) {
+      const requestHeaders={'content-type':'application/json',...(authorization===undefined?{}:{authorization})};
+      const response=await fetch(base+'/v1/status',{headers:requestHeaders});
+      assert.equal(response.status,401);
+      assert.equal((await response.json()).error,'unauthorized');
+    }
+    const accepted=await fetch(base+'/v1/status',{headers});
+    assert.equal(accepted.status,200);
+  });
+});
