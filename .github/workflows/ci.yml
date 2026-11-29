@@ -163,6 +163,9 @@ jobs:
           PY
           node --check /tmp/izakhono-owner-ui.js
 
+      - name: Validate IZAKHONO Control Centre dashboard
+        run: npm run control-centre:validate
+
       - name: Validate generated release-channel pack
         shell: bash
         run: |
