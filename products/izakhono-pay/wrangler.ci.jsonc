@@ -7,6 +7,14 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "izakhono-pay-ci",
+      "database_id": "00000000-0000-4000-8000-000000000001",
+      "migrations_dir": "migrations-merchant-runtime"
+    }
+  ],
   "vars": {
     "APP_ENV": "ci",
     "PAYMENT_MODE": "mock"
