@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://izakhono.example/schemas/topic-pdf-product-v1.json",
-  "title": "$7 Topic PDF Product",
+  "title": "Topic PDF Product",
   "type": "object",
   "required": [
     "product_id",
@@ -93,6 +93,15 @@
         "source_list_checked": { "type": "boolean" },
         "file_integrity_checked": { "type": "boolean" }
       }
+    },
+    "pricing": {
+      "type": "object",
+      "required": ["south_africa", "international"],
+      "properties": {
+        "south_africa": { "type": "object", "required": ["amount_minor", "currency"], "properties": { "amount_minor": { "const": 10000 }, "currency": { "const": "ZAR" } }, "additionalProperties": false },
+        "international": { "type": "object", "required": ["amount_minor", "currency"], "properties": { "amount_minor": { "const": 700 }, "currency": { "const": "USD" } }, "additionalProperties": false }
+      },
+      "additionalProperties": false
     },
     "price_target_usd": { "const": 7 },
     "actual_price": { "type": "string" },
