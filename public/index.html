@@ -333,6 +333,7 @@ async function logoutPasskey(){
   state.authenticated=false;state.secret='';state.capabilities=null;secret.value='';sessionStorage.removeItem('iz_builder_secret');
   document.querySelector('#passkeyLogout').hidden=true;
   document.querySelector('#projects').innerHTML='<div class="empty">Sign in to load the complete IZAKHONO project portfolio.</div>';
+  document.querySelector('#passkeyDevicesList').innerHTML='';
   msg.className='message';msg.textContent='Signed out. Your device passkey remains enrolled.';
 }
 document.querySelector('#passkeyLogin').addEventListener('click',loginWithPasskey);
