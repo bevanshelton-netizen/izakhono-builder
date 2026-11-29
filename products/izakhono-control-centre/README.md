@@ -92,13 +92,14 @@ Source code and CI can be built and tested independently. Actual production oper
 - `console/validate.mjs` — dependency-free dashboard contract and JavaScript syntax validation, run by Builder CI via `npm run control-centre:validate`. It starts in an explicit unconnected state and only renders values returned by the API. It accepts verified or partial snapshots and keeps unavailable values unknown.
 - `API-READ-ONLY-MVP.md` — read-only overview endpoint contract with per-source evidence status.
 - `NODE-AGENT-PROTOCOL-V1.md` — host identity, mutually authenticated agent channel, signed typed job envelope and narrow operation allowlist.
-- `operations.mjs` / `operations.test.mjs` — dependency-free typed operation-envelope validation, allowlisted action names, expiry checks, explicit separation of request data from trusted policy decisions, and fail-closed state-transition gates. This is a contract layer, not yet a durable queue or executor.
+- `operations.mjs` / `operations.test.mjs` — dependency-free typed operation-envelope validation, allowlisted action names, expiry checks, explicit separation of request data from trusted policy decisions, and fail-closed state-transition gates.
+- `operation-store.mjs` / `operation-store.test.mjs` — durable file-backed operation projection with atomic replacement, idempotency-key conflict detection and an append-only event history. The store is a persistence primitive, not an API, approval service or executor; its trusted transition method must remain behind the future policy/approval boundary.
 - `AUTONOMY-AND-APPROVALS.md` — risk and approval matrix.
 
 ## Implementation status
 
-**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, protected read-only overview endpoint in the existing HOST runtime, API contract, node-agent protocol, typed operation contract and policy-gate tests wired into Builder CI.
+**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, protected read-only overview endpoint in the existing HOST runtime, API contract, node-agent protocol, typed operation contract, durable operation journal and policy/persistence tests wired into Builder CI.
 
-**Not yet implemented or connected:** authenticated owner portal/session integration and its same-origin BFF (required to call the protected runtime API without exposing its bearer token), durable job store, trusted policy-decision/approval service, actual node agent, production execution host, live telemetry and production deployment. The operation contract does not execute jobs or accept client-supplied policy approval.
+**Not yet implemented or connected:** authenticated owner portal/session integration and its same-origin BFF (required to call the protected runtime API without exposing its bearer token), production-integrated job store (the durable local store primitive is built but not yet connected to the runtime), trusted policy-decision/approval service, actual node agent, production execution host, live telemetry and production deployment. The operation contract does not execute jobs or accept client-supplied policy approval.
 
 The dashboard is not a live monitoring service until those connections exist. It must remain honest about unavailable sources.
