@@ -72,7 +72,7 @@ export interface WebAuthnVerifier {
 }
 
 export interface FortressPasskeyPolicy {
-  allow(input: { subjectId: string; action: "passkey:enroll" | "admin:login" | "admin:access"; credentialId?: string }): Promise<boolean>;
+  allow(input: { subjectId: string; action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:revoke"; credentialId?: string }): Promise<boolean>;
   record(event: {
     type: string; subjectId?: string; credentialId?: string; at: string; outcome: "success" | "failure";
     reason?: string;
@@ -241,7 +241,7 @@ export class IzakhonoAdminPasskeys {
 
   async revokeCredential(subjectId: string, credentialRecordId: string, now = new Date()): Promise<void> {
     const principal = await this.requireActiveOwner(subjectId);
-    if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "passkey:enroll" }))) throw new Error("FORTRESS denied credential revocation");
+    if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "admin:passkey:revoke" }))) throw new Error("FORTRESS denied credential revocation");
     const owned = (await this.credentials.listForSubject(subjectId)).find(item => item.id === credentialRecordId);
     if (!owned || owned.revokedAt) throw new Error("Credential not found or already revoked");
     // Invalidate every session issued by this device before disabling its credential.
