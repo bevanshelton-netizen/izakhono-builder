@@ -112,3 +112,31 @@ test('scheduler plans survive a process restart using the same data directory',a
     },directory);
   } finally { await fs.rm(directory,{recursive:true,force:true}); }
 });
+
+
+test('scheduler restart marks interrupted dispatch outcome unknown without replaying it',async()=>{
+  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'izakhono-scheduler-dispatch-recovery-'));
+  const planId='11111111-1111-4111-8111-111111111111';
+  await fs.writeFile(path.join(directory,'plans.json'),JSON.stringify([{
+    id:planId,workloadId:'possibly-submitted-job',state:'dispatching',
+    nodeId:'NODE01',targetRegion:'za-jhb-01'
+  }]));
+  let dispatchCalls=0;
+  try {
+    await withServer({
+      adminToken:'scheduler-secret',
+      heartbeat:async()=>freshHeartbeat(),
+      dispatch:async()=>{dispatchCalls++;throw new Error('must-not-replay');}
+    },async base=>{
+      const response=await fetch(base+'/v1/plans/'+planId,{headers});
+      const payload=await response.json();
+      assert.equal(response.status,200);
+      assert.equal(payload.plan.state,'dispatch-outcome-unknown');
+      assert.match(payload.plan.recoveryNote,/requires reconciliation/);
+      assert.ok(payload.plan.recoveredAt);
+      assert.equal(dispatchCalls,0);
+    },directory);
+    const stored=JSON.parse(await fs.readFile(path.join(directory,'plans.json'),'utf8'));
+    assert.equal(stored[0].state,'dispatch-outcome-unknown');
+  } finally { await fs.rm(directory,{recursive:true,force:true}); }
+});
