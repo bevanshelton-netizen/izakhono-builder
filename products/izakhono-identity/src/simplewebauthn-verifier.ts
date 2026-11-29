@@ -65,3 +65,51 @@ export class SimpleWebAuthnVerifier implements WebAuthnVerifier {
     };
   }
 }
+
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/server";
+
+/** Build Android-friendly platform passkey options using the stored one-time challenge. */
+export async function createAdminRegistrationOptions(input: {
+  challenge: string;
+  rpName: string;
+  rpId: string;
+  subjectId: string;
+  userName: string;
+  existingCredentials?: Array<{ credentialId: string; transports?: string[] }>;
+}): Promise<PublicKeyCredentialCreationOptionsJSON> {
+  return generateRegistrationOptions({
+    rpName: input.rpName,
+    rpID: input.rpId,
+    userID: new TextEncoder().encode(input.subjectId),
+    userName: input.userName,
+    challenge: input.challenge,
+    attestationType: "none",
+    excludeCredentials: (input.existingCredentials ?? []).map(item => ({
+      id: item.credentialId,
+      transports: item.transports as never,
+    })),
+    authenticatorSelection: {
+      authenticatorAttachment: "platform",
+      residentKey: "required",
+      userVerification: "required",
+    },
+    supportedAlgorithmIDs: [-7, -257],
+  });
+}
+
+/** Discoverable-credential flow avoids exposing an account/credential list before sign-in. */
+export async function createAdminAuthenticationOptions(input: {
+  challenge: string;
+  rpId: string;
+}): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return generateAuthenticationOptions({
+    rpID: input.rpId,
+    challenge: input.challenge,
+    userVerification: "required",
+  });
+}
