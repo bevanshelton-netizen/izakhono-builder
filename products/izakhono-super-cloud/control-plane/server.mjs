@@ -93,11 +93,16 @@ const server = http.createServer(async (req, res) => {
       return json(res, 202, { ok: true, deployment, production: false });
     }
 
-    if (req.method === 'POST' && url.pathname.match(/^\\/v1\\/deployments\\/[^/]+\\/promote$/)) {
+    if (req.method === 'POST' && url.pathname.match(/^\/v1\/deployments\/[^/]+\/promote$/)) {
       const deployment = s.deployments.find(x => x.id === url.pathname.split('/')[3]); if (!deployment) return json(res, 404, { ok: false, error: 'Deployment not found' });
       const gate = evaluatePromotionEvidence(deployment.production_evidence, deployment.id);
       if (!gate.allowed) return json(res, 409, { ok: false, error: gate.code, message: 'Promotion is blocked until trusted deployment health checks and a verified rollback record are attached by the deployment controller.' });
       return json(res, 501, { ok: false, error: 'PROMOTION_EXECUTOR_NOT_IMPLEMENTED', message: 'Evidence validation is available, but no production promotion executor is enabled.' });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/v1\/deployments\/[^/]+\/rollback$/)) {
+      const deployment = s.deployments.find(x => x.id === url.pathname.split('/')[3]); if (!deployment) return json(res, 404, { ok: false, error: 'Deployment not found' });
+      return json(res, 501, { ok: false, error: 'ROLLBACK_EXECUTOR_NOT_IMPLEMENTED', message: 'Rollback is disabled until a verified deployment controller and rollback target are implemented.' });
     }
 
     return json(res, 404, { ok: false, error: 'Not found' });
