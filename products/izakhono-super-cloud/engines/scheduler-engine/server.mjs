@@ -60,6 +60,16 @@ export function createSchedulerServer({
     } catch(error) {
       if(error.code!=='ENOENT') throw Object.assign(new Error('scheduler_state_unavailable'),{statusCode:503});
     }
+    let recovered=false;
+    for(const plan of plans.values()) {
+      if(plan.state==='dispatching') {
+        plan.state='dispatch-outcome-unknown';
+        plan.recoveredAt=new Date(now()).toISOString();
+        plan.recoveryNote='Scheduler restarted during dispatch; outcome requires reconciliation before retry.';
+        recovered=true;
+      }
+    }
+    if(recovered) await persistPlans();
     stateLoaded=true;
   }
 
