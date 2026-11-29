@@ -11,6 +11,8 @@ on:
       - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   push:
     branches: [feat/host-nav-oci-executor-policy-v1]
@@ -22,6 +24,8 @@ on:
       - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs'
       - 'products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.test.mjs'
       - '.github/workflows/host-oci-admission-policy.yml'
   workflow_dispatch:
 
