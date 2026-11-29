@@ -96,8 +96,8 @@ Source code and CI can be built and tested independently. Actual production oper
 
 ## Implementation status
 
-**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, read-only API contract and node-agent protocol.
+**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, protected read-only overview endpoint in the existing HOST runtime, API contract, node-agent protocol and runtime/API smoke coverage wired into Builder CI.
 
-**Not yet implemented or connected:** authenticated owner portal/session integration, overview API service, durable job store, approval service, actual node agent, production execution host, live telemetry and production deployment.
+**Not yet implemented or connected:** authenticated owner portal/session integration and its same-origin BFF (required to call the protected runtime API without exposing its bearer token), durable job store, approval service, actual node agent, production execution host, live telemetry and production deployment.
 
 The dashboard is not a live monitoring service until those connections exist. It must remain honest about unavailable sources.
