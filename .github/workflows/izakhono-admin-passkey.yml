@@ -24,7 +24,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - name: Install pinned WebAuthn verifier dependency
+        run: npm install --no-save --package-lock=false
       - name: Typecheck passkey core
-        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts products/izakhono-identity/src/simplewebauthn-verifier.ts products/izakhono-identity/src/d1-passkey-stores.ts
       - name: Run passkey orchestration tests
         run: npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts
