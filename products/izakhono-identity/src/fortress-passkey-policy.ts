@@ -35,6 +35,14 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
       authorize(principal, this.tenantId, "admin:access");
       return true;
     } catch {
+      await this.record({
+        type: "fortress.admin.authorization",
+        subjectId: input.subjectId,
+        credentialId: input.credentialId,
+        at: new Date().toISOString(),
+        outcome: "failure",
+        reason: "policy_denied",
+      });
       return false;
     }
   }
@@ -61,7 +69,7 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
       reason: event.reason || null,
     });
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)));
-    const id = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 24);
+    const id = crypto.randomUUID().replace(/-/g, "").slice(0, 24);
     await this.db.prepare(
       "INSERT INTO fortress_security_audit_events(id,occurred_at,principal_id,tenant_id,action,resource,outcome,reason,evidence_digest) VALUES(?,?,?,?,?,?,?,?,?)",
     ).bind(
