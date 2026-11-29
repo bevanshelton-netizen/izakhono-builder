@@ -16,11 +16,11 @@ const input = {
 };
 
 async function main() {
-  let sent: Request | null = null;
+  const sent: Request[] = [];
   const api = createIkhokhaPayApi({
     applicationId: appId, applicationSecret: secret, mode: 'test',
     fetchImpl: async (request: RequestInfo | URL, init?: RequestInit) => {
-      sent = new Request(request, init);
+      sent.push(new Request(request, init));
       return Response.json({
         responseCode: '00', paylinkID: 'paylink123456', paylinkUrl: 'https://securepay.ikhokha.red/paylink123456',
         externalTransactionID: input.externalTransactionId
@@ -30,10 +30,11 @@ async function main() {
   const link = await api.createPaymentLink(input);
   assert.equal(link.paylinkId, 'paylink123456');
   assert.equal(link.paylinkUrl, 'https://securepay.ikhokha.red/paylink123456');
-  assert.equal(sent?.method, 'POST');
-  assert.equal(sent?.headers.get('IK-APPID'), appId);
-  const body = await sent!.clone().text();
-  assert.equal(sent?.headers.get('IK-SIGN'), await createIkhokhaSignature('/public-api/v1/api/payment' + body, secret));
+  const createRequest = sent[sent.length - 1];
+  assert.equal(createRequest.method, 'POST');
+  assert.equal(createRequest.headers.get('IK-APPID'), appId);
+  const body = await createRequest.clone().text();
+  assert.equal(createRequest.headers.get('IK-SIGN'), await createIkhokhaSignature('/public-api/v1/api/payment' + body, secret));
   assert.equal(JSON.parse(body).amount, 10000);
   assert.equal(JSON.parse(body).currency, 'ZAR');
 
@@ -67,7 +68,7 @@ async function main() {
   });
   assert.equal(status?.status, 'PAID');
   assert.equal(status?.amountMinor, 10000);
-  assert.equal(new URL(sent!.url).searchParams.get('externalReference'), input.externalTransactionId);
+  assert.equal(new URL(sent[sent.length - 1].url).searchParams.get('externalReference'), input.externalTransactionId);
 
   const wrongAmountApi = createIkhokhaPayApi({
     applicationId: appId, applicationSecret: secret, mode: 'test',
