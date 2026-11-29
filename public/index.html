@@ -79,7 +79,7 @@
   <section class="section grid2 ownerTools">
     <div class="card" id="newApp">
       <div class="ey">CREATE</div><h2>New application</h2>
-      <div class="lock"><b>Owner access:</b> enter the private builder admin secret once. It stays in this browser session and is never written into the website source.</div>
+      <div class="lock"><b>Owner access:</b> use your enrolled Android passkey for normal sign-in. The existing owner credential is only needed to bootstrap the first trusted device or for recovery.</div>
       <div class="field"><label>Trusted Android device</label><div class="secret"><button class="btn primary" id="passkeyLogin" type="button">Sign in with passkey</button><button class="btn" id="passkeyEnroll" type="button">Register this device</button><button class="btn" id="passkeyLogout" type="button" hidden>Sign out</button></div><div class="message" id="passkeyMsg" aria-live="polite"></div><div class="note">After the first owner verification and device registration, use the phone's secure passkey prompt. IZAKHONO never receives your fingerprint or screen-lock PIN.</div></div>
       <div class="field"><label>Builder admin secret</label><div class="secret"><input id="secret" type="password" autocomplete="off" placeholder="Private admin secret"><button class="btn" type="button" onclick="saveSecret()">Unlock</button></div></div>
       <div class="field">
