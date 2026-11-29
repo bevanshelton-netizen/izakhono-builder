@@ -67,7 +67,7 @@ export async function prepareSourceMedia(
   if (!/^[a-f0-9]{64}$/i.test(asset.contentHash) || source.sha256.toLowerCase() !== asset.contentHash.toLowerCase()) {
     throw new Error('Source intake and asset hashes do not agree.');
   }
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const digestBytes = new Uint8Array(bytes.byteLength);\n  digestBytes.set(bytes);\n  const digest = await crypto.subtle.digest('SHA-256', digestBytes.buffer);
   const actualHash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
   if (actualHash !== asset.contentHash.toLowerCase()) throw new Error('Source bytes failed SHA-256 integrity verification.');
   if (!inspector || !inspector.id?.trim() || !inspector.version?.trim() || typeof inspector.inspect !== 'function') {
