@@ -26,7 +26,7 @@ npx --yes tsx@4.20.3 products/izakhono-cloud/src/resource-contract.test.ts
 npx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
 ```
 
-These commands are documented but have not been executed as part of the GitHub source commits. The authorization module is a policy contract only: it does not authenticate tokens or replace a trusted FORTRESS/identity verifier.
+These contract tests run in the IZAKHONO CLOUD Resource Foundation CI workflow. The authorization module remains a policy contract; it does not authenticate tokens.
 
 
 ## Control plane contracts
@@ -49,3 +49,14 @@ The existing SUPER CLOUD server is a prototype: it uses JSON-file state and a si
 See [EXISTING-SUPER-CLOUD-INTEGRATION-AUDIT-V1.md](./EXISTING-SUPER-CLOUD-INTEGRATION-AUDIT-V1.md) for the source review, integration boundary and remediation sequence.
 
 Persistence and API trust-boundary design is documented in [CONTROL-PLANE-PERSISTENCE-API-DESIGN-V1.md](./CONTROL-PLANE-PERSISTENCE-API-DESIGN-V1.md). It selects the existing SUPER CLOUD PostgreSQL service as the intended authoritative store, subject to runtime verification, and specifies FORTRESS verification, tenant-scoped authorization, durable jobs, idempotency, quotas, approvals and append-only audit requirements. It does not apply migrations or connect to a live database.
+
+
+## FORTRESS identity integration
+
+A fail-closed HTTPS introspection adapter and offline regression tests now exist in the SUPER CLOUD control-plane package. The adapter verifies the FORTRESS session response but deliberately does not map FORTRESS security roles into CLOUD permissions or grant tenant/project membership. It is not yet connected to customer-facing routes.
+
+See [FORTRESS-IDENTITY-INTEGRATION-CONTRACT-V1.md](./FORTRESS-IDENTITY-INTEGRATION-CONTRACT-V1.md) for the verified trust boundary and remaining integration gates.
+
+## Current SUPER CLOUD safety changes
+
+The prototype control plane now defaults to read-only mode. All mutating HTTP methods return `503 CONTROL_PLANE_MUTATIONS_DISABLED` unless the explicit development environment flag is set. Request JSON parsing is bounded to 64 KiB, requires `application/json`, and rejects malformed/non-object payloads. State-file reads no longer treat corruption or permission errors as an empty database. These protections do not make the JSON-file prototype production-ready; PostgreSQL persistence and tenant-aware authorization remain mandatory.
