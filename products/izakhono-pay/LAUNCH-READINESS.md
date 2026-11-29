@@ -18,7 +18,7 @@
 - Merchant dashboard API
 - Sandbox mode
 
-These are platform capabilities, not proof that a production acquiring route is connected. The current versioned D1 Worker registers only the IZAKHONO sandbox provider. iKhokha helper/signing/status source exists elsewhere in the repository, but it is not yet registered as a verified production provider in this Worker.
+These are platform capabilities, not proof that a production acquiring route is connected. The repository contains two distinct PAY Worker entrypoints. `src/index.js` already implements the iKhokha iK Pay API flow: signed payment-link creation, `/api/v1/intents` and authenticated status lookup, signed webhook verification, and a server-to-server iKhokha status check before marking an intent paid. However, `wrangler.jsonc` currently selects `src/index.ts`, a separate D1 Worker that registers only `IzakhonoSandboxProvider` and exposes a different API. Therefore the iKhokha-capable JavaScript runtime is not the entrypoint selected by the current Wrangler configuration. This runtime/configuration split must be resolved and tested before any storefront is connected or credentials are configured.
 
 ## Current launch blockers
 
@@ -30,7 +30,7 @@ The iKhokha adapter must be integrated into the canonical IZAKHONO PAY Worker, r
 
 ### 2. Canonical API and payment-state contract
 
-The canonical merchant API must expose a stable create-intent response and authenticated intent-status lookup for consuming storefronts. It must return and verify the exact merchant, app, amount, currency, order reference, provider route, provider reference and canonical paid timestamp.
+The canonical merchant API must expose a stable create-intent response and authenticated intent-status lookup for consuming storefronts. It must return and verify the exact merchant app, amount, currency, internal intent ID, provider route, provider reference and canonical paid timestamp. A storefront order is bound to the returned intent ID in its own order ledger; it must not assume the gateway exposes an `merchant_reference` property unless that field is explicitly added to the gateway contract.
 
 The current D1 Worker exposes `POST /v1/payment-intents` and `GET /v1/payment-intents/{id}`; the Topic PDF checkout branch currently expects a different `/api/v1/intents` facade. These contracts must be reconciled before checkout is enabled.
 
