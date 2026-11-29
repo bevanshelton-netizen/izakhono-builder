@@ -49,9 +49,9 @@ jobs:
             --name izakhono-pay-web-ci \
             --publish 127.0.0.1:18088:8080 \
             --read-only \
-            --tmpfs /var/cache/nginx:rw,noexec,nosuid,size=64m,uid=101,gid=101,mode=0750 \
-            --tmpfs /var/run \
-            --tmpfs /tmp \
+            --tmpfs /var/cache/nginx:rw,noexec,nosuid,size=64m,uid=101,gid=101,mode=0700 \
+            --tmpfs /var/run:rw,noexec,nosuid,size=16m,uid=101,gid=101,mode=0700 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=16m,uid=101,gid=101,mode=0700 \
             --cap-drop ALL \
             --security-opt no-new-privileges:true \
             izakhono-pay-web:ci
