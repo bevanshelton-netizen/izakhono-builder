@@ -78,10 +78,16 @@ export function createSchedulerServer({
     let lease;
     try { lease=await heartbeat(); }
     catch { return null; }
+    const heartbeatAt=Date.parse(lease?.heartbeatAt);
     const expires=Date.parse(lease?.leaseExpiresAt);
+    const leaseSeconds=lease?.leaseSeconds;
+    const age=now()-heartbeatAt;
     if(lease?.nodeId!=='NODE01' || lease?.region!==nodeRegion ||
        lease?.capacityClass!=='owned' || lease?.status!=='agent-responsive' ||
-       !Number.isFinite(expires) || expires<=now()) return null;
+       !Number.isInteger(leaseSeconds) || leaseSeconds<1 || leaseSeconds>60 ||
+       !Number.isFinite(heartbeatAt) || age < -5_000 || age > leaseSeconds*1000 ||
+       !Number.isFinite(expires) || expires<=now() ||
+       expires>heartbeatAt+leaseSeconds*1000+1_000) return null;
     return lease;
   }
 
