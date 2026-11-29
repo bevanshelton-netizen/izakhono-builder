@@ -76,19 +76,25 @@ export async function topicPdfCheckoutRoute(req:Request,env:CheckoutEnv,url:URL)
     return json({ok:paid,paid,libraryUrl:paid?'/topic-guides/#library':null},paid?200:202);
   }
   const slug=String(body?.publicationSlug||''); if(!/^[a-z0-9-]{8,120}$/.test(slug)) return json({ok:false,error:'Invalid publication.'},400);
+  const idempotencyKey=(req.headers.get('idempotency-key')||'').trim(); if(!/^[A-Za-z0-9._:-]{8,120}$/.test(idempotencyKey)) return json({ok:false,error:'A valid Idempotency-Key header is required.'},400);
   const billing=await verifyBillingCountry(env,customer,body); if(!billing) return json({ok:false,error:'Billing country could not be independently verified. Checkout is unavailable.'},503);
   let price; try { price=resolveTopicPdfPrice({verifiedBillingCountry:billing.country,usdCollectionEnabled:false}); } catch(e) { return json({ok:false,error:e instanceof Error?e.message:'Pricing unavailable.'},503); }
   if(price.currency!=='ZAR') return json({ok:false,error:'This payment route does not support the required currency.'},503);
   const publication=await env.DB.prepare("SELECT id,title FROM topic_pdf_publications WHERE slug=? AND status='published' AND sale_storage_key IS NOT NULL LIMIT 1").bind(slug).first<any>();
   if(!publication) return json({ok:false,error:'This guide is not currently available for purchase.'},404);
+  const owned=await env.DB.prepare("SELECT id FROM topic_pdf_customer_entitlements WHERE customer_id=? AND publication_id=? AND status='active' LIMIT 1").bind(customer.id,publication.id).first();
+  if(owned) return json({ok:true,alreadyOwned:true,libraryUrl:'/topic-guides/#library'});
+  const previous=await env.DB.prepare('SELECT id,status,checkout_url,amount_minor,currency FROM topic_pdf_checkout_orders WHERE customer_id=? AND idempotency_key=? LIMIT 1').bind(customer.id,idempotencyKey).first<any>();
+  if(previous) return json({ok:true,duplicate:true,paid:previous.status==='paid',orderId:previous.id,checkoutUrl:previous.checkout_url||null,amountMinor:previous.amount_minor,currency:previous.currency},previous.status==='paid'?200:201);
   const orderId=id('tpdford_'), now=new Date().toISOString(), merchantSlug=String(env.IZAKHONO_PAY_APP_SLUG||'');
+  if(!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(merchantSlug)||!env.IZAKHONO_PAY_URL||!env.IZAKHONO_PAY_API_KEY) return json({ok:false,error:'IZAKHONO PAY is not configured.'},503);
   if(!env.TOPIC_PDF_PUBLIC_BASE_URL) return json({ok:false,error:'Storefront return URL is not configured.'},503);
   let base:URL; try { base=httpsUrl(env.TOPIC_PDF_PUBLIC_BASE_URL); } catch { return json({ok:false,error:'Storefront URL configuration is invalid.'},503); }
-  await env.DB.prepare("INSERT INTO topic_pdf_checkout_orders(id,customer_id,publication_id,market,billing_country,billing_verification_id,amount_minor,currency,merchant_slug,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'creating',?,?)").bind(orderId,customer.id,publication.id,price.market,billing.country,billing.verificationId,price.amountMinor,price.currency,merchantSlug,now,now).run();
+  await env.DB.prepare("INSERT INTO topic_pdf_checkout_orders(id,customer_id,publication_id,market,billing_country,billing_verification_id,amount_minor,currency,merchant_slug,idempotency_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'creating',?,?)").bind(orderId,customer.id,publication.id,price.market,billing.country,billing.verificationId,price.amountMinor,price.currency,merchantSlug,idempotencyKey,now,now).run();
   try {
     const created=await createIntent(env,{orderId,amountMinor:price.amountMinor,currency:price.currency,email:customer.email,idempotencyKey:orderId,returnUrl:new URL('/topic-guides/?payment=return&order='+encodeURIComponent(orderId),base).toString(),cancelUrl:new URL('/topic-guides/?payment=cancel&order='+encodeURIComponent(orderId),base).toString()});
     if(created.intent.routed_provider!=='ikhokha') throw new Error('PAYMENT_PROVIDER_NOT_IKHOKHA');
-    await env.DB.prepare("UPDATE topic_pdf_checkout_orders SET intent_id=?,status=?,updated_at=? WHERE id=? AND status='creating'").bind(created.intent.id,created.intent.status==='paid'?'requires_action':'requires_action',new Date().toISOString(),orderId).run();
+    await env.DB.prepare("UPDATE topic_pdf_checkout_orders SET intent_id=?,checkout_url=?,status=?,updated_at=? WHERE id=? AND status='creating'").bind(created.intent.id,created.intent.checkout_url||null,'requires_action',new Date().toISOString(),orderId).run();
     const order=await env.DB.prepare('SELECT * FROM topic_pdf_checkout_orders WHERE id=?').bind(orderId).first<any>();
     if(created.intent.status==='paid') { const paid=await verifyAndGrant(env,order,customer.id); if(paid) return json({ok:true,paid:true,orderId,libraryUrl:'/topic-guides/#library'}); }
     return json({ok:true,paid:false,orderId,checkoutUrl:created.intent.checkout_url,amountMinor:price.amountMinor,currency:price.currency},201);
