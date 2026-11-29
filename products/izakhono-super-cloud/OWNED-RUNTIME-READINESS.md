@@ -2,9 +2,9 @@
 
 ## NODE01 capacity telemetry and dispatch gate
 
-The authenticated NODE01 heartbeat now includes a point-in-time resource sample from the agent-visible operating-system view: available parallelism, one-minute load, load per CPU, total/free memory, available-memory percentage, persistent data-volume total/available bytes, available-disk percentage, and sample timestamp. This is telemetry, not a claim about dedicated physical host specifications or guaranteed workload capacity. Container namespaces and runtime limits can affect what the agent sees; disk telemetry describes the filesystem backing the agent data directory, which may be a container volume rather than the whole host disk; accelerator capacity is not yet certified.
+The authenticated NODE01 heartbeat now includes a point-in-time resource sample from the agent-visible operating-system view: agent-visible parallelism, effective CPU quota, one-minute load, load per effective CPU, effective total/free memory, available-memory percentage, persistent data-volume total/available bytes, available-disk percentage, and sample timestamp. When cgroup v2 controls are mounted, NODE01 reads `cpu.max`, `memory.max`, and `memory.current` and constrains effective CPU/memory capacity to those limits. Unlimited cgroup controls are reported as unlimited, not guessed. When cgroup v2 is absent, the sample explicitly reports that no cgroup-v2 limits were detected. This is telemetry, not a claim about dedicated physical host specifications or guaranteed workload capacity. Cgroup v2 limits are applied when observable; unsupported or malformed cgroup data fails the sample closed. Disk telemetry describes the filesystem backing the agent data directory, which may be a container volume rather than the whole host disk; accelerator capacity is not yet certified.
 
-The scheduler requires a structurally valid capacity sample no older than 30 seconds, rejects future-dated samples beyond clock tolerance, and applies conservative admission thresholds: load per CPU must not exceed 1.5 and available memory must be at least 20%, and the agent data volume must have at least 10% available space. Missing, malformed, stale, overloaded, or memory-starved samples block both scheduling and dispatch. The accepted sample is recorded with the plan for later audit.
+The scheduler validates effective CPU cores and checks load against the effective quota (not just the host-visible CPU count). It requires a structurally valid capacity sample no older than 30 seconds, rejects future-dated samples beyond clock tolerance, and applies conservative admission thresholds: load per CPU must not exceed 1.5 and available memory must be at least 20%, and the agent data volume must have at least 10% available space. Missing, malformed, stale, overloaded, or memory-starved samples block both scheduling and dispatch. The accepted sample is recorded with the plan for later audit.
 
 A responsive heartbeat alone is not sufficient for work assignment. Capacity is only established operationally when NODE01 runs on a commissioned host and its reported metrics have been validated against that host's actual resource limits. No host has been commissioned by this code change, and no production capacity is being claimed.
 
@@ -50,7 +50,7 @@ Before installing production workloads, record and verify:
 6. Time synchronisation, hostname, stable addressing strategy, and DNS authority.
 7. Docker/OCI runtime version and daemon security configuration.
 8. Encrypted secret delivery; no credentials committed to Git or embedded in images.
-9. Persistent-volume layout, capacity thresholds, and disk monitoring.
+9. Persistent-volume layout, capacity thresholds, and disk monitoring and verified cgroup v2 CPU/memory limits where applicable.
 10. Encrypted off-host backups, retention, restore test, and recovery-point objective.
 11. Health monitoring, alert routing, audit log retention, and incident owner.
 12. Deployment rollback and a tested recovery procedure.
