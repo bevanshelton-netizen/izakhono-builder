@@ -7,10 +7,11 @@ const db = {
     return {
       bind(...values: unknown[]) {
         return {
-          async first() {
-            return values[0] === "owner_primary"
+          async first<T = Record<string, unknown>>() {
+            const row = values[0] === "owner_primary"
               ? { principal_id: "owner_primary", tenant_id: "izakhono", role: "OWNER", active: 1 }
               : null;
+            return row as T | null;
           },
           async run() { statements.push({ sql, values }); return { success: true }; },
         };
