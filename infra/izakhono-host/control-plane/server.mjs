@@ -1,0 +1,135 @@
+import { createServer } from "node:http";
+
+const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
+const HOST = process.env.HOST ?? "0.0.0.0";
+const RELEASE = process.env.IZ_HOST_RELEASE ?? "0.1.0";
+const NODE_ID = process.env.IZ_HOST_NODE_ID ?? "CONTROL-PLANE-LOCAL";
+
+export function overview() {
+  return {
+    product: "IZAKHONO HOST",
+    release: RELEASE,
+    controlPlaneNode: NODE_ID,
+    controlPlaneStatus: "ready",
+    runtime: {
+      connected: false,
+      state: "not-connected",
+      approvedNodes: 0,
+      note: "No approved runtime host is connected. This control plane does not provision infrastructure."
+    },
+    launch: {
+      allowed: false,
+      blockers: ["approved-runtime-host-not-connected", "authentication-and-tenant-isolation-not-implemented"]
+    },
+    capabilities: {
+      dashboard: true,
+      readOnlyOverview: true,
+      provisioning: false,
+      customerAuthentication: false,
+      billing: false,
+      productionRouting: false
+    }
+  };
+}
+
+function sendJson(res, status, payload) {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff"
+  });
+  res.end(JSON.stringify(payload));
+}
+
+export function createHostServer() {
+  return createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (req.method !== "GET") {
+      res.setHeader("allow", "GET");
+      return sendJson(res, 405, { error: "method-not-allowed" });
+    }
+
+    if (url.pathname === "/health" || url.pathname === "/healthz") {
+      return sendJson(res, 200, {
+        status: "control-plane-ready",
+        runtimeConnected: false,
+        release: RELEASE
+      });
+    }
+
+    if (url.pathname === "/api/v1/overview") {
+      return sendJson(res, 200, overview());
+    }
+
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer"
+      });
+      return res.end(DASHBOARD);
+    }
+
+    return sendJson(res, 404, { error: "not-found" });
+  });
+}
+
+const DASHBOARD = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IZAKHONO HOST — Control Plane</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10141c;color:#eef2f7}
+body{max-width:960px;margin:0 auto;padding:2rem 1.25rem}
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid #303947;padding-bottom:1rem}
+h1{font-size:1.5rem;margin:.2rem 0} .eyebrow{color:#9fb1c8;letter-spacing:.12em;font-size:.75rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1.5rem 0}
+.card{background:#1a2230;border:1px solid #303947;border-radius:12px;padding:1.1rem}
+.status{font-size:1.1rem;font-weight:700} .muted{color:#a8b6c8}
+.warning{border-left:4px solid #d6a44b;padding:.8rem 1rem;background:#29251c;border-radius:4px}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><div><div class="eyebrow">IZAKHONO NETWORK</div><h1>HOST Control Plane</h1></div><span class="muted">Foundation · Read-only</span></header>
+<p class="muted">A locally runnable foundation for our own hosting platform. No vendor runtime dependency.</p>
+<div id="status" class="warning" role="status">Loading verified control-plane status…</div>
+<div id="cards" class="grid"></div>
+<p class="muted">This console is an engineering foundation, not a public customer portal. Authentication, tenant isolation and an approved runtime are required before external exposure or provisioning.</p>
+<script>
+(async()=>{
+ const status=document.querySelector("#status"),cards=document.querySelector("#cards");
+ try{
+  const r=await fetch("/api/v1/overview",{cache:"no-store"});
+  if(!r.ok) throw new Error("Overview request failed");
+  const d=await r.json();
+  status.textContent="Runtime not connected — provisioning and public launch remain blocked.";
+  const rows=[
+   ["Control plane",d.controlPlaneStatus],
+   ["Release",d.release],
+   ["Control-plane identity",d.controlPlaneNode],
+   ["Approved runtime nodes",String(d.runtime.approvedNodes)],
+   ["Provisioning",d.capabilities.provisioning?"enabled":"disabled"],
+   ["Launch gate",d.launch.allowed?"open":"blocked"]
+  ];
+  for(const [label,value] of rows){
+   const card=document.createElement("section");card.className="card";
+   const h=document.createElement("div");h.className="muted";h.textContent=label;
+   const v=document.createElement("div");v.className="status";v.textContent=value;
+   card.append(h,v);cards.append(card);
+  }
+ }catch(e){status.textContent="Status unavailable. Treat runtime as blocked.";status.setAttribute("aria-live","assertive");}
+})();
+</script>
+</body>
+</html>`;
+ 
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  createHostServer().listen(PORT, HOST, () => {
+    process.stdout.write(`IZAKHONO HOST control plane listening on ${HOST}:${PORT}\n`);
+  });
+}
