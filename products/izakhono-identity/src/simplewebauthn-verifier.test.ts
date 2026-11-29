@@ -15,7 +15,7 @@ async function main() {
   assert.equal(registration.authenticatorSelection?.authenticatorAttachment, "platform");
   assert.equal(registration.authenticatorSelection?.residentKey, "required");
   assert.equal(registration.authenticatorSelection?.userVerification, "required");
-  assert.equal(registration.challenge, isoBase64URL.fromString(challenge));
+  assert.equal(registration.challenge, isoBase64URL.fromUTF8String(challenge));
   assert.deepEqual(registration.pubKeyCredParams.map(item => item.alg), [-7, -257]);
 
   const authentication = await createAdminAuthenticationOptions({
@@ -23,7 +23,7 @@ async function main() {
   });
   assert.equal(authentication.rpId, "admin.izakhono.example");
   assert.equal(authentication.userVerification, "required");
-  assert.equal(authentication.challenge, isoBase64URL.fromString(challenge));
+  assert.equal(authentication.challenge, isoBase64URL.fromUTF8String(challenge));
   assert.equal(authentication.allowCredentials, undefined);
   console.log("IZAKHONO SimpleWebAuthn ceremony option tests: PASS");
 }
