@@ -26,6 +26,7 @@ on:
       - 'migrations/**'
       - 'public/**'
       - 'scripts/validate-izakhono-pwa.mjs'
+      - 'scripts/validate-admin-passkey-migration.mjs'
       - '.github/workflows/izakhono-admin-passkey.yml'
 
 permissions:
