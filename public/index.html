@@ -81,6 +81,7 @@
       <div class="ey">CREATE</div><h2>New application</h2>
       <div class="lock"><b>Owner access:</b> use your enrolled Android passkey for normal sign-in. The existing owner credential is only needed to bootstrap the first trusted device or for recovery.</div>
       <div class="field"><label>Trusted Android device</label><div class="secret"><button class="btn primary" id="passkeyLogin" type="button">Sign in with passkey</button><button class="btn" id="passkeyEnroll" type="button">Register this device</button><button class="btn" id="passkeyLogout" type="button" hidden>Sign out</button></div><div class="message" id="passkeyMsg" aria-live="polite"></div><div class="note">After the first owner verification and device registration, use the phone's secure passkey prompt. IZAKHONO never receives your fingerprint or screen-lock PIN.</div></div>
+      <div class="field"><label>Trusted device inventory</label><div class="secret"><button class="btn" id="passkeyDevices" type="button">Manage trusted devices</button></div><div id="passkeyDevicesList" class="projects"></div></div>
       <div class="field"><label>Builder admin secret</label><div class="secret"><input id="secret" type="password" autocomplete="off" placeholder="Private admin secret"><button class="btn" type="button" onclick="saveSecret()">Unlock</button></div></div>
       <div class="field">
         <label>Import IZAKHONO Builder handoff</label>
@@ -116,7 +117,7 @@ async function api(path,opts={}){const headers=new Headers(opts.headers||{});if(
 async function health(){try{const d=await api('/api/health');healthDot.className='dot ok';healthText.textContent=d.ok?'Engine ready':'Database not ready'}catch{healthText.textContent='Engine offline'}}
 async function loadModules(){try{const d=await api('/api/modules');state.modules=d.modules||[];modules.innerHTML=state.modules.map(m=>`<label class="module"><input type="checkbox" name="module" value="${esc(m.key)}"><b>${esc(m.label)}</b><span>${esc(m.detail)}</span></label>`).join('')}catch(e){modules.innerHTML=`<div class="bad">${esc(e.message)}</div>`}}
 function saveSecret(){state.secret=secret.value.trim();if(!state.secret){alert('Enter the builder admin secret.');return}state.authenticated=true;sessionStorage.setItem('iz_builder_secret',state.secret);unlockOwner()}
-async function unlockOwner(){await Promise.allSettled([loadCapabilities(),loadProjects()])}
+async function unlockOwner(){await Promise.allSettled([loadCapabilities(),loadProjects(),loadPasskeyDevices()])}
 async function loadCapabilities(){const el=document.querySelector('#automationStatus');if(!state.authenticated){state.capabilities=null;el.className='automation';el.innerHTML='<div class="light"></div><div><b>Repository Autopilot locked</b><span>Unlock Owner Access to inspect repository capability.</span></div>';return}try{const d=await api('/api/automation-capabilities');state.capabilities=d.capabilities||{};const own=Boolean(state.capabilities.internal_repository);const mirror=Boolean(state.capabilities.github_repository_publish);el.className=own?'automation ready':'automation';el.innerHTML=own?`<div class="light"></div><div><b>IZAKHONO repository is the source of truth</b><span>Validated generated source is committed internally. External GitHub mirror: ${mirror?'ready':'optional and not configured'}.</span></div>`:'<div class="light"></div><div><b>Internal repository unavailable</b><span>The sovereign repository layer did not report ready.</span></div>'}catch(e){state.capabilities=null;el.className='automation';el.innerHTML=`<div class="light"></div><div><b>Repository capability unavailable</b><span>${esc(e.message)}</span></div>`}}
 function generatedState(p){const g=p?.recipe?.generated||null;return {g,validated:Boolean(g?.validation?.passed),revision:String(g?.revision||''),internal:g?.internal_repository||null,repository:g?.repository||null}}
 function projectCard(p){const {g,validated,revision,internal,repository}=generatedState(p);const canPublish=Boolean(state.capabilities?.github_repository_publish);const preview=validated&&revision?`/preview/${encodeURIComponent(p.slug)}/${encodeURIComponent(revision)}/`:'';let proof='';if(g){proof+=`<div><strong>Generated:</strong> ${esc(g.generator||'IZAKHONO BUILDER')} · ${Object.keys(g.files||{}).length} files${revision?` · revision ${esc(revision)}`:''}</div>`}if(g?.validation){proof+=`<div><strong>Validation:</strong> ${g.validation.passed?'PASSED':'FAILED'} · ${(g.validation.checks||[]).filter(x=>x.passed).length}/${(g.validation.checks||[]).length} checks</div>`}if(internal){proof+=`<div><strong>IZAKHONO repository:</strong> ${esc(internal.slug||p.slug)} · head ${esc(internal.head_commit_id||'pending')} · private</div>`}if(repository){proof+=`<div><strong>External mirror:</strong> ${esc(repository.full_name||'private repository')} · ${esc(repository.visibility||'private')}</div>`}return `<article class="project"><div class="projectTop"><div class="projectTitle">${esc(p.name)}</div><span class="badge">${esc(p.status)}</span>${validated?'<span class="badge ready">technical proof passed</span>':''}${internal?'<span class="badge own">IZAKHONO repo committed</span>':''}${repository?'<span class="badge repo">external mirror published</span>':''}</div><div class="projectMeta">${esc(p.slug)} · ${esc(p.category)}</div><div class="chips">${(p.modules||[]).map(m=>`<span class="chip">${esc(m)}</span>`).join('')||'<span class="chip">core only</span>'}</div>${proof?`<div class="proof">${proof}</div>`:''}<div class="projectActions"><button class="btn" onclick="plan('${p.id}')">Build plan</button>${p.recipe?`<button class="btn primary" onclick="generateProject('${p.id}')">${g?'Regenerate package':'Generate repository package'}</button><button class="btn" onclick="viewRecipe('${p.id}')">View recipe</button>`:''}${g?`<button class="btn" onclick="validateProject('${p.id}')">Validate & commit</button>`:''}${internal?`<button class="btn" onclick="viewInternalRepository('${p.id}')">View IZAKHONO repository</button>`:''}${preview?`<a class="btn" href="${preview}" target="_blank" rel="noopener">Open revision preview</a>`:''}${validated&&!repository?`<button class="btn" ${canPublish?'':`disabled title="Optional external mirror publisher is not configured"`} onclick="publishRepository('${p.id}')">Mirror to private GitHub repo</button>`:''}${repository?.url?`<a class="btn" href="${esc(repository.url)}" target="_blank" rel="noopener">Open private mirror</a>`:''}</div></article>`}
@@ -258,6 +259,40 @@ function credentialJSON(credential,registration){
   }
   return {id:credential.id,rawId:bufferToBase64url(credential.rawId),type:credential.type,response,clientExtensionResults:credential.getClientExtensionResults?.()||{}};
 }
+async function loadPasskeyDevices(){
+  const root=document.querySelector('#passkeyDevicesList');
+  if(!state.authenticated){root.innerHTML='';return}
+  try{
+    const data=await api('/api/admin/passkeys');
+    const items=data.credentials||[];
+    if(!items.length){root.innerHTML='<div class="note">No trusted passkeys are enrolled yet.</div>';return}
+    root.innerHTML=items.map(item=>{
+      const revoked=Boolean(item.revokedAt);
+      const created=item.createdAt?new Date(item.createdAt).toLocaleString():'Date unavailable';
+      return '<article class="project"><div class="projectTop"><b>IZAKHONO trusted passkey</b><span class="badge '+(revoked?'':'ready')+'">'+(revoked?'revoked':'active')+'</span></div><div class="projectMeta">Enrolled '+esc(created)+'</div><div class="projectActions">'+(!revoked?'<button class="btn danger" type="button" data-revoke-passkey="'+esc(item.id)+'">Revoke this device</button>':'')+'</div></article>';
+    }).join('');
+    root.querySelectorAll('[data-revoke-passkey]').forEach(button=>button.addEventListener('click',()=>revokePasskey(button.getAttribute('data-revoke-passkey'))));
+  }catch(error){root.innerHTML='<div class="note bad">'+esc(error?.message||'Device inventory unavailable')+'</div>'}
+}
+async function revokePasskey(id){
+  const msg=document.querySelector('#passkeyMsg');
+  if(!confirm('Revoke this trusted device? Its active administrator sessions will be invalidated immediately.'))return;
+  try{
+    msg.className='message';msg.textContent='Requesting fresh passkey verification for device revocation…';
+    const start=await api('/api/admin/passkeys/'+encodeURIComponent(id)+'/revoke/options',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+    const credential=await navigator.credentials.get({publicKey:webauthnOptions(start.options,false)});
+    if(!credential)throw new Error('Passkey step-up was cancelled');
+    await api('/api/admin/passkeys/'+encodeURIComponent(id)+'/revoke',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:start.challengeId,response:credentialJSON(credential,false)})});
+    msg.className='message good';msg.textContent='Device revoked. Sessions issued by that passkey have been invalidated.';
+    await loadPasskeyDevices();
+    const session=await api('/api/admin/session');
+    if(!session.authenticated){
+      state.authenticated=false;state.secret='';sessionStorage.removeItem('iz_builder_secret');
+      document.querySelector('#passkeyLogout').hidden=true;
+      document.querySelector('#projects').innerHTML='<div class="empty">This device was revoked and is now signed out.</div>';
+    }
+  }catch(error){msg.className='message bad';msg.textContent=error?.message||'Device revocation failed'}
+}
 async function loginWithPasskey(){
   const msg=document.querySelector('#passkeyMsg');const button=document.querySelector('#passkeyLogin');
   if(!window.PublicKeyCredential||!navigator.credentials){msg.className='message bad';msg.textContent='This browser does not support passkeys. Use the existing owner credential or a supported Android browser.';return}
@@ -303,6 +338,7 @@ async function logoutPasskey(){
 document.querySelector('#passkeyLogin').addEventListener('click',loginWithPasskey);
 document.querySelector('#passkeyEnroll').addEventListener('click',enrollTrustedDevice);
 document.querySelector('#passkeyLogout').addEventListener('click',logoutPasskey);
+document.querySelector('#passkeyDevices').addEventListener('click',loadPasskeyDevices);
 async function refreshAdminSession(){
   try{
     const session=await api('/api/admin/session');
