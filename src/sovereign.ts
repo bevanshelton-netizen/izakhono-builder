@@ -1328,6 +1328,24 @@ export default {
   async fetch(req: Request, env: any): Promise<Response> {
     const url = new URL(req.url);
 
+    // Owner portfolio command centre: static, dependency-free dashboard.
+    if ((url.pathname === '/portfolio' || url.pathname === '/portfolio/') && req.method === 'GET') {
+      const page = new URL(req.url);
+      page.pathname = '/portfolio/index.html';
+      const asset = await env.ASSETS.fetch(new Request(page.toString(), req));
+      const headers = new Headers(asset.headers);
+      headers.set('x-content-type-options', 'nosniff');
+      headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+      headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+      headers.set('cache-control', 'public, max-age=0, must-revalidate');
+      headers.delete('content-length');
+      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+    }
+
+    if (url.pathname === '/projects' || url.pathname === '/projects/') {
+      return Response.redirect(new URL('/portfolio/', req.url).toString(), 302);
+    }
+
     if ((url.pathname === '/jarvis' || url.pathname === '/jarvis/') && req.method === 'GET') {
       const page = new URL(req.url);
       page.pathname = '/jarvis/index.html';
