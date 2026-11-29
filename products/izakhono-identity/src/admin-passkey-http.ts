@@ -245,19 +245,54 @@ export async function adminPasskeyHttpRoute(
     }
   }
 
+  const revokeOptions = path.match(/^\/api\/admin\/passkeys\/([^/]+)\/revoke\/options$/);
+  if (revokeOptions && request.method === "POST") {
+    if (!configured(env)) return response({ ok: false, error: "Passkey management is not configured" }, 503);
+    if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    if (!(await ownerCheck(request, env))) return response({ ok: false, error: "An authenticated owner session is required" }, 401);
+    try {
+      const { stores, passkeys } = service(env);
+      const principal = await resolveAdminSession({ cookieHeader: request.headers.get("cookie"), store: stores, idleTtlSeconds: 1800 });
+      if (!principal || principal.subjectId !== ownerSubject(env) || !principal.roles.includes("owner")) {
+        return response({ ok: false, error: "A trusted owner passkey session is required" }, 401);
+      }
+      const credentialRecordId = decodeURIComponent(revokeOptions[1]);
+      const credential = (await stores.listForSubject(principal.subjectId)).find(item => item.id === credentialRecordId && !item.revokedAt);
+      if (!credential) return response({ ok: false, error: "Active credential not found" }, 404);
+      const challenge = await passkeys.beginStepUp(principal.subjectId, "admin:passkey:revoke");
+      const options = await createAdminAuthenticationOptions({ challenge: challenge.challenge, rpId: env.ADMIN_RP_ID! });
+      return response({ ok: true, challengeId: challenge.challengeId, options });
+    } catch {
+      return response({ ok: false, error: "Could not start action-bound passkey verification" }, 503);
+    }
+  }
+
   const revoke = path.match(/^\/api\/admin\/passkeys\/([^/]+)\/revoke$/);
   if (revoke && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey management is not configured" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
-    if (!isLegacyOwnerSecret(request, env) || !(await ownerCheck(request, env))) {
-      return response({ ok: false, error: "Fresh owner verification is required for credential revocation" }, 401);
+    if (!(await ownerCheck(request, env))) return response({ ok: false, error: "An authenticated owner session is required" }, 401);
+    const body = await readBody(request);
+    if (!body?.challengeId || !body?.response || typeof body.response.id !== "string") {
+      return response({ ok: false, error: "Action-bound challenge and WebAuthn assertion are required" }, 400);
     }
     try {
-      const { passkeys } = service(env);
-      await passkeys.revokeCredential(ownerSubject(env), decodeURIComponent(revoke[1]));
+      const { stores, passkeys } = service(env);
+      const principal = await resolveAdminSession({ cookieHeader: request.headers.get("cookie"), store: stores, idleTtlSeconds: 1800 });
+      if (!principal || principal.subjectId !== ownerSubject(env) || !principal.roles.includes("owner")) {
+        return response({ ok: false, error: "A trusted owner passkey session is required" }, 401);
+      }
+      await passkeys.finishStepUp({
+        subjectId: principal.subjectId,
+        credentialId: body.response.id,
+        challengeId: String(body.challengeId),
+        action: "admin:passkey:revoke",
+        response: body.response,
+      });
+      await passkeys.revokeCredential(principal.subjectId, decodeURIComponent(revoke[1]));
       return response({ ok: true, revoked: true });
     } catch {
-      return response({ ok: false, error: "Credential revocation failed" }, 409);
+      return response({ ok: false, error: "Action-bound credential revocation failed" }, 409);
     }
   }
 
