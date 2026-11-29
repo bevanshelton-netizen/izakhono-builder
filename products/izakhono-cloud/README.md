@@ -47,3 +47,5 @@ Current direction: IZAKHONO CLOUD is the customer-facing product and shared cont
 The existing SUPER CLOUD server is a prototype: it uses JSON-file state and a single global admin token, lacks tenant/project-scoped route authorization, and its promote handler currently writes health/rollback flags without proving real checks. Do not expose it as a production customer control plane until those issues are resolved.
 
 See [EXISTING-SUPER-CLOUD-INTEGRATION-AUDIT-V1.md](./EXISTING-SUPER-CLOUD-INTEGRATION-AUDIT-V1.md) for the source review, integration boundary and remediation sequence.
+
+Persistence and API trust-boundary design is documented in [CONTROL-PLANE-PERSISTENCE-API-DESIGN-V1.md](./CONTROL-PLANE-PERSISTENCE-API-DESIGN-V1.md). It selects the existing SUPER CLOUD PostgreSQL service as the intended authoritative store, subject to runtime verification, and specifies FORTRESS verification, tenant-scoped authorization, durable jobs, idempotency, quotas, approvals and append-only audit requirements. It does not apply migrations or connect to a live database.
