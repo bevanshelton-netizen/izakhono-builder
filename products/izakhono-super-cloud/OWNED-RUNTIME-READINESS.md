@@ -114,3 +114,17 @@ bash products/izakhono-super-cloud/scripts/node01-host-preflight.sh
 The script reports OS release, CPU architecture, kernel, systemd state, Node.js version, visible memory and filesystem capacity. It checks Docker daemon access only when `OCI_RUNTIME_ENABLED=true`; registry-only mode does not require Docker access. It performs no installation, account creation, firewall changes, secret handling, or provisioning. A successful result is **preflight passed**, not host acceptance or production readiness.
 
 The preflight deliberately leaves ownership, provider billing, firewall review, secret delivery, persistent-volume selection, encrypted off-host backup, restore evidence, monitoring, DNS/TLS and rollback as documented operator sign-offs. Capture those separately in the host acceptance record. Do not paste secret values or private keys into that record.
+
+## Tenant authorization boundary — production blocker
+
+The current scheduler and NODE01 APIs are **trusted internal control-plane interfaces**, authenticated with a shared service/admin bearer token. They are not tenant-facing APIs and do not implement per-tenant authorization. The workload ID format may include a tenant prefix, but that prefix is an identifier only; it is not an authorization boundary.
+
+Until a tenant-aware gateway and scoped authorization layer are implemented and tested:
+
+- Never expose scheduler or node-agent admin endpoints directly to customers or the public internet.
+- Never issue the shared control-plane token to a tenant, customer application, or browser.
+- Tenant identity must be established by the trusted identity layer, not accepted as an unverified request-body claim.
+- The gateway must enforce tenant ownership for workload create, read, stop/cancel, logs and plan lookup; cross-tenant access must be denied and audited.
+- The node-agent service token must remain limited to trusted internal services on the private network.
+
+Per-tenant authorization, cross-tenant isolation tests, and audit evidence are mandatory release gates before any multi-tenant production use or LIVE designation. The current internal admin-token checks do not satisfy that gate.
