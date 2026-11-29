@@ -18,6 +18,8 @@ async function main() {
   const policy = new D1FortressPasskeyPolicy(db);
   assert.equal(await policy.allow({ subjectId: "owner_primary", action: "admin:login" }), true);
   assert.equal(await policy.allow({ subjectId: "owner_primary", action: "passkey:enroll" }), true);
+  assert.equal(await policy.allow({ subjectId: "owner_primary", action: "admin:passkey:step-up" }), true);
+  assert.equal(await policy.allow({ subjectId: "owner_primary", action: "admin:passkey:revoke" }), true);
   assert.equal(await policy.allow({ subjectId: "", action: "admin:access" }), false);
   await policy.record({
     type: "admin.passkey.authentication",
