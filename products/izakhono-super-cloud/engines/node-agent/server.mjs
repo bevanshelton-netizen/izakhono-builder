@@ -13,17 +13,22 @@ const REGION = process.env.NODE_REGION || 'za-jhb-01';
 const CAPACITY_CLASS = process.env.CAPACITY_CLASS || 'owned';
 const MAX_BODY_BYTES = 64 * 1024;
 
-function sampleCapacity() {
+async function sampleCapacity(dataDir) {
   const cpuCount = Math.max(1, typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length);
   const [load1] = os.loadavg();
   const totalMemoryBytes = os.totalmem();
   const freeMemoryBytes = os.freemem();
+  const disk = await fs.statfs(dataDir);
+  const diskTotalBytes = disk.blocks * disk.bsize;
+  const diskAvailableBytes = disk.bavail * disk.bsize;
   return {
     scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount,
     load1: Number.isFinite(load1) ? load1 : 0,
     loadPerCpu: (Number.isFinite(load1) ? load1 : 0) / cpuCount,
     totalMemoryBytes, freeMemoryBytes,
-    memoryAvailablePercent: totalMemoryBytes > 0 ? (freeMemoryBytes / totalMemoryBytes) * 100 : 0
+    memoryAvailablePercent: totalMemoryBytes > 0 ? (freeMemoryBytes / totalMemoryBytes) * 100 : 0,
+    diskTotalBytes, diskAvailableBytes,
+    diskAvailablePercent: diskTotalBytes > 0 ? (diskAvailableBytes / diskTotalBytes) * 100 : 0
   };
 }
 
@@ -57,9 +62,10 @@ function send(res, status, payload) {
 
 export function createNodeAgentServer({
   adminToken = '', nodeId = NODE_ID, region = REGION,
-  capacityClass = CAPACITY_CLASS, ociRuntime = null, getCapacity = sampleCapacity,
+  capacityClass = CAPACITY_CLASS, ociRuntime = null, getCapacity = null,
   dataDir = process.env.DATA_DIR || '/var/lib/node-agent'
 } = {}) {
+  const capacityProvider = getCapacity || (() => sampleCapacity(dataDir));
   const workloads = new Map();
   let stateLoaded = false;
   let writeQueue = Promise.resolve();
@@ -119,7 +125,7 @@ export function createNodeAgentServer({
       try {
         await loadState();
         checks.workloadState = stateLoaded;
-        const capacity = await getCapacity();
+        const capacity = await capacityProvider();
         const sampledAt = Date.parse(capacity?.sampledAt);
         const sampleAge = Date.now() - sampledAt;
         checks.capacitySample = capacity?.scope === 'agent-visible-os' &&
@@ -127,6 +133,12 @@ export function createNodeAgentServer({
           Number.isFinite(capacity.totalMemoryBytes) && capacity.totalMemoryBytes > 0 &&
           Number.isFinite(capacity.freeMemoryBytes) && capacity.freeMemoryBytes >= 0 &&
           capacity.freeMemoryBytes <= capacity.totalMemoryBytes &&
+          Number.isFinite(capacity.diskTotalBytes) && capacity.diskTotalBytes > 0 &&
+          Number.isFinite(capacity.diskAvailableBytes) && capacity.diskAvailableBytes >= 0 &&
+          capacity.diskAvailableBytes <= capacity.diskTotalBytes &&
+          Number.isFinite(capacity.diskAvailablePercent) && capacity.diskAvailablePercent >= 0 &&
+          capacity.diskAvailablePercent <= 100 &&
+          Math.abs(capacity.diskAvailablePercent - capacity.diskAvailableBytes / capacity.diskTotalBytes * 100) < 1 &&
           Number.isFinite(sampledAt) && sampleAge >= -5_000 && sampleAge <= 30_000;
       } catch {}
       const ready = Object.values(checks).every(Boolean);
