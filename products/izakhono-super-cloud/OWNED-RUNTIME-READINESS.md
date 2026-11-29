@@ -84,3 +84,6 @@ Do not generate a real enrollment token until the actual target host and OS are 
 - Scheduler plans and node-agent workload records are written atomically to separate persistent named volumes. The Compose initialization service assigns those volumes to the non-root engine UID before the services start.
 - Restart recovery restores plan and workload records from those volumes. These local records are not off-host backups, and a single JSON-file store is a single-instance baseline—not a multi-scheduler HA database.
 - When OCI execution is explicitly enabled, NODE01 inspects persisted workload containers during state recovery and refreshes recorded status. Missing containers are marked `not-found`; the agent does not silently recreate them. This recovery path is covered with a fake runtime in CI, not certified against a commissioned host. OCI execution remains opt-in and must be verified on a commissioned host before any execution claim.
+
+
+- If the scheduler restarts while a plan is in `dispatching`, it marks that plan `dispatch-outcome-unknown` and does not automatically replay the request. An operator must reconcile the node-agent workload record before retrying, avoiding duplicate workload execution after an ambiguous network/process failure.
