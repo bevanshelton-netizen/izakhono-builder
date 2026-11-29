@@ -4,14 +4,14 @@
 BEGIN;
 
 -- Add a composite key so project membership and job references cannot cross tenants.
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'cloud_projects_id_tenant_unique'
   ) THEN
     ALTER TABLE cloud_projects ADD CONSTRAINT cloud_projects_id_tenant_unique UNIQUE (id, tenant_id);
   END IF;
-END $;
+END $$;
 
 CREATE TABLE IF NOT EXISTS cloud_memberships (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
