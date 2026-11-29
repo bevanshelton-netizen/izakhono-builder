@@ -46,4 +46,6 @@ assert.match(migration, /credential_id TEXT NOT NULL REFERENCES izakhono_admin_p
 for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   new Script(match[1], { filename: "public/index.html:inline-script" });
 }
+new Script(installer, { filename: "public/pwa-install.js" });
+new Script(worker, { filename: "public/service-worker.js" });
 console.log("IZAKHONO AI PWA static acceptance checks passed.");
