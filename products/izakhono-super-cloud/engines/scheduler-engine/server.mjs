@@ -106,6 +106,13 @@ export function createSchedulerServer({
       Number.isFinite(capacity.memoryAvailablePercent) && capacity.memoryAvailablePercent>=0 &&
       capacity.memoryAvailablePercent<=100 &&
       Math.abs(capacity.memoryAvailablePercent-(capacity.freeMemoryBytes/capacity.totalMemoryBytes*100))<1 &&
+      Number.isFinite(capacity.diskTotalBytes) && capacity.diskTotalBytes>0 &&
+      Number.isFinite(capacity.diskAvailableBytes) && capacity.diskAvailableBytes>=0 &&
+      capacity.diskAvailableBytes<=capacity.diskTotalBytes &&
+      Number.isFinite(capacity.diskAvailablePercent) && capacity.diskAvailablePercent>=0 &&
+      capacity.diskAvailablePercent<=100 &&
+      Math.abs(capacity.diskAvailablePercent-(capacity.diskAvailableBytes/capacity.diskTotalBytes*100))<1 &&
+      capacity.diskAvailablePercent>=10 &&
       Number.isFinite(sampledAt) && sampleAge>=-5_000 && sampleAge<=30_000 &&
       capacity.loadPerCpu<=1.5 && capacity.memoryAvailablePercent>=20;
     if(lease?.nodeId!=='NODE01' || lease?.region!==nodeRegion ||
