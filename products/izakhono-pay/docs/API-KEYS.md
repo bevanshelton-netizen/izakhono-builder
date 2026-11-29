@@ -1,6 +1,6 @@
-# IZAKHONO PAY — Merchant API Keys
+# I-Pay — Merchant API Keys
 
-Merchant API keys are the programmatic credentials used by a merchant's applications to call IZAKHONO PAY merchant-scoped APIs.
+Merchant API keys are the programmatic credentials used by a merchant's applications to call I-Pay merchant-scoped APIs.
 
 ## Security model
 
