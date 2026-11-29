@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check state backup and restore scripts
+        run: bash -n products/izakhono-super-cloud/ops/backup-state.sh products/izakhono-super-cloud/ops/restore-state.sh
       - name: Validate Compose stacks
         env:
           # Disposable validation-only values; never production credentials.
