@@ -84,3 +84,19 @@ Do not create a second competing hosting control plane. The Control Centre is th
 ## Honest deployment boundary
 
 Source code and CI can be built and tested independently. Actual production operation still requires an approved execution host, network reachability, configured credentials held outside chat, and owner-controlled account access. The system must expose these as explicit prerequisites rather than repeatedly asking the owner to troubleshoot opaque third-party dashboards.
+
+
+## Foundation artifacts
+
+- `console/index.html` — responsive, read-only owner dashboard shell. It starts in an explicit unconnected state and only renders values returned by the API. It accepts verified or partial snapshots and keeps unavailable values unknown.
+- `API-READ-ONLY-MVP.md` — read-only overview endpoint contract with per-source evidence status.
+- `NODE-AGENT-PROTOCOL-V1.md` — host identity, mutually authenticated agent channel, signed typed job envelope and narrow operation allowlist.
+- `AUTONOMY-AND-APPROVALS.md` — risk and approval matrix.
+
+## Implementation status
+
+**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, read-only API contract and node-agent protocol.
+
+**Not yet implemented or connected:** authenticated owner portal/session integration, overview API service, durable job store, approval service, actual node agent, production execution host, live telemetry and production deployment.
+
+The dashboard is not a live monitoring service until those connections exist. It must remain honest about unavailable sources.
