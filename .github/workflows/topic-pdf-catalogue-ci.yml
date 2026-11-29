@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feat/7-dollar-topic-pdf-publishing-v1]
     paths:
       - "products/topic-pdfs/**"
       - "products/izakhono-business-studio/ikhokha-pay-api.ts"
