@@ -37,6 +37,7 @@ CREATE INDEX IF NOT EXISTS idx_izakhono_passkey_credentials_subject
 CREATE TABLE IF NOT EXISTS izakhono_admin_sessions (
   id TEXT PRIMARY KEY,
   subject_id TEXT NOT NULL REFERENCES izakhono_admin_principals(subject_id),
+  credential_id TEXT NOT NULL REFERENCES izakhono_admin_passkey_credentials(credential_id),
   token_hash TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
@@ -45,5 +46,7 @@ CREATE TABLE IF NOT EXISTS izakhono_admin_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_izakhono_admin_sessions_subject
   ON izakhono_admin_sessions(subject_id);
+CREATE INDEX IF NOT EXISTS idx_izakhono_admin_sessions_credential
+  ON izakhono_admin_sessions(credential_id);
 CREATE INDEX IF NOT EXISTS idx_izakhono_admin_sessions_expiry
   ON izakhono_admin_sessions(expires_at);
