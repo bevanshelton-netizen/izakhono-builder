@@ -1,0 +1,25 @@
+{
+  "schema": "izakhono.zero-spend-policy/v1",
+  "mode": "R0_ZERO_SPEND",
+  "currency": "ZAR",
+  "maximumMonthlySpend": 0,
+  "maximumOneTimeSpend": 0,
+  "paidProvisioningAllowed": false,
+  "freeTrialAsProductionAllowed": false,
+  "automaticUpgradeAllowed": false,
+  "paidFallbackAllowed": false,
+  "paymentMethodRequiredAllowed": false,
+  "publicTrafficEnabled": false,
+  "livePaymentProcessingEnabled": false,
+  "productionVmProvisioned": false,
+  "requiresVerifiedProviderTerms": true,
+  "requiresPersistenceAndCapacityEvidence": true,
+  "requiresRecoveryTest": true,
+  "requiresExplicitUserApprovalForAnyChangeToSpendLimit": true,
+  "notes": [
+    "A cloud VM is not created by this policy file.",
+    "Do not invoke SentinelX compute_create, Contabo provision.sh, or any other billable provisioning operation in R0 mode.",
+    "Free web hosting is not equivalent to a persistent cloud VM.",
+    "Existing Supabase project remains in place; do not create a new paid project or migrate it under this policy."
+  ]
+}
