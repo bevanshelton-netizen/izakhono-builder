@@ -38,6 +38,18 @@ This document governs the transition from repository code to a real, IZAKHONO-co
 - The management registry previously returned zero enrolled hosts. This means no host is connected to that management plane; it does not prove that no cloud account or server exists elsewhere. It does not diminish NODE01's status as a real software component.
 - No production endpoint, public DNS/TLS route, backup/restore drill, or failover drill is certified by this document.
 
+## Encrypted state backup and restore tooling
+
+Operator scripts are provided under `products/izakhono-super-cloud/ops`:
+
+- `bash backup-state.sh` snapshots the NODE01 workload-state and scheduler-plan volumes through the isolated Compose `state-ops` service, encrypts the archive with age, and writes a SHA-256 sidecar.
+- `bash restore-state.sh` verifies the checksum, decrypts and validates the archive, creates a fresh encrypted safety backup of the current state, stops the two state-writing engines, restores both volumes, fixes their ownership to UID/GID 10001, and restarts the engines after a successful restore.
+- Set `AGE_RECIPIENT` to the age public recipient key for backups. For restore, also set `AGE_IDENTITY` to a readable private identity file, `BACKUP_FILE` to the encrypted archive basename, and `CONFIRM_RESTORE=YES`. The restore script also requires `AGE_RECIPIENT` so it can make the pre-restore safety backup.
+- Keep the private age identity outside the repository and outside the backed-up volumes. Store encrypted backups off-host using an independently controlled destination and retention policy.
+- The Compose `state-ops` service is operator-invoked under the `ops` profile, has no network, and mounts only the two state volumes and the configured backup directory. It is not a continuously running service.
+
+These scripts are code-ready and syntax-checked in CI. They do not prove an off-host backup exists or that a restore has succeeded on a commissioned host. A production release still requires an actual encrypted backup, off-host copy, restore drill, and recorded recovery evidence.
+
 ## Host acceptance checklist
 
 Before installing production workloads, record and verify:
