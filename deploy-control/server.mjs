@@ -26,7 +26,7 @@ const port = Number(process.env.DEPLOY_API_PORT || 8090);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("DEPLOY_API_PORT must be an integer between 1 and 65535.");
 }
-if (!/^https:\\/\\//.test(issuer) || !audience.trim() ||
+if (!/^https:\/\/\//.test(issuer) || !audience.trim() ||
     !/^[0-9a-f]{64}$/.test(approvalDatabaseFingerprint) ||
     !/^[0-9a-f]{64}$/.test(approvalMigrationSha256) ||
     approvalFortressEndpoint !== introspectionUrl) {
