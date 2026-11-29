@@ -102,3 +102,15 @@ Do not generate a real enrollment token until the actual target host and OS are 
 
 
 - If the scheduler restarts while a plan is in `dispatching`, it marks that plan `dispatch-outcome-unknown` and does not automatically replay the request. An operator must reconcile the node-agent workload record before retrying, avoiding duplicate workload execution after an ambiguous network/process failure.
+
+## Read-only NODE01 host preflight
+
+Run the repository preflight on the intended Ubuntu host before enrolling the node:
+
+```bash
+bash products/izakhono-super-cloud/scripts/node01-host-preflight.sh
+```
+
+The script reports OS release, CPU architecture, kernel, systemd state, Node.js version, visible memory and filesystem capacity. It checks Docker daemon access only when `OCI_RUNTIME_ENABLED=true`; registry-only mode does not require Docker access. It performs no installation, account creation, firewall changes, secret handling, or provisioning. A successful result is **preflight passed**, not host acceptance or production readiness.
+
+The preflight deliberately leaves ownership, provider billing, firewall review, secret delivery, persistent-volume selection, encrypted off-host backup, restore evidence, monitoring, DNS/TLS and rollback as documented operator sign-offs. Capture those separately in the host acceptance record. Do not paste secret values or private keys into that record.
