@@ -13,7 +13,7 @@ const freshHeartbeat=()=>({
   leaseExpiresAt:new Date(currentTime+29_000).toISOString(),leaseSeconds:30,
   capacity:{scope:'agent-visible-os',sampledAt:new Date(currentTime-500).toISOString(),
     cpuCount:4,load1:1,loadPerCpu:0.25,totalMemoryBytes:8_000_000_000,
-    freeMemoryBytes:4_000_000_000,memoryAvailablePercent:50}
+    freeMemoryBytes:4_000_000_000,memoryAvailablePercent:50,diskTotalBytes:100_000_000_000,diskAvailableBytes:50_000_000_000,diskAvailablePercent:50}
 });
 
 async function withServer(options, run, dataDir) {
@@ -38,6 +38,7 @@ test('refuses scheduling and dispatch for missing, stale, overloaded or memory-s
     {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,sampledAt:new Date(currentTime-31_000).toISOString()}},
     {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,load1:8,loadPerCpu:2}},
     {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,freeMemoryBytes:800_000_000,memoryAvailablePercent:10}},
+    {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,diskAvailableBytes:5_000_000_000,diskAvailablePercent:5}},
     {...freshHeartbeat(),capacity:{...freshHeartbeat().capacity,scope:'host-hardware-unverified'}}
   ];
   for(const report of badReports) {
