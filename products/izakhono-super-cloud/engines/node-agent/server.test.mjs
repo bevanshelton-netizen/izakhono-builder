@@ -62,3 +62,19 @@ test('oversized request bodies are rejected', async () => {
     assert.equal(response.status, 413);
   });
 });
+
+test('authenticated workload stop updates desired state in registry-only mode', async () => {
+  await withServer({ adminToken: 'test-secret' }, async base => {
+    const headers = { authorization: 'Bearer test-secret', 'content-type': 'application/json' };
+    const created = await fetch(`${base}/v1/workloads`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ workloadId: 'stop-me', image: 'registry.example/app:1.0' })
+    });
+    assert.equal(created.status, 202);
+    const stopped = await fetch(`${base}/v1/workloads/stop-me/stop`, { method: 'POST, headers });
+    assert.equal(stopped.status, 200);
+    const workload = (await stopped.json()).workload;
+    assert.equal(workload.desiredState, 'stopped');
+    assert.equal(workload.status, 'stopped');
+  });
+});
