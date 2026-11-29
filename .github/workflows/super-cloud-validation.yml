@@ -37,6 +37,8 @@ jobs:
         run: node --test products/izakhono-super-cloud/engines/node-agent/server.test.mjs
       - name: Test engine runtime contract
         run: node products/izakhono-super-cloud/engines/engine-runtime.test.mjs
+      - name: Test fail-closed auth on all engines
+        run: node --test products/izakhono-super-cloud/engines/auth-boundary.test.mjs
       - name: Validate infrastructure manifest
         run: |
           python3 - <<'PY'
