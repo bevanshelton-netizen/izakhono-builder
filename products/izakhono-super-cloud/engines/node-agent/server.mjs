@@ -17,7 +17,6 @@ const MAX_BODY_BYTES = 64 * 1024;
 async function sampleCapacity(dataDir) {
   const cpuCount = Math.max(1, typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length);
   const [load1] = os.loadavg();
-  const totalMemoryBytes = os.totalmem();
   const cgroup = await readCgroupV2Limits();
   const effectiveCpuCores = Math.min(cpuCount, cgroup?.cpuQuotaCores ?? cpuCount);
   const totalMemoryBytes = Math.min(os.totalmem(), cgroup?.memoryLimitBytes ?? os.totalmem());
