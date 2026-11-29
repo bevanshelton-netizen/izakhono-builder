@@ -1,4 +1,13 @@
 services:
+  state-volume-init:
+    image: alpine:3.20
+    user: "0:0"
+    command: ["sh", "-c", "chown -R 10001:10001 /node-state /scheduler-state"]
+    volumes:
+      - node-agent-state:/node-state
+      - scheduler-engine-state:/scheduler-state
+    restart: "no"
+
   scheduler-engine:
     image: node:22-alpine
     working_dir: /app
@@ -17,6 +26,9 @@ services:
     cap_drop: [ALL]
     tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
     ports: ["127.0.0.1:8192:8192"]
+    depends_on:
+      state-volume-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   deployment-engine:
@@ -54,6 +66,9 @@ services:
     cap_drop: [ALL]
     tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
     ports: ["127.0.0.1:8193:8193"]
+    depends_on:
+      state-volume-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   domain-engine:
