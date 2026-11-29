@@ -7,6 +7,11 @@ const db = {
     return {
       bind(...values: unknown[]) {
         return {
+          async first() {
+            return values[0] === "owner_primary"
+              ? { principal_id: "owner_primary", tenant_id: "izakhono", role: "OWNER", active: 1 }
+              : null;
+          },
           async run() { statements.push({ sql, values }); return { success: true }; },
         };
       },
