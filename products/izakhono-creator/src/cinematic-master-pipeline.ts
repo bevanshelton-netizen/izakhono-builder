@@ -101,5 +101,5 @@ export function buildCinematicVideoConcatManifest(plan: CinematicMasterPlan): st
   return plan.shots.map(shot => [
     "file '/work/video/" + shot.assetId + ".mp4'",
     'duration ' + round(shot.durationSeconds),
-  ].join('\\n')).join('\\n') + '\\n';
+  ].join('\n')).join('\n') + '\n';
 }
