@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
     if (authError || !merchantId) return json({ error: "invalid_api_key" }, 401);
 
     const url = new URL(req.url);
-    const parts = url.pathname.replace(/\\/+$/, "").split("/").filter(Boolean);
+    const parts = url.pathname.split("/").filter(Boolean);
     const merchantIndex = parts.indexOf("merchants");
     if (merchantIndex < 0 || parts[merchantIndex + 1] !== String(merchantId)) {
       return json({ error: "merchant_scope_mismatch" }, 403);
