@@ -42,7 +42,10 @@ export function selectProvider(routes: ProviderRoute[], input: PaymentRouteInput
   const method = input.paymentMethod || 'any';
   const environment = input.environment || 'sandbox';
 
+  if (country !== 'ZA' || currency !== 'ZAR') return null;
+
   return [...routes]
+    .filter((route) => route.provider.toLowerCase() === 'ikhokha')
     .filter((route) => route.enabled !== false)
     .filter((route) => (route.environment || 'sandbox') === environment)
     .filter((route) => !route.country || route.country.toUpperCase() === country)
