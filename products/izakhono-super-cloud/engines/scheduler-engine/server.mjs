@@ -23,7 +23,12 @@ function json(res,status,payload) {
   res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
   res.end(JSON.stringify(payload));
 }
-function auth(req) { return Boolean(ADMIN_TOKEN) && req.headers.authorization===`Bearer ${ADMIN_TOKEN}`; }
+function auth(req, token = ADMIN_TOKEN) {
+  if (!token || typeof req.headers.authorization !== 'string') return false;
+  const actual = Buffer.from(req.headers.authorization);
+  const expected = Buffer.from(`Bearer ${token}`);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
 async function body(req) {
   const chunks=[]; let size=0;
   for await (const chunk of req) {
@@ -133,7 +138,7 @@ export function createSchedulerServer({
   return http.createServer(async(req,res)=>{
     const url=new URL(req.url || '/', 'http://127.0.0.1');
     if(url.pathname==='/health'&&req.method==='GET') return json(res,200,{ok:true,engine:'scheduler-engine'});
-    if(!adminToken || req.headers.authorization!==`Bearer ${adminToken}`) return json(res,401,{error:'unauthorized'});
+    if(!auth(req,adminToken)) return json(res,401,{error:'unauthorized'});
     try {
       await loadState();
       if(url.pathname==='/v1/status'&&req.method==='GET') return json(res,200,{engine:'scheduler-engine',plans:plans.size});
