@@ -50,6 +50,15 @@ async function requestSiteWithHostHeader() {
 }
 try {
   await waitForHealth();
+  const overviewUnauthenticated = await fetch(base+'/api/control-centre/v1/overview');
+  if (overviewUnauthenticated.status !== 401) throw new Error('Control Centre overview authorization boundary failed');
+  const overview = await request('/api/control-centre/v1/overview');
+  if (overview.schemaVersion !== '1.0' || overview.evidenceState !== 'PARTIAL') throw new Error('Control Centre overview schema/evidence state failed');
+  if (overview.summary?.applications !== 0) throw new Error('Control Centre overview did not report persisted application inventory');
+  if (overview.summary?.executionHosts !== null || overview.summary?.healthyNodes !== null || overview.summary?.openIncidents !== null) throw new Error('Control Centre overview fabricated unavailable infrastructure metrics');
+  if (overview.sources?.runtimeAgentInventory?.status !== 'UNAVAILABLE') throw new Error('missing node agent feed was not marked unavailable');
+  if (JSON.stringify(overview).includes(token)) throw new Error('Control Centre overview leaked runtime token');
+
   const provisioned = await request('/api/sites/provision', {method:'POST',body:JSON.stringify({site_id:'smoke_site',domain:'smoke.example.test',source_ref:'ci'})});
   if (provisioned.site?.domain !== 'smoke.example.test') throw new Error('provision failed');
   const page = await requestSiteWithHostHeader();
