@@ -59,9 +59,13 @@ jobs:
           node --check products/izakhono-super-cloud/control-plane/promotion-evidence.mjs
           node --check products/izakhono-super-cloud/control-plane/request-safety.mjs
           node --check products/izakhono-super-cloud/control-plane/server.test.mjs
+          node --check products/izakhono-super-cloud/control-plane/fortress-introspection.mjs
+          node --check products/izakhono-super-cloud/control-plane/fortress-introspection.test.mjs
       - name: Test SUPER CLOUD promotion evidence gate
         run: node products/izakhono-super-cloud/control-plane/promotion-evidence.test.mjs
       - name: Test SUPER CLOUD request safety
         run: node products/izakhono-super-cloud/control-plane/request-safety.test.mjs
       - name: Test SUPER CLOUD read-only server mode
         run: node products/izakhono-super-cloud/control-plane/server.test.mjs
+      - name: Test CLOUD FORTRESS introspection adapter
+        run: node products/izakhono-super-cloud/control-plane/fortress-introspection.test.mjs
