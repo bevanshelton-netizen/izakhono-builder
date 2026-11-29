@@ -66,7 +66,13 @@ function service(env: RouteEnv) {
 
 async function readBody(request: Request): Promise<any | null> {
   if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) return null;
-  try { return await request.json(); } catch { return null; }
+  const declaredLength = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > 65_536) return null;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 65_536) return null;
+    return JSON.parse(raw);
+  } catch { return null; }
 }
 
 async function rateAllowed(request: Request, env: RouteEnv, action: string, limit = 10): Promise<boolean> {
