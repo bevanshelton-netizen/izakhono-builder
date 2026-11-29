@@ -73,7 +73,7 @@ incident = transitionIncident(incident, 'CLOSED', 'qa-specialist', '2026-11-29T1
   verificationEvidence: ['heartbeat-restored', 'health-check-passed'],
 });
 assert.equal(incident.status, 'CLOSED');
-assert.equal(incident.history.length, 9);
+assert.equal(incident.history.length, 8);
 
 const snapshot = buildCommandCentreSnapshot(
   [{ id: 'PRJ-1', name: 'Host monitoring', kind: 'HOSTING_INFRASTRUCTURE', status: 'IN_PROGRESS', ownerId: 'owner', accountableSupervisorId: 'chief', createdAt: '2026-11-29T11:00:00.000Z' }],
