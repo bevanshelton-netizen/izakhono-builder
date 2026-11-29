@@ -261,7 +261,7 @@ export async function adminPasskeyHttpRoute(
       const credentialRecordId = decodeURIComponent(revokeOptions[1]);
       const credential = (await stores.listForSubject(principal.subjectId)).find(item => item.id === credentialRecordId && !item.revokedAt);
       if (!credential) return response({ ok: false, error: "Active credential not found" }, 404);
-      const challenge = await passkeys.beginStepUp(principal.subjectId, "admin:passkey:revoke");
+      const challenge = await passkeys.beginStepUp(principal.subjectId, "admin:passkey:revoke:" + credentialRecordId);
       const options = await createAdminAuthenticationOptions({ challenge: challenge.challenge, rpId: env.ADMIN_RP_ID! });
       return response({ ok: true, challengeId: challenge.challengeId, options });
     } catch {
@@ -290,7 +290,7 @@ export async function adminPasskeyHttpRoute(
         subjectId: principal.subjectId,
         credentialId: body.response.id,
         challengeId: String(body.challengeId),
-        action: "admin:passkey:revoke",
+        action: "admin:passkey:revoke:" + decodeURIComponent(revoke[1]),
         response: body.response,
       });
       await passkeys.revokeCredential(principal.subjectId, decodeURIComponent(revoke[1]));
