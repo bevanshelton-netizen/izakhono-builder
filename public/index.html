@@ -80,6 +80,7 @@
     <div class="card" id="newApp">
       <div class="ey">CREATE</div><h2>New application</h2>
       <div class="lock"><b>Owner access:</b> enter the private builder admin secret once. It stays in this browser session and is never written into the website source.</div>
+      <div class="field"><label>Trusted Android device</label><div class="secret"><button class="btn primary" id="passkeyLogin" type="button">Sign in with passkey</button><button class="btn" id="passkeyEnroll" type="button">Register this device</button><button class="btn" id="passkeyLogout" type="button" hidden>Sign out</button></div><div class="message" id="passkeyMsg" aria-live="polite"></div><div class="note">After the first owner verification and device registration, use the phone's secure passkey prompt. IZAKHONO never receives your fingerprint or screen-lock PIN.</div></div>
       <div class="field"><label>Builder admin secret</label><div class="secret"><input id="secret" type="password" autocomplete="off" placeholder="Private admin secret"><button class="btn" type="button" onclick="saveSecret()">Unlock</button></div></div>
       <div class="field">
         <label>Import IZAKHONO Builder handoff</label>
@@ -108,18 +109,18 @@
 <div class="overlay" id="overlay"><div class="modal"><div class="modalTop"><div><div class="ey" id="modalEy">BUILD RECIPE</div><h2 id="modalTitle">Project</h2></div><button class="btn" onclick="closeModal()">Close</button></div><div id="recipeSummary" class="muted"></div><pre class="recipe" id="recipe"></pre></div></div>
 
 <script>
-const state={modules:[],secret:sessionStorage.getItem('iz_builder_secret')||'',projects:new Map(),capabilities:null};
+const state={modules:[],secret:sessionStorage.getItem('iz_builder_secret')||'',authenticated:false,projects:new Map(),capabilities:null};
 const secret=document.querySelector('#secret');secret.value=state.secret;
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
-async function api(path,opts={}){const headers=new Headers(opts.headers||{});if(state.secret)headers.set('x-admin-secret',state.secret);const r=await fetch(path,{...opts,headers});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||`Request failed (${r.status})`);return data}
+async function api(path,opts={}){const headers=new Headers(opts.headers||{});if(state.secret)headers.set('x-admin-secret',state.secret);const r=await fetch(path,{credentials:'same-origin',...opts,headers});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||`Request failed (${r.status})`);return data}
 async function health(){try{const d=await api('/api/health');healthDot.className='dot ok';healthText.textContent=d.ok?'Engine ready':'Database not ready'}catch{healthText.textContent='Engine offline'}}
 async function loadModules(){try{const d=await api('/api/modules');state.modules=d.modules||[];modules.innerHTML=state.modules.map(m=>`<label class="module"><input type="checkbox" name="module" value="${esc(m.key)}"><b>${esc(m.label)}</b><span>${esc(m.detail)}</span></label>`).join('')}catch(e){modules.innerHTML=`<div class="bad">${esc(e.message)}</div>`}}
-function saveSecret(){state.secret=secret.value.trim();if(!state.secret){alert('Enter the builder admin secret.');return}sessionStorage.setItem('iz_builder_secret',state.secret);unlockOwner()}
+function saveSecret(){state.secret=secret.value.trim();if(!state.secret){alert('Enter the builder admin secret.');return}state.authenticated=true;sessionStorage.setItem('iz_builder_secret',state.secret);unlockOwner()}
 async function unlockOwner(){await Promise.allSettled([loadCapabilities(),loadProjects()])}
-async function loadCapabilities(){const el=document.querySelector('#automationStatus');if(!state.secret){state.capabilities=null;el.className='automation';el.innerHTML='<div class="light"></div><div><b>Repository Autopilot locked</b><span>Unlock Owner Access to inspect repository capability.</span></div>';return}try{const d=await api('/api/automation-capabilities');state.capabilities=d.capabilities||{};const own=Boolean(state.capabilities.internal_repository);const mirror=Boolean(state.capabilities.github_repository_publish);el.className=own?'automation ready':'automation';el.innerHTML=own?`<div class="light"></div><div><b>IZAKHONO repository is the source of truth</b><span>Validated generated source is committed internally. External GitHub mirror: ${mirror?'ready':'optional and not configured'}.</span></div>`:'<div class="light"></div><div><b>Internal repository unavailable</b><span>The sovereign repository layer did not report ready.</span></div>'}catch(e){state.capabilities=null;el.className='automation';el.innerHTML=`<div class="light"></div><div><b>Repository capability unavailable</b><span>${esc(e.message)}</span></div>`}}
+async function loadCapabilities(){const el=document.querySelector('#automationStatus');if(!state.authenticated){state.capabilities=null;el.className='automation';el.innerHTML='<div class="light"></div><div><b>Repository Autopilot locked</b><span>Unlock Owner Access to inspect repository capability.</span></div>';return}try{const d=await api('/api/automation-capabilities');state.capabilities=d.capabilities||{};const own=Boolean(state.capabilities.internal_repository);const mirror=Boolean(state.capabilities.github_repository_publish);el.className=own?'automation ready':'automation';el.innerHTML=own?`<div class="light"></div><div><b>IZAKHONO repository is the source of truth</b><span>Validated generated source is committed internally. External GitHub mirror: ${mirror?'ready':'optional and not configured'}.</span></div>`:'<div class="light"></div><div><b>Internal repository unavailable</b><span>The sovereign repository layer did not report ready.</span></div>'}catch(e){state.capabilities=null;el.className='automation';el.innerHTML=`<div class="light"></div><div><b>Repository capability unavailable</b><span>${esc(e.message)}</span></div>`}}
 function generatedState(p){const g=p?.recipe?.generated||null;return {g,validated:Boolean(g?.validation?.passed),revision:String(g?.revision||''),internal:g?.internal_repository||null,repository:g?.repository||null}}
 function projectCard(p){const {g,validated,revision,internal,repository}=generatedState(p);const canPublish=Boolean(state.capabilities?.github_repository_publish);const preview=validated&&revision?`/preview/${encodeURIComponent(p.slug)}/${encodeURIComponent(revision)}/`:'';let proof='';if(g){proof+=`<div><strong>Generated:</strong> ${esc(g.generator||'IZAKHONO BUILDER')} · ${Object.keys(g.files||{}).length} files${revision?` · revision ${esc(revision)}`:''}</div>`}if(g?.validation){proof+=`<div><strong>Validation:</strong> ${g.validation.passed?'PASSED':'FAILED'} · ${(g.validation.checks||[]).filter(x=>x.passed).length}/${(g.validation.checks||[]).length} checks</div>`}if(internal){proof+=`<div><strong>IZAKHONO repository:</strong> ${esc(internal.slug||p.slug)} · head ${esc(internal.head_commit_id||'pending')} · private</div>`}if(repository){proof+=`<div><strong>External mirror:</strong> ${esc(repository.full_name||'private repository')} · ${esc(repository.visibility||'private')}</div>`}return `<article class="project"><div class="projectTop"><div class="projectTitle">${esc(p.name)}</div><span class="badge">${esc(p.status)}</span>${validated?'<span class="badge ready">technical proof passed</span>':''}${internal?'<span class="badge own">IZAKHONO repo committed</span>':''}${repository?'<span class="badge repo">external mirror published</span>':''}</div><div class="projectMeta">${esc(p.slug)} · ${esc(p.category)}</div><div class="chips">${(p.modules||[]).map(m=>`<span class="chip">${esc(m)}</span>`).join('')||'<span class="chip">core only</span>'}</div>${proof?`<div class="proof">${proof}</div>`:''}<div class="projectActions"><button class="btn" onclick="plan('${p.id}')">Build plan</button>${p.recipe?`<button class="btn primary" onclick="generateProject('${p.id}')">${g?'Regenerate package':'Generate repository package'}</button><button class="btn" onclick="viewRecipe('${p.id}')">View recipe</button>`:''}${g?`<button class="btn" onclick="validateProject('${p.id}')">Validate & commit</button>`:''}${internal?`<button class="btn" onclick="viewInternalRepository('${p.id}')">View IZAKHONO repository</button>`:''}${preview?`<a class="btn" href="${preview}" target="_blank" rel="noopener">Open revision preview</a>`:''}${validated&&!repository?`<button class="btn" ${canPublish?'':`disabled title="Optional external mirror publisher is not configured"`} onclick="publishRepository('${p.id}')">Mirror to private GitHub repo</button>`:''}${repository?.url?`<a class="btn" href="${esc(repository.url)}" target="_blank" rel="noopener">Open private mirror</a>`:''}</div></article>`}
-async function loadProjects(){const el=document.querySelector('#projects');if(!state.secret){el.innerHTML='<div class="empty">Enter the private admin secret to unlock the build queue.</div>';return}el.innerHTML='<div class="muted">Loading…</div>';try{const d=await api('/api/projects');const ps=d.projects||[];state.projects=new Map(ps.map(p=>[p.id,p]));if(!ps.length){el.innerHTML='<div class="empty">No project records were found. Apply the portfolio migration or create a new project.</div>';return}el.innerHTML=ps.map(projectCard).join('')}catch(e){el.innerHTML=`<div class="bad">${esc(e.message)}</div>`}}
+async function loadProjects(){const el=document.querySelector('#projects');if(!state.authenticated){el.innerHTML='<div class="empty">Sign in with your trusted device or unlock with the existing owner credential.</div>';return}el.innerHTML='<div class="muted">Loading…</div>';try{const d=await api('/api/projects');const ps=d.projects||[];state.projects=new Map(ps.map(p=>[p.id,p]));if(!ps.length){el.innerHTML='<div class="empty">No project records were found. Apply the portfolio migration or create a new project.</div>';return}el.innerHTML=ps.map(projectCard).join('')}catch(e){el.innerHTML=`<div class="bad">${esc(e.message)}</div>`}}
 async function plan(id){try{await api(`/api/projects/${id}/plan`,{method:'POST'});await loadProjects();viewRecipe(id)}catch(e){alert(e.message)}}
 async function generateProject(id){try{const d=await api(`/api/projects/${id}/generate`,{method:'POST'});await loadProjects();alert(`${d.generated.file_count} repository-ready files generated. Revision ${d.generated.revision}.`)}catch(e){alert(e.message)}}
 async function validateProject(id){try{const d=await api(`/api/projects/${id}/validate-generated`,{method:'POST'});await loadProjects();const commit=d.internal_repository?.head_commit_id||'';if(commit)alert(`Validation passed and IZAKHONO committed the source as ${commit}.`);if(d.preview)window.open(d.preview,'_blank','noopener')}catch(e){alert(e.message)}}
@@ -149,7 +150,7 @@ async function buildAnything(){
   const timer=document.querySelector('#quickBuildTimer');
   const btn=document.querySelector('#quickBuildBtn');
   result.className='buildResult';result.innerHTML='';
-  if(!state.secret){
+  if(!state.authenticated){
     msg.className='message bad';
     msg.textContent='Owner Access is required for this controlled build pilot. Unlock to create a private project and preview.';
     document.querySelector('#secret').scrollIntoView({behavior:'smooth',block:'center'});
@@ -203,7 +204,7 @@ async function buildAnything(){
 
 async function importHandoff(){
   handoffMsg.className='message';
-  if(!state.secret){handoffMsg.className='message bad';handoffMsg.textContent='Unlock Owner Access first.';return}
+  if(!state.authenticated){handoffMsg.className='message bad';handoffMsg.textContent='Unlock Owner Access first.';return}
   const file=handoffFile.files?.[0];
   if(!file){handoffMsg.className='message bad';handoffMsg.textContent='Choose an IZAKHONO handoff JSON file.';return}
   if(file.size>262144){handoffMsg.className='message bad';handoffMsg.textContent='Handoff file is too large.';return}
@@ -221,8 +222,99 @@ async function importHandoff(){
     handoffMsg.textContent=err instanceof Error?err.message:'Unable to import handoff.';
   }
 }
-createForm.addEventListener('submit',async e=>{e.preventDefault();createMsg.className='message';if(!state.secret){createMsg.className='message bad';createMsg.textContent='Unlock the builder first.';return}const fd=new FormData(createForm);const payload={name:fd.get('name'),slug:String(fd.get('slug')||'').toLowerCase(),category:fd.get('category'),description:fd.get('description'),modules:fd.getAll('module')};createMsg.textContent='Creating project…';try{const p=await api('/api/projects',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});await api(`/api/projects/${p.id}/plan`,{method:'POST'});createMsg.className='message good';createMsg.textContent='Project created and build plan generated. Generate the repository package from the build queue.';createForm.reset();await loadProjects()}catch(err){createMsg.className='message bad';createMsg.textContent=err.message}});
-health();loadModules();if(state.secret)unlockOwner();
+createForm.addEventListener('submit',async e=>{e.preventDefault();createMsg.className='message';if(!state.authenticated){createMsg.className='message bad';createMsg.textContent='Unlock the builder first.';return}const fd=new FormData(createForm);const payload={name:fd.get('name'),slug:String(fd.get('slug')||'').toLowerCase(),category:fd.get('category'),description:fd.get('description'),modules:fd.getAll('module')};createMsg.textContent='Creating project…';try{const p=await api('/api/projects',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});await api(`/api/projects/${p.id}/plan`,{method:'POST'});createMsg.className='message good';createMsg.textContent='Project created and build plan generated. Generate the repository package from the build queue.';createForm.reset();await loadProjects()}catch(err){createMsg.className='message bad';createMsg.textContent=err.message}});
+
+function base64urlToBuffer(value){
+  const padded=String(value).replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-String(value).length%4)%4);
+  const binary=atob(padded);const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes.buffer;
+}
+function bufferToBase64url(value){
+  const bytes=new Uint8Array(value);let binary='';
+  for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+}
+function webauthnOptions(options,registration){
+  const copy={...options,challenge:base64urlToBuffer(options.challenge)};
+  if(registration){
+    copy.user={...options.user,id:base64urlToBuffer(options.user.id)};
+    copy.excludeCredentials=(options.excludeCredentials||[]).map(item=>({...item,id:base64urlToBuffer(item.id)}));
+  }else if(options.allowCredentials){
+    copy.allowCredentials=options.allowCredentials.map(item=>({...item,id:base64urlToBuffer(item.id)}));
+  }
+  return copy;
+}
+function credentialJSON(credential,registration){
+  const r=credential.response;
+  const response={clientDataJSON:bufferToBase64url(r.clientDataJSON)};
+  if(registration){
+    response.attestationObject=bufferToBase64url(r.attestationObject);
+    if(typeof r.getTransports==='function')response.transports=r.getTransports();
+  }else{
+    response.authenticatorData=bufferToBase64url(r.authenticatorData);
+    response.signature=bufferToBase64url(r.signature);
+    response.userHandle=r.userHandle?bufferToBase64url(r.userHandle):null;
+  }
+  return {id:credential.id,rawId:bufferToBase64url(credential.rawId),type:credential.type,response,clientExtensionResults:credential.getClientExtensionResults?.()||{}};
+}
+async function loginWithPasskey(){
+  const msg=document.querySelector('#passkeyMsg');const button=document.querySelector('#passkeyLogin');
+  if(!window.PublicKeyCredential||!navigator.credentials){msg.className='message bad';msg.textContent='This browser does not support passkeys. Use the existing owner credential or a supported Android browser.';return}
+  button.disabled=true;msg.className='message';msg.textContent='Waiting for your phone to verify the passkey…';
+  try{
+    const start=await fetch('/api/admin/passkeys/authentication/options',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'}});
+    const startData=await start.json();if(!start.ok)throw new Error(startData.error||'Unable to start passkey sign-in');
+    const credential=await navigator.credentials.get({publicKey:webauthnOptions(startData.options,false)});
+    if(!credential)throw new Error('Passkey sign-in was cancelled');
+    const verified=await fetch('/api/admin/passkeys/authentication/verify',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:startData.challengeId,response:credentialJSON(credential,false)})});
+    const result=await verified.json();if(!verified.ok)throw new Error(result.error||'Passkey verification failed');
+    const session=await api('/api/admin/session');if(!session.authenticated)throw new Error('The server did not confirm the administrator session');
+    state.authenticated=true;state.secret='';secret.value='';sessionStorage.removeItem('iz_builder_secret');
+    document.querySelector('#passkeyLogout').hidden=false;
+    msg.className='message good';msg.textContent='Trusted device verified. Owner workspace unlocked.';
+    await unlockOwner();
+  }catch(error){msg.className='message bad';msg.textContent=error?.message||'Passkey sign-in failed'}
+  finally{button.disabled=false}
+}
+async function enrollTrustedDevice(){
+  const msg=document.querySelector('#passkeyMsg');
+  if(!state.secret){msg.className='message bad';msg.textContent='For first-time enrollment, enter the existing owner credential and select Unlock first.';return}
+  if(!window.PublicKeyCredential||!navigator.credentials){msg.className='message bad';msg.textContent='This browser does not support platform passkeys.';return}
+  const button=document.querySelector('#passkeyEnroll');button.disabled=true;msg.className='message';msg.textContent='Preparing secure device registration…';
+  try{
+    const start=await api('/api/admin/passkeys/enrollment/options',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})});
+    const credential=await navigator.credentials.create({publicKey:webauthnOptions(start.options,true)});
+    if(!credential)throw new Error('Passkey registration was cancelled');
+    const verified=await api('/api/admin/passkeys/enrollment/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({challengeId:start.challengeId,response:credentialJSON(credential,true)})});
+    msg.className='message good';msg.textContent='This device is enrolled. Signing in with the new passkey…';
+    await loginWithPasskey();
+  }catch(error){msg.className='message bad';msg.textContent=error?.message||'Device enrollment failed'}
+  finally{button.disabled=false}
+}
+async function logoutPasskey(){
+  const msg=document.querySelector('#passkeyMsg');
+  try{await api('/api/admin/session/logout',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})}catch(error){msg.className='message bad';msg.textContent=error?.message||'Sign-out failed';return}
+  state.authenticated=false;state.secret='';state.capabilities=null;secret.value='';sessionStorage.removeItem('iz_builder_secret');
+  document.querySelector('#passkeyLogout').hidden=true;
+  document.querySelector('#projects').innerHTML='<div class="empty">Sign in to load the complete IZAKHONO project portfolio.</div>';
+  msg.className='message';msg.textContent='Signed out. Your device passkey remains enrolled.';
+}
+document.querySelector('#passkeyLogin').addEventListener('click',loginWithPasskey);
+document.querySelector('#passkeyEnroll').addEventListener('click',enrollTrustedDevice);
+document.querySelector('#passkeyLogout').addEventListener('click',logoutPasskey);
+async function refreshAdminSession(){
+  try{
+    const session=await api('/api/admin/session');
+    if(session.authenticated){
+      state.authenticated=true;document.querySelector('#passkeyLogout').hidden=false;
+      document.querySelector('#passkeyMsg').className='message good';
+      document.querySelector('#passkeyMsg').textContent='Trusted administrator session restored on this device.';
+      await unlockOwner();
+    }else if(state.secret){state.authenticated=true;await unlockOwner()}
+  }catch{if(state.secret){state.authenticated=true;await unlockOwner()}}
+}
+\nhealth();loadModules();refreshAdminSession();
 </script>
 <script src="/share-widget.js" defer></script><script src="/pwa-install.js" defer></script></body>
 </html>
