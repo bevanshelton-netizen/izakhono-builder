@@ -8,8 +8,13 @@ const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'))
 
 const allowedModes = new Set(registry.policy?.modes || [])
 const requiredLiveGates = new Set(registry.policy?.liveRequires || [])
+const allowedProviders = new Set(registry.policy?.allowedProviders || [])
 const slugs = new Set()
 const failures = []
+
+if (registry.policy?.defaultProvider !== 'ikhokha') failures.push('defaultProvider must be ikhokha')
+if (allowedProviders.size !== 1 || !allowedProviders.has('ikhokha')) failures.push('allowedProviders must contain only ikhokha')
+if (registry.policy?.providerFailover !== 'disabled') failures.push('provider failover must be disabled')
 
 for (const app of registry.apps || []) {
   const prefix = app.slug || '<missing-slug>'
