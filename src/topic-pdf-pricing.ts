@@ -1,6 +1,6 @@
 export type TopicPdfCurrency = 'ZAR' | 'USD';
 
-export interface TopicPdfPrice {
+export const TOPIC_PDF_LIST_PRICES = {\n  southAfrica: { amountMinor: 10000, currency: 'ZAR', display: 'R100' },\n  international: { amountMinor: 700, currency: 'USD', display: 'US$7' },\n} as const;\n\nexport interface TopicPdfPrice {
   market: 'south_africa' | 'international';
   amountMinor: 10000 | 700;
   currency: TopicPdfCurrency;
@@ -18,7 +18,7 @@ export function resolveTopicPdfPrice(input: {
 }): TopicPdfPrice {
   const country = String(input.verifiedBillingCountry || '').trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(country)) throw new Error('VERIFIED_BILLING_COUNTRY_REQUIRED');
-  if (country === 'ZA') return { market: 'south_africa', amountMinor: 10000, currency: 'ZAR' };
+  if (country === 'ZA') return { market: 'south_africa', ...TOPIC_PDF_LIST_PRICES.southAfrica };
   if (!input.usdCollectionEnabled) throw new Error('USD_CHECKOUT_UNAVAILABLE');
-  return { market: 'international', amountMinor: 700, currency: 'USD' };
+  return { market: 'international', ...TOPIC_PDF_LIST_PRICES.international };
 }
