@@ -127,6 +127,14 @@ The script reports OS release, CPU architecture, kernel, systemd state, Node.js 
 
 The preflight deliberately leaves ownership, provider billing, firewall review, secret delivery, persistent-volume selection, encrypted off-host backup, restore evidence, monitoring, DNS/TLS and rollback as documented operator sign-offs. Capture those separately in the host acceptance record. Do not paste secret values or private keys into that record.
 
+## Tenant authorization policy foundation — code only
+
+A provider-neutral policy module now exists at `engines/tenant-authorization.mjs`. It accepts only a principal returned by an injected trusted identity resolver; the resolver contract requires live session validation, signature/issuer/audience/expiry checks, revocation checks, and an explicit verified result. The policy never derives tenant identity from request-body fields. Workload creation takes its tenant scope from the verified principal; resource actions compare the tenant on a resource loaded from trusted persistence.
+
+The policy defines role permissions for OWNER, SECURITY_ADMIN, ANALYST and VIEWER, and covers workload create/read/stop/cancel/logs plus plan lookup. Cross-tenant resources are returned as not-found and audited. Audit persistence failure blocks both allow and deny decisions. Automated tests cover forged body tenant IDs, invalid identity context, role restrictions, all resource action boundaries, cross-tenant denials, identity-provider outage and audit-store outage. The Super Cloud CI workflow runs these tests.
+
+**This is a tested policy primitive, not yet a tenant-facing gateway.** No production identity adapter, token exchange for the `izakhono-super-cloud` audience, durable tenant-resource ownership store, tenant API routes, or end-to-end gateway integration is included by this change. The existing FORTRESS issuer is configured for its current Creator audience; do not reuse Creator access tokens for Super Cloud or change the shared audience in a way that breaks Creator. A dedicated service-audience token exchange or equivalent trusted FORTRESS integration must be implemented before this policy can be wired into production routes. Until then, scheduler and NODE01 admin APIs remain internal-only and multi-tenant production is blocked.
+
 ## Tenant authorization boundary — production blocker
 
 The current scheduler and NODE01 APIs are **trusted internal control-plane interfaces**, authenticated with a shared service/admin bearer token. They are not tenant-facing APIs and do not implement per-tenant authorization. The workload ID format may include a tenant prefix, but that prefix is an identifier only; it is not an authorization boundary.
