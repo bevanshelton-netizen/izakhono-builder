@@ -44,7 +44,7 @@ export function validateOperationEnvelope(input) {
   const allowed = new Set([
     'operationId','idempotencyKey','action','environment','productId',
     'logicalNodeId','executionHostId','parameters','requestedBy',
-    'approvalReference','policyDecision','createdAt','expiresAt'
+    'approvalReference','createdAt','expiresAt'
   ]);
   const unknown = Object.keys(input).filter(key => !allowed.has(key));
   if (unknown.length) return { ok:false, error:'unknown_fields', fields:unknown };
@@ -61,25 +61,20 @@ export function validateOperationEnvelope(input) {
   if (!isRecord(input.parameters)) return { ok:false, error:'parameters_must_be_object' };
   if (JSON.stringify(input.parameters).length > 8192) return { ok:false, error:'parameters_too_large' };
   if (input.approvalReference !== undefined && !boundedString(input.approvalReference,200)) return { ok:false, error:'invalid_approvalReference' };
-  if (input.policyDecision !== undefined && !['ALLOW','DENY','REQUIRE_APPROVAL'].includes(input.policyDecision)) return { ok:false, error:'invalid_policyDecision' };
   for (const key of ['createdAt','expiresAt']) {
     if (!Number.isFinite(Date.parse(input[key]))) return { ok:false, error:`invalid_${key}` };
   }
   if (Date.parse(input.expiresAt) <= Date.parse(input.createdAt)) return { ok:false, error:'expiry_must_follow_creation' };
   const mutating = !READ_ONLY.has(input.action);
-  if (mutating && input.policyDecision === 'ALLOW') {
-    return { ok:false, error:'mutation_cannot_be_preapproved_by_envelope' };
-  }
-  if (input.policyDecision === 'DENY' && input.approvalReference) return { ok:false, error:'denied_operation_cannot_carry_approval' };
   return { ok:true, mutating, requiresApproval:mutating || input.environment === 'production' };
 }
 
 export function canTransitionOperation(operation, nextState) {
   if (!isRecord(operation) || !STATES.has(operation.state) || !STATES.has(nextState)) return false;
   if (!TRANSITIONS[operation.state].has(nextState)) return false;
-  if (nextState === 'RUNNING') {
+  if (nextState === 'READY' || nextState === 'RUNNING') {
     if (operation.policyDecision !== 'ALLOW') return false;
-    if (operation.mutating === true && !boundedString(operation.approvalReference,200)) return false;
+    if ((operation.mutating === true || operation.environment === 'production') && !boundedString(operation.approvalReference,200)) return false;
   }
   return true;
 }
