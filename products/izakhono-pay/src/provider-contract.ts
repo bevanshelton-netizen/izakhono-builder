@@ -33,9 +33,10 @@ export interface PaymentProviderAdapter {
  * added, removed or replaced without changing the merchant API.
  */
 export const PROVIDER_POLICY = {
-  primary: 'best-available',
-  failover: 'policy-controlled',
-  settlement: 'regulated-provider',
-  custody: 'regulated-provider',
+  primary: 'ikhokha',
+  allowed: ['ikhokha'],
+  failover: 'disabled',
+  settlement: 'iKhokha-merchant-account',
+  custody: 'no-IZAKHONO-custody',
   audit: 'izakhono-ledger'
 } as const;
