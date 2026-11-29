@@ -85,7 +85,7 @@ export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSe
 
   async resolveByTokenHash(tokenHash: string, now: string, idleCutoff: string): Promise<AdminPrincipal | null> {
     const row = await this.db.prepare(
-      "UPDATE izakhono_admin_sessions SET last_seen_at=? WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND last_seen_at>? RETURNING subject_id",
+      "UPDATE izakhono_admin_sessions SET last_seen_at=? WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND last_seen_at>? AND EXISTS (SELECT 1 FROM izakhono_admin_passkey_credentials c WHERE c.credential_id=izakhono_admin_sessions.credential_id AND c.revoked_at IS NULL) RETURNING subject_id",
     ).bind(now,tokenHash,now,idleCutoff).first<{subject_id:string}>();
     return row ? this.get(row.subject_id) : null;
   }
