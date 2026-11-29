@@ -132,7 +132,14 @@ export async function adminPasskeyHttpRoute(
     try { if (!(await rateAllowed(request, env, "authentication-options"))) return response({ ok: false, error: "Too many sign-in attempts; wait one minute and try again" }, 429); }
     catch { return response({ ok: false, error: "Authentication rate limiter is unavailable" }, 503); }
     try {
-      const { passkeys } = service(env);
+      const { stores, fortress, passkeys } = service(env);
+      const principal = await stores.get(ownerSubject(env));
+      if (!principal || principal.status !== "active" || !principal.roles.includes("owner")) {
+        return response({ ok: false, error: "No active trusted administrator is enrolled" }, 401);
+      }
+      if (!(await fortress.allow({ subjectId: principal.subjectId, action: "admin:login" }))) {
+        return response({ ok: false, error: "Administrator sign-in is not permitted" }, 403);
+      }
       const challenge = await passkeys.beginAuthentication();
       const options = await createAdminAuthenticationOptions({ challenge: challenge.challenge, rpId: env.ADMIN_RP_ID! });
       return response({ ok: true, challengeId: challenge.challengeId, options });
