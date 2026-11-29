@@ -42,8 +42,8 @@ This document governs the transition from repository code to a real, IZAKHONO-co
 
 Operator scripts are provided under `products/izakhono-super-cloud/ops`:
 
-- `bash backup-state.sh` snapshots the NODE01 workload-state and scheduler-plan volumes through the isolated Compose `state-ops` service, encrypts the archive with age, and writes a SHA-256 sidecar.
-- `bash restore-state.sh` verifies the checksum, decrypts and validates the archive, creates a fresh encrypted safety backup of the current state, stops the two state-writing engines, restores both volumes, fixes their ownership to UID/GID 10001, and restarts the engines after a successful restore.
+- `bash backup-state.sh` temporarily stops NODE01 and the scheduler for a consistent snapshot, copies their state volumes through the isolated Compose `state-ops` service, encrypts the archive with age, writes a SHA-256 sidecar, and restarts both engines.
+- `bash restore-state.sh` verifies the checksum, decrypts and validates the archive, creates a fresh encrypted safety backup of the current state, stops the two state-writing engines, restores both volumes, fixes their ownership to UID/GID 10001, and restarts the engines only after a successful restore. If restore fails after the engines stop, they remain stopped for operator recovery.
 - Set `AGE_RECIPIENT` to the age public recipient key for backups. For restore, also set `AGE_IDENTITY` to a readable private identity file, `BACKUP_FILE` to the encrypted archive basename, and `CONFIRM_RESTORE=YES`. The restore script also requires `AGE_RECIPIENT` so it can make the pre-restore safety backup.
 - Keep the private age identity outside the repository and outside the backed-up volumes. Store encrypted backups off-host using an independently controlled destination and retention policy.
 - The Compose `state-ops` service is operator-invoked under the `ops` profile, has no network, and mounts only the two state volumes and the configured backup directory. It is not a continuously running service.
