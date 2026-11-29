@@ -2,6 +2,7 @@ name: Topic PDF Catalogue CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
   push:
     branches: [main, feat/7-dollar-topic-pdf-publishing-v1]
