@@ -2,36 +2,7 @@ name: Topic PDF Catalogue CI
 
 on:
   pull_request:
-    paths:
-      - "products/topic-pdfs/**"
-      - "products/izakhono-business-studio/**"
-      - "src/topic-pdf-pricing.ts"
-      - "src/topic-pdf-pricing.test.ts"
-      - "src/topic-pdf-checkout-api.ts"
-      - "src/topic-pdf-checkout-api.test.ts"
-      - "src/topic-pdf-request-api.ts"
-      - "src/topic-pdf-request-api.test.ts"
-      - "src/topic-pdf-customer-auth-api.ts"
-      - "src/topic-pdf-customer-auth-api.test.ts"
-      - "src/topic-pdf-fulfilment-api.ts"
-      - "src/topic-pdf-fulfilment-api.test.ts"
-      - "migrations/0037_topic_pdf_customer_fulfilment.sql"
-      - "migrations/0038_topic_pdf_sale_edition_release.sql"
-      - "migrations/0039_topic_pdf_checkout_orders.sql"
-      - "migrations/0036_topic_pdf_customer_auth_limits.sql"
-      - "public/topic-guides/**"
-      - "src/topic-pdf-generation-worker.ts"
-      - "src/topic-pdf-generation-worker.test.ts"
-      - "migrations/0032_topic_pdf_generation_jobs.sql"
-      - "migrations/0033_topic_pdf_job_execution_and_reviews.sql"
-      - "migrations/0034_topic_pdf_idempotency_and_specialist_evidence.sql"
-      - "migrations/0035_topic_pdf_render_storage.sql"
-      - "products/topic-pdfs/render-service.py"
-      - "products/topic-pdfs/test_render_service.py"
-      - "wrangler.jsonc"
-      - "src/customer-auth.ts"
-      - "src/sovereign.ts"
-      - ".github/workflows/topic-pdf-catalogue-ci.yml"
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
