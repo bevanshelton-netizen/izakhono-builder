@@ -49,7 +49,7 @@ export function createOciRuntime({ runCommand = defaultRunCommand, containerPref
       };
     } catch (error) {
       if (error.publicCode === 'workload_id_conflict') throw error;
-      if (error.code === 1 || /No such (object|container)/i.test(error.stderr || error.message || '')) return null;
+      if (/No such (object|container)/i.test(error.stderr || error.message || '')) return null;
       throw Object.assign(new Error('runtime_inspection_failed'), { publicCode: 'runtime_inspection_failed' });
     }
   }
