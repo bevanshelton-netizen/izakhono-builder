@@ -27,6 +27,35 @@ test('health remains public while admin routes fail closed without a token', asy
   });
 });
 
+test('readiness is distinct from liveness and fails closed on missing or stale dependencies', async () => {
+  const capacity = () => ({
+    scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 2,
+    totalMemoryBytes: 4_000_000_000, freeMemoryBytes: 2_000_000_000
+  });
+  await withServer({ adminToken: 'test-secret', getCapacity: capacity }, async base => {
+    const response = await fetch(`${base}/ready`);
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.status, 'ready');
+    assert.deepEqual(payload.checks, {
+      adminAuthConfigured: true, workloadState: true, capacitySample: true
+    });
+  });
+  await withServer({ adminToken: '', getCapacity: capacity }, async base => {
+    const response = await fetch(`${base}/ready`);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).status, 'not-ready');
+  });
+  await withServer({
+    adminToken: 'test-secret',
+    getCapacity: async () => ({ ...capacity(), sampledAt: new Date(Date.now() - 60_000).toISOString() })
+  }, async base => {
+    const response = await fetch(`${base}/ready`);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).checks.capacitySample, false);
+  });
+});
+
 test('admin routes require a valid bearer token', async () => {
   await withServer({ adminToken: 'test-secret', getCapacity: async () => ({ scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 4, load1: 2, loadPerCpu: 0.5, totalMemoryBytes: 8_000_000_000, freeMemoryBytes: 4_000_000_000, memoryAvailablePercent: 50 }) }, async base => {
     const denied = await fetch(`${base}/v1/heartbeat`);
