@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "products/topic-pdfs/**"
+      - "products/izakhono-business-studio/ikhokha-pay-api.ts"
+      - "products/izakhono-business-studio/ikhokha-pay-api.test.ts"
       - "src/topic-pdf-pricing.ts"
       - "src/topic-pdf-pricing.test.ts"
       - "src/topic-pdf-checkout-api.ts"
@@ -64,6 +66,10 @@ jobs:
         run: npx --yes tsx@4.20.3 src/topic-pdf-pricing.test.ts
       - name: Test gated Topic PDF checkout and billing verification guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-checkout-api.test.ts
+      - name: Test official iK Pay API adapter and signed callbacks
+        run: npx --yes tsx@4.20.3 products/izakhono-business-studio/ikhokha-pay-api.test.ts
+      - name: Typecheck iK Pay API adapter
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler products/izakhono-business-studio/ikhokha-pay-api.ts products/izakhono-business-studio/ikhokha-pay-api.test.ts
       - name: Test authenticated customer request API guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-request-api.test.ts
       - name: Test verified customer authentication guards
