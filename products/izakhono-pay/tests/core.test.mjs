@@ -23,9 +23,11 @@ test('smart ZAR routing prefers configured iKhokha in verified live mode', () =>
   assert.equal(chooseProvider(env, 'ZAR', 'smart'), 'ikhokha');
 });
 
-test('iKhokha stays disabled outside live mode', () => {
-  const env = { PAYMENT_MODE: 'sandbox', IKHOKHA_MODE: 'live', IKHOKHA_APP_ID: 'app', IKHOKHA_APP_SECRET: 'secret', PAYSTACK_SECRET_KEY: 'sk_test_x' };
-  assert.equal(chooseProvider(env, 'ZAR', 'smart'), 'paystack');
+test('iKhokha is the only production provider; no fallback is allowed', () => {
+  const env = { PAYMENT_MODE: 'sandbox', IKHOKHA_MODE: 'live', IKHOKHA_APP_ID: 'app', IKHOKHA_APP_SECRET: 'secret', PAYSTACK_SECRET_KEY: 'sk_test_x', PAYFAST_MERCHANT_ID: '1', PAYFAST_MERCHANT_KEY: 'k' };
+  assert.equal(chooseProvider(env, 'ZAR', 'smart'), null);
+  assert.equal(chooseProvider(env, 'ZAR', 'paystack'), null);
+  assert.equal(chooseProvider(env, 'ZAR', 'payfast'), null);
 });
 
 test('iKhokha HMAC verification accepts only the correct signature', () => {
@@ -36,11 +38,11 @@ test('iKhokha HMAC verification accepts only the correct signature', () => {
   assert.equal(verifyIkhokhaSignature('/api/webhooks/ikhokha', raw, sig.slice(0, -1) + '0', secret), false);
 });
 
-test('smart ZAR routing prefers configured Paystack, then PayFast when iKhokha is unavailable', () => {
-  const paystack = { PAYMENT_MODE: 'sandbox', PAYSTACK_SECRET_KEY: 'sk_test_x', PAYFAST_MERCHANT_ID: '1', PAYFAST_MERCHANT_KEY: 'k' };
-  assert.equal(chooseProvider(paystack, 'ZAR', 'smart'), 'paystack');
-  const payfast = { PAYMENT_MODE: 'sandbox', PAYSTACK_ENABLED: 'false', PAYFAST_MERCHANT_ID: '1', PAYFAST_MERCHANT_KEY: 'k' };
-  assert.equal(chooseProvider(payfast, 'ZAR', 'smart'), 'payfast');
+test('legacy provider credentials never enable Paystack or PayFast routing', () => {
+  const env = { PAYMENT_MODE: 'live', PAYSTACK_SECRET_KEY: 'sk_test_x', PAYFAST_MERCHANT_ID: '1', PAYFAST_MERCHANT_KEY: 'k' };
+  assert.equal(chooseProvider(env, 'ZAR', 'smart'), null);
+  assert.equal(chooseProvider(env, 'ZAR', 'paystack'), null);
+  assert.equal(chooseProvider(env, 'ZAR', 'payfast'), null);
 });
 
 test('non-ZAR currency fails closed in alpha', () => {
