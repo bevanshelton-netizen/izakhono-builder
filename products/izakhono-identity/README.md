@@ -8,7 +8,8 @@ This package contains the first implementation slice for owner/admin passkey enr
 - `simplewebauthn-verifier.ts`: cryptographic WebAuthn registration and assertion verification using pinned `@simplewebauthn/server@14.1.0`; user verification is required.
 - `createAdminRegistrationOptions()`: platform authenticator, resident credential, required user verification, and supported ES256/RS256 algorithms.
 - `createAdminAuthenticationOptions()`: discoverable credential authentication without disclosing an administrator credential list.
-- `d1-passkey-stores.ts`: D1-backed challenge, credential, principal and session persistence adapters.
+- `d1-passkey-stores.ts`: D1-backed challenge, credential, principal and session persistence adapters, including atomic challenge consumption and idle/absolute expiry checks.
+- `admin-session.ts`: hashed-cookie session resolution, duplicate-cookie rejection, idle timeout, logout/revocation and secure cookie clearing.
 - `migrations/0001_admin_passkeys.sql`: IZAKHONO administrator principal, challenge, credential and session schema.
 
 ## Security boundary
@@ -17,7 +18,7 @@ The cryptographic adapter delegates CBOR, authenticator-data, RP ID hash, client
 
 The D1 challenge consumer uses one `DELETE ... RETURNING` statement for atomic single-use consumption. The credential store persists public keys as binary data and credential counters; the session store persists only SHA-256 token hashes. The principal directory reads administrator status and roles from the IZAKHONO identity schema.
 
-The D1 adapter includes session lookup with a 30-minute default idle cutoff and the configured absolute expiry, plus logout revocation and a clearing cookie. These methods are not yet exposed through a runtime HTTP route. The D1 adapter is an implementation component, not yet connected to a deployed IZAKHONO-owned identity database. The FORTRESS policy interface is still an injected port and must be bound to the actual FORTRESS decision/audit service before production use. The migration has not been applied to any database. No runtime HTTP endpoints, CSRF middleware, session resolver/idle-expiry middleware, session rotation/logout routes, step-up enforcement, Android E2E, or production deployment are included.
+The D1 adapter includes session lookup with a 30-minute default idle cutoff and the configured absolute expiry, plus logout revocation and a clearing cookie. These methods are not yet exposed through a runtime HTTP route. The D1 adapter is an implementation component, not yet connected to a deployed IZAKHONO-owned identity database. The FORTRESS policy interface is still an injected port and must be bound to the actual FORTRESS decision/audit service before production use. The migration has not been applied to any database. No runtime HTTP endpoints, CSRF middleware, session rotation routes, step-up enforcement, Android end-to-end tests, or production deployment are included.
 
 ## Validation
 
