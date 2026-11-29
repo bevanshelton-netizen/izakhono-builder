@@ -209,7 +209,7 @@
   $('#refresh-button').addEventListener('click', loadRequests);
   $('#library-refresh-button').addEventListener('click', loadLibrary);
 
-  function renderCatalogue(items) {
+  function renderCatalogue(items, prices) {
     const root = $('#catalogue-list');
     root.replaceChildren();
     if (!items.length) {
@@ -233,7 +233,7 @@
       meta.textContent = [item.language, item.version ? 'Edition ' + item.version : ''].filter(Boolean).join(' · ');
       const prices = document.createElement('div');
       prices.className = 'product-prices';
-      prices.textContent = 'South Africa  R100  ·  International  US$7';
+      prices.textContent = 'South Africa  ' + pricesData.southAfrica.display + '  ·  International  ' + pricesData.international.display;
       const share = document.createElement('a');
       share.className = 'product-share';
       share.href = '/topic-guides/?product=' + encodeURIComponent(item.slug) + '#catalogue';
@@ -308,7 +308,7 @@
     const root = $('#catalogue-list');
     try {
       const data = await api('/api/topic-pdfs/catalogue');
-      renderCatalogue(data.items || []);
+      renderCatalogue(data.items || [], data.prices || {});
     } catch (error) {
       root.textContent = error.message;
     }
