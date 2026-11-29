@@ -13,11 +13,15 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || !SHELL_PATHS.has(url.pathname)) return;
-  event.respondWith(fetch(request).then(response => {
-    if (response.ok && response.type === "basic") {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)));
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(request);
+      if (response.ok && response.type === "basic") {
+        await (await caches.open(CACHE)).put(request, response.clone());
+      }
+      return response;
+    } catch {
+      return (await caches.match(request)) || Response.error();
     }
-    return response;
-  }).catch(() => caches.match(request)));
+  })());
 });
