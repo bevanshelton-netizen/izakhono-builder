@@ -2,6 +2,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { evaluatePromotionEvidence } from './promotion-evidence.mjs';
 
 const PORT = Number(process.env.PORT || 8180);
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -92,17 +93,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 202, { ok: true, deployment, production: false });
     }
 
-    if (req.method === 'POST' && url.pathname.match(/^\/v1\/deployments\/[^/]+\/promote$/)) {
+    if (req.method === 'POST' && url.pathname.match(/^\\/v1\\/deployments\\/[^/]+\\/promote$/)) {
       const deployment = s.deployments.find(x => x.id === url.pathname.split('/')[3]); if (!deployment) return json(res, 404, { ok: false, error: 'Deployment not found' });
-      const env = s.environments.find(x => x.id === deployment.environment_id); deployment.status = 'healthy'; deployment.promoted_at = now(); deployment.production_evidence = { health_checks: true, rollback_recorded: true };
-      recordEvent(s, 'deployment.promoted', { deployment_id: deployment.id, environment: env?.kind }, null, deployment.project_id); await save(s);
-      return json(res, 200, { ok: true, deployment });
-    }
-
-    if (req.method === 'POST' && url.pathname.match(/^\/v1\/deployments\/[^/]+\/rollback$/)) {
-      const deployment = s.deployments.find(x => x.id === url.pathname.split('/')[3]); if (!deployment) return json(res, 404, { ok: false, error: 'Deployment not found' });
-      deployment.status = 'rolled_back'; deployment.rolled_back_at = now(); recordEvent(s, 'deployment.rolled_back', { deployment_id: deployment.id }, null, deployment.project_id); await save(s);
-      return json(res, 200, { ok: true, deployment });
+      const gate = evaluatePromotionEvidence(deployment.production_evidence, deployment.id);
+      if (!gate.allowed) return json(res, 409, { ok: false, error: gate.code, message: 'Promotion is blocked until trusted deployment health checks and a verified rollback record are attached by the deployment controller.' });
+      return json(res, 501, { ok: false, error: 'PROMOTION_EXECUTOR_NOT_IMPLEMENTED', message: 'Evidence validation is available, but no production promotion executor is enabled.' });
     }
 
     return json(res, 404, { ok: false, error: 'Not found' });
