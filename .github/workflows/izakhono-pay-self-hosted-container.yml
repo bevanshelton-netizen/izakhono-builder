@@ -1,0 +1,71 @@
+name: IZAKHONO PAY Self-Hosted Container CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "products/izakhono-pay/hosting/**"
+      - "products/izakhono-pay/index.html"
+      - "products/izakhono-pay/merchant.html"
+      - ".github/workflows/izakhono-pay-self-hosted-container.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/izakhono-pay/hosting/**"
+      - "products/izakhono-pay/index.html"
+      - "products/izakhono-pay/merchant.html"
+      - ".github/workflows/izakhono-pay-self-hosted-container.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container-build-and-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build OCI image
+        run: |
+          docker build \
+            --file products/izakhono-pay/hosting/Dockerfile \
+            --tag izakhono-pay-web:ci \
+            products/izakhono-pay
+
+      - name: Run hardened container and verify pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker logs izakhono-pay-web-ci || true
+            docker rm -f izakhono-pay-web-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach \
+            --name izakhono-pay-web-ci \
+            --publish 127.0.0.1:18088:8080 \
+            --read-only \
+            --tmpfs /var/cache/nginx \
+            --tmpfs /var/run \
+            --tmpfs /tmp \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            izakhono-pay-web:ci
+
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:18088/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          test "$(curl --fail --silent http://127.0.0.1:18088/health)" = "ok"
+          curl --fail --silent http://127.0.0.1:18088/ | grep -qi "<html"
+          curl --fail --silent http://127.0.0.1:18088/merchant.html | grep -qi "<html"
+          curl --fail --silent --head http://127.0.0.1:18088/ | grep -qi "X-Content-Type-Options: nosniff"
+          curl --fail --silent --head http://127.0.0.1:18088/merchant.html | grep -qi "Cache-Control: no-store"
+          echo "[PASS] IZAKHONO PAY container builds, starts hardened, passes health and serves both pages with expected headers."
