@@ -53,7 +53,7 @@ jobs:
         run: node products/topic-pdfs/validate-storefront.mjs
       - name: Validate TPDF-001 claim-to-source evidence ledger
         run: node products/topic-pdfs/validate-evidence-ledger.mjs
-      - name: Validate customer workspace security and UX
+      - name: Syntax-check live storefront JavaScript\n        run: node --check public/topic-guides/app.js\n      - name: Validate customer workspace security and UX
         run: node products/topic-pdfs/validate-customer-workspace.mjs
       - name: Test on-demand topic generation core
         run: npx --yes tsx@4.20.3 products/topic-pdfs/src/generation-core.test.ts
