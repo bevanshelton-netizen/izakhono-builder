@@ -61,6 +61,10 @@ try {
 
   const provisioned = await request('/api/sites/provision', {method:'POST',body:JSON.stringify({site_id:'smoke_site',domain:'smoke.example.test',source_ref:'ci'})});
   if (provisioned.site?.domain !== 'smoke.example.test') throw new Error('provision failed');
+  const overviewAfterProvision = await request('/api/control-centre/v1/overview');
+  if (overviewAfterProvision.summary?.applications !== 1) throw new Error('Control Centre overview did not reflect persisted site registry');
+  if (!overviewAfterProvision.recentOperations?.some(item => item.title === 'provision')) throw new Error('Control Centre overview did not report persisted deployment history');
+
   const page = await requestSiteWithHostHeader();
   if (page.statusCode !== 200 || !page.body.includes('smoke.example.test')) throw new Error(`site serving failed: status=${page.statusCode}; body=${page.body.slice(0,240)}`);
   const unauthorized = await fetch(base+'/api/sites');
