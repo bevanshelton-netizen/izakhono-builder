@@ -16,10 +16,11 @@ This document governs the transition from repository code to a real, IZAKHONO-co
 
 ## Current verified position
 
-- NODE01 Agent Fabric source and tests exist in the repository.
+- NODE01 is a real IZAKHONO software component and canonical execution-node identity; its Agent Fabric source, tests, and optional OCI runtime adapter are version-controlled.
 - IZAKHONO Super Cloud control-plane source and Compose definition exist.
+- The Docker OCI execution adapter is opt-in (`OCI_RUNTIME_ENABLED=false` by default); the standard Compose stack does not mount the host Docker socket or activate workload execution.
 - The Super Cloud Compose stack has not been certified on a commissioned host.
-- The management registry previously returned zero enrolled hosts. This means no host is connected to that management plane; it does not prove that no cloud account or server exists elsewhere.
+- The management registry previously returned zero enrolled hosts. This means no host is connected to that management plane; it does not prove that no cloud account or server exists elsewhere. It does not diminish NODE01's status as a real software component.
 - No production endpoint, public DNS/TLS route, backup/restore drill, or failover drill is certified by this document.
 
 ## Host acceptance checklist
