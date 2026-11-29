@@ -115,6 +115,59 @@ export function validateInstanceSpec(value: unknown): ValidationIssue[] {
   return issues;
 }
 
+export function validateCloudResource(value: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return [{ path: "resource", code: "OBJECT_REQUIRED", message: "Cloud resource must be an object." }];
+  }
+  const resource = value as Record<string, unknown>;
+  for (const key of ["id", "tenantId", "projectId", "name", "regionId"] as const) {
+    if (typeof resource[key] !== "string" || !resource[key].trim()) {
+      issues.push({ path: key, code: "REQUIRED", message: `${key} is required.` });
+    }
+  }
+  if (!isResourceKind(resource.kind)) {
+    issues.push({ path: "kind", code: "INVALID_ENUM", message: "kind is not a supported resource kind." });
+  }
+  if (resource.desiredState !== "present" && resource.desiredState !== "absent") {
+    issues.push({ path: "desiredState", code: "INVALID_ENUM", message: "desiredState must be present or absent." });
+  }
+  if (!isResourceState(resource.lifecycleState)) {
+    issues.push({ path: "lifecycleState", code: "INVALID_ENUM", message: "lifecycleState is not supported." });
+  }
+  for (const key of ["createdAt", "updatedAt"] as const) {
+    if (typeof resource[key] !== "string" || !Number.isFinite(Date.parse(resource[key] as string))) {
+      issues.push({ path: key, code: "INVALID_TIMESTAMP", message: `${key} must be a valid timestamp.` });
+    }
+  }
+  if (!Number.isSafeInteger(resource.version) || Number(resource.version) < 1) {
+    issues.push({ path: "version", code: "OUT_OF_RANGE", message: "version must be a positive safe integer." });
+  }
+  if (resource.providerBinding !== undefined) {
+    const binding = resource.providerBinding;
+    if (!binding || typeof binding !== "object" || Array.isArray(binding)) {
+      issues.push({ path: "providerBinding", code: "OBJECT_REQUIRED", message: "providerBinding must be an object." });
+    } else {
+      const b = binding as Record<string, unknown>;
+      for (const key of ["adapterId", "providerResourceId"] as const) {
+        if (typeof b[key] !== "string" || !b[key].trim()) {
+          issues.push({ path: `providerBinding.${key}`, code: "REQUIRED", message: `${key} is required.` });
+        }
+      }
+    }
+  }
+  if (resource.labels !== undefined && (!resource.labels || typeof resource.labels !== "object" || Array.isArray(resource.labels))) {
+    issues.push({ path: "labels", code: "INVALID_OBJECT", message: "labels must be a string map." });
+  } else if (resource.labels && typeof resource.labels === "object") {
+    for (const [key, label] of Object.entries(resource.labels as Record<string, unknown>)) {
+      if (!key.trim() || typeof label !== "string") {
+        issues.push({ path: `labels.${key}`, code: "INVALID_LABEL", message: "Label keys must be non-empty and values must be strings." });
+      }
+    }
+  }
+  return issues;
+}
+
 export function assertTransition(from: ResourceState, to: ResourceState): void {
   if (!isResourceState(from) || !isResourceState(to) || !TRANSITIONS[from].has(to)) {
     throw new Error(`Invalid resource state transition: ${from} -> ${to}`);
