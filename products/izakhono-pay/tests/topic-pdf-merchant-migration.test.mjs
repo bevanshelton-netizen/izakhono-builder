@@ -13,6 +13,9 @@ test('production and sandbox use the iKhokha-capable JavaScript runtime and isol
   }
   const generic = await readFile(new URL('wrangler.jsonc', pay), 'utf8');
   assert.match(generic, /"main":\s*"src\/index\.ts"/);
+  const ci = await readFile(new URL('wrangler.ci.jsonc', pay), 'utf8');
+  assert.match(ci, /"database_name":\s*"izakhono-pay-ci"/);
+  assert.match(ci, /"migrations_dir":\s*"migrations-merchant-runtime"/);
 });
 
 test('merchant runtime migration history has unique ordered prefixes and stages Topic PDFs', async () => {
