@@ -45,6 +45,7 @@ jobs:
       - name: Syntax-check OCI policy and runtime adapter
         run: |
           node --check products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs
-          node --check products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs\n          node --check products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs
+          node --check products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs
+          node --check products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs
       - name: Run OCI admission, provenance and execution-boundary tests
-        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs
+        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs products/izakhono-host/runtime/provisioner/podman-cli-engine.test.mjs
