@@ -247,7 +247,8 @@ async function initializeIntent(req, env, input, { demo = false, merchant = null
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 1000000000) return fail('amount_minor must be an integer between 100 and 1,000,000,000', 422, 'invalid_amount');
   if (!validEmail(email)) return fail('A valid customer email is required', 422, 'invalid_email');
   if (currency !== 'ZAR') return fail('Alpha currently supports ZAR checkout only; international cards can still be accepted by enabled providers where the merchant account permits it.', 422, 'unsupported_currency');
-  if (!['smart','ikhokha'].includes(requestedProvider)) return fail('iKhokha is the only enabled payment provider', 422, 'provider_disabled');
+  if (!['smart','ikhokha','mock'].includes(requestedProvider)) return fail('iKhokha is the only enabled external payment provider', 422, 'provider_disabled');
+  if (requestedProvider === 'mock' && env.PAYMENT_MODE !== 'mock') return fail('Mock checkout is restricted to isolated test mode', 403, 'mock_disabled');
   if (!demo && !/^[A-Za-z0-9._:-]{8,120}$/.test(idempotencyKey)) return fail('A stable 8-120 character Idempotency-Key header is required', 422, 'invalid_idempotency_key');
   if (!demo && !appSlug) return fail('Merchant identity is required', 401, 'unauthorized');
   if (demo && env.PAYMENT_MODE !== 'mock') return fail('Public demo checkout is disabled outside mock mode', 403, 'demo_disabled');
