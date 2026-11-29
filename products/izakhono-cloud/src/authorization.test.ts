@@ -30,4 +30,5 @@ assert.equal(
   "IDENTITY_UNVERIFIED",
   "malformed membership claims must fail closed"
 );
-\nconsole.log("IZAKHONO CLOUD authorization contract tests: PASS");
+
+console.log("IZAKHONO CLOUD authorization contract tests: PASS");
