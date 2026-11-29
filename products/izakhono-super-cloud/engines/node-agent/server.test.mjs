@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNodeAgentServer } from './server.mjs';
+
+async function withServer(options, run) {
+  const server = createNodeAgentServer(options);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  try { await run(`http://127.0.0.1:${address.port}`); }
+  finally { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+}
+
+test('health remains public while admin routes fail closed without a token', async () => {
+  await withServer({ adminToken: '' }, async base => {
+    const health = await fetch(`${base}/health`);
+    assert.equal(health.status, 200);
+    const admin = await fetch(`${base}/v1/heartbeat`);
+    assert.equal(admin.status, 503);
+    assert.equal((await admin.json()).error, 'admin_auth_not_configured');
+  });
+});
+
+test('admin routes require a valid bearer token', async () => {
+  await withServer({ adminToken: 'test-secret' }, async base => {
+    const denied = await fetch(`${base}/v1/heartbeat`);
+    assert.equal(denied.status, 401);
+    const allowed = await fetch(`${base}/v1/heartbeat`, { headers: { authorization: 'Bearer test-secret' } });
+    assert.equal(allowed.status, 200);
+    assert.equal((await allowed.json()).executionMode, 'registry-only');
+  });
+});
+
+test('workload registry validates input and is idempotent without claiming execution', async () => {
+  await withServer({ adminToken: 'test-secret' }, async base => {
+    const headers = { authorization: 'Bearer test-secret', 'content-type': 'application/json' };
+    const payload = JSON.stringify({ workloadId: 'app-01', image: 'registry.example/app:1.0' });
+    const first = await fetch(`${base}/v1/workloads`, { method: 'POST', headers, body: payload });
+    assert.equal(first.status, 202);
+    const workload = (await first.json()).workload;
+    assert.equal(workload.status, 'queued-for-dispatch');
+    assert.equal(workload.executionMode, 'registry-only');
+
+    const repeat = await fetch(`${base}/v1/workloads`, { method: 'POST', headers, body: payload });
+    assert.equal(repeat.status, 200);
+    assert.equal((await repeat.json()).idempotent, true);
+
+    const conflict = await fetch(`${base}/v1/workloads`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ workloadId: 'app-01', image: 'registry.example/app:2.0' })
+    });
+    assert.equal(conflict.status, 409);
+  });
+});
+
+test('oversized request bodies are rejected', async () => {
+  await withServer({ adminToken: 'test-secret' }, async base => {
+    const response = await fetch(`${base}/v1/workloads`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-secret', 'content-type': 'application/json' },
+      body: JSON.stringify({ workloadId: 'app-02', image: 'x'.repeat(70 * 1024) })
+    });
+    assert.equal(response.status, 413);
+  });
+});
