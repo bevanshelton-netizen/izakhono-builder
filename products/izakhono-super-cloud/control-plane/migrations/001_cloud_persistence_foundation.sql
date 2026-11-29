@@ -3,6 +3,16 @@
 
 BEGIN;
 
+-- Add a composite key so project membership and job references cannot cross tenants.
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'cloud_projects_id_tenant_unique'
+  ) THEN
+    ALTER TABLE cloud_projects ADD CONSTRAINT cloud_projects_id_tenant_unique UNIQUE (id, tenant_id);
+  END IF;
+END $;
+
 CREATE TABLE IF NOT EXISTS cloud_memberships (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID NOT NULL REFERENCES cloud_tenants(id) ON DELETE CASCADE,
@@ -160,16 +170,6 @@ CREATE TABLE IF NOT EXISTS cloud_inventory_observations (
   observation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
   observed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
--- Add a composite key so project membership and job references cannot cross tenants.
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'cloud_projects_id_tenant_unique'
-  ) THEN
-    ALTER TABLE cloud_projects ADD CONSTRAINT cloud_projects_id_tenant_unique UNIQUE (id, tenant_id);
-  END IF;
-END $$;
 
 -- Ensure domains cannot point at a project belonging to a different tenant.
 DO $$
