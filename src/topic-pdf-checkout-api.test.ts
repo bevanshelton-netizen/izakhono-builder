@@ -10,7 +10,7 @@ async function main(){
   const catalogueEnv:any={DB:{prepare(sql:string){assert.match(sql,/status='published'/);assert.match(sql,/sale_storage_key IS NOT NULL/);return {bind(){return this;},async all(){return {results:[{slug:'published-guide',title:'Published guide',language:'en',version:'1.0.0'}]};}};}}};
   const catalogue=await topicPdfCheckoutRoute(new Request(catalogueUrl,{method:'GET'}),catalogueEnv,catalogueUrl);
   assert.equal(catalogue?.status,200);
-  assert.deepEqual((await catalogue!.json() as any).items,[{slug:'published-guide',title:'Published guide',language:'en',version:'1.0.0'}]);
+  const catalogueBody:any=await catalogue!.json();\n  assert.deepEqual(catalogueBody.items,[{slug:'published-guide',title:'Published guide',language:'en',version:'1.0.0'}]);\n  assert.deepEqual(catalogueBody.prices,{southAfrica:{amountMinor:10000,currency:'ZAR',display:'R100'},international:{amountMinor:700,currency:'USD',display:'US$7'}});
   const missingVerifier=await topicPdfCheckoutRoute(new Request(url,{method:'POST',headers:{authorization:'Bearer '+'a'.repeat(64),'content-type':'application/json','idempotency-key':'topic-pdf-order-0001'},body:JSON.stringify({publicationSlug:'household-budget-guide-1234',billingCountry:'ZA'})}),enabledEnv,url);
   assert.equal(missingVerifier?.status,503);
   assert.match(String((await missingVerifier!.json() as any).error),/independently verified/);
