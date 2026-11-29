@@ -14,10 +14,10 @@ const REGION = process.env.NODE_REGION || 'za-jhb-01';
 const CAPACITY_CLASS = process.env.CAPACITY_CLASS || 'owned';
 const MAX_BODY_BYTES = 64 * 1024;
 
-async function sampleCapacity(dataDir) {
+async function sampleCapacity(dataDir, getCgroupLimits = readCgroupV2Limits) {
   const cpuCount = Math.max(1, typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length);
   const [load1] = os.loadavg();
-  const cgroup = await readCgroupV2Limits();
+  const cgroup = await getCgroupLimits();
   const effectiveCpuCores = Math.min(cpuCount, cgroup?.cpuQuotaCores ?? cpuCount);
   const totalMemoryBytes = Math.min(os.totalmem(), cgroup?.memoryLimitBytes ?? os.totalmem());
   const cgroupMemoryAvailable = cgroup?.memoryLimitBytes == null ? os.freemem() : Math.max(0, cgroup.memoryLimitBytes - cgroup.memoryCurrentBytes);
@@ -68,9 +68,10 @@ function send(res, status, payload) {
 export function createNodeAgentServer({
   adminToken = '', nodeId = NODE_ID, region = REGION,
   capacityClass = CAPACITY_CLASS, ociRuntime = null, getCapacity = null,
+  getCgroupLimits = readCgroupV2Limits,
   dataDir = process.env.DATA_DIR || '/var/lib/node-agent'
 } = {}) {
-  const capacityProvider = getCapacity || (() => sampleCapacity(dataDir));
+  const capacityProvider = getCapacity || (() => sampleCapacity(dataDir, getCgroupLimits));
   const workloads = new Map();
   let stateLoaded = false;
   let writeQueue = Promise.resolve();
