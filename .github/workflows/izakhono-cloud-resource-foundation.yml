@@ -8,6 +8,7 @@ on:
     paths:
       - 'products/izakhono-cloud/**'
       - 'products/izakhono-super-cloud/control-plane/**'
+      - 'products/izakhono-super-cloud/control-plane/**'
       - '.github/workflows/izakhono-cloud-resource-foundation.yml'
       - 'package.json'
   pull_request:
@@ -52,6 +53,10 @@ jobs:
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
       - name: Run control plane contract tests
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/control-plane.test.ts
+      - name: Check SUPER CLOUD control-plane JavaScript syntax
+        run: node --check products/izakhono-super-cloud/control-plane/server.mjs && node --check products/izakhono-super-cloud/control-plane/promotion-evidence.mjs
+      - name: Test SUPER CLOUD promotion evidence gate
+        run: node products/izakhono-super-cloud/control-plane/promotion-evidence.test.mjs
       - name: Check SUPER CLOUD control-plane JavaScript
         run: |
           node --check products/izakhono-super-cloud/control-plane/server.mjs
