@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS fortress_security_audit_events (
 CREATE INDEX IF NOT EXISTS idx_fortress_audit_principal_time
   ON fortress_security_audit_events(principal_id, occurred_at);
 
+CREATE TRIGGER IF NOT EXISTS fortress_audit_reject_update
+BEFORE UPDATE ON fortress_security_audit_events
+BEGIN
+  SELECT RAISE(ABORT, 'FORTRESS audit events are append-only');
+END;
+CREATE TRIGGER IF NOT EXISTS fortress_audit_reject_delete
+BEFORE DELETE ON fortress_security_audit_events
+BEGIN
+  SELECT RAISE(ABORT, 'FORTRESS audit events are append-only');
+END;
+
 CREATE TABLE IF NOT EXISTS izakhono_admin_passkey_rate_limits (
   bucket_key TEXT PRIMARY KEY,
   window_start TEXT NOT NULL,
