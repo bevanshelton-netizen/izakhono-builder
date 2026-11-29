@@ -70,6 +70,9 @@ jobs:
             headers="/tmp/kora-route-${index}.headers"
             body="/tmp/kora-route-${index}.body"
             meta="/tmp/kora-route-${index}.meta"
+            : > "$headers"
+            : > "$body"
+            : > "$meta"
             curl -sS --max-time 25 \
               -A 'Mozilla/5.0 (compatible; IZAKHONO-KORA-Diagnostics/1.0)' \
               -D "$headers" -o "$body" \
