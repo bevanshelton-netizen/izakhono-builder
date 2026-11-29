@@ -59,8 +59,19 @@ async function verifyAndGrant(env:CheckoutEnv,order:any,customerId:string):Promi
   return true;
 }
 export async function topicPdfCheckoutRoute(req:Request,env:CheckoutEnv,url:URL):Promise<Response|null> {
+  const catalogue=url.pathname==='/api/topic-pdfs/catalogue';
   const create=url.pathname==='/api/topic-pdfs/checkout';
   const verify=url.pathname==='/api/topic-pdfs/checkout/verify';
+  if(catalogue&&req.method==='GET') {
+    try {
+      const result=await env.DB.prepare("SELECT slug,title,language,version,published_at FROM topic_pdf_publications WHERE status='published' AND sale_storage_key IS NOT NULL ORDER BY title COLLATE NOCASE LIMIT 200").all<any>();
+      const items=Array.isArray(result?.results)?result.results:[];
+      return json({ok:true,items},200);
+    } catch {
+      return json({ok:false,error:'The product catalogue is temporarily unavailable.'},503);
+    }
+  }
+  if(catalogue) return json({ok:false,error:'Method not allowed.'},405);
   if(!create&&!verify) return null;
   if(req.method!=='POST') return json({ok:false,error:'Method not allowed.'},405);
   if(req.headers.get('origin')&&req.headers.get('origin')!==url.origin) return json({ok:false,error:'Cross-origin request rejected.'},403);
