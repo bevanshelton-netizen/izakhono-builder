@@ -115,6 +115,25 @@ export function createNodeAgentServer({
       }
     }
 
+    const stopMatch = url.pathname.match(/^\\/v1\\/workloads\\/([a-zA-Z0-9][a-zA-Z0-9._:-]{0,127})\\/stop$/);
+    if (req.method === 'POST' && stopMatch) {
+      const workload = workloads.get(stopMatch[1]);
+      if (!workload) return send(res, 404, { ok: false, error: 'workload_not_found' });
+      if (ociRuntime) {
+        try {
+          const result = await ociRuntime.stop(workload.workloadId, workload.image);
+          workload.status = result.status === 'not-found' ? 'not-found' : result.status;
+          workload.desiredState = 'stopped';
+          return send(res, 200, { ok: true, idempotent: result.idempotent, workload });
+        } catch (error) {
+          return send(res, error.statusCode || 502, { ok: false, error: error.publicCode || 'runtime_stop_failed' });
+        }
+      }
+      workload.desiredState = 'stopped';
+      workload.status = 'stopped';
+      return send(res, 200, { ok: true, workload });
+    }
+
     const workloadMatch = url.pathname.match(/^\/v1\/workloads\/([a-zA-Z0-9][a-zA-Z0-9._:-]{0,127})$/);
     if (req.method === 'GET' && workloadMatch) {
       const workload = workloads.get(workloadMatch[1]);
