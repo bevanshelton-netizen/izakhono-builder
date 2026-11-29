@@ -81,7 +81,8 @@
     "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc",
     "control-centre:validate": "node products/izakhono-control-centre/console/validate.mjs",
     "control-centre:operations:test": "node products/izakhono-control-centre/operations.test.mjs",
-    "control-centre:store:test": "node products/izakhono-control-centre/operation-store.test.mjs"
+    "control-centre:store:test": "node products/izakhono-control-centre/operation-store.test.mjs",
+    "control-centre:owner-bff:test": "node products/izakhono-control-centre/owner-bff.test.mjs"
   },
   "dependencies": {
     "wrangler": "4.127.1"
