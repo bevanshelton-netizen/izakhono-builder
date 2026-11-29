@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:${IZAKHONO_PAY_PORT:-8088}:8080"
     read_only: true
     tmpfs:
-      - /var/cache/nginx
+      - /var/cache/nginx:uid=101,gid=101,mode=0750
       - /var/run
       - /tmp
     security_opt:
