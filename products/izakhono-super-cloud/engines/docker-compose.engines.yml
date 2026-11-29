@@ -4,8 +4,14 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./scheduler-engine:/app:ro"]
-    environment: ["PORT=8192"]
-    ports: ["8192:8192"]
+    environment:
+      PORT: 8192
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8192:8192"]
     restart: unless-stopped
 
   deployment-engine:
@@ -13,8 +19,14 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./deployment-engine:/app:ro"]
-    environment: ["PORT=8191"]
-    ports: ["8191:8191"]
+    environment:
+      PORT: 8191
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8191:8191"]
     restart: unless-stopped
 
   node-agent:
@@ -23,10 +35,15 @@ services:
     command: node server.mjs
     volumes: ["./node-agent:/app:ro"]
     environment:
-      - PORT=8193
-      - NODE_REGION=za-jhb-01
-      - CAPACITY_CLASS=owned
-    ports: ["8193:8193"]
+      PORT: 8193
+      NODE_REGION: za-jhb-01
+      CAPACITY_CLASS: owned
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8193:8193"]
     restart: unless-stopped
 
   domain-engine:
@@ -34,8 +51,14 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./domain-engine:/app:ro"]
-    environment: ["PORT=8194"]
-    ports: ["8194:8194"]
+    environment:
+      PORT: 8194
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8194:8194"]
     restart: unless-stopped
 
   policy-engine:
@@ -43,6 +66,12 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./policy-engine:/app:ro"]
-    environment: ["PORT=8195"]
-    ports: ["8195:8195"]
+    environment:
+      PORT: 8195
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8195:8195"]
     restart: unless-stopped
