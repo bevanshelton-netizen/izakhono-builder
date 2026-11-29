@@ -19,6 +19,7 @@
     "editorial_review",
     "status",
     "version",
+    "pricing",
     "price_target_usd"
   ],
   "properties": {
