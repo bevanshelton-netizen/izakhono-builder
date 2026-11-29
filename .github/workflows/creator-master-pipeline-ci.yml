@@ -1,0 +1,25 @@
+name: IZAKHONO Creator Master Pipeline CI
+
+on:
+  push:
+    paths:
+      - 'products/izakhono-creator/src/cinematic-master-pipeline.ts'
+      - 'products/izakhono-creator/src/cinematic-master-pipeline.test.ts'
+      - '.github/workflows/creator-master-pipeline-ci.yml'
+  pull_request:
+    paths:
+      - 'products/izakhono-creator/src/cinematic-master-pipeline.ts'
+      - 'products/izakhono-creator/src/cinematic-master-pipeline.test.ts'
+      - '.github/workflows/creator-master-pipeline-ci.yml'
+
+jobs:
+  master-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npx tsc --noEmit --skipLibCheck --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution bundler products/izakhono-creator/src/cinematic-master-pipeline.ts products/izakhono-creator/src/cinematic-master-pipeline.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-pipeline.test.ts
