@@ -33,7 +33,7 @@ assert.match(html, /\/api\/admin\/passkeys\/enrollment\/options/);
 assert.match(html, /\/api\/admin\/passkeys\/enrollment\/verify/);
 assert.match(html, /\/api\/admin\/passkeys\/([^/]+)\/revoke\/options/);
 assert.match(html, /\/api\/admin\/passkeys\/([^/]+)\/revoke/);
-assert.match(migration, /CHECK \\(purpose IN \\('registration','authentication','step-up'\\)\\)/);
+assert.match(migration, /CHECK \(purpose IN \('registration','authentication','step-up'\)\)/);
 assert.match(migration, /fortress_security_audit_events/);
 assert.match(migration, /izakhono_admin_passkey_rate_limits/);
 assert.match(migration, /credential_id TEXT NOT NULL REFERENCES izakhono_admin_passkey_credentials/);
