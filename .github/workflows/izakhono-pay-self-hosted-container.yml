@@ -1,4 +1,4 @@
-name: IZAKHONO PAY Self-Hosted Container CI
+name: I-Pay Self-Hosted Container CI
 
 on:
   pull_request:
@@ -7,6 +7,13 @@ on:
       - "products/izakhono-pay/hosting/**"
       - "products/izakhono-pay/index.html"
       - "products/izakhono-pay/merchant.html"
+      - "products/izakhono-pay/benefits.html"
+      - "products/izakhono-pay/holiday.html"
+      - "products/izakhono-pay/rewards.html"
+      - "products/izakhono-pay/privacy.html"
+      - "products/izakhono-pay/terms.html"
+      - "products/izakhono-pay/styles.css"
+      - "products/izakhono-pay/robots.txt"
       - ".github/workflows/izakhono-pay-self-hosted-container.yml"
   push:
     branches: [main]
@@ -14,6 +21,13 @@ on:
       - "products/izakhono-pay/hosting/**"
       - "products/izakhono-pay/index.html"
       - "products/izakhono-pay/merchant.html"
+      - "products/izakhono-pay/benefits.html"
+      - "products/izakhono-pay/holiday.html"
+      - "products/izakhono-pay/rewards.html"
+      - "products/izakhono-pay/privacy.html"
+      - "products/izakhono-pay/terms.html"
+      - "products/izakhono-pay/styles.css"
+      - "products/izakhono-pay/robots.txt"
       - ".github/workflows/izakhono-pay-self-hosted-container.yml"
   workflow_dispatch:
 
@@ -35,7 +49,7 @@ jobs:
             --tag izakhono-pay-web:ci \
             products/izakhono-pay
 
-      - name: Run hardened container and verify pages
+      - name: Run hardened container and verify public pages
         shell: bash
         run: |
           set -euo pipefail
@@ -64,8 +78,13 @@ jobs:
           done
 
           test "$(curl --fail --silent http://127.0.0.1:18088/health)" = "ok"
-          curl --fail --silent http://127.0.0.1:18088/ | grep -qi "<html"
-          curl --fail --silent http://127.0.0.1:18088/merchant.html | grep -qi "<html"
+          for page in / /merchant.html /benefits.html /holiday.html /rewards.html /privacy.html /terms.html /styles.css /robots.txt; do
+            curl --fail --silent "http://127.0.0.1:18088$page" -o /dev/null
+          done
           curl --fail --silent --head http://127.0.0.1:18088/ | grep -qi "X-Content-Type-Options: nosniff"
           curl --fail --silent --head http://127.0.0.1:18088/merchant.html | grep -qi "Cache-Control: no-store"
-          echo "[PASS] IZAKHONO PAY container builds, starts hardened, passes health and serves both pages with expected headers."
+          if curl --fail --silent http://127.0.0.1:18088/ops-evidence.html >/dev/null; then
+            echo "Operational evidence must not be publicly served." >&2
+            exit 1
+          fi
+          echo "[PASS] I-Pay container builds hardened, serves all approved public assets, and withholds operational evidence."
