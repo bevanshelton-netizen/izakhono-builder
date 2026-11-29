@@ -209,7 +209,7 @@
   $('#refresh-button').addEventListener('click', loadRequests);
   $('#library-refresh-button').addEventListener('click', loadLibrary);
 
-  function renderCatalogue(items, prices) {
+  function renderCatalogue(items, priceList) {
     const root = $('#catalogue-list');
     root.replaceChildren();
     if (!items.length) {
@@ -231,9 +231,9 @@
       const meta = document.createElement('p');
       meta.className = 'muted';
       meta.textContent = [item.language, item.version ? 'Edition ' + item.version : ''].filter(Boolean).join(' · ');
-      const prices = document.createElement('div');
-      prices.className = 'product-prices';
-      prices.textContent = 'South Africa  ' + pricesData.southAfrica.display + '  ·  International  ' + pricesData.international.display;
+      const priceText = document.createElement('div');
+      priceText.className = 'product-prices';
+      priceText.textContent = 'South Africa  ' + (priceList.southAfrica?.display || 'R100') + '  ·  International  ' + (priceList.international?.display || 'US$7');
       const share = document.createElement('a');
       share.className = 'product-share';
       share.href = '/topic-guides/?product=' + encodeURIComponent(item.slug) + '#catalogue';
@@ -287,6 +287,8 @@
           } else if (data.checkoutUrl) {
             message('Your product-specific payment request is ready. Continue to iKhokha to pay R100.', 'success');
             location.assign(data.checkoutUrl);
+          } else if (data.existingOrder) {
+            message('Your existing order is being prepared. Please wait a moment and try again; no second payment has been created.', 'info');
           } else {
             throw new Error('The payment provider did not return a checkout link.');
           }
@@ -297,7 +299,7 @@
           button.textContent = 'Buy this guide · R100';
         }
       });
-      card.append(eyebrow, title, meta, prices, share, form);
+      card.append(eyebrow, title, meta, priceText, share, form);
       root.append(card);
     }
     const requested = new URLSearchParams(location.search).get('product');
