@@ -39,7 +39,7 @@ jobs:
         run: npx --yes tsx@4.20.3 src/topic-pdf-pricing.test.ts
       - name: Test gated Topic PDF checkout and billing verification guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-checkout-api.test.ts
-      - name: Test authenticated customer request API guards
+      - name: Test end-to-end checkout and verified entitlement boundary\n        run: npx --yes tsx@4.20.3 src/topic-pdf-checkout-api.integration.test.ts\n      - name: Test authenticated customer request API guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-request-api.test.ts
       - name: Test verified customer authentication guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-customer-auth-api.test.ts
