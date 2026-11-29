@@ -27,10 +27,6 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       ADMIN_SECRET: ${{ secrets.IZAKHONO_PAY_ADMIN_SECRET }}
-      # Official public PayFast sandbox credentials. These never move real money.
-      PAYFAST_MERCHANT_ID: '10004002'
-      PAYFAST_MERCHANT_KEY: 'q1cd2rdny4a53'
-      PAYFAST_PASSPHRASE: 'payfast'
 
     steps:
       - uses: actions/checkout@v4
@@ -78,10 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           output="$(npx wrangler deploy ${DEPLOY_FLAGS:-} --config wrangler.sandbox.jsonc \
-            --var ADMIN_SECRET:"$ADMIN_SECRET" \
-            --var PAYFAST_MERCHANT_ID:"$PAYFAST_MERCHANT_ID" \
-            --var PAYFAST_MERCHANT_KEY:"$PAYFAST_MERCHANT_KEY" \
-            --var PAYFAST_PASSPHRASE:"$PAYFAST_PASSPHRASE")"
+            --var ADMIN_SECRET:"$ADMIN_SECRET")"
           url="$(printf '%s\n' "$output" | grep -Eo 'https://[^[:space:]]+\.workers\.dev' | tail -1 || true)"
           claim="$(printf '%s\n' "$output" | grep -Eo 'https://dash\.cloudflare\.com/claim-preview\?claimToken=[^[:space:]]+' | tail -1 || true)"
           if [ -n "$claim" ]; then echo "::add-mask::$claim"; fi
@@ -115,9 +108,6 @@ jobs:
             printf '%s' "$value" | npx wrangler secret put "$name" --config wrangler.sandbox.jsonc >/dev/null
           }
           put_secret ADMIN_SECRET "$ADMIN_SECRET"
-          put_secret PAYFAST_MERCHANT_ID "$PAYFAST_MERCHANT_ID"
-          put_secret PAYFAST_MERCHANT_KEY "$PAYFAST_MERCHANT_KEY"
-          put_secret PAYFAST_PASSPHRASE "$PAYFAST_PASSPHRASE"
 
       - name: Final sandbox deployment
         id: final
@@ -126,10 +116,7 @@ jobs:
           set -euo pipefail
           if [ "${TEMPORARY_DEPLOY:-false}" = 'true' ]; then
             output="$(npx wrangler deploy --temporary --config wrangler.sandbox.jsonc \
-              --var ADMIN_SECRET:"$ADMIN_SECRET" \
-              --var PAYFAST_MERCHANT_ID:"$PAYFAST_MERCHANT_ID" \
-              --var PAYFAST_MERCHANT_KEY:"$PAYFAST_MERCHANT_KEY" \
-              --var PAYFAST_PASSPHRASE:"$PAYFAST_PASSPHRASE")"
+              --var ADMIN_SECRET:"$ADMIN_SECRET")"
           else
             output="$(npx wrangler deploy --config wrangler.sandbox.jsonc)"
           fi
@@ -142,7 +129,7 @@ jobs:
           {
             echo '## IZAKHONO PAY Sandbox'
             echo
-            echo 'PayFast-first proof mode: no real money.'
+            echo 'Mock-only sandbox proof; iKhokha is the only live provider and no real money moves.'
             if [ -n "$url" ]; then echo "Sandbox URL: $url"; fi
             if [ "${TEMPORARY_DEPLOY:-false}" = 'true' ]; then
               echo 'Temporary Cloudflare account used for this proof; it is not approved for real-money traffic.'
@@ -157,7 +144,7 @@ jobs:
           curl --fail --silent --show-error --retry 6 --retry-delay 2 "${{ steps.final.outputs.worker_url }}/api/health" | tee /tmp/izakhono-pay-health.json
           grep -q '"service":"IZAKHONO PAY"' /tmp/izakhono-pay-health.json
 
-      - name: Prove KORA routes to PayFast sandbox
+      - name: Prove KORA uses isolated mock checkout in sandbox
         if: steps.final.outputs.worker_url != ''
         env:
           IZAKHONO_PAY_URL: ${{ steps.final.outputs.worker_url }}
@@ -182,7 +169,7 @@ jobs:
               currency: 'ZAR',
               email: 'sandbox-proof@izakhono.invalid',
               description: 'KORA IZAKHONO PAY sandbox proof',
-              provider: 'payfast',
+              provider: 'mock',
               return_url: 'https://kora-network.vercel.app/?payment=return',
               cancel_url: 'https://kora-network.vercel.app/?payment=cancelled'
             })
@@ -190,10 +177,9 @@ jobs:
           const data = await response.json().catch(() => null);
           if (!response.ok || !data?.ok) throw new Error(`Intent creation failed (${response.status})`);
           const intent = data.intent || {};
-          if (intent.routed_provider !== 'payfast') throw new Error('KORA did not route to PayFast');
-          if (intent.checkout_method !== 'form_post') throw new Error('PayFast checkout method is not form_post');
-          if (intent.checkout_url !== 'https://sandbox.payfast.co.za/eng/process') throw new Error('Checkout is not pointing at PayFast sandbox');
-          if (!intent.form_fields?.signature || intent.form_fields?.merchant_id !== '10004002') throw new Error('Signed PayFast form fields were not generated');
+          if (intent.routed_provider !== 'mock') throw new Error('KORA did not route to isolated mock mode');
+          if (intent.checkout_method !== 'redirect') throw new Error('Mock checkout method is not redirect');
+          if (!String(intent.checkout_url || '').startsWith(url + '/mock-checkout.html')) throw new Error('Checkout is not pointing at the isolated mock checkout');
           console.log(JSON.stringify({
             ok: true,
             app: 'kora',
@@ -205,4 +191,4 @@ jobs:
             reference: intent.reference
           }));
           NODE
-          echo 'KORA → IZAKHONO PAY → PayFast sandbox checkout initialization passed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'KORA → IZAKHONO PAY → isolated mock checkout initialization passed; no external provider or real money used.' >> "$GITHUB_STEP_SUMMARY"
