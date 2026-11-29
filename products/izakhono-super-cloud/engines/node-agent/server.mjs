@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createOciRuntime } from './oci-runtime.mjs';
 
@@ -11,6 +12,20 @@ const NODE_ID = process.env.NODE_ID || 'NODE01';
 const REGION = process.env.NODE_REGION || 'za-jhb-01';
 const CAPACITY_CLASS = process.env.CAPACITY_CLASS || 'owned';
 const MAX_BODY_BYTES = 64 * 1024;
+
+function sampleCapacity() {
+  const cpuCount = Math.max(1, typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length);
+  const [load1] = os.loadavg();
+  const totalMemoryBytes = os.totalmem();
+  const freeMemoryBytes = os.freemem();
+  return {
+    scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount,
+    load1: Number.isFinite(load1) ? load1 : 0,
+    loadPerCpu: (Number.isFinite(load1) ? load1 : 0) / cpuCount,
+    totalMemoryBytes, freeMemoryBytes,
+    memoryAvailablePercent: totalMemoryBytes > 0 ? (freeMemoryBytes / totalMemoryBytes) * 100 : 0
+  };
+}
 
 function safeTokenEqual(actual, expected) {
   if (!expected || typeof actual !== 'string') return false;
@@ -42,7 +57,7 @@ function send(res, status, payload) {
 
 export function createNodeAgentServer({
   adminToken = '', nodeId = NODE_ID, region = REGION,
-  capacityClass = CAPACITY_CLASS, ociRuntime = null,
+  capacityClass = CAPACITY_CLASS, ociRuntime = null, getCapacity = sampleCapacity,
   dataDir = process.env.DATA_DIR || '/var/lib/node-agent'
 } = {}) {
   const workloads = new Map();
@@ -113,7 +128,7 @@ export function createNodeAgentServer({
         nodeId, region, capacityClass, status: 'agent-responsive',
         heartbeatAt: heartbeatAt.toISOString(),
         leaseExpiresAt: new Date(heartbeatAt.getTime() + leaseSeconds * 1000).toISOString(),
-        leaseSeconds, executionMode, workloads: [...workloads.values()]
+        leaseSeconds, executionMode, capacity, workloads: [...workloads.values()]
       });
     }
 
