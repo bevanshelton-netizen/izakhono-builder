@@ -10,6 +10,7 @@ interface RouteEnv {
   ADMIN_ORIGIN?: string;
   ADMIN_RP_ID?: string;
   IZAKHONO_OWNER_SUBJECT_ID?: string;
+  FORTRESS_TENANT_ID?: string;
 }
 
 type OwnerCheck = (request: Request, env: RouteEnv) => Promise<boolean>;
@@ -54,7 +55,7 @@ function ownerSubject(env: RouteEnv): string {
 function service(env: RouteEnv) {
   if (!configured(env)) throw new Error("Administrator passkey origin and RP ID are not configured for this exact production domain");
   const stores = new D1PasskeyStores(env.DB);
-  const fortress = new D1FortressPasskeyPolicy(env.DB);
+  const fortress = new D1FortressPasskeyPolicy(env.DB, env.FORTRESS_TENANT_ID || "izakhono");
   const passkeys = new IzakhonoAdminPasskeys({
     origin: env.ADMIN_ORIGIN!,
     rpId: env.ADMIN_RP_ID!,
@@ -197,6 +198,9 @@ export async function adminPasskeyHttpRoute(
       await env.DB.prepare(
         "INSERT OR IGNORE INTO izakhono_admin_principals(subject_id,status,roles_json,created_at,updated_at) VALUES(?,'active',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
       ).bind(subjectId, JSON.stringify(["owner"])).run();
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO fortress_security_principals(principal_id,tenant_id,role,active,created_at,updated_at) VALUES(?,?,'OWNER',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
+      ).bind(subjectId, env.FORTRESS_TENANT_ID || "izakhono").run();
       const existing = await stores.listForSubject(subjectId);
       const challenge = await passkeys.beginEnrollment(subjectId);
       const options = await createAdminRegistrationOptions({
