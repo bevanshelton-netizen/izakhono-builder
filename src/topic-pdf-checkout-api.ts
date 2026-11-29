@@ -1,6 +1,6 @@
 import { resolveCustomerSession } from './customer-auth';
 import { getTopicPdfSessionToken } from './topic-pdf-customer-auth-api';
-import { resolveTopicPdfPrice } from './topic-pdf-pricing';
+import { resolveTopicPdfPrice, TOPIC_PDF_LIST_PRICES } from './topic-pdf-pricing';
 
 interface Stmt { bind(...values: unknown[]): Stmt; first<T=any>(): Promise<T|null>; all<T=any>(): Promise<{results?:T[]}>; run(): Promise<unknown>; }
 interface CheckoutEnv {
@@ -66,7 +66,7 @@ export async function topicPdfCheckoutRoute(req:Request,env:CheckoutEnv,url:URL)
     try {
       const result=await env.DB.prepare("SELECT slug,title,language,version,published_at FROM topic_pdf_publications WHERE status='published' AND sale_storage_key IS NOT NULL ORDER BY title COLLATE NOCASE LIMIT 200").all<any>();
       const items=Array.isArray(result?.results)?result.results:[];
-      return json({ok:true,items},200);
+      return json({ok:true,items,prices:{southAfrica:TOPIC_PDF_LIST_PRICES.southAfrica,international:TOPIC_PDF_LIST_PRICES.international}},200);
     } catch {
       return json({ok:false,error:'The product catalogue is temporarily unavailable.'},503);
     }
@@ -103,7 +103,15 @@ export async function topicPdfCheckoutRoute(req:Request,env:CheckoutEnv,url:URL)
   if(!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(merchantSlug)||!env.IZAKHONO_PAY_URL||!env.IZAKHONO_PAY_API_KEY) return json({ok:false,error:'IZAKHONO PAY is not configured.'},503);
   if(!env.TOPIC_PDF_PUBLIC_BASE_URL) return json({ok:false,error:'Storefront return URL is not configured.'},503);
   let base:URL; try { base=httpsUrl(env.TOPIC_PDF_PUBLIC_BASE_URL); } catch { return json({ok:false,error:'Storefront URL configuration is invalid.'},503); }
-  await env.DB.prepare("INSERT INTO topic_pdf_checkout_orders(id,customer_id,publication_id,market,billing_country,billing_verification_id,amount_minor,currency,merchant_slug,idempotency_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'creating',?,?)").bind(orderId,customer.id,publication.id,price.market,billing.country,billing.verificationId,price.amountMinor,price.currency,merchantSlug,idempotencyKey,now,now).run();
+  try {
+    await env.DB.prepare("INSERT INTO topic_pdf_checkout_orders(id,customer_id,publication_id,market,billing_country,billing_verification_id,amount_minor,currency,merchant_slug,idempotency_key,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'creating',?,?)").bind(orderId,customer.id,publication.id,price.market,billing.country,billing.verificationId,price.amountMinor,price.currency,merchantSlug,idempotencyKey,now,now).run();
+  } catch {
+    // A partial unique index arbitrates concurrent checkout attempts for the same
+    // customer/product. Return the winning order rather than creating a second charge.
+    const raced=await env.DB.prepare("SELECT id,status,checkout_url,amount_minor,currency FROM topic_pdf_checkout_orders WHERE customer_id=? AND publication_id=? AND status IN ('creating','requires_action') ORDER BY created_at DESC LIMIT 1").bind(customer.id,publication.id).first<any>();
+    if(raced) return json({ok:true,existingOrder:true,paid:false,orderId:raced.id,checkoutUrl:raced.checkout_url||null,amountMinor:raced.amount_minor,currency:raced.currency},raced.checkout_url?201:202);
+    return json({ok:false,error:'A secure order could not be reserved. Please retry.'},503);
+  }
   try {
     const created=await createIntent(env,{orderId,amountMinor:price.amountMinor,currency:price.currency,email:customer.email,idempotencyKey:orderId,returnUrl:new URL('/topic-guides/?payment=return&order='+encodeURIComponent(orderId),base).toString(),cancelUrl:new URL('/topic-guides/?payment=cancel&order='+encodeURIComponent(orderId),base).toString()});
     if(created.intent.routed_provider!=='ikhokha') throw new Error('PAYMENT_PROVIDER_NOT_IKHOKHA');
