@@ -14,7 +14,7 @@ Returns a read-only, evidence-qualified snapshot. Responses must not include cre
 ```json
 {
   "schemaVersion": "1.0",
-  "evidenceState": "VERIFIED",
+  "evidenceState": "PARTIAL",
   "generatedAt": "2026-11-29T17:00:00Z",
   "summary": {
     "applications": 0,
@@ -24,11 +24,17 @@ Returns a read-only, evidence-qualified snapshot. Responses must not include cre
   },
   "inventory": [],
   "approvals": [],
-  "recentOperations": []
+  "recentOperations": [],
+  "sources": {
+    "applications": { "status": "VERIFIED", "observedAt": "2026-11-29T17:00:00Z" },
+    "runtimeAgentInventory": { "status": "UNAVAILABLE" },
+    "approvals": { "status": "UNAVAILABLE" },
+    "operations": { "status": "UNAVAILABLE" }
+  }
 }
 ```
 
-The example is a schema illustration, not a statement of current infrastructure counts. A service may return `evidenceState: "UNVERIFIED"` only if the dashboard is changed to render all counts as unavailable. It must never label stale, inferred, CI-only or repository-only evidence as VERIFIED.
+The example is a schema illustration, not a statement of current infrastructure counts. `PARTIAL` means at least one source is verified while other sources are unavailable or stale. Each summary field must be null unless its own source has fresh, attributable evidence. `VERIFIED` is permitted only when all required sources for the requested overview are verified. Never label stale, inferred, CI-only or repository-only evidence as VERIFIED. The dashboard must display partial status and preserve unknown values as unavailable.
 
 ### Inventory item
 
@@ -73,3 +79,8 @@ The service must set a documented freshness window per evidence class. Expired e
 ## Later write APIs
 
 Write operations are intentionally excluded from this read-only MVP. Deployment, restart, provisioning, DNS, database, restore and credential workflows will be added only behind typed job schemas, idempotency, explicit policy checks, audit records and approvals.
+
+
+## Source status
+
+The `sources` object reports the independent status of each feed. Each source uses `VERIFIED | STALE | UNAVAILABLE | ERROR` and may include `observedAt` and a bounded `reasonCode`. Empty arrays mean "verified empty" only when the corresponding source status is VERIFIED. If a source is unavailable, the dashboard must say that the feed is unavailable rather than showing "none" or zero.
