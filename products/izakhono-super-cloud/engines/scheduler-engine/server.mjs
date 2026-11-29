@@ -8,7 +8,6 @@ const PORT = Number(process.env.PORT || 8192);
 const ADMIN_TOKEN = process.env.SUPER_CLOUD_ADMIN_TOKEN || '';
 const NODE_REGION = process.env.NODE_REGION || 'za-jhb-01';
 const DATA_DIR = process.env.DATA_DIR || '/var/lib/scheduler-engine';
-const plans = new Map();
 const dispatcher = createNodeAgentDispatcher({
   baseUrl: process.env.NODE_AGENT_URL || 'http://node-agent:8193',
   token: process.env.NODE_AGENT_TOKEN || ADMIN_TOKEN
@@ -44,6 +43,7 @@ export function createSchedulerServer({
   dataDir = DATA_DIR,
   now = () => Date.now()
 } = {}) {
+  const plans = new Map();
   let stateLoaded=false;
   let writeQueue=Promise.resolve();
 
