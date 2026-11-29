@@ -1,5 +1,13 @@
 # IZAKHONO One — owned runtime readiness
 
+## NODE01 capacity telemetry and dispatch gate
+
+The authenticated NODE01 heartbeat now includes a point-in-time resource sample from the agent-visible operating-system view: available parallelism, one-minute load, load per CPU, total/free memory, available-memory percentage, and sample timestamp. This is telemetry, not a claim about dedicated physical host specifications or guaranteed workload capacity. Container namespaces and runtime limits can affect what the agent sees; disk capacity and accelerator capacity are not yet certified.
+
+The scheduler requires a structurally valid capacity sample no older than 30 seconds, rejects future-dated samples beyond clock tolerance, and applies conservative admission thresholds: load per CPU must not exceed 1.5 and available memory must be at least 20%. Missing, malformed, stale, overloaded, or memory-starved samples block both scheduling and dispatch. The accepted sample is recorded with the plan for later audit.
+
+A responsive heartbeat alone is not sufficient for work assignment. Capacity is only established operationally when NODE01 runs on a commissioned host and its reported metrics have been validated against that host's actual resource limits. No host has been commissioned by this code change, and no production capacity is being claimed.
+
 ## Purpose
 
 This document governs the transition from repository code to a real, IZAKHONO-controlled Linux execution environment. It is a readiness checklist, not evidence that a cloud server has been purchased, provisioned, or connected.
