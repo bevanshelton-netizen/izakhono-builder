@@ -38,11 +38,12 @@ services:
     image: node:22-alpine
     working_dir: /app
     command: node server.mjs
-    volumes: ["./node-agent:/app:ro"]
+    volumes: ["./node-agent:/app:ro", "node-agent-state:/var/lib/node-agent"]
     environment:
       PORT: 8193
       HOST: 0.0.0.0
       OCI_RUNTIME_ENABLED: ${OCI_RUNTIME_ENABLED:-false}
+      DATA_DIR: /var/lib/node-agent
       NODE_REGION: za-jhb-01
       CAPACITY_CLASS: owned
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
@@ -85,3 +86,6 @@ services:
     tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
     ports: ["127.0.0.1:8195:8195"]
     restart: unless-stopped
+
+volumes:
+  node-agent-state:
