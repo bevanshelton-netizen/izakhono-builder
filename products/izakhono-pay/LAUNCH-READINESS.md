@@ -26,13 +26,13 @@ These are platform capabilities, not proof that a production acquiring route is 
 
 The account owner must complete the iKhokha merchant/API setup and configure the Application ID and Application Secret only in the authorised server-side secret store. Credentials must never be committed to source, exposed to browsers, pasted into ChatGPT, or placed in pull-request comments.
 
-The iKhokha adapter must be integrated into the canonical IZAKHONO PAY Worker, registered behind explicit environment and merchant-readiness controls, and tested using an iKhokha-approved non-production arrangement where available.
+The immediate engineering task is to select and configure the intended canonical runtime, or port the already-written iKhokha flow into the TypeScript Worker, then register it behind explicit environment and merchant-readiness controls. The currently selected TypeScript runtime must not be treated as iKhokha-capable.
 
 ### 2. Canonical API and payment-state contract
 
 The canonical merchant API must expose a stable create-intent response and authenticated intent-status lookup for consuming storefronts. It must return and verify the exact merchant app, amount, currency, internal intent ID, provider route, provider reference and canonical paid timestamp. A storefront order is bound to the returned intent ID in its own order ledger; it must not assume the gateway exposes an `merchant_reference` property unless that field is explicitly added to the gateway contract.
 
-The current D1 Worker exposes `POST /v1/payment-intents` and `GET /v1/payment-intents/{id}`; the Topic PDF checkout branch currently expects a different `/api/v1/intents` facade. These contracts must be reconciled before checkout is enabled.
+The currently selected TypeScript D1 Worker exposes `POST /v1/payment-intents` and `GET /v1/payment-intents/{id}`; the existing iKhokha-capable JavaScript runtime and Topic PDF checkout use `POST /api/v1/intents` and `GET /api/v1/intents/{id}`. The Topic PDF checkout adapter has now been corrected to the JavaScript runtime's actual response fields: `id`, `reference`, `app_slug`, `amount_minor`, `currency`, `routed_provider`, `status`, `checkout_url`, `provider_reference` and `paid_at`. This contract correction does not resolve the Wrangler entrypoint split.
 
 ### 3. Provider webhook and canonical status verification
 
@@ -52,7 +52,7 @@ A controlled external iKhokha test must prove payment-link creation, customer pa
 
 1. Verify the iKhokha merchant account and the account's approved API capabilities.
 2. Configure iKhokha Application ID and Application Secret as server-only secrets in IZAKHONO PAY.
-3. Implement and register the iKhokha adapter in the canonical PAY Worker, with production disabled by default.
+3. Resolve the Wrangler entrypoint split: either make the iKhokha-capable JavaScript runtime the explicitly selected deployment target with its own reviewed migration set, or port its tested iKhokha implementation into the selected TypeScript runtime. Keep production disabled by default.
 4. Finalise and document the stable merchant API contract and canonical status endpoint.
 5. Pass adapter, webhook, replay, idempotency, amount/currency, refund and reconciliation tests.
 6. Complete an approved external test transaction and verify it against iKhokha records.
@@ -80,4 +80,4 @@ IZAKHONO PAY is the owned payment orchestration and merchant-control layer. Appr
 
 ## Current state
 
-The Topic PDF product-linked storefront and gated checkout are committed on draft PR #813. The latest Topic PDF Catalogue CI run on commit `6ef9863ee48ab1feff74448d3814cbfe46b0aa9c` completed successfully. However, the central D1 Worker still registers only the sandbox provider, and its API contract does not yet match the Topic PDF checkout facade. The iKhokha merchant credentials, verified production provider route, canonical API contract, remote migration/deployment and external end-to-end payment test are not configured or verified. Topic PDF checkout remains disabled; USD remains blocked; TPDF-001 remains unreleased. No live payment or production activation has occurred.
+The Topic PDF product-linked storefront and gated checkout are committed on draft PR #813. The earlier Topic PDF Catalogue CI run on `6ef9863ee48ab1feff74448d3814cbfe46b0aa9c` completed successfully; the newest contract and documentation commits do not yet have a confirmed fresh CI result. The JavaScript gateway contains iKhokha request signing, link creation, callback signature validation and independent provider-status verification, but the current Wrangler configuration selects a separate TypeScript Worker that only registers the sandbox provider. The Topic PDF adapter was corrected to the JavaScript gateway's actual response schema, including strict iKhokha checkout-domain validation. The runtime/entrypoint and migration-set split, merchant credentials, verified production route, external end-to-end test and deployment are not resolved. Topic PDF checkout remains disabled; USD remains blocked; TPDF-001 remains unreleased. No live payment or production activation has occurred.
