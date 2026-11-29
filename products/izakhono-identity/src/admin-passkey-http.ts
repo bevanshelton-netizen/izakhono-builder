@@ -24,17 +24,12 @@ function response(data: unknown, status = 200, headers?: HeadersInit): Response 
 }
 
 function originAllowed(request: Request, env: RouteEnv): boolean {
-  if (!env.ADMIN_ORIGIN || !env.ADMIN_RP_ID) return false;
+  if (!configured(env)) return false;
   try {
-    const expected = new URL(env.ADMIN_ORIGIN);
-    return expected.protocol === "https:"
-      && expected.origin === env.ADMIN_ORIGIN
-      && expected.hostname === env.ADMIN_RP_ID
-        ? request.headers.get("origin") === expected.origin
-        : expected.protocol === "https:"
-          && expected.origin === env.ADMIN_ORIGIN
-          && (expected.hostname === env.ADMIN_RP_ID || expected.hostname.endsWith("." + env.ADMIN_RP_ID))
-          && request.headers.get("origin") === expected.origin;
+    const expected = new URL(env.ADMIN_ORIGIN!);
+    const rpMatches = expected.hostname === env.ADMIN_RP_ID
+      || expected.hostname.endsWith("." + env.ADMIN_RP_ID);
+    return rpMatches && request.headers.get("origin") === expected.origin;
   } catch {
     return false;
   }
