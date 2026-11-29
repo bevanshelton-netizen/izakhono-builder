@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/izakhono-cloud-resource-foundation-v1
+      - feat/izakhono-cloud-control-plane-v1
     paths:
       - 'products/izakhono-cloud/**'
       - '.github/workflows/izakhono-cloud-resource-foundation.yml'
@@ -42,7 +43,11 @@ jobs:
           products/izakhono-cloud/src/authorization.ts
           products/izakhono-cloud/src/resource-contract.test.ts
           products/izakhono-cloud/src/authorization.test.ts
+          products/izakhono-cloud/src/control-plane.ts
+          products/izakhono-cloud/src/control-plane.test.ts
       - name: Run resource contract tests
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/resource-contract.test.ts
       - name: Run authorization contract tests
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
+      - name: Run control plane contract tests
+        run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/control-plane.test.ts
