@@ -124,7 +124,9 @@ export function createNodeAgentServer({
     if (req.method === 'GET' && url.pathname === '/v1/heartbeat') {
       const heartbeatAt = new Date(lastHeartbeatAt);
       const leaseSeconds = 30;
-      const capacity = getCapacity();
+      let capacity;
+      try { capacity = await getCapacity(); }
+      catch { return send(res, 503, { ok: false, error: 'capacity_sample_unavailable' }); }
       return send(res, 200, {
         nodeId, region, capacityClass, status: 'agent-responsive',
         heartbeatAt: heartbeatAt.toISOString(),
