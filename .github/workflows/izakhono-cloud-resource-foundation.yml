@@ -24,6 +24,20 @@ jobs:
   resource-foundation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: izakhono_cloud_test
+          POSTGRES_USER: izakhono_test
+          POSTGRES_PASSWORD: izakhono_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U izakhono_test -d izakhono_cloud_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v6
@@ -53,6 +67,8 @@ jobs:
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
       - name: Run control plane contract tests
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/control-plane.test.ts
+      - name: Install SUPER CLOUD PostgreSQL client
+        run: npm install --prefix products/izakhono-super-cloud/control-plane --ignore-scripts --no-audit --no-fund
       - name: Check SUPER CLOUD control-plane JavaScript syntax
         run: |
           node --check products/izakhono-super-cloud/control-plane/server.mjs
@@ -77,3 +93,7 @@ jobs:
         run: node products/izakhono-super-cloud/control-plane/postgres-store.test.mjs
       - name: Test SUPER CLOUD migration contract
         run: node products/izakhono-super-cloud/control-plane/migration-contract.test.mjs
+      - name: Test SUPER CLOUD migrations against disposable PostgreSQL
+        env:
+          DATABASE_URL: postgresql://izakhono_test:izakhono_test_only@localhost:5432/izakhono_cloud_test
+        run: node products/izakhono-super-cloud/control-plane/postgres-integration.test.mjs
