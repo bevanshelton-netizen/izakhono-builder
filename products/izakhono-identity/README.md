@@ -29,3 +29,26 @@ Apply the SQL migration only to the designated IZAKHONO identity database after 
 ## Android PWA shell
 
 The public app shell now includes an installable-web-app baseline: `public/manifest.webmanifest`, the navy/gold/blue `public/icons/izakhono-ai.svg`, `public/pwa-install.js`, and `public/service-worker.js`. The service worker caches only the explicit app shell and does not intercept API routes. The install prompt is available only when the browser exposes the native install event; otherwise the UI explains the Android browser-menu installation path. This is a committed source change, not proof of a deployed or installed phone app. HTTPS deployment and Android device acceptance remain required.
+
+## Runtime HTTP integration
+
+The current Builder Worker entrypoint `src/sovereign.ts` now routes the following same-origin endpoints through the IZAKHONO identity service:
+
+- `POST /api/admin/passkeys/enrollment/options` — bootstrap enrollment after existing owner verification
+- `POST /api/admin/passkeys/enrollment/verify` — verify and persist the platform credential
+- `POST /api/admin/passkeys/authentication/options` — create a discoverable passkey challenge
+- `POST /api/admin/passkeys/authentication/verify` — verify the assertion and issue the HttpOnly session cookie
+- `GET /api/admin/session` and `POST /api/admin/session/logout` — resolve and revoke the owner session
+- `GET /api/admin/passkeys` and `POST /api/admin/passkeys/:id/revoke` — inspect and revoke enrolled credentials
+
+Cookie-authenticated requests are revalidated against the D1 session store and the FORTRESS `admin:access` permission before an internal-only owner marker is added. The Worker strips any client-supplied copy of that marker. Existing owner guards accept the marker only after this server-side check.
+
+FORTRESS integration calls the existing `products/fortress-security/src/access-control.ts` policy and writes decisions/events to `fortress_security_audit_events`. Policy/audit failures deny access. The audit table is append-only by application contract; database-level immutable enforcement and independent FORTRESS service isolation remain future hardening work.
+
+### Runtime configuration and release gate
+
+Set the exact public administrator origin in `ADMIN_ORIGIN` (for example, the actual deployed HTTPS admin hostname) and its registered parent relying-party domain in `ADMIN_RP_ID`. Do not use preview, workers.dev, localhost, or a temporary host for production passkey enrollment. Keep the existing owner secret configured for the initial trusted-device bootstrap and emergency recovery until a separately reviewed recovery policy replaces it.
+
+Apply root migration `migrations/0032_admin_passkeys_fortress_audit.sql` only after a verified database backup and explicit release approval. It has been committed to source but has not been applied to the remote D1 database. Configure the two public origin variables in the target runtime before enabling the routes.
+
+The browser now exposes **Sign in with passkey**, **Register this device**, and **Sign out** controls. Device registration still requires the existing owner credential as a first-factor bootstrap; later sign-in uses the platform passkey and the phone's system verification UI. No biometric or device PIN is sent to IZAKHONO.
