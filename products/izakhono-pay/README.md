@@ -10,7 +10,7 @@ IZAKHONO PAY owns the merchant experience, payment intent lifecycle, idempotency
 - Payment intents and payment links
 - Hosted-checkout contract
 - Idempotency keys
-- Replaceable provider adapter contract
+- Single-provider policy: iKhokha only for external payments
 - iKhokha payment-link creation adapter
 - Signed iKhokha webhook ingestion
 - Transaction/event ledger records
@@ -24,7 +24,7 @@ IZAKHONO PAY owns the merchant experience, payment intent lifecycle, idempotency
 
 Merchant → IZAKHONO PAY API → Payment Intent → iKhokha Payment Link → Signed Webhook → Ledger → Reconciliation → Merchant Dashboard
 
-Providers are replaceable capacity adapters. No provider is the system of record.
+iKhokha is the only approved external payment provider. No Stripe, PayFast, Paystack or automatic provider failover is enabled. IZAKHONO PAY remains the transaction system of record.
 
 ## Security
 
