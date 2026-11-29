@@ -92,3 +92,11 @@ test('stop verifies exited state and is idempotent after stopping', async () => 
   const repeated = await runtime.stop('web-stop', digest);
   assert.equal(repeated.idempotent, true);
 });
+
+
+test('does not misclassify an unavailable Docker daemon as a missing container',async()=>{
+  const runtime=createOciRuntime({
+    runCommand:async()=>{throw Object.assign(new Error('permission denied'),{code:1,stderr:'Cannot connect to the Docker daemon: permission denied'});}
+  });
+  await assert.rejects(runtime.inspect('daemon-down',digest),error=>error.publicCode==='runtime_inspection_failed');
+});
