@@ -48,7 +48,7 @@ export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSe
   async listForSubject(subjectId: string): Promise<PasskeyCredential[]> {
     // D1's basic API has no cursor contract in this adapter; bounded owner device inventory.
     const rows = await this.db.prepare(
-      "SELECT id,subject_id,credential_id,public_key,sign_count,transports_json,created_at,revoked_at FROM izakhono_admin_passkey_credentials WHERE subject_id=? AND revoked_at IS NULL",
+      "SELECT id,subject_id,credential_id,public_key,sign_count,transports_json,created_at,revoked_at FROM izakhono_admin_passkey_credentials WHERE subject_id=? ORDER BY created_at DESC",
     ).bind(subjectId).all<CredentialRow>();
     return (rows.results ?? []).map(row => this.mapCredential(row));
   }
