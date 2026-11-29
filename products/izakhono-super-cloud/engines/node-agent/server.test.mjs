@@ -117,3 +117,36 @@ test('workload registry survives an agent process restart', async () => {
     await fs.rm(dataDir, { recursive: true, force: true });
   }
 });
+
+
+test('OCI-enabled agent reconciles persisted workload status after restart',async()=>{
+  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'node01-oci-recovery-'));
+  await fs.writeFile(path.join(dataDir,'workloads.json'),JSON.stringify([{
+    workloadId:'recover-me',image:'registry.example/app@sha256:'+'c'.repeat(64),
+    status:'running',executionMode:'oci-docker'
+  }]));
+  let inspections=0;
+  const ociRuntime={
+    inspect:async(workloadId,image)=>{
+      inspections++;
+      assert.equal(workloadId,'recover-me');
+      assert.match(image,/@sha256:/);
+      return {workloadId,image,status:'running',containerId:'container-123',containerName:'izk-node01-recover'};
+    }
+  };
+  const server=createNodeAgentServer({adminToken:'test-secret',dataDir,ociRuntime});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const response=await fetch(`http://127.0.0.1:${server.address().port}/v1/workloads`,{
+      headers:{authorization:'Bearer test-secret'}
+    });
+    assert.equal(response.status,200);
+    const payload=await response.json();
+    assert.equal(inspections,1);
+    assert.equal(payload.workloads[0].status,'running');
+    assert.equal(payload.workloads[0].containerId,'container-123');
+  } finally {
+    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+    await fs.rm(dataDir,{recursive:true,force:true});
+  }
+});
