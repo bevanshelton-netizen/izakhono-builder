@@ -7,9 +7,9 @@ This package introduces:
 - instance input validation;
 - an explicit resource lifecycle transition guard;
 - a read-only provider adapter interface;
-- provider inventory normalization against known IZAKHONO resource bindings;
+- bounded, cursor-aware read-only inventory pagination;\n- tenant/project-scoped provider-resource matching (cross-tenant bindings remain unmanaged);\n- provider inventory normalization against known IZAKHONO resource bindings;
 - a deterministic dry-run planner;
-- focused unit tests.
+- complete resource metadata validation and focused regression tests for pagination, cursor loops and tenant isolation.
 
 ## Safety boundary
 
