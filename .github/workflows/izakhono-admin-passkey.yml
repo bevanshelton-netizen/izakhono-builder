@@ -5,6 +5,11 @@ on:
   pull_request:
     paths:
       - 'products/izakhono-identity/**'
+      - 'products/fortress-security/src/access-control.ts'
+      - 'src/index.ts'
+      - 'src/secure.ts'
+      - 'src/sovereign.ts'
+      - 'migrations/**'
       - 'public/**'
       - 'scripts/validate-izakhono-pwa.mjs'
       - '.github/workflows/izakhono-admin-passkey.yml'
@@ -31,9 +36,9 @@ jobs:
           node-version: '22'
       - name: Install pinned WebAuthn verifier dependency
         run: npm install --no-save --package-lock=false
-      - name: Typecheck passkey core
-        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts products/izakhono-identity/src/simplewebauthn-verifier.ts products/izakhono-identity/src/simplewebauthn-verifier.test.ts products/izakhono-identity/src/d1-passkey-stores.ts products/izakhono-identity/src/admin-session.ts products/izakhono-identity/src/admin-session.test.ts
-      - name: Run passkey orchestration tests
-        run: npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/simplewebauthn-verifier.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-session.test.ts
+      - name: Typecheck passkey runtime and FORTRESS adapter
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler products/fortress-security/src/access-control.ts products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts products/izakhono-identity/src/simplewebauthn-verifier.ts products/izakhono-identity/src/simplewebauthn-verifier.test.ts products/izakhono-identity/src/d1-passkey-stores.ts products/izakhono-identity/src/admin-session.ts products/izakhono-identity/src/admin-session.test.ts products/izakhono-identity/src/fortress-passkey-policy.ts products/izakhono-identity/src/fortress-passkey-policy.test.ts products/izakhono-identity/src/admin-passkey-http.ts products/izakhono-identity/src/admin-passkey-http.test.ts
+      - name: Run passkey and FORTRESS tests
+        run: npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/simplewebauthn-verifier.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-session.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/fortress-passkey-policy.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkey-http.test.ts
       - name: Validate IZAKHONO AI PWA shell
         run: node scripts/validate-izakhono-pwa.mjs
