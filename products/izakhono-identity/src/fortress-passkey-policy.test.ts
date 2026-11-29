@@ -26,11 +26,13 @@ async function main() {
     at: "2026-11-29T07:00:00.000Z",
     outcome: "success",
   });
-  assert.equal(statements.length, 1);
+  assert.equal(statements.length, 2);
   assert.match(statements[0].sql, /INSERT INTO fortress_security_audit_events/);
-  assert.equal(statements[0].values[2], "owner_primary");
-  assert.equal(statements[0].values[5], "credential_01");
-  assert.equal(statements[0].values[6], "ALLOWED");
+  assert.equal(statements[0].values[2], "anonymous");
+  assert.equal(statements[0].values[6], "DENIED");
+  assert.equal(statements[1].values[2], "owner_primary");
+  assert.equal(statements[1].values[5], "credential_01");
+  assert.equal(statements[1].values[6], "ALLOWED");
   console.log("IZAKHONO FORTRESS passkey policy/audit adapter tests: PASS");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
