@@ -1,0 +1,40 @@
+{
+  "schema": "izakhono.topic-pdf-review-record/v1",
+  "product_id": "TPDF-XXX",
+  "edition": "country-or-global",
+  "language": "en",
+  "manuscript_version": "0.0.1",
+  "review_type": "editorial",
+  "reviewer": {
+    "full_name": "",
+    "organisation": "",
+    "qualifications_or_registration": "",
+    "competence_scope": "",
+    "conflicts_of_interest": ""
+  },
+  "review_date": null,
+  "outcome": "not-reviewed",
+  "dimensions": [],
+  "findings": [],
+  "specialist_review": {
+    "required": false,
+    "jurisdiction": "",
+    "credentials_checked": false,
+    "scope": "",
+    "limitations": "",
+    "re_review_trigger": ""
+  },
+  "declaration": {
+    "exact_version_reviewed": "",
+    "signed_record_reference": "",
+    "date": null
+  },
+  "publisher_release_decision": {
+    "decision": "hold",
+    "decision_maker": "",
+    "decision_date": null,
+    "approved_file_sha256": "",
+    "publication_version": "",
+    "next_review_date": null
+  }
+}

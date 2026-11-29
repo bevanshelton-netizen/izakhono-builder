@@ -1,0 +1,195 @@
+{
+  "schema": "izakhono.topic-pdf-evidence-ledger/v1",
+  "product_id": "TPDF-001",
+  "edition": "South Africa",
+  "language": "en-ZA",
+  "status": "research-verification-pending",
+  "note": "Source metadata has been checked against accessible official pages and secondary consumer education pages on 2026-11-28. Claim-level passage verification, current legal interpretation, independent human review and rights review remain pending. Do not treat this ledger as approved.",
+  "claims": [
+    {
+      "claim_id": "CLAIM-001",
+      "draft_location": "Sections 1-2; household income and expense tracking",
+      "claim_summary": "Use take-home income and record household spending before setting a budget.",
+      "source_ids": [
+        "S001",
+        "S002",
+        "S003"
+      ],
+      "verification_status": "pending",
+      "reviewer_notes": "Confirm exact passages and whether sources support each distinct recommendation."
+    },
+    {
+      "claim_id": "CLAIM-002",
+      "draft_location": "Sections 3-4; fixed, variable and occasional costs",
+      "claim_summary": "Distinguish regular committed costs, variable essentials and known irregular costs; plan for annual costs.",
+      "source_ids": [
+        "S001",
+        "S002",
+        "S005"
+      ],
+      "verification_status": "pending",
+      "reviewer_notes": "Check the FNB consumer page and SAQA standard for exact coverage; avoid implying a formal universal classification."
+    },
+    {
+      "claim_id": "CLAIM-003",
+      "draft_location": "Sections 5-7; budget order and pay-cycle planning",
+      "claim_summary": "Build a realistic household budget using dependable income, expenses and actual pay dates.",
+      "source_ids": [
+        "S001",
+        "S002",
+        "S005"
+      ],
+      "verification_status": "pending",
+      "reviewer_notes": "Worked rand amounts are fictional calculations authored for illustration and should be independently recalculated."
+    },
+    {
+      "claim_id": "CLAIM-004",
+      "draft_location": "Section 8; shortfalls and credit support",
+      "claim_summary": "Contact credit providers early and use reputable South African credit/debt support information.",
+      "source_ids": [
+        "S003",
+        "S004",
+        "S006"
+      ],
+      "verification_status": "pending",
+      "reviewer_notes": "NCR brochure is older consumer guidance; cross-check with current NCR information and National Credit Act/amendments. No personalised legal or debt advice."
+    },
+    {
+      "claim_id": "CLAIM-005",
+      "draft_location": "Section 9; household money meeting",
+      "claim_summary": "Review household spending and upcoming expenses regularly.",
+      "source_ids": [
+        "S001",
+        "S003"
+      ],
+      "verification_status": "pending",
+      "reviewer_notes": "Keep as practical author guidance unless direct source support is confirmed."
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "S001",
+      "title": "Household Monthly Budget",
+      "publisher": "National Credit Regulator, South Africa",
+      "url": "https://www.ncr.org.za/brochures/Ncra/1475AD%20NCR%20NCAA%20Brochure%20ENG.pdf",
+      "source_type": "official consumer guidance",
+      "published_on": null,
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-001",
+        "CLAIM-002",
+        "CLAIM-003",
+        "CLAIM-005"
+      ],
+      "reliability_notes": "Official regulator source; currentness and exact content must be checked before release.",
+      "rights_notes": "No permission to reproduce brochure text, tables or design is recorded.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null
+    },
+    {
+      "source_id": "S002",
+      "title": "Unit Standard 119913 — Use a personal budget to manage own money",
+      "publisher": "South African Qualifications Authority",
+      "url": "https://regqs.saqa.org.za/showUnitStandard.php?id=119913",
+      "source_type": "official qualification standard",
+      "published_on": null,
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-001",
+        "CLAIM-002",
+        "CLAIM-003"
+      ],
+      "reliability_notes": "Official SAQA record; 119913 replaces 10718. The record shows registration passed its end date and last date for achievement of 2027-06-30. Do not describe it as currently registered.",
+      "rights_notes": "SAQA record states 119913 replaces 10718. The record shows registration passed its end date, with last date for achievement 2027-06-30. Use as a factual reference only; do not reproduce unit-standard content or imply this guide is accredited.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null,
+      "use": "Replacement record for legacy Unit Standard 10718. It describes personal budgeting, recording and analysing spending, comparing estimated and actual costs, and planning savings.",
+      "reviewer_notes": ""
+    },
+    {
+      "source_id": "S003",
+      "title": "Financially smart citizens build resilient households",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
+      "source_type": "official public information",
+      "published_on": "2026",
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-001",
+        "CLAIM-004",
+        "CLAIM-005"
+      ],
+      "reliability_notes": "Government blog; verify author, publication date and exact advice; use current primary law/regulator sources for legal claims.",
+      "rights_notes": "Retain attribution; no permission to copy protected expression or imagery is recorded.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null
+    },
+    {
+      "source_id": "S004",
+      "title": "Consumer rights under the National Credit Act",
+      "publisher": "National Credit Regulator, South Africa",
+      "url": "https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf",
+      "source_type": "official regulator guidance",
+      "published_on": null,
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-004"
+      ],
+      "reliability_notes": "Confirm the document remains current and check legislation/regulator guidance for any legal interpretation.",
+      "rights_notes": "Use as reference only; do not reproduce the document.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null
+    },
+    {
+      "source_id": "S005",
+      "title": "Budgeting",
+      "publisher": "First National Bank, South Africa",
+      "url": "https://www.fnb.co.za/education/budgeting.html",
+      "source_type": "bank consumer education",
+      "published_on": null,
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-002",
+        "CLAIM-003"
+      ],
+      "reliability_notes": "Commercial bank education page; verify current availability, date and exact content; treat as secondary guidance.",
+      "rights_notes": "No permission to reproduce text, graphics or page design is recorded.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null
+    },
+    {
+      "source_id": "S006",
+      "title": "National Credit Act 34 of 2005",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/documents/national-credit-act",
+      "source_type": "official legislation record",
+      "published_on": "2005",
+      "accessed_on": "2026-11-28",
+      "relevant_passages": [],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-004"
+      ],
+      "reliability_notes": "Official government legislation page. Check the consolidated Act and all amendments in force at publication; the Act landing page is not a substitute for qualified legal review.",
+      "rights_notes": "Use as a legal reference with attribution; do not reproduce substantial protected annotations or third-party material.",
+      "verification_status": "pending",
+      "reviewer": null,
+      "reviewed_on": null
+    }
+  ]
+}
