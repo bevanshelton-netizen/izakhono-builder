@@ -35,6 +35,8 @@ jobs:
           node --check products/izakhono-super-cloud/engines/node-agent/cgroup-v2.test.mjs
           node --check products/izakhono-super-cloud/engines/node-agent/oci-runtime.mjs
           node --check products/izakhono-super-cloud/engines/scheduler-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/tenant-authorization.mjs
+          node --check products/izakhono-super-cloud/engines/tenant-authorization.test.mjs
           node --check products/izakhono-super-cloud/engines/scheduler-engine/server.test.mjs
           node --check products/izakhono-super-cloud/engines/scheduler-engine/node-agent-dispatch.mjs
           node --check products/izakhono-super-cloud/engines/deployment-engine/server.mjs
@@ -44,6 +46,8 @@ jobs:
         run: node --test products/izakhono-super-cloud/engines/node-agent/server.test.mjs products/izakhono-super-cloud/engines/node-agent/cgroup-v2.test.mjs products/izakhono-super-cloud/engines/node-agent/oci-runtime.test.mjs
       - name: Test authenticated NODE01 dispatch contract
         run: node --test products/izakhono-super-cloud/engines/scheduler-engine/node-agent-dispatch.test.mjs products/izakhono-super-cloud/engines/scheduler-engine/server.test.mjs
+      - name: Test tenant authorization and isolation policy
+        run: node --test products/izakhono-super-cloud/engines/tenant-authorization.test.mjs
       - name: Test engine runtime contract
         run: node products/izakhono-super-cloud/engines/engine-runtime.test.mjs
       - name: Test fail-closed auth on all engines
