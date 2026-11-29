@@ -100,5 +100,15 @@
   },
   "price_target_usd": 7,
   "actual_price": "",
-  "notes": "Draft stored at drafts/TPDF-001-household-budget.md. Not approved for sale; no storefront or payment setup. Internal evidence ledger: products/TPDF-001-source-ledger.json; all claims and sources remain pending independent verification."
+  "notes": "Draft stored at drafts/TPDF-001-household-budget.md. Not approved for sale; storefront preview only; no checkout or payment setup. Internal evidence ledger: products/TPDF-001-source-ledger.json; all claims and sources remain pending independent verification.",
+  "pricing": {
+    "south_africa": {
+      "amount_minor": 10000,
+      "currency": "ZAR"
+    },
+    "international": {
+      "amount_minor": 700,
+      "currency": "USD"
+    }
+  }
 }
