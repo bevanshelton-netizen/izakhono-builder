@@ -34,7 +34,7 @@ async function createIntent(env:CheckoutEnv,input:{orderId:string;amountMinor:nu
   if(input.currency!=='ZAR') throw new Error('PAYMENT_CURRENCY_NOT_SUPPORTED');
   const response=await fetch(new URL('/api/v1/intents',base.origin),{method:'POST',headers:{accept:'application/json','content-type':'application/json','x-izakhono-app':slug,'x-izakhono-key':env.IZAKHONO_PAY_API_KEY,'idempotency-key':input.idempotencyKey},body:JSON.stringify({amount_minor:input.amountMinor,currency:input.currency,email:input.email,description:'Topic PDF order '+input.orderId,provider:'smart',metadata:{order_id:input.orderId},return_url:input.returnUrl,cancel_url:input.cancelUrl}),redirect:'error',signal:AbortSignal.timeout(15000)});
   const data:any=await response.json().catch(()=>null), intent=data?.intent;
-  if(!response.ok||data?.ok!==true||!intent||intent.merchant_reference!==input.orderId||intent.app_slug!==slug||intent.amount_minor!==input.amountMinor||intent.currency!==input.currency||typeof intent.id!=='string'||typeof intent.reference!=='string'||!['requires_action','paid'].includes(intent.status)||!['ikhokha','payfast','paystack'].includes(intent.routed_provider)||(intent.status==='requires_action'&&(typeof intent.checkout_url!=='string'||!intent.checkout_url.startsWith('https://')))) throw new Error('IZAKHONO_PAY_INTENT_MISMATCH');
+  if(!response.ok||data?.ok!==true||!intent||intent.merchant_reference!==input.orderId||intent.app_slug!==slug||Number(intent.amount_minor)!==input.amountMinor||intent.currency!==input.currency||typeof intent.id!=='string'||typeof intent.reference!=='string'||!['requires_action','paid'].includes(intent.status)||!['ikhokha','payfast','paystack'].includes(intent.routed_provider)||(intent.status==='requires_action'&&(typeof intent.checkout_url!=='string'||!intent.checkout_url.startsWith('https://')))) throw new Error('IZAKHONO_PAY_INTENT_MISMATCH');
   return {intent,slug};
 }
 async function verifyIntent(env:CheckoutEnv,order:any):Promise<any|null> {
@@ -86,6 +86,8 @@ export async function topicPdfCheckoutRoute(req:Request,env:CheckoutEnv,url:URL)
   if(owned) return json({ok:true,alreadyOwned:true,libraryUrl:'/topic-guides/#library'});
   const previous=await env.DB.prepare('SELECT id,status,checkout_url,amount_minor,currency FROM topic_pdf_checkout_orders WHERE customer_id=? AND idempotency_key=? LIMIT 1').bind(customer.id,idempotencyKey).first<any>();
   if(previous) return json({ok:true,duplicate:true,paid:previous.status==='paid',orderId:previous.id,checkoutUrl:previous.checkout_url||null,amountMinor:previous.amount_minor,currency:previous.currency},previous.status==='paid'?200:201);
+  const pending=await env.DB.prepare("SELECT id,status,checkout_url,amount_minor,currency FROM topic_pdf_checkout_orders WHERE customer_id=? AND publication_id=? AND status IN ('creating','requires_action') ORDER BY created_at DESC LIMIT 1").bind(customer.id,publication.id).first<any>();
+  if(pending) return json({ok:true,existingOrder:true,paid:false,orderId:pending.id,checkoutUrl:pending.checkout_url||null,amountMinor:pending.amount_minor,currency:pending.currency},201);
   const orderId=id('tpdford_'), now=new Date().toISOString(), merchantSlug=String(env.IZAKHONO_PAY_APP_SLUG||'');
   if(!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(merchantSlug)||!env.IZAKHONO_PAY_URL||!env.IZAKHONO_PAY_API_KEY) return json({ok:false,error:'IZAKHONO PAY is not configured.'},503);
   if(!env.TOPIC_PDF_PUBLIC_BASE_URL) return json({ok:false,error:'Storefront return URL is not configured.'},503);
