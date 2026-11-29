@@ -1,9 +1,10 @@
-import { authorize, type FortressPrincipal } from "../../fortress-security/src/access-control";
+import { authorize, type FortressPrincipal, type FortressRole } from "../../fortress-security/src/access-control";
 import type { FortressPasskeyPolicy } from "./admin-passkeys";
 
 export interface FortressAuditDatabase {
   prepare(sql: string): {
     bind(...values: unknown[]): {
+      first<T = Record<string, unknown>>(): Promise<T | null>;
       run(): Promise<unknown>;
     };
   };
@@ -25,12 +26,6 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
     action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:step-up" | "admin:passkey:revoke";
     credentialId?: string;
   }): Promise<boolean> {
-    const principal: FortressPrincipal = {
-      id: input.subjectId,
-      tenantId: this.tenantId,
-      role: "OWNER",
-      active: true,
-    };
     const permission = input.action === "passkey:enroll"
       ? "admin:passkey:enroll"
       : input.action === "admin:login"
@@ -41,6 +36,18 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
             ? "admin:passkey:step-up"
             : "admin:passkey:revoke";
     try {
+      const row = await this.db.prepare(
+        "SELECT principal_id,tenant_id,role,active FROM fortress_security_principals WHERE principal_id=? AND tenant_id=?",
+      ).bind(input.subjectId, this.tenantId).first<{
+        principal_id: string; tenant_id: string; role: FortressRole; active: number;
+      }>();
+      if (!row) throw new Error("FORTRESS principal is not registered");
+      const principal: FortressPrincipal = {
+        id: row.principal_id,
+        tenantId: row.tenant_id,
+        role: row.role,
+        active: row.active === 1,
+      };
       authorize(principal, this.tenantId, permission);
       return true;
     } catch {
