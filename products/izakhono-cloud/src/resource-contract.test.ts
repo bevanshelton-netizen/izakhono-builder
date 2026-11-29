@@ -56,7 +56,8 @@ const context: ProviderContext = {
   requestId: "req-1", tenantRef: "ten_1", projectRef: "prj_1",
   region: "region-test", credentialRef: "credential-reference-only"
 };
-async function testInventory(): Promise<void> {\nlet listCalls = 0;
+async function testInventory(): Promise<void> {
+let listCalls = 0;
 const adapter: ReadOnlyProviderAdapter = {
   id: "adapter-test",
   async discoverCapabilities() { throw new Error("not needed in this test"); },
@@ -89,4 +90,10 @@ await assert.rejects(
   /repeated pagination cursor/
 );
 
-console.log("IZAKHONO CLOUD resource contract tests: PASS");\n}\n\ntestInventory().catch(error => {\n  console.error(error);\n  process.exitCode = 1;\n});
+console.log("IZAKHONO CLOUD resource contract tests: PASS");
+}
+
+testInventory().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
