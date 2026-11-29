@@ -1,65 +1,83 @@
 # IZAKHONO PAY™ — Launch Readiness
 
-**Status:** Controlled commercial pilot architecture
-
-**Live money movement:** OFF
-
+**Status:** Controlled commercial pilot architecture  
+**Primary South African payment route:** iKhokha, subject to merchant onboarding and verified provider activation  
+**Live money movement:** OFF  
 **Launch gate:** NO-GO until all required external evidence is verified.
 
 ## Verified platform capabilities
 
-- Merchant payment orchestration and provider-adapter architecture
-- Idempotent transaction creation
-- Transaction state management
-- Reconciliation lifecycle
-- Refund lifecycle
-- Dispute lifecycle
-- Settlement lifecycle
-- Operational alerting and reconciliation exceptions
-- Merchant plans and fee model
-- Merchant API credentials with service-role protection
-- Benefits/rewards evaluation engine
-- FORTRESS security controls and audit-oriented architecture
-- Controlled acceptance suite: 6/6 passed
+- Merchant registration and onboarding-status controls
+- Payment-intent and payment-link lifecycle
+- Idempotency and transaction-state records
+- Provider-adapter boundary and replaceable routing architecture
+- Signed webhook ingestion framework
+- Transaction/event ledger metadata
+- Refund request records
+- Settlement/reconciliation records
+- Merchant dashboard API
+- Sandbox mode
+
+These are platform capabilities, not proof that a production acquiring route is connected. The current versioned D1 Worker registers only the IZAKHONO sandbox provider. iKhokha helper/signing/status source exists elsewhere in the repository, but it is not yet registered as a verified production provider in this Worker.
 
 ## Current launch blockers
 
-### 1. Regulatory / acquiring approval
-Required regulated acquiring, payment, settlement and related arrangements must be verified before live processing is enabled.
+### 1. iKhokha merchant and API activation
 
-### 2. External production E2E
-A real-provider production end-to-end payment has not been executed. This remains intentionally blocked until the regulatory/acquiring and provider activation prerequisites are satisfied.
+The account owner must complete the iKhokha merchant/API setup and configure the Application ID and Application Secret only in the authorised server-side secret store. Credentials must never be committed to source, exposed to browsers, pasted into ChatGPT, or placed in pull-request comments.
 
-### 3. Stripe live-provider gate
-Stripe live activation remains disabled. The activation gate must reach an explicit verified GO decision before any live money movement is permitted.
+The iKhokha adapter must be integrated into the canonical IZAKHONO PAY Worker, registered behind explicit environment and merchant-readiness controls, and tested using an iKhokha-approved non-production arrangement where available.
 
-### 4. Stripe webhook secret
-The Stripe production webhook signing secret has not been verified as configured. Do not enable live processing until webhook verification is complete and tested.
+### 2. Canonical API and payment-state contract
+
+The canonical merchant API must expose a stable create-intent response and authenticated intent-status lookup for consuming storefronts. It must return and verify the exact merchant, app, amount, currency, order reference, provider route, provider reference and canonical paid timestamp.
+
+The current D1 Worker exposes `POST /v1/payment-intents` and `GET /v1/payment-intents/{id}`; the Topic PDF checkout branch currently expects a different `/api/v1/intents` facade. These contracts must be reconciled before checkout is enabled.
+
+### 3. Provider webhook and canonical status verification
+
+The iKhokha callback signature must be verified against the raw request body and documented signing rules. Callback receipt alone must not mark a payment paid. IZAKHONO PAY must independently retrieve the payment status from iKhokha and verify the payment-link/reference, amount, currency and final status before changing the canonical intent state.
+
+Replay protection, duplicate callback handling, wrong-amount/currency/reference rejection, refund/reversal handling and reconciliation must be covered by automated tests.
+
+### 4. Regulatory, acquiring and merchant approval
+
+The relevant acquiring, merchant onboarding, settlement and regulatory arrangements must be verified for the actual business model and jurisdiction before production money movement. A successful internal test is not regulatory or acquiring approval.
+
+### 5. External end-to-end and reconciliation test
+
+A controlled external iKhokha test must prove payment-link creation, customer payment, signed callback validation, independent status lookup, canonical intent update, merchant ledger recording and reconciliation against the iKhokha transaction history.
 
 ## Activation sequence
 
-1. Verify regulatory/acquiring arrangement and evidence.
-2. Verify Stripe production webhook secret configuration.
-3. Run controlled webhook verification against the production endpoint.
-4. Complete approved external production E2E test.
-5. Submit and verify evidence for each launch-gate control.
-6. Re-evaluate the launch gate.
-7. Enable live provider processing only if the gate returns `GO`.
-8. Monitor transactions, reconciliation, alerts and settlement from the first controlled live transaction.
+1. Verify the iKhokha merchant account and the account's approved API capabilities.
+2. Configure iKhokha Application ID and Application Secret as server-only secrets in IZAKHONO PAY.
+3. Implement and register the iKhokha adapter in the canonical PAY Worker, with production disabled by default.
+4. Finalise and document the stable merchant API contract and canonical status endpoint.
+5. Pass adapter, webhook, replay, idempotency, amount/currency, refund and reconciliation tests.
+6. Complete an approved external test transaction and verify it against iKhokha records.
+7. Verify the relevant acquiring, settlement and regulatory requirements.
+8. Re-evaluate the launch gate and record evidence for each control.
+9. Enable live provider processing only after an explicit owner approval and a verified GO decision.
+10. Monitor transactions, reconciliation, alerts and settlement from the first controlled live transaction.
 
 ## Non-negotiable controls
 
-- Never bypass the launch gate.
-- Never expose service-role credentials.
-- Never treat a successful internal acceptance test as regulatory authorization.
-- Never represent the controlled simulator as real-money processing.
-- Never mark a provider live without verified activation evidence.
-- Preserve provider independence so regulated/acquiring partners remain replaceable adapters.
+- iKhokha is the selected primary South African route; do not silently substitute Stripe or another provider.
+- Never bypass the launch gate or represent sandbox activity as real-money processing.
+- Never expose service-role credentials, iKhokha Application Secrets, PAN or CVV.
+- Keep provider credentials and webhook verification server-side.
+- Require idempotency for money-moving commands.
+- Independently verify canonical provider status before marking an intent paid or granting a product entitlement.
+- Preserve provider independence so approved acquiring partners remain replaceable adapters.
+- Keep international USD collection disabled until the merchant account and provider route demonstrate exact USD collection and status verification.
 
 ## Product direction
 
-IZAKHONO PAY is designed as the global payment orchestration layer for merchants, platforms and IZAKHONO products. The long-term architecture is:
+IZAKHONO PAY is the owned payment orchestration and merchant-control layer. Approved regulated/acquiring partners handle regulated money movement while IZAKHONO owns the merchant experience, payment intent lifecycle, routing controls, event ledger, reconciliation and reusable integration contract.
 
-**IZAKHONO PAY → Global Payment Orchestrator → Global Payment Network**
+**IZAKHONO PAY → canonical merchant API → approved provider adapter → provider verification → ledger and reconciliation.**
 
-The customer-facing payment experience remains independent of the underlying payment rail wherever commercially and legally possible.
+## Current state
+
+The Topic PDF product-linked storefront and gated checkout are committed on draft PR #813. The latest Topic PDF Catalogue CI run on commit `6ef9863ee48ab1feff74448d3814cbfe46b0aa9c` completed successfully. However, the central D1 Worker still registers only the sandbox provider, and its API contract does not yet match the Topic PDF checkout facade. The iKhokha merchant credentials, verified production provider route, canonical API contract, remote migration/deployment and external end-to-end payment test are not configured or verified. Topic PDF checkout remains disabled; USD remains blocked; TPDF-001 remains unreleased. No live payment or production activation has occurred.
