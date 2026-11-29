@@ -69,3 +69,13 @@ Use one authoritative cloud tenant/project model and one agreed persistence stra
 ## Explicit non-actions
 
 This review did not edit or deploy `products/izakhono-super-cloud`, connect FORTRESS, create databases, run migrations, provision servers, access credentials or make provider calls. The new branch remains a draft proposal pending review.
+
+### FORTRESS audience compatibility finding
+
+A closer read of the current FORTRESS Identity issuer and introspection implementation confirms an additional integration blocker:
+
+- Access tokens are issued with one configured audience, defaulting to `izakhono-creator`.
+- The introspection endpoint validates that exact configured audience; it does not accept a caller-selected audience or return a multi-audience client grant.
+- Simply changing the shared audience to `izakhono-cloud-api` would invalidate existing Creator tokens and break the current Creator service-binding integration.
+
+Therefore, do not point CLOUD at the current introspection endpoint or change the shared audience as a shortcut. Before integration, implement and test a deliberate multi-client identity model—preferably registered client audiences with per-client token issuance or a narrowly scoped token-exchange flow. The verifier must authenticate the CLOUD service as a registered client, validate the exact CLOUD audience, and continue to fail closed if FORTRESS is unavailable. Project roles and membership must still come from the CLOUD/SUPER CLOUD authorization database, not from the coarse FORTRESS identity role.
