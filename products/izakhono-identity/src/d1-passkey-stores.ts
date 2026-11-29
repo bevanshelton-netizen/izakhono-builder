@@ -14,7 +14,7 @@ export interface IzakhonoD1Database {
   };
 }
 
-type ChallengeRow = { id:string; challenge:string; purpose:PasskeyPurpose; subject_id:string|null; expires_at:string };
+type ChallengeRow = { id:string; challenge:string; purpose:PasskeyPurpose; subject_id:string|null; expires_at:string; action:string|null };
 type CredentialRow = { id:string; subject_id:string; credential_id:string; public_key:ArrayBuffer|Uint8Array; sign_count:number; transports_json:string|null; created_at:string; revoked_at:string|null };
 
 function bytes(value: ArrayBuffer | Uint8Array): Uint8Array {
@@ -26,16 +26,16 @@ export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSe
 
   async put(record: PasskeyChallenge): Promise<void> {
     await this.db.prepare(
-      "INSERT INTO izakhono_admin_passkey_challenges(id,challenge,purpose,subject_id,expires_at,created_at) VALUES(?,?,?,?,?,?)",
-    ).bind(record.id,record.challenge,record.purpose,record.subjectId ?? null,record.expiresAt,new Date().toISOString()).run();
+      "INSERT INTO izakhono_admin_passkey_challenges(id,challenge,purpose,subject_id,expires_at,created_at,action) VALUES(?,?,?,?,?,?,?)",
+    ).bind(record.id,record.challenge,record.purpose,record.subjectId ?? null,record.expiresAt,new Date().toISOString(),record.action ?? null).run();
   }
 
   async consume(id: string, purpose: PasskeyPurpose, now: string): Promise<PasskeyChallenge | null> {
     // One DELETE ... RETURNING statement makes challenge consumption atomic and single-use.
     const row = await this.db.prepare(
-      "DELETE FROM izakhono_admin_passkey_challenges WHERE id=? AND purpose=? AND expires_at>? RETURNING id,challenge,purpose,subject_id,expires_at",
+      "DELETE FROM izakhono_admin_passkey_challenges WHERE id=? AND purpose=? AND expires_at>? RETURNING id,challenge,purpose,subject_id,expires_at,action",
     ).bind(id,purpose,now).first<ChallengeRow>();
-    return row ? { id:row.id, challenge:row.challenge, purpose:row.purpose, subjectId:row.subject_id ?? undefined, expiresAt:row.expires_at } : null;
+    return row ? { id:row.id, challenge:row.challenge, purpose:row.purpose, subjectId:row.subject_id ?? undefined, expiresAt:row.expires_at, action:row.action ?? undefined } : null;
   }
 
   async getByCredentialId(credentialId: string): Promise<PasskeyCredential | null> {
