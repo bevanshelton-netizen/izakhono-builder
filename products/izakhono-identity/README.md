@@ -2,14 +2,25 @@
 
 This package contains the first implementation slice for owner/admin passkey enrollment, authentication, FORTRESS authorization, bounded HttpOnly session issuance, credential counter updates, and credential revocation.
 
+## Implemented components
+
+- `admin-passkeys.ts`: orchestration, owner-role gates, one-time challenges, FORTRESS policy port, credential lifecycle and bounded session cookie issuance.
+- `simplewebauthn-verifier.ts`: cryptographic WebAuthn registration and assertion verification using pinned `@simplewebauthn/server@14.1.0`; user verification is required.
+- `createAdminRegistrationOptions()`: platform authenticator, resident credential, required user verification, and supported ES256/RS256 algorithms.
+- `createAdminAuthenticationOptions()`: discoverable credential authentication without disclosing an administrator credential list.
+- `d1-passkey-stores.ts`: D1-backed challenge, credential, principal and session persistence adapters.
+- `migrations/0001_admin_passkeys.sql`: IZAKHONO administrator principal, challenge, credential and session schema.
+
 ## Security boundary
 
-The core does not implement WebAuthn cryptographic parsing itself. A production integration MUST provide an audited WebAuthnVerifier adapter that validates the complete WebAuthn registration/assertion response, including CBOR/authenticator data, client data type, challenge, exact origin, RP ID hash, credential public-key signature, user-presence/user-verification flags, and authenticator counter semantics. The core passes exact expected origin and RP ID and independently requires verified and userVerified results.
+The cryptographic adapter delegates CBOR, authenticator-data, RP ID hash, client-data, signature, origin and challenge verification to SimpleWebAuthn. The stored random hex challenge is converted to the WebAuthn base64url challenge representation using the library helper. User verification is required at registration and authentication.
 
-ChallengeStore.consume MUST be atomic and single-use. Credential and session stores MUST be durable, transaction-safe IZAKHONO-owned stores. AdminSessionStore stores only a SHA-256 token hash. A runtime adapter must additionally enforce CSRF protection for cookie-authenticated mutations, idle expiry, logout/session revocation, session rotation, and session invalidation on account/role/device changes.
+The D1 challenge consumer uses one `DELETE ... RETURNING` statement for atomic single-use consumption. The credential store persists public keys as binary data and credential counters; the session store persists only SHA-256 token hashes. The principal directory reads administrator status and roles from the IZAKHONO identity schema.
 
-The current test uses a fake verifier and in-memory stores. It verifies orchestration behavior only; it is not an end-to-end WebAuthn or production security test. No endpoint, database migration, UI, Android device enrollment, or deployment is included yet.
+The D1 adapter is an implementation component, not yet connected to a deployed IZAKHONO-owned identity database. The FORTRESS policy interface is still an injected port and must be bound to the actual FORTRESS decision/audit service before production use. The migration has not been applied to any database. No runtime HTTP endpoints, CSRF middleware, session resolver/idle-expiry middleware, session rotation/logout routes, step-up enforcement, Android E2E, or production deployment are included.
 
-## Validate
+## Validation
 
-`npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts`
+The orchestration test currently uses a fake verifier and in-memory stores; it is not proof of cryptographic WebAuthn security. The GitHub Actions workflow typechecks the SimpleWebAuthn adapter and D1 stores and runs the orchestration tests. A green CI run, migration execution, real D1 integration tests, security review and Android device test are still required for acceptance.
+
+Apply the SQL migration only to the designated IZAKHONO identity database after review and approval.
