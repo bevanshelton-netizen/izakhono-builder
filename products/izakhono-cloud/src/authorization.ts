@@ -37,7 +37,7 @@ export interface CloudAuthorizationRequest {
 
 export interface AuthorizationDecision {
   allowed: boolean;
-  code: "ALLOW" | "IDENTITY_UNVERIFIED" | "MEMBERSHIP_REQUIRED" | "PROJECT_SCOPE_REQUIRED" | "ROLE_FORBIDDEN";
+  code: "ALLOW" | "IDENTITY_UNVERIFIED" | "MEMBERSHIP_REQUIRED" | "PROJECT_SCOPE_REQUIRED" | "ROLE_FORBIDDEN" | "INVALID_REQUEST";
   subjectId?: string;
   tenantId: string;
   projectId: string;
@@ -63,16 +63,32 @@ export function authorizeCloudAction(
     action: request.action
   };
   if (
+    typeof request.tenantId !== "string" || !request.tenantId.trim() ||
+    typeof request.projectId !== "string" || !request.projectId.trim() ||
+    typeof request.action !== "string"
+  ) {
+    return { ...base, allowed: false, code: "INVALID_REQUEST" };
+  }
+  if (
     !identity ||
     !identity.subjectId.trim() ||
     !identity.issuer.trim() ||
     !identity.audience.trim() ||
-    !Number.isFinite(Date.parse(identity.verifiedAt))
+    !Number.isFinite(Date.parse(identity.verifiedAt)) ||
+    !Array.isArray(identity.memberships)
   ) {
     return { ...base, allowed: false, code: "IDENTITY_UNVERIFIED" };
   }
 
-  const tenantMemberships = identity.memberships.filter(m => m.tenantId === request.tenantId);
+  const tenantMemberships = identity.memberships.filter(m =>
+    m &&
+    typeof m.tenantId === "string" &&
+    Array.isArray(m.projectIds) &&
+    m.projectIds.every(projectId => typeof projectId === "string") &&
+    typeof m.role === "string" &&
+    Object.prototype.hasOwnProperty.call(ROLE_ACTIONS, m.role) &&
+    m.tenantId === request.tenantId
+  );
   if (tenantMemberships.length === 0) {
     return { ...base, allowed: false, code: "MEMBERSHIP_REQUIRED", subjectId: identity.subjectId };
   }
