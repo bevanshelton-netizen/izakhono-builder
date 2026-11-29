@@ -22,7 +22,7 @@ export class D1FortressPasskeyPolicy implements FortressPasskeyPolicy {
 
   async allow(input: {
     subjectId: string;
-    action: "passkey:enroll" | "admin:login" | "admin:access";
+    action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:revoke";
     credentialId?: string;
   }): Promise<boolean> {
     const principal: FortressPrincipal = {
