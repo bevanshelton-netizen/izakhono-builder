@@ -29,7 +29,7 @@ test('health remains public while admin routes fail closed without a token', asy
 
 test('readiness is distinct from liveness and fails closed on missing or stale dependencies', async () => {
   const capacity = () => ({
-    scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 2,
+    scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 2, effectiveCpuCores: 2,
     totalMemoryBytes: 4_000_000_000, freeMemoryBytes: 2_000_000_000,
     diskTotalBytes: 100_000_000_000, diskAvailableBytes: 50_000_000_000, diskAvailablePercent: 50
   });
@@ -58,7 +58,7 @@ test('readiness is distinct from liveness and fails closed on missing or stale d
 });
 
 test('admin routes require a valid bearer token', async () => {
-  await withServer({ adminToken: 'test-secret', getCapacity: async () => ({ scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 4, load1: 2, loadPerCpu: 0.5, totalMemoryBytes: 8_000_000_000, freeMemoryBytes: 4_000_000_000, memoryAvailablePercent: 50, diskTotalBytes: 100_000_000_000, diskAvailableBytes: 50_000_000_000, diskAvailablePercent: 50 }) }, async base => {
+  await withServer({ adminToken: 'test-secret', getCapacity: async () => ({ scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount: 4, effectiveCpuCores: 4, load1: 2, loadPerCpu: 0.5, totalMemoryBytes: 8_000_000_000, freeMemoryBytes: 4_000_000_000, memoryAvailablePercent: 50, diskTotalBytes: 100_000_000_000, diskAvailableBytes: 50_000_000_000, diskAvailablePercent: 50 }) }, async base => {
     const denied = await fetch(`${base}/v1/heartbeat`);
     assert.equal(denied.status, 401);
     const allowed = await fetch(`${base}/v1/heartbeat`, { headers: { authorization: 'Bearer test-secret' } });
