@@ -12,7 +12,7 @@ const freshHeartbeat=()=>({
   heartbeatAt:new Date(currentTime-1000).toISOString(),
   leaseExpiresAt:new Date(currentTime+29_000).toISOString(),leaseSeconds:30,
   capacity:{scope:'agent-visible-os',sampledAt:new Date(currentTime-500).toISOString(),
-    cpuCount:4,effectiveCpuCores:4,load1:1,loadPerCpu:0.25,totalMemoryBytes:8_000_000_000,
+    cpuCount:4,effectiveCpuCores:4,loadScope:'host-load-average',load1:1,loadPerCpu:0.25,totalMemoryBytes:8_000_000_000,
     freeMemoryBytes:4_000_000_000,memoryAvailablePercent:50,diskTotalBytes:100_000_000_000,diskAvailableBytes:50_000_000_000,diskAvailablePercent:50}
 });
 
