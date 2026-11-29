@@ -37,6 +37,8 @@ on:
     branches: [main]
     paths:
       - "products/topic-pdfs/**"
+      - "products/izakhono-business-studio/ikhokha-pay-api.ts"
+      - "products/izakhono-business-studio/ikhokha-pay-api.test.ts"
       - ".github/workflows/topic-pdf-catalogue-ci.yml"
 
 permissions:
