@@ -26,3 +26,9 @@ CREATE INDEX IF NOT EXISTS idx_topic_pdf_checkout_customer ON topic_pdf_checkout
 CREATE INDEX IF NOT EXISTS idx_topic_pdf_checkout_status ON topic_pdf_checkout_orders(status,updated_at);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_topic_pdf_checkout_idempotency ON topic_pdf_checkout_orders(customer_id,idempotency_key);
+
+-- Prevent concurrent browser retries from creating multiple payable orders
+-- for the same customer/product. Failed and cancelled attempts release the slot.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_topic_pdf_one_pending_order_per_product
+  ON topic_pdf_checkout_orders(customer_id,publication_id)
+  WHERE status IN ('creating','requires_action');
