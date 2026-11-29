@@ -42,4 +42,4 @@ export { createPrivateObjectStore, type PrivateObjectStore, type PrivateObjectCl
 export { prepareSourceMedia } from './cinematic-source-preparation';
 export type { InspectedMediaMetadata, PreparedSourceMedia, SourceMediaInspectionEvidence, SourceMediaInspector } from './cinematic-source-preparation';
 
-export { compileCinematicMaster, buildAudioProductionTasks, buildCinematicMasterFfmpegArgs, type CinematicMasterInput, type CinematicMasterPlan, type MasterVideoShot, type MasterAudioTrack, type AudioTrackKind, type AudioProductionTask, type PipelineCheck } from './cinematic-master-pipeline';
+export { compileCinematicMaster, buildAudioProductionTasks, buildCinematicMasterFfmpegArgs, buildCinematicVideoConcatManifest, type CinematicMasterInput, type CinematicMasterPlan, type MasterVideoShot, type MasterAudioTrack, type AudioTrackKind, type AudioProductionTask, type PipelineCheck } from './cinematic-master-pipeline';
