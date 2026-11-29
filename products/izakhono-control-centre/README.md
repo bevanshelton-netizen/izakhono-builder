@@ -1,0 +1,86 @@
+# IZAKHONO Control Centre
+
+**Purpose:** The portfolio-owned operations console and automation layer for IZAKHONO infrastructure and applications.
+
+**Position:** This is an IZAKHONO-native replacement for relying on a third-party server-management dashboard. It builds on IZAKHONO HOST and Runtime Fabric; it does not replace the existing runtime or silently introduce another hosting vendor.
+
+## Product promise
+
+An owner can request an operational outcome in plain language. The Control Centre converts that request into a typed, auditable plan; checks policy and prerequisites; executes permitted actions through IZAKHONO-owned adapters; verifies the result; and reports evidence and any remaining human decision.
+
+The Control Centre must never imply that it can create compute capacity, change registrar/DNS ownership, access private credentials, or perform a physical-world action unless the relevant account, authority, API and runtime connection are actually available.
+
+## Architecture
+
+1. **Owner Console** — responsive web interface for portfolio status, sites, nodes, deployments, incidents, backups, approvals and audit history.
+2. **Command Gateway** — accepts natural-language requests, classifies intent and creates typed operations. Natural language is never executed as shell input.
+3. **Policy & Approval Engine** — checks role, scope, risk, cost, environment and approval requirements before execution.
+4. **Operations Orchestrator** — durable jobs, idempotency keys, retries, deadlines, cancellation and rollback metadata.
+5. **Node Agent Protocol** — mutually authenticated, least-privilege node agents exposing a narrow, versioned action API. No arbitrary browser-to-shell access.
+6. **Provider Adapters** — replaceable adapters for compute providers, DNS registrars, certificate issuers, email, object storage and source mirrors. Provider adapters are optional; the owned runtime remains canonical.
+7. **Evidence Ledger** — append-only operation events, signed release identities, health results, checksums, approvals and timestamps.
+8. **AI Operations Team** — specialist agents for infrastructure, deployment, database, security, backup/recovery, monitoring and application QA. Agents propose and execute only within policy.
+9. **Notification Service** — concise incident and completion notices through configured channels.
+
+## Core capabilities
+
+- portfolio-wide inventory of applications, logical nodes and separately identified execution hosts;
+- host onboarding, read-only preflight and node certification;
+- immutable build/release promotion across approved hosts;
+- typed deploy, restart, scale, backup, restore, DNS and certificate workflows;
+- health, resource, uptime, TLS, DNS and application acceptance monitoring;
+- incident triage, diagnostics, remediation proposals and policy-bounded self-healing;
+- backup verification and scheduled restore drills;
+- secrets references and secret rotation workflows without exposing secret values to the AI or browser;
+- cost visibility and explicit spend approvals;
+- full audit history and downloadable evidence reports.
+
+## Operational state model
+
+Every operation uses:
+`DRAFT → POLICY_CHECK → AWAITING_APPROVAL | READY → RUNNING → VERIFYING → SUCCEEDED | FAILED | ROLLED_BACK`
+
+Every result must include the requested target, actual target, action, actor/agent, policy decision, approval reference where required, start/end times, output summary, verification evidence and rollback status.
+
+## Autonomy levels
+
+- **L0 Observe:** inventory, health checks, diagnostics and reporting.
+- **L1 Recommend:** prepare plans and change sets; no mutations.
+- **L2 Approved execution:** execute a specific owner-approved change.
+- **L3 Bounded automation:** automatically execute pre-authorised, reversible, low-risk runbooks within explicit limits.
+- **L4 Emergency containment:** narrowly scoped protective actions such as removing a failing node from traffic, only where pre-authorised and independently verified.
+
+The default for new infrastructure is L0/L1. The owner can grant bounded permissions per environment and action. No blanket unrestricted root access.
+
+## Mandatory safety boundaries
+
+- No spend, resource provisioning, paid plan change or provider commitment without explicit approval.
+- No production DNS cutover, destructive migration, database reset, data deletion, restore-overwrite, payment activation or credential rotation without explicit approval.
+- No secrets in prompts, logs, browser storage, source control or evidence output.
+- No arbitrary shell command from a natural-language request. Use typed, allowlisted operations.
+- No production action against an unverified host identity.
+- No deployment promotion without immutable artifact identity, health checks and rollback plan.
+- No "live", "healthy", "backed up" or "secure" status without fresh, attributable evidence.
+- CI success, repository configuration and a logical node name are not proof of a running production host.
+- Fail closed when evidence is stale, missing, conflicting or unverifiable.
+
+## Delivery sequence
+
+1. **Foundation:** product contract, operation state model, policy matrix, audit schema and threat model.
+2. **Read-only MVP:** portfolio inventory, runtime health, deployment history, incidents and evidence viewer.
+3. **Controlled execution:** node-agent protocol, job queue, approvals, deployment and service lifecycle runbooks.
+4. **Reliability:** backups, restore drills, failover, alerting and bounded self-healing.
+5. **Portfolio expansion:** reusable adapters and specialist AI operations agents across all IZAKHONO products.
+
+## Existing foundations to reuse
+
+- `products/izakhono-host` — owned hosting control plane and native runtime.
+- `infra/runtime-fabric` — logical node identity, host separation and runtime certification.
+- FORTRESS — identity, secrets, authorization, audit and security policy.
+- IZAKHONO Builder — immutable build/release artifacts and verification.
+
+Do not create a second competing hosting control plane. The Control Centre is the owner-facing operations and automation layer over these foundations.
+
+## Honest deployment boundary
+
+Source code and CI can be built and tested independently. Actual production operation still requires an approved execution host, network reachability, configured credentials held outside chat, and owner-controlled account access. The system must expose these as explicit prerequisites rather than repeatedly asking the owner to troubleshoot opaque third-party dashboards.
