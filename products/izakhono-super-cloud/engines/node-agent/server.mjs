@@ -159,7 +159,7 @@ export function createNodeAgentServer({
       const heartbeatAt = new Date(lastHeartbeatAt);
       const leaseSeconds = 30;
       let capacity;
-      try { capacity = await getCapacity(); }
+      try { capacity = await capacityProvider(); }
       catch { return send(res, 503, { ok: false, error: 'capacity_sample_unavailable' }); }
       return send(res, 200, {
         nodeId, region, capacityClass, status: 'agent-responsive',
