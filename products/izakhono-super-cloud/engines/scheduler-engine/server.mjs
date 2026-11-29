@@ -102,9 +102,10 @@ export function createSchedulerServer({
     const sampleAge=now()-sampledAt;
     const validCapacity=capacity?.scope==='agent-visible-os' &&
       Number.isInteger(capacity.cpuCount) && capacity.cpuCount>=1 && capacity.cpuCount<=1024 &&
+      Number.isFinite(capacity.effectiveCpuCores) && capacity.effectiveCpuCores>0 && capacity.effectiveCpuCores<=capacity.cpuCount &&
       Number.isFinite(capacity.load1) && capacity.load1>=0 &&
       Number.isFinite(capacity.loadPerCpu) && capacity.loadPerCpu>=0 &&
-      Math.abs(capacity.loadPerCpu-(capacity.load1/capacity.cpuCount))<0.05 &&
+      Math.abs(capacity.loadPerCpu-(capacity.load1/capacity.effectiveCpuCores))<0.05 &&
       Number.isFinite(capacity.totalMemoryBytes) && capacity.totalMemoryBytes>0 &&
       Number.isFinite(capacity.freeMemoryBytes) && capacity.freeMemoryBytes>=0 &&
       capacity.freeMemoryBytes<=capacity.totalMemoryBytes &&
