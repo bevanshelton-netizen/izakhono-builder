@@ -69,6 +69,20 @@ async function readBody(request: Request): Promise<any | null> {
   try { return await request.json(); } catch { return null; }
 }
 
+async function rateAllowed(request: Request, env: RouteEnv, action: string, limit = 10): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const keyInput = action + ":" + ip.slice(0, 96);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(keyInput)));
+  const key = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const cutoff = new Date(now.getTime() - 60_000).toISOString();
+  const row = await env.DB.prepare(
+    "INSERT INTO izakhono_admin_passkey_rate_limits(bucket_key,window_start,attempt_count) VALUES(?,?,1) ON CONFLICT(bucket_key) DO UPDATE SET window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END, attempt_count=CASE WHEN window_start<=? THEN 1 ELSE attempt_count+1 END RETURNING attempt_count",
+  ).bind(key, nowIso, cutoff, cutoff).first<{ attempt_count: number }>();
+  return Boolean(row && row.attempt_count <= limit);
+}
+
 function isLegacyOwnerSecret(request: Request, env: RouteEnv): boolean {
   const supplied = request.headers.get("x-admin-secret") || "";
   return Boolean(env.ADMIN_SECRET && supplied && supplied === env.ADMIN_SECRET);
@@ -109,6 +123,8 @@ export async function adminPasskeyHttpRoute(
   if (path === "/api/admin/passkeys/authentication/options" && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey sign-in is not configured for this domain" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    try { if (!(await rateAllowed(request, env, "authentication-options"))) return response({ ok: false, error: "Too many sign-in attempts; wait one minute and try again" }, 429); }
+    catch { return response({ ok: false, error: "Authentication rate limiter is unavailable" }, 503); }
     try {
       const { passkeys } = service(env);
       const challenge = await passkeys.beginAuthentication();
@@ -122,6 +138,8 @@ export async function adminPasskeyHttpRoute(
   if (path === "/api/admin/passkeys/authentication/verify" && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey sign-in is not configured for this domain" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    try { if (!(await rateAllowed(request, env, "authentication-verify"))) return response({ ok: false, error: "Too many sign-in attempts; wait one minute and try again" }, 429); }
+    catch { return response({ ok: false, error: "Authentication rate limiter is unavailable" }, 503); }
     const body = await readBody(request);
     if (!body?.challengeId || !body?.response || typeof body.response.id !== "string") {
       return response({ ok: false, error: "challengeId and WebAuthn response are required" }, 400);
@@ -154,6 +172,8 @@ export async function adminPasskeyHttpRoute(
   if (path === "/api/admin/passkeys/enrollment/options" && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey enrollment is not configured for this domain" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    try { if (!(await rateAllowed(request, env, "enrollment-options", 5))) return response({ ok: false, error: "Too many enrollment attempts; wait one minute and try again" }, 429); }
+    catch { return response({ ok: false, error: "Enrollment rate limiter is unavailable" }, 503); }
     if (!isLegacyOwnerSecret(request, env) || !(await ownerCheck(request, env))) {
       return response({ ok: false, error: "A verified existing owner credential is required to enroll the first trusted passkey" }, 401);
     }
@@ -186,6 +206,8 @@ export async function adminPasskeyHttpRoute(
   if (path === "/api/admin/passkeys/enrollment/verify" && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey enrollment is not configured for this domain" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    try { if (!(await rateAllowed(request, env, "enrollment-verify", 5))) return response({ ok: false, error: "Too many enrollment attempts; wait one minute and try again" }, 429); }
+    catch { return response({ ok: false, error: "Enrollment rate limiter is unavailable" }, 503); }
     if (!isLegacyOwnerSecret(request, env) || !(await ownerCheck(request, env))) {
       return response({ ok: false, error: "A verified existing owner credential is required to complete enrollment" }, 401);
     }
