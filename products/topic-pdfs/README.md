@@ -113,7 +113,7 @@ The approved list prices are **R100 (ZAR) per guide for South African customers*
 
 - **Book Publishing Programme:** full-length authored books, developed as books and published in suitable formats. The books remain separate titles and are not part of the $7 PDF catalogue.
 - **Global Campus:** curriculum discovery and student-resource alignment. It may later surface relevant independent guides, but it does not own or redefine the PDF product.
-- **$7 Topic PDF Publishing Programme:** a separate catalogue of focused, original topic guides.
+- **Topic PDF Publishing Programme:** a separate catalogue of focused, original topic guides.
 
 ## Initial release principle
 
