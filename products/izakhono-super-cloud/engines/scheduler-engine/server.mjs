@@ -92,12 +92,28 @@ export function createSchedulerServer({
     const expires=Date.parse(lease?.leaseExpiresAt);
     const leaseSeconds=lease?.leaseSeconds;
     const age=now()-heartbeatAt;
+    const capacity=lease?.capacity;
+    const sampledAt=Date.parse(capacity?.sampledAt);
+    const sampleAge=now()-sampledAt;
+    const validCapacity=capacity?.scope==='agent-visible-os' &&
+      Number.isInteger(capacity.cpuCount) && capacity.cpuCount>=1 && capacity.cpuCount<=1024 &&
+      Number.isFinite(capacity.load1) && capacity.load1>=0 &&
+      Number.isFinite(capacity.loadPerCpu) && capacity.loadPerCpu>=0 &&
+      Math.abs(capacity.loadPerCpu-(capacity.load1/capacity.cpuCount))<0.05 &&
+      Number.isFinite(capacity.totalMemoryBytes) && capacity.totalMemoryBytes>0 &&
+      Number.isFinite(capacity.freeMemoryBytes) && capacity.freeMemoryBytes>=0 &&
+      capacity.freeMemoryBytes<=capacity.totalMemoryBytes &&
+      Number.isFinite(capacity.memoryAvailablePercent) && capacity.memoryAvailablePercent>=0 &&
+      capacity.memoryAvailablePercent<=100 &&
+      Math.abs(capacity.memoryAvailablePercent-(capacity.freeMemoryBytes/capacity.totalMemoryBytes*100))<1 &&
+      Number.isFinite(sampledAt) && sampleAge>=-5_000 && sampleAge<=30_000 &&
+      capacity.loadPerCpu<=1.5 && capacity.memoryAvailablePercent>=20;
     if(lease?.nodeId!=='NODE01' || lease?.region!==nodeRegion ||
        lease?.capacityClass!=='owned' || lease?.status!=='agent-responsive' ||
        !Number.isInteger(leaseSeconds) || leaseSeconds<1 || leaseSeconds>60 ||
        !Number.isFinite(heartbeatAt) || age < -5_000 || age > leaseSeconds*1000 ||
        !Number.isFinite(expires) || expires<=now() ||
-       expires>heartbeatAt+leaseSeconds*1000+1_000) return null;
+       expires>heartbeatAt+leaseSeconds*1000+1_000 || !validCapacity) return null;
     return lease;
   }
 
@@ -119,7 +135,7 @@ export function createSchedulerServer({
         if(!target || target.class!=='owned' || target.region!==nodeRegion) return json(res,409,{error:'target_node_not_connected',targetRegion:target?.region||null});
         const lease=await liveNode();
         if(!lease) return json(res,503,{error:'node_capacity_unavailable'});
-        const plan={id:crypto.randomUUID(),workloadId:input.workloadId||null,targetRegion:target.region,capacityClass:target.class,nodeId:lease.nodeId,heartbeatAt:lease.heartbeatAt,leaseExpiresAt:lease.leaseExpiresAt,state:'planned',createdAt:new Date(now()).toISOString()};
+        const plan={id:crypto.randomUUID(),workloadId:input.workloadId||null,targetRegion:target.region,capacityClass:target.class,nodeId:lease.nodeId,heartbeatAt:lease.heartbeatAt,leaseExpiresAt:lease.leaseExpiresAt,capacity:lease.capacity,state:'planned',createdAt:new Date(now()).toISOString()};
         plans.set(plan.id,plan);
         await persistPlans();
         return json(res,202,plan);
@@ -129,7 +145,7 @@ export function createSchedulerServer({
         if(!target || target.class!=='owned' || target.region!==nodeRegion) return json(res,409,{error:'target_node_not_connected',targetRegion:target?.region||null,capacityClass:target?.class||null});
         const lease=await liveNode();
         if(!lease) return json(res,503,{error:'node_capacity_unavailable'});
-        const plan={id:crypto.randomUUID(),workloadId:input.workloadId,targetRegion:target.region,capacityClass:target.class,nodeId:lease.nodeId,heartbeatAt:lease.heartbeatAt,leaseExpiresAt:lease.leaseExpiresAt,state:'dispatching',createdAt:new Date(now()).toISOString()};
+        const plan={id:crypto.randomUUID(),workloadId:input.workloadId,targetRegion:target.region,capacityClass:target.class,nodeId:lease.nodeId,heartbeatAt:lease.heartbeatAt,leaseExpiresAt:lease.leaseExpiresAt,capacity:lease.capacity,state:'dispatching',createdAt:new Date(now()).toISOString()};
         plans.set(plan.id,plan);
         await persistPlans();
         try {
