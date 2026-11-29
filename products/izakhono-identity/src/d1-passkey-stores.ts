@@ -1,3 +1,4 @@
+import type { AdminSessionLookup } from "./admin-session";
 import type {
   AdminPrincipal, AdminSessionStore, ChallengeStore, CredentialStore,
   PasskeyChallenge, PasskeyCredential, PasskeyPurpose, PrincipalDirectory,
@@ -20,7 +21,7 @@ function bytes(value: ArrayBuffer | Uint8Array): Uint8Array {
   return value instanceof Uint8Array ? new Uint8Array(value) : new Uint8Array(value);
 }
 
-export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSessionStore, PrincipalDirectory {
+export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSessionStore, AdminSessionLookup, PrincipalDirectory {
   constructor(private readonly db: IzakhonoD1Database) {}
 
   async put(record: PasskeyChallenge): Promise<void> {
