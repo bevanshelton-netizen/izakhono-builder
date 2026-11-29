@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 
 const execFileDefault = promisify(execFileCallback);
 const SAFE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
-const SHA256 = /^[a-f0-9]{64}$/i;\nconst IDEMPOTENCY = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/;
+const SHA256 = /^[a-f0-9]{64}$/i;
+const IDEMPOTENCY = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/;
 
 /**
  * Rootless Podman CLI engine bridge for HOST.
