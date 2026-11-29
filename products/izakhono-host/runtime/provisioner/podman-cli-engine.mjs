@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 
 const execFileDefault = promisify(execFileCallback);
 const SAFE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
-const SHA256 = /^[a-f0-9]{64}$/i;
+const SHA256 = /^[a-f0-9]{64}$/i;\nconst IDEMPOTENCY = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/;
 
 /**
  * Rootless Podman CLI engine bridge for HOST.
@@ -70,7 +70,7 @@ export function createPodmanCliEngine({
 
     async ensurePersistentVolume({ targetRef, name, labels = {}, quotaBytes, idempotencyKey }) {
       connectionFor(targetRef);
-      if (!SAFE.test(name) || !Number.isSafeInteger(quotaBytes) || quotaBytes < 1 || !SAFE.test(idempotencyKey)) {
+      if (!SAFE.test(name) || !Number.isSafeInteger(quotaBytes) || quotaBytes < 1 || !IDEMPOTENCY.test(idempotencyKey)) {
         throw new Error('PODMAN_VOLUME_ARGUMENT_INVALID');
       }
       const quota = await ensureQuotaVolume({ targetRef, name, labels, quotaBytes, idempotencyKey });
