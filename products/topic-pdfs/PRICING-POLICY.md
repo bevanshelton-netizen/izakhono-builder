@@ -23,3 +23,10 @@ The checkout must confirm that the configured IZAKHONO PAY route and its selecte
 
 ## Release control
 This policy does not publish a draft guide or activate live payments. The publication must still pass the programme's research, factual, specialist (where applicable), editorial, rights, PDF QA and legal release gates. Checkout must be tested with mocked payments before any controlled real-money launch.
+
+
+## Checkout activation requirements
+
+The customer checkout API is implemented behind a disabled-by-default feature flag. It remains unavailable unless `TOPIC_PDF_CHECKOUT_ENABLED=true` is deliberately configured. It additionally requires a trusted HTTPS billing-country verification adapter (`TOPIC_PDF_BILLING_COUNTRY_VERIFY_URL` and server-only `TOPIC_PDF_BILLING_COUNTRY_VERIFY_KEY`) which returns `{ ok: true, verified: true, country_code: "ZA", verification_id: "..." }` for the authenticated customer and submitted billing country. A customer-provided country value alone is never accepted as verified. The verifier adapter is not yet configured or independently validated.
+
+South African payment intents are sent to IZAKHONO PAY with `provider: "smart"`; the checkout API requires the returned route to be `ikhokha` and independently retrieves the canonical intent from IZAKHONO PAY before granting an entitlement. Browser redirects are not proof of payment. USD checkout is deliberately unavailable because the known gateway contract currently accepts ZAR only. Required server-only configuration: `IZAKHONO_PAY_URL`, `IZAKHONO_PAY_API_KEY`, `IZAKHONO_PAY_APP_SLUG`, and HTTPS `TOPIC_PDF_PUBLIC_BASE_URL`. Do not set the feature flag or provision credentials until the billing-country adapter and the complete flow have been independently tested.
