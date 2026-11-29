@@ -113,3 +113,10 @@ test('identity-provider outage fails closed without leaking the bearer token to 
   assert.ok(events.length>0);
   assert.equal(JSON.stringify(events).includes('secret-token'),false);
 });
+
+test('accepts Node HTTP request header shape used by the gateway server',async()=>{
+  const auth=policy();
+  const result=await auth.authenticate({headers:{authorization:'Bearer valid'}});
+  assert.equal(result.ok,true);
+  assert.equal(result.principal.tenantId,'tenant-alpha');
+});
