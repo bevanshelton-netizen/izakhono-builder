@@ -1,8 +1,8 @@
-# IZAKHONO PAY V1
+# I-Pay V1
 
 **The African Business Money Operating System**
 
-IZAKHONO PAY owns the merchant experience, payment intent lifecycle, idempotency, event model, ledger metadata and reconciliation control plane. Regulated partners handle regulated money movement until IZAKHONO is appropriately authorised.
+I-Pay owns the merchant experience, payment intent lifecycle, idempotency, event model, ledger metadata and reconciliation control plane. Regulated partners handle regulated money movement until IZAKHONO is appropriately authorised.
 
 ## V1 capabilities
 
@@ -22,9 +22,9 @@ IZAKHONO PAY owns the merchant experience, payment intent lifecycle, idempotency
 
 ## Flow
 
-Merchant → IZAKHONO PAY API → Payment Intent → iKhokha Payment Link → Signed Webhook → Ledger → Reconciliation → Merchant Dashboard
+Merchant → I-Pay API → Payment Intent → iKhokha Payment Link → Signed Webhook → Ledger → Reconciliation → Merchant Dashboard
 
-iKhokha is the only approved external payment provider. No Stripe, PayFast, Paystack or automatic provider failover is enabled. IZAKHONO PAY remains the transaction system of record.
+iKhokha is the only approved external payment provider. No Stripe, PayFast, Paystack or automatic provider failover is enabled. I-Pay remains the transaction system of record.
 
 ## Security
 
