@@ -50,6 +50,9 @@ test('refuses schedule and dispatch when NODE01 heartbeat is unavailable or expi
   for(const heartbeat of [
     async()=>{throw new Error('offline');},
     async()=>({...freshHeartbeat(),leaseExpiresAt:new Date(currentTime-1).toISOString()}),
+    async()=>({...freshHeartbeat(),heartbeatAt:new Date(currentTime-31_000).toISOString()}),
+    async()=>({...freshHeartbeat(),heartbeatAt:new Date(currentTime+10_000).toISOString()}),
+    async()=>({...freshHeartbeat(),leaseSeconds:300}),
     async()=>({...freshHeartbeat(),nodeId:'NODE02'})
   ]) {
     let calls=0;
