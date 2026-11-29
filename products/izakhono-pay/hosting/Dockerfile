@@ -14,4 +14,4 @@ HEALTHCHECK --interval=20s --timeout=3s --start-period=5s --retries=3 \
 # paths are tmpfs mounts owned by UID/GID 101; no startup chown is required.
 USER 101:101
 ENTRYPOINT ["nginx"]
-CMD ["-g", "daemon off; pid /tmp/nginx.pid;"]
+CMD ["-g", "daemon off;"]
