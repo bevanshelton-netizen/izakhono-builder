@@ -1,5 +1,6 @@
 FROM nginx:1.27-alpine
 COPY hosting/nginx.conf /etc/nginx/conf.d/default.conf
+COPY hosting/security-headers.conf /etc/nginx/snippets/izakhono-security-headers.conf
 COPY index.html /usr/share/nginx/html/index.html
 COPY merchant.html /usr/share/nginx/html/merchant.html
 RUN test -s /usr/share/nginx/html/index.html \
