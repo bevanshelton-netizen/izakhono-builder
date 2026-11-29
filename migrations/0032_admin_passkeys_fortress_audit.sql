@@ -52,6 +52,18 @@ CREATE INDEX IF NOT EXISTS idx_izakhono_admin_sessions_credential
 CREATE INDEX IF NOT EXISTS idx_izakhono_admin_sessions_expiry
   ON izakhono_admin_sessions(expires_at);
 
+-- FORTRESS owns the policy principal and role state independently of IZAKHONO login records.
+CREATE TABLE IF NOT EXISTS fortress_security_principals (
+  principal_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('OWNER','SECURITY_ADMIN','ANALYST','VIEWER')),
+  active INTEGER NOT NULL CHECK (active IN (0,1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fortress_principals_tenant
+  ON fortress_security_principals(tenant_id, active);
+
 -- FORTRESS-owned append-only event contract; no application route exposes UPDATE/DELETE.
 CREATE TABLE IF NOT EXISTS fortress_security_audit_events (
   id TEXT PRIMARY KEY,
