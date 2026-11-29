@@ -177,6 +177,9 @@ jobs:
       - name: Validate IZAKHONO Control Centre durable operation store
         run: npm run control-centre:store:test
 
+      - name: Validate IZAKHONO Control Centre owner BFF security boundary
+        run: npm run control-centre:owner-bff:test
+
       - name: Validate generated release-channel pack
         shell: bash
         run: |
