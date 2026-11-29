@@ -25,3 +25,7 @@ The D1 adapter includes session lookup with a 30-minute default idle cutoff and 
 The orchestration test currently uses a fake verifier and in-memory stores; it is not proof of cryptographic WebAuthn security. The GitHub Actions workflow typechecks the SimpleWebAuthn adapter and D1 stores and runs the orchestration tests. A green CI run, migration execution, real D1 integration tests, security review and Android device test are still required for acceptance.
 
 Apply the SQL migration only to the designated IZAKHONO identity database after review and approval.
+
+## Android PWA shell
+
+The public app shell now includes an installable-web-app baseline: `public/manifest.webmanifest`, the navy/gold/blue `public/icons/izakhono-ai.svg`, `public/pwa-install.js`, and `public/service-worker.js`. The service worker caches only the explicit app shell and does not intercept API routes. The install prompt is available only when the browser exposes the native install event; otherwise the UI explains the Android browser-menu installation path. This is a committed source change, not proof of a deployed or installed phone app. HTTPS deployment and Android device acceptance remain required.
