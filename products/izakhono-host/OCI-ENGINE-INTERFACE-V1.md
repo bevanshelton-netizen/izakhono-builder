@@ -95,3 +95,16 @@ A fake engine is suitable for deterministic unit tests but cannot satisfy engine
 9. verify audit records contain opaque resource IDs and evidence but no secrets.
 
 Until all tests pass, the engine is not an approved NAV runtime provider and public activation remains disabled.
+
+## Podman CLI bridge status
+
+`runtime/provisioner/podman-cli-engine.mjs` is the first concrete transport implementation. It invokes a server-approved Podman connection through Node's `execFile` (no shell) and implements the OCI engine method boundary. The target connection name is server-configured and never supplied by the workload.
+
+The bridge intentionally requires two additional trusted host services before it can be used for real workloads:
+
+- `ensureQuotaVolume`: a host-side volume/quota provisioner that creates or verifies the exact volume quota and returns evidence `{ name, quotaBytes, enforced: true }`. Podman volume labels are metadata, not quota enforcement; the bridge does not treat them as proof.
+- `backupProvider`: an independent backup/restore service that returns integrity evidence. A local Podman volume export alone is not considered a durable independent backup.
+
+Before container creation, `verifyHostPolicy` must return verified, target-specific evidence for rootless operation, cgroup v2, exact volume quota, the configured network and matching egress policy, and no-new-privileges. The bridge rejects mismatched evidence.
+
+The bridge and injected-runner tests validate argument construction and fail-closed behavior only. They do not constitute real Podman host acceptance. No approved HOST target connection, quota service, backup service, network policy, or production runtime binding is configured by this change.
