@@ -14,7 +14,8 @@ const child = spawn(process.execPath, [serverFile], {
     HOST: '127.0.0.1',
     DATA_DIR: directory,
     SUPER_CLOUD_ADMIN_TOKEN: 'test-only-token',
-    CONTROL_PLANE_MUTATIONS_ENABLED: 'false'
+    NODE_ENV: 'production',
+    CONTROL_PLANE_MUTATIONS_ENABLED: 'true'
   },
   stdio: ['ignore', 'pipe', 'pipe']
 });
