@@ -53,7 +53,8 @@ export interface PrincipalDirectory {
 
 export interface AdminSessionStore {
   /** Persist only the token hash; never persist the raw cookie token. */
-  create(input: { subjectId: string; tokenHash: string; createdAt: string; expiresAt: string }): Promise<void>;
+  create(input: { subjectId: string; credentialId: string; tokenHash: string; createdAt: string; expiresAt: string }): Promise<void>;
+  revokeByCredentialId(credentialId: string, at: string): Promise<void>;
   revokeByTokenHash(tokenHash: string, at: string): Promise<void>;
 }
 
@@ -184,7 +185,7 @@ export class IzakhonoAdminPasskeys {
     await this.credentials.updateCounter(credential.id, result.newCounter);
     const token = random(32);
     const expiresAt = new Date(now.getTime() + this.config.sessionTtlSeconds * 1000).toISOString();
-    await this.sessions.create({ subjectId: principal.subjectId, tokenHash: await sha256(token), createdAt: now.toISOString(), expiresAt });
+    await this.sessions.create({ subjectId: principal.subjectId, credentialId: credential.credentialId, tokenHash: await sha256(token), createdAt: now.toISOString(), expiresAt });
     await this.fortress.record({ type: "admin.passkey.authentication", subjectId: principal.subjectId, credentialId: credential.credentialId, at: now.toISOString(), outcome: "success" });
     const cookieName = this.config.cookieName ?? "__Host-izakhono_admin";
     return { cookie: `${cookieName}=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Expires=${new Date(expiresAt).toUTCString()}`, expiresAt };
@@ -196,6 +197,7 @@ export class IzakhonoAdminPasskeys {
     const owned = (await this.credentials.listForSubject(subjectId)).find(item => item.id === credentialRecordId);
     if (!owned || owned.revokedAt) throw new Error("Credential not found or already revoked");
     await this.credentials.revoke(owned.id, now.toISOString());
+    await this.sessions.revokeByCredentialId(owned.credentialId, now.toISOString());
     await this.fortress.record({ type: "admin.passkey.revocation", subjectId, credentialId: owned.credentialId, at: now.toISOString(), outcome: "success" });
   }
 
