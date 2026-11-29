@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const root = new URL('../', import.meta.url);
-const pay = new URL('../', root);
+const pay = new URL('../', import.meta.url);
 
 test('production and sandbox use the iKhokha-capable JavaScript runtime and isolated migrations', async () => {
   for (const name of ['wrangler.production.jsonc', 'wrangler.sandbox.jsonc']) {
