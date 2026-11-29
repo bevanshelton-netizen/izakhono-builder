@@ -6,6 +6,7 @@ import { evaluatePromotionEvidence } from './promotion-evidence.mjs';
 import { mutationsEnabled, readJsonBody } from './request-safety.mjs';
 
 const PORT = Number(process.env.PORT ?? 8180);
+const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const STATE_FILE = path.join(DATA_DIR, 'super-cloud-state.json');
 const ADMIN_TOKEN = process.env.SUPER_CLOUD_ADMIN_TOKEN || '';
@@ -123,4 +124,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`IZAKHONO SUPER CLOUD control plane listening on ${server.address().port}`));
+server.listen(PORT, HOST, () => console.log(`IZAKHONO SUPER CLOUD control plane listening on ${server.address().port}`));
