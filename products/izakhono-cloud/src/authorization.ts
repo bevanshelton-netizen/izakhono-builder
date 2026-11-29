@@ -35,6 +35,11 @@ export interface CloudAuthorizationRequest {
   action: CloudAction;
 }
 
+export interface AuthorizationOptions {
+  now?: string;
+  maxIdentityAgeMs?: number;
+}
+
 export interface AuthorizationDecision {
   allowed: boolean;
   code: "ALLOW" | "IDENTITY_UNVERIFIED" | "MEMBERSHIP_REQUIRED" | "PROJECT_SCOPE_REQUIRED" | "ROLE_FORBIDDEN" | "INVALID_REQUEST";
@@ -55,7 +60,8 @@ const ROLE_ACTIONS: Record<CloudRole, ReadonlySet<CloudAction>> = {
 
 export function authorizeCloudAction(
   identity: VerifiedCloudIdentity | null | undefined,
-  request: CloudAuthorizationRequest
+  request: CloudAuthorizationRequest,
+  options: AuthorizationOptions = {}
 ): AuthorizationDecision {
   const base = {
     tenantId: request.tenantId,
@@ -65,16 +71,24 @@ export function authorizeCloudAction(
   if (
     typeof request.tenantId !== "string" || !request.tenantId.trim() ||
     typeof request.projectId !== "string" || !request.projectId.trim() ||
-    typeof request.action !== "string"
+    typeof request.action !== "string" ||
+    !Object.values(ROLE_ACTIONS).some(actions => actions.has(request.action))
   ) {
     return { ...base, allowed: false, code: "INVALID_REQUEST" };
   }
+  const now = Date.parse(options.now ?? new Date().toISOString());
+  const verifiedAt = identity && typeof identity.verifiedAt === "string" ? Date.parse(identity.verifiedAt) : Number.NaN;
+  const maxAge = options.maxIdentityAgeMs ?? 5 * 60 * 1000;
   if (
     !identity ||
-    !identity.subjectId.trim() ||
-    !identity.issuer.trim() ||
-    !identity.audience.trim() ||
-    !Number.isFinite(Date.parse(identity.verifiedAt)) ||
+    typeof identity.subjectId !== "string" || !identity.subjectId.trim() ||
+    typeof identity.issuer !== "string" || !identity.issuer.trim() ||
+    typeof identity.audience !== "string" || !identity.audience.trim() ||
+    !Number.isFinite(verifiedAt) ||
+    !Number.isFinite(now) ||
+    !Number.isSafeInteger(maxAge) || maxAge < 1 ||
+    verifiedAt > now ||
+    now - verifiedAt > maxAge ||
     !Array.isArray(identity.memberships)
   ) {
     return { ...base, allowed: false, code: "IDENTITY_UNVERIFIED" };
@@ -82,9 +96,9 @@ export function authorizeCloudAction(
 
   const tenantMemberships = identity.memberships.filter(m =>
     m &&
-    typeof m.tenantId === "string" &&
+    typeof m.tenantId === "string" && m.tenantId.trim().length > 0 &&
     Array.isArray(m.projectIds) &&
-    m.projectIds.every(projectId => typeof projectId === "string") &&
+    m.projectIds.every(projectId => typeof projectId === "string" && projectId.trim().length > 0) &&
     typeof m.role === "string" &&
     Object.prototype.hasOwnProperty.call(ROLE_ACTIONS, m.role) &&
     m.tenantId === request.tenantId
