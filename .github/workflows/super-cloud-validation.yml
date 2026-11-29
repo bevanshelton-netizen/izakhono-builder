@@ -15,16 +15,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Compose
+      - name: Validate Compose stacks
         env:
           # Disposable validation-only values; never production credentials.
           SUPER_CLOUD_ADMIN_TOKEN: ci-validation-token
           POSTGRES_PASSWORD: ci-validation-password
           MINIO_ROOT_USER: ci-minio-user
           MINIO_ROOT_PASSWORD: ci-minio-validation-password
-        run: docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
-      - name: Syntax check control plane
-        run: node --check products/izakhono-super-cloud/control-plane/server.mjs
+        run: |
+          docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
+          docker compose -f products/izakhono-super-cloud/engines/docker-compose.engines.yml config >/dev/null
+      - name: Syntax check all control-plane engines
+        run: |
+          node --check products/izakhono-super-cloud/control-plane/server.mjs
+          node --check products/izakhono-super-cloud/engines/node-agent/server.mjs
+          node --check products/izakhono-super-cloud/engines/scheduler-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/deployment-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/domain-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/policy-engine/server.mjs
+      - name: Test node-agent security boundary
+        run: node --test products/izakhono-super-cloud/engines/node-agent/server.test.mjs
+      - name: Test engine runtime contract
+        run: node products/izakhono-super-cloud/engines/engine-runtime.test.mjs
       - name: Validate infrastructure manifest
         run: |
           python3 - <<'PY'
