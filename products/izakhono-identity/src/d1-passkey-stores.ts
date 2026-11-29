@@ -73,10 +73,14 @@ export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSe
     if (result.meta?.changes !== 1) throw new Error("Credential revocation was not applied");
   }
 
-  async create(input: { subjectId:string; tokenHash:string; createdAt:string; expiresAt:string }): Promise<void> {
+  async create(input: { subjectId:string; credentialId:string; tokenHash:string; createdAt:string; expiresAt:string }): Promise<void> {
     await this.db.prepare(
-      "INSERT INTO izakhono_admin_sessions(id,subject_id,token_hash,created_at,expires_at,last_seen_at,revoked_at) VALUES(?,?,?,?,?,?,NULL)",
-    ).bind("ses_"+crypto.randomUUID().replace(/-/g,""),input.subjectId,input.tokenHash,input.createdAt,input.expiresAt,input.createdAt).run();
+      "INSERT INTO izakhono_admin_sessions(id,subject_id,credential_id,token_hash,created_at,expires_at,last_seen_at,revoked_at) VALUES(?,?,?,?,?,?,?,NULL)",
+    ).bind("ses_"+crypto.randomUUID().replace(/-/g,""),input.subjectId,input.credentialId,input.tokenHash,input.createdAt,input.expiresAt,input.createdAt).run();
+  }
+
+  async revokeByCredentialId(credentialId: string, at: string): Promise<void> {
+    await this.db.prepare("UPDATE izakhono_admin_sessions SET revoked_at=? WHERE credential_id=? AND revoked_at IS NULL").bind(at,credentialId).run();
   }
 
   async resolveByTokenHash(tokenHash: string, now: string, idleCutoff: string): Promise<AdminPrincipal | null> {
