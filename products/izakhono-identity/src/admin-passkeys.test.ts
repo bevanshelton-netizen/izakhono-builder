@@ -58,6 +58,18 @@ async function main() {
   assert.notEqual(sessions[0].tokenHash, result.cookie.split("=")[1].split(";")[0]);
   await assert.rejects(() => service.finishAuthentication({ challengeId: auth.challengeId, credentialId: "credential_1", response: {} }), /invalid, expired, or already used/);
 
+  const wrongAction = await service.beginStepUp("owner_1", "admin:passkey:revoke");
+  await assert.rejects(() => service.finishStepUp({
+    subjectId: "owner_1", credentialId: "credential_1", challengeId: wrongAction.challengeId,
+    action: "admin:role:change", response: { id: "credential_1" },
+  }), /bound to another action/);
+  const stepUp = await service.beginStepUp("owner_1", "admin:passkey:revoke");
+  await service.finishStepUp({
+    subjectId: "owner_1", credentialId: "credential_1", challengeId: stepUp.challengeId,
+    action: "admin:passkey:revoke", response: { id: "credential_1" },
+  });
+  assert.ok(events.some(event => event.type === "admin.passkey.step-up" && event.outcome === "success"));
+
   const id = credentials.rows[0].id;
   await service.revokeCredential("owner_1", id, new Date("2026-11-29T00:02:00Z"));
   const revokedAuth = await service.beginAuthentication();
