@@ -12,6 +12,8 @@ on:
     paths:
       - 'products/izakhono-creator/src/cinematic-master-pipeline.ts'
       - 'products/izakhono-creator/src/cinematic-master-pipeline.test.ts'
+      - 'products/izakhono-creator/src/cinematic-master-graph-adapter.ts'
+      - 'products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts'
       - '.github/workflows/creator-master-pipeline-ci.yml'
 
 jobs:
