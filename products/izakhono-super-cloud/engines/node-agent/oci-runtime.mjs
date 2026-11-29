@@ -97,7 +97,25 @@ export function createOciRuntime({ runCommand = defaultRunCommand, containerPref
     return { ...started, idempotent: false };
   }
 
-  return { ensureRunning, inspect, containerName };
+  async function stop(workloadId, image) {
+    assertWorkloadId(workloadId);
+    assertDigestImage(image);
+    const current = await inspect(workloadId, image);
+    if (!current || current.status === 'exited' || current.status === 'created') {
+      return { ...(current || { workloadId, image, status: 'not-found', containerName: containerName(workloadId) }), idempotent: true };
+    }
+    if (current.status !== 'running') {
+      throw Object.assign(new Error('workload_not_stoppable'), { publicCode: 'workload_not_stoppable', statusCode: 409 });
+    }
+    await docker(['container', 'stop', '--time', '10', current.containerName]);
+    const stopped = await inspect(workloadId, image);
+    if (!stopped || stopped.status !== 'exited') {
+      throw Object.assign(new Error('container_stop_unverified'), { publicCode: 'container_stop_unverified' });
+    }
+    return { ...stopped, idempotent: false };
+  }
+
+  return { ensureRunning, inspect, stop, containerName };
 }
 
 async function defaultRunCommand(command, args, options) {
