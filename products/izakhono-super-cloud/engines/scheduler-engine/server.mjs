@@ -38,11 +38,11 @@ function choose(input) {
   return [...regions.values()].find(r=>r.class==='owned'&&r.available) || [...regions.values()].find(r=>r.available);
 }
 
-export function createSchedulerServer({ dispatch = dispatcher.dispatch } = {}) {
+export function createSchedulerServer({ dispatch = dispatcher.dispatch, adminToken = ADMIN_TOKEN, nodeRegion = NODE_REGION } = {}) {
   return http.createServer(async(req,res)=>{
     const url=new URL(req.url || '/', 'http://127.0.0.1');
     if(url.pathname==='/health'&&req.method==='GET') return json(res,200,{ok:true,engine:'scheduler-engine'});
-    if(!auth(req)) return json(res,401,{error:'unauthorized'});
+    if(!adminToken || req.headers.authorization!==`Bearer ${adminToken}`) return json(res,401,{error:'unauthorized'});
     try {
       if(url.pathname==='/v1/status'&&req.method==='GET') return json(res,200,{engine:'scheduler-engine',plans:plans.size});
       if(url.pathname==='/v1/schedule'&&req.method==='POST') {
@@ -55,7 +55,7 @@ export function createSchedulerServer({ dispatch = dispatcher.dispatch } = {}) {
       if(url.pathname==='/v1/dispatch'&&req.method==='POST') {
         const input=await body(req), target=choose(input);
         if(!target) return json(res,503,{error:'no_capacity'});
-        if(target.class!=='owned' || target.region!==NODE_REGION) {
+        if(target.class!=='owned' || target.region!==nodeRegion) {
           return json(res,409,{error:'target_node_not_connected',targetRegion:target.region,capacityClass:target.class});
         }
         const plan={id:crypto.randomUUID(),workloadId:input.workloadId,targetRegion:target.region,capacityClass:target.class,state:'dispatching',createdAt:new Date().toISOString()};
