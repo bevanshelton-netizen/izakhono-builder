@@ -8,6 +8,13 @@ The scheduler requires a structurally valid capacity sample no older than 30 sec
 
 A responsive heartbeat alone is not sufficient for work assignment. Capacity is only established operationally when NODE01 runs on a commissioned host and its reported metrics have been validated against that host's actual resource limits. No host has been commissioned by this code change, and no production capacity is being claimed.
 
+## NODE01 liveness and readiness probes
+
+- `GET /health` is a liveness probe: it confirms that the HTTP process responds. It intentionally does not certify state recovery, capacity, or workload execution.
+- `GET /ready` is a readiness probe: it requires configured admin authentication, successfully loaded workload state, and a fresh, structurally valid agent-visible capacity sample. It returns `503` when any dependency is unavailable.
+- The readiness response exposes check outcomes, not raw resource totals. The scheduler independently validates the authenticated heartbeat and applies its stricter capacity-admission thresholds before scheduling or dispatch.
+- Neither probe establishes that NODE01 is enrolled on a commissioned host or that OCI workloads are executing.
+
 ## Purpose
 
 This document governs the transition from repository code to a real, IZAKHONO-controlled Linux execution environment. It is a readiness checklist, not evidence that a cloud server has been purchased, provisioned, or connected.
