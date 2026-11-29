@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createOciRuntime } from './oci-runtime.mjs';
+import { readCgroupV2Limits } from './cgroup-v2.mjs';
 
 const PORT = Number(process.env.PORT || 8193);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -17,15 +18,20 @@ async function sampleCapacity(dataDir) {
   const cpuCount = Math.max(1, typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length);
   const [load1] = os.loadavg();
   const totalMemoryBytes = os.totalmem();
-  const freeMemoryBytes = os.freemem();
+  const cgroup = await readCgroupV2Limits();
+  const effectiveCpuCores = Math.min(cpuCount, cgroup?.cpuQuotaCores ?? cpuCount);
+  const totalMemoryBytes = Math.min(os.totalmem(), cgroup?.memoryLimitBytes ?? os.totalmem());
+  const cgroupMemoryAvailable = cgroup?.memoryLimitBytes == null ? os.freemem() : Math.max(0, cgroup.memoryLimitBytes - cgroup.memoryCurrentBytes);
+  const freeMemoryBytes = Math.min(os.freemem(), cgroupMemoryAvailable);
   const disk = await fs.statfs(dataDir);
   const diskTotalBytes = disk.blocks * disk.bsize;
   const diskAvailableBytes = disk.bavail * disk.bsize;
   return {
-    scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount,
+    scope: 'agent-visible-os', sampledAt: new Date().toISOString(), cpuCount, effectiveCpuCores,
     load1: Number.isFinite(load1) ? load1 : 0,
-    loadPerCpu: (Number.isFinite(load1) ? load1 : 0) / cpuCount,
+    loadPerCpu: (Number.isFinite(load1) ? load1 : 0) / effectiveCpuCores,
     totalMemoryBytes, freeMemoryBytes,
+    containerLimits: cgroup || { scope: 'cgroup-v2-not-detected', cpuQuotaCores: null, memoryLimitBytes: null, memoryCurrentBytes: null },
     memoryAvailablePercent: totalMemoryBytes > 0 ? (freeMemoryBytes / totalMemoryBytes) * 100 : 0,
     diskTotalBytes, diskAvailableBytes,
     diskAvailablePercent: diskTotalBytes > 0 ? (diskAvailableBytes / diskTotalBytes) * 100 : 0
@@ -130,6 +136,7 @@ export function createNodeAgentServer({
         const sampleAge = Date.now() - sampledAt;
         checks.capacitySample = capacity?.scope === 'agent-visible-os' &&
           Number.isInteger(capacity.cpuCount) && capacity.cpuCount > 0 &&
+          Number.isFinite(capacity.effectiveCpuCores) && capacity.effectiveCpuCores > 0 && capacity.effectiveCpuCores <= capacity.cpuCount &&
           Number.isFinite(capacity.totalMemoryBytes) && capacity.totalMemoryBytes > 0 &&
           Number.isFinite(capacity.freeMemoryBytes) && capacity.freeMemoryBytes >= 0 &&
           capacity.freeMemoryBytes <= capacity.totalMemoryBytes &&
