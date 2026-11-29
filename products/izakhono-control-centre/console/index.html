@@ -60,15 +60,16 @@ async function refresh(){
   const response=await fetch(API_BASE+"/overview",{headers:{"Accept":"application/json"},credentials:"same-origin",cache:"no-store"});
   if(!response.ok)throw new Error("API returned "+response.status);
   const data=await response.json();
-  if(data.schemaVersion!=="1.0"||data.evidenceState!=="VERIFIED")throw new Error("Overview response is not certified as verified");
+  if(data.schemaVersion!=="1.0"||!["VERIFIED","PARTIAL"].includes(data.evidenceState))throw new Error("Overview response has an invalid evidence state");
   setMetric("apps",data.summary?.applications);setMetric("hosts",data.summary?.executionHosts);setMetric("nodes",data.summary?.healthyNodes);setMetric("incidents",data.summary?.openIncidents);
-  renderRows("inventory",data.inventory,"No registered runtime hosts","Register and verify an execution host to see it here.");
-  renderRows("approvals",data.approvals,"No pending approvals","No approval requests are currently reported.");
-  renderRows("operations",data.recentOperations,"No operations recorded","Completed and failed operations will be listed with evidence.");
-  byId("inventory-updated").textContent="VERIFIED · "+safeText(data.generatedAt);
-  byId("connection-label").textContent="Operations API connected";
-  byId("connection-dot").style.background="#57bd91";
-  byId("connection-notice").classList.add("hidden");
+  renderRows("inventory",data.inventory,"No verified runtime hosts","An authenticated node agent has not yet reported an actual execution host.");
+  renderRows("approvals",data.approvals,data.sources?.approvals?.status==="VERIFIED"?"No pending approvals":"Approval feed unavailable",data.sources?.approvals?.status==="VERIFIED"?"No approval requests are currently reported.":"The approval service has not supplied verified data.");
+  renderRows("operations",data.recentOperations,data.sources?.operations?.status==="VERIFIED"?"No operations recorded":"Operation history unavailable",data.sources?.operations?.status==="VERIFIED"?"No operations are currently recorded.":"The operations service has not supplied verified history.");
+  byId("inventory-updated").textContent=data.evidenceState+" · "+safeText(data.generatedAt);
+  byId("connection-label").textContent=data.evidenceState==="VERIFIED"?"Operations API · verified":"Operations API · partial evidence";
+  byId("connection-dot").style.background=data.evidenceState==="VERIFIED"?"#57bd91":"#d6a64b";
+  if(data.evidenceState==="VERIFIED")byId("connection-notice").classList.add("hidden");
+  else {byId("connection-notice").classList.remove("hidden");byId("connection-notice").textContent="Control Centre API connected, but some sources are not yet verified. Missing values remain unavailable; partial data is not presented as full fleet health.";}
   byId("last-check").textContent="Last checked: "+new Date().toLocaleString();
  }catch(error){
   byId("connection-label").textContent="Awaiting trusted operations connection";
