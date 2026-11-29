@@ -105,13 +105,13 @@ export function transitionIncident(
   next: IncidentStatus,
   actorId: string,
   at: string,
-  options: { note?: string; approvalId?: string; verificationEvidence?: string[]; resolution?: string } = {},
+  options: { note?: string; assignedTo?: string; approvalId?: string; verificationEvidence?: string[]; resolution?: string } = {},
 ): IncidentRecord {
   if (!actorId.trim()) throw new Error('An accountable actor is required');
   if (!transitions[incident.status].includes(next)) {
     throw new Error(`Invalid incident transition: ${incident.status} -> ${next}`);
   }
-  if (next === 'ACKNOWLEDGED' && !incident.assignedTo) {
+  if (next === 'ASSIGNED' && !options.assignedTo?.trim()) {\n    throw new Error('An assignee is required when assigning an incident');\n  }\n  if (next === 'ACKNOWLEDGED' && !(incident.assignedTo || options.assignedTo)) {
     throw new Error('An incident must be assigned before acknowledgement');
   }
   if (next === 'RESOLVED') {
@@ -132,7 +132,7 @@ export function transitionIncident(
       ...(options.note ? { note: options.note } : {}),
     }],
   };
-  if (options.approvalId) updated.approvalId = options.approvalId;
+  if (options.assignedTo) updated.assignedTo = options.assignedTo;\n  if (options.approvalId) updated.approvalId = options.approvalId;
   if (options.resolution) updated.resolution = options.resolution;
   if (options.verificationEvidence) updated.verificationEvidence = [...options.verificationEvidence];
   if (next === 'ACKNOWLEDGED') updated.acknowledgedAt = at;
