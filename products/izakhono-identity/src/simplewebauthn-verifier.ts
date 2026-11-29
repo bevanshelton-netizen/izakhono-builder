@@ -6,6 +6,13 @@ import {
   type WebAuthnCredential,
 } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/server";
+
 import type { PasskeyCredential, WebAuthnVerifier } from "./admin-passkeys";
 
 /**
@@ -65,13 +72,6 @@ export class SimpleWebAuthnVerifier implements WebAuthnVerifier {
     };
   }
 }
-
-import {
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/server";
 
 /** Build Android-friendly platform passkey options using the stored one-time challenge. */
 export async function createAdminRegistrationOptions(input: {
