@@ -16,7 +16,7 @@ assert.equal(authorizeCloudAction(identity, { ...request, tenantId: "ten_other" 
 assert.equal(authorizeCloudAction(identity, { ...request, projectId: "prj_other" }, { now: "2026-11-29T06:01:00.000Z" }).code, "PROJECT_SCOPE_REQUIRED");
 assert.equal(authorizeCloudAction(null, request, { now: "2026-11-29T06:01:00.000Z" }).code, "IDENTITY_UNVERIFIED");
 assert.equal(
-  authorizeCloudAction({ ...identity, memberships: [{ tenantId: "ten_1", projectIds: ["prj_1"], role: "reader" }] }, { ...request, action: "billing:read" }).allowed,
+  authorizeCloudAction({ ...identity, memberships: [{ tenantId: "ten_1", projectIds: ["prj_1"], role: "reader" }] }, { ...request, action: "billing:read" }, { now: "2026-11-29T06:01:00.000Z" }).allowed,
   false
 );
 
