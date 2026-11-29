@@ -242,8 +242,12 @@ export class IzakhonoAdminPasskeys {
   async revokeCredential(subjectId: string, credentialRecordId: string, now = new Date()): Promise<void> {
     const principal = await this.requireActiveOwner(subjectId);
     if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "admin:passkey:revoke" }))) throw new Error("FORTRESS denied credential revocation");
-    const owned = (await this.credentials.listForSubject(subjectId)).find(item => item.id === credentialRecordId);
+    const inventory = await this.credentials.listForSubject(subjectId);
+    const owned = inventory.find(item => item.id === credentialRecordId);
     if (!owned || owned.revokedAt) throw new Error("Credential not found or already revoked");
+    if (inventory.filter(item => !item.revokedAt).length <= 1) {
+      throw new Error("The final active trusted passkey cannot be revoked; enroll and verify another device first");
+    }
     // Invalidate every session issued by this device before disabling its credential.
     // If session revocation fails, do not report the credential as safely revoked.
     await this.sessions.revokeByCredentialId(owned.credentialId, now.toISOString());
