@@ -1,9 +1,11 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { createOciRuntime } from './oci-runtime.mjs';
 
 const PORT = Number(process.env.PORT || 8193);
-const NODE_ID = process.env.NODE_ID || `node-${crypto.randomUUID()}`;
+const HOST = process.env.HOST || '127.0.0.1';
+const NODE_ID = process.env.NODE_ID || 'NODE01';
 const REGION = process.env.NODE_REGION || 'za-jhb-01';
 const CAPACITY_CLASS = process.env.CAPACITY_CLASS || 'owned';
 const MAX_BODY_BYTES = 64 * 1024;
@@ -36,16 +38,20 @@ function send(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-export function createNodeAgentServer({ adminToken = '', nodeId = NODE_ID, region = REGION, capacityClass = CAPACITY_CLASS } = {}) {
+export function createNodeAgentServer({
+  adminToken = '', nodeId = NODE_ID, region = REGION,
+  capacityClass = CAPACITY_CLASS, ociRuntime = null
+} = {}) {
   const workloads = new Map();
+  const executionMode = ociRuntime ? 'oci-docker' : 'registry-only';
+
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
 
     if (req.method === 'GET' && url.pathname === '/health') {
-      return send(res, 200, { ok: true, engine: 'node-agent', mode: 'registry-only', nodeId });
+      return send(res, 200, { ok: true, engine: 'node-agent', mode: executionMode, nodeId });
     }
 
-    // Fail closed: missing configuration is not an open administrative API.
     if (!adminToken) return send(res, 503, { ok: false, error: 'admin_auth_not_configured' });
     if (!safeTokenEqual(req.headers.authorization, adminToken)) {
       return send(res, 401, { ok: false, error: 'unauthorized' });
@@ -54,8 +60,7 @@ export function createNodeAgentServer({ adminToken = '', nodeId = NODE_ID, regio
     if (req.method === 'GET' && url.pathname === '/v1/heartbeat') {
       return send(res, 200, {
         nodeId, region, capacityClass, status: 'registered',
-        executionMode: 'registry-only',
-        workloads: [...workloads.values()]
+        executionMode, workloads: [...workloads.values()]
       });
     }
 
@@ -65,31 +70,71 @@ export function createNodeAgentServer({ adminToken = '', nodeId = NODE_ID, regio
         if (typeof input.workloadId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(input.workloadId)) {
           return send(res, 400, { ok: false, error: 'invalid_workload_id' });
         }
-        if (typeof input.image !== 'string' || input.image.length > 512 || !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(input.image)) {
+        if (typeof input.image !== 'string' || input.image.length > 512) {
           return send(res, 400, { ok: false, error: 'invalid_image_reference' });
         }
         const existing = workloads.get(input.workloadId);
-        if (existing) {
-          if (existing.image !== input.image) return send(res, 409, { ok: false, error: 'workload_id_conflict' });
+        if (existing && existing.image !== input.image) {
+          return send(res, 409, { ok: false, error: 'workload_id_conflict' });
+        }
+        if (existing && !ociRuntime) {
           return send(res, 200, { ok: true, idempotent: true, workload: existing });
         }
+
+        if (ociRuntime) {
+          const result = await ociRuntime.ensureRunning({
+            workloadId: input.workloadId,
+            image: input.image
+          });
+          const workload = {
+            workloadId: input.workloadId,
+            image: input.image,
+            status: result.status,
+            containerId: result.containerId,
+            containerName: result.containerName,
+            executionMode,
+            acceptedAt: existing?.acceptedAt || new Date().toISOString()
+          };
+          workloads.set(input.workloadId, workload);
+          return send(res, 202, { ok: true, idempotent: result.idempotent, workload });
+        }
+
         const workload = {
           workloadId: input.workloadId,
           image: input.image,
-          desiredState: input.desiredState === 'stopped' ? 'stopped' : 'running',
+          desiredState: 'running',
           status: 'queued-for-dispatch',
-          executionMode: 'registry-only',
+          executionMode,
           acceptedAt: new Date().toISOString()
         };
         workloads.set(workload.workloadId, workload);
         return send(res, 202, { ok: true, workload });
       } catch (error) {
-        return send(res, error.statusCode || 400, { ok: false, error: error.message || 'invalid_request' });
+        const status = error.statusCode || (error.code === 'INVALID_IMAGE_DIGEST' ? 400 : 502);
+        return send(res, status, { ok: false, error: error.publicCode || 'runtime_operation_failed' });
       }
     }
 
+    const workloadMatch = url.pathname.match(/^\/v1\/workloads\/([a-zA-Z0-9][a-zA-Z0-9._:-]{0,127})$/);
+    if (req.method === 'GET' && workloadMatch) {
+      const workload = workloads.get(workloadMatch[1]);
+      if (!workload) return send(res, 404, { ok: false, error: 'workload_not_found' });
+      if (ociRuntime) {
+        try {
+          const state = await ociRuntime.inspect(workload.workloadId, workload.image);
+          if (state) {
+            workload.status = state.status;
+            workload.containerId = state.containerId;
+          }
+        } catch {
+          return send(res, 502, { ok: false, error: 'runtime_inspection_failed' });
+        }
+      }
+      return send(res, 200, { ok: true, workload });
+    }
+
     if (req.method === 'GET' && url.pathname === '/v1/workloads') {
-      return send(res, 200, { ok: true, nodeId, executionMode: 'registry-only', workloads: [...workloads.values()] });
+      return send(res, 200, { ok: true, nodeId, executionMode, workloads: [...workloads.values()] });
     }
     return send(res, 404, { ok: false, error: 'not_found' });
   });
@@ -98,6 +143,7 @@ export function createNodeAgentServer({ adminToken = '', nodeId = NODE_ID, regio
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const adminToken = process.env.SUPER_CLOUD_ADMIN_TOKEN || '';
-  const server = createNodeAgentServer({ adminToken });
-  server.listen(PORT, '0.0.0.0', () => console.log(`node-agent ${NODE_ID} listening on ${PORT}`));
+  const ociRuntime = process.env.OCI_RUNTIME_ENABLED === 'true' ? createOciRuntime() : null;
+  const server = createNodeAgentServer({ adminToken, ociRuntime });
+  server.listen(PORT, HOST, () => console.log(`node-agent ${NODE_ID} listening on ${HOST}:${PORT} (${ociRuntime ? 'oci-docker' : 'registry-only'})`));
 }
