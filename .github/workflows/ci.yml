@@ -163,6 +163,11 @@ jobs:
           PY
           node --check /tmp/izakhono-owner-ui.js
 
+      - name: Validate IZAKHONO HOST runtime and Control Centre API
+        run: |
+          node --check products/izakhono-host/runtime/control-plane/server.mjs
+          npm --prefix products/izakhono-host/runtime/control-plane run smoke
+
       - name: Validate IZAKHONO Control Centre dashboard
         run: npm run control-centre:validate
 
