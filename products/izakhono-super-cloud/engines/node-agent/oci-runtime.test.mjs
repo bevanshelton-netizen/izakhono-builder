@@ -31,6 +31,11 @@ function fakeDocker() {
       if (entry) entry.status = 'running';
       return { stdout: '', stderr: '' };
     }
+    if (args[0] === 'container' && args[1] === 'stop') {
+      const entry = containers.get(args.at(-1));
+      if (entry) entry.status = 'exited';
+      return { stdout: '', stderr: '' };
+    }
     throw new Error(`unexpected docker args: ${args.join(' ')}`);
   };
   return { calls, containers, runCommand };
@@ -75,4 +80,15 @@ test('workload identifiers cannot inject runtime arguments', async () => {
   const runtime = createOciRuntime({ runCommand: fake.runCommand });
   await assert.rejects(runtime.ensureRunning({ workloadId: 'web;touch-/tmp/pwned', image: digest }), /invalid_workload_id/);
   assert.equal(fake.calls.length, 0);
+});
+
+test('stop verifies exited state and is idempotent after stopping', async () => {
+  const fake = fakeDocker();
+  const runtime = createOciRuntime({ runCommand: fake.runCommand });
+  const started = await runtime.ensureRunning({ workloadId: 'web-stop', image: digest });
+  assert.equal(started.status, 'running');
+  const stopped = await runtime.stop('web-stop', digest);
+  assert.equal(stopped.status, 'exited');
+  const repeated = await runtime.stop('web-stop', digest);
+  assert.equal(repeated.idempotent, true);
 });
