@@ -1342,7 +1342,7 @@ export default {
         idleTtlSeconds: 1800,
       });
       if (principal?.status === 'active' && principal.roles.includes('owner')) {
-        const allowed = await new D1FortressPasskeyPolicy(env.DB).allow({
+        const allowed = await new D1FortressPasskeyPolicy(env.DB, env.FORTRESS_TENANT_ID || "izakhono").allow({
           subjectId: principal.subjectId,
           action: 'admin:access',
         });
