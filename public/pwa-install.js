@@ -1,10 +1,14 @@
 (() => {
-  if (!("serviceWorker" in navigator)) return;
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {});
-  });
   let installPrompt = null;
   const button = () => document.querySelector("#installApp");
+  window.addEventListener("load", () => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {});
+    }
+    // Keep a visible fallback so Android users can use Chrome's own install menu
+    // even when beforeinstallprompt is unavailable or intentionally withheld.
+    if (button()) button().hidden = false;
+  });
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;
