@@ -1,6 +1,6 @@
-# IZAKHONO PAY — Live Readiness Gates
+# I-Pay — Live Readiness Gates
 
-IZAKHONO PAY must never infer that a merchant is production-ready merely because payment software is functioning.
+I-Pay must never infer that a merchant is production-ready merely because payment software is functioning.
 
 A merchant becomes **live-ready** only when every required control is explicitly passed or formally waived by an authorised operator.
 
@@ -17,7 +17,7 @@ A merchant becomes **live-ready** only when every required control is explicitly
 
 ## Boundary
 
-These checks are an internal software readiness control. Passing them does **not** mean IZAKHONO PAY is a licensed payment institution, bank, acquirer, custodian, or settlement provider. Regulated money movement remains with appropriately authorised partners until IZAKHONO obtains any authorisations required for its intended activities.
+These checks are an internal software readiness control. Passing them does **not** mean I-Pay is a licensed payment institution, bank, acquirer, custodian, or settlement provider. Regulated money movement remains with appropriately authorised partners until IZAKHONO obtains any authorisations required for its intended activities.
 
 ## Provider principle
 
