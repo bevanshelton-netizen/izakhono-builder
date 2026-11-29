@@ -48,7 +48,10 @@ export async function readCgroupV2Limits({
   const memoryLimitBytes = memoryMax === null ? null : parseLimit(memoryMax, 'invalid_cgroup_memory_max');
   let memoryCurrentBytes = null;
   if (memoryCurrent !== null) {
-    memoryCurrentBytes = parseLimit(memoryCurrent, 'invalid_cgroup_memory_current');
+    const rawCurrent = memoryCurrent.trim();
+    if (!/^\\d+$/.test(rawCurrent)) throw new Error('invalid_cgroup_memory_current');
+    memoryCurrentBytes = Number(rawCurrent);
+    if (!Number.isSafeInteger(memoryCurrentBytes) || memoryCurrentBytes < 0) throw new Error('invalid_cgroup_memory_current');
   }
   if (memoryLimitBytes !== null && memoryCurrentBytes === null) {
     throw new Error('cgroup_memory_current_unavailable');
