@@ -5,6 +5,7 @@ import {
   ikhokhaSignature,
   verifyIkhokhaSignature,
   buildIkhokhaStatusRequest,
+  buildIkhokhaRequest,
   verifyIkhokhaStatus,
   ipv4InCidr,
   md5Hex,
@@ -89,4 +90,55 @@ test('iKhokha status must match paid state, paylink ID and exact amount', () => 
   assert.equal(verifyIkhokhaStatus({ status: 'PENDING', paylinkID: 'PAYLINK-1', amount: 14900 }, intent), false);
   assert.equal(verifyIkhokhaStatus({ status: 'PAID', paylinkID: 'OTHER', amount: 14900 }, intent), false);
   assert.equal(verifyIkhokhaStatus({ status: 'PAID', paylinkID: 'PAYLINK-1', amount: 100 }, intent), false);
+});
+
+
+test('iKhokha payment request binds the exact intent amount, currency, reference and callback URLs', () => {
+  const request = buildIkhokhaRequest({
+    env: { IKHOKHA_APP_ID: 'app-id', IKHOKHA_MODE: 'live' },
+    intent: {
+      app_slug: 'topic-pdfs',
+      amount_minor: 10000,
+      currency: 'ZAR',
+      reference: 'IZP-TOPIC-001',
+      description: 'Topic PDF guide'
+    },
+    origin: 'https://pay.example.test'
+  });
+  assert.equal(request.entityID, 'app-id');
+  assert.equal(request.externalEntityID, 'topic-pdfs');
+  assert.equal(request.amount, 10000);
+  assert.equal(request.currency, 'ZAR');
+  assert.equal(request.externalTransactionID, 'IZP-TOPIC-001');
+  assert.equal(request.paymentReference, 'IZP-TOPIC-001');
+  assert.equal(request.urls.callbackUrl, 'https://pay.example.test/api/webhooks/ikhokha');
+  assert.equal(request.urls.successPageUrl, 'https://pay.example.test/?payment=return&reference=IZP-TOPIC-001');
+});
+
+test('iKhokha payment request preserves a product-specific return URL and description', () => {
+  const request = buildIkhokhaRequest({
+    env: { IKHOKHA_APP_ID: 'app-id', IKHOKHA_MODE: 'live' },
+    intent: {
+      app_slug: 'topic-pdfs',
+      amount_minor: 10000,
+      currency: 'ZAR',
+      reference: 'IZP-TOPIC-002',
+      description: 'Build a Household Budget',
+      return_url: 'https://guides.example.test/payment/success',
+      cancel_url: 'https://guides.example.test/payment/cancel'
+    },
+    origin: 'https://pay.example.test'
+  });
+  assert.equal(request.description, 'Build a Household Budget');
+  assert.equal(request.urls.successPageUrl, 'https://guides.example.test/payment/success');
+  assert.equal(request.urls.failurePageUrl, 'https://guides.example.test/payment/cancel');
+  assert.equal(request.urls.cancelUrl, 'https://guides.example.test/payment/cancel');
+});
+
+test('iKhokha payment status rejects wrong currency-independent amount or payment link', () => {
+  const intent = { provider_reference: 'PAYLINK-1', amount_minor: 10000 };
+  assert.equal(verifyIkhokhaStatus({ status: 'PAID', paylinkID: 'PAYLINK-1', amount: 10000 }, intent), true);
+  assert.equal(verifyIkhokhaStatus({ status: 'PAID', paylinkID: 'PAYLINK-1', amount: 700 }, intent), false);
+  assert.equal(verifyIkhokhaStatus({ status: 'PAID', paylinkID: 'PAYLINK-2', amount: 10000 }, intent), false);
+  assert.equal(verifyIkhokhaStatus({ status: 'SUCCESS', paylinkID: 'PAYLINK-1', amount: 10000 }, intent), false);
 });
