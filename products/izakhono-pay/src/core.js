@@ -112,10 +112,9 @@ export function buildIkhokhaRequest({ env, intent, origin }) {
 
 export function providerConfigured(env, provider) {
   if (provider === 'ikhokha') return env.IKHOKHA_ENABLED !== 'false' && env.PAYMENT_MODE === 'live' && (env.IKHOKHA_MODE || 'live') === 'live' && Boolean(env.IKHOKHA_APP_ID && env.IKHOKHA_APP_SECRET);
-  if (provider === 'paystack') return env.PAYSTACK_ENABLED !== 'false' && Boolean(env.PAYSTACK_SECRET_KEY);
-  if (provider === 'payfast') {
-    return env.PAYFAST_ENABLED !== 'false' && Boolean(env.PAYFAST_MERCHANT_ID && env.PAYFAST_MERCHANT_KEY);
-  }
+  // iKhokha is the only enabled production provider. Legacy adapters remain
+  // in source for historical reconciliation only; they cannot receive new traffic.
+  if (provider === 'paystack' || provider === 'payfast') return false;
   if (provider === 'mock') return env.PAYMENT_MODE === 'mock';
   return false;
 }
@@ -123,13 +122,11 @@ export function providerConfigured(env, provider) {
 export function chooseProvider(env, currency, requested = 'smart') {
   const code = String(currency || '').toUpperCase();
   const mode = env.PAYMENT_MODE || 'mock';
-  if (mode === 'mock') return 'mock';
+  // Mock is strictly a non-production test mode, never a live payment rail.
+  if (mode === 'mock') return requested === 'smart' || requested === 'mock' ? 'mock' : null;
   if (code !== 'ZAR') return null;
-  if (requested !== 'smart') return providerConfigured(env, requested) ? requested : null;
-  if (providerConfigured(env, 'ikhokha')) return 'ikhokha';
-  if (providerConfigured(env, 'paystack')) return 'paystack';
-  if (providerConfigured(env, 'payfast')) return 'payfast';
-  return null;
+  if (requested !== 'smart' && requested !== 'ikhokha') return null;
+  return providerConfigured(env, 'ikhokha') ? 'ikhokha' : null;
 }
 
 export function paystackSignature(rawBody, secret) {
