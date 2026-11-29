@@ -1,4 +1,4 @@
-# IZAKHONO PAY™ — Launch Readiness
+# I-Pay™ — Launch Readiness
 
 **Status:** Controlled iKhokha pilot implementation  
 **Live money movement:** OFF  
