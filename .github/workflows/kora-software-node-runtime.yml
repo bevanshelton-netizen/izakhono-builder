@@ -53,24 +53,66 @@ jobs:
           set -euo pipefail
           node autonomy/kora-workload-executor.mjs | tee /tmp/kora-runtime.json
 
-      - name: Record public KORA route evidence without blocking isolated runtime tests
+      - name: Compare public KORA route and Vercel production alias
+        if: always()
         run: |
           set -euo pipefail
-          status=$(curl -sS --retry 2 --retry-delay 2 -o /tmp/kora-public-health-body.json -w '%{http_code}' https://streamkoraafrica.com/api/health || true)
-          if [ "$status" = "200" ]; then
-            if python - <<'PY'
+          targets=(
+            "custom-domain|https://streamkoraafrica.com/api/health"
+            "vercel-production-alias|https://kora-network.vercel.app/api/health"
+          )
+          : > /tmp/kora-route-probes.tsv
+          index=0
+          for target in "${targets[@]}"; do
+            name="${target%%|*}"
+            url="${target#*|}"
+            index=$((index + 1))
+            headers="/tmp/kora-route-${index}.headers"
+            body="/tmp/kora-route-${index}.body"
+            meta="/tmp/kora-route-${index}.meta"
+            curl -sS --max-time 25 \
+              -A 'Mozilla/5.0 (compatible; IZAKHONO-KORA-Diagnostics/1.0)' \
+              -D "$headers" -o "$body" \
+              -w '%{http_code}\n%{remote_ip}\n%{url_effective}\n' \
+              "$url" > "$meta" || true
+            printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$headers" "$body" "$meta" "$url" >> /tmp/kora-route-probes.tsv
+          done
+          python - <<'PY'
           import json
-          payload=json.load(open('/tmp/kora-public-health-body.json'))
-          raise SystemExit(0 if payload.get('ok') is True else 1)
+          from pathlib import Path
+          results = []
+          for line in Path("/tmp/kora-route-probes.tsv").read_text().splitlines():
+              name, headers_path, body_path, meta_path, requested_url = line.split("\t")
+              meta = Path(meta_path).read_text(errors="replace").splitlines()
+              headers = {}
+              for raw in Path(headers_path).read_text(errors="replace").splitlines():
+                  if ":" in raw:
+                      key, value = raw.split(":", 1)
+                      headers[key.strip().lower()] = value.strip()
+              body = Path(body_path).read_text(errors="replace")
+              try:
+                  payload = json.loads(body)
+              except Exception:
+                  payload = None
+              status = meta[0] if meta else "000"
+              results.append({
+                  "target": name,
+                  "requestedUrl": requested_url,
+                  "httpStatus": status,
+                  "remoteIp": meta[1] if len(meta) > 1 else None,
+                  "finalUrl": meta[2] if len(meta) > 2 else requested_url,
+                  "server": headers.get("server"),
+                  "cfRay": headers.get("cf-ray"),
+                  "cfCacheStatus": headers.get("cf-cache-status"),
+                  "vercelId": headers.get("x-vercel-id"),
+                  "contentType": headers.get("content-type"),
+                  "healthContractOk": payload.get("ok") is True if isinstance(payload, dict) else False,
+                  "bodyExcerpt": body[:600]
+              })
+          result = {"probes": results}
+          Path("/tmp/kora-public-health.json").write_text(json.dumps(result, indent=2) + "\n")
+          print(json.dumps(result, indent=2))
           PY
-            then
-              printf '{"status":"passed","httpStatus":200,"note":"Public health endpoint responded; this does not prove traffic is routed to the CI Software NODE."}\\n' | tee /tmp/kora-public-health.json
-            else
-              printf '{"status":"pending","httpStatus":200,"reason":"Endpoint returned a response without the expected ok=true health contract."}\\n' | tee /tmp/kora-public-health.json
-            fi
-          else
-            printf '{"status":"pending","httpStatus":"%s","reason":"Public route is not currently returning HTTP 200; isolated workload validation remains independent."}\\n' "$status" | tee /tmp/kora-public-health.json
-          fi
 
       - name: Diagnose public DNS and TLS without changing configuration
         if: always()
@@ -78,7 +120,7 @@ jobs:
           python - <<'PY'
           import json, socket, ssl, urllib.request, urllib.error
           host = "streamkoraafrica.com"
-          result = {"host": host, "dns": {"status": "pending"}, "tls": {"status": "pending"}, "http": {"status": "pending"}}
+          result = {"host": host, "dns": {"status": "pending"}, "tls": {"status": "pending"}}
           try:
               result["dns"] = {"status": "passed", "addresses": sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})}
           except Exception as exc:
@@ -98,24 +140,9 @@ jobs:
                       }
           except Exception as exc:
               result["tls"] = {"status": "failed", "error": type(exc).__name__}
-          try:
-              request = urllib.request.Request("https://" + host + "/api/health", method="GET")
-              try:
-                  response = urllib.request.urlopen(request, timeout=15)
-              except urllib.error.HTTPError as exc:
-                  response = exc
-              result["http"] = {
-                  "status": "passed" if response.status == 200 else "pending",
-                  "httpStatus": response.status,
-                  "finalUrl": response.geturl(),
-                  "server": response.headers.get("Server"),
-                  "contentType": response.headers.get("Content-Type")
-              }
-          except Exception as exc:
-              result["http"] = {"status": "failed", "error": type(exc).__name__}
           with open("/tmp/kora-edge-diagnostics.json", "w") as handle:
               json.dump(result, handle, indent=2)
-              handle.write("\\n")
+              handle.write("\n")
           print(json.dumps(result, indent=2))
           PY
 
