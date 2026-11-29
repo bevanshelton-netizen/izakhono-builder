@@ -1,51 +1,111 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { createSchedulerServer } from './server.mjs';
 
-async function withServer(options, run) {
-  const server=createSchedulerServer(options);
+const image='registry.izakhono.local/apps/demo@sha256:'+'b'.repeat(64);
+const currentTime=Date.parse('2026-11-29T12:00:00.000Z');
+const freshHeartbeat=()=>({
+  nodeId:'NODE01',region:'za-jhb-01',capacityClass:'owned',status:'agent-responsive',
+  heartbeatAt:new Date(currentTime-1000).toISOString(),
+  leaseExpiresAt:new Date(currentTime+29_000).toISOString(),leaseSeconds:30
+});
+
+async function withServer(options, run, dataDir) {
+  const directory=dataDir || await fs.mkdtemp(path.join(os.tmpdir(),'izakhono-scheduler-'));
+  const server=createSchedulerServer({now:()=>currentTime,dataDir:directory,...options});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const address=server.address();
   try { await run(`http://127.0.0.1:${address.port}`); }
-  finally { await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
+  finally {
+    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+    if(!dataDir) await fs.rm(directory,{recursive:true,force:true});
+  }
 }
 
-const image='registry.izakhono.local/apps/demo@sha256:'+'b'.repeat(64);
+const headers={'content-type':'application/json',authorization:'Bearer scheduler-secret'};
 
-test('authenticated dispatch forwards only owned local-region workloads to NODE01', async()=>{
+test('authenticated dispatch requires a fresh NODE01 lease and persists its plan', async()=>{
   const received=[];
   await withServer({
-    adminToken:'scheduler-secret',
-    nodeRegion:'za-jhb-01',
+    adminToken:'scheduler-secret',nodeRegion:'za-jhb-01',heartbeat:async()=>freshHeartbeat(),
     dispatch:async input=>{received.push(input);return {ok:true,workload:{status:'queued-for-dispatch',executionMode:'registry-only'}};}
   },async base=>{
-    const response=await fetch(base+'/v1/dispatch',{method:'POST',headers:{authorization:'Bearer scheduler-secret','content-type':'application/json'},body:JSON.stringify({workloadId:'tenant-01:job-01',image})});
+    const response=await fetch(base+'/v1/dispatch',{method:'POST',headers,body:JSON.stringify({workloadId:'tenant-01:job-01',image})});
     const payload=await response.json();
     assert.equal(response.status,202);
     assert.equal(payload.plan.state,'queued-for-dispatch');
     assert.equal(payload.plan.nodeId,'NODE01');
     assert.equal(payload.plan.executionMode,'registry-only');
+    assert.equal(payload.plan.leaseExpiresAt,freshHeartbeat().leaseExpiresAt);
     assert.deepEqual(received,[{workloadId:'tenant-01:job-01',image}]);
-    const lookup=await fetch(base+'/v1/plans/'+payload.plan.id,{headers:{authorization:'Bearer scheduler-secret'}});
+    const lookup=await fetch(base+'/v1/plans/'+payload.plan.id,{headers});
     assert.equal((await lookup.json()).plan.id,payload.plan.id);
+  });
+});
+
+test('refuses schedule and dispatch when NODE01 heartbeat is unavailable or expired',async()=>{
+  for(const heartbeat of [
+    async()=>{throw new Error('offline');},
+    async()=>({...freshHeartbeat(),leaseExpiresAt:new Date(currentTime-1).toISOString()}),
+    async()=>({...freshHeartbeat(),nodeId:'NODE02'})
+  ]) {
+    let calls=0;
+    await withServer({adminToken:'scheduler-secret',heartbeat,dispatch:async()=>{calls++;}},async base=>{
+      for(const route of ['/v1/schedule','/v1/dispatch']) {
+        const response=await fetch(base+route,{method:'POST',headers,body:JSON.stringify({workloadId:'job-1',image})});
+        assert.equal(response.status,503);
+        assert.equal((await response.json()).error,'node_capacity_unavailable');
+      }
+      assert.equal(calls,0);
+    });
+  }
+});
+
+test('authenticated schedule only advertises a live owned local node',async()=>{
+  await withServer({adminToken:'scheduler-secret',heartbeat:async()=>freshHeartbeat()},async base=>{
+    const response=await fetch(base+'/v1/schedule',{method:'POST',headers,body:JSON.stringify({workloadId:'job-plan'})});
+    const plan=await response.json();
+    assert.equal(response.status,202);
+    assert.equal(plan.nodeId,'NODE01');
+    assert.equal(plan.capacityClass,'owned');
   });
 });
 
 test('rejects unauthenticated dispatch and does not call NODE01', async()=>{
   let calls=0;
-  await withServer({adminToken:'scheduler-secret',dispatch:async()=>{calls++;}},async base=>{
+  await withServer({adminToken:'scheduler-secret',heartbeat:async()=>freshHeartbeat(),dispatch:async()=>{calls++;}},async base=>{
     const response=await fetch(base+'/v1/dispatch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({workloadId:'job-1',image})});
     assert.equal(response.status,401);
     assert.equal(calls,0);
   });
 });
 
-test('refuses dispatch to a different region until that owned node is enrolled', async()=>{
+test('refuses dispatch to a different region until that owned node has its own enrollment', async()=>{
   let calls=0;
-  await withServer({adminToken:'scheduler-secret',nodeRegion:'za-jhb-01',dispatch:async()=>{calls++;}},async base=>{
-    const response=await fetch(base+'/v1/dispatch',{method:'POST',headers:{authorization:'Bearer scheduler-secret','content-type':'application/json'},body:JSON.stringify({region:'za-cpt-01',workloadId:'job-2',image})});
+  await withServer({adminToken:'scheduler-secret',nodeRegion:'za-jhb-01',heartbeat:async()=>freshHeartbeat(),dispatch:async()=>{calls++;}},async base=>{
+    const response=await fetch(base+'/v1/dispatch',{method:'POST',headers,body:JSON.stringify({region:'za-cpt-01',workloadId:'job-2',image})});
     assert.equal(response.status,409);
     assert.equal((await response.json()).error,'target_node_not_connected');
     assert.equal(calls,0);
   });
+});
+
+test('scheduler plans survive a process restart using the same data directory',async()=>{
+  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'izakhono-scheduler-restart-'));
+  let planId;
+  try {
+    await withServer({adminToken:'scheduler-secret',heartbeat:async()=>freshHeartbeat()},async base=>{
+      const response=await fetch(base+'/v1/schedule',{method:'POST',headers,body:JSON.stringify({workloadId:'restart-job'})});
+      planId=(await response.json()).id;
+      assert.equal(response.status,202);
+    },directory);
+    await withServer({adminToken:'scheduler-secret',heartbeat:async()=>freshHeartbeat()},async base=>{
+      const response=await fetch(base+'/v1/plans/'+planId,{headers});
+      assert.equal(response.status,200);
+      assert.equal((await response.json()).plan.workloadId,'restart-job');
+    },directory);
+  } finally { await fs.rm(directory,{recursive:true,force:true}); }
 });
