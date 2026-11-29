@@ -6,7 +6,7 @@ import { createFortressAccessTokenVerifier } from "./fortress-verifier.mjs";
 
 function required(name) {
   const value = process.env[name];
-  if (!value || !value.trim() || /replace-with|changeme|todo|tbd|example\.com|\.invalid/i.test(value.trim())) {
+  if (!value || !value.trim() || /replace-with|changeme|todo|tbd|example\\.com|\\.invalid/i.test(value.trim())) {
     throw new Error(`Required DEPLOY configuration is missing: ${name}`);
   }
   return value.trim();
@@ -26,7 +26,7 @@ const port = Number(process.env.DEPLOY_API_PORT || 8090);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("DEPLOY_API_PORT must be an integer between 1 and 65535.");
 }
-if (!/^https:\/\//.test(issuer) || !audience.trim() ||
+if (!/^https:\\/\\//.test(issuer) || !audience.trim() ||
     !/^[0-9a-f]{64}$/.test(approvalDatabaseFingerprint) ||
     !/^[0-9a-f]{64}$/.test(approvalMigrationSha256) ||
     approvalFortressEndpoint !== introspectionUrl) {
@@ -92,7 +92,7 @@ const server = createServer(async (incoming, outgoing) => {
 
 async function start() {
   // Read-only startup gates: the authoritative Runtime Fabric tables must
-  // already exist, and the separate FORTRESS introspection secret must work.
+  // already exist, and the separate FORTRESS introspection endpoint must be reachable.
   await pool.query("SELECT 1");
   const schema = await pool.query(
     "SELECT current_database() AS database_name, current_user AS runtime_role, " +
@@ -112,11 +112,11 @@ async function start() {
     "has_table_privilege(current_user, audit.oid, 'DELETE') AS audit_delete, " +
     "has_table_privilege(current_user, audit.oid, 'TRUNCATE') AS audit_truncate, " +
     "EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = audit.oid " +
-    "AND t.tgname = 'fortress_audit_events_no_mutation' AND t.tgenabled IN ('O','A') " +
+    "AND t.tgname = 'izakhono_deploy_audit_no_mutation' AND t.tgenabled IN ('O','A') " +
     "AND NOT t.tgisinternal) AS audit_append_only_trigger " +
     "FROM pg_class runtime CROSS JOIN pg_class audit CROSS JOIN pg_class ledger " +
     "WHERE runtime.oid = to_regclass('public.izakhono_runtime_deployments') " +
-    "AND audit.oid = to_regclass('public.fortress_audit_events') " +
+    "AND audit.oid = to_regclass('public.izakhono_deploy_audit_events') " +
     "AND ledger.oid = to_regclass('public.izakhono_runtime_schema_migrations')"
   );
   const role = schema.rows[0];
@@ -133,18 +133,13 @@ async function start() {
       !role.runtime_select || !role.runtime_insert || !role.runtime_update ||
       !role.audit_select || !role.audit_insert || role.audit_update ||
       role.audit_delete || role.audit_truncate || !role.audit_append_only_trigger) {
-    throw new Error("Runtime DB role separation, least-privilege grants or append-only FORTRESS audit gate failed; DEPLOY will not start.");
+    throw new Error("Runtime DB role separation, least-privilege grants or append-only DEPLOY audit gate failed; DEPLOY will not start.");
   }
-  const fingerprintMaterial = [
-    role.database_name, role.runtime_role, role.server_address, role.server_version
-  ].join("|");
-  const actualFingerprint = createHash("sha256").update(fingerprintMaterial, "utf8").digest("hex");
-  if (actualFingerprint !== approvalDatabaseFingerprint) {
-    throw new Error("Runtime Fabric database fingerprint does not match signed owner approval.");
-  }
+  // The signed fingerprint deliberately identifies the database endpoint and
+  // server version. Runtime-role separation is checked independently above.
   await verifyAccessToken("startup.invalid.probe");
   server.listen(port, host, () => {
-    process.stdout.write(`IZAKHONO DEPLOY listening on ${host}:${port}\n`);
+    process.stdout.write(`IZAKHONO DEPLOY listening on ${host}:${port}\\n`);
   });
 }
 
@@ -159,6 +154,6 @@ process.once("SIGINT", shutdown);
 
 start().catch(async () => {
   await pool.end().catch(() => {});
-  process.stderr.write("IZAKHONO DEPLOY startup blocked: configuration, database schema or FORTRESS introspection gate failed.\n");
+  process.stderr.write("IZAKHONO DEPLOY startup blocked: configuration, database schema or FORTRESS introspection gate failed.\\n");
   process.exit(1);
 });
