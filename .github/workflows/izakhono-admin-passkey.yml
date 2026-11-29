@@ -43,6 +43,10 @@ jobs:
           node-version: '22'
       - name: Install pinned WebAuthn verifier dependency
         run: npm install --no-save --package-lock=false
+      - name: Report dependency security advisories
+        run: |
+          npm audit --json > /tmp/izakhono-npm-audit.json || true
+          node -e 'const a=require("/tmp/izakhono-npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:(v.via || []).map(x => typeof x === "string" ? x : {title:x.title,url:x.url,range:x.range})}));'
       - name: Typecheck passkey runtime and FORTRESS adapter
         run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler products/fortress-security/src/access-control.ts products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts products/izakhono-identity/src/simplewebauthn-verifier.ts products/izakhono-identity/src/simplewebauthn-verifier.test.ts products/izakhono-identity/src/d1-passkey-stores.ts products/izakhono-identity/src/admin-session.ts products/izakhono-identity/src/admin-session.test.ts products/izakhono-identity/src/fortress-passkey-policy.ts products/izakhono-identity/src/fortress-passkey-policy.test.ts products/izakhono-identity/src/admin-passkey-http.ts products/izakhono-identity/src/admin-passkey-http.test.ts
       - name: Run passkey and FORTRESS tests
