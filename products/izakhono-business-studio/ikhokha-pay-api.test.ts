@@ -16,6 +16,7 @@ const input = {
 };
 
 async function main() {
+  assert.equal(await createIkhokhaSignature('abc', 'key'), '9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab');
   const sent: Request[] = [];
   const api = createIkhokhaPayApi({
     applicationId: appId, applicationSecret: secret, mode: 'test',
