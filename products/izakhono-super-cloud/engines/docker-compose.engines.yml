@@ -8,6 +8,24 @@ services:
       - scheduler-engine-state:/scheduler-state
     restart: "no"
 
+  state-ops:
+    image: alpine:3.20
+    profiles: [ops]
+    user: "0:0"
+    entrypoint: ["sh", "-ec"]
+    command: ["echo state-ops-ready"]
+    network_mode: none
+    volumes:
+      - node-agent-state:/node-state
+      - scheduler-engine-state:/scheduler-state
+      - ${STATE_BACKUP_DIR:-./backups}:/backups
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    tmpfs: [/tmp:rw,noexec,nosuid,size:64m]
+    restart: "no"
+
   scheduler-engine:
     image: node:22-alpine
     working_dir: /app
