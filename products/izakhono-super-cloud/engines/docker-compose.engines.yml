@@ -3,13 +3,14 @@ services:
     image: node:22-alpine
     working_dir: /app
     command: node server.mjs
-    volumes: ["./scheduler-engine:/app:ro"]
+    volumes: ["./scheduler-engine:/app:ro", "scheduler-engine-state:/var/lib/scheduler-engine"]
     environment:
       PORT: 8192
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
       NODE_AGENT_URL: http://node-agent:8193
       NODE_AGENT_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
       NODE_REGION: za-jhb-01
+      DATA_DIR: /var/lib/scheduler-engine
     user: "10001:10001"
     read_only: true
     security_opt: [no-new-privileges:true]
@@ -89,3 +90,4 @@ services:
 
 volumes:
   node-agent-state:
+  scheduler-engine-state:
