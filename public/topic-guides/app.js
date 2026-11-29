@@ -3,6 +3,7 @@
   const notice = $('#notice');
   const authPanel = $('#auth-panel');
   const accountPanel = $('#account-panel');
+  let currentCustomer = null;
 
   function message(text, kind = 'info') {
     notice.textContent = text;
@@ -23,6 +24,7 @@
   }
 
   function showAccount(customer) {
+    currentCustomer = customer;
     authPanel.hidden = true;
     accountPanel.hidden = false;
     $('#welcome').textContent = 'Welcome, ' + (customer.displayName || 'reader');
@@ -32,6 +34,7 @@
   }
 
   function showSignedOut() {
+    currentCustomer = null;
     authPanel.hidden = false;
     accountPanel.hidden = true;
   }
@@ -206,6 +209,111 @@
   $('#refresh-button').addEventListener('click', loadRequests);
   $('#library-refresh-button').addEventListener('click', loadLibrary);
 
+  function renderCatalogue(items) {
+    const root = $('#catalogue-list');
+    root.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'Our first guides are being reviewed. Approved publications will appear here when released.';
+      root.append(empty);
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement('article');
+      card.className = 'product-card';
+      card.id = 'product-' + item.slug;
+      const eyebrow = document.createElement('p');
+      eyebrow.className = 'eyebrow';
+      eyebrow.textContent = 'Published guide';
+      const title = document.createElement('h3');
+      title.textContent = item.title;
+      const meta = document.createElement('p');
+      meta.className = 'muted';
+      meta.textContent = [item.language, item.version ? 'Edition ' + item.version : ''].filter(Boolean).join(' · ');
+      const prices = document.createElement('div');
+      prices.className = 'product-prices';
+      prices.textContent = 'South Africa  R100  ·  International  US$7';
+      const share = document.createElement('a');
+      share.className = 'product-share';
+      share.href = '/topic-guides/?product=' + encodeURIComponent(item.slug) + '#catalogue';
+      share.textContent = 'Product advert link';
+      const form = document.createElement('form');
+      form.className = 'product-buy-form';
+      const label = document.createElement('label');
+      label.textContent = 'South African billing postal code';
+      const postal = document.createElement('input');
+      postal.name = 'billingPostalCode';
+      postal.autocomplete = 'postal-code';
+      postal.inputMode = 'numeric';
+      postal.maxLength = 12;
+      postal.required = true;
+      postal.placeholder = 'Enter billing postal code';
+      label.append(postal);
+      const country = document.createElement('input');
+      country.type = 'hidden';
+      country.name = 'billingCountry';
+      country.value = 'ZA';
+      const button = document.createElement('button');
+      button.type = 'submit';
+      button.textContent = 'Buy this guide · R100';
+      const note = document.createElement('p');
+      note.className = 'form-note';
+      note.textContent = 'Secure iKhokha checkout is available for South African orders only, once account and billing verification are configured. International purchases are not yet enabled.';
+      form.append(label, country, button, note);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!currentCustomer) {
+          message('Please sign in or create an account before purchasing. Your product selection is still available above.', 'error');
+          authPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        button.disabled = true;
+        button.textContent = 'Preparing secure checkout…';
+        try {
+          const data = await api('/api/topic-pdfs/checkout', {
+            method: 'POST',
+            headers: { 'idempotency-key': crypto.randomUUID() },
+            body: JSON.stringify({
+              publicationSlug: item.slug,
+              billingCountry: 'ZA',
+              billingPostalCode: postal.value.trim(),
+            }),
+          });
+          if (data.alreadyOwned || data.paid) {
+            message('This guide is already in your library.', 'success');
+            await loadLibrary();
+            accountPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (data.checkoutUrl) {
+            message('Your product-specific payment request is ready. Continue to iKhokha to pay R100.', 'success');
+            location.assign(data.checkoutUrl);
+          } else {
+            throw new Error('The payment provider did not return a checkout link.');
+          }
+        } catch (error) {
+          message(error.message, 'error');
+        } finally {
+          button.disabled = false;
+          button.textContent = 'Buy this guide · R100';
+        }
+      });
+      card.append(eyebrow, title, meta, prices, share, form);
+      root.append(card);
+    }
+    const requested = new URLSearchParams(location.search).get('product');
+    if (requested) document.getElementById('product-' + requested)?.scrollIntoView({ block: 'center' });
+  }
+
+  async function loadCatalogue() {
+    const root = $('#catalogue-list');
+    try {
+      const data = await api('/api/topic-pdfs/catalogue');
+      renderCatalogue(data.items || []);
+    } catch (error) {
+      root.textContent = error.message;
+    }
+  }
+
   async function verifyFromLink() {
     const match = location.hash.match(/^#verify=([a-f0-9]{64})$/i);
     if (!match) return false;
@@ -221,5 +329,35 @@
     return true;
   }
 
-  verifyFromLink().then(verified => { if (!verified) refreshSession(); });
+  async function handlePaymentReturn() {
+    const params = new URLSearchParams(location.search);
+    const orderId = params.get('order');
+    if (params.get('payment') !== 'return' || !orderId) return false;
+    try {
+      const result = await api('/api/topic-pdfs/checkout/verify', {
+        method: 'POST',
+        body: JSON.stringify({ orderId }),
+      });
+      if (result.paid) {
+        history.replaceState(null, '', location.pathname + '#library');
+        await refreshSession();
+        message('Payment verified. Your guide is now in your library.', 'success');
+        await loadLibrary();
+      } else {
+        message('Payment has not yet been confirmed. Your library will update after IZAKHONO verifies the payment.', 'info');
+      }
+    } catch (error) {
+      message(error.message, 'error');
+    }
+    return true;
+  }
+
+  loadCatalogue();
+  Promise.resolve().then(async () => {
+    const verified = await verifyFromLink();
+    if (!verified) {
+      const returned = await handlePaymentReturn();
+      if (!returned) refreshSession();
+    }
+  });
 })();
