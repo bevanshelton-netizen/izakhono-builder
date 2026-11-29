@@ -37,7 +37,7 @@ The common server SDK is `products/izakhono-pay/sdk/server.mjs`.
 - The Chancellor — gateway registered for deployment adapter
 - Edu-Build ECD360 — gateway registered for deployment adapter
 - Legacy Mart — gateway registered for deployment adapter
-- FAISReady — gateway registered; current external hosted-payment path may continue until IZAKHONO PAY live acceptance is complete
+- FAISReady — gateway registered; new checkout must use the central iKhokha route once live acceptance is complete; do not introduce alternate payment providers
 - KORA — gateway registered for deployment adapter
 - DOXA-SURE — gateway registered for deployment adapter
 - IZAKHONO CLOUD — gateway registered for deployment adapter
