@@ -1,3 +1,4 @@
+# Checkout migration tests include a single-pending-order invariant for iKhokha product orders.
 from pathlib import Path
 import sqlite3
 import unittest
