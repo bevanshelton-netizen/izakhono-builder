@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const migration = await readFile(path.join(root, 'migrations/001_cloud_persistence_foundation.sql'), 'utf8');
+const uniqueAt = migration.indexOf('cloud_projects_id_tenant_unique');
+const membershipAt = migration.indexOf('CREATE TABLE IF NOT EXISTS cloud_membership_projects');
+const jobsAt = migration.indexOf('CREATE TABLE IF NOT EXISTS cloud_jobs');
+assert.ok(uniqueAt >= 0 && uniqueAt < membershipAt && uniqueAt < jobsAt, 'composite tenant/project key must exist before dependent foreign keys');
+assert.match(migration, /FOREIGN KEY \(project_id, tenant_id\)\s+REFERENCES cloud_projects\(id, tenant_id\)/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_memberships/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_idempotency_keys/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_jobs/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_job_attempts/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_policy_decisions/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_approvals/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_quota_reservations/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_cost_estimates/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_provider_bindings/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_inventory_observations/);
+assert.match(migration, /CREATE TABLE IF NOT EXISTS cloud_audit_events/);
+assert.match(migration, /BEFORE UPDATE OR DELETE ON cloud_audit_events/);
+assert.match(migration, /CHECK \(approved_by IS NULL OR approved_by <> requested_by\)/);
+assert.match(migration, /DO \$\$[\s\S]*?END \$\$;/, 'migration procedural blocks must use valid PostgreSQL dollar quoting');
+assert.match(migration, /status IN \('leased','running'\) AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL/);
+assert.match(migration, /status NOT IN \('leased','running'\) AND lease_owner IS NULL AND lease_expires_at IS NULL/);
+
+const runner = await readFile(path.join(root, 'migrate.mjs'), 'utf8');
+assert.match(runner, /pg_advisory_lock/);
+assert.match(runner, /sha256/);
+assert.match(runner, /Applied migration checksum mismatch/);
+assert.match(runner, /DATABASE_URL is required/);
+console.log('SUPER CLOUD migration contract tests passed');

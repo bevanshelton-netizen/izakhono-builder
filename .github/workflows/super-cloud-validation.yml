@@ -10,15 +10,22 @@ on:
       - 'products/izakhono-super-cloud/**'
       - '.github/workflows/super-cloud-validation.yml'
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Compose
-        run: docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
+      - name: Validate Compose configuration (CI-only placeholder; no deployment)
+        run: SUPER_CLOUD_ADMIN_TOKEN=ci-only-admin-placeholder POSTGRES_PASSWORD=ci-only-postgres-placeholder MINIO_ROOT_USER=ci-only-minio-user MINIO_ROOT_PASSWORD=ci-only-minio-password docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
       - name: Syntax check control plane
-        run: node --check products/izakhono-super-cloud/control-plane/server.mjs
+        run: |
+          node --check products/izakhono-super-cloud/control-plane/server.mjs
+          node --check products/izakhono-super-cloud/control-plane/promotion-evidence.mjs
+      - name: Test promotion evidence gate
+        run: node products/izakhono-super-cloud/control-plane/promotion-evidence.test.mjs
       - name: Validate infrastructure manifest
         run: |
           python3 - <<'PY'

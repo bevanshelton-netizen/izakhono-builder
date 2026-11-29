@@ -137,3 +137,24 @@ The repository already contains IZAKHONO HOST runtime components for authoritati
 **Status:** ARCHITECTURE + CONTROL-PLANE FOUNDATION IN BUILD.
 
 No external provider is represented as an IZAKHONO-owned data centre or physical cloud. Physical compute, network transit and power remain deployment dependencies until owned capacity is actually commissioned and verified.
+
+
+## PostgreSQL persistence foundation (implementation in progress)
+
+The control-plane package now includes:
+- an additive SQL migration for tenant/project-scoped memberships, idempotency keys, durable job and attempt records, policy decisions, approvals, quota reservations, cost estimates, provider bindings, inventory observations and append-only audit events;
+- composite tenant/project foreign keys to prevent cross-tenant project references;
+- a transactional PostgreSQL store module for tenant/project creation and tenant/project membership resolution;
+- a checksum-verifying migration runner protected by a PostgreSQL advisory lock;
+- a pinned PostgreSQL Node client dependency in the control-plane container;
+- offline contract tests for transaction rollback, parameterized membership lookup and migration invariants.
+
+**Not yet production-connected:** the migration has not been applied to any database. The HTTP server still uses its prototype JSON-file state path and has not been wired to this PostgreSQL store. The FORTRESS adapter is not yet attached to route authorization. Do not set a production database URL or run the migration against a live database until a disposable database test, schema review, backup/restore procedure and deployment change approval are complete.
+
+Migration command, when a database is explicitly provisioned and approved:
+
+```sh
+DATABASE_URL='postgresql://...' node products/izakhono-super-cloud/control-plane/migrate.mjs
+```
+
+The migration runner requires a database URL, uses a session advisory lock, records SHA-256 checksums, and refuses to silently accept a changed already-applied migration.

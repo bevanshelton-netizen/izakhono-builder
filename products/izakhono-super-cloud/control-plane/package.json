@@ -1,0 +1,10 @@
+{
+  "name": "@izakhono/super-cloud-control-plane",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}

@@ -1,0 +1,100 @@
+name: IZAKHONO CLOUD Resource Foundation CI
+
+on:
+  push:
+    branches:
+      - feat/izakhono-cloud-resource-foundation-v1
+      - feat/izakhono-cloud-control-plane-v1
+    paths:
+      - 'products/izakhono-cloud/**'
+      - 'products/izakhono-super-cloud/control-plane/**'
+      - '.github/workflows/izakhono-cloud-resource-foundation.yml'
+      - 'package.json'
+  pull_request:
+    paths:
+      - 'products/izakhono-cloud/**'
+      - 'products/izakhono-super-cloud/control-plane/**'
+      - '.github/workflows/izakhono-cloud-resource-foundation.yml'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  resource-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: izakhono_cloud_test
+          POSTGRES_USER: izakhono_test
+          POSTGRES_PASSWORD: izakhono_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U izakhono_test -d izakhono_cloud_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install repository dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Typecheck CLOUD foundation
+        run: >-
+          npx --yes -p typescript@5.9.2 tsc --noEmit
+          --target ES2022
+          --lib ES2022,DOM
+          --module ESNext
+          --moduleResolution Bundler
+          --types node
+          products/izakhono-cloud/src/resource-contract.ts
+          products/izakhono-cloud/src/provider-adapter.ts
+          products/izakhono-cloud/src/inventory.ts
+          products/izakhono-cloud/src/authorization.ts
+          products/izakhono-cloud/src/resource-contract.test.ts
+          products/izakhono-cloud/src/authorization.test.ts
+          products/izakhono-cloud/src/control-plane.ts
+          products/izakhono-cloud/src/control-plane.test.ts
+      - name: Run resource contract tests
+        run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/resource-contract.test.ts
+      - name: Run authorization contract tests
+        run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
+      - name: Run control plane contract tests
+        run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/control-plane.test.ts
+      - name: Install SUPER CLOUD PostgreSQL client
+        run: npm install --prefix products/izakhono-super-cloud/control-plane --ignore-scripts --no-audit --no-fund
+      - name: Check SUPER CLOUD control-plane JavaScript syntax
+        run: |
+          node --check products/izakhono-super-cloud/control-plane/server.mjs
+          node --check products/izakhono-super-cloud/control-plane/promotion-evidence.mjs
+          node --check products/izakhono-super-cloud/control-plane/request-safety.mjs
+          node --check products/izakhono-super-cloud/control-plane/server.test.mjs
+          node --check products/izakhono-super-cloud/control-plane/fortress-introspection.mjs
+          node --check products/izakhono-super-cloud/control-plane/fortress-introspection.test.mjs
+          node --check products/izakhono-super-cloud/control-plane/postgres-store.mjs
+          node --check products/izakhono-super-cloud/control-plane/migrate.mjs
+          node --check products/izakhono-super-cloud/control-plane/postgres-store.test.mjs
+          node --check products/izakhono-super-cloud/control-plane/migration-contract.test.mjs
+          node --check products/izakhono-super-cloud/control-plane/postgres-integration.test.mjs
+      - name: Test SUPER CLOUD promotion evidence gate
+        run: node products/izakhono-super-cloud/control-plane/promotion-evidence.test.mjs
+      - name: Test SUPER CLOUD request safety
+        run: node products/izakhono-super-cloud/control-plane/request-safety.test.mjs
+      - name: Test SUPER CLOUD read-only server mode
+        run: node products/izakhono-super-cloud/control-plane/server.test.mjs
+      - name: Test CLOUD FORTRESS introspection adapter
+        run: node products/izakhono-super-cloud/control-plane/fortress-introspection.test.mjs
+      - name: Test SUPER CLOUD PostgreSQL store contract
+        run: node products/izakhono-super-cloud/control-plane/postgres-store.test.mjs
+      - name: Test SUPER CLOUD migration contract
+        run: node products/izakhono-super-cloud/control-plane/migration-contract.test.mjs
+      - name: Test SUPER CLOUD migrations against disposable PostgreSQL
+        env:
+          DATABASE_URL: postgresql://izakhono_test:izakhono_test_only@localhost:5432/izakhono_cloud_test
+        run: node products/izakhono-super-cloud/control-plane/postgres-integration.test.mjs
