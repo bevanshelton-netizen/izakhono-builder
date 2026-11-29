@@ -1,13 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { createNodeAgentServer } from './server.mjs';
 
 async function withServer(options, run) {
-  const server = createNodeAgentServer(options);
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'node01-agent-'));
+  const server = createNodeAgentServer({ ...options, dataDir });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  try { await run(`http://127.0.0.1:${address.port}`); }
-  finally { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+  try { await run(`http://127.0.0.1:${address.port}`, dataDir); }
+  finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
 }
 
 test('health remains public while admin routes fail closed without a token', async () => {
@@ -77,4 +84,32 @@ test('authenticated workload stop updates desired state in registry-only mode', 
     assert.equal(workload.desiredState, 'stopped');
     assert.equal(workload.status, 'stopped');
   });
+});
+
+test('workload registry survives an agent process restart', async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'node01-persist-'));
+  const headers = { authorization: 'Bearer test-secret', 'content-type': 'application/json' };
+  const first = createNodeAgentServer({ adminToken: 'test-secret', dataDir });
+  await new Promise(resolve => first.listen(0, '127.0.0.1', resolve));
+  const address = first.address();
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const created = await fetch(`${base}/v1/workloads`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ workloadId: 'persist-me', image: 'registry.example/app:1.0' })
+    });
+    assert.equal(created.status, 202);
+  } finally {
+    await new Promise((resolve, reject) => first.close(error => error ? reject(error) : resolve()));
+  }
+  const second = createNodeAgentServer({ adminToken: 'test-secret', dataDir });
+  await new Promise(resolve => second.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${second.address().port}/v1/workloads/persist-me`, { headers });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).workload.workloadId, 'persist-me');
+  } finally {
+    await new Promise((resolve, reject) => second.close(error => error ? reject(error) : resolve()));
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
 });
