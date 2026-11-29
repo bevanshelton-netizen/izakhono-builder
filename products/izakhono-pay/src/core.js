@@ -185,13 +185,15 @@ export function buildIkhokhaStatusRequest({ env, reference }) {
   const endpoint = 'https://api.ikhokha.com/public-api/v1/api/getStatus/external';
   const url = new URL(endpoint);
   url.searchParams.set('externalReference', externalReference);
-  const path = url.pathname + url.search;
+  // iKhokha's documented Node example uses url.parse(...).path, which includes
+  // the query string. The complete request path (pathname + search) is signed.
+  const requestPath = url.pathname + url.search;
   return {
     url: url.toString(),
     headers: {
       accept: 'application/json',
       'IK-APPID': env.IKHOKHA_APP_ID,
-      'IK-SIGN': ikhokhaSignature(url.pathname, '', env.IKHOKHA_APP_SECRET)
+      'IK-SIGN': ikhokhaSignature(requestPath, '', env.IKHOKHA_APP_SECRET)
     }
   };
 }
