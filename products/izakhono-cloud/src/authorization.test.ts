@@ -19,4 +19,15 @@ assert.equal(
   authorizeCloudAction({ ...identity, memberships: [{ tenantId: "ten_1", projectIds: ["prj_1"], role: "reader" }] }, { ...request, action: "billing:read" }).allowed,
   false
 );
-console.log("IZAKHONO CLOUD authorization contract tests: PASS");
+
+assert.equal(
+  authorizeCloudAction({ ...identity, memberships: [{ tenantId: "ten_1", projectIds: ["prj_1"], role: "superuser" as never }] }, request).allowed,
+  false,
+  "unknown role claims must not grant access"
+);
+assert.equal(
+  authorizeCloudAction({ ...identity, memberships: null } as unknown as VerifiedCloudIdentity, request).code,
+  "IDENTITY_UNVERIFIED",
+  "malformed membership claims must fail closed"
+);
+\nconsole.log("IZAKHONO CLOUD authorization contract tests: PASS");
