@@ -39,11 +39,11 @@ The current Builder Worker entrypoint `src/sovereign.ts` now routes the followin
 - `POST /api/admin/passkeys/authentication/options` — create a discoverable passkey challenge
 - `POST /api/admin/passkeys/authentication/verify` — verify the assertion and issue the HttpOnly session cookie
 - `GET /api/admin/session` and `POST /api/admin/session/logout` — resolve and revoke the owner session
-- `GET /api/admin/passkeys` and `POST /api/admin/passkeys/:id/revoke` — inspect and revoke enrolled credentials
+- `GET /api/admin/passkeys` — inspect enrolled credentials without exposing public-key material\n- `POST /api/admin/passkeys/:id/revoke/options` and `POST /api/admin/passkeys/:id/revoke` — action-bound, fresh WebAuthn step-up before device revocation
 
 Cookie-authenticated requests are revalidated against the D1 session store and the FORTRESS `admin:access` permission before an internal-only owner marker is added. The Worker strips any client-supplied copy of that marker. Existing owner guards accept the marker only after this server-side check.
 
-FORTRESS integration calls the existing `products/fortress-security/src/access-control.ts` policy and writes decisions/events to `fortress_security_audit_events`. Policy/audit failures deny access. The audit table is append-only by application contract; database-level immutable enforcement and independent FORTRESS service isolation remain future hardening work.
+FORTRESS integration calls the existing `products/fortress-security/src/access-control.ts` policy and writes decisions/events to `fortress_security_audit_events`. Policy/audit failures deny access. Authentication, enrollment and step-up endpoints use persistent one-minute rate-limit buckets keyed by a SHA-256 hash of the connecting IP. The audit table is append-only by application contract; database-level immutable enforcement and independent FORTRESS service isolation remain future hardening work.
 
 ### Runtime configuration and release gate
 
