@@ -95,9 +95,13 @@ export function createNodeAgentServer({
     }
 
     if (req.method === 'GET' && url.pathname === '/v1/heartbeat') {
+      const heartbeatAt = new Date();
+      const leaseSeconds = 30;
       return send(res, 200, {
-        nodeId, region, capacityClass, status: 'registered',
-        executionMode, workloads: [...workloads.values()]
+        nodeId, region, capacityClass, status: 'agent-responsive',
+        heartbeatAt: heartbeatAt.toISOString(),
+        leaseExpiresAt: new Date(heartbeatAt.getTime() + leaseSeconds * 1000).toISOString(),
+        leaseSeconds, executionMode, workloads: [...workloads.values()]
       });
     }
 
