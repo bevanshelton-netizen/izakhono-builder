@@ -182,8 +182,8 @@ export async function adminPasskeyHttpRoute(
       const subjectId = ownerSubject(env);
       if (!subjectId) return response({ ok: false, error: "Owner subject is not configured" }, 503);
       await env.DB.prepare(
-        "INSERT OR IGNORE INTO izakhono_admin_principals(subject_id,status,roles_json,created_at,updated_at) VALUES(?,'active','[\\"owner\\"]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
-      ).bind(subjectId).run();
+        "INSERT OR IGNORE INTO izakhono_admin_principals(subject_id,status,roles_json,created_at,updated_at) VALUES(?,'active',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
+      ).bind(subjectId, JSON.stringify(["owner"])).run();
       const existing = await stores.listForSubject(subjectId);
       const challenge = await passkeys.beginEnrollment(subjectId);
       const options = await createAdminRegistrationOptions({
