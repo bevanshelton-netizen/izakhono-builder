@@ -36,6 +36,10 @@ assert.match(html, /revoke\/options/);
 assert.match(html, /\/revoke/);
 assert.match(migration, /CHECK \(purpose IN \('registration','authentication','step-up'\)\)/);
 assert.match(migration, /fortress_security_audit_events/);
+assert.match(migration, /fortress_security_principals/);
+assert.match(migration, /fortress_audit_reject_update/);
+assert.match(migration, /fortress_audit_reject_delete/);
+
 assert.match(migration, /izakhono_admin_passkey_rate_limits/);
 assert.match(migration, /credential_id TEXT NOT NULL REFERENCES izakhono_admin_passkey_credentials/);
 
