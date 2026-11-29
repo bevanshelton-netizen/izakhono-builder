@@ -1,0 +1,76 @@
+# IZAKHONO One — owned runtime readiness
+
+## Purpose
+
+This document governs the transition from repository code to a real, IZAKHONO-controlled Linux execution environment. It is a readiness checklist, not evidence that a cloud server has been purchased, provisioned, or connected.
+
+## Operating decisions
+
+- Canonical first execution-node identity: **NODE01**.
+- Intended initial OS: **Ubuntu Server 24.04 LTS**.
+- Runtime packaging: OCI containers / Docker Compose initially; keep workloads portable to other OCI-compatible runtimes.
+- Source of truth: IZAKHONO-controlled Git repositories, configuration, database exports, object data, DNS records, and deployment procedures.
+- No Vercel dependency in the production path.
+- No server, subscription, domain, or paid service may be purchased or activated without an explicit budget/approval.
+- Managed services may be temporary adapters, never silently treated as IZAKHONO-owned infrastructure.
+
+## Current verified position
+
+- NODE01 Agent Fabric source and tests exist in the repository.
+- IZAKHONO Super Cloud control-plane source and Compose definition exist.
+- The Super Cloud Compose stack has not been certified on a commissioned host.
+- The management registry previously returned zero enrolled hosts. This means no host is connected to that management plane; it does not prove that no cloud account or server exists elsewhere.
+- No production endpoint, public DNS/TLS route, backup/restore drill, or failover drill is certified by this document.
+
+## Host acceptance checklist
+
+Before installing production workloads, record and verify:
+
+1. Provider/account ownership and billing owner.
+2. Host ID, region, instance type, vCPU, RAM, disk, network limits, and monthly cost.
+3. Ubuntu release and kernel; supported security-update channel.
+4. SSH key-only administration, MFA on provider account, least-privilege operator access.
+5. Firewall default-deny inbound policy; only approved ingress and administration paths opened.
+6. Time synchronisation, hostname, stable addressing strategy, and DNS authority.
+7. Docker/OCI runtime version and daemon security configuration.
+8. Encrypted secret delivery; no credentials committed to Git or embedded in images.
+9. Persistent-volume layout, capacity thresholds, and disk monitoring.
+10. Encrypted off-host backups, retention, restore test, and recovery-point objective.
+11. Health monitoring, alert routing, audit log retention, and incident owner.
+12. Deployment rollback and a tested recovery procedure.
+
+## Compose safety baseline
+
+The local Super Cloud Compose file deliberately:
+- binds the control-plane port to host loopback only;
+- keeps PostgreSQL, object storage, and cache off published host ports;
+- requires explicit secrets through environment variables;
+- persists application and data directories in named volumes;
+- runs the control-plane container as a non-root user (Dockerfile) with a read-only root filesystem, dropped Linux capabilities, and no-new-privileges.
+
+Named volumes are persistence, **not backups**. Do not expose the control-plane port directly to the public internet. A future IZAKHONO EDGE ingress must use an authenticated, private route and terminate TLS at the approved edge.
+
+## Release gates
+
+A node or workload may be labelled **LIVE** only after:
+- host identity and ownership are recorded;
+- the deployment is installed on that host;
+- the health endpoint is reachable through the intended route;
+- authentication, tenant isolation, and firewall checks pass;
+- logs and metrics are visible;
+- an encrypted backup is completed and a restore is demonstrated;
+- rollback is demonstrated;
+- DNS and TLS are verified where public access is required.
+
+Until then use **CODE READY**, **HOST NOT CONNECTED**, or **BLOCKED** as appropriate. Never infer production readiness from a successful build or a running local container.
+
+## No-cost work that can continue before a host exists
+
+- Unit/integration tests and static checks.
+- Container build validation in CI.
+- Deployment manifests, systemd units, and documented rollback.
+- Threat modelling and configuration review.
+- Backup/restore scripts tested against disposable local volumes.
+- Provider-neutral adapters and migration/export tooling.
+
+Do not generate a real enrollment token until the actual target host and OS are confirmed and the operator is ready to run the installer.
