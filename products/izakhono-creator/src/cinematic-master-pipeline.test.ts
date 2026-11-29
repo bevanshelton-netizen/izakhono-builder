@@ -21,6 +21,8 @@ const manifest = buildCinematicVideoConcatManifest(plan);
 assert.ok(manifest.indexOf("video_001.mp4") < manifest.indexOf("video_002.mp4"));
 assert.ok(manifest.includes('duration 18'));
 assert.ok(manifest.includes('duration 12'));
+assert.equal(manifest.split('\n').filter(line => line.startsWith("file '")).length, 2);
+assert.ok(!manifest.includes('\\n'));
 
 const args = buildCinematicMasterFfmpegArgs(plan);
 assert.ok(args.includes('/work/video.concat.txt'));
