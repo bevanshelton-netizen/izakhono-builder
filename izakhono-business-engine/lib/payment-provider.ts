@@ -24,5 +24,5 @@ export interface BusinessEnginePaymentProvider {
 }
 
 export function paymentProviderName(): string {
-  return process.env.BUSINESS_ENGINE_PAYMENT_PROVIDER || 'stripe';
+  return process.env.BUSINESS_ENGINE_PAYMENT_PROVIDER || 'ikhokha';
 }
