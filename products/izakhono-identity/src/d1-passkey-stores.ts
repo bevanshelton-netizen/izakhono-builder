@@ -8,6 +8,7 @@ export interface IzakhonoD1Database {
     bind(...values: unknown[]): {
       first<T = Record<string, unknown>>(): Promise<T | null>;
       run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
+      all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
     };
   };
 }
