@@ -2,7 +2,7 @@ import { resolveCustomerSession } from './customer-auth';
 import { getTopicPdfSessionToken } from './topic-pdf-customer-auth-api';
 import { resolveTopicPdfPrice } from './topic-pdf-pricing';
 
-interface Stmt { bind(...values: unknown[]): Stmt; first<T=any>(): Promise<T|null>; run(): Promise<unknown>; }
+interface Stmt { bind(...values: unknown[]): Stmt; first<T=any>(): Promise<T|null>; all<T=any>(): Promise<{results?:T[]}>; run(): Promise<unknown>; }
 interface CheckoutEnv {
   DB: { prepare(sql:string): Stmt };
   TOPIC_PDF_CHECKOUT_ENABLED?: string;
