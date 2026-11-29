@@ -54,6 +54,11 @@ jobs:
       - name: Run control plane contract tests
         run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/control-plane.test.ts
       - name: Check SUPER CLOUD control-plane JavaScript syntax
-        run: node --check products/izakhono-super-cloud/control-plane/server.mjs && node --check products/izakhono-super-cloud/control-plane/promotion-evidence.mjs
+        run: |
+          node --check products/izakhono-super-cloud/control-plane/server.mjs
+          node --check products/izakhono-super-cloud/control-plane/promotion-evidence.mjs
+          node --check products/izakhono-super-cloud/control-plane/request-safety.mjs
       - name: Test SUPER CLOUD promotion evidence gate
         run: node products/izakhono-super-cloud/control-plane/promotion-evidence.test.mjs
+      - name: Test SUPER CLOUD request safety
+        run: node products/izakhono-super-cloud/control-plane/request-safety.test.mjs
