@@ -1,11 +1,11 @@
-# IZAKHONO PAY — iKhokha controlled pilot deployment
+# I-Pay — iKhokha controlled pilot deployment
 
 ## Current implementation
 
 - Payment-link creation is implemented in `supabase/functions/izakhono-pay-ikhokha-payment-link`.
 - Signed provider callbacks are handled by `supabase/functions/izakhono-pay-ikhokha-webhook`.
 - The webhook accepts only valid `IK-APPID` / `IK-SIGN` callbacks and records provider events idempotently.
-- The merchant vault authenticates every request with an IZAKHONO PAY merchant API key and scopes every record to the merchant account.
+- The merchant vault authenticates every request with an I-Pay merchant API key and scopes every record to the merchant account.
 - The payment-link endpoint requires an authenticated merchant API key, a matching merchant-owned transaction, a ready iKhokha provider connection, and a positive production launch decision.
 - All provider credentials remain server-side in Supabase Edge Function secrets.
 

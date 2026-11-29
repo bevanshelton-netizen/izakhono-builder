@@ -1,12 +1,12 @@
-# IZAKHONO PAY Regulatory Gates
+# I-Pay Regulatory Gates
 
 ## Core rule
 
-IZAKHONO PAY must not enable a payment activity merely because the code exists. A capability is enabled only when the applicable legal, regulatory, banking, compliance, security and operational gates have been satisfied for the relevant country and product.
+I-Pay must not enable a payment activity merely because the code exists. A capability is enabled only when the applicable legal, regulatory, banking, compliance, security and operational gates have been satisfied for the relevant country and product.
 
 ## South Africa launch boundary
 
-The initial production model is payment orchestration using licensed/authorised payment providers and banking partners. IZAKHONO PAY does not hold customer funds, issue e-money, operate a stored-value wallet, acquire directly, clear/settle directly, or conduct cross-border remittance until the required approvals, registrations, sponsorships or authorisations are in place.
+The initial production model is payment orchestration using licensed/authorised payment providers and banking partners. I-Pay does not hold customer funds, issue e-money, operate a stored-value wallet, acquire directly, clear/settle directly, or conduct cross-border remittance until the required approvals, registrations, sponsorships or authorisations are in place.
 
 ## Capability gates
 
@@ -39,7 +39,7 @@ The initial production model is payment orchestration using licensed/authorised 
 
 ## Financial-crime controls
 
-Before any activity that makes IZAKHONO PAY an accountable institution or otherwise subject to FIC Act obligations, the platform must have the required registration and compliance programme in place, including customer due diligence, beneficial-ownership checks, sanctions/PEP screening, transaction monitoring, record keeping, regulatory reporting, compliance governance and staff training.
+Before any activity that makes I-Pay an accountable institution or otherwise subject to FIC Act obligations, the platform must have the required registration and compliance programme in place, including customer due diligence, beneficial-ownership checks, sanctions/PEP screening, transaction monitoring, record keeping, regulatory reporting, compliance governance and staff training.
 
 ## FORTRESS role
 
@@ -73,4 +73,4 @@ A production release may not override these gates through a UI flag alone.
 
 ## Strategy
 
-Build ahead of regulation technically, but never switch regulated functionality on ahead of approval. This allows IZAKHONO PAY to move quickly while staying within the law.
+Build ahead of regulation technically, but never switch regulated functionality on ahead of approval. This allows I-Pay to move quickly while staying within the law.

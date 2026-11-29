@@ -1,8 +1,8 @@
-# IZAKHONO PAY — Production Readiness
+# I-Pay — Production Readiness
 
 ## Current state
 
-IZAKHONO PAY is a controlled-pilot, non-custodial payment orchestration layer. The database lifecycle, merchant API, reconciliation records, refund requests, dispute records, settlement records, provider webhook, merchant vault and iKhokha payment-link adapter are implemented.
+I-Pay is a controlled-pilot, non-custodial payment orchestration layer. The database lifecycle, merchant API, reconciliation records, refund requests, dispute records, settlement records, provider webhook, merchant vault and iKhokha payment-link adapter are implemented.
 
 The controlled iKhokha-labeled lifecycle acceptance suite passed 6/6 checks. This is an internal database test only. It did not call iKhokha and did not move money.
 
@@ -10,7 +10,7 @@ The controlled iKhokha-labeled lifecycle acceptance suite passed 6/6 checks. Thi
 
 ## Provider boundary
 
-IZAKHONO PAY owns merchant experience, payment intent lifecycle, idempotency, transaction state, provider-event records, reconciliation, reporting and replaceable provider adapters. An authorised provider remains responsible for regulated payment processing, acquiring, clearing, settlement and custody unless and until IZAKHONO obtains all required authorisations.
+I-Pay owns merchant experience, payment intent lifecycle, idempotency, transaction state, provider-event records, reconciliation, reporting and replaceable provider adapters. An authorised provider remains responsible for regulated payment processing, acquiring, clearing, settlement and custody unless and until IZAKHONO obtains all required authorisations.
 
 ## iKhokha integration
 

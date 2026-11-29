@@ -1,4 +1,4 @@
-# IZAKHONO PAY — Onboarding & Routing
+# I-Pay — Onboarding & Routing
 
 ## Merchant lifecycle
 

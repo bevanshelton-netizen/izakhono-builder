@@ -1,6 +1,6 @@
-# IZAKHONO PAY provider integration boundary
+# I-Pay provider integration boundary
 
-IZAKHONO PAY owns the merchant experience, API, orchestration, transaction state, idempotency, ledger metadata, reconciliation records and analytics. A provider adapter is the replaceable execution boundary for regulated payment processing.
+I-Pay owns the merchant experience, API, orchestration, transaction state, idempotency, ledger metadata, reconciliation records and analytics. A provider adapter is the replaceable execution boundary for regulated payment processing.
 
 ## Pilot
 
