@@ -78,6 +78,13 @@ export class D1PasskeyStores implements ChallengeStore, CredentialStore, AdminSe
     ).bind("ses_"+crypto.randomUUID().replace(/-/g,""),input.subjectId,input.tokenHash,input.createdAt,input.expiresAt,input.createdAt).run();
   }
 
+  async resolveByTokenHash(tokenHash: string, now: string, idleCutoff: string): Promise<AdminPrincipal | null> {
+    const row = await this.db.prepare(
+      "UPDATE izakhono_admin_sessions SET last_seen_at=? WHERE token_hash=? AND revoked_at IS NULL AND expires_at>? AND last_seen_at>? RETURNING subject_id",
+    ).bind(now,tokenHash,now,idleCutoff).first<{subject_id:string}>();
+    return row ? this.get(row.subject_id) : null;
+  }
+
   async revokeByTokenHash(tokenHash: string, at: string): Promise<void> {
     await this.db.prepare("UPDATE izakhono_admin_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL").bind(at,tokenHash).run();
   }
