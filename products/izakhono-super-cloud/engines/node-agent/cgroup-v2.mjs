@@ -4,10 +4,10 @@ import path from 'node:path';
 const UNLIMITED = 'max';
 
 function parseCpuMax(value) {
-  const parts = value.trim().split(/\\s+/);
-  if (parts.length !== 2 || !/^\\d+$/.test(parts[1])) throw new Error('invalid_cgroup_cpu_max');
+  const parts = value.trim().split(/\s+/);
+  if (parts.length !== 2 || !/^\d+$/.test(parts[1])) throw new Error('invalid_cgroup_cpu_max');
   if (parts[0] === UNLIMITED) return null;
-  if (!/^\\d+$/.test(parts[0])) throw new Error('invalid_cgroup_cpu_max');
+  if (!/^\d+$/.test(parts[0])) throw new Error('invalid_cgroup_cpu_max');
   const quota = Number(parts[0]), period = Number(parts[1]);
   if (!Number.isSafeInteger(quota) || quota <= 0 || !Number.isSafeInteger(period) || period <= 0) {
     throw new Error('invalid_cgroup_cpu_max');
@@ -18,7 +18,7 @@ function parseCpuMax(value) {
 function parseLimit(value, code) {
   const raw = value.trim();
   if (raw === UNLIMITED) return null;
-  if (!/^\\d+$/.test(raw)) throw new Error(code);
+  if (!/^\d+$/.test(raw)) throw new Error(code);
   const parsed = Number(raw);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new Error(code);
   return parsed;
@@ -49,7 +49,7 @@ export async function readCgroupV2Limits({
   let memoryCurrentBytes = null;
   if (memoryCurrent !== null) {
     const rawCurrent = memoryCurrent.trim();
-    if (!/^\\d+$/.test(rawCurrent)) throw new Error('invalid_cgroup_memory_current');
+    if (!/^\d+$/.test(rawCurrent)) throw new Error('invalid_cgroup_memory_current');
     memoryCurrentBytes = Number(rawCurrent);
     if (!Number.isSafeInteger(memoryCurrentBytes) || memoryCurrentBytes < 0) throw new Error('invalid_cgroup_memory_current');
   }
