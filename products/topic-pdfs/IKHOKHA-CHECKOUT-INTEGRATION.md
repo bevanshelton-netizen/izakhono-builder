@@ -29,7 +29,9 @@ Official iKhokha references:
 - Developer integration guide: https://developer.ikhokha.com/overview
 - iKhokha setup guidance: https://help.ikhokha.red/getting-paid-online/payment-gateway/connect-ik-pay-api-to-a-custom-website-or-platform
 
-## Provider contract facts to validate in IZAKHONO PAY
+## Provider adapter implementation and contract facts to validate in IZAKHONO PAY
+
+A server-only adapter has now been added at `products/izakhono-business-studio/ikhokha-pay-api.ts`, with mocked contract tests at `products/izakhono-business-studio/ikhokha-pay-api.test.ts`. It implements signed payment-link creation, signed callback validation, and status lookup with exact payment-link and amount matching. It does not store credentials, grant entitlements, or activate a live merchant route. The central IZAKHONO PAY service still needs to import and wire this adapter into its provider router and callback/status lifecycle; adding this library to the builder repository alone does not connect the merchant account.
 
 The iK Pay API documentation describes payment-link creation at:
 
@@ -37,7 +39,7 @@ The iK Pay API documentation describes payment-link creation at:
 
 The request includes the Application ID (`IK-APPID`), an HMAC-SHA256 signature (`IK-SIGN`), an integer amount in the currency's smallest unit, currency, a unique external transaction ID and callback/success/failure/cancel URLs. A successful response includes `responseCode`, `paylinkUrl`, `paylinkID` and `externalTransactionID`.
 
-iKhokha callbacks include `ik-appid` and `ik-sign`; the documented signature is based on HMAC-SHA256 over the callback path plus the JSON request body. The documentation also describes payment-status lookup by payment-link ID or external reference. IZAKHONO PAY must validate callback signatures and independently query iKhokha's canonical payment status before marking an intent paid. Callback delivery alone must not grant access.
+iKhokha callbacks include `ik-appid` and `ik-sign`; the documented signature is based on HMAC-SHA256 over the callback path plus the JSON request body. The documentation also describes payment-status lookup by payment-link ID or external reference, including `GET /public-api/v1/api/getStatus/external?externalReference=...`, which returns the payment-link ID, status, amount and timestamp. The adapter signs the request using the documented path-plus-body scheme; whether iKhokha expects the query string included in the GET signature must be confirmed in the merchant's approved test arrangement. IZAKHONO PAY must validate callback signatures and independently query iKhokha's canonical payment status before marking an intent paid. Callback delivery alone must not grant access.
 
 The public documentation exposes a currency field and illustrates ZAR. It does not, by itself, establish that this merchant account can collect and settle USD. Therefore the Topic PDF international US$7 route remains disabled until iKhokha confirms the merchant's USD capability and IZAKHONO PAY demonstrates exact USD intent and status verification.
 
@@ -69,4 +71,4 @@ Do not activate live checkout until all of the following are evidenced:
 - TPDF-001 has independently passed evidence, rights, editorial, specialist-if-applicable, PDF QA and owner-release gates.
 - The owner explicitly authorises production activation.
 
-Current state: this document is an implementation and acceptance specification. No iKhokha credentials have been received or configured, no migration has been applied remotely, no live payment has been processed, and the checkout feature flag remains disabled.
+Current state: the product-linked Topic PDF storefront and a mocked, server-only iK Pay API adapter are committed on the draft development branch. The adapter is not yet wired into the central IZAKHONO PAY runtime. No iKhokha credentials have been received or configured, no migration has been applied remotely, no live payment has been processed, and the checkout feature flag remains disabled.
