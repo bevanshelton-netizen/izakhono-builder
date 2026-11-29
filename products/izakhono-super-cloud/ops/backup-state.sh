@@ -23,8 +23,17 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP_NAME="izakhono-state-$STAMP-$$.tar.gz"
 PLAIN="$BACKUP_DIR/$BACKUP_NAME"
 ENCRYPTED="$PLAIN.age"
-trap 'rm -f "$PLAIN"' EXIT
+STOPPED=0
+cleanup() {
+  rm -f "$PLAIN"
+  if [[ "$STOPPED" == "1" ]]; then
+    docker compose -f "$COMPOSE_FILE" start node-agent scheduler-engine
+  fi
+}
+trap cleanup EXIT
 
+STOPPED=1
+docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
 docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
   -e "BACKUP_NAME=$BACKUP_NAME" state-ops \
   'mkdir -p /tmp/snapshot/node-agent /tmp/snapshot/scheduler-engine &&
@@ -39,6 +48,7 @@ test -s "$ENCRYPTED"
 chmod 600 "$ENCRYPTED" "$ENCRYPTED.sha256"
 rm -f "$PLAIN"
 trap - EXIT
+if [[ "$STOPPED" == "1" ]]; then docker compose -f "$COMPOSE_FILE" start node-agent scheduler-engine; fi
 
 echo "Encrypted state backup created: $ENCRYPTED"
 echo "Checksum: $ENCRYPTED.sha256"
