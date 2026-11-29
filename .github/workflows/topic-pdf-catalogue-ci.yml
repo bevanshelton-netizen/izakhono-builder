@@ -6,6 +6,8 @@ on:
       - "products/topic-pdfs/**"
       - "src/topic-pdf-pricing.ts"
       - "src/topic-pdf-pricing.test.ts"
+      - "src/topic-pdf-checkout-api.ts"
+      - "src/topic-pdf-checkout-api.test.ts"
       - "src/topic-pdf-request-api.ts"
       - "src/topic-pdf-request-api.test.ts"
       - "src/topic-pdf-customer-auth-api.ts"
@@ -57,6 +59,8 @@ jobs:
         run: npx --yes tsx@4.20.3 products/topic-pdfs/src/generation-core.test.ts
       - name: Test market pricing and currency fail-closed rules
         run: npx --yes tsx@4.20.3 src/topic-pdf-pricing.test.ts
+      - name: Test gated Topic PDF checkout and billing verification guards
+        run: npx --yes tsx@4.20.3 src/topic-pdf-checkout-api.test.ts
       - name: Test authenticated customer request API guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-request-api.test.ts
       - name: Test verified customer authentication guards
@@ -66,7 +70,7 @@ jobs:
       - name: Test on-demand generation worker and review guards
         run: npx --yes tsx@4.20.3 src/topic-pdf-generation-worker.test.ts
       - name: Typecheck topic PDF request and worker services
-        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/topic-pdf-pricing.ts src/topic-pdf-request-api.ts src/topic-pdf-customer-auth-api.ts src/topic-pdf-fulfilment-api.ts src/topic-pdf-generation-worker.ts
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/topic-pdf-pricing.ts src/topic-pdf-checkout-api.ts src/topic-pdf-request-api.ts src/topic-pdf-customer-auth-api.ts src/topic-pdf-fulfilment-api.ts src/topic-pdf-generation-worker.ts
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
