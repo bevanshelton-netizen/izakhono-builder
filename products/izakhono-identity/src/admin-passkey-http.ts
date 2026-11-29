@@ -249,6 +249,8 @@ export async function adminPasskeyHttpRoute(
   if (revokeOptions && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey management is not configured" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    try { if (!(await rateAllowed(request, env, "step-up-options", 5))) return response({ ok: false, error: "Too many privileged verification attempts; wait one minute" }, 429); }
+    catch { return response({ ok: false, error: "Step-up rate limiter is unavailable" }, 503); }
     if (!(await ownerCheck(request, env))) return response({ ok: false, error: "An authenticated owner session is required" }, 401);
     try {
       const { stores, passkeys } = service(env);
@@ -271,6 +273,8 @@ export async function adminPasskeyHttpRoute(
   if (revoke && request.method === "POST") {
     if (!configured(env)) return response({ ok: false, error: "Passkey management is not configured" }, 503);
     if (!originAllowed(request, env)) return response({ ok: false, error: "Origin rejected" }, 403);
+    try { if (!(await rateAllowed(request, env, "step-up-verify", 5))) return response({ ok: false, error: "Too many privileged verification attempts; wait one minute" }, 429); }
+    catch { return response({ ok: false, error: "Step-up rate limiter is unavailable" }, 503); }
     if (!(await ownerCheck(request, env))) return response({ ok: false, error: "An authenticated owner session is required" }, 401);
     const body = await readBody(request);
     if (!body?.challengeId || !body?.response || typeof body.response.id !== "string") {
