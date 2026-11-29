@@ -163,7 +163,7 @@ export class IzakhonoAdminPasskeys {
 
   async beginStepUp(subjectId: string, action: string, now = new Date()): Promise<{ challengeId: string; challenge: string }> {
     const principal = await this.requireActiveOwner(subjectId);
-    if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "admin:access" }))) {
+    if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "admin:passkey:step-up" }))) {
       throw new Error("FORTRESS denied privileged step-up");
     }
     if (!/^[a-z][a-z0-9:._-]{2,100}$/.test(action)) throw new Error("Invalid step-up action");
