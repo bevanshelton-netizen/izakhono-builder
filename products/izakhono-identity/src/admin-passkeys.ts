@@ -6,7 +6,7 @@
  * challenge lifecycle, exact origin/RP binding, account status, FORTRESS policy,
  * server-side session creation, and audit contract.
  */
-export type PasskeyPurpose = "registration" | "authentication";
+export type PasskeyPurpose = "registration" | "authentication" | "step-up";
 
 export interface PasskeyChallenge {
   id: string;
@@ -14,6 +14,7 @@ export interface PasskeyChallenge {
   purpose: PasskeyPurpose;
   subjectId?: string;
   expiresAt: string;
+  action?: string;
 }
 
 export interface PasskeyCredential {
@@ -160,6 +161,53 @@ export class IzakhonoAdminPasskeys {
     return { challengeId: record.id, challenge: record.challenge };
   }
 
+  async beginStepUp(subjectId: string, action: string, now = new Date()): Promise<{ challengeId: string; challenge: string }> {
+    const principal = await this.requireActiveOwner(subjectId);
+    if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId, action: "admin:access" }))) {
+      throw new Error("FORTRESS denied privileged step-up");
+    }
+    if (!/^[a-z][a-z0-9:._-]{2,100}$/.test(action)) throw new Error("Invalid step-up action");
+    const record = this.newChallenge("step-up", subjectId, now, action);
+    await this.challenges.put(record);
+    return { challengeId: record.id, challenge: record.challenge };
+  }
+
+  async finishStepUp(input: {
+    subjectId: string; credentialId: string; challengeId: string; action: string; response: unknown;
+  }, now = new Date()): Promise<void> {
+    const challenge = await this.challenges.consume(input.challengeId, "step-up", now.toISOString());
+    if (!challenge || challenge.subjectId !== input.subjectId || challenge.action !== input.action) {
+      throw new Error("Step-up challenge is invalid, expired, replayed, or bound to another action");
+    }
+    const principal = await this.requireActiveOwner(input.subjectId);
+    if (!principal.roles.includes("owner") || !(await this.fortress.allow({ subjectId: input.subjectId, action: "admin:access" }))) {
+      throw new Error("FORTRESS denied privileged step-up");
+    }
+    const responseId = input.response && typeof input.response === "object" && "id" in input.response
+      ? String((input.response as { id: unknown }).id) : "";
+    if (!responseId || responseId !== input.credentialId) throw new Error("Step-up credential ID does not match the assertion");
+    const credential = await this.credentials.getByCredentialId(input.credentialId);
+    if (!credential || credential.revokedAt || credential.subjectId !== input.subjectId) {
+      throw new Error("Step-up credential is unavailable");
+    }
+    const result = await this.verifier.verifyAuthentication({
+      response: input.response, credential, expectedChallenge: challenge.challenge,
+      expectedOrigin: this.config.origin, expectedRpId: this.config.rpId,
+    });
+    if (!result.verified || !result.userVerified || result.newCounter < credential.counter) {
+      await this.fortress.record({
+        type: "admin.passkey.step-up", subjectId: input.subjectId, credentialId: credential.credentialId,
+        at: now.toISOString(), outcome: "failure", reason: input.action,
+      });
+      throw new Error("Privileged step-up verification failed");
+    }
+    await this.credentials.updateCounter(credential.id, result.newCounter);
+    await this.fortress.record({
+      type: "admin.passkey.step-up", subjectId: input.subjectId, credentialId: credential.credentialId,
+      at: now.toISOString(), outcome: "success", reason: input.action,
+    });
+  }
+
   async finishAuthentication(input: { challengeId: string; credentialId: string; response: unknown }, now = new Date()): Promise<{ cookie: string; expiresAt: string }> {
     const challenge = await this.challenges.consume(input.challengeId, "authentication", now.toISOString());
     if (!challenge) throw new Error("Authentication challenge is invalid, expired, or already used");
@@ -209,11 +257,11 @@ export class IzakhonoAdminPasskeys {
     return principal;
   }
 
-  private newChallenge(purpose: PasskeyPurpose, subjectId: string | undefined, now: Date): PasskeyChallenge {
+  private newChallenge(purpose: PasskeyPurpose, subjectId: string | undefined, now: Date, action?: string): PasskeyChallenge {
     const ttl = this.config.challengeTtlSeconds ?? 300;
     if (!Number.isInteger(ttl) || ttl < 60 || ttl > 600) throw new Error("Challenge lifetime must be between 60 and 600 seconds");
     return {
-      id: "ch_" + random(16), challenge: random(32), purpose, subjectId,
+      id: "ch_" + random(16), challenge: random(32), purpose, subjectId, action,
       expiresAt: new Date(now.getTime() + ttl * 1000).toISOString(),
     };
   }
