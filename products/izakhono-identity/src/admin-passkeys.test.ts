@@ -21,7 +21,8 @@ class Credentials {
 }
 const challenges = new Challenges();
 const credentials = new Credentials();
-const sessions: Array<{ subjectId: string; tokenHash: string; createdAt: string; expiresAt: string }> = [];
+const sessions: Array<{ subjectId: string; credentialId: string; tokenHash: string; createdAt: string; expiresAt: string }> = [];
+const revokedCredentialSessions: string[] = [];
 const events: Array<{ type: string; outcome: string }> = [];
 const principal = { subjectId: "owner_1", status: "active" as const, roles: ["owner"] };
 let allow = true;
@@ -40,7 +41,7 @@ const service = new IzakhonoAdminPasskeys(
   { origin: "https://admin.izakhono.example", rpId: "izakhono.example", sessionTtlSeconds: 3600 },
   challenges, credentials,
   { async get(id: string) { return id === principal.subjectId ? principal : null; } },
-  { async create(row) { sessions.push(row); }, async revokeByTokenHash() {} },
+  { async create(row) { sessions.push(row); }, async revokeByTokenHash() {}, async revokeByCredentialId(id: string) { revokedCredentialSessions.push(id); } },
   verifier,
   { async allow() { return allow; }, async record(event) { events.push({ type: event.type, outcome: event.outcome }); } },
 );
@@ -66,6 +67,7 @@ async function main() {
   await assert.rejects(() => service.beginEnrollment("owner_1"), /FORTRESS denied/);
   assert.ok(events.some(event => event.type === "admin.passkey.authentication" && event.outcome === "success"));
   assert.ok(events.some(event => event.type === "admin.passkey.revocation" && event.outcome === "success"));
+  assert.deepEqual(revokedCredentialSessions, ["credential_1"]);
   console.log("IZAKHONO administrator passkey orchestration tests: PASS");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
