@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS topic_pdf_checkout_orders (
   currency TEXT NOT NULL CHECK(currency IN ('ZAR','USD')),
   merchant_slug TEXT NOT NULL,
   intent_id TEXT UNIQUE,
+  idempotency_key TEXT NOT NULL,
+  checkout_url TEXT,
   payment_reference TEXT UNIQUE,
   payment_provider TEXT,
   status TEXT NOT NULL CHECK(status IN ('creating','requires_action','paid','failed','cancelled')),
@@ -22,3 +24,5 @@ CREATE TABLE IF NOT EXISTS topic_pdf_checkout_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_topic_pdf_checkout_customer ON topic_pdf_checkout_orders(customer_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_topic_pdf_checkout_status ON topic_pdf_checkout_orders(status,updated_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_topic_pdf_checkout_idempotency ON topic_pdf_checkout_orders(customer_id,idempotency_key);
