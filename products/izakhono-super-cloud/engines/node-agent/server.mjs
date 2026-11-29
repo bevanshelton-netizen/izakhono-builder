@@ -78,6 +78,9 @@ export function createNodeAgentServer({
     return writeQueue;
   }
   const executionMode = ociRuntime ? 'oci-docker' : 'registry-only';
+  let lastHeartbeatAt = Date.now();
+  const heartbeatTimer = setInterval(() => { lastHeartbeatAt = Date.now(); }, 10_000);
+  heartbeatTimer.unref();
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -95,7 +98,7 @@ export function createNodeAgentServer({
     }
 
     if (req.method === 'GET' && url.pathname === '/v1/heartbeat') {
-      const heartbeatAt = new Date();
+      const heartbeatAt = new Date(lastHeartbeatAt);
       const leaseSeconds = 30;
       return send(res, 200, {
         nodeId, region, capacityClass, status: 'agent-responsive',
@@ -203,6 +206,7 @@ export function createNodeAgentServer({
     }
     return send(res, 404, { ok: false, error: 'not_found' });
   });
+  server.on('close', () => clearInterval(heartbeatTimer));
   return server;
 }
 
