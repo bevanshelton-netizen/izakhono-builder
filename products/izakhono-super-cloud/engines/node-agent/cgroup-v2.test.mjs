@@ -15,9 +15,9 @@ async function withCgroup(files, run) {
 
 test('reads cgroup v2 CPU quota and memory limit/current usage', async () => {
   await withCgroup({
-    'cpu.max': '150000 100000\\n',
-    'memory.max': '1073741824\\n',
-    'memory.current': '268435456\\n'
+    'cpu.max': '150000 100000\n',
+    'memory.max': '1073741824\n',
+    'memory.current': '268435456\n'
   }, async root => {
     assert.deepEqual(await readCgroupV2Limits({ root }), {
       scope: 'cgroup-v2', cpuQuotaCores: 1.5,
@@ -28,9 +28,9 @@ test('reads cgroup v2 CPU quota and memory limit/current usage', async () => {
 
 test('reports unlimited cgroup controls without inventing limits', async () => {
   await withCgroup({
-    'cpu.max': 'max 100000\\n',
-    'memory.max': 'max\\n',
-    'memory.current': '0\\n'
+    'cpu.max': 'max 100000\n',
+    'memory.max': 'max\n',
+    'memory.current': '0\n'
   }, async root => {
     assert.deepEqual(await readCgroupV2Limits({ root }), {
       scope: 'cgroup-v2', cpuQuotaCores: null,
@@ -44,13 +44,13 @@ test('returns null when cgroup v2 controls are not mounted', async () => {
 });
 
 test('rejects malformed or unsafe cgroup limits', async () => {
-  await withCgroup({ 'cpu.max': 'not-a-limit 100000\\n' }, async root => {
+  await withCgroup({ 'cpu.max': 'not-a-limit 100000\n' }, async root => {
     await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_cpu_max/);
   });
-  await withCgroup({ 'memory.max': '-1\\n' }, async root => {
+  await withCgroup({ 'memory.max': '-1\n' }, async root => {
     await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_memory_max/);
   });
-  await withCgroup({ 'memory.max': '1024\\n' }, async root => {
+  await withCgroup({ 'memory.max': '1024\n' }, async root => {
     await assert.rejects(readCgroupV2Limits({ root }), /cgroup_memory_current_unavailable/);
   });
 });
