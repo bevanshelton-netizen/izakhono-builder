@@ -39,8 +39,12 @@ The platform is not constrained to one machine. Multiple owned nodes can carry C
 
 A site is not called `live` until HTTPS, DNS and intended-content acceptance evidence all exist. A mail service is not called `live` until the full mail acceptance gate passes.
 
-## Physical activation gate
+## Cloud execution-host activation gate
 
-IZAKHONO has confirmed that the required nodes are available. The remaining work is execution and evidence on those nodes: Docker/runtime activation, public IPv4/IPv6 reachability, TCP/UDP 53 where delegated, ports 80/443, public DNS delegation, trusted HTTPS, backup/restore, mail acceptance, FORTRESS controls and end-to-end customer QA.
+The software architecture and Contabo deployment package exist, but no SentinelX-managed execution host is currently enrolled and no cloud compute integration is connected. The Contabo `plus8` record remains `PROVISIONABLE`; it is not evidence of a purchased or running VPS. No VM has been created.
 
-No repository commit is treated as proof that a physical node or public Internet path is live.
+The next infrastructure step is to connect an existing owner-controlled cloud VPS or obtain explicit approval for a new cloud resource, including its provider, size, region and recurring cost. This does not require the user to buy or dedicate a personal physical computer. Only after the cloud host is identified and its administrative authority verified may the preflight, bootstrap and release process run.
+
+Remaining acceptance evidence includes Docker/runtime activation, public IPv4/IPv6 reachability, TCP/UDP 53 where delegated, ports 80/443, public DNS delegation, trusted HTTPS, backup/restore, mail acceptance, FORTRESS controls and end-to-end customer QA.
+
+No repository commit, logical NODE01 identity or provisionable infrastructure manifest is treated as proof that a cloud execution host or public Internet path is live.
