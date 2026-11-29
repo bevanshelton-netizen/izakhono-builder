@@ -30,7 +30,8 @@ const verifier = {
   async verifyRegistration(input: { response: unknown; expectedChallenge: string; expectedOrigin: string; expectedRpId: string }) {
     assert.equal(input.expectedOrigin, "https://admin.izakhono.example");
     assert.equal(input.expectedRpId, "izakhono.example");
-    return { verified: true, userVerified: true, credentialId: "credential_1", publicKey: new Uint8Array([1,2,3]), counter: 0 };
+    const responseId = input.response && typeof input.response === "object" && "id" in input.response ? String((input.response as { id: unknown }).id) : "credential_1";
+    return { verified: true, userVerified: true, credentialId: responseId, publicKey: new Uint8Array([1,2,3]), counter: 0 };
   },
   async verifyAuthentication(input: { response: unknown; credential: PasskeyCredential; expectedChallenge: string; expectedOrigin: string; expectedRpId: string }) {
     assert.equal(input.expectedOrigin, "https://admin.izakhono.example");
@@ -50,6 +51,9 @@ async function main() {
   const enrollment = await service.beginEnrollment("owner_1", new Date("2026-11-29T00:00:00Z"));
   assert.equal((await service.finishEnrollment({ subjectId: "owner_1", challengeId: enrollment.challengeId, response: {} }, new Date("2026-11-29T00:00:01Z"))).credentialId, "credential_1");
   await assert.rejects(() => service.finishEnrollment({ subjectId: "owner_1", challengeId: enrollment.challengeId, response: {} }), /invalid, expired, or already used/);
+  const secondEnrollment = await service.beginEnrollment("owner_1", new Date("2026-11-29T00:00:02Z"));
+  await service.finishEnrollment({ subjectId: "owner_1", challengeId: secondEnrollment.challengeId, response: { id: "credential_2" } }, new Date("2026-11-29T00:00:03Z"));
+  assert.equal(credentials.rows.length, 2);
 
   const auth = await service.beginAuthentication(new Date("2026-11-29T00:01:00Z"));
   const result = await service.finishAuthentication({ challengeId: auth.challengeId, credentialId: "credential_1", response: { id: "credential_1" } }, new Date("2026-11-29T00:01:01Z"));
@@ -72,6 +76,8 @@ async function main() {
 
   const id = credentials.rows[0].id;
   await service.revokeCredential("owner_1", id, new Date("2026-11-29T00:02:00Z"));
+  assert.equal(credentials.rows.filter(row => !row.revokedAt).length, 1);
+  await assert.rejects(() => service.revokeCredential("owner_1", credentials.rows[1].id), /final active trusted passkey/);
   const revokedAuth = await service.beginAuthentication();
   await assert.rejects(() => service.finishAuthentication({ challengeId: revokedAuth.challengeId, credentialId: "credential_1", response: { id: "credential_1" } }), /unavailable/);
 
