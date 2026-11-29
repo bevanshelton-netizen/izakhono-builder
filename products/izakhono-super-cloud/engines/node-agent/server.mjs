@@ -1,4 +1,6 @@
 import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createOciRuntime } from './oci-runtime.mjs';
@@ -40,9 +42,41 @@ function send(res, status, payload) {
 
 export function createNodeAgentServer({
   adminToken = '', nodeId = NODE_ID, region = REGION,
-  capacityClass = CAPACITY_CLASS, ociRuntime = null
+  capacityClass = CAPACITY_CLASS, ociRuntime = null,
+  dataDir = process.env.DATA_DIR || '/var/lib/node-agent'
 } = {}) {
   const workloads = new Map();
+  let stateLoaded = false;
+  let writeQueue = Promise.resolve();
+
+  async function loadState() {
+    if (stateLoaded) return;
+    await fs.mkdir(dataDir, { recursive: true });
+    try {
+      const stored = JSON.parse(await fs.readFile(path.join(dataDir, 'workloads.json'), 'utf8'));
+      if (Array.isArray(stored)) {
+        for (const item of stored) {
+          if (item && typeof item.workloadId === 'string' && typeof item.image === 'string') {
+            workloads.set(item.workloadId, item);
+          }
+        }
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw Object.assign(new Error('workload_state_unavailable'), { publicCode: 'workload_state_unavailable', statusCode: 503 });
+    }
+    stateLoaded = true;
+  }
+
+  function persistState() {
+    const snapshot = JSON.stringify([...workloads.values()]);
+    writeQueue = writeQueue.then(async () => {
+      const target = path.join(dataDir, 'workloads.json');
+      const temporary = path.join(dataDir, `.workloads.${process.pid}.tmp`);
+      await fs.writeFile(temporary, snapshot, { mode: 0o600 });
+      await fs.rename(temporary, target);
+    });
+    return writeQueue;
+  }
   const executionMode = ociRuntime ? 'oci-docker' : 'registry-only';
 
   const server = http.createServer(async (req, res) => {
@@ -51,6 +85,9 @@ export function createNodeAgentServer({
     if (req.method === 'GET' && url.pathname === '/health') {
       return send(res, 200, { ok: true, engine: 'node-agent', mode: executionMode, nodeId });
     }
+
+    try { await loadState(); }
+    catch { return send(res, 503, { ok: false, error: 'workload_state_unavailable' }); }
 
     if (!adminToken) return send(res, 503, { ok: false, error: 'admin_auth_not_configured' });
     if (!safeTokenEqual(req.headers.authorization, adminToken)) {
@@ -96,6 +133,7 @@ export function createNodeAgentServer({
             acceptedAt: existing?.acceptedAt || new Date().toISOString()
           };
           workloads.set(input.workloadId, workload);
+          await persistState();
           return send(res, 202, { ok: true, idempotent: result.idempotent, workload });
         }
 
@@ -108,6 +146,7 @@ export function createNodeAgentServer({
           acceptedAt: new Date().toISOString()
         };
         workloads.set(workload.workloadId, workload);
+        await persistState();
         return send(res, 202, { ok: true, workload });
       } catch (error) {
         const status = error.statusCode || (error.code === 'INVALID_IMAGE_DIGEST' ? 400 : 502);
@@ -124,6 +163,7 @@ export function createNodeAgentServer({
           const result = await ociRuntime.stop(workload.workloadId, workload.image);
           workload.status = result.status === 'not-found' ? 'not-found' : result.status;
           workload.desiredState = 'stopped';
+          await persistState();
           return send(res, 200, { ok: true, idempotent: result.idempotent, workload });
         } catch (error) {
           return send(res, error.statusCode || 502, { ok: false, error: error.publicCode || 'runtime_stop_failed' });
@@ -131,6 +171,7 @@ export function createNodeAgentServer({
       }
       workload.desiredState = 'stopped';
       workload.status = 'stopped';
+      await persistState();
       return send(res, 200, { ok: true, workload });
     }
 
@@ -149,6 +190,7 @@ export function createNodeAgentServer({
           return send(res, 502, { ok: false, error: 'runtime_inspection_failed' });
         }
       }
+      await persistState();
       return send(res, 200, { ok: true, workload });
     }
 
