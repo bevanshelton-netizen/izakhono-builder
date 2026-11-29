@@ -72,7 +72,7 @@ export interface WebAuthnVerifier {
 }
 
 export interface FortressPasskeyPolicy {
-  allow(input: { subjectId: string; action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:revoke"; credentialId?: string }): Promise<boolean>;
+  allow(input: { subjectId: string; action: "passkey:enroll" | "admin:login" | "admin:access" | "admin:passkey:step-up" | "admin:passkey:revoke"; credentialId?: string }): Promise<boolean>;
   record(event: {
     type: string; subjectId?: string; credentialId?: string; at: string; outcome: "success" | "failure";
     reason?: string;
