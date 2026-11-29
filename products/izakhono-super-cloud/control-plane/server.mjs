@@ -10,7 +10,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const STATE_FILE = path.join(DATA_DIR, 'super-cloud-state.json');
 const ADMIN_TOKEN = process.env.SUPER_CLOUD_ADMIN_TOKEN || '';
-const MUTATIONS_ENABLED = mutationsEnabled(process.env.CONTROL_PLANE_MUTATIONS_ENABLED);
+const MUTATIONS_ENABLED = process.env.NODE_ENV === 'development' && mutationsEnabled(process.env.CONTROL_PLANE_MUTATIONS_ENABLED);
 
 const now = () => new Date().toISOString();
 const id = prefix => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
