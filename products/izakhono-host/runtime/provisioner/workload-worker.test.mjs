@@ -28,7 +28,7 @@ test('worker provisions only through a trusted adapter and stops before READY', 
     const calls = [];
     registry.register('test-adapter', {
       async resolveTarget(input) { assert.ok(input.signal instanceof AbortSignal); calls.push('resolve'); return { id: input.runtimeTargetId }; },
-      async provision(input) { assert.ok(input.signal instanceof AbortSignal); calls.push('provision'); return { id: 'opaque-resource-1' }; },
+      async provision(input) { assert.ok(input.signal instanceof AbortSignal); calls.push('provision'); return { id: 'opaque-resource-1', volumeName: 'izakhono-nav-data', workloadId: 'izakhono-nav', imageDigest: spec.releaseDigest }; },
       async deploy(input) { assert.ok(input.signal instanceof AbortSignal); calls.push('deploy'); },
       async inspect(input) { assert.ok(input.signal instanceof AbortSignal); calls.push('inspect'); return { healthy: true, releaseDigest: spec.releaseDigest }; },
       async stop() {}, async destroy() {}, async backup() {}, async restore() {}
@@ -47,6 +47,10 @@ test('worker provisions only through a trusted adapter and stops before READY', 
     assert.equal(saved.public_live, false);
     assert.equal(saved.execution_stage, 'runtime-deployed-awaiting-data-pipeline');
     assert.equal(saved.execution_evidence.length, 3);
+    assert.equal(saved.execution_evidence[0].details.resourceId, 'opaque-resource-1');
+    assert.equal(saved.execution_evidence[0].details.volumeName, 'izakhono-nav-data');
+    assert.equal(saved.execution_evidence[0].details.resourceWorkloadId, 'izakhono-nav');
+    assert.equal(saved.execution_evidence[0].details.imageDigest, spec.releaseDigest);
     assert.equal(saved.worker_lease, undefined);
     assert.equal((await worker.runOnce()).processed, false);
   } finally {

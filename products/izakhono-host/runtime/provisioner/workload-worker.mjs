@@ -57,7 +57,10 @@ export function createWorkloadWorker({ store, adapterRegistry, resolveBinding, n
         await store.recordExecution(claimed.id, workerId, 'RUNTIME_PROVISIONED', {
           adapterId: binding.adapterId,
           runtimeTargetId: claimed.runtime_target_id,
-          resourceId: typeof resource?.id === 'string' ? resource.id : null
+          resourceId: typeof resource?.id === 'string' ? resource.id : null,
+          volumeName: typeof resource?.volumeName === 'string' ? resource.volumeName : null,
+          resourceWorkloadId: typeof resource?.workloadId === 'string' ? resource.workloadId : null,
+          imageDigest: typeof resource?.imageDigest === 'string' ? resource.imageDigest : claimed.release_digest
         }, now().toISOString(), leaseId);
 
         await adapter.deploy({ target, resource, releaseDigest: claimed.release_digest, workload, signal });

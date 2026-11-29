@@ -1,0 +1,51 @@
+name: HOST OCI workload admission policy
+
+on:
+  pull_request:
+    branches: [feat/host-nav-managed-workload-v7]
+    paths:
+      - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.test.mjs'
+      - '.github/workflows/host-oci-admission-policy.yml'
+  push:
+    branches: [feat/host-nav-oci-executor-policy-v1]
+    paths:
+      - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs'
+      - 'products/izakhono-host/runtime/provisioner/podman-cli-engine.test.mjs'
+      - '.github/workflows/host-oci-admission-policy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  admission-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Syntax-check OCI policy and runtime adapter
+        run: |
+          node --check products/izakhono-host/runtime/provisioner/oci-workload-policy.mjs
+          node --check products/izakhono-host/runtime/provisioner/oci-runtime-adapter.mjs
+          node --check products/izakhono-host/runtime/provisioner/podman-cli-engine.mjs
+      - name: Run OCI admission, provenance and execution-boundary tests
+        run: node --test products/izakhono-host/runtime/provisioner/oci-workload-policy.test.mjs products/izakhono-host/runtime/provisioner/oci-provenance-verifier.test.mjs products/izakhono-host/runtime/provisioner/oci-runtime-adapter.test.mjs products/izakhono-host/runtime/provisioner/oci-workload-worker.integration.test.mjs products/izakhono-host/runtime/provisioner/podman-cli-engine.test.mjs

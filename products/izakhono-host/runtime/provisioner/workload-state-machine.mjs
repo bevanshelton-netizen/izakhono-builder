@@ -46,9 +46,15 @@ export function validateWorkloadSpec(spec = {}) {
   if (typeof spec.idempotencyKey !== 'string' || !/^[A-Za-z0-9._:-]{12,200}$/.test(spec.idempotencyKey)) {
     throw new Error('idempotencyKey must contain 12-200 safe characters');
   }
-  // Runtime target is deliberately an opaque HOST binding, not a physical machine identity.
-  if (spec.runtimeTargetId !== undefined && (typeof spec.runtimeTargetId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(spec.runtimeTargetId))) {
-    throw new Error('runtimeTargetId must be a safe opaque HOST runtime binding when supplied');
+  // NODE01 is a stable software identity. The HOST runtime target is a
+  // separate opaque binding and must never reuse the logical node identifier.
+  if (spec.runtimeTargetId !== undefined) {
+    if (typeof spec.runtimeTargetId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(spec.runtimeTargetId)) {
+      throw new Error('runtimeTargetId must be a safe opaque HOST runtime binding when supplied');
+    }
+    if (spec.runtimeTargetId.toUpperCase() === String(spec.logicalNodeId).toUpperCase()) {
+      throw new Error('runtimeTargetId must be separate from the logical NODE software identity');
+    }
   }
   return true;
 }

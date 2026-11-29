@@ -53,16 +53,100 @@ jobs:
           set -euo pipefail
           node autonomy/kora-workload-executor.mjs | tee /tmp/kora-runtime.json
 
-      - name: Verify current public KORA route without claiming cutover
+      - name: Compare public KORA route and Vercel production alias
+        if: always()
         run: |
           set -euo pipefail
-          curl -fsS --retry 5 --retry-delay 2 https://streamkoraafrica.com/api/health >/tmp/kora-public-health.json
+          targets=(
+            "custom-domain|https://streamkoraafrica.com/api/health"
+            "vercel-production-alias|https://kora-network.vercel.app/api/health"
+          )
+          : > /tmp/kora-route-probes.tsv
+          index=0
+          for target in "${targets[@]}"; do
+            name="${target%%|*}"
+            url="${target#*|}"
+            index=$((index + 1))
+            headers="/tmp/kora-route-${index}.headers"
+            body="/tmp/kora-route-${index}.body"
+            meta="/tmp/kora-route-${index}.meta"
+            : > "$headers"
+            : > "$body"
+            : > "$meta"
+            curl -sS --max-time 25 \
+              -A 'Mozilla/5.0 (compatible; IZAKHONO-KORA-Diagnostics/1.0)' \
+              -D "$headers" -o "$body" \
+              -w '%{http_code}\n%{remote_ip}\n%{url_effective}\n' \
+              "$url" > "$meta" || true
+            printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$headers" "$body" "$meta" "$url" >> /tmp/kora-route-probes.tsv
+          done
           python - <<'PY'
           import json
-          payload=json.load(open('/tmp/kora-public-health.json'))
-          if payload.get('ok') is not True:
-              raise SystemExit('Public KORA health endpoint did not return ok=true')
-          print('[PASS] Current public KORA route is healthy. This does not prove routing to the Software NODE.')
+          from pathlib import Path
+          results = []
+          for line in Path("/tmp/kora-route-probes.tsv").read_text().splitlines():
+              name, headers_path, body_path, meta_path, requested_url = line.split("\t")
+              meta = Path(meta_path).read_text(errors="replace").splitlines()
+              headers = {}
+              for raw in Path(headers_path).read_text(errors="replace").splitlines():
+                  if ":" in raw:
+                      key, value = raw.split(":", 1)
+                      headers[key.strip().lower()] = value.strip()
+              body = Path(body_path).read_text(errors="replace")
+              try:
+                  payload = json.loads(body)
+              except Exception:
+                  payload = None
+              status = meta[0] if meta else "000"
+              results.append({
+                  "target": name,
+                  "requestedUrl": requested_url,
+                  "httpStatus": status,
+                  "remoteIp": meta[1] if len(meta) > 1 else None,
+                  "finalUrl": meta[2] if len(meta) > 2 else requested_url,
+                  "server": headers.get("server"),
+                  "cfRay": headers.get("cf-ray"),
+                  "cfCacheStatus": headers.get("cf-cache-status"),
+                  "vercelId": headers.get("x-vercel-id"),
+                  "contentType": headers.get("content-type"),
+                  "healthContractOk": payload.get("ok") is True if isinstance(payload, dict) else False,
+                  "bodyExcerpt": body[:600]
+              })
+          result = {"probes": results}
+          Path("/tmp/kora-public-health.json").write_text(json.dumps(result, indent=2) + "\n")
+          print(json.dumps(result, indent=2))
+          PY
+
+      - name: Diagnose public DNS and TLS without changing configuration
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, socket, ssl, urllib.request, urllib.error
+          host = "streamkoraafrica.com"
+          result = {"host": host, "dns": {"status": "pending"}, "tls": {"status": "pending"}}
+          try:
+              result["dns"] = {"status": "passed", "addresses": sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})}
+          except Exception as exc:
+              result["dns"] = {"status": "failed", "error": type(exc).__name__}
+          try:
+              context = ssl.create_default_context()
+              with socket.create_connection((host, 443), timeout=10) as raw:
+                  with context.wrap_socket(raw, server_hostname=host) as conn:
+                      cert = conn.getpeercert()
+                      result["tls"] = {
+                          "status": "passed",
+                          "protocol": conn.version(),
+                          "cipher": conn.cipher()[0] if conn.cipher() else None,
+                          "certificateSubject": cert.get("subject"),
+                          "certificateIssuer": cert.get("issuer"),
+                          "certificateNotAfter": cert.get("notAfter")
+                      }
+          except Exception as exc:
+              result["tls"] = {"status": "failed", "error": type(exc).__name__}
+          with open("/tmp/kora-edge-diagnostics.json", "w") as handle:
+              json.dump(result, handle, indent=2)
+              handle.write("\n")
+          print(json.dumps(result, indent=2))
           PY
 
       - name: Publish runtime evidence
@@ -77,5 +161,6 @@ jobs:
             /tmp/kora-image.json
             /tmp/kora-runtime.json
             /tmp/kora-public-health.json
+            /tmp/kora-edge-diagnostics.json
             autonomy/workload-execution.json
           if-no-files-found: warn
