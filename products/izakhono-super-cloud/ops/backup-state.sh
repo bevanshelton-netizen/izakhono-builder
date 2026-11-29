@@ -47,8 +47,9 @@ test -s "$ENCRYPTED"
 (cd "$BACKUP_DIR" && sha256sum "$(basename "$ENCRYPTED")" > "$(basename "$ENCRYPTED").sha256")
 chmod 600 "$ENCRYPTED" "$ENCRYPTED.sha256"
 rm -f "$PLAIN"
-trap - EXIT
 if [[ "$STOPPED" == "1" ]]; then docker compose -f "$COMPOSE_FILE" start node-agent scheduler-engine; fi
+STOPPED=0
+trap - EXIT
 
 echo "Encrypted state backup created: $ENCRYPTED"
 echo "Checksum: $ENCRYPTED.sha256"
