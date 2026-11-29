@@ -73,6 +73,28 @@ test('admin routes require a valid bearer token', async () => {
   });
 });
 
+test('heartbeat capacity is constrained by detected cgroup v2 CPU and memory limits', async () => {
+  await withServer({
+    adminToken: 'test-secret',
+    getCgroupLimits: async () => ({
+      scope: 'cgroup-v2', cpuQuotaCores: 0.5,
+      memoryLimitBytes: 2_000_000_000, memoryCurrentBytes: 1_000_000_000
+    })
+  }, async base => {
+    const response = await fetch(`${base}/v1/heartbeat`, {
+      headers: { authorization: 'Bearer test-secret' }
+    });
+    assert.equal(response.status, 200);
+    const capacity = (await response.json()).capacity;
+    assert.equal(capacity.containerLimits.scope, 'cgroup-v2');
+    assert.equal(capacity.effectiveCpuCores, 0.5);
+    assert.ok(capacity.cpuCount >= capacity.effectiveCpuCores);
+    assert.ok(Math.abs(capacity.loadPerCpu - capacity.load1 / 0.5) < 0.000001);
+    assert.ok(capacity.totalMemoryBytes <= 2_000_000_000);
+    assert.ok(capacity.freeMemoryBytes <= 1_000_000_000);
+  });
+});
+
 test('workload registry validates input and is idempotent without claiming execution', async () => {
   await withServer({ adminToken: 'test-secret' }, async base => {
     const headers = { authorization: 'Bearer test-secret', 'content-type': 'application/json' };
