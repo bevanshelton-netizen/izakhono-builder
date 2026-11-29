@@ -3,7 +3,7 @@ import { dbFetch } from '@/lib/server-db';
 import { createBusinessEngineCheckout } from '@/lib/payment';
 
 /**
- * Creates a provider checkout only when the required Stripe configuration exists.
+ * Creates an iKhokha checkout through the central IZAKHONO PAY service.
  * Browser redirects never activate an order; verified gateway webhooks remain the
  * sole authority for paid-order activation.
  */
@@ -27,9 +27,9 @@ export async function POST(request: Request) {
       });
     }
 
-    const provider = process.env.BUSINESS_ENGINE_PAYMENT_PROVIDER || 'stripe';
-    if (provider !== 'stripe') {
-      return NextResponse.json({ ok: false, error: `Payment provider '${provider}' is not implemented.` }, { status: 503 });
+    const provider = (process.env.BUSINESS_ENGINE_PAYMENT_PROVIDER || 'ikhokha').toLowerCase();
+    if (provider !== 'ikhokha') {
+      return NextResponse.json({ ok: false, error: 'iKhokha is the only approved payment provider.' }, { status: 503 });
     }
 
     const checkout = await createBusinessEngineCheckout(request, order);
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         status: order.status,
       },
       payment: {
-        provider: 'stripe',
+        provider: 'ikhokha',
         configured: true,
         checkoutUrl: checkout.checkoutUrl,
         checkoutReference: checkout.checkoutReference,
