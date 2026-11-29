@@ -116,7 +116,7 @@ export async function adminPasskeyHttpRoute(
         store: stores,
         idleTtlSeconds: 1800,
       });
-      if (!principal || !principal.roles.includes("owner")) return response({ ok: true, authenticated: false });
+      if (!principal || principal.status !== "active" || !principal.roles.includes("owner")) return response({ ok: true, authenticated: false });
       if (!(await fortress.allow({ subjectId: principal.subjectId, action: "admin:access" }))) {
         return response({ ok: true, authenticated: false });
       }
