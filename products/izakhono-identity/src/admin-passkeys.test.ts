@@ -59,7 +59,8 @@ async function main() {
 
   const id = credentials.rows[0].id;
   await service.revokeCredential("owner_1", id, new Date("2026-11-29T00:02:00Z"));
-  await assert.rejects(() => service.finishAuthentication({ challengeId: (await service.beginAuthentication()).challengeId, credentialId: "credential_1", response: {} }), /unavailable/);
+  const revokedAuth = await service.beginAuthentication();
+  await assert.rejects(() => service.finishAuthentication({ challengeId: revokedAuth.challengeId, credentialId: "credential_1", response: {} }), /unavailable/);
 
   allow = false;
   await assert.rejects(() => service.beginEnrollment("owner_1"), /FORTRESS denied/);
