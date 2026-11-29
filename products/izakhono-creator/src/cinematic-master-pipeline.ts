@@ -94,3 +94,12 @@ export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan): strin
     '-movflags', '+faststart', '-f', 'mp4', '/work/output/master.mp4');
   return args;
 }
+
+
+export function buildCinematicVideoConcatManifest(plan: CinematicMasterPlan): string {
+  if (plan.status !== 'ready') throw new Error('Cannot create a render manifest for a blocked master.');
+  return plan.shots.map(shot => [
+    "file '/work/video/" + shot.assetId + ".mp4'",
+    'duration ' + round(shot.durationSeconds),
+  ].join('\\n')).join('\\n') + '\\n';
+}
