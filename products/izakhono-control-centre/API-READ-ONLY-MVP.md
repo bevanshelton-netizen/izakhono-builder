@@ -3,7 +3,7 @@
 **Version:** 1.0  
 **Base path:** `/api/control-centre/v1`  
 **Authentication:** owner session or short-lived scoped service identity; TLS required.  
-**Current implementation status:** contract only. The dashboard intentionally shows an unconnected state until a real authenticated service implements this contract.
+**Current implementation status:** the protected read-only overview route is implemented in the existing IZAKHONO HOST Node runtime. The owner-facing browser route still requires an authenticated same-origin portal/backend-for-frontend (BFF); the runtime bearer token must never be sent to the browser.
 
 ## GET /overview
 
@@ -84,3 +84,12 @@ Write operations are intentionally excluded from this read-only MVP. Deployment,
 ## Source status
 
 The `sources` object reports the independent status of each feed. Each source uses `VERIFIED | STALE | UNAVAILABLE | ERROR` and may include `observedAt` and a bounded `reasonCode`. Empty arrays mean "verified empty" only when the corresponding source status is VERIFIED. If a source is unavailable, the dashboard must say that the feed is unavailable rather than showing "none" or zero.
+
+
+## Runtime implementation and browser boundary
+
+The initial implementation is `GET /api/control-centre/v1/overview` in `products/izakhono-host/runtime/control-plane/server.mjs`. It reuses the existing `HOST_RUNTIME_TOKEN` authorization boundary and returns persisted site-registry and deployment-history information. Runtime-agent inventory, execution-host counts, health, approvals and incidents remain explicitly unavailable until their respective sources are connected.
+
+The dashboard must call a same-origin owner-portal/BFF route. That server-side BFF authenticates the owner session, authorizes access, and injects the runtime bearer token when calling the HOST runtime over a trusted private connection. The bearer token must never be embedded in HTML, JavaScript, browser storage, query parameters or client-visible API responses. Do not expose the HOST runtime's administrative API directly to the public Internet.
+
+The initial runtime endpoint is a snapshot of records held by IZAKHONO HOST. Its `applications` count means registered site records, not proof that those sites are publicly reachable or healthy. Deployment history is a record of operations, not a substitute for runtime acceptance evidence.
