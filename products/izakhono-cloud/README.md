@@ -36,3 +36,14 @@ The V1 control-plane contract layer defines tenant/project/membership records, u
 These are domain contracts and pure decision helpers only. They do not create a database, authenticate tokens, enqueue work, persist audit evidence, calculate live supplier prices, approve spending, or call provider APIs. Job payloads are references to typed work; arbitrary shell commands are not supported. Any future persistence/API implementation must enforce tenant and project scope at the data-access boundary and preserve audit immutability.
 
 The control-plane tests cover job lifecycle and attempt limits, idempotency replay/conflict isolation, stale quota rejection, audit validation and approval-required policy records.
+
+
+## Relationship to the existing SUPER CLOUD platform
+
+The repository already contains `products/izakhono-super-cloud`, including an engine fabric and a prototype control-plane runtime. IZAKHONO CLOUD must not become a second independent cloud runtime or duplicate tenant database.
+
+Current direction: IZAKHONO CLOUD is the customer-facing product and shared contract layer; IZAKHONO SUPER CLOUD is the internal control-plane/engine implementation. FORTRESS provides the trusted identity and security boundary, while IZAKHONO HOST remains a managed hosting product consuming cloud capacity.
+
+The existing SUPER CLOUD server is a prototype: it uses JSON-file state and a single global admin token, lacks tenant/project-scoped route authorization, and its promote handler currently writes health/rollback flags without proving real checks. Do not expose it as a production customer control plane until those issues are resolved.
+
+See [EXISTING-SUPER-CLOUD-INTEGRATION-AUDIT-V1.md](./EXISTING-SUPER-CLOUD-INTEGRATION-AUDIT-V1.md) for the source review, integration boundary and remediation sequence.
