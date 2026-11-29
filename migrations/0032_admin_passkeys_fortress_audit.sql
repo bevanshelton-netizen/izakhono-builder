@@ -13,10 +13,11 @@ CREATE TABLE IF NOT EXISTS izakhono_admin_principals (
 CREATE TABLE IF NOT EXISTS izakhono_admin_passkey_challenges (
   id TEXT PRIMARY KEY,
   challenge TEXT NOT NULL,
-  purpose TEXT NOT NULL CHECK (purpose IN ('registration','authentication')),
+  purpose TEXT NOT NULL CHECK (purpose IN ('registration','authentication','step-up')),
   subject_id TEXT,
   expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  action TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_izakhono_passkey_challenges_expiry
   ON izakhono_admin_passkey_challenges(expires_at);
