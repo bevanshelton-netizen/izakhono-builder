@@ -1,12 +1,12 @@
-# $7 Topic PDF Publishing Programme
+# Topic PDF Publishing Programme
 
 **Owner and author:** Bevan Shelton  
-**Product:** Original, focused, practical topic guides sold at a target price of **US$7 per PDF**.  
+**Product:** Original, focused, practical topic guides sold at **R100 per PDF in South Africa** and **US$7 per PDF internationally**.  
 **Programme boundary:** This is separate from the full-length Book Publishing Programme and separate from Global Campus.
 
 ## What this programme is
 
-The $7 Topic PDF Publishing Programme turns a clearly defined reader need into a standalone, carefully researched, original digital guide. Each product focuses on one topic or one problem and helps the reader understand it and take useful next steps.
+The Topic PDF Publishing Programme turns a clearly defined reader need into a standalone, carefully researched, original digital guide. Each product focuses on one topic or one problem and helps the reader understand it and take useful next steps.
 
 The product is not a full-length book, a chapter extracted from a book, a book converted to PDF, or a generic collection of short slogans. The PDF is the delivery format for a focused knowledge product.
 
@@ -42,7 +42,7 @@ The reader should finish with greater clarity, a practical next step, and a usef
 7. **Rights and editorial review** — confirm originality, source attribution, permissions, privacy and image/font/asset licensing.
 8. **PDF production** — apply consistent readable layout, navigation, metadata, accessibility checks and print-friendly design.
 9. **Release QA** — inspect the rendered PDF, links, page flow, spelling, source list, disclaimers and file integrity.
-10. **Publish and learn** — release at the US$7 target price, monitor legitimate customer feedback and update when facts or regulations change.
+10. **Publish and learn** — release at the applicable market price, monitor legitimate customer feedback and update when facts or regulations change.
 
 ## Editorial minimum
 
@@ -102,12 +102,12 @@ Each product record should include:
 - Draft, review, approved, published, update-needed or withdrawn status
 - Version, publication date and next review date
 - PDF file reference, page count and accessibility/QA status
-- Price target (USD 7) and actual storefront price
+- Market prices (ZAR 100 in South Africa; USD 7 internationally), plus actual charged amount/currency
 - Sales/distribution links once approved
 
 ## Commercial rule
 
-The intended standard price is **US$7 per focused PDF guide**. Local currency pricing, taxes, platform fees, discounts, bundles or payment arrangements may be added only as separately considered commercial decisions. No paid hosting, subscriptions, domains, advertising or infrastructure may be provisioned without explicit approval.
+The approved list prices are **R100 (ZAR) per guide for South African customers** and **US$7 (USD) per guide for international customers**. These are separate market prices, not an exchange-rate conversion. Determine the market from verified billing country, show the exact currency before checkout, and persist the amount/currency on the order. International checkout must remain unavailable unless the configured IZAKHONO PAY route supports and verifies exact USD collection. Taxes, fees and mandatory disclosures are handled separately. See `PRICING-POLICY.md`. No paid hosting, subscriptions, domains, advertising or infrastructure may be provisioned without explicit approval.
 
 ## Relationship to the other programmes
 
