@@ -65,3 +65,11 @@ CREATE TABLE IF NOT EXISTS fortress_security_audit_events (
 );
 CREATE INDEX IF NOT EXISTS idx_fortress_audit_principal_time
   ON fortress_security_audit_events(principal_id, occurred_at);
+
+CREATE TABLE IF NOT EXISTS izakhono_admin_passkey_rate_limits (
+  bucket_key TEXT PRIMARY KEY,
+  window_start TEXT NOT NULL,
+  attempt_count INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_izakhono_passkey_rate_window
+  ON izakhono_admin_passkey_rate_limits(window_start);
