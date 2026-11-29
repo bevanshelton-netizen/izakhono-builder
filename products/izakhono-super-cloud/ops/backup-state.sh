@@ -9,6 +9,8 @@ BACKUP_DIR="${STATE_BACKUP_DIR:-$ROOT_DIR/backups/super-cloud}"
 : "${AGE_RECIPIENT:?Set AGE_RECIPIENT to the public age recipient key}"
 command -v age >/dev/null 2>&1 || { echo "age is required on the operator host" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "docker is required on the operator host" >&2; exit 1; }
+: "${SUPER_CLOUD_ADMIN_TOKEN:=state-ops-placeholder}"
+export SUPER_CLOUD_ADMIN_TOKEN
 docker compose version >/dev/null
 
 mkdir -p "$BACKUP_DIR"
