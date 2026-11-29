@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const PORT = Number.parseInt(process.env.PORT ?? "8080", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
@@ -128,7 +130,7 @@ code{overflow-wrap:anywhere}
 </body>
 </html>`;
  
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   createHostServer().listen(PORT, HOST, () => {
     process.stdout.write(`IZAKHONO HOST control plane listening on ${HOST}:${PORT}\n`);
   });
