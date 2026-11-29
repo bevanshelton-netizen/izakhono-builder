@@ -38,6 +38,8 @@ services:
     volumes: ["./node-agent:/app:ro"]
     environment:
       PORT: 8193
+      HOST: 127.0.0.1
+      OCI_RUNTIME_ENABLED: ${OCI_RUNTIME_ENABLED:-false}
       NODE_REGION: za-jhb-01
       CAPACITY_CLASS: owned
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
