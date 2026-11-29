@@ -11,7 +11,7 @@ const regions = new Map([
   ['us-east-01',{region:'us-east-01',class:'external-fallback',available:true} ]
 ]);
 function json(res,status,b){res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(b));}
-function auth(req){return !ADMIN_TOKEN || req.headers.authorization===`Bearer ${ADMIN_TOKEN}`;}
+function auth(req){return Boolean(ADMIN_TOKEN) && req.headers.authorization===`Bearer ${ADMIN_TOKEN}`;}
 async function body(req){let s='';for await(const c of req)s+=c;return s?JSON.parse(s):{};}
 function choose(input){
   const requested=input.region;
