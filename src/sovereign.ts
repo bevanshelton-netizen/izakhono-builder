@@ -1334,7 +1334,6 @@ export default {
     // only after resolving a live server-side passkey session and FORTRESS policy.
     const trustedHeaders = new Headers(req.headers);
     trustedHeaders.delete('x-izakhono-admin-session');
-    req = new Request(req, { headers: trustedHeaders });
     try {
       const stores = new D1PasskeyStores(env.DB);
       const principal = await resolveAdminSession({
@@ -1347,15 +1346,12 @@ export default {
           subjectId: principal.subjectId,
           action: 'admin:access',
         });
-        if (allowed) {
-          const authenticatedHeaders = new Headers(req.headers);
-          authenticatedHeaders.set('x-izakhono-admin-session', 'verified');
-          req = new Request(req, { headers: authenticatedHeaders });
-        }
+        if (allowed) trustedHeaders.set('x-izakhono-admin-session', 'verified');
       }
     } catch {
       // Fail closed: the request continues without the internal owner marker.
     }
+    req = new Request(req, { headers: trustedHeaders });
 
     const url = new URL(req.url);
     const passkeyRoute = await adminPasskeyHttpRoute(req, env, ownerAuthorized);
