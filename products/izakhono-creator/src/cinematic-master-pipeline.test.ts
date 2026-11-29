@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildAudioProductionTasks, buildCinematicMasterFfmpegArgs, compileCinematicMaster } from './cinematic-master-pipeline';
+import { buildAudioProductionTasks, buildCinematicMasterFfmpegArgs, buildCinematicVideoConcatManifest, compileCinematicMaster } from './cinematic-master-pipeline';
 
 const shots = [
   { sequence: 2, shotId: 'shot_002', assetId: 'video_002', durationSeconds: 12, approved: true, evidence: 'approved-shot-2' },
@@ -16,6 +16,11 @@ assert.equal(plan.durationSeconds, 30);
 assert.deepEqual(plan.shots.map(s => s.sequence), [1, 2]);
 assert.equal(plan.audioTasks.length, 3);
 assert.deepEqual(buildAudioProductionTasks('faith-storm').map(task => task.kind), ['dialogue', 'music', 'sound-design']);
+
+const manifest = buildCinematicVideoConcatManifest(plan);
+assert.ok(manifest.indexOf("video_001.mp4") < manifest.indexOf("video_002.mp4"));
+assert.ok(manifest.includes('duration 18'));
+assert.ok(manifest.includes('duration 12'));
 
 const args = buildCinematicMasterFfmpegArgs(plan);
 assert.ok(args.includes('/work/video.concat.txt'));
@@ -37,6 +42,7 @@ const missingRights = compileCinematicMaster({
 assert.equal(missingRights.status, 'blocked');
 assert.equal(missingRights.checks.find(check => check.id === 'audio-rights-cleared')?.passed, false);
 assert.throws(() => buildCinematicMasterFfmpegArgs(missingRights));
+assert.throws(() => buildCinematicVideoConcatManifest(missingRights));
 
 const missingDialogue = compileCinematicMaster({
   projectId: 'faith-storm', fps: 30, width: 1080, height: 1920,
