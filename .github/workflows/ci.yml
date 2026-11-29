@@ -171,6 +171,9 @@ jobs:
       - name: Validate IZAKHONO Control Centre dashboard
         run: npm run control-centre:validate
 
+      - name: Validate IZAKHONO Control Centre operation contract
+        run: npm run control-centre:operations:test
+
       - name: Validate generated release-channel pack
         shell: bash
         run: |
