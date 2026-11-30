@@ -27,7 +27,9 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
       if (!identity) return { ok:false, error:'authenticated_requester_required' };
       const validation = validateOperationEnvelope(envelope);
       if (!validation.ok) return { ok:false, error:validation.error, fields:validation.fields };
-      return store.createDraft({ ...envelope, requestedBy:identity.subject });
+      // The actor is always derived from the trusted resolver, never the client.
+      const { requestedBy: _untrustedActor, ...request } = envelope;
+      return store.createDraft({ ...request, requestedBy:identity.subject });
     },
 
     async evaluate(operationId, context) {
@@ -42,22 +44,22 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
       let decision;
       try { decision = await evaluatePolicy({ operation:checking.operation, requester:{ subject:identity.subject, role:identity.role ?? null } }); }
       catch { await store.transition(operationId, 'FAILED'); return { ok:false, error:'policy_service_unavailable' }; }
-      if (!decision || !['ALLOW','DENY','REQUIRE_APPROVAL'].includes(decision.decision)) {
+      if (!decision || !['ALLOW','DENY','REQUIRE_APPROVAL'].includes(decision.decision) || !validRef(decision.policyReference)) {
         await store.transition(operationId, 'FAILED');
         return { ok:false, error:'policy_decision_invalid' };
       }
       if (decision.decision === 'DENY') {
-        const failed = await store.transition(operationId, 'FAILED', { policyDecision:'DENY' });
+        const failed = await store.transition(operationId, 'FAILED', { policyDecision:'DENY', policyReference:decision.policyReference });
         return { ok:false, error:'policy_denied', operation:failed.operation };
       }
       if (decision.decision === 'REQUIRE_APPROVAL' || checking.operation.requiresApproval === true) {
         const waiting = await store.transition(operationId, 'AWAITING_APPROVAL', {
           policyDecision:decision.decision,
-          policyReference:validRef(decision.policyReference) ? decision.policyReference : null
+          policyReference:decision.policyReference
         });
         return waiting.ok ? { ok:true, awaitingApproval:true, operation:waiting.operation } : waiting;
       }
-      return store.transition(operationId, 'READY', { policyDecision:'ALLOW', policyReference:validRef(decision.policyReference) ? decision.policyReference : null });
+      return store.transition(operationId, 'READY', { policyDecision:'ALLOW', policyReference:decision.policyReference });
     },
 
     async approve(operationId, approvalProof, context) {
@@ -66,12 +68,22 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
       const operation = await store.get(operationId);
       if (!operation) return { ok:false, error:'operation_not_found' };
       if (!['owner','approver'].includes(identity.role)) return { ok:false, error:'approval_role_required' };
+      if (identity.subject === operation.requestedBy) return { ok:false, error:'four_eyes_approval_required' };
       if (operation.state !== 'AWAITING_APPROVAL') return { ok:false, error:'approval_not_pending' };
       let verified;
       try { verified = await verifyApproval({ operation, approvalProof, approver:{ subject:identity.subject, role:identity.role ?? null } }); }
       catch { return { ok:false, error:'approval_service_unavailable' }; }
-      if (!verified || verified.valid !== true || !validRef(verified.approvalReference) || verified.policyDecision !== 'ALLOW') return { ok:false, error:'approval_not_verified' };
-      return store.transition(operationId, 'READY', { policyDecision:'ALLOW', approvalReference:verified.approvalReference });
+      if (!verified || verified.valid !== true || verified.operationId !== operationId ||
+          verified.approverSubject !== identity.subject || !validRef(verified.approvalReference) ||
+          verified.policyDecision !== 'ALLOW' || !validRef(verified.policyReference)) {
+        return { ok:false, error:'approval_not_verified' };
+      }
+      return store.transition(operationId, 'READY', {
+        policyDecision:'ALLOW',
+        policyReference:verified.policyReference,
+        approvalReference:verified.approvalReference,
+        approvedBy:identity.subject
+      });
     },
 
     async get(operationId, context) {
