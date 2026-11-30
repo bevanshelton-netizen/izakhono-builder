@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { verifyOperatorToken, authorizeRole, auditOperatorEvent } from "./auth.mjs";
@@ -92,14 +93,15 @@ export function createHostServer() {
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
+      const nonce = randomBytes(18).toString("base64");
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
-        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer"
       });
-      return res.end(DASHBOARD);
+      return res.end(DASHBOARD.replaceAll("__CSP_NONCE__", nonce));
     }
 
     return sendJson(res, 404, { error: "not-found" });
@@ -112,7 +114,7 @@ const DASHBOARD = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IZAKHONO HOST — Control Plane</title>
-<style>
+<style nonce="__CSP_NONCE__">
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10141c;color:#eef2f7}
 body{max-width:960px;margin:0 auto;padding:2rem 1.25rem}
 header{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid #303947;padding-bottom:1rem}
@@ -130,7 +132,7 @@ code{overflow-wrap:anywhere}
 <div id="status" class="warning" role="status">Loading verified control-plane status…</div>
 <div id="cards" class="grid"></div>
 <p class="muted">This console is an engineering foundation, not a public customer portal. Authentication, tenant isolation and an approved runtime are required before external exposure or provisioning.</p>
-<script>
+<script nonce="__CSP_NONCE__">
 (async()=>{
  const status=document.querySelector("#status"),cards=document.querySelector("#cards");
  try{
