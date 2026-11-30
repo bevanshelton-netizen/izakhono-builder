@@ -15,6 +15,7 @@ Shared construction-to-operations governance foundation for IZAKHONO physical an
 - Project-scoped authorization before reads and writes, with identity and policy supplied by injected IZAKHONO control-plane adapters.
 - A deny-by-default role policy for platform administrators, chief supervisors, project supervisors, project members and auditors.
 - A verified-principal adapter that bridges a trusted FORTRESS/identity verifier into API authentication, role checks and project enumeration. It does not parse or trust client-supplied role claims.
+- A D1-store authorization resolver that re-resolves the actor's principal from a trusted identity/membership source and enforces the same project-scoped role policy on persistence operations.
 - Incident transitions use the domain state machine; approval-gated resolution calls an injected approval verifier rather than trusting a caller-supplied approval ID.
 - SQL migration with relational constraints, indexes and append-only audit-event triggers.
 - Authorization callback boundary: the adapter delegates identity and permission decisions to the existing IZAKHONO control plane; it does not create a competing identity system.
@@ -29,7 +30,7 @@ npm run command-centre:test
 npm run command-centre:typecheck
 ```
 
-The tests cover domain rules, D1 adapter authorization/audit batching, API authentication and scope enforcement, project listing, overview aggregation, payload validation, incident-transition guards, role permissions and rejection of forged actor objects. The API tests use injected fakes; they do not replace integration tests against the live identity provider or a real D1-compatible database.
+The tests cover domain rules, D1 adapter authorization/audit batching, API authentication and scope enforcement, project listing, overview aggregation, payload validation, incident-transition guards, role permissions, D1 store authorization and rejection of forged actor objects. The API tests use injected fakes; they do not replace integration tests against the live identity provider or a real D1-compatible database.
 
 ## Migration
 
