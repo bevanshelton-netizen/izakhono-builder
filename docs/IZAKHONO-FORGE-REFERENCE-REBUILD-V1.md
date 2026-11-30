@@ -24,11 +24,15 @@ Add a first-party workflow that can study a website or application the owner is 
 - Explicit queued stages for study, specification, build, visual comparison, functional testing, security and packaging.
 - Response marks reference work `INTAKE_ONLY`; no claim that a page was captured, rebuilt, tested or deployed.
 - Reference URL is included in the persisted job prompt when the existing Supabase queue is configured; local fallback remains available.
+- A reference-study worker is registered in the existing supervisor and is now eligible for execution by the scheduled worker pump.
+- FORGE can optionally dispatch reference-study work to the existing worker API when `FORGE_WORKER_API_URL` and `FORGE_WORKER_API_TOKEN` are configured.
+- The registry worker adapter accepts a fixed, administrator-configured HTTPS `REFERENCE_CAPTURE_ENDPOINT` plus `REFERENCE_CAPTURE_TOKEN`; it never accepts a provider endpoint from the user request. The capture provider must return policy attestations and screenshot evidence.
 
 ## Not yet implemented / release blockers
 
-- Isolated browser capture worker with screenshot, DOM/accessibility tree and asset inventory.
-- SSRF-safe DNS resolution and egress policy at capture time, including DNS rebinding protection and blocking private IPv4/IPv6, metadata endpoints and redirects to prohibited destinations.
+- Actual isolated browser-capture provider is not yet provisioned or configured. The adapter and evidence contract exist, but there is no verified capture endpoint yet.
+- Screenshot, DOM/accessibility tree and asset inventory capture, beyond the initial screenshot-evidence contract.
+- Provider-side SSRF-safe DNS resolution and network egress policy at capture time, including DNS rebinding protection and blocking private IPv4/IPv6, metadata endpoints and redirects to prohibited destinations. The registry adapter's HTTPS allow-check is not a substitute for provider-side egress enforcement.
 - Clean-room spec compiler and generated source workspace.
 - Screenshot/layout comparison with measurable acceptance thresholds.
 - Real interaction tests and test evidence.
@@ -68,3 +72,16 @@ Benchmark against Craft Anything and leading prompt-to-app builders using the sa
 - successful verification and rollback.
 
 Do not claim superiority until the same test set is run and results are recorded.
+
+
+## Runtime wiring contract
+
+The Forge web application may be configured with:
+- `FORGE_WORKER_API_URL`: base HTTPS URL of the existing IZAKHONO registry worker API.
+- `FORGE_WORKER_API_TOKEN`: bearer token for that API.
+
+The registry worker runtime may be configured with:
+- `REFERENCE_CAPTURE_ENDPOINT`: fixed HTTPS endpoint of the isolated browser service.
+- `REFERENCE_CAPTURE_TOKEN`: secret used only for server-to-server authentication.
+
+Do not put these secrets in browser code, repository files, or user-visible responses. Do not create a paid external browser account or a new VM just to satisfy this integration without explicit cost approval. The currently enrolled owner laptop was offline during the latest infrastructure check, so no local browser service could be provisioned or verified in this pass.
