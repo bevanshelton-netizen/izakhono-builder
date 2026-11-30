@@ -26,7 +26,7 @@ export function createCommandCentreIdentityAdapter(options: CommandCentreIdentit
       verified.set(actor, principal);
       return actor;
     },
-    authorize(actor: CommandCentreActor, action: string, projectId?: string): boolean {
+    async authorize(actor: CommandCentreActor, action: string, projectId?: string): Promise<boolean> {
       const principal = verified.get(actor);
       if (!principal) return false;
       return createCommandCentreAccessPolicy(principal).authorize(action, projectId);
