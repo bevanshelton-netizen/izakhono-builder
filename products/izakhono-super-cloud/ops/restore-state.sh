@@ -5,17 +5,13 @@ umask 077
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 COMPOSE_FILE="$ROOT_DIR/products/izakhono-super-cloud/engines/docker-compose.engines.yml"
-BACKUP_DIR="$ROOT_DIR/backups/super-cloud"
-if printenv STATE_BACKUP_DIR >/dev/null 2>&1; then BACKUP_DIR="$(printenv STATE_BACKUP_DIR)"; fi
+BACKUP_DIR="${STATE_BACKUP_DIR:-$ROOT_DIR/backups/super-cloud}"
 
 : "${AGE_IDENTITY:?Set AGE_IDENTITY to the private age identity file}"
 : "${AGE_RECIPIENT:?Set AGE_RECIPIENT so a pre-restore safety backup can be made}"
 : "${BACKUP_FILE:?Set BACKUP_FILE to the encrypted backup filename}"
 : "${CONFIRM_RESTORE:?Set CONFIRM_RESTORE=YES to confirm the destructive restore}"
-if [[ "$CONFIRM_RESTORE" != "YES" ]]; then
-  echo "Restore cancelled: CONFIRM_RESTORE must equal YES" >&2
-  exit 1
-fi
+[[ "$CONFIRM_RESTORE" == "YES" ]] || { echo "Restore cancelled: CONFIRM_RESTORE must equal YES" >&2; exit 1; }
 if [[ "$BACKUP_FILE" == */* || "$BACKUP_FILE" == *..* || "$BACKUP_FILE" != *.tar.gz.age ]]; then
   echo "BACKUP_FILE must be a basename ending in .tar.gz.age" >&2
   exit 1
@@ -57,10 +53,15 @@ if printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
   echo "Unsafe archive path detected" >&2
   exit 1
 fi
-# Only the two expected state trees may be restored; reject unexpected top-level paths.
-if printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Ev '^(node-agent|scheduler-engine)(/.*)?
+# Accept only entries inside the two state roots and require both roots.
+if printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Ev '^(node-agent|scheduler-engine)(/.*)?$' | grep -q .; then
+  echo "Unexpected path in state archive" >&2
+  exit 1
+fi
+printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '^node-agent/?$' || { echo "node-agent state is missing" >&2; exit 1; }
+printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '^scheduler-engine/?$' || { echo "scheduler-engine state is missing" >&2; exit 1; }
 
-# Preserve the current state before any destructive operation.
+# Preserve current state before the destructive restore.
 AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
 
 docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
@@ -76,77 +77,6 @@ docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
    ! find /tmp/restore -type l -print -quit | grep -q . &&
    ! find /tmp/restore -type f -links +1 -print -quit | grep -q . &&
    ! find /tmp/restore -mindepth 1 ! -type d ! -type f -print -quit | grep -q . &&
-   find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   cp -a /tmp/restore/node-agent/. /node-state/ &&
-   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
-   chown -R 10001:10001 /node-state /scheduler-state'
-
-RESTORE_OK=1
-echo "State restored from $BACKUP_FILE. Services will now be restarted."
- | grep -q .; then
-  echo "Unexpected path in state archive" >&2
-  exit 1
-fi
-printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '^node-agent/?
-
-# Preserve the current state before any destructive operation.
-AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
-
-docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
-SERVICES_STOPPED=1
-
-docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
-  -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
-  'mkdir -p /tmp/restore &&
-   tar -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
-   test -d /tmp/restore/node-agent &&
-   test -d /tmp/restore/scheduler-engine &&
-   find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   cp -a /tmp/restore/node-agent/. /node-state/ &&
-   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
-   chown -R 10001:10001 /node-state /scheduler-state'
-
-RESTORE_OK=1
-echo "State restored from $BACKUP_FILE. Services will now be restarted."
-
-printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '^scheduler-engine/?
-
-# Preserve the current state before any destructive operation.
-AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
-
-docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
-SERVICES_STOPPED=1
-
-docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
-  -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
-  'mkdir -p /tmp/restore &&
-   tar -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
-   test -d /tmp/restore/node-agent &&
-   test -d /tmp/restore/scheduler-engine &&
-   find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   cp -a /tmp/restore/node-agent/. /node-state/ &&
-   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
-   chown -R 10001:10001 /node-state /scheduler-state'
-
-RESTORE_OK=1
-echo "State restored from $BACKUP_FILE. Services will now be restarted."
-
-
-# Preserve the current state before any destructive operation.
-AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
-
-docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
-SERVICES_STOPPED=1
-
-docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
-  -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
-  'mkdir -p /tmp/restore &&
-   tar -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
-   test -d /tmp/restore/node-agent &&
-   test -d /tmp/restore/scheduler-engine &&
    find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
    find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
    cp -a /tmp/restore/node-agent/. /node-state/ &&
