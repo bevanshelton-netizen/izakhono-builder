@@ -72,7 +72,20 @@ export function createNodeAgentServer({
   getCgroupLimits = readCgroupV2Limits,
   dataDir = process.env.DATA_DIR || '/var/lib/node-agent'
 } = {}) {
-  const capacityProvider = getCapacity || (() => sampleCapacity(dataDir, getCgroupLimits));
+  let previousCgroupCpuSample = null;
+  const capacityProvider = getCapacity || (async () => {
+    const capacity = await sampleCapacity(dataDir, getCgroupLimits);
+    const limits = capacity.containerLimits;
+    let containerCpu = null;
+    if (limits?.scope === 'cgroup-v2' && Number.isSafeInteger(limits.cpuUsageUsec)) {
+      const current = { ...limits, sampledAt: capacity.sampledAt };
+      containerCpu = deriveCgroupCpuRates(previousCgroupCpuSample, current);
+      previousCgroupCpuSample = current;
+    } else {
+      previousCgroupCpuSample = null;
+    }
+    return { ...capacity, containerCpu };
+  });
   const workloads = new Map();
   let stateLoaded = false;
   let writeQueue = Promise.resolve();
