@@ -49,6 +49,40 @@ function stepsFor(intent, mode = 'build') {
   return [...common.slice(0,2), ...extras, ...common.slice(2)];
 }
 
+
+async function dispatchReferenceStudy(referenceUrl) {
+  const base = process.env.FORGE_WORKER_API_URL;
+  const token = process.env.FORGE_WORKER_API_TOKEN;
+  if (!base || !token) return { configured: false, status: 'NOT_CONNECTED' };
+  let endpoint;
+  try { endpoint = new URL(base); } catch { return { configured: true, status: 'CONFIGURATION_INVALID' }; }
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || (endpoint.port && endpoint.port !== '443')) {
+    return { configured: true, status: 'CONFIGURATION_INVALID' };
+  }
+  endpoint.pathname = '/workers/dispatch';
+  endpoint.search = '';
+  endpoint.hash = '';
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ workerId: 'reference-study-worker', input: { url: referenceUrl } }),
+      signal: AbortSignal.timeout(15000),
+      cache: 'no-store',
+    });
+    const payload = await response.json().catch(() => ({}));
+    return {
+      configured: true,
+      status: response.ok ? (payload.status || (payload.accepted ? 'ACCEPTED' : 'QUEUED')) : 'DISPATCH_REJECTED',
+      accepted: payload.accepted === true,
+      jobId: payload.jobId || payload.job?.id || null,
+      reason: payload.reason || payload.error || null,
+    };
+  } catch {
+    return { configured: true, status: 'DISPATCH_UNAVAILABLE' };
+  }
+}
+
 async function sb(path, options = {}) {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -84,7 +118,8 @@ export async function POST(req) {
 
   try {
     if (!SUPABASE_URL || !SUPABASE_KEY) {
-      return NextResponse.json({ source: 'owned-local-queue', persisted: false, job: { prompt, ...(referenceUrl ? { referenceUrl } : {}), ...localPlan } });
+      const workerExecution = referenceUrl ? await dispatchReferenceStudy(referenceUrl) : null;
+      return NextResponse.json({ source: 'owned-local-queue', persisted: false, ...(workerExecution ? { workerExecution } : {}), job: { prompt, ...(referenceUrl ? { referenceUrl } : {}), ...localPlan } });
     }
 
     const workspace = (await sb('forge_workspaces?slug=eq.izakhono-forge&limit=1'))?.[0] || (await sb('forge_workspaces', { method: 'POST', body: JSON.stringify({ name: 'IZAKHONO FORGE', slug: 'izakhono-forge' }) }))?.[0];
@@ -92,7 +127,8 @@ export async function POST(req) {
     const job = (await sb('forge_jobs', { method: 'POST', body: JSON.stringify({ project_id: project.id, prompt: storedPrompt, intent, status: 'QUEUED', priority: 50 }) }))?.[0];
     await sb('forge_job_steps', { method: 'POST', body: JSON.stringify(steps.map(([stepKey, workerType], i) => ({ job_id: job.id, step_key: stepKey, worker_type: workerType, status: 'QUEUED', depends_on: i ? [steps[i - 1][0]] : [] }))) });
     await sb('forge_events', { method: 'POST', body: JSON.stringify({ job_id: job.id, project_id: project.id, event_type: 'JOB_QUEUED', actor: 'forge-command', payload: { intent, stepCount: steps.length } }) });
-    return NextResponse.json({ source: 'owned-control-plane', persisted: true, job: { id: job.id, prompt, ...(referenceUrl ? { referenceUrl } : {}), ...localPlan } });
+    const workerExecution = referenceUrl ? await dispatchReferenceStudy(referenceUrl) : null;
+    return NextResponse.json({ source: 'owned-control-plane', persisted: true, ...(workerExecution ? { workerExecution } : {}), job: { id: job.id, prompt, ...(referenceUrl ? { referenceUrl } : {}), ...localPlan } });
   } catch (error) {
     return NextResponse.json({ source: 'owned-local-queue', persisted: false, warning: 'control_plane_unavailable', job: { prompt, ...(referenceUrl ? { referenceUrl } : {}), ...localPlan }, error: error instanceof Error ? error.message : 'unknown_error' }, { status: 202 });
   }
