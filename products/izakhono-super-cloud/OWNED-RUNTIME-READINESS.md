@@ -158,3 +158,8 @@ When cgroup v2 `cpu.stat` is available, NODE01 reports cumulative `usage_usec`, 
 ### Interval CPU utilization and throttling
 
 The node agent derives interval telemetry from successive cgroup v2 `cpu.stat` samples. `cpuCoresUsed` is the change in cumulative CPU usage divided by elapsed wall time (so values may exceed one core when multiple CPUs are available). `throttledPeriodPercent` is the fraction of scheduling periods in the interval that experienced throttling. The first sample establishes a baseline and returns no interval; non-increasing timestamps, missing counters, or any counter reset also return no interval and establish a fresh baseline. These rates are diagnostic telemetry only: scheduler admission does not yet gate on them. Host load average remains separately labelled and is not represented as container utilization.
+
+
+### Scheduler CPU-pressure admission gate
+
+When a fresh cgroup v2 interval is available, the scheduler additionally requires a well-formed interval between 250 ms and 120 seconds, measured CPU consumption no greater than 90% of effective CPU quota, and throttled scheduling periods no greater than 20%. If any supplied interval is malformed or exceeds a threshold, both schedule and dispatch are refused. The first sample (no interval yet) may use the existing host-load, memory, and disk gates; this preserves first-contact operation while avoiding treating host load as container CPU usage. The interval is diagnostic/admission telemetry, not a performance guarantee. Thresholds are conservative defaults and should be reviewed against measured workload profiles before production use.
