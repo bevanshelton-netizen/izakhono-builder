@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createOperationService } from './operation-service.mjs';
+
+const envelope = () => ({ operationId:'op_12345678', idempotencyKey:'idem-123', action:'service.restart', environment:'staging', productId:'product-a', requestedBy:'untrusted-client-value', parameters:{service:'web'}, createdAt:'2026-11-30T00:00:00.000Z', expiresAt:'2026-12-01T00:00:00.000Z' });
+function fixture({decision='REQUIRE_APPROVAL', approval={valid:true,policyDecision:'ALLOW',approvalReference:'apr_verified_01'}}={}) {
+  const items=new Map();
+  const store={
+    async createDraft(value) { const operation={...value,state:'DRAFT',mutating:true,requiresApproval:true}; items.set(value.operationId,operation); return {ok:true,created:true,operation}; },
+    async get(id) { return items.get(id) ?? null; },
+    async transition(id,next,trust={}) { const current=items.get(id); if(!current) return {ok:false,error:'operation_not_found'}; const operation={...current,...trust,state:next}; items.set(id,operation); return {ok:true,operation}; }
+  };
+  const service=createOperationService({store,resolveRequester:async context=>context?.identity ?? null,evaluatePolicy:async()=>({decision,policyReference:'policy-v1'}),verifyApproval:async()=>approval});
+  return {service,items};
+}
+const context={identity:{status:'active',subject:'owner-1',role:'owner'}};
+
+test('requires authenticated requester and overwrites client actor',async()=>{
+  const {service,items}=fixture();
+  assert.equal((await service.submit(envelope(),{})).error,'authenticated_requester_required');
+  const result=await service.submit(envelope(),context);
+  assert.equal(result.ok,true); assert.equal(items.get('op_12345678').requestedBy,'owner-1');
+});
+
+test('mutating operation waits for approval; invalid approval cannot release it',async()=>{
+  const {service,items}=fixture(); await service.submit(envelope(),context);
+  const evaluated=await service.evaluate('op_12345678',context);
+  assert.equal(evaluated.awaitingApproval,true); assert.equal(items.get('op_12345678').state,'AWAITING_APPROVAL');
+  const denied=fixture({approval:{valid:false}}); await denied.service.submit(envelope(),context); await denied.service.evaluate('op_12345678',context);
+  assert.equal((await denied.service.approve('op_12345678',{},context)).error,'approval_not_verified');
+  assert.equal(denied.items.get('op_12345678').state,'AWAITING_APPROVAL');
+});
+
+test('only trusted approval adapter can move an operation to READY',async()=>{
+  const {service,items}=fixture(); await service.submit(envelope(),context); await service.evaluate('op_12345678',context);
+  const result=await service.approve('op_12345678',{opaque:'proof'},context);
+  assert.equal(result.ok,true); assert.equal(result.operation.state,'READY');
+  assert.equal(result.operation.approvalReference,'apr_verified_01');
+  assert.equal(typeof service.transition,'undefined'); assert.equal(typeof service.execute,'undefined');
+});
+
+test('policy denial fails closed and no executor is exposed',async()=>{
+  const {service,items}=fixture({decision:'DENY'}); await service.submit(envelope(),context);
+  const result=await service.evaluate('op_12345678',context);
+  assert.equal(result.error,'policy_denied'); assert.equal(items.get('op_12345678').state,'FAILED');
+  assert.equal(typeof service.execute,'undefined');
+});
+
+test('constructor requires trusted dependencies',()=>assert.throws(()=>createOperationService({}),/TRUSTED_OPERATION_STORE_REQUIRED/));
