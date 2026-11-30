@@ -104,11 +104,11 @@ cat > "$TMP/backup-bin/age" <<'AGE_BACKUP'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 [[ "$1" == "-r" ]]
-while (($#)); do
-  if [[ "$1" == "-o" ]]; then shift; OUT="$1"; fi
-  shift
-done
-cp "$3" "$OUT"
+shift 2
+[[ "$1" == "-o" ]]
+OUT="$2"
+INPUT="$3"
+cp "$INPUT" "$OUT"
 AGE_BACKUP
 chmod +x "$TMP/backup-bin/docker" "$TMP/backup-bin/age"
 
