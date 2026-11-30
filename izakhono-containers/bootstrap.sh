@@ -11,7 +11,8 @@ restore_echo() {
     echo_disabled=0
   fi
 }
-trap restore_echo EXIT HUP INT TERM
+trap restore_echo EXIT
+trap 'restore_echo; exit 1' HUP INT TERM
 command -v openssl >/dev/null 2>&1 || fail "OpenSSL is required to generate secrets."
 command -v docker >/dev/null 2>&1 || fail "Docker is required."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required."
