@@ -71,3 +71,16 @@ test("idempotency keys are operation-scoped", async () => {
   assert.equal(redemption.type, "redeem");
   assert.equal((await ledger.balance("acct-a")).availableUnits, 15);
 });
+
+test("high-contention redemptions preserve the balance and campaign budget", async () => {
+  const ledger = await fixture();
+  await ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 100, idempotencyKey: "stress-grant" });
+  const attempts = await Promise.allSettled(Array.from({ length: 100 }, (_, i) =>
+    ledger.redeem({ accountId: "acct-a", benefitId: "benefit-a", units: 2, idempotencyKey: "stress-" + i })
+  ));
+  assert.equal(attempts.filter(x => x.status === "fulfilled").length, 50);
+  assert.equal((await ledger.balance("acct-a")).availableUnits, 0);
+  const campaign = await ledger.campaign("camp-a");
+  assert.equal(campaign.reservedUnits, 100);
+  assert.equal(campaign.redeemedUnits + campaign.reservedUnits, campaign.grantedUnits);
+});
