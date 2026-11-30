@@ -1,6 +1,7 @@
 import {registryFetch} from './api';
 import {workerControl,pumpWorkers} from './worker-supervisor';
 import {createWorkerHandlers} from './worker-handlers';
+import {createReferenceStudyWorkerHandlers,type ReferenceCaptureReport} from './reference-rebuild-worker';
 import {createGitHubReadOnlyBuildVerifier} from './github-build-verifier';
 import {controlPlaneStatus} from './control-plane';
 import {diagnoseControlPlane} from './control-plane-diagnostics';
@@ -11,13 +12,38 @@ import {D1RegistrarStore,D1RegistrarDb} from './d1-registrar-store';
 import {D1RegistrationOrderStore} from './d1-registration-order';
 import {NativeBuilderCore,systemBuilderClock,type RiskClass} from '../products/izakhono-native-builder/src/index';
 import {D1BuilderStore} from '../products/izakhono-native-builder/src/d1-store';
-interface Env{DB:D1Database;REGISTRY_TOKEN_SHA256?:string;APP_ENV?:string;GITHUB_TOKEN?:string;BUILD_ALLOWED_REPOSITORIES?:string}
+interface Env{DB:D1Database;REGISTRY_TOKEN_SHA256?:string;APP_ENV?:string;GITHUB_TOKEN?:string;BUILD_ALLOWED_REPOSITORIES?:string;REFERENCE_CAPTURE_ENDPOINT?:string;REFERENCE_CAPTURE_TOKEN?:string}
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 function buildHandlers(env:Env){
  if(!env.GITHUB_TOKEN||!env.BUILD_ALLOWED_REPOSITORIES)return undefined;
  const allowed=env.BUILD_ALLOWED_REPOSITORIES.split(',').map(value=>value.trim()).filter(Boolean);
  if(!allowed.length)return undefined;
  return createWorkerHandlers(createGitHubReadOnlyBuildVerifier({token:env.GITHUB_TOKEN,allowedRepositories:allowed}));
+}
+function referenceCaptureProvider(env:Env){
+ if(!env.REFERENCE_CAPTURE_ENDPOINT||!env.REFERENCE_CAPTURE_TOKEN)return undefined;
+ let endpoint:URL;
+ try{endpoint=new URL(env.REFERENCE_CAPTURE_ENDPOINT);}catch{return undefined;}
+ if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.port&&endpoint.port!=='443')return undefined;
+ return async (request:{url:string;maxPages:1;viewport:{width:1440;height:900};javascript:true}):Promise<ReferenceCaptureReport>=>{
+  const response=await fetch(endpoint.toString(),{
+   method:'POST',
+   headers:{'authorization':`Bearer ${env.REFERENCE_CAPTURE_TOKEN}`,'content-type':'application/json','accept':'application/json'},
+   body:JSON.stringify(request),
+   signal:AbortSignal.timeout(45000),
+  });
+  if(!response.ok)throw new Error(`reference_capture_provider_http_${response.status}`);
+  const length=Number(response.headers.get('content-length')||0);
+  if(length>256_000)throw new Error('reference_capture_provider_response_too_large');
+  const report=await response.json() as ReferenceCaptureReport;
+  return report;
+ };
+}
+function workerHandlers(env:Env){
+ const build=buildHandlers(env);
+ const capture=referenceCaptureProvider(env);
+ if(!build&&!capture)return undefined;
+ return {...(build??{}),...(capture?createReferenceStudyWorkerHandlers(capture):{})};
 }
 async function nativeBuilderFetch(request:Request,env:Env){
  const path=new URL(request.url).pathname;
