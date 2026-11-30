@@ -24,6 +24,26 @@ function parseLimit(value, code) {
   return parsed;
 }
 
+function parseCpuStat(value) {
+  const fields = new Map();
+  for (const line of value.trim().split(/\n+/)) {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length !== 2 || !/^[a-z_]+$/.test(parts[0]) || !/^\d+$/.test(parts[1]) || fields.has(parts[0])) {
+      throw new Error('invalid_cgroup_cpu_stat');
+    }
+    const number = Number(parts[1]);
+    if (!Number.isSafeInteger(number) || number < 0) throw new Error('invalid_cgroup_cpu_stat');
+    fields.set(parts[0], number);
+  }
+  if (!fields.has('usage_usec')) throw new Error('invalid_cgroup_cpu_stat');
+  return {
+    cpuUsageUsec: fields.get('usage_usec'),
+    cpuThrottledUsec: fields.has('throttled_usec') ? fields.get('throttled_usec') : null,
+    cpuPeriods: fields.has('nr_periods') ? fields.get('nr_periods') : null,
+    cpuThrottledPeriods: fields.has('nr_throttled') ? fields.get('nr_throttled') : null
+  };
+}
+
 async function readOptional(file, readFile) {
   try { return await readFile(file, 'utf8'); }
   catch (error) {
@@ -32,17 +52,18 @@ async function readOptional(file, readFile) {
   }
 }
 
-/** Read cgroup v2 limits only; absence means no cgroup-v2 limit was observable. */
+/** Read cgroup v2 limits and cumulative CPU counters; absence means no cgroup-v2 data was observable. */
 export async function readCgroupV2Limits({
   root = '/sys/fs/cgroup',
   readFile = fs.readFile
 } = {}) {
-  const [cpuMax, memoryMax, memoryCurrent] = await Promise.all([
+  const [cpuMax, memoryMax, memoryCurrent, cpuStat] = await Promise.all([
     readOptional(path.join(root, 'cpu.max'), readFile),
     readOptional(path.join(root, 'memory.max'), readFile),
-    readOptional(path.join(root, 'memory.current'), readFile)
+    readOptional(path.join(root, 'memory.current'), readFile),
+    readOptional(path.join(root, 'cpu.stat'), readFile)
   ]);
-  if (cpuMax === null && memoryMax === null && memoryCurrent === null) return null;
+  if (cpuMax === null && memoryMax === null && memoryCurrent === null && cpuStat === null) return null;
 
   const cpuQuotaCores = cpuMax === null ? null : parseCpuMax(cpuMax);
   const memoryLimitBytes = memoryMax === null ? null : parseLimit(memoryMax, 'invalid_cgroup_memory_max');
@@ -56,10 +77,12 @@ export async function readCgroupV2Limits({
   if (memoryLimitBytes !== null && memoryCurrentBytes === null) {
     throw new Error('cgroup_memory_current_unavailable');
   }
+  const cpuCounters = cpuStat === null ? {} : parseCpuStat(cpuStat);
   return {
     scope: 'cgroup-v2',
     cpuQuotaCores,
     memoryLimitBytes,
-    memoryCurrentBytes
+    memoryCurrentBytes,
+    ...cpuCounters
   };
 }
