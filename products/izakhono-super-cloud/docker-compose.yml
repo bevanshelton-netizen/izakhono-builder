@@ -6,6 +6,7 @@ services:
       PORT: 8180
       DATA_DIR: /data
       SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+      SUPER_CLOUD_SUPERVISOR_TOKEN: ${SUPER_CLOUD_SUPERVISOR_TOKEN:-}
     volumes:
       - super-cloud-control-data:/data
     ports:
