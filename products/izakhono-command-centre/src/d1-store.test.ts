@@ -21,7 +21,8 @@ const project: ProjectRecord = {
   id:'PRJ-1',name:'Command Centre',kind:'DIGITAL_PRODUCT',status:'PLANNED',
   ownerId:'owner-1',accountableSupervisorId:'supervisor-1',createdAt:'2026-11-29T00:00:00.000Z',
 };
-async function main() {\nawait allowed.saveProject(project,'supervisor-1','2026-11-29T01:00:00.000Z');
+async function main() {
+await allowed.saveProject(project,'supervisor-1','2026-11-29T01:00:00.000Z');
 assert.equal(db.batches.length,1);
 assert.equal(db.batches[0].length,2);
 assert.match((db.batches[0][1] as Statement).sql,/INSERT INTO cc_audit_events/);
@@ -33,4 +34,6 @@ await assert.rejects(
 );
 assert.equal(db.batches.length,1,'denied writes must not reach persistence');
 
-console.log('IZAKHONO Command Centre D1 persistence tests: PASS');\n}\nmain().catch(error => { console.error(error); process.exitCode = 1; });
+console.log('IZAKHONO Command Centre D1 persistence tests: PASS');
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
