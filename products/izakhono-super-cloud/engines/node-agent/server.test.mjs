@@ -112,7 +112,7 @@ test('heartbeat reports interval cgroup CPU usage and throttling after a baselin
     const headers = { authorization: 'Bearer test-secret' };
     const first = await fetch(`${base}/v1/heartbeat`, { headers });
     assert.equal(first.status, 200);
-    assert.equal((await first.json()).capacity.containerCpu, null);
+    assert.equal((await first.json()).capacity.containerCpuInterval, null);
     await new Promise(resolve => setTimeout(resolve, 20));
     usage += 20_000;
     throttled += 5_000;
@@ -120,7 +120,7 @@ test('heartbeat reports interval cgroup CPU usage and throttling after a baselin
     throttledPeriods += 2;
     const second = await fetch(`${base}/v1/heartbeat`, { headers });
     assert.equal(second.status, 200);
-    const cpu = (await second.json()).capacity.containerCpu;
+    const cpu = (await second.json()).capacity.containerCpuInterval;
     assert.equal(cpu.scope, 'cgroup-v2-interval');
     assert.equal(cpu.cpuUsageDeltaUsec, 20_000);
     assert.equal(cpu.cpuThrottledDeltaUsec, 5_000);
