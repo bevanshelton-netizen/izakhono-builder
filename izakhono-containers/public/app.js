@@ -1,9 +1,29 @@
 const $ = s => document.querySelector(s);
 const fmt = v => String(v ?? "—");
 let data;
+let adminToken = "";
+
+async function api(path, options = {}) {
+  if (!adminToken) {
+    adminToken = window.prompt("Enter the IZAKHONO Containers operator token");
+    if (!adminToken) throw new Error("Operator authentication is required.");
+  }
+  const headers = { ...(options.headers || {}), "x-iz-admin-token": adminToken };
+  const response = await fetch(path, { ...options, headers });
+  if (response.status === 401) {
+    adminToken = "";
+    throw new Error("Operator token rejected. Reload the page to sign in again.");
+  }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Request failed");
+  return result;
+}
+const esc = value => String(value ?? "—").replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[c]);
 
 async function load(){
-  data = await fetch("/api/dashboard").then(r=>r.json());
+  data = await api("/api/dashboard");
   render();
 }
 function render(){
@@ -15,9 +35,9 @@ function render(){
     ["Critical vulnerabilities",s.criticalVulnerabilities]
   ].map(([a,b])=>`<div class="stat"><span>${a}</span><strong>${b}</strong></div>`).join("");
 
-  $("#images").innerHTML=data.images.map(x=>`<div class="row"><div><b>${x.name}</b><div class="meta">:${x.tag} · ${x.updated}</div></div><div class="meta">${x.size}</div><span class="badge">${x.scan}</span></div>`).join("");
-  $("#builds").innerHTML=data.builds.slice(0,5).map(x=>`<div class="row"><div><b>${x.project}</b><div class="meta">${x.id} · ${x.commit}</div></div><div class="meta">${x.duration}</div><span class="badge ${x.status==="failed"?"warn":""}">${x.status}</span></div>`).join("");
-  $("#nodes").innerHTML=data.nodes.map(x=>`<div class="node"><div><b>${x.name}</b><div class="meta">${x.region} · ${x.workloads} workloads</div></div><div><span class="meta">CPU ${x.cpu}%</span><div class="meter"><i style="width:${x.cpu}%"></i></div></div><div><span class="meta">Memory ${x.memory}%</span><div class="meter"><i style="width:${x.memory}%"></i></div></div></div>`).join("");
+  $("#images").innerHTML=data.images.map(x=>`<div class="row"><div><b>${x.name}</b><div class="meta">:${x.tag} · ${x.updated}</div></div><div class="meta">${esc(x.size)}</div><span class="badge">${esc(x.scan)}</span></div>`).join("");
+  $("#builds").innerHTML=data.builds.slice(0,5).map(x=>`<div class="row"><div><b>${esc(x.project)}</b><div class="meta">${esc(x.id)} · ${esc(x.commit)}</div></div><div class="meta">${esc(x.duration)}</div><span class="badge ${x.status==="failed"?"warn":""}">${esc(x.status)}</span></div>`).join("");
+  $("#nodes").innerHTML=data.nodes.map(x=>`<div class="node"><div><b>${esc(x.name)}</b><div class="meta">${esc(x.region)} · ${esc(x.workloads)} workloads</div></div><div><span class="meta">CPU ${x.cpu}%</span><div class="meter"><i style="width:${x.cpu}%"></i></div></div><div><span class="meta">Memory ${x.memory}%</span><div class="meter"><i style="width:${x.memory}%"></i></div></div></div>`).join("");
   $("#nodeSelect").innerHTML=data.nodes.map(x=>`<option>${x.name}</option>`).join("");
 }
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>{
@@ -35,14 +55,14 @@ $("#newBuild").addEventListener("click",()=>$("#buildDialog").showModal());
 $("#buildForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const body=Object.fromEntries(new FormData(e.target));
-  const r=await fetch("/api/builds",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json());
+  const r=await api("/api/builds",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
   $("#buildResult").textContent=r.message+" · "+r.build.id;
   await load();
 });
 $("#deployForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const body=Object.fromEntries(new FormData(e.target));
-  const r=await fetch("/api/deployments",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json());
+  const r=await api("/api/deployments",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
   $("#deployResult").textContent=`${r.message}: ${r.deployment.app} → ${r.deployment.node}`;
   await load();
 });
