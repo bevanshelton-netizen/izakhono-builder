@@ -86,7 +86,8 @@ cat > "$TMP/backup-bin/docker" <<'DOCKER_BACKUP'
 set -Eeuo pipefail
 printf '%s\n' "$*" >> "$DOCKER_CALL_LOG"
 case " $* " in
-  *" ps --services "*) printf 'node-agent\nscheduler-engine\n' ;;
+  *" ps --services "*) printf '%s\\n' "${RUNNING_SERVICES-node-agent
+scheduler-engine}" ;;
   *" run --rm --no-deps "*)
     if [[ "${DOCKER_FAIL_RUN:-0}" == "1" ]]; then exit 42; fi
     name=""
@@ -124,6 +125,16 @@ encrypted="${encrypted_files[0]}"
 [[ ! -e "${encrypted%.age}" ]] || fail "plaintext backup was not removed"
 grep -q 'start node-agent scheduler-engine' "$TMP/docker-backup.log" || fail "originally running services were not restarted"
 echo "PASS: encrypted backup, checksum, plaintext cleanup, and service restart"
+
+# Services that were already stopped must remain stopped after backup.
+rm -f "$TMP/docker-backup.log"
+PATH="$TMP/backup-bin:$PATH" DOCKER_CALL_LOG="$TMP/docker-backup.log" \
+  RUNNING_SERVICES="" STATE_BACKUP_DIR="$TMP/backup-out" AGE_RECIPIENT="age1test" \
+  SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$BACKUP_SCRIPT" >"$TMP/backup-stopped.out"
+if grep -q ' start ' "$TMP/docker-backup.log"; then
+  fail "backup started services that were stopped before the backup"
+fi
+echo "PASS: pre-stopped services remain stopped"
 
 # A failed snapshot must still restart services that were running beforehand.
 rm -f "$TMP/docker-backup.log"
