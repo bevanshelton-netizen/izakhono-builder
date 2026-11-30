@@ -15,6 +15,7 @@ test("grants are integer-only, budget-limited and idempotent", async () => {
   const a = await ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 60, idempotencyKey: "grant-1" });
   const retry = await ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 60, idempotencyKey: "grant-1" });
   assert.equal(a.id, retry.id);
+  await assert.rejects(() => ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 59, idempotencyKey: "grant-1" }), /different input/);
   await assert.rejects(() => ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 41, idempotencyKey: "grant-2" }), /budget exceeded/);
   await assert.rejects(() => ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 1.5, idempotencyKey: "grant-3" }), /positive integer/);
   assert.equal((await ledger.balance("acct-a")).availableUnits, 60);
@@ -61,4 +62,12 @@ test("campaign requires fully mock-funded capacity and never accepts unapproved 
   await assert.rejects(() => ledger.createCampaign({ campaignId: "bad", approvedUnits: 20, fundedUnits: 10, benefitId: "bad-benefit" }), /fully covered/);
   await ledger.createAccount({ accountId: "acct", tenantId: "tenant" });
   await assert.rejects(() => ledger.grant({ accountId: "acct", campaignId: "missing", units: 1, idempotencyKey: "g" }), /Unknown campaign/);
+});
+
+test("idempotency keys are operation-scoped", async () => {
+  const ledger = await fixture();
+  await ledger.grant({ accountId: "acct-a", campaignId: "camp-a", units: 20, idempotencyKey: "shared-key" });
+  const redemption = await ledger.redeem({ accountId: "acct-a", benefitId: "benefit-a", units: 5, idempotencyKey: "shared-key" });
+  assert.equal(redemption.type, "redeem");
+  assert.equal((await ledger.balance("acct-a")).availableUnits, 15);
 });
