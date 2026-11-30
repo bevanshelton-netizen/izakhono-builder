@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { readCgroupV2Limits } from './cgroup-v2.mjs';
+import { readCgroupV2Limits, deriveCgroupCpuRates } from './cgroup-v2.mjs';
 
 async function withCgroup(files, run) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'node01-cgroup-v2-'));
@@ -69,11 +69,12 @@ test('rejects malformed or unsafe cgroup limits and CPU counters', async () => {
   await withCgroup({ 'cpu.stat': 'usage_usec nope\n' }, async root => {
     await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_cpu_stat/);
   });
+  await withCgroup({ 'cpu.stat': 'usage_usec 10\nnr_periods 4\nnr_throttled 5\n' }, async root => {
+    await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_cpu_stat/);
+  });
 });
 
-
-test('derives CPU utilization and throttling rates from monotonic samples', async () => {
-  const { deriveCgroupCpuRates } = await import('./cgroup-v2.mjs');
+test('derives CPU utilization and throttling rates from monotonic samples', () => {
   const previous = {
     scope: 'cgroup-v2', sampledAt: '2026-11-30T00:00:00.000Z',
     cpuUsageUsec: 1_000_000, cpuThrottledUsec: 100_000,
@@ -92,8 +93,7 @@ test('derives CPU utilization and throttling rates from monotonic samples', asyn
   });
 });
 
-test('does not derive rates across first samples, invalid intervals, or counter resets', async () => {
-  const { deriveCgroupCpuRates } = await import('./cgroup-v2.mjs');
+test('does not derive rates across first samples, invalid intervals, counter resets, or impossible throttling deltas', () => {
   const base = {
     scope: 'cgroup-v2', sampledAt: '2026-11-30T00:00:00.000Z',
     cpuUsageUsec: 100, cpuThrottledUsec: 10, cpuPeriods: 10, cpuThrottledPeriods: 1
@@ -102,5 +102,9 @@ test('does not derive rates across first samples, invalid intervals, or counter 
   assert.equal(deriveCgroupCpuRates(base, { ...base, sampledAt: '2026-11-30T00:00:00.000Z' }), null);
   assert.equal(deriveCgroupCpuRates(base, {
     ...base, sampledAt: '2026-11-30T00:00:01.000Z', cpuUsageUsec: 5
+  }), null);
+  assert.equal(deriveCgroupCpuRates(base, {
+    ...base, sampledAt: '2026-11-30T00:00:01.000Z',
+    cpuPeriods: 11, cpuThrottledPeriods: 3
   }), null);
 });
