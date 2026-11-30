@@ -131,7 +131,7 @@ chmod +x "$TMP/backup-bin/docker" "$TMP/backup-bin/age"
 
 : > "$TMP/docker-backup.log"
 PATH="$TMP/backup-bin:$PATH" DOCKER_CALL_LOG="$TMP/docker-backup.log" \
-  RUNNING_SERVICES=
+  RUNNING_SERVICES="node-agent scheduler-engine" STATE_BACKUP_DIR="$TMP/backup-out" AGE_RECIPIENT="age1test" \
   SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$BACKUP_SCRIPT" >"$TMP/backup-success.out"
 mapfile -t encrypted_files < <(find "$TMP/backup-out" -maxdepth 1 -type f -name '*.tar.gz.age')
 [[ "${#encrypted_files[@]}" -eq 1 ]] || fail "successful backup did not produce exactly one encrypted archive"
