@@ -94,12 +94,20 @@ if __name__=="__main__":
     from adapter_catalog import build_catalog, CAPABILITY_TO_ADAPTER
     from job_store import MemoryJobStore
     store=MemoryJobStore(); queue=JobQueue(store)
-    registry={"adapters":{k:{"owned":v} for k,v in CAPABILITY_TO_ADAPTER.items()},"bindings":{name:{"operation":"smoke"} for name in {"tenant","domain","dns","site","tls","mail","crm_whatsapp"}}}
-    service=ProvisionerService(store,queue,build_catalog(),registry)
+    registry={"adapters":{k:{"owned":v} for k,v in CAPABILITY_TO_ADAPTER.items()},"bindings":{name:{"operation":"smoke"} for name in {"tenant","domain","dns","site","tls","mail","crm_whatsapp","acceptance"}}}
+    catalog=build_catalog()
+    # Test-only fixtures; production provider-neutral adapters remain simulated.
+    def fixture(implementation):
+        def run(payload):
+            evidence=dict(implementation(payload)); evidence["simulation"]=False; evidence["test_fixture"]=True
+            return evidence
+        return run
+    implementations={name:fixture(adapter) for name,adapter in catalog.items()}
+    service=ProvisionerService(store,queue,implementations,registry)
     first=service.create_job(CreateJobRequest("tenant-service","idem-service",{"payment_id":"pay-service","amount":"100.00","currency":"ZAR","verified":True}))
     duplicate=service.create_job(CreateJobRequest("tenant-service","idem-service",{"payment_id":"pay-service","amount":"100.00","currency":"ZAR","verified":True}))
     assert first["created"] is True and duplicate["created"] is False and first["job_id"]==duplicate["job_id"]
-    for _ in range(8): service.worker_once()
+    for _ in range(9): service.worker_once()
     handover=service.handover(first["job_id"])
     assert handover["status"]=="HANDOVER_READY"
     assert any(e.event_type=="HANDOVER_COMPLETED" for e in store.events)
