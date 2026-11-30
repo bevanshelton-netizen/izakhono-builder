@@ -36,7 +36,7 @@ if [ ! -f registry/auth/htpasswd ]; then
   stty echo
   printf '\n'
   [ "${#registry_password}" -ge 20 ] || fail "Use a registry password of at least 20 characters."
-  printf '%s:%s\n' "$registry_user" "$registry_password" | htpasswd -iB -c registry/auth/htpasswd "$registry_user"
+  printf '%s\n' "$registry_password" | htpasswd -iB -c registry/auth/htpasswd "$registry_user"
   chmod 600 registry/auth/htpasswd
   unset registry_password
   printf 'Created bcrypt registry credentials. Keep them private.\n'
