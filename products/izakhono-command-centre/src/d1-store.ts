@@ -109,10 +109,12 @@ export class D1CommandCentreStore {
   }
 
   async getIncident(id: string, actorId: string): Promise<IncidentRecord | null> {
-    await this.requirePermission(actorId, 'incident:read', 'incident', id);
     const row = await this.db.prepare('SELECT payload_json FROM cc_incidents WHERE id=?1')
       .bind(id).first<{payload_json:string}>();
-    return row ? parseJson<IncidentRecord>(row.payload_json, 'incident') : null;
+    if (!row) return null;
+    const incident = parseJson<IncidentRecord>(row.payload_json, 'incident');
+    await this.requirePermission(actorId, 'incident:read', 'incident', incident.projectId);
+    return incident;
   }
 
   async listAssets(projectId: string, actorId: string): Promise<AssetRecord[]> {
