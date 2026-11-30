@@ -32,7 +32,12 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     assert.equal(health.runtime, "control-plane-only");
     assert.equal(health.readiness, "not_production");
 
-    const dashboard = await fetch(`${base}/api/dashboard`).then(r => r.json());
+    const privateDashboard = await fetch(`${base}/api/dashboard`);
+    assert.equal(privateDashboard.status, 503, "private inventory must not be exposed without operator authentication");
+    const privateImages = await fetch(`${base}/api/images`);
+    assert.equal(privateImages.status, 503, "registry inventory must require operator authentication");
+
+    const dashboard = await fetch(`${base}/api/dashboard`, { headers: { "x-iz-admin-token": "test-admin-token" } }).then(r => r.json());
     assert.deepEqual(dashboard.images, []);
     assert.deepEqual(dashboard.builds, []);
     assert.deepEqual(dashboard.nodes, []);
