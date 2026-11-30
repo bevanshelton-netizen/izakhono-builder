@@ -23,6 +23,14 @@ command -v docker >/dev/null 2>&1 || { echo "docker is required on the operator 
 export SUPER_CLOUD_ADMIN_TOKEN
 docker compose version >/dev/null
 
+# Preserve the operator's original service state across a restore.
+RUNNING_SERVICES=()
+while IFS= read -r service; do
+  case "$service" in
+    node-agent|scheduler-engine) RUNNING_SERVICES+=("$service") ;;
+  esac
+done < <(docker compose -f "$COMPOSE_FILE" ps --services --filter status=running)
+
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 BACKUP_DIR="$(cd -- "$BACKUP_DIR" && pwd)"
@@ -38,8 +46,8 @@ RESTORE_OK=0
 SERVICES_STOPPED=0
 cleanup() {
   rm -f "$RESTORE_TAR"
-  if [[ "$SERVICES_STOPPED" == "1" && "$RESTORE_OK" == "1" ]]; then
-    docker compose -f "$COMPOSE_FILE" start node-agent scheduler-engine
+  if [[ "$SERVICES_STOPPED" == "1" && "$RESTORE_OK" == "1" && ${#RUNNING_SERVICES[@]} -gt 0 ]]; then
+    docker compose -f "$COMPOSE_FILE" start "${RUNNING_SERVICES[@]}"
   elif [[ "$SERVICES_STOPPED" == "1" ]]; then
     echo "Restore did not complete; node-agent and scheduler-engine remain stopped for safe recovery." >&2
   fi
