@@ -95,11 +95,13 @@ Source code and CI can be built and tested independently. Actual production oper
 - `operations.mjs` / `operations.test.mjs` — dependency-free typed operation-envelope validation, allowlisted action names, expiry checks, explicit separation of request data from trusted policy decisions, and fail-closed state-transition gates.
 - `operation-store.mjs` / `operation-store.test.mjs` — durable file-backed operation projection with atomic replacement, idempotency-key conflict detection and an append-only event history. The store is a persistence primitive, not an API, approval service or executor; its trusted transition method must remain behind the future policy/approval boundary.
 - `owner-bff.mjs` / `owner-bff.test.mjs` — same-origin, read-only overview BFF. It requires a trusted owner-session resolver, an active owner role, strict Origin matching, a server-only HOST token, TLS upstream (except loopback development), bounded response size and no-store responses. Missing identity integration fails closed.
+- `OWNER-IDENTITY-INTEGRATION.md` — provider/session trust requirements, owner bootstrap safeguards, resolver contract and explicit unconnected status.
+- `operation-service.mjs` / `operation-service.test.mjs` — server-side orchestration boundary that overwrites the requester with a trusted identity, requires injected policy and approval verifiers, fails closed on policy errors, and exposes no executor or raw store transition method.
 - `AUTONOMY-AND-APPROVALS.md` — risk and approval matrix.
 
 ## Implementation status
 
-**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, protected read-only overview endpoint in the existing HOST runtime, API contract, node-agent protocol, typed operation contract, durable operation journal and policy/persistence tests wired into Builder CI.
+**Built in this foundation PR:** product architecture, policy boundaries, dashboard shell, protected read-only overview endpoint in the existing HOST runtime, API contract, node-agent protocol, typed operation contract, durable operation journal, owner BFF boundary, policy-gated operation-service boundary and their tests wired into Builder CI.
 
 **Not yet implemented or connected:** authenticated owner portal/session integration and deployment wiring for the BFF's trusted owner-session resolver (the secure BFF boundary is implemented but deliberately fails closed until that identity provider is connected), production-integrated job store (the durable local store primitive is built but not yet connected to the runtime), trusted policy-decision/approval service, actual node agent, production execution host, live telemetry and production deployment. The operation contract does not execute jobs or accept client-supplied policy approval.
 
