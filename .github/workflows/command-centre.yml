@@ -36,6 +36,6 @@ jobs:
       - name: Install TypeScript and test runner
         run: npm install --no-save --ignore-scripts --no-audit --no-fund typescript@5.9.2 tsx@4.20.3
       - name: Type-check Command Centre
-        run: npx tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module NodeNext --moduleResolution NodeNext products/izakhono-command-centre/src/index.ts products/izakhono-command-centre/src/d1-store.ts products/izakhono-command-centre/src/api.ts products/izakhono-command-centre/src/index.test.ts products/izakhono-command-centre/src/d1-store.test.ts products/izakhono-command-centre/src/api.test.ts
+        run: npx tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module NodeNext --moduleResolution NodeNext products/izakhono-command-centre/src/index.ts products/izakhono-command-centre/src/d1-store.ts products/izakhono-command-centre/src/api.ts products/izakhono-command-centre/src/index.test.ts products/izakhono-command-centre/src/d1-store.test.ts products/izakhono-command-centre/src/api.test.ts products/izakhono-command-centre/src/access-policy.ts products/izakhono-command-centre/src/access-policy.test.ts products/izakhono-command-centre/src/identity-adapter.ts products/izakhono-command-centre/src/identity-adapter.test.ts
       - name: Run Command Centre tests
         run: npm run command-centre:test
