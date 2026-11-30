@@ -70,3 +70,37 @@ test('rejects malformed or unsafe cgroup limits and CPU counters', async () => {
     await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_cpu_stat/);
   });
 });
+
+
+test('derives CPU utilization and throttling rates from monotonic samples', async () => {
+  const { deriveCgroupCpuRates } = await import('./cgroup-v2.mjs');
+  const previous = {
+    scope: 'cgroup-v2', sampledAt: '2026-11-30T00:00:00.000Z',
+    cpuUsageUsec: 1_000_000, cpuThrottledUsec: 100_000,
+    cpuPeriods: 100, cpuThrottledPeriods: 10
+  };
+  const current = {
+    ...previous, sampledAt: '2026-11-30T00:00:02.000Z',
+    cpuUsageUsec: 2_500_000, cpuThrottledUsec: 300_000,
+    cpuPeriods: 200, cpuThrottledPeriods: 30
+  };
+  assert.deepEqual(deriveCgroupCpuRates(previous, current), {
+    scope: 'cgroup-v2-interval', intervalMs: 2000,
+    cpuCoresUsed: 0.75, cpuUsageDeltaUsec: 1_500_000,
+    cpuThrottledDeltaUsec: 200_000, periodsDelta: 100,
+    throttledPeriodsDelta: 20, throttledPeriodPercent: 20
+  });
+});
+
+test('does not derive rates across first samples, invalid intervals, or counter resets', async () => {
+  const { deriveCgroupCpuRates } = await import('./cgroup-v2.mjs');
+  const base = {
+    scope: 'cgroup-v2', sampledAt: '2026-11-30T00:00:00.000Z',
+    cpuUsageUsec: 100, cpuThrottledUsec: 10, cpuPeriods: 10, cpuThrottledPeriods: 1
+  };
+  assert.equal(deriveCgroupCpuRates(null, base), null);
+  assert.equal(deriveCgroupCpuRates(base, { ...base, sampledAt: '2026-11-30T00:00:00.000Z' }), null);
+  assert.equal(deriveCgroupCpuRates(base, {
+    ...base, sampledAt: '2026-11-30T00:00:01.000Z', cpuUsageUsec: 5
+  }), null);
+});
