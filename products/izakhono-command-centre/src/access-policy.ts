@@ -15,8 +15,8 @@ export type CommandCentreRole =
 
 export type CommandCentreAction =
   | 'project:create' | 'project:read'
-  | 'asset:create' | 'asset:read'
-  | 'incident:create' | 'incident:read' | 'incident:transition';
+  | 'project:write' | 'asset:create' | 'asset:write' | 'asset:read'
+  | 'incident:create' | 'incident:write' | 'incident:read' | 'incident:transition';
 
 export interface VerifiedCommandCentrePrincipal {
   /** Stable subject ID from the verified identity provider. */
@@ -31,9 +31,12 @@ const GLOBAL_ROLES: readonly CommandCentreRole[] = ['platform-admin','chief-supe
 const ACTION_ROLES: Record<CommandCentreAction, readonly CommandCentreRole[]> = {
   'project:create': ['platform-admin','chief-supervisor'],
   'project:read': ['platform-admin','chief-supervisor','project-supervisor','project-member','auditor'],
+  'project:write': ['platform-admin','chief-supervisor'],
   'asset:create': ['platform-admin','chief-supervisor','project-supervisor'],
+  'asset:write': ['platform-admin','chief-supervisor','project-supervisor'],
   'asset:read': ['platform-admin','chief-supervisor','project-supervisor','project-member','auditor'],
   'incident:create': ['platform-admin','chief-supervisor','project-supervisor'],
+  'incident:write': ['platform-admin','chief-supervisor','project-supervisor'],
   'incident:read': ['platform-admin','chief-supervisor','project-supervisor','project-member','auditor'],
   'incident:transition': ['platform-admin','chief-supervisor','project-supervisor'],
 };
