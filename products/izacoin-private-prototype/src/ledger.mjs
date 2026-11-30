@@ -42,12 +42,14 @@ export class MockUtilityLedger {
     if (campaign.status !== "approved") throw new Error("Campaign is not approved");
     return campaign;
   }
-  #idempotent(accountId, operation, key) {
+  #idempotent(accountId, operation, key, fingerprint) {
     if (typeof key !== "string" || !key.trim()) throw new Error("Idempotency key is required");
-    return this.#idempotency.get(this.#key(accountId, operation, key));
+    const prior = this.#idempotency.get(this.#key(accountId, operation, key));
+    if (prior && prior.fingerprint !== fingerprint) throw new Error("Idempotency key was already used with different input");
+    return prior?.event;
   }
-  #remember(accountId, key, event) {
-    this.#idempotency.set(this.#key(accountId, key), event);
+  #remember(accountId, operation, key, fingerprint, event) {
+    this.#idempotency.set(this.#key(accountId, operation, key), { fingerprint, event });
     return event;
   }
 
@@ -78,7 +80,7 @@ export class MockUtilityLedger {
   async grant({ accountId, campaignId, units, idempotencyKey, actor = "test-service" }) {
     return this.#atomic(() => {
       this.#account(accountId);
-      const prior = this.#idempotent(accountId, "grant", idempotencyKey);
+      const prior = this.#idempotent(accountId, "grant", idempotencyKey, JSON.stringify({ campaignId, units, actor }));
       if (prior) return prior;
       const campaign = this.#campaign(campaignId);
       if (actor !== "test-service") throw new Error("Grant requires the test service actor");
@@ -87,14 +89,14 @@ export class MockUtilityLedger {
         throw new Error("Campaign funding or approved budget exceeded");
       }
       campaign.grantedUnits += units;
-      return this.#remember(accountId, "grant", idempotencyKey, this.#append({ accountId, campaignId, type: "grant", delta: units, units }));
+      return this.#remember(accountId, "grant", idempotencyKey, JSON.stringify({ campaignId, units, actor }), this.#append({ accountId, campaignId, type: "grant", delta: units, units }));
     });
   }
 
   async redeem({ accountId, benefitId, units, idempotencyKey }) {
     return this.#atomic(() => {
       const account = this.#account(accountId);
-      const prior = this.#idempotent(accountId, "redeem", idempotencyKey);
+      const prior = this.#idempotent(accountId, "redeem", idempotencyKey, JSON.stringify({ benefitId, units }));
       if (prior) return prior;
       const benefit = this.#benefits.get(benefitId);
       if (!benefit || benefit.status !== "active") throw new Error("Benefit is not active");
@@ -105,14 +107,14 @@ export class MockUtilityLedger {
         throw new Error("Campaign benefit capacity exceeded");
       }
       campaign.reservedUnits += units;
-      return this.#remember(accountId, "redeem", idempotencyKey, this.#append({ accountId, tenantId: account.tenantId, campaignId: campaign.campaignId, benefitId, type: "redeem", delta: -units, units }));
+      return this.#remember(accountId, "redeem", idempotencyKey, JSON.stringify({ benefitId, units }), this.#append({ accountId, tenantId: account.tenantId, campaignId: campaign.campaignId, benefitId, type: "redeem", delta: -units, units }));
     });
   }
 
   async release({ accountId, redemptionEventId, idempotencyKey }) {
     return this.#atomic(() => {
       this.#account(accountId);
-      const prior = this.#idempotent(accountId, "release", idempotencyKey);
+      const prior = this.#idempotent(accountId, "release", idempotencyKey, JSON.stringify({ redemptionEventId }));
       if (prior) return prior;
       const original = this.#events.find(e => e.id === redemptionEventId && e.accountId === accountId && e.type === "redeem");
       if (!original) throw new Error("Unknown redemption reservation");
@@ -120,7 +122,7 @@ export class MockUtilityLedger {
       const campaign = this.#campaigns.get(original.campaignId);
       if (campaign.redeemedUnits + campaign.reservedUnits < original.units) throw new Error("Campaign reservation state is inconsistent");
       campaign.reservedUnits -= original.units;
-      return this.#remember(accountId, "release", idempotencyKey, this.#append({ accountId, campaignId: original.campaignId, type: "release", delta: original.units, units: original.units, referenceEventId: redemptionEventId }));
+      return this.#remember(accountId, "release", idempotencyKey, JSON.stringify({ redemptionEventId }), this.#append({ accountId, campaignId: original.campaignId, type: "release", delta: original.units, units: original.units, referenceEventId: redemptionEventId }));
     });
   }
 
