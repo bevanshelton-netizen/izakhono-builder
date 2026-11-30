@@ -13,6 +13,8 @@ Shared construction-to-operations governance foundation for IZAKHONO physical an
 - Framework-neutral Fetch API for authenticated project, asset and incident operations.
 - Project listing and supervisor overview endpoints aggregate only project IDs returned by a server-side access-policy adapter, with a second project-level authorization check before data is read.
 - Project-scoped authorization before reads and writes, with identity and policy supplied by injected IZAKHONO control-plane adapters.
+- A deny-by-default role policy for platform administrators, chief supervisors, project supervisors, project members and auditors.
+- A verified-principal adapter that bridges a trusted FORTRESS/identity verifier into API authentication, role checks and project enumeration. It does not parse or trust client-supplied role claims.
 - Incident transitions use the domain state machine; approval-gated resolution calls an injected approval verifier rather than trusting a caller-supplied approval ID.
 - SQL migration with relational constraints, indexes and append-only audit-event triggers.
 - Authorization callback boundary: the adapter delegates identity and permission decisions to the existing IZAKHONO control plane; it does not create a competing identity system.
@@ -27,7 +29,7 @@ npm run command-centre:test
 npm run command-centre:typecheck
 ```
 
-The tests cover domain rules, D1 adapter authorization/audit batching, and API authentication, project-scope denial, project listing, overview aggregation, payload validation and incident-transition guards. The API tests use injected fakes; they do not replace integration tests against the live identity provider or a real D1-compatible database.
+The tests cover domain rules, D1 adapter authorization/audit batching, API authentication and scope enforcement, project listing, overview aggregation, payload validation, incident-transition guards, role permissions and rejection of forged actor objects. The API tests use injected fakes; they do not replace integration tests against the live identity provider or a real D1-compatible database.
 
 ## Migration
 
@@ -38,6 +40,7 @@ Apply `products/izakhono-command-centre/migrations/0001_command_centre.sql` to t
 - Supply the authorization callback from the established IZAKHONO identity/control-plane integration. Deny by default.
 - The adapter has no login, session, credential issuance or role-management implementation.
 - Audit rows are protected from ordinary UPDATE and DELETE operations by database triggers; privileged database administrators remain within the infrastructure trust boundary.
-- The API deliberately accepts authentication, project policy, accessible-project enumeration and approval-verification functions as dependencies. The repository's current customer-session module does not establish supervisor roles or project entitlements, and the FORTRESS control-plane module currently aggregates security findings rather than providing an authorization service. Neither is incorrectly treated as a supervisor identity adapter.
+- The repository's current customer-session module does not establish supervisor roles or project entitlements, and the FORTRESS control-plane module currently aggregates security findings rather than providing an authorization service. The new adapter therefore requires a trusted `verifyRequest` implementation from the eventual identity service; it is not yet wired to a production issuer, session verifier, revocation source or approval workflow.
+- Global supervisor roles require an explicit server-side project enumerator. Without one, the policy returns no project IDs rather than performing an unbounded scan.
 - Production integration still requires wiring the established FORTRESS/identity control plane, tenant/project-level policy, migration execution, real-database tests, backup/restore verification, monitoring and deployment approval.
 - This package is not a deployed service and does not claim that any live project, host or incident data has been imported.
