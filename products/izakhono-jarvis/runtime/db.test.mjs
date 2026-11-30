@@ -10,6 +10,10 @@ async function main() {
     translateJarvisSql("SELECT 1 FROM json_each(s.depends_on_json) d WHERE d.value=?"),
     /jsonb_array_elements_text\(\(s\.depends_on_json\)::jsonb\) AS d\(value\).*d\.value=\$1/,
   );
+  assert.equal(
+    translateJarvisSql("INSERT OR IGNORE INTO jarvis_task_context(task_id,context_id,owner_scope) VALUES(?,?,'owner')"),
+    "INSERT INTO jarvis_task_context(task_id,context_id,owner_scope) VALUES($1,$2,'owner') ON CONFLICT DO NOTHING",
+  );
   const calls = [];
   const pool = { async query(sql, values) { calls.push({ sql, values }); return { rows: [{ id: "step-1" }], rowCount: 1 }; } };
   const db = createJarvisPostgresAdapter(pool);
