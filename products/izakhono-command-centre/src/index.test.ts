@@ -51,8 +51,7 @@ let incident: IncidentRecord = {
   history: [],
 };
 incident = transitionIncident(incident, 'CLASSIFIED', 'supervisor', '2026-11-29T12:00:01.000Z');
-incident = transitionIncident(incident, 'ASSIGNED', 'supervisor', '2026-11-29T12:00:02.000Z');
-incident.assignedTo = 'infrastructure-specialist';
+incident = transitionIncident(incident, 'ASSIGNED', 'supervisor', '2026-11-29T12:00:02.000Z', { assignedTo: 'infrastructure-specialist' });
 incident = transitionIncident(incident, 'ACKNOWLEDGED', 'infrastructure-specialist', '2026-11-29T12:00:03.000Z');
 incident = transitionIncident(incident, 'INVESTIGATING', 'infrastructure-specialist', '2026-11-29T12:00:04.000Z');
 incident = transitionIncident(incident, 'AWAITING_APPROVAL', 'infrastructure-specialist', '2026-11-29T12:00:05.000Z');
