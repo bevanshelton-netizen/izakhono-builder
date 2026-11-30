@@ -25,6 +25,9 @@ jobs:
       - name: FORGE reference URL intake security tests
         run: node --test apps/izakhono-forge/lib/reference-url.test.mjs
 
+      - name: FORGE intake route syntax
+        run: node --check apps/izakhono-forge/app/api/forge/route.js
+
       - name: FORGE isolated reference study worker contract
         run: npx --yes tsx@4.20.3 registry/reference-rebuild-worker.test.ts
 
