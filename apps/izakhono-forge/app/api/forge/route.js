@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { validateReferenceUrl } from '../../../lib/reference-url.mjs';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -65,23 +66,6 @@ async function sb(path, options = {}) {
   return response.json();
 }
 
-function validateReferenceUrl(raw) {
-  try {
-    const url = new URL(String(raw || '').trim());
-    if (url.protocol !== 'https:' || url.username || url.password) return null;
-    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return null;
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-      const octets = host.split('.').map(Number);
-      if (octets.some(n => n < 0 || n > 255)) return null;
-      const [a, b] = octets;
-      if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return null;
-    }
-    if (url.port && url.port !== '443') return null;
-    url.hash = '';
-    return url.toString();
-  } catch { return null; }
-}
 
 export async function POST(req) {
   const body = await req.json().catch(() => ({}));
