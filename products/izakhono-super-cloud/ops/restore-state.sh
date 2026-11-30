@@ -52,12 +52,88 @@ trap cleanup EXIT
 
 age -d -i "$AGE_IDENTITY" -o "$RESTORE_TAR" "$ENCRYPTED"
 tar -tzf "$RESTORE_TAR" >/dev/null
-if tar -tzf "$RESTORE_TAR" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+ARCHIVE_ENTRIES="$(tar -tzf "$RESTORE_TAR")"
+if printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
   echo "Unsafe archive path detected" >&2
   exit 1
 fi
-tar -tzf "$RESTORE_TAR" | grep -Eq '^node-agent/?$'
-tar -tzf "$RESTORE_TAR" | grep -Eq '^scheduler-engine/?$'
+# Only the two expected state trees may be restored; reject unexpected top-level paths.
+if printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Ev '^(node-agent|scheduler-engine)(/.*)?
+
+# Preserve the current state before any destructive operation.
+AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
+
+docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
+SERVICES_STOPPED=1
+
+docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
+  -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
+  'mkdir -p /tmp/restore &&
+   tar --no-same-owner --no-same-permissions -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
+   test -d /tmp/restore/node-agent &&
+   test -d /tmp/restore/scheduler-engine &&
+   test "$(find /tmp/restore -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 2 &&
+   ! find /tmp/restore -type l -print -quit | grep -q . &&
+   ! find /tmp/restore -type f -links +1 -print -quit | grep -q . &&
+   ! find /tmp/restore -mindepth 1 ! -type d ! -type f -print -quit | grep -q . &&
+   find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+   find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+   cp -a /tmp/restore/node-agent/. /node-state/ &&
+   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
+   chown -R 10001:10001 /node-state /scheduler-state'
+
+RESTORE_OK=1
+echo "State restored from $BACKUP_FILE. Services will now be restarted."
+ | grep -q .; then
+  echo "Unexpected path in state archive" >&2
+  exit 1
+fi
+printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '^node-agent/?
+
+# Preserve the current state before any destructive operation.
+AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
+
+docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
+SERVICES_STOPPED=1
+
+docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
+  -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
+  'mkdir -p /tmp/restore &&
+   tar -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
+   test -d /tmp/restore/node-agent &&
+   test -d /tmp/restore/scheduler-engine &&
+   find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+   find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+   cp -a /tmp/restore/node-agent/. /node-state/ &&
+   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
+   chown -R 10001:10001 /node-state /scheduler-state'
+
+RESTORE_OK=1
+echo "State restored from $BACKUP_FILE. Services will now be restarted."
+
+printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '^scheduler-engine/?
+
+# Preserve the current state before any destructive operation.
+AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
+
+docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
+SERVICES_STOPPED=1
+
+docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
+  -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
+  'mkdir -p /tmp/restore &&
+   tar -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
+   test -d /tmp/restore/node-agent &&
+   test -d /tmp/restore/scheduler-engine &&
+   find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+   find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+   cp -a /tmp/restore/node-agent/. /node-state/ &&
+   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
+   chown -R 10001:10001 /node-state /scheduler-state'
+
+RESTORE_OK=1
+echo "State restored from $BACKUP_FILE. Services will now be restarted."
+
 
 # Preserve the current state before any destructive operation.
 AGE_RECIPIENT="$AGE_RECIPIENT" STATE_BACKUP_DIR="$BACKUP_DIR" bash "$SCRIPT_DIR/backup-state.sh"
