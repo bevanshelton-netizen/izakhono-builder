@@ -1,5 +1,6 @@
 import {
   transitionIncident,
+  buildCommandCentreSnapshot,
   type AssetRecord,
   type IncidentRecord,
   type ProjectKind,
@@ -15,11 +16,15 @@ export interface CommandCentreStore {
   saveAsset(asset: AssetRecord, actorId: string, at: string): Promise<void>;
   saveIncident(incident: IncidentRecord, actorId: string, at: string): Promise<void>;
   getIncident(id: string, actorId: string): Promise<IncidentRecord | null>;
+  listAssets(projectId: string, actorId: string): Promise<AssetRecord[]>;
+  listIncidents(projectId: string, actorId: string): Promise<IncidentRecord[]>;
 }
 export interface CommandCentreApiDependencies {
   authenticate(request: Request): Promise<CommandCentreActor | null>;
   authorize(actor: CommandCentreActor, action: string, projectId?: string): Promise<boolean>;
   verifyApproval(actor: CommandCentreActor, approvalId: string, incident: IncidentRecord): Promise<boolean>;
+  /** Must return only project IDs the authenticated actor is allowed to see. */
+  accessibleProjectIds(actor: CommandCentreActor): Promise<string[]>;
   store: CommandCentreStore;
   now?: () => Date;
   id?: () => string;
@@ -64,6 +69,37 @@ export function createCommandCentreApi(deps: CommandCentreApiDependencies) {
     const entityId = parts[3];
 
     try {
+      if (resource === 'overview' && !entityId && request.method === 'GET') {
+        const projectIds = [...new Set(await deps.accessibleProjectIds(actor))].filter(nonempty);
+        const projects: ProjectRecord[] = [];
+        const assets: AssetRecord[] = [];
+        const incidents: IncidentRecord[] = [];
+        for (const projectId of projectIds) {
+          if (!(await deps.authorize(actor, 'project:read', projectId))) continue;
+          const project = await deps.store.getProject(projectId, actor.id);
+          if (!project) continue;
+          projects.push(project);
+          const [projectAssets, projectIncidents] = await Promise.all([
+            deps.store.listAssets(projectId, actor.id),
+            deps.store.listIncidents(projectId, actor.id),
+          ]);
+          assets.push(...projectAssets);
+          incidents.push(...projectIncidents);
+        }
+        return json({ overview: buildCommandCentreSnapshot(projects, incidents, assets, now()) });
+      }
+
+      if (resource === 'projects' && !entityId && request.method === 'GET') {
+        const projectIds = [...new Set(await deps.accessibleProjectIds(actor))].filter(nonempty);
+        const projects: ProjectRecord[] = [];
+        for (const projectId of projectIds) {
+          if (!(await deps.authorize(actor, 'project:read', projectId))) continue;
+          const project = await deps.store.getProject(projectId, actor.id);
+          if (project) projects.push(project);
+        }
+        return json({ projects });
+      }
+
       if (resource === 'projects' && !entityId && request.method === 'POST') {
         if (!(await deps.authorize(actor, 'project:create'))) return error(403, 'Forbidden');
         const input = await body(request);
