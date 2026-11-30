@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   createCommandCentreAccessPolicy,
+  createStoreAuthorizationResolver,
   isVerifiedPrincipal,
   listAccessibleProjectIds,
   type VerifiedCommandCentrePrincipal,
@@ -18,6 +19,8 @@ assert.equal(isVerifiedPrincipal(supervisor), true);
 const policy = createCommandCentreAccessPolicy(supervisor);
 assert.equal(policy.authorize('project:read','PRJ-A'), true);
 assert.equal(policy.authorize('incident:transition','PRJ-A'), true);
+assert.equal(policy.authorize('incident:write','PRJ-A'), true);
+assert.equal(policy.authorize('project:write','PRJ-A'), false);
 assert.equal(policy.authorize('asset:create','PRJ-B'), false);
 assert.equal(policy.authorize('project:read','PRJ-C'), false);
 assert.equal(policy.authorize('project:delete','PRJ-A'), false);
@@ -36,6 +39,11 @@ const chief: VerifiedCommandCentrePrincipal = {
 assert.equal(createCommandCentreAccessPolicy(chief).authorize('project:create'), true);
 assert.deepEqual(await listAccessibleProjectIds(chief), []);
 assert.deepEqual(await listAccessibleProjectIds(chief, async () => ['PRJ-X','PRJ-X','']), ['PRJ-X']);
+
+const storeAuthorize = createStoreAuthorizationResolver(async actorId => actorId === 'supervisor-1' ? supervisor : null);
+assert.equal(await storeAuthorize('supervisor-1', 'asset:write', 'asset', 'PRJ-A'), true);
+assert.equal(await storeAuthorize('supervisor-1', 'asset:write', 'asset', 'PRJ-B'), false);
+assert.equal(await storeAuthorize('forged-id', 'project:write', 'project'), false);
 
 assert.equal(isVerifiedPrincipal({
   subject: 'spoofed', roles: ['platform-admin'], projectGrants: {},
