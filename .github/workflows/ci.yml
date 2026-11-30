@@ -180,6 +180,9 @@ jobs:
       - name: Validate IZAKHONO Control Centre owner BFF security boundary
         run: npm run control-centre:owner-bff:test
 
+      - name: Validate IZAKHONO Control Centre policy-gated operation service
+        run: npm run control-centre:operation-service:test
+
       - name: Validate generated release-channel pack
         shell: bash
         run: |
