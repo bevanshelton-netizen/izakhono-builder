@@ -35,7 +35,11 @@ function parseCpuStat(value) {
     if (!Number.isSafeInteger(number) || number < 0) throw new Error('invalid_cgroup_cpu_stat');
     fields.set(parts[0], number);
   }
-  if (!fields.has('usage_usec')) throw new Error('invalid_cgroup_cpu_stat');
+  if (!fields.has('usage_usec') ||
+      (fields.has('nr_periods') && fields.has('nr_throttled') &&
+        fields.get('nr_throttled') > fields.get('nr_periods'))) {
+    throw new Error('invalid_cgroup_cpu_stat');
+  }
   return {
     cpuUsageUsec: fields.get('usage_usec'),
     cpuThrottledUsec: fields.has('throttled_usec') ? fields.get('throttled_usec') : null,
@@ -87,7 +91,6 @@ export async function readCgroupV2Limits({
   };
 }
 
-
 /**
  * Derive interval rates from two samples of the same cgroup. Returns null for
  * first samples, invalid intervals, or counter resets (including cgroup replacement).
@@ -106,6 +109,7 @@ export function deriveCgroupCpuRates(previous, current) {
   const throttledDeltaUsec = current.cpuThrottledUsec - previous.cpuThrottledUsec;
   const periodsDelta = current.cpuPeriods - previous.cpuPeriods;
   const throttledPeriodsDelta = current.cpuThrottledPeriods - previous.cpuThrottledPeriods;
+  if (throttledPeriodsDelta > periodsDelta) return null;
   return {
     scope: 'cgroup-v2-interval',
     intervalMs: elapsedMs,
