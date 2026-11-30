@@ -180,3 +180,55 @@ test('scheduler admin authentication rejects missing, malformed and incorrect be
     assert.equal(accepted.status,200);
   });
 });
+
+
+test('blocks scheduling and dispatch when measured cgroup CPU pressure is high or malformed', async () => {
+  const base = freshHeartbeat();
+  const pressure = {
+    scope: 'cgroup-v2-interval', intervalMs: 2000,
+    cpuCoresUsed: 3.8, throttledPeriodPercent: 5
+  };
+  const badReports = [
+    { ...base, capacity: { ...base.capacity, containerCpuInterval: pressure } },
+    { ...base, capacity: { ...base.capacity, containerCpuInterval: {
+      ...pressure, cpuCoresUsed: 0.5, throttledPeriodPercent: 35
+    } } },
+    { ...base, capacity: { ...base.capacity, containerCpuInterval: {
+      ...pressure, cpuCoresUsed: 0.5, throttledPeriodPercent: 5, intervalMs: 0
+    } } }
+  ];
+  for (const report of badReports) {
+    let dispatchCalls = 0;
+    await withServer({
+      adminToken: 'scheduler-secret', heartbeat: async () => report,
+      dispatch: async () => { dispatchCalls++; }
+    }, async url => {
+      for (const route of ['/v1/schedule', '/v1/dispatch']) {
+        const response = await fetch(url + route, {
+          method: 'POST', headers,
+          body: JSON.stringify({ workloadId: 'cpu-pressure-job', image })
+        });
+        assert.equal(response.status, 503);
+        assert.equal((await response.json()).error, 'node_capacity_unavailable');
+      }
+      assert.equal(dispatchCalls, 0);
+    });
+  }
+});
+
+test('accepts valid cgroup CPU interval below conservative pressure thresholds', async () => {
+  const report = freshHeartbeat();
+  report.capacity.containerCpuInterval = {
+    scope: 'cgroup-v2-interval', intervalMs: 2000,
+    cpuCoresUsed: 1.2, throttledPeriodPercent: 8
+  };
+  await withServer({
+    adminToken: 'scheduler-secret', heartbeat: async () => report
+  }, async url => {
+    const response = await fetch(url + '/v1/schedule', {
+      method: 'POST', headers,
+      body: JSON.stringify({ workloadId: 'cpu-healthy-job' })
+    });
+    assert.equal(response.status, 202);
+  });
+});
