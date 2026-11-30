@@ -83,6 +83,8 @@ export function createOperationStore({ filePath }) {
         operation.state = nextState;
         operation.policyDecision = candidate.policyDecision ?? operation.policyDecision;
         operation.approvalReference = candidate.approvalReference ?? operation.approvalReference;
+        operation.policyReference = candidate.policyReference ?? operation.policyReference ?? null;
+        operation.approvedBy = candidate.approvedBy ?? operation.approvedBy ?? null;
         operation.updatedAt = new Date().toISOString();
         state.events.push({
           eventId:'evt_'+crypto.randomUUID().replaceAll('-',''),
@@ -92,7 +94,9 @@ export function createOperationStore({ filePath }) {
           to:nextState,
           at:operation.updatedAt,
           policyDecision:operation.policyDecision,
-          approvalReference:operation.approvalReference ?? null
+          policyReference:operation.policyReference ?? null,
+          approvalReference:operation.approvalReference ?? null,
+          approvedBy:operation.approvedBy ?? null
         });
         await persist(state);
         return { ok:true, operation };
