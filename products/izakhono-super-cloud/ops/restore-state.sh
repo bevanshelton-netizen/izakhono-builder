@@ -48,6 +48,11 @@ trap cleanup EXIT
 
 age -d -i "$AGE_IDENTITY" -o "$RESTORE_TAR" "$ENCRYPTED"
 tar -tzf "$RESTORE_TAR" >/dev/null
+# Refuse links and special files before extraction; only regular files/directories are expected.
+if tar -tvzf "$RESTORE_TAR" | awk 'substr($0, 1, 1) != "d" && substr($0, 1, 1) != "-" { bad = 1 } END { exit bad ? 0 : 1 }'; then
+  echo "Links or special files are not allowed in the state archive" >&2
+  exit 1
+fi
 ARCHIVE_ENTRIES="$(tar -tzf "$RESTORE_TAR")"
 if printf '%s\n' "$ARCHIVE_ENTRIES" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
   echo "Unsafe archive path detected" >&2
