@@ -50,4 +50,14 @@ const createdIncident = await api(request('incidents', 'POST', {
 assert.equal(createdIncident.status, 201);
 const incident = (await data(createdIncident)).incident as IncidentRecord;
 assert.equal((await api(request('incidents/' + incident.id, 'PATCH', { status: 'CLOSED' }))).status, 409);
+const patch = (status: string, extra: Record<string, unknown> = {}) =>
+  api(request('incidents/' + incident.id, 'PATCH', { status, ...extra }));
+assert.equal((await patch('CLASSIFIED')).status, 200);
+assert.equal((await patch('ASSIGNED', { assignedTo: 'specialist-1' })).status, 200);
+assert.equal((await patch('ACKNOWLEDGED')).status, 200);
+assert.equal((await patch('INVESTIGATING')).status, 200);
+assert.equal((await patch('AWAITING_APPROVAL')).status, 200);
+assert.equal((await patch('RESOLVED', { approvalId: 'APR-1', resolution: 'Approved recovery' })).status, 403);
+approved = true;
+assert.equal((await patch('RESOLVED', { approvalId: 'APR-1', resolution: 'Approved recovery' })).status, 200);
 console.log('IZAKHONO Command Centre API tests: PASS');
