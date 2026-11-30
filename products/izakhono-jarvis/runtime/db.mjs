@@ -2,12 +2,15 @@
 // Only the explicitly reviewed SQL constructs used by these routes are translated.
 export function translateJarvisSql(sql) {
   if (typeof sql !== "string" || !sql.trim()) throw new TypeError("SQL statement is required");
+  const ignoreConflict = /^\s*INSERT\s+OR\s+IGNORE\s+INTO\b/i.test(sql);
   let translated = sql
+    .replace(/^\s*INSERT\s+OR\s+IGNORE\s+INTO\b/i, "INSERT INTO")
     .replace(/json_each\s*\(\s*([^)]+)\s*\)\s+(\w+)/gi,
       "jsonb_array_elements_text(($1)::jsonb) AS $2(value)")
     .replace(/datetime\s*\(\s*([^)]+)\s*\)/gi, "($1)::timestamptz");
   let index = 0;
   translated = translated.replace(/\?/g, () => "$" + (++index));
+  if (ignoreConflict) translated += " ON CONFLICT DO NOTHING";
   return translated;
 }
 

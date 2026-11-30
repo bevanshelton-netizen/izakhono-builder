@@ -2,7 +2,7 @@ name: J.A.R.V.I.S. owned-runtime source validation
 
 on:
   pull_request:
-    branches: [main, host-public-verification-hardening]
+    branches: [main, host-public-verification-hardening, deploy/jarvis-on-host-stack]
     paths:
       - "products/izakhono-jarvis/**"
       - "products/izakhono-host/docker-compose.owned.yml"
