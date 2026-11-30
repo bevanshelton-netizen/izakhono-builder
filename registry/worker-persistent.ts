@@ -33,9 +33,10 @@ function referenceCaptureProvider(env:Env){
    signal:AbortSignal.timeout(45000),
   });
   if(!response.ok)throw new Error(`reference_capture_provider_http_${response.status}`);
-  const length=Number(response.headers.get('content-length')||0);
-  if(length>256_000)throw new Error('reference_capture_provider_response_too_large');
-  const report=await response.json() as ReferenceCaptureReport;
+  const raw=await response.text();
+  if(raw.length>256_000)throw new Error('reference_capture_provider_response_too_large');
+  let report:ReferenceCaptureReport;
+  try{report=JSON.parse(raw) as ReferenceCaptureReport;}catch{throw new Error('reference_capture_provider_invalid_json');}
   return report;
  };
 }
