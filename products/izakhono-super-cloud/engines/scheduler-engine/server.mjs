@@ -121,7 +121,18 @@ export function createSchedulerServer({
       Math.abs(capacity.diskAvailablePercent-(capacity.diskAvailableBytes/capacity.diskTotalBytes*100))<1 &&
       capacity.diskAvailablePercent>=10 &&
       Number.isFinite(sampledAt) && sampleAge>=-5_000 && sampleAge<=30_000 &&
-      capacity.loadPerCpu<=1.5 && capacity.memoryAvailablePercent>=20;
+      capacity.loadPerCpu<=1.5 && capacity.memoryAvailablePercent>=20 &&
+      (() => {
+        const interval = capacity.containerCpuInterval;
+        if (interval == null) return true;
+        return interval.scope === 'cgroup-v2-interval' &&
+          Number.isFinite(interval.intervalMs) && interval.intervalMs >= 250 && interval.intervalMs <= 120_000 &&
+          Number.isFinite(interval.cpuCoresUsed) && interval.cpuCoresUsed >= 0 &&
+          Number.isFinite(interval.throttledPeriodPercent) && interval.throttledPeriodPercent >= 0 &&
+          interval.throttledPeriodPercent <= 100 &&
+          interval.cpuCoresUsed <= capacity.effectiveCpuCores * 0.9 &&
+          interval.throttledPeriodPercent <= 20;
+      })();
     if(lease?.nodeId!=='NODE01' || lease?.region!==nodeRegion ||
        lease?.capacityClass!=='owned' || lease?.status!=='agent-responsive' ||
        !Number.isInteger(leaseSeconds) || leaseSeconds<1 || leaseSeconds>60 ||
