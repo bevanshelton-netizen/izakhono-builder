@@ -22,6 +22,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: FORGE reference URL intake security tests
+        run: node --test apps/izakhono-forge/lib/reference-url.test.mjs
+
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
 
