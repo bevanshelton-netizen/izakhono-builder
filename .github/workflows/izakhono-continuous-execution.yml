@@ -36,6 +36,9 @@ jobs:
       - name: Verify IZAKHONO Containers control plane
         run: npm --prefix izakhono-containers test
 
+      - name: Validate owned container bootstrap script
+        run: sh -n izakhono-containers/bootstrap.sh
+
       - name: Enforce credits-free native execution
         run: npm run credits-free:guard
 
