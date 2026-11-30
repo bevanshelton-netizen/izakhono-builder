@@ -1,4 +1,4 @@
-import type { SupervisorWorkerHandler, WorkerResult } from "./worker-executor";
+import type { SupervisorWorkerHandler, SupervisorWorkerHandlers, WorkerResult } from "./worker-executor";
 import { validateReferenceUrl } from "../apps/izakhono-forge/lib/reference-url.mjs";
 
 /**
@@ -87,4 +87,12 @@ export function createReferenceStudyWorkerHandler(
       },
     };
   };
+}
+
+/** Merge this handler into the supervisor's registered handler map once an
+ * approved isolated browser provider is provisioned and configured. */
+export function createReferenceStudyWorkerHandlers(
+  capture: IsolatedReferenceCaptureProvider,
+): SupervisorWorkerHandlers {
+  return { "reference-study-worker": createReferenceStudyWorkerHandler(capture) };
 }
