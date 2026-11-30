@@ -23,16 +23,27 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP_NAME="izakhono-state-$STAMP-$$.tar.gz"
 PLAIN="$BACKUP_DIR/$BACKUP_NAME"
 ENCRYPTED="$PLAIN.age"
-STOPPED=0
+# Preserve the operator's original service state. A backup must not start
+# services that were intentionally stopped before the operation.
+RUNNING_SERVICES=()
+while IFS= read -r service; do
+  case "$service" in
+    node-agent|scheduler-engine) RUNNING_SERVICES+=("$service") ;;
+  esac
+done < <(docker compose -f "$COMPOSE_FILE" ps --services --filter status=running)
+
+STOP_ATTEMPTED=0
 cleanup() {
+  local status=$?
   rm -f "$PLAIN"
-  if [[ "$STOPPED" == "1" ]]; then
-    docker compose -f "$COMPOSE_FILE" start node-agent scheduler-engine
+  if [[ "$STOP_ATTEMPTED" == "1" && ${#RUNNING_SERVICES[@]} -gt 0 ]]; then
+    docker compose -f "$COMPOSE_FILE" start "${RUNNING_SERVICES[@]}" || status=$?
   fi
+  return "$status"
 }
 trap cleanup EXIT
 
-STOPPED=1
+STOP_ATTEMPTED=1
 docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
 docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
   -e "BACKUP_NAME=$BACKUP_NAME" state-ops \
@@ -47,8 +58,10 @@ test -s "$ENCRYPTED"
 (cd "$BACKUP_DIR" && sha256sum "$(basename "$ENCRYPTED")" > "$(basename "$ENCRYPTED").sha256")
 chmod 600 "$ENCRYPTED" "$ENCRYPTED.sha256"
 rm -f "$PLAIN"
-if [[ "$STOPPED" == "1" ]]; then docker compose -f "$COMPOSE_FILE" start node-agent scheduler-engine; fi
-STOPPED=0
+if [[ "${#RUNNING_SERVICES[@]}" -gt 0 ]]; then
+  docker compose -f "$COMPOSE_FILE" start "${RUNNING_SERVICES[@]}"
+fi
+STOP_ATTEMPTED=0
 trap - EXIT
 
 echo "Encrypted state backup created: $ENCRYPTED"
