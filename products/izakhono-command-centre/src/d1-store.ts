@@ -20,7 +20,7 @@ export interface CommandCentreAuditEvent {
   occurredAt: string;
   details: Record<string, unknown>;
 }
-export type AuthorizeCommand = (actorId: string, action: string, entityType: string) => Promise<boolean> | boolean;
+export type AuthorizeCommand = (actorId: string, action: string, entityType: string, projectId?: string) => Promise<boolean> | boolean;
 
 /**
  * D1 persistence adapter. Authorization is injected from IZAKHONO's identity/control plane;
@@ -57,14 +57,14 @@ export class D1CommandCentreStore {
   }
 
   async getProject(id: string, actorId: string): Promise<ProjectRecord | null> {
-    await this.requirePermission(actorId, 'project:read', 'project');
+    await this.requirePermission(actorId, 'project:read', 'project', id);
     const row = await this.db.prepare('SELECT payload_json FROM cc_projects WHERE id=?1')
       .bind(id).first<{payload_json:string}>();
     return row ? parseJson<ProjectRecord>(row.payload_json, 'project') : null;
   }
 
   async saveAsset(asset: AssetRecord, actorId: string, occurredAt: string): Promise<void> {
-    await this.requirePermission(actorId, 'asset:write', 'asset');
+    await this.requirePermission(actorId, 'asset:write', 'asset', asset.projectId);
     if (asset.logicalNodeId === 'NODE01') {
       const binding = asset.runtimeBinding;
       if (!binding || binding.logicalNodeId !== 'NODE01' || binding.identityType !== 'software-runtime' ||
@@ -91,7 +91,7 @@ export class D1CommandCentreStore {
   }
 
   async saveIncident(incident: IncidentRecord, actorId: string, occurredAt: string): Promise<void> {
-    await this.requirePermission(actorId, 'incident:write', 'incident');
+    await this.requirePermission(actorId, 'incident:write', 'incident', incident.projectId);
     const audit = this.auditStatement({
       id: crypto.randomUUID(), actorId, action: 'incident:write', entityType: 'incident',
       entityId: incident.id, occurredAt,
@@ -109,10 +109,24 @@ export class D1CommandCentreStore {
   }
 
   async getIncident(id: string, actorId: string): Promise<IncidentRecord | null> {
-    await this.requirePermission(actorId, 'incident:read', 'incident');
+    await this.requirePermission(actorId, 'incident:read', 'incident', id);
     const row = await this.db.prepare('SELECT payload_json FROM cc_incidents WHERE id=?1')
       .bind(id).first<{payload_json:string}>();
     return row ? parseJson<IncidentRecord>(row.payload_json, 'incident') : null;
+  }
+
+  async listAssets(projectId: string, actorId: string): Promise<AssetRecord[]> {
+    await this.requirePermission(actorId, 'asset:read', 'asset', projectId);
+    const rows = await this.db.prepare('SELECT payload_json FROM cc_assets WHERE project_id=?1 ORDER BY id')
+      .bind(projectId).all<{payload_json:string}>();
+    return rows.results.map(row => parseJson<AssetRecord>(row.payload_json, 'asset'));
+  }
+
+  async listIncidents(projectId: string, actorId: string): Promise<IncidentRecord[]> {
+    await this.requirePermission(actorId, 'incident:read', 'incident', projectId);
+    const rows = await this.db.prepare('SELECT payload_json FROM cc_incidents WHERE project_id=?1 ORDER BY detected_at DESC')
+      .bind(projectId).all<{payload_json:string}>();
+    return rows.results.map(row => parseJson<IncidentRecord>(row.payload_json, 'incident'));
   }
 
   private auditStatement(event: CommandCentreAuditEvent): D1PreparedStatement {
