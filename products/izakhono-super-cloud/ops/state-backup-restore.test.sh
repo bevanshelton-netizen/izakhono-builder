@@ -67,6 +67,22 @@ ln -s /etc/passwd "$TMP/link/node-agent/host-file"
 tar -czf "$TMP/link.tar.gz" -C "$TMP/link" node-agent scheduler-engine
 expect_rejected "symbolic link" "$TMP/link.tar.gz"
 
+
+# Hard links and special files (FIFO) are forbidden archive members too.
+mkdir -p "$TMP/hardlink/node-agent" "$TMP/hardlink/scheduler-engine"
+printf 'linked state\\n' > "$TMP/hardlink/node-agent/state"
+ln "$TMP/hardlink/node-agent/state" "$TMP/hardlink/node-agent/state-copy"
+printf 'scheduler\\n' > "$TMP/hardlink/scheduler-engine/state"
+tar -czf "$TMP/hardlink.tar.gz" -C "$TMP/hardlink" node-agent scheduler-engine
+expect_rejected "hard link" "$TMP/hardlink.tar.gz"
+
+mkdir -p "$TMP/special/node-agent" "$TMP/special/scheduler-engine"
+printf 'agent\\n' > "$TMP/special/node-agent/state"
+printf 'scheduler\\n' > "$TMP/special/scheduler-engine/state"
+mkfifo "$TMP/special/node-agent/event-pipe"
+tar -czf "$TMP/special.tar.gz" -C "$TMP/special" node-agent scheduler-engine
+expect_rejected "FIFO special file" "$TMP/special.tar.gz"
+
 # Confirmation and filename validation must fail before any Docker operation.
 : > "$TMP/docker.log"
 if PATH="$BIN:$PATH" DOCKER_CALL_LOG="$TMP/docker.log" AGE_IDENTITY="$TMP/identity" \
