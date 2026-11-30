@@ -148,3 +148,8 @@ Until a tenant-aware gateway and scoped authorization layer are implemented and 
 - The node-agent service token must remain limited to trusted internal services on the private network.
 
 Per-tenant authorization, cross-tenant isolation tests, and audit evidence are mandatory release gates before any multi-tenant production use or LIVE designation. The current internal admin-token checks do not satisfy that gate.
+
+
+## Container CPU accounting
+
+When cgroup v2 `cpu.stat` is available, NODE01 reports cumulative `usage_usec`, `throttled_usec`, `nr_periods`, and `nr_throttled` counters under `containerLimits`. These are monotonic counters since the cgroup was created; they are not instantaneous percentages. CPU utilization and throttling rates must be computed from differences between two valid samples with their timestamps, and a counter reset or cgroup replacement invalidates the interval. Host load average remains a separate host-level proxy. The scheduler does not yet treat these counters as a per-container utilization admission gate; that requires interval-based sampling and reset-safe validation.
