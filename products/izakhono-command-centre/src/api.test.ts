@@ -47,6 +47,8 @@ assert.equal(overview.status, 200);
 assert.equal(((await data(overview)).overview as { projects: { total: number } }).projects.total, 1);
 permitted = false;
 assert.equal((await api(request('projects/' + project.id))).status, 403);
+const deniedOverview = await api(request('overview'));
+assert.equal(((await data(deniedOverview)).overview as { projects: { total: number } }).projects.total, 0);
 permitted = true;
 const badBinding = await api(request('assets', 'POST', {
   projectId: project.id, name: 'Node', assetType: 'SOFTWARE', logicalNodeId: 'NODE01',
