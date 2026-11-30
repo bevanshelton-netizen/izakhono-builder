@@ -90,3 +90,15 @@ export async function listAccessibleProjectIds(
   }
   return policy.accessibleProjectIds();
 }
+
+/** Authorization callback for D1CommandCentreStore. Resolve principals from the trusted identity/membership store. */
+export function createStoreAuthorizationResolver(
+  resolvePrincipal: (actorId: string) => Promise<VerifiedCommandCentrePrincipal | null>,
+) {
+  return async (actorId: string, action: string, _entityType: string, projectId?: string): Promise<boolean> => {
+    if (!actorId?.trim()) return false;
+    const principal = await resolvePrincipal(actorId);
+    if (!principal || !isVerifiedPrincipal(principal) || principal.subject !== actorId) return false;
+    return createCommandCentreAccessPolicy(principal).authorize(action, projectId);
+  };
+}
