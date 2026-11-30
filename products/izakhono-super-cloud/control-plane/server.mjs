@@ -7,6 +7,7 @@ const PORT = Number(process.env.PORT || 8180);
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const STATE_FILE = path.join(DATA_DIR, 'super-cloud-state.json');
 const ADMIN_TOKEN = process.env.SUPER_CLOUD_ADMIN_TOKEN || '';
+const SUPERVISOR_TOKEN = process.env.SUPER_CLOUD_SUPERVISOR_TOKEN || '';
 
 const now = () => new Date().toISOString();
 const id = prefix => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
@@ -15,7 +16,7 @@ async function state() {
   await fs.mkdir(DATA_DIR, { recursive: true });
   try { return JSON.parse(await fs.readFile(STATE_FILE, 'utf8')); }
   catch {
-    return { version: 1, tenants: [], projects: [], environments: [], regions: [], workloads: [], deployments: [], domains: [], events: [] };
+    return { version: 1, tenants: [], projects: [], environments: [], regions: [], workloads: [], deployments: [], domains: [], events: [], nodes: [] };
   }
 }
 async function save(value) {
@@ -29,6 +30,14 @@ function json(res, status, value) {
 }
 function auth(req) {
   return Boolean(ADMIN_TOKEN) && req.headers.authorization === `Bearer ${ADMIN_TOKEN}`;
+}
+function supervisorAuth(req) {
+  const supplied = String(req.headers.authorization || '').startsWith('Bearer ')
+    ? String(req.headers.authorization).slice(7).trim() : '';
+  if (!SUPERVISOR_TOKEN || !supplied) return false;
+  const expected = Buffer.from(SUPERVISOR_TOKEN);
+  const actual = Buffer.from(supplied);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 async function body(req) {
   const chunks = [];
@@ -46,6 +55,44 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/health') {
     return json(res, 200, { ok: true, service: 'IZAKHONO SUPER CLOUD', version: '0.1.0', control_plane: true, time: now() });
   }
+  // Dedicated, read/report-only bridge for the IZAKHONO software supervisor.
+  // It cannot create workloads, deploy applications, or alter infrastructure.
+  if (url.pathname.startsWith('/v1/supervisor/')) {
+    if (!SUPERVISOR_TOKEN) return json(res, 503, { ok: false, error: 'Supervisor endpoint is not configured' });
+    if (!supervisorAuth(req)) return json(res, 401, { ok: false, error: 'Unauthorized' });
+    const supervisorState = await state();
+    supervisorState.nodes ||= [];
+    if (req.method === 'GET' && url.pathname === '/v1/supervisor/status') {
+      const cutoff = Date.now() - 90_000;
+      const nodes = supervisorState.nodes.map(node => ({
+        ...node,
+        observed_status: Date.parse(node.last_heartbeat || '') >= cutoff ? node.reported_status : 'stale'
+      }));
+      return json(res, 200, { ok: true, service: 'IZAKHONO SUPER CLOUD', supervisor_bridge: true, nodes });
+    }
+    if (req.method === 'POST' && url.pathname === '/v1/supervisor/heartbeat') {
+      const input = await body(req);
+      const nodeId = String(input.node_id || '').trim().toLowerCase();
+      const allowedStatus = new Set(['healthy', 'degraded']);
+      if (!/^[a-z0-9][a-z0-9._-]{1,62}$/.test(nodeId)) return json(res, 400, { ok: false, error: 'node_id must be a stable software-node identifier' });
+      if (!allowedStatus.has(input.status)) return json(res, 400, { ok: false, error: 'status must be healthy or degraded' });
+      if (input.node_type && input.node_type !== 'software') return json(res, 400, { ok: false, error: 'Only logical software nodes may register' });
+      const timestamp = now();
+      const node = supervisorState.nodes.find(item => item.node_id === nodeId) || { node_id: nodeId, node_type: 'software', first_seen: timestamp };
+      node.node_type = 'software';
+      node.reported_status = input.status;
+      node.version = String(input.version || 'unknown').slice(0, 64);
+      node.roles = Array.isArray(input.roles) ? input.roles.filter(role => typeof role === 'string').slice(0, 20).map(role => role.slice(0, 64)) : [];
+      node.capabilities = input.capabilities && typeof input.capabilities === 'object' && !Array.isArray(input.capabilities) ? input.capabilities : {};
+      node.last_heartbeat = timestamp;
+      if (!supervisorState.nodes.some(item => item.node_id === nodeId)) supervisorState.nodes.push(node);
+      recordEvent(supervisorState, 'supervisor.node.heartbeat', { node_id: nodeId, status: node.reported_status, node_type: 'software' });
+      await save(supervisorState);
+      return json(res, 202, { ok: true, accepted: true, node_id: nodeId, node_type: 'software', last_heartbeat: timestamp });
+    }
+    return json(res, 404, { ok: false, error: 'Supervisor route not found' });
+  }
+
   if (!auth(req)) return json(res, 401, { ok: false, error: 'Unauthorized' });
 
   const s = await state();
