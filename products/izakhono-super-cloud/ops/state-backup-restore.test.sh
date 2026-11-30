@@ -231,7 +231,7 @@ cp "$TMP/valid.tar.gz" "$TMP/restore-backups/restore-source.tar.gz"
 (cd "$TMP/restore-backups" && sha256sum restore-source.tar.gz.age > restore-source.tar.gz.age.sha256)
 : > "$TMP/restore-docker.log"
 PATH="$RESTORE_BIN:$PATH" AGE_TEST_ARCHIVE="$TMP/restore-backups/restore-source.tar.gz" \
-  DOCKER_CALL_LOG="$TMP/restore-docker.log" AGE_IDENTITY="$TMP/identity" \
+  RUNNING_SERVICES="node-agent" DOCKER_CALL_LOG="$TMP/restore-docker.log" AGE_IDENTITY="$TMP/identity" \
   AGE_RECIPIENT="age1test" BACKUP_FILE="restore-source.tar.gz.age" \
   CONFIRM_RESTORE=YES STATE_BACKUP_DIR="$TMP/restore-backups" \
   SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$RESTORE" >"$TMP/restore-success.out"
