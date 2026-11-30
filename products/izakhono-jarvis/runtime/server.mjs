@@ -3,6 +3,14 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool } from "pg";
 import { createJarvisPostgresAdapter } from "./db.mjs";
 import { jarvisWorkforceRoute } from "../src/workforce.ts";
+import { jarvisReasoningRoute } from "../src/reasoning.ts";
+import { jarvisConversationsRoute } from "../src/conversations.ts";
+import { jarvisApprovalsRoute } from "../src/approvals.ts";
+import { jarvisTasksRoute } from "../src/tasks.ts";
+import { jarvisContextRoute, jarvisTaskContextRoute } from "../src/context.ts";
+import { jarvisOrchestrationRoute } from "../src/orchestration.ts";
+import { jarvisMainframeRoute } from "../src/mainframe.ts";
+import { jarvisExecutiveSnapshotRoute } from "../src/api.ts";
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -50,7 +58,12 @@ const pool = new Pool({
     ? false
     : { rejectUnauthorized: true },
 });
-const env = { DB: createJarvisPostgresAdapter(pool) };
+const env = {
+  DB: createJarvisPostgresAdapter(pool),
+  IZAKHONO_SUPER_AI_URL: process.env.IZAKHONO_SUPER_AI_URL,
+  IZAKHONO_SUPER_AI_INTERNAL_KEY: process.env.IZAKHONO_SUPER_AI_INTERNAL_KEY,
+  IZAKHONO_SUPER_AI_WORKFLOW_KEY: process.env.IZAKHONO_SUPER_AI_WORKFLOW_KEY,
+};
 
 async function handle(request) {
   const path = new URL(request.url).pathname;
@@ -76,8 +89,24 @@ async function handle(request) {
     WORKER_TOKEN,
   );
   try {
-    const workforce = await jarvisWorkforceRoute(request, env, ownerAuthorized, workerAuthorized);
-    if (workforce) return workforce;
+    // All owner APIs share the same timing-safe owner guard and PostgreSQL adapter.
+    // These routes create plans and records only; external actions remain disabled.
+    const routes = [
+      () => jarvisExecutiveSnapshotRoute(request, env, ownerAuthorized),
+      () => jarvisReasoningRoute(request, env, ownerAuthorized),
+      () => jarvisConversationsRoute(request, env, ownerAuthorized),
+      () => jarvisApprovalsRoute(request, env, ownerAuthorized),
+      () => jarvisTasksRoute(request, env, ownerAuthorized),
+      () => jarvisTaskContextRoute(request, env, ownerAuthorized),
+      () => jarvisContextRoute(request, env, ownerAuthorized),
+      () => jarvisOrchestrationRoute(request, env, ownerAuthorized),
+      () => jarvisMainframeRoute(request, env, ownerAuthorized),
+      () => jarvisWorkforceRoute(request, env, ownerAuthorized, workerAuthorized),
+    ];
+    for (const route of routes) {
+      const result = await route();
+      if (result) return result;
+    }
     return responseJson({ ok: false, error: "Not found" }, 404);
   } catch {
     return responseJson({ ok: false, error: "Internal service error" }, 500);
