@@ -25,6 +25,9 @@ jobs:
       - name: FORGE reference URL intake security tests
         run: node --test apps/izakhono-forge/lib/reference-url.test.mjs
 
+      - name: FORGE isolated reference study worker contract
+        run: npx --yes tsx@4.20.3 registry/reference-rebuild-worker.test.ts
+
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
 
