@@ -35,10 +35,10 @@ function render(){
     ["Critical vulnerabilities",s.criticalVulnerabilities]
   ].map(([a,b])=>`<div class="stat"><span>${a}</span><strong>${b}</strong></div>`).join("");
 
-  $("#images").innerHTML=data.images.map(x=>`<div class="row"><div><b>${x.name}</b><div class="meta">:${x.tag} · ${x.updated}</div></div><div class="meta">${esc(x.size)}</div><span class="badge">${esc(x.scan)}</span></div>`).join("");
+  $("#images").innerHTML=data.images.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><div class="meta">:${esc(x.tag)} · ${esc(x.updated)}</div></div><div class="meta">${esc(x.size)}</div><span class="badge">${esc(x.scan)}</span></div>`).join("");
   $("#builds").innerHTML=data.builds.slice(0,5).map(x=>`<div class="row"><div><b>${esc(x.project)}</b><div class="meta">${esc(x.id)} · ${esc(x.commit)}</div></div><div class="meta">${esc(x.duration)}</div><span class="badge ${x.status==="failed"?"warn":""}">${esc(x.status)}</span></div>`).join("");
-  $("#nodes").innerHTML=data.nodes.map(x=>`<div class="node"><div><b>${esc(x.name)}</b><div class="meta">${esc(x.region)} · ${esc(x.workloads)} workloads</div></div><div><span class="meta">CPU ${x.cpu}%</span><div class="meter"><i style="width:${x.cpu}%"></i></div></div><div><span class="meta">Memory ${x.memory}%</span><div class="meter"><i style="width:${x.memory}%"></i></div></div></div>`).join("");
-  $("#nodeSelect").innerHTML=data.nodes.map(x=>`<option>${x.name}</option>`).join("");
+  $("#nodes").innerHTML=data.nodes.map(x=>`<div class="node"><div><b>${esc(x.name)}</b><div class="meta">${esc(x.region)} · ${esc(x.workloads)} workloads</div></div><div><span class="meta">CPU ${esc(x.cpu)}%</span><div class="meter"><i style="width:${Number(x.cpu) || 0}%"></i></div></div><div><span class="meta">Memory ${esc(x.memory)}%</span><div class="meter"><i style="width:${Number(x.memory) || 0}%"></i></div></div></div>`).join("");
+  $("#nodeSelect").innerHTML=data.nodes.map(x=>`<option>${esc(x.name)}</option>`).join("");
 }
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".nav").forEach(x=>x.classList.remove("active"));
