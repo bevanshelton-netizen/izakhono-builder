@@ -34,6 +34,19 @@ export async function advanceReadyWorkers(db:D1Database,limit=25,eligibleWorkerI
  return advanced;
 }
 
+export async function runRegisteredWorkerCycle(db:D1Database,handlers:SupervisorWorkerHandlers,limit=5){
+ await recoverExpiredSupervisorLeases(db);
+ const jobs=await listSupervisorJobs(db);
+ const results=[];
+ for(const job of jobs.filter(j=>Boolean(handlers[j.workerId])&&ready(j,jobs)).sort((a,b)=>b.priority-a.priority)){
+  if(results.length>=limit)break;
+  const lease=await claimSupervisorLease(db,job.id,job.workerId,`registered-cycle:${job.id}:${job.attempts+1}`);
+  if(!lease)continue;
+  results.push(await executeLeasedSupervisorJob(db,lease,handlers));
+ }
+ return results;
+}
+
 export async function runBuildWorkerCycle(db:D1Database,handlers:SupervisorWorkerHandlers,limit=5){
  await recoverExpiredSupervisorLeases(db);
  const jobs=await listSupervisorJobs(db);
@@ -52,7 +65,7 @@ export async function runBuildWorkerCycle(db:D1Database,handlers:SupervisorWorke
 export async function pumpWorkers(db:D1Database,handlers?:SupervisorWorkerHandlers){
  await ensureSupervisorSchema(db);
  const ingestion=await ingestDiscovered(db);
- const executed=handlers?await runBuildWorkerCycle(db,handlers):[];
+ const executed=handlers?await runRegisteredWorkerCycle(db,handlers):[];
  const advanced=await advanceReadyWorkers(db,25,[]);
  return {ok:true,generatedAt:now(),...ingestion,executed:executed.length,executionResults:executed,advanced:advanced.length,jobs:advanced};
 }
