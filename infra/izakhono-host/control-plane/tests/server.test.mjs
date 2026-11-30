@@ -46,3 +46,23 @@ test("overview API is read-only and unknown paths return 404", async () => {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
 });
+
+test("dashboard uses a fresh CSP nonce and disallows unsafe inline execution", async () => {
+  const server = createHostServer();
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/`);
+    const html = await response.text();
+    const csp = response.headers.get("content-security-policy") ?? "";
+    const nonce = csp.match(/script-src 'nonce-([^']+)'/)?.[1];
+    assert.equal(response.status, 200);
+    assert.ok(nonce && nonce.length >= 20);
+    assert.match(csp, /style-src 'nonce-/);
+    assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+    assert.ok(html.includes(`<script nonce="${nonce}">`));
+    assert.ok(html.includes(`<style nonce="${nonce}">`));
+    assert.match(csp, /frame-ancestors 'none'/);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
