@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createOciRuntime } from './oci-runtime.mjs';
-import { readCgroupV2Limits } from './cgroup-v2.mjs';
+import { readCgroupV2Limits, deriveCgroupCpuRates } from './cgroup-v2.mjs';
 
 const PORT = Number(process.env.PORT || 8193);
 const HOST = process.env.HOST || '127.0.0.1';
