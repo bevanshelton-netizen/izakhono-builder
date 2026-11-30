@@ -150,3 +150,66 @@ if grep -q 'stop node-agent scheduler-engine' "$TMP/docker.log"; then fail "chec
 echo "PASS: checksum corruption rejected before restore"
 
 echo "State backup/restore safety tests: PASS"
+
+
+# Successful restore must restart only services that were running beforehand.
+RESTORE_BIN="$TMP/restore-bin"
+mkdir -p "$RESTORE_BIN" "$TMP/restore-backups"
+cat > "$RESTORE_BIN/docker" <<'DOCKER_RESTORE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+printf '%s\\n' "$*" >> "$DOCKER_CALL_LOG"
+case " $* " in
+  *" compose version "*) ;;
+  *" ps --services "*) printf 'node-agent\\n' ;;
+  *" run --rm --no-deps "*)
+    name=""
+    for arg in "$@"; do
+      case "$arg" in
+        BACKUP_NAME=*) name="${arg#BACKUP_NAME=}" ;;
+      esac
+    done
+    if [[ -n "$name" ]]; then
+      mkdir -p "$STATE_BACKUP_DIR/.restore-snapshot/node-agent" "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine"
+      printf 'agent\\n' > "$STATE_BACKUP_DIR/.restore-snapshot/node-agent/state"
+      printf 'scheduler\\n' > "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine/state"
+      tar -czf "$STATE_BACKUP_DIR/$name" -C "$STATE_BACKUP_DIR/.restore-snapshot" node-agent scheduler-engine
+      rm -rf "$STATE_BACKUP_DIR/.restore-snapshot"
+    fi
+    ;;
+esac
+DOCKER_RESTORE
+cat > "$RESTORE_BIN/age" <<'AGE_RESTORE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "$1" == "-d" ]]; then
+  while (($#)); do
+    if [[ "$1" == "-o" ]]; then shift; OUT="$1"; fi
+    shift
+  done
+  cp "$AGE_TEST_ARCHIVE" "$OUT"
+elif [[ "$1" == "-r" ]]; then
+  shift 2
+  [[ "$1" == "-o" ]]
+  OUT="$2"
+  INPUT="$3"
+  cp "$INPUT" "$OUT"
+else
+  exit 2
+fi
+AGE_RESTORE
+chmod +x "$RESTORE_BIN/docker" "$RESTORE_BIN/age"
+cp "$TMP/valid.tar.gz" "$TMP/restore-backups/restore-source.tar.gz"
+: > "$TMP/restore-backups/restore-source.tar.gz.age"
+(cd "$TMP/restore-backups" && sha256sum restore-source.tar.gz.age > restore-source.tar.gz.age.sha256)
+: > "$TMP/restore-docker.log"
+PATH="$RESTORE_BIN:$PATH" AGE_TEST_ARCHIVE="$TMP/restore-backups/restore-source.tar.gz" \
+  DOCKER_CALL_LOG="$TMP/restore-docker.log" AGE_IDENTITY="$TMP/identity" \
+  AGE_RECIPIENT="age1test" BACKUP_FILE="restore-source.tar.gz.age" \
+  CONFIRM_RESTORE=YES STATE_BACKUP_DIR="$TMP/restore-backups" \
+  SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$RESTORE" >"$TMP/restore-success.out"
+grep -q 'start node-agent' "$TMP/restore-docker.log" || fail "originally running node-agent was not restarted"
+if grep -q 'start node-agent scheduler-engine' "$TMP/restore-docker.log"; then
+  fail "restore started scheduler-engine although it was originally stopped"
+fi
+echo "PASS: restore preserves originally stopped service state"
