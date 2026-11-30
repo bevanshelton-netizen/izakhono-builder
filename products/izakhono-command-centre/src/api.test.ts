@@ -10,6 +10,8 @@ const store: CommandCentreStore = {
   async saveAsset(_a: AssetRecord) {},
   async saveIncident(i) { incidents.set(i.id, i); },
   async getIncident(id) { return incidents.get(id) ?? null; },
+  async listAssets(_projectId) { return []; },
+  async listIncidents(projectId) { return [...incidents.values()].filter(i => i.projectId === projectId); },
 };
 let permitted = true;
 let approved = false;
@@ -17,6 +19,7 @@ const api = createCommandCentreApi({
   authenticate: async request => request.headers.get('authorization') === 'Bearer valid' ? { id: 'actor-1' } : null,
   authorize: async (_actor, _action, projectId) => permitted && (!projectId || projects.has(projectId)),
   verifyApproval: async () => approved,
+  accessibleProjectIds: async () => [...projects.keys()],
   store,
   now: () => new Date('2026-11-30T05:00:00.000Z'),
   id: (() => { let n=0; return () => String(++n); })(),
@@ -36,6 +39,12 @@ const created = await api(request('projects', 'POST', {
 assert.equal(created.status, 201);
 const project = (await data(created)).project as ProjectRecord;
 assert.equal((await api(request('projects/' + project.id))).status, 200);
+const projectList = await api(request('projects'));
+assert.equal(projectList.status, 200);
+assert.equal(((await data(projectList)).projects as ProjectRecord[]).length, 1);
+const overview = await api(request('overview'));
+assert.equal(overview.status, 200);
+assert.equal(((await data(overview)).overview as { projects: { total: number } }).projects.total, 1);
 permitted = false;
 assert.equal((await api(request('projects/' + project.id))).status, 403);
 permitted = true;
