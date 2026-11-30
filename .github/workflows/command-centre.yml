@@ -1,0 +1,41 @@
+name: IZAKHONO Command Centre
+
+on:
+  push:
+    branches:
+      - feature/universal-command-centre-foundation
+    paths:
+      - 'products/izakhono-command-centre/**'
+      - 'package.json'
+      - '.github/workflows/command-centre.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'products/izakhono-command-centre/**'
+      - 'package.json'
+      - '.github/workflows/command-centre.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: command-centre-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install TypeScript and test runner
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund typescript@5.9.2 tsx@4.20.3
+      - name: Type-check Command Centre
+        run: npx tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module NodeNext --moduleResolution NodeNext products/izakhono-command-centre/src/index.ts products/izakhono-command-centre/src/d1-store.ts products/izakhono-command-centre/src/api.ts products/izakhono-command-centre/src/index.test.ts products/izakhono-command-centre/src/d1-store.test.ts products/izakhono-command-centre/src/api.test.ts
+      - name: Run Command Centre tests
+        run: npm run command-centre:test
