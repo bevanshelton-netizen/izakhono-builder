@@ -131,7 +131,116 @@ chmod +x "$TMP/backup-bin/docker" "$TMP/backup-bin/age"
 
 : > "$TMP/docker-backup.log"
 PATH="$TMP/backup-bin:$PATH" DOCKER_CALL_LOG="$TMP/docker-backup.log" \
-  STATE_BACKUP_DIR="$TMP/backup-out" AGE_RECIPIENT="age1test" \
+  RUNNING_SERVICES=
+  SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$BACKUP_SCRIPT" >"$TMP/backup-success.out"
+mapfile -t encrypted_files < <(find "$TMP/backup-out" -maxdepth 1 -type f -name '*.tar.gz.age')
+[[ "${#encrypted_files[@]}" -eq 1 ]] || fail "successful backup did not produce exactly one encrypted archive"
+encrypted="${encrypted_files[0]}"
+[[ -s "$encrypted" && -s "$encrypted.sha256" ]] || fail "encrypted archive or checksum missing"
+(cd "$TMP/backup-out" && sha256sum -c "$(basename "$encrypted").sha256" >/dev/null) || fail "backup checksum did not verify"
+[[ ! -e "${encrypted%.age}" ]] || fail "plaintext backup was not removed"
+grep -q 'start node-agent scheduler-engine' "$TMP/docker-backup.log" || fail "originally running services were not restarted"
+echo "PASS: encrypted backup, checksum, plaintext cleanup, and service restart"
+
+# Services that were already stopped must remain stopped after backup.
+rm -f "$TMP/docker-backup.log"
+PATH="$TMP/backup-bin:$PATH" DOCKER_CALL_LOG="$TMP/docker-backup.log" \
+  RUNNING_SERVICES="" STATE_BACKUP_DIR="$TMP/backup-out" AGE_RECIPIENT="age1test" \
+  SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$BACKUP_SCRIPT" >"$TMP/backup-stopped.out"
+if grep -q ' start ' "$TMP/docker-backup.log"; then
+  fail "backup started services that were stopped before the backup"
+fi
+echo "PASS: pre-stopped services remain stopped"
+
+# A failed snapshot must still restart services that were running beforehand.
+rm -f "$TMP/docker-backup.log"
+if PATH="$TMP/backup-bin:$PATH" DOCKER_CALL_LOG="$TMP/docker-backup.log" \
+  DOCKER_FAIL_RUN=1 STATE_BACKUP_DIR="$TMP/backup-out" AGE_RECIPIENT="age1test" \
+  SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$BACKUP_SCRIPT" >"$TMP/backup-failure.out" 2>&1; then
+  fail "injected snapshot failure unexpectedly succeeded"
+fi
+grep -q 'start node-agent scheduler-engine' "$TMP/docker-backup.log" || fail "services were not restarted after snapshot failure"
+[[ -z "$(find "$TMP/backup-out" -maxdepth 1 -type f -name '*.tar.gz' -print -quit)" ]] || fail "plaintext archive remained after failed backup"
+echo "PASS: backup failure cleanup and service restart"
+
+# Checksum corruption is rejected before decryption or service manipulation.
+bad="corrupt-$RANDOM.tar.gz.age"
+printf 'tampered' > "$TMP/backups/$bad"
+printf '0000000000000000000000000000000000000000000000000000000000000000  %s\n' "$bad" > "$TMP/backups/$bad.sha256"
+: > "$TMP/docker.log"
+if PATH="$BIN:$PATH" AGE_TEST_ARCHIVE="$TMP/valid.tar.gz" DOCKER_CALL_LOG="$TMP/docker.log" \
+  AGE_IDENTITY="$TMP/identity" AGE_RECIPIENT="age1test" BACKUP_FILE="$bad" \
+  CONFIRM_RESTORE=YES STATE_BACKUP_DIR="$TMP/backups" bash "$RESTORE" >"$TMP/checksum.out" 2>&1; then
+  fail "checksum-corrupted backup was accepted"
+fi
+if grep -q 'stop node-agent scheduler-engine' "$TMP/docker.log"; then fail "checksum failure reached service stop"; fi
+echo "PASS: checksum corruption rejected before restore"
+
+echo "State backup/restore safety tests: PASS"
+
+
+# Successful restore must restart only services that were running beforehand.
+RESTORE_BIN="$TMP/restore-bin"
+mkdir -p "$RESTORE_BIN" "$TMP/restore-backups"
+cat > "$RESTORE_BIN/docker" <<'DOCKER_RESTORE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+printf '%s\n' "$*" >> "$DOCKER_CALL_LOG"
+case " $* " in
+  *" compose version "*) ;;
+  *" ps --services "*) printf 'node-agent\n' ;;
+  *" run --rm --no-deps "*)
+    name=""
+    for arg in "$@"; do
+      case "$arg" in
+        BACKUP_NAME=*) name="${arg#BACKUP_NAME=}" ;;
+      esac
+    done
+    if [[ -n "$name" ]]; then
+      mkdir -p "$STATE_BACKUP_DIR/.restore-snapshot/node-agent" "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine"
+      printf 'agent\n' > "$STATE_BACKUP_DIR/.restore-snapshot/node-agent/state"
+      printf 'scheduler\n' > "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine/state"
+      tar -czf "$STATE_BACKUP_DIR/$name" -C "$STATE_BACKUP_DIR/.restore-snapshot" node-agent scheduler-engine
+      rm -rf "$STATE_BACKUP_DIR/.restore-snapshot"
+    fi
+    ;;
+esac
+DOCKER_RESTORE
+cat > "$RESTORE_BIN/age" <<'AGE_RESTORE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "$1" == "-d" ]]; then
+  while (($#)); do
+    if [[ "$1" == "-o" ]]; then shift; OUT="$1"; fi
+    shift
+  done
+  cp "$AGE_TEST_ARCHIVE" "$OUT"
+elif [[ "$1" == "-r" ]]; then
+  shift 2
+  [[ "$1" == "-o" ]]
+  OUT="$2"
+  INPUT="$3"
+  cp "$INPUT" "$OUT"
+else
+  exit 2
+fi
+AGE_RESTORE
+chmod +x "$RESTORE_BIN/docker" "$RESTORE_BIN/age"
+cp "$TMP/valid.tar.gz" "$TMP/restore-backups/restore-source.tar.gz"
+: > "$TMP/restore-backups/restore-source.tar.gz.age"
+(cd "$TMP/restore-backups" && sha256sum restore-source.tar.gz.age > restore-source.tar.gz.age.sha256)
+: > "$TMP/restore-docker.log"
+PATH="$RESTORE_BIN:$PATH" AGE_TEST_ARCHIVE="$TMP/restore-backups/restore-source.tar.gz" \
+  DOCKER_CALL_LOG="$TMP/restore-docker.log" AGE_IDENTITY="$TMP/identity" \
+  AGE_RECIPIENT="age1test" BACKUP_FILE="restore-source.tar.gz.age" \
+  CONFIRM_RESTORE=YES STATE_BACKUP_DIR="$TMP/restore-backups" \
+  SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$RESTORE" >"$TMP/restore-success.out"
+grep -q 'start node-agent' "$TMP/restore-docker.log" || fail "originally running node-agent was not restarted"
+if grep -q 'start node-agent scheduler-engine' "$TMP/restore-docker.log"; then
+  fail "restore started scheduler-engine although it was originally stopped"
+fi
+echo "PASS: restore preserves originally stopped service state"
+node-agent\nscheduler-engine' STATE_BACKUP_DIR="$TMP/backup-out" AGE_RECIPIENT="age1test" \
   SUPER_CLOUD_ADMIN_TOKEN="ci-only-token" bash "$BACKUP_SCRIPT" >"$TMP/backup-success.out"
 mapfile -t encrypted_files < <(find "$TMP/backup-out" -maxdepth 1 -type f -name '*.tar.gz.age')
 [[ "${#encrypted_files[@]}" -eq 1 ]] || fail "successful backup did not produce exactly one encrypted archive"
