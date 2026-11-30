@@ -160,6 +160,10 @@ export function createCommandCentreApi(deps: CommandCentreApiDependencies) {
         if (!(await deps.authorize(actor, 'incident:create', input.projectId))) return error(403, 'Forbidden');
         const project = await deps.store.getProject(input.projectId, actor.id);
         if (!project) return error(404, 'Project not found');
+        if (input.assetId) {
+          const projectAssets = await deps.store.listAssets(input.projectId, actor.id);
+          if (!projectAssets.some(asset => asset.id === input.assetId)) return error(400, 'Asset must belong to the selected project');
+        }
         const at = now();
         const incident: IncidentRecord = {
           id: makeId('inc'), projectId: input.projectId,
