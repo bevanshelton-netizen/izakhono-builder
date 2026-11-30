@@ -84,7 +84,7 @@ export function createNodeAgentServer({
     } else {
       previousCgroupCpuSample = null;
     }
-    return { ...capacity, containerCpu };
+    return { ...capacity, containerCpuInterval: containerCpu };
   });
   const workloads = new Map();
   let stateLoaded = false;
