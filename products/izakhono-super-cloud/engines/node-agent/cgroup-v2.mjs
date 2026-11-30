@@ -86,3 +86,34 @@ export async function readCgroupV2Limits({
     ...cpuCounters
   };
 }
+
+
+/**
+ * Derive interval rates from two samples of the same cgroup. Returns null for
+ * first samples, invalid intervals, or counter resets (including cgroup replacement).
+ */
+export function deriveCgroupCpuRates(previous, current) {
+  if (!previous || !current || previous.scope !== 'cgroup-v2' || current.scope !== 'cgroup-v2') return null;
+  const start = Date.parse(previous.sampledAt);
+  const end = Date.parse(current.sampledAt);
+  const elapsedMs = end - start;
+  const counters = ['cpuUsageUsec', 'cpuThrottledUsec', 'cpuPeriods', 'cpuThrottledPeriods'];
+  if (!Number.isFinite(start) || !Number.isFinite(end) || elapsedMs <= 0 ||
+      counters.some(key => !Number.isSafeInteger(previous[key]) || !Number.isSafeInteger(current[key]) ||
+        previous[key] < 0 || current[key] < previous[key])) return null;
+  const elapsedUsec = elapsedMs * 1000;
+  const usageDeltaUsec = current.cpuUsageUsec - previous.cpuUsageUsec;
+  const throttledDeltaUsec = current.cpuThrottledUsec - previous.cpuThrottledUsec;
+  const periodsDelta = current.cpuPeriods - previous.cpuPeriods;
+  const throttledPeriodsDelta = current.cpuThrottledPeriods - previous.cpuThrottledPeriods;
+  return {
+    scope: 'cgroup-v2-interval',
+    intervalMs: elapsedMs,
+    cpuCoresUsed: usageDeltaUsec / elapsedUsec,
+    cpuUsageDeltaUsec: usageDeltaUsec,
+    cpuThrottledDeltaUsec: throttledDeltaUsec,
+    periodsDelta,
+    throttledPeriodsDelta,
+    throttledPeriodPercent: periodsDelta > 0 ? (throttledPeriodsDelta / periodsDelta) * 100 : null
+  };
+}
