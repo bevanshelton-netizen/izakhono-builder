@@ -23,6 +23,8 @@ chmod +x bootstrap.sh
 
 The bootstrap creates unique 256-bit operator and node-enrollment secrets in a local `.env` file (mode 600), then interactively provisions bcrypt registry credentials in `registry/auth/htpasswd` (mode 600). Existing secret files are preserved. It validates Compose configuration but does not start containers or expose services. Never commit `.env` or `registry/auth/htpasswd`.
 
+The health endpoint is public and reports service readiness only. Dashboard, image, build, node and deployment inventory endpoints require the `x-iz-admin-token` header. The browser command centre prompts for the operator token and keeps it in page memory only; it is not written to local storage. Operator mutation endpoints use the same token.
+
 Start the stack only after reviewing firewall rules and confirming the host is trusted:
 
 ```bash
