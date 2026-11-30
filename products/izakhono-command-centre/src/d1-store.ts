@@ -33,8 +33,8 @@ export class D1CommandCentreStore {
     private readonly authorize: AuthorizeCommand,
   ) {}
 
-  private async requirePermission(actorId: string, action: string, entityType: string): Promise<void> {
-    if (!actorId?.trim() || !(await this.authorize(actorId, action, entityType))) {
+  private async requirePermission(actorId: string, action: string, entityType: string, projectId?: string): Promise<void> {
+    if (!actorId?.trim() || !(await this.authorize(actorId, action, entityType, projectId))) {
       throw new Error('Command Centre authorization denied');
     }
   }
