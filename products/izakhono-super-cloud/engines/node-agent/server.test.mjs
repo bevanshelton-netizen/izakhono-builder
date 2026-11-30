@@ -95,6 +95,42 @@ test('heartbeat capacity is constrained by detected cgroup v2 CPU and memory lim
   });
 });
 
+test('heartbeat reports interval cgroup CPU usage and throttling after a baseline sample', async () => {
+  let usage = 1_000_000;
+  let throttled = 100_000;
+  let periods = 100;
+  let throttledPeriods = 10;
+  await withServer({
+    adminToken: 'test-secret',
+    getCgroupLimits: async () => ({
+      scope: 'cgroup-v2', cpuQuotaCores: 1,
+      memoryLimitBytes: 2_000_000_000, memoryCurrentBytes: 500_000_000,
+      cpuUsageUsec: usage, cpuThrottledUsec: throttled,
+      cpuPeriods: periods, cpuThrottledPeriods: throttledPeriods
+    })
+  }, async base => {
+    const headers = { authorization: 'Bearer test-secret' };
+    const first = await fetch(`${base}/v1/heartbeat`, { headers });
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).capacity.containerCpu, null);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    usage += 20_000;
+    throttled += 5_000;
+    periods += 10;
+    throttledPeriods += 2;
+    const second = await fetch(`${base}/v1/heartbeat`, { headers });
+    assert.equal(second.status, 200);
+    const cpu = (await second.json()).capacity.containerCpu;
+    assert.equal(cpu.scope, 'cgroup-v2-interval');
+    assert.equal(cpu.cpuUsageDeltaUsec, 20_000);
+    assert.equal(cpu.cpuThrottledDeltaUsec, 5_000);
+    assert.equal(cpu.periodsDelta, 10);
+    assert.equal(cpu.throttledPeriodsDelta, 2);
+    assert.equal(cpu.throttledPeriodPercent, 20);
+    assert.ok(cpu.cpuCoresUsed > 0);
+  });
+});
+
 test('workload registry validates input and is idempotent without claiming execution', async () => {
   await withServer({ adminToken: 'test-secret' }, async base => {
     const headers = { authorization: 'Bearer test-secret', 'content-type': 'application/json' };
