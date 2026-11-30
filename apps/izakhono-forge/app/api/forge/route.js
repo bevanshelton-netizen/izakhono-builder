@@ -69,9 +69,9 @@ function validateReferenceUrl(raw) {
   try {
     const url = new URL(String(raw || '').trim());
     if (url.protocol !== 'https:' || url.username || url.password) return null;
-    const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return null;
-    if (/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host)) {
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
       const octets = host.split('.').map(Number);
       if (octets.some(n => n < 0 || n > 255)) return null;
       const [a, b] = octets;
@@ -93,7 +93,7 @@ export async function POST(req) {
   if (mode === 'reference-rebuild' && !referenceUrl) {
     return NextResponse.json({ error: 'invalid_reference_url', detail: 'Use a public HTTPS URL without credentials or a non-standard port.' }, { status: 400 });
   }
-  const storedPrompt = referenceUrl ? `${prompt}\\n\\nReference URL: ${referenceUrl}` : prompt;
+  const storedPrompt = referenceUrl ? `${prompt}\n\nReference URL: ${referenceUrl}` : prompt;
   const intent = classify(prompt, mode);
   const steps = stepsFor(prompt, mode);
   const localPlan = { intent, mode, status: 'QUEUED', ...(referenceUrl ? { referenceUrl, executionStatus: 'INTAKE_ONLY' } : {}), steps: steps.map(([stepKey, workerType, label], i) => ({ stepKey, workerType, label, order: i + 1 })) };
