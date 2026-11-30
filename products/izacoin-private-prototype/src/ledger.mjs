@@ -118,9 +118,11 @@ export class MockUtilityLedger {
       if (prior) return prior;
       const original = this.#events.find(e => e.id === redemptionEventId && e.accountId === accountId && e.type === "redeem");
       if (!original) throw new Error("Unknown redemption reservation");
-      if (this.#events.some(e => e.type === "release" && e.referenceEventId === redemptionEventId)) throw new Error("Reservation already released");
+      if (this.#events.some(e => (e.type === "release" || e.type === "fulfil") && e.referenceEventId === redemptionEventId)) {
+        throw new Error("Reservation is already closed");
+      }
       const campaign = this.#campaigns.get(original.campaignId);
-      if (campaign.redeemedUnits + campaign.reservedUnits < original.units) throw new Error("Campaign reservation state is inconsistent");
+      if (campaign.reservedUnits < original.units) throw new Error("Campaign reservation state is inconsistent");
       campaign.reservedUnits -= original.units;
       return this.#remember(accountId, "release", idempotencyKey, JSON.stringify({ redemptionEventId }), this.#append({ accountId, campaignId: original.campaignId, type: "release", delta: original.units, units: original.units, referenceEventId: redemptionEventId }));
     });
