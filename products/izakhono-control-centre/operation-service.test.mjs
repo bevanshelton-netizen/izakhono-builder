@@ -47,3 +47,17 @@ test('policy denial fails closed and no executor is exposed',async()=>{
 });
 
 test('constructor requires trusted dependencies',()=>assert.throws(()=>createOperationService({}),/TRUSTED_OPERATION_STORE_REQUIRED/));
+
+test('unrelated requester cannot inspect or advance another requester operation',async()=>{
+  const {service}=fixture(); await service.submit(envelope(),context);
+  const stranger={identity:{status:'active',subject:'customer-2',role:'customer'}};
+  assert.equal((await service.get('op_12345678',stranger)).error,'operation_access_denied');
+  assert.equal((await service.evaluate('op_12345678',stranger)).error,'operation_access_denied');
+});
+
+test('ordinary requester cannot approve a privileged operation',async()=>{
+  const {service,items}=fixture(); await service.submit(envelope(),context); await service.evaluate('op_12345678',context);
+  const requester={identity:{status:'active',subject:'owner-1',role:'member'}};
+  assert.equal((await service.approve('op_12345678',{},requester)).error,'approval_role_required');
+  assert.equal(items.get('op_12345678').state,'AWAITING_APPROVAL');
+});
