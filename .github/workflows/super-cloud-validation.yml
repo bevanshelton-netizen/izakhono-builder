@@ -19,6 +19,8 @@ jobs:
         run: SUPER_CLOUD_ADMIN_TOKEN=ci-placeholder POSTGRES_PASSWORD=ci-placeholder MINIO_ROOT_USER=ci-placeholder MINIO_ROOT_PASSWORD=ci-placeholder docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
       - name: Syntax check control plane
         run: node --check products/izakhono-super-cloud/control-plane/server.mjs
+      - name: Test supervisor bridge
+        run: node --test products/izakhono-super-cloud/control-plane/supervisor.test.mjs
       - name: Validate infrastructure manifest
         run: |
           python3 - <<'PY'
