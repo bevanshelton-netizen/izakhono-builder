@@ -82,7 +82,8 @@
     "control-centre:validate": "node products/izakhono-control-centre/console/validate.mjs",
     "control-centre:operations:test": "node products/izakhono-control-centre/operations.test.mjs",
     "control-centre:store:test": "node products/izakhono-control-centre/operation-store.test.mjs",
-    "control-centre:owner-bff:test": "node products/izakhono-control-centre/owner-bff.test.mjs"
+    "control-centre:owner-bff:test": "node products/izakhono-control-centre/owner-bff.test.mjs",
+    "control-centre:operation-service:test": "node products/izakhono-control-centre/operation-service.test.mjs"
   },
   "dependencies": {
     "wrangler": "4.127.1"
