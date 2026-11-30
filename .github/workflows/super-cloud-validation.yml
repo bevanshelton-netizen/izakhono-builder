@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check state backup and restore scripts
-        run: bash -n products/izakhono-super-cloud/ops/backup-state.sh products/izakhono-super-cloud/ops/restore-state.sh
+        run: bash -n products/izakhono-super-cloud/ops/backup-state.sh products/izakhono-super-cloud/ops/restore-state.sh products/izakhono-super-cloud/ops/state-backup-restore.test.sh
       - name: Test state backup and restore safety gates
         run: bash products/izakhono-super-cloud/ops/state-backup-restore.test.sh
       - name: Validate Compose stacks
