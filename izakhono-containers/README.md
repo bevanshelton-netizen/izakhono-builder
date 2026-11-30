@@ -11,19 +11,25 @@ IZAKHONO Containers is the sovereign container platform for the IZAKHONO develop
 - A clean hand-off point for IZAKHONO CODE and the IZAKHONO Node fabric.
 - No application framework dependency is required for the control-plane prototype.
 
-## Run locally
+## Secure first-run setup
+
+For an owned Docker host, install Docker Engine with Compose v2, OpenSSL and Apache `htpasswd` tools. Then run:
 
 ```bash
 cd izakhono-containers
-node server.js
-# open http://localhost:8080
+chmod +x bootstrap.sh
+./bootstrap.sh
 ```
 
-Or with Docker:
+The bootstrap creates unique 256-bit operator and node-enrollment secrets in a local `.env` file (mode 600), then interactively provisions bcrypt registry credentials in `registry/auth/htpasswd` (mode 600). Existing secret files are preserved. It validates Compose configuration but does not start containers or expose services. Never commit `.env` or `registry/auth/htpasswd`.
+
+Start the stack only after reviewing firewall rules and confirming the host is trusted:
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
+
+For control-plane development without Docker, install Node.js 20+ and run `node server.js`; operator actions remain disabled until a strong `IZ_ADMIN_TOKEN` is configured. This development mode does not provide the OCI registry.
 
 Control panel: http://localhost:8080  
 Registry endpoint: localhost:5000
