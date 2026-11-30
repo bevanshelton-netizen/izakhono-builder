@@ -153,3 +153,8 @@ Per-tenant authorization, cross-tenant isolation tests, and audit evidence are m
 ## Container CPU accounting
 
 When cgroup v2 `cpu.stat` is available, NODE01 reports cumulative `usage_usec`, `throttled_usec`, `nr_periods`, and `nr_throttled` counters under `containerLimits`. These are monotonic counters since the cgroup was created; they are not instantaneous percentages. CPU utilization and throttling rates must be computed from differences between two valid samples with their timestamps, and a counter reset or cgroup replacement invalidates the interval. Host load average remains a separate host-level proxy. The scheduler does not yet treat these counters as a per-container utilization admission gate; that requires interval-based sampling and reset-safe validation.
+
+
+### Interval CPU utilization and throttling
+
+The node agent derives interval telemetry from successive cgroup v2 `cpu.stat` samples. `cpuCoresUsed` is the change in cumulative CPU usage divided by elapsed wall time (so values may exceed one core when multiple CPUs are available). `throttledPeriodPercent` is the fraction of scheduling periods in the interval that experienced throttling. The first sample establishes a baseline and returns no interval; non-increasing timestamps, missing counters, or any counter reset also return no interval and establish a fresh baseline. These rates are diagnostic telemetry only: scheduler admission does not yet gate on them. Host load average remains separately labelled and is not represented as container utilization.
