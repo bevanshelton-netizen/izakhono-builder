@@ -8,26 +8,13 @@ const { loadState, saveState } = require("./lib/store");
 const PORT = Number(process.env.PORT || 8080);
 const publicDir = path.join(__dirname, "public");
 
+// Start from verified empty state. Never fabricate nodes, builds, images or deployments.
 const seedState = {
-  images: [
-    { name: "izakhono/allegro-web", tag: "latest", size: "186 MB", scan: "clean", updated: "2 min ago" },
-    { name: "izakhono/kora-network", tag: "prod", size: "214 MB", scan: "clean", updated: "18 min ago" },
-    { name: "izakhono/faisready", tag: "2026.09", size: "142 MB", scan: "clean", updated: "1 hr ago" }
-  ],
-  builds: [
-    { id: "BLD-1042", project: "allegro-web", status: "passed", duration: "1m 18s", commit: "b7baf0a" },
-    { id: "BLD-1041", project: "kora-network", status: "passed", duration: "58s", commit: "85c3813" },
-    { id: "BLD-1040", project: "faisready", status: "passed", duration: "1m 42s", commit: "main" }
-  ],
-  nodes: [
-    { name: "ISN-01", region: "Johannesburg", status: "online", cpu: 31, memory: 47, workloads: 7 },
-    { name: "ISN-EDGE-01", region: "Roodepoort", status: "online", cpu: 18, memory: 39, workloads: 4 }
-  ],
+  images: [],
+  builds: [],
+  nodes: [],
   workloads: [],
-  deployments: [
-    { app: "Allegro", image: "izakhono/allegro-web:latest", node: "ISN-01", status: "running", url: "https://allegro.izakhono.local" },
-    { app: "KORA", image: "izakhono/kora-network:prod", node: "ISN-EDGE-01", status: "running", url: "https://kora.izakhono.local" }
-  ]
+  deployments: []
 };
 
 const state = loadState(seedState);
@@ -85,12 +72,15 @@ const server = http.createServer(async (req, res) => {
   const operatorAuth = () => {
     if (!adminToken) return { ok:false, status:503, error:"operator_auth_not_configured" };
     const supplied = req.headers["x-iz-admin-token"];
-    if (supplied !== adminToken) return { ok:false, status:401, error:"invalid_operator_token" };
+    if (typeof supplied !== "string") return { ok:false, status:401, error:"invalid_operator_token" };
+    const expected = Buffer.from(adminToken);
+    const candidate = Buffer.from(supplied);
+    if (expected.length !== candidate.length || !crypto.timingSafeEqual(expected, candidate)) return { ok:false, status:401, error:"invalid_operator_token" };
     return { ok:true };
   };
 
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return json(res, 200, { ok: true, service: "izakhono-containers", version: "0.1.0", runtime: "OCI-ready" });
+    return json(res, 200, { ok: true, service: "izakhono-containers", version: "0.1.0", runtime: "control-plane-only", readiness: "not_production", verifiedNodes: state.nodes.filter(x => x.status === "online").length });
   }
   if (req.method === "GET" && url.pathname === "/api/dashboard") {
     return json(res, 200, {
@@ -98,7 +88,7 @@ const server = http.createServer(async (req, res) => {
         repositories: state.images.length,
         activeDeployments: state.deployments.filter(x => x.status === "running").length,
         healthyNodes: state.nodes.filter(x => x.status === "online").length,
-        criticalVulnerabilities: 0
+        criticalVulnerabilities: null
       },
       images: state.images,
       builds: state.builds,
@@ -112,8 +102,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/deployments") return json(res, 200, state.deployments);
 
   const nodeToken = req.headers["x-iz-node-token"];
-  const expectedNodeToken = process.env.IZ_NODE_ENROLL_TOKEN || "dev-only-change-me";
-  const engineAuth = () => nodeToken && nodeToken === expectedNodeToken;
+  const expectedNodeToken = process.env.IZ_NODE_ENROLL_TOKEN || "";
+  const engineAuth = () => {
+    if (!expectedNodeToken || typeof nodeToken !== "string") return false;
+    const expected = Buffer.from(expectedNodeToken);
+    const supplied = Buffer.from(nodeToken);
+    return expected.length === supplied.length && crypto.timingSafeEqual(expected, supplied);
+  };
 
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/register") {
     if (!engineAuth()) return json(res, 401, { error: "invalid_node_token" });
@@ -236,5 +231,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`IZAKHONO Containers listening on http://0.0.0.0:${PORT}`);
+  const address = server.address();
+  console.log(`IZAKHONO Containers listening on http://0.0.0.0:${address.port}`);
 });
