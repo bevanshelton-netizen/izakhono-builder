@@ -39,11 +39,24 @@ test('reports unlimited cgroup controls without inventing limits', async () => {
   });
 });
 
+test('reads cumulative cgroup CPU usage and throttling counters', async () => {
+  await withCgroup({
+    'cpu.stat': 'usage_usec 1234567\nuser_usec 900000\nsystem_usec 334567\nnr_periods 400\nnr_throttled 12\nthrottled_usec 76543\n'
+  }, async root => {
+    assert.deepEqual(await readCgroupV2Limits({ root }), {
+      scope: 'cgroup-v2', cpuQuotaCores: null,
+      memoryLimitBytes: null, memoryCurrentBytes: null,
+      cpuUsageUsec: 1234567, cpuThrottledUsec: 76543,
+      cpuPeriods: 400, cpuThrottledPeriods: 12
+    });
+  });
+});
+
 test('returns null when cgroup v2 controls are not mounted', async () => {
   await withCgroup({}, async root => assert.equal(await readCgroupV2Limits({ root }), null));
 });
 
-test('rejects malformed or unsafe cgroup limits', async () => {
+test('rejects malformed or unsafe cgroup limits and CPU counters', async () => {
   await withCgroup({ 'cpu.max': 'not-a-limit 100000\n' }, async root => {
     await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_cpu_max/);
   });
@@ -52,5 +65,8 @@ test('rejects malformed or unsafe cgroup limits', async () => {
   });
   await withCgroup({ 'memory.max': '1024\n' }, async root => {
     await assert.rejects(readCgroupV2Limits({ root }), /cgroup_memory_current_unavailable/);
+  });
+  await withCgroup({ 'cpu.stat': 'usage_usec nope\n' }, async root => {
+    await assert.rejects(readCgroupV2Limits({ root }), /invalid_cgroup_cpu_stat/);
   });
 });
