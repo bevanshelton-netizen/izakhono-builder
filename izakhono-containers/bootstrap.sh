@@ -4,6 +4,14 @@ cd "$(dirname "$0")"
 umask 077
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+echo_disabled=0
+restore_echo() {
+  if [ "$echo_disabled" -eq 1 ]; then
+    stty echo </dev/tty 2>/dev/null || true
+    echo_disabled=0
+  fi
+}
+trap restore_echo EXIT HUP INT TERM
 command -v openssl >/dev/null 2>&1 || fail "OpenSSL is required to generate secrets."
 command -v docker >/dev/null 2>&1 || fail "Docker is required."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required."
@@ -30,10 +38,12 @@ if [ ! -f registry/auth/htpasswd ]; then
   printf 'Registry username: '
   IFS= read -r registry_user
   [ -n "$registry_user" ] || fail "Registry username cannot be empty."
+  [ -t 0 ] || fail "Run bootstrap from an interactive terminal to enter registry credentials safely."
   printf 'Registry password (input hidden): '
-  stty -echo
-  IFS= read -r registry_password
-  stty echo
+  stty -echo </dev/tty
+  echo_disabled=1
+  IFS= read -r registry_password </dev/tty
+  restore_echo
   printf '\n'
   [ "${#registry_password}" -ge 20 ] || fail "Use a registry password of at least 20 characters."
   printf '%s\n' "$registry_password" | htpasswd -iB -c registry/auth/htpasswd "$registry_user"
