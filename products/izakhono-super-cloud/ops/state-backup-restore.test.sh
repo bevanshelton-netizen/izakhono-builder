@@ -70,15 +70,15 @@ expect_rejected "symbolic link" "$TMP/link.tar.gz"
 
 # Hard links and special files (FIFO) are forbidden archive members too.
 mkdir -p "$TMP/hardlink/node-agent" "$TMP/hardlink/scheduler-engine"
-printf 'linked state\\n' > "$TMP/hardlink/node-agent/state"
+printf 'linked state\n' > "$TMP/hardlink/node-agent/state"
 ln "$TMP/hardlink/node-agent/state" "$TMP/hardlink/node-agent/state-copy"
-printf 'scheduler\\n' > "$TMP/hardlink/scheduler-engine/state"
+printf 'scheduler\n' > "$TMP/hardlink/scheduler-engine/state"
 tar -czf "$TMP/hardlink.tar.gz" -C "$TMP/hardlink" node-agent scheduler-engine
 expect_rejected "hard link" "$TMP/hardlink.tar.gz"
 
 mkdir -p "$TMP/special/node-agent" "$TMP/special/scheduler-engine"
-printf 'agent\\n' > "$TMP/special/node-agent/state"
-printf 'scheduler\\n' > "$TMP/special/scheduler-engine/state"
+printf 'agent\n' > "$TMP/special/node-agent/state"
+printf 'scheduler\n' > "$TMP/special/scheduler-engine/state"
 mkfifo "$TMP/special/node-agent/event-pipe"
 tar -czf "$TMP/special.tar.gz" -C "$TMP/special" node-agent scheduler-engine
 expect_rejected "FIFO special file" "$TMP/special.tar.gz"
@@ -102,7 +102,7 @@ cat > "$TMP/backup-bin/docker" <<'DOCKER_BACKUP'
 set -Eeuo pipefail
 printf '%s\n' "$*" >> "$DOCKER_CALL_LOG"
 case " $* " in
-  *" ps --services "*) printf '%s\\n' "${RUNNING_SERVICES-node-agent
+  *" ps --services "*) printf '%s\n' "${RUNNING_SERVICES-node-agent
 scheduler-engine}" ;;
   *" run --rm --no-deps "*)
     if [[ "${DOCKER_FAIL_RUN:-0}" == "1" ]]; then exit 42; fi
@@ -185,10 +185,10 @@ mkdir -p "$RESTORE_BIN" "$TMP/restore-backups"
 cat > "$RESTORE_BIN/docker" <<'DOCKER_RESTORE'
 #!/usr/bin/env bash
 set -Eeuo pipefail
-printf '%s\\n' "$*" >> "$DOCKER_CALL_LOG"
+printf '%s\n' "$*" >> "$DOCKER_CALL_LOG"
 case " $* " in
   *" compose version "*) ;;
-  *" ps --services "*) printf 'node-agent\\n' ;;
+  *" ps --services "*) printf 'node-agent\n' ;;
   *" run --rm --no-deps "*)
     name=""
     for arg in "$@"; do
@@ -198,8 +198,8 @@ case " $* " in
     done
     if [[ -n "$name" ]]; then
       mkdir -p "$STATE_BACKUP_DIR/.restore-snapshot/node-agent" "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine"
-      printf 'agent\\n' > "$STATE_BACKUP_DIR/.restore-snapshot/node-agent/state"
-      printf 'scheduler\\n' > "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine/state"
+      printf 'agent\n' > "$STATE_BACKUP_DIR/.restore-snapshot/node-agent/state"
+      printf 'scheduler\n' > "$STATE_BACKUP_DIR/.restore-snapshot/scheduler-engine/state"
       tar -czf "$STATE_BACKUP_DIR/$name" -C "$STATE_BACKUP_DIR/.restore-snapshot" node-agent scheduler-engine
       rm -rf "$STATE_BACKUP_DIR/.restore-snapshot"
     fi
