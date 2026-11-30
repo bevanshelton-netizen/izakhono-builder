@@ -19,6 +19,22 @@ const seedState = {
 
 const state = loadState(seedState);
 
+// Purge only the exact historical demo fixtures from older local state files.
+const demoImageNames = new Set(["izakhono/allegro-web", "izakhono/kora-network", "izakhono/faisready"]);
+const demoBuildIds = new Set(["BLD-1040", "BLD-1041", "BLD-1042"]);
+const demoNodeNames = new Set(["ISN-01", "ISN-EDGE-01"]);
+state.images = state.images.filter(x => !demoImageNames.has(x.name));
+state.builds = state.builds.filter(x => !demoBuildIds.has(x.id));
+state.nodes = state.nodes.filter(x => !demoNodeNames.has(x.name));
+state.deployments = state.deployments.filter(x => !(["Allegro", "KORA"].includes(x.app) && String(x.url || "").endsWith(".local")));
+const remainingDeploymentIds = new Set(state.deployments.map(x => x.id));
+state.workloads = state.workloads.filter(x => !x.deploymentId || remainingDeploymentIds.has(x.deploymentId));
+
+function isFreshNode(node) {
+  const lastSeen = Date.parse(node.lastSeen || "");
+  return node.status === "online" && Number.isFinite(lastSeen) && Date.now() - lastSeen < 90_000;
+}
+
 function persist(){ saveState(state); }
 
 function json(res, status, body) {
@@ -80,14 +96,14 @@ const server = http.createServer(async (req, res) => {
   };
 
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return json(res, 200, { ok: true, service: "izakhono-containers", version: "0.1.0", runtime: "control-plane-only", readiness: "not_production", verifiedNodes: state.nodes.filter(x => x.status === "online").length });
+    return json(res, 200, { ok: true, service: "izakhono-containers", version: "0.1.0", runtime: "control-plane-only", readiness: "not_production", verifiedNodes: state.nodes.filter(isFreshNode).length });
   }
   if (req.method === "GET" && url.pathname === "/api/dashboard") {
     return json(res, 200, {
       stats: {
         repositories: state.images.length,
         activeDeployments: state.deployments.filter(x => x.status === "running").length,
-        healthyNodes: state.nodes.filter(x => x.status === "online").length,
+        healthyNodes: state.nodes.filter(isFreshNode).length,
         criticalVulnerabilities: null
       },
       images: state.images,
