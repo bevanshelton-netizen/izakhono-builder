@@ -19,6 +19,8 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
     return identity;
   }
 
+  const mayManage = (identity, operation) => identity.role === 'owner' || identity.subject === operation.requestedBy;
+
   return Object.freeze({
     async submit(envelope, context) {
       const identity = await requester(context);
@@ -33,6 +35,7 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
       if (!identity) return { ok:false, error:'authenticated_requester_required' };
       const operation = await store.get(operationId);
       if (!operation) return { ok:false, error:'operation_not_found' };
+      if (!mayManage(identity, operation)) return { ok:false, error:'operation_access_denied' };
       if (operation.state !== 'DRAFT') return { ok:false, error:'operation_not_in_draft' };
       const checking = await store.transition(operationId, 'POLICY_CHECK');
       if (!checking.ok) return checking;
@@ -62,6 +65,7 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
       if (!identity) return { ok:false, error:'authenticated_requester_required' };
       const operation = await store.get(operationId);
       if (!operation) return { ok:false, error:'operation_not_found' };
+      if (!['owner','approver'].includes(identity.role)) return { ok:false, error:'approval_role_required' };
       if (operation.state !== 'AWAITING_APPROVAL') return { ok:false, error:'approval_not_pending' };
       let verified;
       try { verified = await verifyApproval({ operation, approvalProof, approver:{ subject:identity.subject, role:identity.role ?? null } }); }
@@ -74,7 +78,9 @@ export function createOperationService({ store, resolveRequester, evaluatePolicy
       const identity = await requester(context);
       if (!identity) return { ok:false, error:'authenticated_requester_required' };
       const operation = await store.get(operationId);
-      return operation ? { ok:true, operation } : { ok:false, error:'operation_not_found' };
+      if (!operation) return { ok:false, error:'operation_not_found' };
+      if (!mayManage(identity, operation)) return { ok:false, error:'operation_access_denied' };
+      return { ok:true, operation };
     }
   });
 }
