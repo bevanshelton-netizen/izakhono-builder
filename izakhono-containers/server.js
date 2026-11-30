@@ -98,6 +98,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/health") {
     return json(res, 200, { ok: true, service: "izakhono-containers", version: "0.1.0", runtime: "control-plane-only", readiness: "not_production", verifiedNodes: state.nodes.filter(isFreshNode).length });
   }
+  const protectedReadRoutes = new Set(["/api/dashboard", "/api/images", "/api/builds", "/api/nodes", "/api/deployments"]);
+  if (req.method === "GET" && protectedReadRoutes.has(url.pathname)) {
+    const auth = operatorAuth();
+    if (!auth.ok) return json(res, auth.status, { error: auth.error });
+  }
+
   if (req.method === "GET" && url.pathname === "/api/dashboard") {
     return json(res, 200, {
       stats: {
