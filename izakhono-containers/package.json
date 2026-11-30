@@ -5,7 +5,10 @@
   "description": "IZAKHONO Containers — owner-controlled OCI registry, builds, deployments and node management.",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }
