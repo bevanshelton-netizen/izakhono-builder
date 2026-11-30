@@ -7,6 +7,7 @@ dependencies = []
 
 [project.scripts]
 node01 = "node01.__main__:main"
+node01-supervisor-heartbeat = "node01.supervisor_heartbeat:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
