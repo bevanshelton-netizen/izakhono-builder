@@ -41,7 +41,7 @@ test("release restores balance once; fulfilled reservation cannot be released", 
   const redemption = await ledger.redeem({ accountId: "acct-a", benefitId: "benefit-a", units: 20, idempotencyKey: "r1" });
   await ledger.release({ accountId: "acct-a", redemptionEventId: redemption.id, idempotencyKey: "release-1" });
   assert.equal((await ledger.balance("acct-a")).availableUnits, 30);
-  await assert.rejects(() => ledger.release({ accountId: "acct-a", redemptionEventId: redemption.id, idempotencyKey: "release-2" }), /already released/);
+  await assert.rejects(() => ledger.release({ accountId: "acct-a", redemptionEventId: redemption.id, idempotencyKey: "release-2" }), /already closed/);
 
   const next = await ledger.redeem({ accountId: "acct-a", benefitId: "benefit-a", units: 10, idempotencyKey: "r2" });
   await ledger.fulfil({ accountId: "acct-a", redemptionEventId: next.id });
