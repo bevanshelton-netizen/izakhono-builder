@@ -1,5 +1,15 @@
 # Super Cloud Control Plane API — V1
 
+## Supervisor bridge (authenticated, report-only)
+
+`POST /v1/supervisor/heartbeat`
+
+Accepts a heartbeat from an IZAKHONO logical software node. Requires the dedicated `SUPER_CLOUD_SUPERVISOR_TOKEN` bearer credential. The payload accepts `node_id`, `status` (`healthy` or `degraded`), `version`, `roles`, and `capabilities`. Hardware node registration is rejected. This route records state and audit events only; it cannot provision, deploy, promote, or change infrastructure.
+
+`GET /v1/supervisor/status`
+
+Returns registered software nodes. Heartbeats older than 90 seconds are reported as `stale`. Requires the same dedicated supervisor credential.
+
 ## Tenant
 
 `POST /v1/tenants`
@@ -70,7 +80,7 @@ Returns aggregate compute, storage, network and accelerator capacity.
 
 ## Operations
 
-`GET /v1/health`
+`GET /health`
 
 Control-plane health.
 
