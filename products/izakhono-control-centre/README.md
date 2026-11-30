@@ -96,7 +96,8 @@ Source code and CI can be built and tested independently. Actual production oper
 - `operation-store.mjs` / `operation-store.test.mjs` — durable file-backed operation projection with atomic replacement, idempotency-key conflict detection and an append-only event history. The store is a persistence primitive, not an API, approval service or executor; its trusted transition method must remain behind the future policy/approval boundary.
 - `owner-bff.mjs` / `owner-bff.test.mjs` — same-origin, read-only overview BFF. It requires a trusted owner-session resolver, an active owner role, strict Origin matching, a server-only HOST token, TLS upstream (except loopback development), bounded response size and no-store responses. Missing identity integration fails closed.
 - `OWNER-IDENTITY-INTEGRATION.md` — provider/session trust requirements, owner bootstrap safeguards, resolver contract and explicit unconnected status.
-- `operation-service.mjs` / `operation-service.test.mjs` — server-side orchestration boundary that overwrites the requester with a trusted identity, requires injected policy and approval verifiers, fails closed on policy errors, and exposes no executor or raw store transition method.
+- `operation-service.mjs` / `operation-service.test.mjs` — server-side orchestration boundary that overwrites the requester with a trusted identity, requires injected policy and approval verifiers, enforces four-eyes approval and operation-bound approval proofs, records approval provenance, fails closed on policy errors, and exposes no executor or raw store transition method.
+- `POLICY-AND-APPROVAL-SERVICE-V1.md` — trusted adapter contract for immutable policy decisions, distinct approvers, approval expiry/revocation/replay protection, evidence binding and fail-closed behaviour.
 - `AUTONOMY-AND-APPROVALS.md` — risk and approval matrix.
 
 ## Implementation status
