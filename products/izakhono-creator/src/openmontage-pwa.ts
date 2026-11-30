@@ -11,7 +11,7 @@ export const openMontageManifest = {
   icons: [{ src: '/openmontage/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 };
 
-export const openMontageServiceWorker = String.raw\`const CACHE='izakhono-openmontage-shell-v1';
+export const openMontageServiceWorker = String.raw`const CACHE='izakhono-openmontage-shell-v1';
 const SHELL=['/openmontage/','/openmontage/manifest.webmanifest','/openmontage/icon.svg'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)));self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
@@ -21,11 +21,11 @@ self.addEventListener('fetch',event=>{
   if(url.pathname.startsWith('/openmontage/')){
     event.respondWith(fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));}return response;}).catch(()=>caches.match(event.request).then(hit=>hit||caches.match('/openmontage/'))));
   }
-});\`;
+});`;
 
-export const openMontageIcon = \`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#07110f"/><path d="M108 145h296v222H108z" fill="none" stroke="#a7f0cf" stroke-width="24"/><path d="M210 195v122l112-61z" fill="#e4c477"/><path d="M145 110h222" stroke="#a7f0cf" stroke-width="18" stroke-linecap="round"/><path d="M145 402h222" stroke="#a7f0cf" stroke-width="18" stroke-linecap="round"/></svg>\`;
+export const openMontageIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#07110f"/><path d="M108 145h296v222H108z" fill="none" stroke="#a7f0cf" stroke-width="24"/><path d="M210 195v122l112-61z" fill="#e4c477"/><path d="M145 110h222" stroke="#a7f0cf" stroke-width="18" stroke-linecap="round"/><path d="M145 402h222" stroke="#a7f0cf" stroke-width="18" stroke-linecap="round"/></svg>`;
 
-export const openMontageHtml = \`<!doctype html>
+export const openMontageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07110f"><meta name="description" content="IZAKHONO OPENMONTAGE creative production workspace"><link rel="manifest" href="/openmontage/manifest.webmanifest"><link rel="icon" href="/openmontage/icon.svg" type="image/svg+xml"><title>IZAKHONO OPENMONTAGE</title>
 <style>
 :root{color-scheme:dark;--bg:#07110f;--panel:#0d1d18;--line:#234438;--muted:#9ab0a6;--mint:#a7f0cf;--gold:#e4c477;--red:#ff9c9c}
@@ -71,4 +71,4 @@ $('submitVideo').onclick=async()=>{const file=$('keyframe').files[0];if(!file){$
 $('pollVideo').onclick=async()=>{try{const d=await api('/api/cinematic/projects/'+encodeURIComponent(current.project.id)+'/tasks/'+encodeURIComponent(selectedTask)+'/status');$('videoMessage').textContent='Media Fabric status: '+d.fabricStatus;await loadProject(current.project.id);}catch(e){$('videoMessage').textContent=e.message;}};
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/openmontage/sw.js',{scope:'/openmontage/'}).catch(e=>console.warn('PWA registration unavailable',e)));
 boot();
-</script></body></html>\`;
+</script></body></html>`;
