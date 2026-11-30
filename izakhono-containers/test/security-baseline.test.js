@@ -8,7 +8,7 @@ const path = require("node:path");
 test("control plane starts empty and rejects unauthenticated mutations", async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-containers-test-"));
   const child = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
-    env: { ...process.env, PORT: "0", IZ_DATA_DIR: dataDir, IZ_ADMIN_TOKEN: "", IZ_NODE_ENROLL_TOKEN: "" },
+    env: { ...process.env, PORT: "0", IZ_DATA_DIR: dataDir, IZ_ADMIN_TOKEN: "test-admin-token", IZ_NODE_ENROLL_TOKEN: "" },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let output = "";
@@ -33,9 +33,9 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     assert.equal(health.readiness, "not_production");
 
     const privateDashboard = await fetch(`${base}/api/dashboard`);
-    assert.equal(privateDashboard.status, 503, "private inventory must not be exposed without operator authentication");
+    assert.equal(privateDashboard.status, 401, "private inventory must not be exposed without operator authentication");
     const privateImages = await fetch(`${base}/api/images`);
-    assert.equal(privateImages.status, 503, "registry inventory must require operator authentication");
+    assert.equal(privateImages.status, 401, "registry inventory must require operator authentication");
 
     const dashboard = await fetch(`${base}/api/dashboard`, { headers: { "x-iz-admin-token": "test-admin-token" } }).then(r => r.json());
     assert.deepEqual(dashboard.images, []);
@@ -47,7 +47,7 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     const build = await fetch(`${base}/api/builds`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ project: "test" })
     });
-    assert.equal(build.status, 503, "operator mutations must fail closed without an admin secret");
+    assert.equal(build.status, 401, "operator mutations must reject missing credentials");
 
     const registration = await fetch(`${base}/api/engine/nodes/register`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "test-node" })
