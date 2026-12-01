@@ -7,14 +7,31 @@ const CONTROL = process.env.IZ_CONTROL_URL || "http://127.0.0.1:8080";
 const NODE_NAME = process.env.IZ_NODE_NAME || require("os").hostname();
 const REGION = process.env.IZ_NODE_REGION || "unknown";
 const ENROLL_TOKEN = process.env.IZ_NODE_ENROLL_TOKEN || "";
+const CREDENTIAL_FILE = process.env.IZ_NODE_CREDENTIAL_FILE || require("path").join(require("os").homedir(), ".config", "izakhono-engine", "node-credential");
 const INTERVAL = Number(process.env.IZ_AGENT_INTERVAL_MS || 5000);
+let NODE_CREDENTIAL = "";
 
-if (!ENROLL_TOKEN) {
-  console.error("IZ_NODE_ENROLL_TOKEN is required");
-  process.exit(1);
+function loadCredential() {
+  try {
+    const token = require("fs").readFileSync(CREDENTIAL_FILE, "utf8").trim();
+    return /^[a-f0-9]{64}$/.test(token) ? token : "";
+  } catch { return ""; }
 }
 
-function request(method, pathname, body) {
+function saveCredential(token) {
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("invalid_node_credential_received");
+  const fs = require("fs");
+  const path = require("path");
+  fs.mkdirSync(path.dirname(CREDENTIAL_FILE), { recursive: true, mode: 0o700 });
+  try { fs.chmodSync(path.dirname(CREDENTIAL_FILE), 0o700); } catch {}
+  const temporary = CREDENTIAL_FILE + ".tmp";
+  fs.writeFileSync(temporary, token + "\n", { mode: 0o600, flag: "w" });
+  fs.chmodSync(temporary, 0o600);
+  fs.renameSync(temporary, CREDENTIAL_FILE);
+  fs.chmodSync(CREDENTIAL_FILE, 0o600);
+}
+
+function request(method, pathname, body, authToken = NODE_CREDENTIAL) {
   return new Promise((resolve, reject) => {
     const target = new URL(pathname, CONTROL);
     const lib = target.protocol === "https:" ? https : http;
@@ -24,7 +41,7 @@ function request(method, pathname, body) {
       headers: {
         "content-type": "application/json",
         "content-length": Buffer.byteLength(data),
-        "x-iz-node-token": ENROLL_TOKEN
+        ...(authToken ? { "x-iz-node-token": authToken } : {})
       }
     }, res => {
       let out = "";
@@ -97,8 +114,19 @@ async function tick() {
 }
 
 (async()=>{
-  await request("POST", "/api/engine/nodes/register", { name:NODE_NAME, region:REGION });
-  console.log(`IZAKHONO Engine agent registered as ${NODE_NAME} -> ${CONTROL}`);
+  NODE_CREDENTIAL = loadCredential();
+  if (!NODE_CREDENTIAL) {
+    if (ENROLL_TOKEN.length < 32) {
+      console.error("A 32+ character IZ_NODE_ENROLL_TOKEN is required for first enrollment");
+      process.exit(1);
+    }
+    const enrollment = await request("POST", "/api/engine/nodes/register", { name:NODE_NAME, region:REGION }, ENROLL_TOKEN);
+    saveCredential(enrollment.credential);
+    NODE_CREDENTIAL = enrollment.credential;
+    console.log(`IZAKHONO Engine agent enrolled as ${NODE_NAME}; node credential saved with owner-only permissions`);
+  } else {
+    console.log(`IZAKHONO Engine agent resumed as ${NODE_NAME} -> ${CONTROL}`);
+  }
   await tick();
   setInterval(tick, INTERVAL);
 })();
