@@ -47,11 +47,15 @@ test("state directory path rejects symbolic links", { skip: process.platform ===
     fs.mkdirSync(real);
     fs.symlinkSync(real, linked, "dir");
     const child = path.join(linked, "state.json");
-    const isolated = require("../lib/store");
     const original = process.env.IZ_STATE_FILE;
+    const modulePath = require.resolve("../lib/store");
+    delete require.cache[modulePath];
     process.env.IZ_STATE_FILE = child;
+    const isolated = require("../lib/store");
     assert.throws(() => isolated.saveState({}), /state_directory_must_be_real_directory/);
     process.env.IZ_STATE_FILE = original;
+    delete require.cache[modulePath];
+    require("../lib/store");
     assert.equal(fs.existsSync(path.join(real, "state.json")), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
