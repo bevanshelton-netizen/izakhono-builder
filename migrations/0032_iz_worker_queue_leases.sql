@@ -90,8 +90,7 @@ begin
    where worker_key = p_worker_key
      and job_type = 'autonomy-agent-worker-tick'
      and status = 'running'
-     and lease_expires_at is not null
-     and lease_expires_at <= now()
+     and (lease_expires_at is null or lease_expires_at <= now())
      and attempts >= max_attempts;
 
   select * into v_job
@@ -165,6 +164,7 @@ begin
          error_message = null,
          updated_at = now()
    where id = p_job_id and status = 'running' and lease_token = p_lease_token
+     and lease_expires_at > now()
    returning * into v_job;
   if not found then raise exception 'worker_lease_lost' using errcode = '40001'; end if;
 
@@ -195,6 +195,7 @@ begin
   end if;
   select * into v_job from public.iz_worker_jobs
    where id = p_job_id and status = 'running' and lease_token = p_lease_token
+     and lease_expires_at > now()
    for update;
   if not found then raise exception 'worker_lease_lost' using errcode = '40001'; end if;
 
