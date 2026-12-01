@@ -42,7 +42,7 @@ export function verifyOperatorToken(token, secret, nowSeconds = Math.floor(Date.
       claims.iat > claims.exp || claims.exp - claims.iat > MAX_TOKEN_LIFETIME_SECONDS) {
     return { ok: false, reason: "invalid-token" };
   }
-  if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + CLOCK_SKEW_SECONDS)) {
+  if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + CLOCK_SKEW_SECONDS || claims.nbf > claims.exp)) {
     return { ok: false, reason: "invalid-token" };
   }
   if (typeof claims.sub !== "string" || claims.sub.trim().length === 0 ||
