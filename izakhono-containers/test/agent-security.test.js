@@ -55,3 +55,26 @@ test("node agent rejects remote plain HTTP before opening a request", async () =
     require("../engine/agent");
   }
 });
+
+test("container launch arguments enforce resource and privilege limits", () => {
+  const { args, containerName } = agent.buildDockerArgs({
+    id: "1234567890abcdef",
+    image: "node:22-alpine",
+    port: 3000
+  });
+  assert.equal(containerName, "iz-1234567890ab");
+  for (const required of [
+    "--memory", "512m", "--cpus", "1", "--pids-limit", "256",
+    "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+    "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m"
+  ]) assert.ok(args.includes(required), `missing container restriction: ${required}`);
+  assert.ok(args.includes("-p"));
+  assert.equal(args.at(-1), "node:22-alpine");
+});
+
+test("container launch rejects unsafe image references, IDs, and ports", () => {
+  assert.throws(() => agent.buildDockerArgs({ id: "short", image: "node:22" }), /invalid_workload_id/);
+  assert.throws(() => agent.buildDockerArgs({ id: "1234567890abcdef", image: "--privileged" }), /invalid_container_image_reference/);
+  assert.throws(() => agent.buildDockerArgs({ id: "1234567890abcdef", image: "node:22", port: 70000 }), /invalid_workload_port/);
+  assert.throws(() => agent.buildDockerArgs({ id: "1234567890abcdef", image: "node:22;touch" }), /invalid_container_image_reference/);
+});
