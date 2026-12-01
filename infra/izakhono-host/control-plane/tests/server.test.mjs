@@ -10,6 +10,9 @@ test("overview remains fail-closed without a connected runtime", () => {
   assert.equal(data.runtime.adapter.connected, false);
   assert.equal(data.runtime.adapter.provider, "none");
   assert.equal(data.runtime.approvedNodes, 0);
+  assert.deepEqual(data.runtime.executionHosts, []);
+  assert.deepEqual(data.softwareNodes.map(node => node.id), ["NODE01", "NODE02", "NODE03", "NODE04"]);
+  assert.ok(data.softwareNodes.every(node => node.classification === "software-component" && node.executionHost === false));
   assert.equal(data.launch.allowed, false);
   assert.equal(data.capabilities.provisioning, false);
 });
