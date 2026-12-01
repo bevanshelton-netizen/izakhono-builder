@@ -195,6 +195,15 @@ test('blocks scheduling and dispatch when measured cgroup CPU pressure is high o
     } } },
     { ...base, capacity: { ...base.capacity, containerCpuInterval: {
       ...pressure, cpuCoresUsed: 0.5, throttledPeriodPercent: 5, intervalMs: 0
+    } } },
+    { ...base, capacity: { ...base.capacity, containerCpuInterval: {
+      ...pressure, cpuCoresUsed: 0.5, throttledPeriodPercent: 5, intervalMs: 120_001
+    } } },
+    { ...base, capacity: { ...base.capacity, containerCpuInterval: {
+      ...pressure, cpuCoresUsed: 0.5, throttledPeriodPercent: 5, scope: 'host'
+    } } },
+    { ...base, capacity: { ...base.capacity, containerCpuInterval: {
+      scope: 'cgroup-v2-interval', intervalMs: 2000, cpuCoresUsed: 0.5
     } } }
   ];
   for (const report of badReports) {
