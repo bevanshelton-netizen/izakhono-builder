@@ -13,6 +13,7 @@ test("project access is bound to authorized tenant and optional project allowlis
   const principal = { tenantIds: ["tenant-a"], projectIds: ["project-1"] };
   assert.equal(canAccessProject(principal, { id: "project-1", tenantId: "tenant-a" }), true);
   assert.equal(canAccessProject(principal, { id: "project-2", tenantId: "tenant-a" }), false);
+  assert.equal(canAccessProject({ tenantIds: ["tenant-a"], projectIds: [] }, { id: "project-2", tenantId: "tenant-a" }), false);
   assert.equal(canAccessProject(principal, { id: "project-1", tenantId: "tenant-b" }), false);
   assert.throws(() => assertProjectScope(principal, { id: "project-1", tenantId: "tenant-b" }), { code: "PROJECT_SCOPE_DENIED" });
 });
