@@ -52,8 +52,6 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     const registration = await fetch(`${base}/api/engine/nodes/register`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "test-node" })
     });
-    assert.equal(registration.status, 401, "node enrollment must fail closed without a node secret");
-
     assert.equal(registration.status, 401, "node enrollment must fail closed without an enrollment credential");
 
     const enrollmentHeaders = { "content-type": "application/json", "x-iz-node-token": "test-enrollment-secret-32-characters-minimum" };
@@ -96,6 +94,29 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
       body: JSON.stringify({ cpu: 7 })
     });
     assert.equal(currentHeartbeat.status, 200, "rotated node credential should authenticate");
+
+    const deploymentResponse = await fetch(`${base}/api/deployments`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-iz-admin-token": "test-admin-token" },
+      body: JSON.stringify({ app: "node-a-workload", node: "node-a" })
+    });
+    assert.equal(deploymentResponse.status, 202);
+    const scheduled = await deploymentResponse.json();
+    const workloadId = scheduled.workload.id;
+    const crossNodeUpdate = await fetch(`${base}/api/engine/workloads/${workloadId}/status`, {
+      method: "POST", headers: nodeBHeaders, body: JSON.stringify({ status: "succeeded" })
+    });
+    assert.equal(crossNodeUpdate.status, 403, "a different node must not update another node's workload");
+
+    const nodeAClaim = await fetch(`${base}/api/engine/workloads/next?node=node-b`, {
+      headers: { "x-iz-node-token": rotated.credential }
+    }).then(r => r.json());
+    assert.equal(nodeAClaim.workload.id, workloadId, "node identity must scope claims regardless of query parameters");
+    const nodeAUpdate = await fetch(`${base}/api/engine/workloads/${workloadId}/status`, {
+      method: "POST", headers: { ...nodeAHeaders, "x-iz-node-token": rotated.credential },
+      body: JSON.stringify({ status: "running" })
+    });
+    assert.equal(nodeAUpdate.status, 200, "assigned node should be allowed to update its workload");
     const unauthenticatedClaim = await fetch(`${base}/api/engine/workloads/next?node=node-b`);
     assert.equal(unauthenticatedClaim.status, 401, "workload polling must require a node credential");
   } finally {
