@@ -61,6 +61,7 @@ jobs:
         env:
           IZAKHONO_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           IZAKHONO_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          IZAKHONO_REQUIRE_DURABLE_QUEUE: 'true'
         run: node autonomy/runner.mjs
 
 
