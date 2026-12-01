@@ -23,7 +23,7 @@ chmod +x bootstrap.sh
 
 The bootstrap creates unique 256-bit operator and node-enrollment secrets in a local `.env` file (mode 600), then interactively provisions bcrypt registry credentials in `registry/auth/htpasswd` (mode 600). Existing secret files are preserved. It validates Compose configuration but does not start containers or expose services. Never commit `.env` or `registry/auth/htpasswd`.
 
-The health endpoint is public and reports service readiness only. Dashboard, image, build, node and deployment inventory endpoints require the `x-iz-admin-token` header. The browser command centre prompts for the operator token and keeps it in page memory only; it is not written to local storage. Operator mutation endpoints use the same token. Node enrollment uses the `IZ_NODE_ENROLL_TOKEN` secret (minimum 32 characters). Each successful enrollment issues a unique 256-bit node credential once; the node must store it securely and send it as `x-iz-node-token` for heartbeats and workload operations. Only a SHA-256 digest is stored by the control plane. Re-enrolling the same node rotates and revokes its previous credential. Node identity is derived from the credential, not a request-body name or query parameter, and a node can only claim or update workloads assigned to itself. Credential digests are excluded from operator inventory responses. Treat the one-time enrollment response as secret material; use TLS before sending credentials over any network.
+The health endpoint is public and reports service readiness only. Dashboard, image, build, node and deployment inventory endpoints require the `x-iz-admin-token` header. The browser command centre prompts for the operator token and keeps it in page memory only; it is not written to local storage. Operator mutation endpoints use the same token. Node enrollment uses the `IZ_NODE_ENROLL_TOKEN` secret (minimum 32 characters). Each successful enrollment issues a unique 256-bit node credential once; the node must store it securely and send it as `x-iz-node-token` for heartbeats and workload operations. Only a SHA-256 digest is stored by the control plane. Re-enrolling the same node rotates and revokes its previous credential. Node identity is derived from the credential, not a request-body name or query parameter, and a node can only claim or update workloads assigned to itself. Credential digests are excluded from operator inventory responses. Treat the one-time enrollment response as secret material; use TLS before sending credentials over any network. The node agent stores its individual credential at `~/.config/izakhono-engine/node-credential` with owner-only file and directory permissions; set `IZ_NODE_CREDENTIAL_FILE` to override the path. The enrollment token is used only for first enrollment. Remote control-plane connections require HTTPS; plain HTTP is accepted only for loopback development.
 
 Start the stack only after reviewing firewall rules and confirming the host is trusted:
 
@@ -35,6 +35,12 @@ For control-plane development without Docker, install Node.js 20+ and run `node 
 
 Control panel: http://localhost:8080  
 Registry endpoint: localhost:5000
+
+## Audit trail
+
+Control-plane security events (node credential enrollment/rotation, workload claims and status changes, build queueing and deployment queueing) are appended to `audit.jsonl` under the configured data directory. Entries are SHA-256 hash-chained, flushed to disk, and written with owner-only file permissions. The authenticated `GET /api/audit/status` endpoint reports chain integrity and entry count; it does not expose the raw audit log. This local append-only file is tamper-evident, not immutable against a host administrator. Export and independently retain audit records before relying on them for compliance.
+
+The current metadata store remains an atomic JSON-file prototype. The audit trail does not replace the planned PostgreSQL migration, tested backup/restore, or independent log retention.
 
 ## Product direction
 
