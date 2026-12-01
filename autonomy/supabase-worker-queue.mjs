@@ -44,6 +44,7 @@ export function createSupabaseWorkerQueue({
     enqueue: (args) => rpc('iz_enqueue_autonomy_worker_job', args),
     claim: (args) => rpc('iz_claim_autonomy_worker_job', args),
     complete: (args) => rpc('iz_complete_autonomy_worker_job', args),
+    heartbeat: (args) => rpc('iz_heartbeat_autonomy_worker_job', args),
     fail: (args) => rpc('iz_fail_autonomy_worker_job', args),
   };
 }
