@@ -188,7 +188,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { workload });
   }
 
-  if (req.method === "POST" && /^\\/api\\/engine\\/workloads\\/[^/]+\\/status$/.test(url.pathname)) {
+  if (req.method === "POST" && /^\/api\/engine\/workloads\/[^/]+\/status$/.test(url.pathname)) {
     const node = authenticateNode();
     if (!node) return json(res, 401, { error: "invalid_node_credential" });
     try {
