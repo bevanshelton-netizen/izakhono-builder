@@ -24,11 +24,25 @@ function saveCredential(token) {
   const path = require("path");
   fs.mkdirSync(path.dirname(CREDENTIAL_FILE), { recursive: true, mode: 0o700 });
   try { fs.chmodSync(path.dirname(CREDENTIAL_FILE), 0o700); } catch {}
-  const temporary = CREDENTIAL_FILE + ".tmp";
-  fs.writeFileSync(temporary, token + "\n", { mode: 0o600, flag: "w" });
-  fs.chmodSync(temporary, 0o600);
-  fs.renameSync(temporary, CREDENTIAL_FILE);
-  fs.chmodSync(CREDENTIAL_FILE, 0o600);
+  // Use an exclusive, unpredictable temporary file so a pre-created symlink
+  // or stale path cannot redirect credential writes.
+  const temporary = CREDENTIAL_FILE + "." + require("crypto").randomBytes(12).toString("hex") + ".tmp";
+  let fd;
+  try {
+    fd = fs.openSync(temporary, "wx", 0o600);
+    fs.writeFileSync(fd, token + "\n", "utf8");
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(temporary, CREDENTIAL_FILE);
+    fs.chmodSync(CREDENTIAL_FILE, 0o600);
+  } catch (error) {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch {}
+    }
+    try { fs.unlinkSync(temporary); } catch {}
+    throw error;
+  }
 }
 
 function request(method, pathname, body, authToken = NODE_CREDENTIAL) {
