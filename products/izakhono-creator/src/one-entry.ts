@@ -16,9 +16,9 @@ export default {
       if (pwaAsset) return pwaAsset;
     }
     if ((request.method === 'POST' || request.method === 'GET' || request.method === 'OPTIONS') && url.pathname.startsWith('/api/one/workflow')) {
-      if (/^\\/api\\/one\\/workflow\\/[^/]+\\/distribution$/.test(url.pathname)) return handleOneDistribution(request, env, url.pathname);
-      if (/^\\/api\\/one\\/workflow\\/[^/]+\\/master$/.test(url.pathname)) return handleOneMasterAssembly(request, env, url.pathname);
-      if (/^\\/api\\/one\\/workflow\\/[^/]+\\/(approve|execute|poll)$/.test(url.pathname)) return handleOneWorkflowExecution(request, env, url.pathname);
+      if (/^\/api\/one\/workflow\/[^/]+\/distribution$/.test(url.pathname)) return handleOneDistribution(request, env, url.pathname);
+      if (/^\/api\/one\/workflow\/[^/]+\/master$/.test(url.pathname)) return handleOneMasterAssembly(request, env, url.pathname);
+      if (/^\/api\/one\/workflow\/[^/]+\/(approve|execute|poll)$/.test(url.pathname)) return handleOneWorkflowExecution(request, env, url.pathname);
       return handleOneWorkflow(request, env, url.pathname);
     }
     const response = await creator.fetch(request, env, ctx);
