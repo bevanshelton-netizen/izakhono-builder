@@ -107,4 +107,18 @@ test('does not derive rates across first samples, invalid intervals, counter res
     ...base, sampledAt: '2026-11-30T00:00:01.000Z',
     cpuPeriods: 11, cpuThrottledPeriods: 3
   }), null);
+  assert.equal(deriveCgroupCpuRates(base, {
+    ...base, sampledAt: '2026-11-30T00:00:01.000Z', cpuThrottledUsec: 9
+  }), null);
+  assert.equal(deriveCgroupCpuRates(base, {
+    ...base, sampledAt: '2026-11-30T00:00:01.000Z', cpuPeriods: 9
+  }), null);
+  const { cpuThrottledUsec, ...missingCounter } = base;
+  assert.equal(deriveCgroupCpuRates(missingCounter, {
+    ...missingCounter, sampledAt: '2026-11-30T00:00:01.000Z'
+  }), null);
+  assert.equal(deriveCgroupCpuRates(base, {
+    ...base, sampledAt: '2026-11-30T00:00:01.000Z',
+    cpuPeriods: 10, cpuThrottledPeriods: 1
+  }), null);
 });
