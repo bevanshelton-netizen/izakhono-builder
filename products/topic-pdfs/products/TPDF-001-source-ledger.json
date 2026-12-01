@@ -3,8 +3,8 @@
   "product_id": "TPDF-001",
   "edition": "South Africa",
   "language": "en-ZA",
-  "status": "source-pages-checked-human-review-pending",
-  "note": "Source pages and selected passages were directly checked on 2026-12-01. This is an AI-assisted source review, not the independent human review required for release. Claim-level human sign-off, current legal interpretation, specialist review and rights review remain pending. Do not treat this ledger as approved.",
+  "status": "research-verification-pending",
+  "note": "Relevant source pages and selected passages were checked with AI assistance on 2026-12-01. All source and claim approval states remain pending until independent human review. The National Credit Act landing page is listed for reference only; no legal interpretation is claimed. Qualified financial-content, legal, editorial and rights review remain required before release.",
   "claims": [
     {
       "claim_id": "CLAIM-001",
@@ -13,7 +13,8 @@
       "source_ids": [
         "S001",
         "S002",
-        "S003"
+        "S003",
+        "S008"
       ],
       "verification_status": "pending",
       "reviewer_notes": "Confirm exact passages and whether sources support each distinct recommendation."
@@ -24,7 +25,8 @@
       "claim_summary": "Distinguish regular committed costs, variable essentials and known irregular costs; plan for annual costs.",
       "source_ids": [
         "S001",
-        "S002"
+        "S002",
+        "S008"
       ],
       "verification_status": "pending",
       "reviewer_notes": "Check the FNB consumer page and SAQA standard for exact coverage; avoid implying a formal universal classification."
@@ -36,7 +38,7 @@
       "source_ids": [
         "S001",
         "S002",
-        "S003"
+        "S008"
       ],
       "verification_status": "pending",
       "reviewer_notes": "Worked rand amounts are fictional calculations authored for illustration and should be independently recalculated."
@@ -47,8 +49,7 @@
       "claim_summary": "Contact credit providers early and use reputable South African credit/debt support information.",
       "source_ids": [
         "S003",
-        "S004",
-        "S006"
+        "S004"
       ],
       "verification_status": "pending",
       "reviewer_notes": "NCR brochure is older consumer guidance; cross-check with current NCR information and National Credit Act/amendments. No personalised legal or debt advice."
@@ -58,7 +59,8 @@
       "draft_location": "Section 9; household money meeting",
       "claim_summary": "Review household spending and upcoming expenses regularly.",
       "source_ids": [
-        "S003"
+        "S003",
+        "S008"
       ],
       "verification_status": "pending",
       "reviewer_notes": "Keep as practical author guidance unless direct source support is confirmed."
@@ -91,14 +93,14 @@
       "claims_supported": [
         "CLAIM-001",
         "CLAIM-002",
-        "CLAIM-003",
-        "CLAIM-005"
+        "CLAIM-003"
       ],
       "reliability_notes": "Official regulator source; currentness and exact content must be checked before release.",
       "rights_notes": "No permission to reproduce brochure text, tables or design is recorded.",
-      "verification_status": "source-page-and-passage-checked",
+      "verification_status": "pending",
       "reviewer": "AI-assisted research; independent human reviewer still required",
-      "reviewed_on": "2026-12-01"
+      "reviewed_on": "2026-12-01",
+      "ai_research_status": "source-page-and-passage-checked"
     },
     {
       "source_id": "S002",
@@ -124,11 +126,12 @@
       ],
       "reliability_notes": "Official SAQA record; 119913 replaces 10718. The record shows registration passed its end date and last date for achievement of 2027-06-30. Do not describe it as currently registered.",
       "rights_notes": "SAQA record states 119913 replaces 10718. The record shows registration passed its end date, with last date for achievement 2027-06-30. Use as a factual reference only; do not reproduce unit-standard content or imply this guide is accredited.",
-      "verification_status": "source-page-and-passage-checked",
+      "verification_status": "pending",
       "reviewer": "AI-assisted research; independent human reviewer still required",
       "reviewed_on": "2026-12-01",
       "use": "Replacement record for legacy Unit Standard 10718. It describes personal budgeting, recording and analysing spending, comparing estimated and actual costs, and planning savings.",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "ai_research_status": "source-page-and-passage-checked"
     },
     {
       "source_id": "S003",
@@ -154,9 +157,10 @@
       ],
       "reliability_notes": "Government blog; verify author, publication date and exact advice; use current primary law/regulator sources for legal claims.",
       "rights_notes": "Retain attribution; no permission to copy protected expression or imagery is recorded.",
-      "verification_status": "source-page-and-passage-checked",
+      "verification_status": "pending",
       "reviewer": "AI-assisted research; independent human reviewer still required",
-      "reviewed_on": "2026-12-01"
+      "reviewed_on": "2026-12-01",
+      "ai_research_status": "source-page-and-passage-checked"
     },
     {
       "source_id": "S004",
@@ -180,29 +184,10 @@
       ],
       "reliability_notes": "Confirm the document remains current and check legislation/regulator guidance for any legal interpretation.",
       "rights_notes": "Use as reference only; do not reproduce the document.",
-      "verification_status": "source-page-and-passage-checked",
+      "verification_status": "pending",
       "reviewer": "AI-assisted research; independent human reviewer still required",
-      "reviewed_on": "2026-12-01"
-    },
-    {
-      "source_id": "S005",
-      "title": "Budgeting",
-      "publisher": "First National Bank, South Africa",
-      "url": "https://www.fnb.co.za/education/budgeting.html",
-      "source_type": "bank consumer education",
-      "published_on": null,
-      "accessed_on": "2026-11-28",
-      "relevant_passages": [],
-      "jurisdiction": "South Africa",
-      "claims_supported": [
-        "CLAIM-002",
-        "CLAIM-003"
-      ],
-      "reliability_notes": "Commercial bank education page; verify current availability, date and exact content; treat as secondary guidance.",
-      "rights_notes": "No permission to reproduce text, graphics or page design is recorded.",
-      "verification_status": "not-yet-checked",
-      "reviewer": null,
-      "reviewed_on": null
+      "reviewed_on": "2026-12-01",
+      "ai_research_status": "source-page-and-passage-checked"
     },
     {
       "source_id": "S006",
@@ -214,40 +199,47 @@
       "accessed_on": "2026-12-01",
       "relevant_passages": [],
       "jurisdiction": "South Africa",
-      "claims_supported": [
-        "CLAIM-004"
-      ],
+      "claims_supported": [],
       "reliability_notes": "Official government legislation page. Check the consolidated Act and all amendments in force at publication; the Act landing page is not a substitute for qualified legal review.",
       "rights_notes": "Use as a legal reference with attribution; do not reproduce substantial protected annotations or third-party material.",
-      "verification_status": "landing-page-only-legal-review-pending",
-      "reviewer": "AI-assisted research; qualified legal reviewer still required",
-      "reviewed_on": "2026-12-01"
+      "verification_status": "pending",
+      "reviewer": "AI-assisted research; independent human reviewer still required",
+      "reviewed_on": "2026-12-01",
+      "ai_research_status": "landing-page-only-legal-review-pending"
     },
     {
-      "source_id": "S007",
-      "title": "Financially smart citizens build resilient households",
-      "publisher": "South African Government",
-      "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
-      "source_type": "official public information",
-      "published_on": "2026-08-18",
+      "source_id": "S008",
+      "title": "Financially SMART — Good financial habits: How to budget",
+      "publisher": "Financial Sector Conduct Authority (FSCA), South Africa",
+      "url": "https://www.fscamymoney.co.za/Financiallly%20Smart/More%20About%20How%20to%20budget.pdf",
+      "source_type": "official financial consumer education",
+      "published_on": "2025",
       "accessed_on": "2026-12-01",
       "relevant_passages": [
         {
-          "locator": "Opening and practical steps",
-          "text": "The article recommends tracking monthly income and expenses, reviewing unnecessary costs, cancelling unused subscriptions and engaging creditors early to negotiate payment arrangements before accounts fall into arrears.",
-          "supports": "Household expense tracking and early creditor engagement.",
-          "limitations": "Not individual financial advice; check any statistics and date-sensitive material at publication."
+          "locator": "PDF pages 3–5 (printed pages 3–5), sections 2.1–2.3",
+          "text": "The FSCA guide defines fixed and variable costs, lists common household budget categories, recommends recording income and expenses, setting aside a buffer for unexpected events, comparing planned and actual expenditure, and adjusting the budget to reflect the household's financial situation.",
+          "supports": "Expense classification, locally relevant household categories, planning for irregular costs and comparing planned with actual spending.",
+          "limitations": "General consumer education, not individual financial advice. The 50/20/30 rule in the guide is a suggested budgeting approach, not a universal requirement; the manuscript does not present it as mandatory."
+        },
+        {
+          "locator": "PDF pages 8–9 (printed pages 8–9), sections 2.5.3–2.6",
+          "text": "The FSCA guide recommends updating budgets regularly, recording expenses accurately, keeping receipts, comparing budgeted and actual spending, and planning for unexpected expenses.",
+          "supports": "Regular budget review and adjustment.",
+          "limitations": "Practical educational guidance; individual circumstances differ."
         }
       ],
       "jurisdiction": "South Africa",
       "claims_supported": [
         "CLAIM-001",
-        "CLAIM-004",
+        "CLAIM-002",
+        "CLAIM-003",
         "CLAIM-005"
       ],
-      "reliability_notes": "Official South African Government blog dated 18 August 2026; primary regulator and legislation sources should support legal or regulatory claims.",
-      "rights_notes": "Link and attribute; do not reproduce protected expression or imagery without permission.",
-      "verification_status": "search-result-and-published-date-checked; full page fetch failed during this review",
+      "reliability_notes": "Official Financial Sector Conduct Authority consumer-education guide, marked Updated 2025. Use as general educational guidance, not personalised advice.",
+      "rights_notes": "Link and attribute the guide; no permission to reproduce its wording, template, illustrations or page design is recorded.",
+      "verification_status": "pending",
+      "ai_research_status": "source-page-and-passage-checked",
       "reviewer": "AI-assisted research; independent human reviewer still required",
       "reviewed_on": "2026-12-01"
     }
