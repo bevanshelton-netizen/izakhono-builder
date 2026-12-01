@@ -56,6 +56,7 @@ test("rejects oversized bearer tokens and unsafe or oversized subjects", () => {
 test("rejects excessive token lifetime and invalid not-before or issued-at claims", () => {
   assert.equal(verifyOperatorToken(token({ exp: 1_900_004_000 }), secret, 1_900_000_000).reason, "invalid-token");
   assert.equal(verifyOperatorToken(token({ nbf: 1_900_000_100 }), secret, 1_900_000_000).reason, "invalid-token");
+  assert.equal(verifyOperatorToken(token({ exp: 1_900_000_010, nbf: 1_900_000_020 }), secret, 1_900_000_000).reason, "invalid-token");
   assert.equal(verifyOperatorToken(token({ iat: 1_900_000_100 }), secret, 1_900_000_000).reason, "invalid-token");
   assert.equal(verifyOperatorToken(token({ iat: 1_899_900_000 }), secret, 1_900_000_000).reason, "invalid-token");
   const missingIssuedAt = token();
