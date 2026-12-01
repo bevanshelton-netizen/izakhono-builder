@@ -8,7 +8,7 @@ const path = require("node:path");
 test("control plane starts empty and rejects unauthenticated mutations", async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-containers-test-"));
   const child = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
-    env: { ...process.env, PORT: "0", IZ_DATA_DIR: dataDir, IZ_ADMIN_TOKEN: "test-admin-token", IZ_NODE_ENROLL_TOKEN: "" },
+    env: { ...process.env, PORT: "0", IZ_DATA_DIR: dataDir, IZ_ADMIN_TOKEN: "test-admin-token", IZ_NODE_ENROLL_TOKEN: "test-enrollment-secret-32-characters-minimum" },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let output = "";
@@ -53,6 +53,51 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "test-node" })
     });
     assert.equal(registration.status, 401, "node enrollment must fail closed without a node secret");
+
+    assert.equal(registration.status, 401, "node enrollment must fail closed without an enrollment credential");
+
+    const enrollmentHeaders = { "content-type": "application/json", "x-iz-node-token": "test-enrollment-secret-32-characters-minimum" };
+    const registerA = await fetch(`${base}/api/engine/nodes/register`, {
+      method: "POST", headers: enrollmentHeaders, body: JSON.stringify({ name: "node-a", region: "za" })
+    });
+    assert.equal(registerA.status, 201);
+    const enrolledA = await registerA.json();
+    assert.match(enrolledA.credential, /^[a-f0-9]{64}$/);
+    assert.equal(enrolledA.node.credentialHash, undefined);
+
+    const registerB = await fetch(`${base}/api/engine/nodes/register`, {
+      method: "POST", headers: enrollmentHeaders, body: JSON.stringify({ name: "node-b", region: "za" })
+    });
+    const enrolledB = await registerB.json();
+    const nodeAHeaders = { "content-type": "application/json", "x-iz-node-token": enrolledA.credential };
+    const nodeBHeaders = { "content-type": "application/json", "x-iz-node-token": enrolledB.credential };
+
+    const heartbeat = await fetch(`${base}/api/engine/nodes/heartbeat`, {
+      method: "POST", headers: nodeAHeaders,
+      body: JSON.stringify({ name: "node-b", region: "spoofed", cpu: 12 })
+    });
+    assert.equal(heartbeat.status, 200, "node identity must come from its credential, not request body");
+    const nodesResponse = await fetch(`${base}/api/nodes`, { headers: { "x-iz-admin-token": "test-admin-token" } });
+    const nodes = await nodesResponse.json();
+    assert.equal(nodes.find(n => n.name === "node-a").cpu, 12);
+    assert.equal(nodes.find(n => n.name === "node-b").region, "za");
+    assert.equal(JSON.stringify(nodes).includes(enrolledA.credential), false, "node credentials must never appear in inventory");
+    assert.equal(JSON.stringify(nodes).includes("credentialHash"), false, "credential digests must never appear in inventory");
+
+    const rotated = await fetch(`${base}/api/engine/nodes/register`, {
+      method: "POST", headers: enrollmentHeaders, body: JSON.stringify({ name: "node-a" })
+    }).then(r => r.json());
+    const revokedHeartbeat = await fetch(`${base}/api/engine/nodes/heartbeat`, {
+      method: "POST", headers: nodeAHeaders, body: JSON.stringify({ cpu: 99 })
+    });
+    assert.equal(revokedHeartbeat.status, 401, "re-enrollment must revoke the previous node credential");
+    const currentHeartbeat = await fetch(`${base}/api/engine/nodes/heartbeat`, {
+      method: "POST", headers: { ...nodeAHeaders, "x-iz-node-token": rotated.credential },
+      body: JSON.stringify({ cpu: 7 })
+    });
+    assert.equal(currentHeartbeat.status, 200, "rotated node credential should authenticate");
+    const unauthenticatedClaim = await fetch(`${base}/api/engine/workloads/next?node=node-b`);
+    assert.equal(unauthenticatedClaim.status, 401, "workload polling must require a node credential");
   } finally {
     child.kill();
     await new Promise(resolve => child.once("exit", resolve));
