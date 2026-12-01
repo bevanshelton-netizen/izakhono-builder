@@ -127,7 +127,7 @@ test("audit log rejects blank records instead of silently skipping them", () => 
   const file = path.join(dir, "audit.jsonl");
   try {
     appendAudit({ action: "valid.entry" }, file);
-    fs.appendFileSync(file, "\\n");
+    fs.appendFileSync(file, "\n");
     const result = verifyAuditFile(file);
     assert.equal(result.ok, false);
     assert.equal(result.reason, "invalid_json");
@@ -154,7 +154,7 @@ test("separate processes serialize audit appends without losing hash-chain entri
     '    Atomics.wait(waitCell, 0, 0, 5);',
     '  }',
     '}'
-  ].join("\\n");
+  ].join("\n");
   try {
     const children = Array.from({ length: workerCount }, (_, index) =>
       spawn(process.execPath, ["-e", script, modulePath, file, "worker-" + index], { stdio: ["ignore", "ignore", "pipe"] })
@@ -172,7 +172,7 @@ test("separate processes serialize audit appends without losing hash-chain entri
     const verified = verifyAuditFile(file);
     assert.equal(verified.ok, true);
     assert.equal(verified.entries, workerCount);
-    const entries = fs.readFileSync(file, "utf8").trim().split("\\n").map(JSON.parse);
+    const entries = fs.readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
     assert.deepEqual(entries.map(entry => entry.target).sort(), Array.from({ length: workerCount }, (_, i) => "worker-" + i).sort());
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
