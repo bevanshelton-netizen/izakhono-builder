@@ -66,3 +66,23 @@ test("dashboard uses a fresh CSP nonce and disallows unsafe inline execution", a
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
 });
+
+test("JSON and dashboard responses include consistent security headers", async () => {
+  const server = createHostServer();
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const api = await fetch(base + "/api/v1/overview");
+    assert.equal(api.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(api.headers.get("x-frame-options"), "DENY");
+    assert.equal(api.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(api.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+    assert.match(api.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+    const dashboard = await fetch(base + "/");
+    assert.equal(dashboard.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(dashboard.headers.get("x-frame-options"), "DENY");
+    assert.equal(dashboard.headers.get("referrer-policy"), "no-referrer");
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
