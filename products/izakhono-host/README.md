@@ -29,6 +29,10 @@ A separate physical or virtual **execution host** supplies CPU, memory, storage 
 
 `NODE-PREFLIGHT.sh` is a read-only host suitability check. It must be run on the actual designated Linux execution host after its identity and authorization are established; it does not discover, create or enroll a server.
 
+## Read-only host inventory
+
+Before binding a logical NODE role to an execution host, collect a factual local inventory with `bash ./HOST-INVENTORY.sh`. See `HOST-INVENTORY.md` for scope and interpretation. The report is observational only: it does not attest ownership, public reachability, security certification, backup/restore or production readiness.
+
 ## Activation
 
 On the approved execution host designated for the initial CONTROL/EDGE/RUNTIME roles, run the preflight first:
