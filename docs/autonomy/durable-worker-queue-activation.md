@@ -52,5 +52,7 @@ Do not paste either value into source files, pull-request comments, logs, issue 
 - CI has validated the migration contract and queue client tests on the PR commit.
 - Live migration: **not applied**.
 - Live queue exercise: **not performed**.
-- GitHub secret presence: **not verified**.
+- The Continuous Execution runner now performs a fail-closed credential preflight at startup, executes the worker task once per run (rather than leaving a prior completed state to suppress future ticks), and includes safe worker/queue evidence in its JSON summary.
+- The latest Continuous Execution log showed both configured `IZAKHONO_SUPABASE_URL` and `IZAKHONO_SUPABASE_SERVICE_ROLE_KEY` values empty. Treat the required Actions secrets as **not configured/available** until corrected and verified without revealing values.
+- A read-only database check found **zero** `autonomy-agent-worker-tick` jobs; no durable queue tick has been submitted.
 - Production activation: **not authorized**.
