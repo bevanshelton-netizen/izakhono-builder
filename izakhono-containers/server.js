@@ -4,6 +4,12 @@ const path = require("path");
 const crypto = require("crypto");
 const { selectNode } = require("./engine/scheduler");
 const { loadState, saveState } = require("./lib/store");
+const { appendAudit, verifyAuditFile } = require("./lib/audit");
+
+function audit(event) {
+  try { appendAudit(event); }
+  catch (error) { console.error("IZAKHONO audit write failed:", error.message); }
+}
 
 const PORT = Number(process.env.PORT || 8080);
 const publicDir = path.join(__dirname, "public");
@@ -98,10 +104,15 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/health") {
     return json(res, 200, { ok: true, service: "izakhono-containers", version: "0.1.0", runtime: "control-plane-only", readiness: "not_production", verifiedNodes: state.nodes.filter(isFreshNode).length });
   }
-  const protectedReadRoutes = new Set(["/api/dashboard", "/api/images", "/api/builds", "/api/nodes", "/api/deployments"]);
+  const protectedReadRoutes = new Set(["/api/dashboard", "/api/images", "/api/builds", "/api/nodes", "/api/deployments", "/api/audit/status"]);
   if (req.method === "GET" && protectedReadRoutes.has(url.pathname)) {
     const auth = operatorAuth();
     if (!auth.ok) return json(res, auth.status, { error: auth.error });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/audit/status") {
+    const integrity = verifyAuditFile();
+    return json(res, integrity.ok ? 200 : 503, { ok: integrity.ok, entries: integrity.entries, lastHash: integrity.lastHash || null, error: integrity.reason || null });
   }
 
   if (req.method === "GET" && url.pathname === "/api/dashboard") {
@@ -159,6 +170,7 @@ const server = http.createServer(async (req, res) => {
       // Store only a one-way digest. Re-registration rotates and revokes the prior credential.
       node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
       persist();
+      audit({ actor: "enrollment", action: "node.credential.rotate", target: node.name });
       return json(res, 201, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
@@ -188,6 +200,7 @@ const server = http.createServer(async (req, res) => {
       workload.status = "claimed";
       workload.claimedAt = new Date().toISOString();
       persist();
+      audit({ actor: node.name, action: "workload.claim", target: workload.id });
     }
     return json(res, 200, { workload });
   }
@@ -211,6 +224,7 @@ const server = http.createServer(async (req, res) => {
       const deployment = state.deployments.find(d => d.id === workload.deploymentId);
       if (deployment) deployment.status = workload.status;
       persist();
+      audit({ actor: node.name, action: "workload.status." + workload.status, target: workload.id });
       return json(res, 200, { ok: true, workload });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
@@ -229,6 +243,7 @@ const server = http.createServer(async (req, res) => {
       };
       state.builds.unshift(build);
       persist();
+      audit({ actor: "operator", action: "build.queued", target: build.id });
       return json(res, 202, { message: "Build accepted by IZAKHONO Build Cloud", build });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
@@ -261,6 +276,7 @@ const server = http.createServer(async (req, res) => {
       state.deployments.unshift(deployment);
       state.workloads.unshift(workload);
       persist();
+      audit({ actor: "operator", action: "deployment.queued", target: deployment.id });
       return json(res, 202, { message: "Deployment scheduled on IZAKHONO Engine", deployment, workload });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
