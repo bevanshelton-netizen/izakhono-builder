@@ -17,6 +17,20 @@ permissions:
 jobs:
   test-and-container-smoke:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: izakhono_host_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d izakhono_host_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,6 +41,23 @@ jobs:
       - name: Run control-plane acceptance tests
         working-directory: infra/izakhono-host/control-plane
         run: npm test
+      - name: Certify PostgreSQL tenant isolation and least-privilege grants
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_container="${{ job.services.postgres.id }}"
+          docker exec "$pg_container" psql -U postgres -d izakhono_host_test -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE izakhono_host_app NOLOGIN NOSUPERUSER NOBYPASSRLS"
+          docker exec -i "$pg_container" psql -U postgres -d izakhono_host_test -v ON_ERROR_STOP=1 \
+            < infra/izakhono-host/control-plane/migrations/001_host_tenant_project_foundation.sql
+          docker exec "$pg_container" psql -U postgres -d izakhono_host_test -v ON_ERROR_STOP=1 \
+            -c "GRANT USAGE ON SCHEMA izakhono_host TO izakhono_host_app;
+                GRANT SELECT ON izakhono_host.tenants, izakhono_host.tenant_memberships, izakhono_host.projects TO izakhono_host_app;
+                GRANT SELECT, INSERT ON izakhono_host.audit_events TO izakhono_host_app;
+                GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA izakhono_host TO izakhono_host_app"
+          docker exec -i "$pg_container" psql -U postgres -d izakhono_host_test \
+            -v ON_ERROR_STOP=1 -v app_role=izakhono_host_app -f - \
+            < infra/izakhono-host/control-plane/tests/rls-certification.sql
       - name: Build container
         run: docker build -t izakhono-host-control-plane:test infra/izakhono-host/control-plane
       - name: Container smoke test
