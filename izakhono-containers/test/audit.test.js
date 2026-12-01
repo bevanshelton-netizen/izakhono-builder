@@ -90,3 +90,19 @@ test("audit append cleans up its writer lock after an integrity failure", () => 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("audit verification does not inspect a log during an active append", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-verify-lock-"));
+  const file = path.join(dir, "audit.jsonl");
+  const lock = file + ".lock";
+  try {
+    appendAudit({ action: "stable.entry" }, file);
+    fs.mkdirSync(lock, { mode: 0o700 });
+    assert.throws(() => verifyAuditFile(file), /audit_write_locked/);
+    fs.rmdirSync(lock);
+    assert.equal(verifyAuditFile(file).entries, 1);
+    assert.equal(fs.existsSync(lock), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
