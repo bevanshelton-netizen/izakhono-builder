@@ -3,11 +3,13 @@ import path from 'node:path';
 import { runBuilderAdapter } from './builder-adapter.mjs';
 import { runNodeAdapter } from './node-adapter.mjs';
 import { resolveFailover } from './node-failover.mjs';
-import { runContinuousWorker } from './continuous-worker.mjs';
+import { assertDurableQueueConfigured, runContinuousWorker } from './continuous-worker.mjs';
 
 const root = process.cwd();
 const manifestPath = path.join(root, 'autonomy', 'engine-manifest.json');
 const statePath = path.join(root, 'autonomy', 'state.json');
+
+if (process.env.IZAKHONO_REQUIRE_DURABLE_QUEUE === 'true') assertDurableQueueConfigured(process.env);
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const state = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : { version: 1, tasks: {}, history: [] };
@@ -35,10 +37,14 @@ function transition(task, status, extra = {}) {
   state.history.push({ at, task: task.id, from: previous.status, to: status, ...extra });
 }
 function evidenceFor(task, status = 'pending') { return (task.evidence ?? []).map(name => ({ name, status })); }
+const executedThisRun = new Set();
+let workerExecution = null;
 function selectNext() {
   return manifest.queue.find(task => {
     const current = taskState(task.id);
-    return !['completed', 'blocked'].includes(current.status) && !persistentWaitFor(task) && ready(task);
+    const recurringWorker = task.action === 'run-worker';
+    const eligible = recurringWorker ? !executedThisRun.has(task.id) : !['completed', 'blocked'].includes(current.status);
+    return eligible && !persistentWaitFor(task) && ready(task);
   });
 }
 async function executeInternal(task) {
@@ -75,6 +81,15 @@ while (progressed < manifest.queue.length) {
   transition(next, 'running', { attempts: current.attempts + 1, action: next.action, adapter: next.adapter });
 
   let result = await executeInternal(next);
+  if (next.action === 'run-worker') {
+    executedThisRun.add(next.id);
+    workerExecution = result ? {
+      status: result.status,
+      queueJobId: result.queueJobId ?? null,
+      workerResult: result.workerResult ?? null,
+      evidence: result.evidence ?? [],
+    } : null;
+  }
   if (!result && next.adapter === 'builder') result = await runBuilderAdapter(next);
 
   const nodeActions = ['node-discovery', 'software-node-instantiation', 'node-heartbeat', 'node-evidence', 'node-target', 'node-readiness', 'workload-schedule', 'kora-workload-execute', 'kora-routing-acceptance'];
@@ -139,5 +154,6 @@ console.log(JSON.stringify({
   gate: nextGate?.ownerGate ?? null,
   gates: externalGates.map(task => ({ id: task.id, gate: taskState(task.id).ownerGate, reason: taskState(task.id).reason })),
   selectedNode: nextGate ? taskState(nextGate.id).selectedNode ?? null : null,
+  workerExecution,
   remaining: remaining.map(task => ({ id: task.id, status: taskState(task.id).status }))
 }, null, 2));
