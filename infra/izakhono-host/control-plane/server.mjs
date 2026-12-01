@@ -57,6 +57,14 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+export function parseRequestUrl(requestUrl) {
+  try {
+    return new URL(requestUrl ?? "/", "http://localhost");
+  } catch {
+    return null;
+  }
+}
+
 export function createHostServer() {
   const authFailures = new Map();
   const AUTH_WINDOW_MS = 60_000;
@@ -82,7 +90,8 @@ export function createHostServer() {
   }
 
   return createServer((req, res) => {
-    const url = new URL(req.url ?? "/", "http://localhost");
+    const url = parseRequestUrl(req.url);
+    if (!url) return sendJson(res, 400, { error: "bad-request" });
     if (req.method !== "GET") {
       res.setHeader("allow", "GET");
       return sendJson(res, 405, { error: "method-not-allowed" });
