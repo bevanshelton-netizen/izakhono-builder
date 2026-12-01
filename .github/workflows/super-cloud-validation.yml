@@ -15,10 +15,52 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Compose
-        run: SUPER_CLOUD_ADMIN_TOKEN=ci-placeholder POSTGRES_PASSWORD=ci-placeholder MINIO_ROOT_USER=ci-placeholder MINIO_ROOT_PASSWORD=ci-placeholder docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
-      - name: Syntax check control plane
-        run: node --check products/izakhono-super-cloud/control-plane/server.mjs
+      - name: Check state backup and restore scripts
+        run: |
+          for script in \
+            products/izakhono-super-cloud/ops/backup-state.sh \
+            products/izakhono-super-cloud/ops/restore-state.sh \
+            products/izakhono-super-cloud/ops/state-backup-restore.test.sh; do
+            bash -n "$script"
+          done
+      - name: Test state backup and restore safety gates
+        run: bash products/izakhono-super-cloud/ops/state-backup-restore.test.sh
+      - name: Validate Compose stacks
+        env:
+          # Disposable validation-only values; never production credentials.
+          SUPER_CLOUD_ADMIN_TOKEN: ci-validation-token
+          SUPER_CLOUD_SUPERVISOR_TOKEN: ci-supervisor-validation-token
+          POSTGRES_PASSWORD: ci-validation-password
+          MINIO_ROOT_USER: ci-minio-user
+          MINIO_ROOT_PASSWORD: ci-minio-validation-password
+        run: |
+          docker compose -f products/izakhono-super-cloud/docker-compose.yml config >/dev/null
+          docker compose -f products/izakhono-super-cloud/engines/docker-compose.engines.yml config >/dev/null
+      - name: Syntax check all control-plane engines
+        run: |
+          node --check products/izakhono-super-cloud/control-plane/server.mjs
+          node --check products/izakhono-super-cloud/engines/node-agent/server.mjs
+          node --check products/izakhono-super-cloud/engines/node-agent/cgroup-v2.mjs
+          node --check products/izakhono-super-cloud/engines/node-agent/cgroup-v2.test.mjs
+          node --check products/izakhono-super-cloud/engines/node-agent/oci-runtime.mjs
+          node --check products/izakhono-super-cloud/engines/scheduler-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/tenant-authorization.mjs
+          node --check products/izakhono-super-cloud/engines/tenant-authorization.test.mjs
+          node --check products/izakhono-super-cloud/engines/scheduler-engine/server.test.mjs
+          node --check products/izakhono-super-cloud/engines/scheduler-engine/node-agent-dispatch.mjs
+          node --check products/izakhono-super-cloud/engines/deployment-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/domain-engine/server.mjs
+          node --check products/izakhono-super-cloud/engines/policy-engine/server.mjs
+      - name: Test node-agent security boundary
+        run: node --test products/izakhono-super-cloud/engines/node-agent/server.test.mjs products/izakhono-super-cloud/engines/node-agent/cgroup-v2.test.mjs products/izakhono-super-cloud/engines/node-agent/oci-runtime.test.mjs
+      - name: Test authenticated NODE01 dispatch contract
+        run: node --test products/izakhono-super-cloud/engines/scheduler-engine/node-agent-dispatch.test.mjs products/izakhono-super-cloud/engines/scheduler-engine/server.test.mjs
+      - name: Test tenant authorization and isolation policy
+        run: node --test products/izakhono-super-cloud/engines/tenant-authorization.test.mjs
+      - name: Test engine runtime contract
+        run: node products/izakhono-super-cloud/engines/engine-runtime.test.mjs
+      - name: Test fail-closed auth on all engines
+        run: node --test products/izakhono-super-cloud/engines/auth-boundary.test.mjs
       - name: Test supervisor bridge
         run: node --test products/izakhono-super-cloud/control-plane/supervisor.test.mjs
       - name: Validate infrastructure manifest

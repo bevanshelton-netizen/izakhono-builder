@@ -10,7 +10,7 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 function auth(req) {
-  return !ADMIN_TOKEN || req.headers.authorization === `Bearer ${ADMIN_TOKEN}`;
+  return Boolean(ADMIN_TOKEN) && req.headers.authorization === `Bearer ${ADMIN_TOKEN}`;
 }
 function id() { return crypto.randomUUID(); }
 async function body(req) {
