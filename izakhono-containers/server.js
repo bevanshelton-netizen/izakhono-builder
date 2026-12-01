@@ -169,13 +169,17 @@ const server = http.createServer(async (req, res) => {
     const name = decodeURIComponent(url.pathname.split("/")[3]);
     const node = state.nodes.find(n => n.name === name);
     if (!node) return json(res, 404, { error: "node_not_found" });
-    const credential = crypto.randomBytes(32).toString("hex");
-    audit({ actor: "operator", action: "node.credential.rotate", target: node.name });
-    node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
-    node.status = "offline";
-    node.lastSeen = null;
-    persist();
-    return json(res, 200, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
+    try {
+      const credential = crypto.randomBytes(32).toString("hex");
+      audit({ actor: "operator", action: "node.credential.rotate", target: node.name });
+      node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
+      node.status = "offline";
+      node.lastSeen = null;
+      persist();
+      return json(res, 200, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
+    } catch (error) {
+      return json(res, mutationErrorStatus(error), { error: error.code === "AUDIT_UNAVAILABLE" ? "audit_unavailable_mutation_blocked" : "mutation_persistence_failed" });
+    }
   }
 
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/register") {
@@ -192,7 +196,6 @@ const server = http.createServer(async (req, res) => {
         node = { name, region: body.region || "unknown", status: "online", cpu: 0, memory: 0, workloads: 0 };
         state.nodes.push(node);
       }
-      audit({ actor: node.name, action: "node.heartbeat", target: node.name });
       node.status = "online";
       node.region = body.region || node.region;
       node.lastSeen = new Date().toISOString();
@@ -208,6 +211,7 @@ const server = http.createServer(async (req, res) => {
     if (!node) return json(res, 401, { error: "invalid_node_credential" });
     try {
       const body = await collect(req);
+      audit({ actor: node.name, action: "node.heartbeat", target: node.name });
       node.status = "online";
       node.region = body.region || node.region;
       node.cpu = Number(body.cpu || 0);
