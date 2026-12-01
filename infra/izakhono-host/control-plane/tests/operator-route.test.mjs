@@ -63,3 +63,24 @@ test("operator diagnostics requires a valid bearer and returns read-only status"
     else process.env.HOST_OPERATOR_JWT_SECRET = previous;
   }
 });
+
+test("operator diagnostics throttles repeated failed authentication attempts", async () => {
+  const previous = process.env.HOST_OPERATOR_JWT_SECRET;
+  process.env.HOST_OPERATOR_JWT_SECRET = secret;
+  try {
+    await withServer(async base => {
+      let last;
+      for (let attempt = 0; attempt < 13; attempt += 1) {
+        last = await fetch(base + "/api/v1/operator/diagnostics", {
+          headers: { authorization: "Bearer invalid-token" }
+        });
+      }
+      assert.equal(last.status, 429);
+      assert.equal(last.headers.get("retry-after"), "60");
+      assert.equal((await last.json()).error, "too-many-auth-attempts");
+    });
+  } finally {
+    if (previous === undefined) delete process.env.HOST_OPERATOR_JWT_SECRET;
+    else process.env.HOST_OPERATOR_JWT_SECRET = previous;
+  }
+});
