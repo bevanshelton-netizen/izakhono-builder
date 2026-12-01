@@ -39,16 +39,48 @@ export function overview() {
   };
 }
 
+function applySecurityHeaders(res) {
+  res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("x-frame-options", "DENY");
+  res.setHeader("referrer-policy", "no-referrer");
+  res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("cross-origin-resource-policy", "same-origin");
+}
+
 function sendJson(res, status, payload) {
+  applySecurityHeaders(res);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    "x-content-type-options": "nosniff"
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
   });
   res.end(JSON.stringify(payload));
 }
 
 export function createHostServer() {
+  const authFailures = new Map();
+  const AUTH_WINDOW_MS = 60_000;
+  const AUTH_FAILURE_LIMIT = 12;
+  const AUTH_BUCKET_LIMIT = 512;
+
+  function authRateLimited(key, now = Date.now()) {
+    const current = authFailures.get(key);
+    if (!current || now - current.startedAt >= AUTH_WINDOW_MS) {
+      authFailures.delete(key);
+      return false;
+    }
+    return current.count >= AUTH_FAILURE_LIMIT;
+  }
+
+  function recordAuthFailure(key, now = Date.now()) {
+    let current = authFailures.get(key);
+    if (!current || now - current.startedAt >= AUTH_WINDOW_MS) current = { startedAt: now, count: 0 };
+    current.count += 1;
+    authFailures.delete(key);
+    authFailures.set(key, current);
+    while (authFailures.size > AUTH_BUCKET_LIMIT) authFailures.delete(authFailures.keys().next().value);
+  }
+
   return createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (req.method !== "GET") {
@@ -69,14 +101,21 @@ export function createHostServer() {
     }
 
     if (url.pathname === "/api/v1/operator/diagnostics") {
+      const rateKey = req.socket.remoteAddress ?? "unknown";
+      if (authRateLimited(rateKey)) {
+        res.setHeader("retry-after", "60");
+        return sendJson(res, 429, { error: "too-many-auth-attempts" });
+      }
       const authorization = req.headers.authorization ?? "";
       const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : undefined;
       const verified = verifyOperatorToken(token, process.env.HOST_OPERATOR_JWT_SECRET);
       if (!verified.ok) {
+        recordAuthFailure(rateKey);
         auditOperatorEvent({ event: "operator-diagnostics", route: url.pathname, outcome: verified.reason });
         const status = verified.reason === "auth-not-configured" ? 503 : 401;
         return sendJson(res, status, { error: status === 503 ? "operator-auth-not-configured" : "unauthorized" });
       }
+      authFailures.delete(rateKey);
       const principal = verified.principal;
       if (!authorizeRole(principal, ["viewer", "operator", "admin"])) {
         auditOperatorEvent({ event: "operator-diagnostics", ...principal, route: url.pathname, outcome: "forbidden" });
@@ -94,12 +133,12 @@ export function createHostServer() {
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
       const nonce = randomBytes(18).toString("base64");
+      applySecurityHeaders(res);
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
         "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-        "x-content-type-options": "nosniff",
-        "referrer-policy": "no-referrer"
+        "cache-control": "no-store"
       });
       return res.end(DASHBOARD.replaceAll("__CSP_NONCE__", nonce));
     }
