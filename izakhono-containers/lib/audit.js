@@ -23,8 +23,7 @@ function openAuditFile(file, flags, mode) {
     if (error.code !== "ENOENT") throw error;
   }
 
-  const noFollow = fs.constants.O_NOFOLLOW || 0;
-  const fd = fs.openSync(file, flags | noFollow, mode);
+  const fd = fs.openSync(file, flags | (fs.constants.O_NOFOLLOW || 0), mode);
   try {
     const after = fs.fstatSync(fd);
     if (!after.isFile()) throw new Error("audit_file_must_be_regular_file");
@@ -36,21 +35,8 @@ function openAuditFile(file, flags, mode) {
   }
 }
 
-function verifyAuditFile(file = AUDIT_FILE) {
-  let fd;
-  try {
-    fd = openAuditFile(file, fs.constants.O_RDONLY, 0);
-  } catch (error) {
-    if (error.code === "ENOENT") return { ok: true, entries: 0, lastHash: ZERO_HASH };
-    throw error;
-  }
-
-  let contents;
-  try {
-    contents = fs.readFileSync(fd, "utf8");
-  } finally {
-    fs.closeSync(fd);
-  }
+function verifyDescriptor(fd) {
+  const contents = fs.readFileSync(fd, "utf8");
   const lines = contents.split("\n").filter(Boolean);
   let previous = ZERO_HASH;
   for (let index = 0; index < lines.length; index++) {
@@ -67,6 +53,36 @@ function verifyAuditFile(file = AUDIT_FILE) {
   return { ok: true, entries: lines.length, lastHash: previous };
 }
 
+function verifyAuditFile(file = AUDIT_FILE) {
+  let fd;
+  try {
+    fd = openAuditFile(file, fs.constants.O_RDONLY, 0);
+  } catch (error) {
+    if (error.code === "ENOENT") return { ok: true, entries: 0, lastHash: ZERO_HASH };
+    throw error;
+  }
+  try { return verifyDescriptor(fd); }
+  finally { fs.closeSync(fd); }
+}
+
+function acquireWriteLock(file) {
+  const lockDir = file + ".lock";
+  try {
+    fs.mkdirSync(lockDir, { mode: 0o700 });
+  } catch (error) {
+    if (error.code === "EEXIST") throw new Error("audit_write_locked");
+    throw error;
+  }
+  try {
+    const stat = fs.lstatSync(lockDir);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("audit_lock_must_be_real_directory");
+  } catch (error) {
+    try { fs.rmdirSync(lockDir); } catch {}
+    throw error;
+  }
+  return () => fs.rmdirSync(lockDir);
+}
+
 function appendAudit(event, file = AUDIT_FILE) {
   if (!event || typeof event !== "object" || Array.isArray(event)) throw new Error("audit_event_required");
   const safe = {
@@ -81,18 +97,23 @@ function appendAudit(event, file = AUDIT_FILE) {
   const dirStat = fs.lstatSync(dir);
   if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) throw new Error("audit_directory_must_be_real_directory");
 
-  const verified = verifyAuditFile(file);
-  if (!verified.ok) throw new Error("audit_integrity_check_failed:" + verified.reason);
-  const payload = { ...safe, previousHash: verified.lastHash };
-  const hash = crypto.createHash("sha256").update(verified.lastHash + canonical(payload)).digest("hex");
-  const line = JSON.stringify({ ...payload, hash }) + "\n";
-  const fd = openAuditFile(file, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT, 0o600);
+  const releaseLock = acquireWriteLock(file);
+  let fd;
   try {
+    fd = openAuditFile(file, fs.constants.O_RDWR | fs.constants.O_APPEND | fs.constants.O_CREAT, 0o600);
     fs.fchmodSync(fd, 0o600);
+    const verified = verifyDescriptor(fd);
+    if (!verified.ok) throw new Error("audit_integrity_check_failed:" + verified.reason);
+    const payload = { ...safe, previousHash: verified.lastHash };
+    const hash = crypto.createHash("sha256").update(verified.lastHash + canonical(payload)).digest("hex");
+    const line = JSON.stringify({ ...payload, hash }) + "\n";
     fs.writeSync(fd, line);
     fs.fsyncSync(fd);
-  } finally { fs.closeSync(fd); }
-  return { ok: true, hash };
+    return { ok: true, hash };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    releaseLock();
+  }
 }
 
 module.exports = { appendAudit, verifyAuditFile, AUDIT_FILE };
