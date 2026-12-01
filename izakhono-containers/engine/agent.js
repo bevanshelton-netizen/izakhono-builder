@@ -34,6 +34,10 @@ function saveCredential(token) {
 function request(method, pathname, body, authToken = NODE_CREDENTIAL) {
   return new Promise((resolve, reject) => {
     const target = new URL(pathname, CONTROL);
+    const loopback = new Set(["localhost", "127.0.0.1", "::1"]);
+    if (target.protocol !== "https:" && !(target.protocol === "http:" && loopback.has(target.hostname))) {
+      return reject(new Error("https_required_for_remote_control_plane"));
+    }
     const lib = target.protocol === "https:" ? https : http;
     const data = body ? JSON.stringify(body) : "";
     const req = lib.request(target, {
