@@ -70,7 +70,8 @@ fi
 
 section "CONTAINER RUNTIME"
 if have docker; then
-  value "Docker client:" "$(docker --version 2>/dev/null || echo installed; version unavailable)"
+  docker_client_version="$(docker --version 2>/dev/null || true)"
+  value "Docker client:" "${docker_client_version:-installed; version unavailable}"
   if docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; then
     value "Docker daemon:" "reachable"
     value "Docker server version:" "$(docker info --format '{{.ServerVersion}}' 2>/dev/null)"
