@@ -114,48 +114,56 @@ const server = http.createServer(async (req, res) => {
       },
       images: state.images,
       builds: state.builds,
-      nodes: state.nodes,
+      nodes: state.nodes.map(({ credentialHash, ...node }) => node),
       deployments: state.deployments
     });
   }
   if (req.method === "GET" && url.pathname === "/api/images") return json(res, 200, state.images);
   if (req.method === "GET" && url.pathname === "/api/builds") return json(res, 200, state.builds);
-  if (req.method === "GET" && url.pathname === "/api/nodes") return json(res, 200, state.nodes);
+  if (req.method === "GET" && url.pathname === "/api/nodes") return json(res, 200, state.nodes.map(({ credentialHash, ...node }) => node));
   if (req.method === "GET" && url.pathname === "/api/deployments") return json(res, 200, state.deployments);
 
   const nodeToken = req.headers["x-iz-node-token"];
-  const expectedNodeToken = process.env.IZ_NODE_ENROLL_TOKEN || "";
-  const engineAuth = () => {
-    if (!expectedNodeToken || typeof nodeToken !== "string") return false;
-    const expected = Buffer.from(expectedNodeToken);
+  const enrollmentToken = process.env.IZ_NODE_ENROLL_TOKEN || "";
+  const enrollmentAuth = () => {
+    if (enrollmentToken.length < 32 || typeof nodeToken !== "string") return false;
+    const expected = Buffer.from(enrollmentToken);
     const supplied = Buffer.from(nodeToken);
     return expected.length === supplied.length && crypto.timingSafeEqual(expected, supplied);
   };
+  const authenticateNode = () => {
+    if (typeof nodeToken !== "string" || nodeToken.length < 32) return null;
+    const digest = crypto.createHash("sha256").update(nodeToken).digest("hex");
+    return state.nodes.find(node => node.credentialHash && node.credentialHash === digest) || null;
+  };
 
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/register") {
-    if (!engineAuth()) return json(res, 401, { error: "invalid_node_token" });
+    if (!enrollmentAuth()) return json(res, 401, { error: "invalid_enrollment_token" });
     try {
       const body = await collect(req);
-      if (!body.name) return json(res, 400, { error: "node_name_required" });
-      let node = state.nodes.find(n => n.name === body.name);
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      if (!name || name.length > 100) return json(res, 400, { error: "valid_node_name_required" });
+      let node = state.nodes.find(n => n.name === name);
+      const credential = crypto.randomBytes(32).toString("hex");
       if (!node) {
-        node = { name: body.name, region: body.region || "unknown", status: "online", cpu: 0, memory: 0, workloads: 0 };
+        node = { name, region: body.region || "unknown", status: "online", cpu: 0, memory: 0, workloads: 0 };
         state.nodes.push(node);
       }
       node.status = "online";
       node.region = body.region || node.region;
       node.lastSeen = new Date().toISOString();
+      // Store only a one-way digest. Re-registration rotates and revokes the prior credential.
+      node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
       persist();
-      return json(res, 200, { ok: true, node });
+      return json(res, 201, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
 
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/heartbeat") {
-    if (!engineAuth()) return json(res, 401, { error: "invalid_node_token" });
+    const node = authenticateNode();
+    if (!node) return json(res, 401, { error: "invalid_node_credential" });
     try {
       const body = await collect(req);
-      const node = state.nodes.find(n => n.name === body.name);
-      if (!node) return json(res, 404, { error: "node_not_registered" });
       node.status = "online";
       node.region = body.region || node.region;
       node.cpu = Number(body.cpu || 0);
@@ -163,14 +171,15 @@ const server = http.createServer(async (req, res) => {
       node.workloads = Number(body.workloads || 0);
       node.lastSeen = new Date().toISOString();
       persist();
-      return json(res, 200, { ok: true, node });
+      const { credentialHash, ...safeNode } = node;
+      return json(res, 200, { ok: true, node: safeNode });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
 
   if (req.method === "GET" && url.pathname === "/api/engine/workloads/next") {
-    if (!engineAuth()) return json(res, 401, { error: "invalid_node_token" });
-    const nodeName = url.searchParams.get("node");
-    const workload = state.workloads.find(w => w.node === nodeName && w.status === "queued") || null;
+    const node = authenticateNode();
+    if (!node) return json(res, 401, { error: "invalid_node_credential" });
+    const workload = state.workloads.find(w => w.node === node.name && w.status === "queued") || null;
     if (workload) {
       workload.status = "claimed";
       workload.claimedAt = new Date().toISOString();
@@ -179,13 +188,17 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { workload });
   }
 
-  if (req.method === "POST" && /^\/api\/engine\/workloads\/[^/]+\/status$/.test(url.pathname)) {
-    if (!engineAuth()) return json(res, 401, { error: "invalid_node_token" });
+  if (req.method === "POST" && /^\\/api\\/engine\\/workloads\\/[^/]+\\/status$/.test(url.pathname)) {
+    const node = authenticateNode();
+    if (!node) return json(res, 401, { error: "invalid_node_credential" });
     try {
       const id = url.pathname.split("/")[4];
       const body = await collect(req);
       const workload = state.workloads.find(w => w.id === id);
       if (!workload) return json(res, 404, { error: "workload_not_found" });
+      if (workload.node !== node.name) return json(res, 403, { error: "workload_not_assigned_to_node" });
+      const allowedStatuses = new Set(["queued", "claimed", "running", "succeeded", "failed"]);
+      if (body.status && !allowedStatuses.has(body.status)) return json(res, 400, { error: "invalid_workload_status" });
       workload.status = body.status || workload.status;
       workload.containerId = body.containerId || workload.containerId;
       workload.containerName = body.containerName || workload.containerName;
