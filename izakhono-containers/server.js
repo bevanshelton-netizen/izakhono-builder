@@ -133,8 +133,12 @@ const server = http.createServer(async (req, res) => {
   };
   const authenticateNode = () => {
     if (typeof nodeToken !== "string" || nodeToken.length < 32) return null;
-    const digest = crypto.createHash("sha256").update(nodeToken).digest("hex");
-    return state.nodes.find(node => node.credentialHash && node.credentialHash === digest) || null;
+    const digest = crypto.createHash("sha256").update(nodeToken).digest();
+    return state.nodes.find(node => {
+      if (typeof node.credentialHash !== "string" || !/^[a-f0-9]{64}$/.test(node.credentialHash)) return false;
+      const stored = Buffer.from(node.credentialHash, "hex");
+      return stored.length === digest.length && crypto.timingSafeEqual(stored, digest);
+    }) || null;
   };
 
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/register") {
