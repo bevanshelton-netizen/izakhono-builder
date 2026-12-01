@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: izakhono-continuous-execution
+  group: izakhono-continuous-execution-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
