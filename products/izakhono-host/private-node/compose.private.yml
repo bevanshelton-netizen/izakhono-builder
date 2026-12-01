@@ -1,0 +1,78 @@
+name: izakhono-private-node
+services:
+  host-runtime:
+    build:
+      context: ..
+      dockerfile: runtime/control-plane/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      HOST_RUNTIME_TOKEN: ${HOST_RUNTIME_TOKEN:?Run ./bootstrap-private-node.sh first}
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - host-runtime-data:/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: izakhono
+      POSTGRES_USER: izakhono
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./bootstrap-private-node.sh first}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U izakhono -d izakhono"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Run ./bootstrap-private-node.sh first}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Run ./bootstrap-private-node.sh first}
+    ports:
+      - "127.0.0.1:19000:9000"
+      - "127.0.0.1:19001:9001"
+    volumes:
+      - minio-data:/data
+    networks: [private]
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:16379:6379"
+    volumes:
+      - valkey-data:/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  private:
+    driver: bridge
+    internal: true
+
+volumes:
+  host-runtime-data:
+  postgres-data:
+  minio-data:
+  valkey-data:
