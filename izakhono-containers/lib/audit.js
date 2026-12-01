@@ -37,7 +37,11 @@ function openAuditFile(file, flags, mode) {
 
 function verifyDescriptor(fd) {
   const contents = fs.readFileSync(fd, "utf8");
-  const lines = contents.split("\n").filter(Boolean);
+  if (contents.length === 0) return { ok: true, entries: 0, lastHash: ZERO_HASH };
+  if (!contents.endsWith("\n")) {
+    return { ok: false, entries: contents.split("\n").length - 1, reason: "incomplete_record" };
+  }
+  const lines = contents.slice(0, -1).split("\n");
   let previous = ZERO_HASH;
   for (let index = 0; index < lines.length; index++) {
     let entry;
