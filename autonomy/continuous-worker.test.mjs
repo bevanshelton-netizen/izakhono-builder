@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { runContinuousWorker } from './continuous-worker.mjs';
+import { assertDurableQueueConfigured, runContinuousWorker } from './continuous-worker.mjs';
+
+assert.deepEqual(assertDurableQueueConfigured({}), { url: undefined, serviceRoleKey: undefined });
+assert.throws(() => assertDurableQueueConfigured({ IZAKHONO_REQUIRE_DURABLE_QUEUE: 'true' }), /durable-worker-queue-required-but-credentials-missing/);
+assert.throws(() => assertDurableQueueConfigured({ IZAKHONO_SUPABASE_URL: 'https://example.supabase.co' }), /requires-url-and-service-role-key/);
+assert.deepEqual(assertDurableQueueConfigured({ IZAKHONO_SUPABASE_URL: 'https://example.supabase.co', IZAKHONO_SUPABASE_SERVICE_ROLE_KEY: 'secret', IZAKHONO_REQUIRE_DURABLE_QUEUE: 'true' }), { url: 'https://example.supabase.co', serviceRoleKey: 'secret' });
 
 let localCalls = 0;
 const localResult = await runContinuousWorker(async () => {
