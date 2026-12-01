@@ -28,3 +28,33 @@ test("audit log appends verifiable hash-chained events without accepting arbitra
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("audit verification and append reject symlinked log files", { skip: process.platform === "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-symlink-"));
+  const target = path.join(dir, "target.jsonl");
+  const link = path.join(dir, "audit.jsonl");
+  try {
+    fs.writeFileSync(target, "do-not-modify\\n");
+    fs.symlinkSync(target, link);
+    assert.throws(() => verifyAuditFile(link), /audit_file_must_be_regular_file/);
+    assert.throws(() => appendAudit({ action: "must.not.write" }, link), /audit_file_must_be_regular_file/);
+    assert.equal(fs.readFileSync(target, "utf8"), "do-not-modify\\n");
+    assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("audit append rejects a symlink in the audit directory path", { skip: process.platform === "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-dir-link-"));
+  const real = path.join(dir, "real");
+  const linked = path.join(dir, "linked");
+  try {
+    fs.mkdirSync(real);
+    fs.symlinkSync(real, linked, "dir");
+    assert.throws(() => appendAudit({ action: "must.not.write" }, path.join(linked, "audit.jsonl")), /audit_directory_must_be_real_directory/);
+    assert.equal(fs.existsSync(path.join(real, "audit.jsonl")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
