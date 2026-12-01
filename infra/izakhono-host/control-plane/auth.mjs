@@ -38,11 +38,11 @@ export function verifyOperatorToken(token, secret, nowSeconds = Math.floor(Date.
   if (claims?.iss !== ISSUER || claims?.aud !== AUDIENCE) return { ok: false, reason: "invalid-token" };
   if (!Number.isInteger(claims.exp) || claims.exp <= nowSeconds) return { ok: false, reason: "expired-token" };
   if (claims.exp - nowSeconds > MAX_TOKEN_LIFETIME_SECONDS) return { ok: false, reason: "invalid-token" };
-  if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + CLOCK_SKEW_SECONDS)) {
+  if (!Number.isInteger(claims.iat) || claims.iat > nowSeconds + CLOCK_SKEW_SECONDS ||
+      claims.iat > claims.exp || claims.exp - claims.iat > MAX_TOKEN_LIFETIME_SECONDS) {
     return { ok: false, reason: "invalid-token" };
   }
-  if (claims.iat !== undefined && (!Number.isInteger(claims.iat) || claims.iat > nowSeconds + CLOCK_SKEW_SECONDS ||
-      nowSeconds - claims.iat > MAX_TOKEN_LIFETIME_SECONDS)) {
+  if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + CLOCK_SKEW_SECONDS)) {
     return { ok: false, reason: "invalid-token" };
   }
   if (typeof claims.sub !== "string" || claims.sub.trim().length === 0 ||
