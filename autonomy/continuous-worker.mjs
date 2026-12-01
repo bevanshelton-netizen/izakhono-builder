@@ -48,7 +48,7 @@ export async function runContinuousWorker(worker = runAgentWorker, options = {})
   });
   const runId = env.GITHUB_RUN_ID || crypto.randomUUID();
   const runAttempt = env.GITHUB_RUN_ATTEMPT || '1';
-  await queue.enqueue({
+  const enqueued = await queue.enqueue({
     p_job_key: `autonomy-agent-worker-tick:${runId}:${runAttempt}`,
     p_worker_key: DEFAULT_WORKER_KEY,
     p_priority: 100,
@@ -61,9 +61,21 @@ export async function runContinuousWorker(worker = runAgentWorker, options = {})
     p_max_attempts: 5,
   });
 
+  if (enqueued?.status === 'completed') {
+    const prior = enqueued.result?.worker_result;
+    const workerResult = prior && validStatuses.has(prior.status)
+      ? prior
+      : { schema: 'izakhono.agent-worker/v1', status: 'idle', progressed: 0, recovered: 0, plans: [] };
+    return { status: 'completed', workerResult, queueJobId: enqueued.job_id, evidence: workerEvidence('supabase-durable-queue') };
+  }
+  if (enqueued?.status === 'running' && enqueued.lease_expires_at && new Date(enqueued.lease_expires_at).getTime() > Date.now()) {
+    const workerResult = { schema: 'izakhono.agent-worker/v1', status: 'idle', progressed: 0, recovered: 0, plans: [] };
+    return { status: 'completed', workerResult, queueJobId: enqueued.job_id, evidence: workerEvidence('supabase-durable-queue') };
+  }
+
   const claim = await queue.claim({
     p_worker_key: DEFAULT_WORKER_KEY,
-    p_lease_seconds: 600,
+    p_lease_seconds: 900,
   });
   if (!claim) {
     const workerResult = { schema: 'izakhono.agent-worker/v1', status: 'idle', progressed: 0, recovered: 0, plans: [] };
@@ -71,8 +83,22 @@ export async function runContinuousWorker(worker = runAgentWorker, options = {})
   }
   if (!claim.job_id || !claim.lease_token) throw new Error('supabase-worker-queue-returned-invalid-lease');
 
+  let heartbeatError = null;
+  let heartbeatInFlight = Promise.resolve();
+  const heartbeatTimer = setInterval(() => {
+    heartbeatInFlight = heartbeatInFlight.then(() => queue.heartbeat({
+      p_job_id: claim.job_id,
+      p_lease_token: claim.lease_token,
+      p_lease_seconds: 900,
+    })).catch((error) => { heartbeatError = error; });
+  }, 30_000);
+  heartbeatTimer.unref?.();
+
   try {
     const workerResult = validateWorkerResult(await worker());
+    clearInterval(heartbeatTimer);
+    await heartbeatInFlight;
+    if (heartbeatError) throw heartbeatError;
     await queue.complete({
       p_job_id: claim.job_id,
       p_lease_token: claim.lease_token,
@@ -92,6 +118,8 @@ export async function runContinuousWorker(worker = runAgentWorker, options = {})
       ]),
     };
   } catch (error) {
+    clearInterval(heartbeatTimer);
+    await heartbeatInFlight;
     await queue.fail({
       p_job_id: claim.job_id,
       p_lease_token: claim.lease_token,
