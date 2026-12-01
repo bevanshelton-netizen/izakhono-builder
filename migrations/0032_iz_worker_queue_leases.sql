@@ -90,6 +90,7 @@ begin
    where worker_key = p_worker_key
      and job_type = 'autonomy-agent-worker-tick'
      and status = 'running'
+     and lease_expires_at is not null
      and lease_expires_at <= now()
      and attempts >= max_attempts;
 
@@ -101,7 +102,7 @@ begin
      and attempts < max_attempts
      and (
        status = 'queued'
-       or (status = 'running' and lease_expires_at <= now())
+       or (status = 'running' and (lease_expires_at is null or lease_expires_at <= now()))
      )
    order by priority desc, created_at asc
    for update skip locked
