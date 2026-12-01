@@ -60,6 +60,9 @@ jobs:
       - name: Run continuous execution engine
         run: node autonomy/runner.mjs
 
+      - name: Drain approved autonomous AI worker queue
+        run: npm run ai-agent:run
+
       - name: Persist execution state
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
