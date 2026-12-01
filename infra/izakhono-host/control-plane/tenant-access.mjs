@@ -7,7 +7,7 @@ export function canAccessTenant(principal, tenantId) {
 export function canAccessProject(principal, project) {
   if (!project || typeof project.tenantId !== "string" || typeof project.id !== "string") return false;
   if (!canAccessTenant(principal, project.tenantId)) return false;
-  if (Array.isArray(principal.projectIds) && principal.projectIds.length > 0) {
+  if (Array.isArray(principal.projectIds)) {
     return principal.projectIds.includes(project.id);
   }
   return true;
