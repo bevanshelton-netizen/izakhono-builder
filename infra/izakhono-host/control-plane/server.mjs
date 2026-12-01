@@ -138,7 +138,6 @@ export function createHostServer() {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
         "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-        "cache-control": "no-store"
       });
       return res.end(DASHBOARD.replaceAll("__CSP_NONCE__", nonce));
     }
