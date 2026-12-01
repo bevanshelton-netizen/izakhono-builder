@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHostServer, overview } from "../server.mjs";
+import { createHostServer, overview, parseRequestUrl } from "../server.mjs";
 
 test("overview remains fail-closed without a connected runtime", () => {
   const data = overview();
@@ -85,4 +85,10 @@ test("JSON and dashboard responses include consistent security headers", async (
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
+});
+
+test("malformed request URLs are rejected safely", () => {
+  assert.equal(parseRequestUrl("http://["), null);
+  assert.equal(parseRequestUrl(undefined).pathname, "/");
+  assert.equal(parseRequestUrl("/api/v1/overview").pathname, "/api/v1/overview");
 });
