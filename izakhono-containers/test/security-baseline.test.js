@@ -25,7 +25,7 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
       if (match) port = Number(match[1]);
       else await new Promise(resolve => setTimeout(resolve, 50));
     }
-    assert.ok(port, "server should announce its assigned test port");
+    assert.ok(port, "server should announce its assigned test port; output: " + output);
 
     const base = `http://127.0.0.1:${port}`;
     const health = await fetch(`${base}/api/health`).then(r => r.json());
@@ -134,8 +134,10 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     assert.equal(auditStatus.ok, true);
     assert.ok(auditStatus.entries >= 4, "node enrollment, workload claim/status and deployment should be audited");
   } finally {
-    child.kill();
-    await new Promise(resolve => child.once("exit", resolve));
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await new Promise(resolve => child.once("exit", resolve));
+    }
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
