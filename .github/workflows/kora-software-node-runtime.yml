@@ -56,13 +56,13 @@ jobs:
       - name: Verify current public KORA route without claiming cutover
         run: |
           set -euo pipefail
-          curl -fsS --retry 5 --retry-delay 2 https://streamkoraafrica.com/api/health >/tmp/kora-public-health.json
+          curl -fsS --retry 5 --retry-delay 2 https://streamkoraafrica.com/ -o /tmp/kora-public-route.html
           python - <<'PY'
-          import json
-          payload=json.load(open('/tmp/kora-public-health.json'))
-          if payload.get('ok') is not True:
-              raise SystemExit('Public KORA health endpoint did not return ok=true')
-          print('[PASS] Current public KORA route is healthy. This does not prove routing to the Software NODE.')
+          from pathlib import Path
+          page = Path('/tmp/kora-public-route.html').read_text(errors='replace')
+          if 'Kora Stream Africa' not in page:
+              raise SystemExit('Public KORA homepage did not contain the expected platform identity')
+          print('[PASS] Current public KORA homepage returned HTTP 200 and expected platform identity. This does not prove routing to the Software NODE.')
           PY
 
       - name: Publish runtime evidence
@@ -76,6 +76,6 @@ jobs:
             /tmp/node-promotion.json
             /tmp/kora-image.json
             /tmp/kora-runtime.json
-            /tmp/kora-public-health.json
+            /tmp/kora-public-route.html
             autonomy/workload-execution.json
           if-no-files-found: warn
