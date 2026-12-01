@@ -120,5 +120,5 @@ test('does not derive rates across first samples, invalid intervals, counter res
   assert.equal(deriveCgroupCpuRates(base, {
     ...base, sampledAt: '2026-11-30T00:00:01.000Z',
     cpuPeriods: 10, cpuThrottledPeriods: 1
-  }), null);
+  }).throttledPeriodPercent, null);
 });
