@@ -82,8 +82,14 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     assert.equal(JSON.stringify(nodes).includes(enrolledA.credential), false, "node credentials must never appear in inventory");
     assert.equal(JSON.stringify(nodes).includes("credentialHash"), false, "credential digests must never appear in inventory");
 
-    const rotated = await fetch(`${base}/api/engine/nodes/register`, {
+    const duplicateEnrollment = await fetch(`${base}/api/engine/nodes/register`, {
       method: "POST", headers: enrollmentHeaders, body: JSON.stringify({ name: "node-a" })
+    });
+    assert.equal(duplicateEnrollment.status, 409, "enrollment secret alone must not take over an existing node");
+    const unauthenticatedRotation = await fetch(`${base}/api/nodes/node-a/rotate-credential`, { method: "POST" });
+    assert.equal(unauthenticatedRotation.status, 401, "credential rotation must require operator authentication");
+    const rotated = await fetch(`${base}/api/nodes/node-a/rotate-credential`, {
+      method: "POST", headers: { "x-iz-admin-token": "test-admin-token" }
     }).then(r => r.json());
     const revokedHeartbeat = await fetch(`${base}/api/engine/nodes/heartbeat`, {
       method: "POST", headers: nodeAHeaders, body: JSON.stringify({ cpu: 99 })
