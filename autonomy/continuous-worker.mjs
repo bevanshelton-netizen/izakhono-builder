@@ -32,6 +32,10 @@ export async function runContinuousWorker(worker = runAgentWorker, options = {})
   const hasPartialCredentials = Boolean(url) !== Boolean(serviceRoleKey);
   if (hasPartialCredentials) throw new Error('supabase-worker-queue-requires-url-and-service-role-key');
 
+  if (!url && !serviceRoleKey && env.IZAKHONO_REQUIRE_DURABLE_QUEUE === 'true') {
+    throw new Error('durable-worker-queue-required-but-credentials-missing');
+  }
+
   if (!url && !serviceRoleKey) {
     const workerResult = validateWorkerResult(await worker());
     return {
