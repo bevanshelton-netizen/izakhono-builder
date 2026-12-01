@@ -103,12 +103,26 @@ async function metrics() {
   return { cpu, memory, workloads };
 }
 
+function allowedImageRegistries() {
+  return (process.env.IZ_ALLOWED_IMAGE_REGISTRIES || "")
+    .split(",")
+    .map(value => value.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function validateImageReference(image) {
+  if (typeof image !== "string" || image.length > 320) throw new Error("invalid_container_image_reference");
+  const match = image.match(/^([a-z0-9.-]+(?::[0-9]{1,5})?)[/]([a-z0-9]+(?:[._-][a-z0-9]+)*(?:[/][a-z0-9]+(?:[._-][a-z0-9]+)*)*)@sha256:([a-f0-9]{64})$/);
+  if (!match) throw new Error("image_must_be_fully_qualified_and_digest_pinned");
+  const registry = match[1].toLowerCase();
+  if (!allowedImageRegistries().includes(registry)) throw new Error("image_registry_not_allowed");
+  return image;
+}
+
 function buildDockerArgs(workload) {
   if (!workload || typeof workload !== "object") throw new Error("invalid_workload");
   if (typeof workload.id !== "string" || !/^[a-zA-Z0-9_-]{12,64}$/.test(workload.id)) throw new Error("invalid_workload_id");
-  if (typeof workload.image !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$/.test(workload.image) || workload.image.includes("..")) {
-    throw new Error("invalid_container_image_reference");
-  }
+  validateImageReference(workload.image);
   if (workload.port !== undefined && workload.port !== null &&
       (!Number.isInteger(workload.port) || workload.port < 1 || workload.port > 65535)) {
     throw new Error("invalid_workload_port");
@@ -177,7 +191,7 @@ async function startAgent() {
   setInterval(tick, INTERVAL);
 }
 
-module.exports = { loadCredential, saveCredential, request, buildDockerArgs };
+module.exports = { loadCredential, saveCredential, request, buildDockerArgs, validateImageReference, allowedImageRegistries };
 
 if (require.main === module) {
   startAgent().catch(error => {
