@@ -103,12 +103,40 @@ async function metrics() {
   return { cpu, memory, workloads };
 }
 
-async function execute(workload) {
+function buildDockerArgs(workload) {
+  if (!workload || typeof workload !== "object") throw new Error("invalid_workload");
+  if (typeof workload.id !== "string" || !/^[a-zA-Z0-9_-]{12,64}$/.test(workload.id)) throw new Error("invalid_workload_id");
+  if (typeof workload.image !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$/.test(workload.image) || workload.image.includes("..")) {
+    throw new Error("invalid_container_image_reference");
+  }
+  if (workload.port !== undefined && workload.port !== null &&
+      (!Number.isInteger(workload.port) || workload.port < 1 || workload.port > 65535)) {
+    throw new Error("invalid_workload_port");
+  }
+
   const containerName = "iz-" + workload.id.slice(0, 12);
-  await docker(["pull", workload.image]);
-  const args = ["run","-d","--restart","unless-stopped","--name",containerName];
-  if (workload.port) args.push("-p", `${workload.port}:${workload.port}`);
+  const args = [
+    "run", "-d",
+    "--restart", "unless-stopped",
+    "--name", containerName,
+    "--memory", "512m",
+    "--cpus", "1",
+    "--pids-limit", "256",
+    "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges:true",
+    "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m"
+  ];
+  // Read-only root filesystems are opt-in until application image compatibility
+  // has been tested; resource and privilege restrictions remain mandatory.
+  if (process.env.IZ_CONTAINER_READ_ONLY === "true") args.push("--read-only");
+  if (workload.port !== undefined && workload.port !== null) args.push("-p", `${workload.port}:${workload.port}`);
   args.push(workload.image);
+  return { args, containerName };
+}
+
+async function execute(workload) {
+  const { args, containerName } = buildDockerArgs(workload);
+  await docker(["pull", workload.image]);
   const containerId = await docker(args);
   return { containerId, containerName };
 }
@@ -149,7 +177,7 @@ async function startAgent() {
   setInterval(tick, INTERVAL);
 }
 
-module.exports = { loadCredential, saveCredential, request };
+module.exports = { loadCredential, saveCredential, request, buildDockerArgs };
 
 if (require.main === module) {
   startAgent().catch(error => {
