@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
@@ -88,6 +88,27 @@ test('supervisor bridge enforces auth, accepts software heartbeats and persists 
     payload = await response.json();
     assert.equal(payload.nodes[0].node_id, 'node01', 'node registration must survive control-plane restart');
     assert.equal(payload.nodes[0].observed_status, 'healthy');
+  } finally {
+    if (service?.child) await stop(service.child);
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('corrupt persisted state fails closed without overwriting existing data', async () => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'izakhono-super-cloud-corrupt-'));
+  const stateFile = path.join(dataDir, 'super-cloud-state.json');
+  const corrupt = '{not valid json; preserve this file';
+  await writeFile(stateFile, corrupt, { mode: 0o600 });
+  let service;
+  try {
+    const token = 'test-supervisor-token-with-sufficient-randomness';
+    service = await launch(dataDir, token);
+    const response = await fetch(`${service.base}/v1/supervisor/status`, {
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error, 'state_unavailable');
+    assert.equal(await readFile(stateFile, 'utf8'), corrupt, 'corrupt state must not be replaced with empty state');
   } finally {
     if (service?.child) await stop(service.child);
     await rm(dataDir, { recursive: true, force: true });
