@@ -152,7 +152,7 @@ const server = http.createServer(async (req, res) => {
     }) || null;
   };
 
-  if (req.method === "POST" && /^\\/api\\/nodes\\/[^/]+\\/rotate-credential$/.test(url.pathname)) {
+  if (req.method === "POST" && /^\/api\/nodes\/[^/]+\/rotate-credential$/.test(url.pathname)) {
     const auth = operatorAuth();
     if (!auth.ok) return json(res, auth.status, { error: auth.error });
     const name = decodeURIComponent(url.pathname.split("/")[3]);
