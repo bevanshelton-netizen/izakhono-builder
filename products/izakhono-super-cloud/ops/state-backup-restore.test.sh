@@ -240,7 +240,7 @@ fi
 AGE_RESTORE
 chmod +x "$RESTORE_BIN/docker" "$RESTORE_BIN/age"
 cp "$TMP/valid.tar.gz" "$TMP/restore-backups/restore-source.tar.gz"
-: > "$TMP/restore-backups/restore-source.tar.gz.age"
+printf 'encrypted-placeholder\\n' > "$TMP/restore-backups/restore-source.tar.gz.age"
 (cd "$TMP/restore-backups" && sha256sum restore-source.tar.gz.age > restore-source.tar.gz.age.sha256)
 : > "$TMP/restore-docker.log"
 PATH="$RESTORE_BIN:$PATH" AGE_TEST_ARCHIVE="$TMP/restore-backups/restore-source.tar.gz" \
