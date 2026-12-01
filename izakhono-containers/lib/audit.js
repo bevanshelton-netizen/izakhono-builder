@@ -54,15 +54,20 @@ function verifyDescriptor(fd) {
 }
 
 function verifyAuditFile(file = AUDIT_FILE) {
+  const releaseLock = acquireWriteLock(file);
   let fd;
   try {
-    fd = openAuditFile(file, fs.constants.O_RDONLY, 0);
-  } catch (error) {
-    if (error.code === "ENOENT") return { ok: true, entries: 0, lastHash: ZERO_HASH };
-    throw error;
+    try {
+      fd = openAuditFile(file, fs.constants.O_RDONLY, 0);
+    } catch (error) {
+      if (error.code === "ENOENT") return { ok: true, entries: 0, lastHash: ZERO_HASH };
+      throw error;
+    }
+    return verifyDescriptor(fd);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    releaseLock();
   }
-  try { return verifyDescriptor(fd); }
-  finally { fs.closeSync(fd); }
 }
 
 function acquireWriteLock(file) {
