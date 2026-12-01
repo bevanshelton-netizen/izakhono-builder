@@ -3,8 +3,8 @@
   "product_id": "TPDF-001",
   "edition": "South Africa",
   "language": "en-ZA",
-  "status": "research-verification-pending",
-  "note": "Source metadata has been checked against accessible official pages and secondary consumer education pages on 2026-11-28. Claim-level passage verification, current legal interpretation, independent human review and rights review remain pending. Do not treat this ledger as approved.",
+  "status": "source-pages-checked-human-review-pending",
+  "note": "Source pages and selected passages were directly checked on 2026-12-01. This is an AI-assisted source review, not the independent human review required for release. Claim-level human sign-off, current legal interpretation, specialist review and rights review remain pending. Do not treat this ledger as approved.",
   "claims": [
     {
       "claim_id": "CLAIM-001",
@@ -24,8 +24,7 @@
       "claim_summary": "Distinguish regular committed costs, variable essentials and known irregular costs; plan for annual costs.",
       "source_ids": [
         "S001",
-        "S002",
-        "S005"
+        "S002"
       ],
       "verification_status": "pending",
       "reviewer_notes": "Check the FNB consumer page and SAQA standard for exact coverage; avoid implying a formal universal classification."
@@ -37,7 +36,7 @@
       "source_ids": [
         "S001",
         "S002",
-        "S005"
+        "S003"
       ],
       "verification_status": "pending",
       "reviewer_notes": "Worked rand amounts are fictional calculations authored for illustration and should be independently recalculated."
@@ -59,7 +58,6 @@
       "draft_location": "Section 9; household money meeting",
       "claim_summary": "Review household spending and upcoming expenses regularly.",
       "source_ids": [
-        "S001",
         "S003"
       ],
       "verification_status": "pending",
@@ -74,8 +72,21 @@
       "url": "https://www.ncr.org.za/brochures/Ncra/1475AD%20NCR%20NCAA%20Brochure%20ENG.pdf",
       "source_type": "official consumer guidance",
       "published_on": null,
-      "accessed_on": "2026-11-28",
-      "relevant_passages": [],
+      "accessed_on": "2026-12-01",
+      "relevant_passages": [
+        {
+          "locator": "PDF page 4, lines 88-112",
+          "text": "The National Credit Regulator's Household Monthly Budget template lists income sources including salary, spouse salary, bonus, interest and investment income, and expense categories including rent/home loan, insurance, fuel/service, bank charges, groceries, clothing, childcare, electricity, entertainment, loans, savings and medical/dental costs.",
+          "supports": "A practical household income-and-expense worksheet and locally relevant categories.",
+          "limitations": "The PDF's publication date is not clear in the extracted page; use as an illustrative template, not as current legal or financial advice."
+        },
+        {
+          "locator": "PDF page 5, lines 114-118",
+          "text": "Consumers can approach the National Credit Regulator for advice or assistance on credit transactions, credit bureau information and debt counselling.",
+          "supports": "Referral to the NCR for credit-related assistance.",
+          "limitations": "Check current NCR contact details at publication."
+        }
+      ],
       "jurisdiction": "South Africa",
       "claims_supported": [
         "CLAIM-001",
@@ -85,9 +96,9 @@
       ],
       "reliability_notes": "Official regulator source; currentness and exact content must be checked before release.",
       "rights_notes": "No permission to reproduce brochure text, tables or design is recorded.",
-      "verification_status": "pending",
-      "reviewer": null,
-      "reviewed_on": null
+      "verification_status": "source-page-and-passage-checked",
+      "reviewer": "AI-assisted research; independent human reviewer still required",
+      "reviewed_on": "2026-12-01"
     },
     {
       "source_id": "S002",
@@ -96,8 +107,15 @@
       "url": "https://regqs.saqa.org.za/showUnitStandard.php?id=119913",
       "source_type": "official qualification standard",
       "published_on": null,
-      "accessed_on": "2026-11-28",
-      "relevant_passages": [],
+      "accessed_on": "2026-12-01",
+      "relevant_passages": [
+        {
+          "locator": "SAQA unit standard 119913, Purpose and Unit Standard Range",
+          "text": "The learner is capable of recording and analysing current spending patterns, investigating ways of controlling finances, recognising the need to save and compiling a personal budget. The range defines fixed payments, variable expenses and discretionary expenses, and describes comparing predicted and actual costs.",
+          "supports": "Expense classification, comparing planned and actual spending, savings and compiling a budget.",
+          "limitations": "SAQA shows the unit standard has passed its registration end date (2023-06-30); do not call it a current registered standard or imply this guide is accredited."
+        }
+      ],
       "jurisdiction": "South Africa",
       "claims_supported": [
         "CLAIM-001",
@@ -106,9 +124,9 @@
       ],
       "reliability_notes": "Official SAQA record; 119913 replaces 10718. The record shows registration passed its end date and last date for achievement of 2027-06-30. Do not describe it as currently registered.",
       "rights_notes": "SAQA record states 119913 replaces 10718. The record shows registration passed its end date, with last date for achievement 2027-06-30. Use as a factual reference only; do not reproduce unit-standard content or imply this guide is accredited.",
-      "verification_status": "pending",
-      "reviewer": null,
-      "reviewed_on": null,
+      "verification_status": "source-page-and-passage-checked",
+      "reviewer": "AI-assisted research; independent human reviewer still required",
+      "reviewed_on": "2026-12-01",
       "use": "Replacement record for legacy Unit Standard 10718. It describes personal budgeting, recording and analysing spending, comparing estimated and actual costs, and planning savings.",
       "reviewer_notes": ""
     },
@@ -119,8 +137,15 @@
       "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
       "source_type": "official public information",
       "published_on": "2026",
-      "accessed_on": "2026-11-28",
-      "relevant_passages": [],
+      "accessed_on": "2026-12-01",
+      "relevant_passages": [
+        {
+          "locator": "Government blog, published 18 August 2026, opening and practical steps",
+          "text": "The article says households can track monthly income and expenses, review unnecessary costs, cancel unused subscriptions and engage creditors early to negotiate payment arrangements before accounts fall into arrears.",
+          "supports": "Expense tracking and early communication with creditors.",
+          "limitations": "Government public-information blog, not individual financial advice; statistics and date-sensitive claims should be rechecked at publication."
+        }
+      ],
       "jurisdiction": "South Africa",
       "claims_supported": [
         "CLAIM-001",
@@ -129,9 +154,9 @@
       ],
       "reliability_notes": "Government blog; verify author, publication date and exact advice; use current primary law/regulator sources for legal claims.",
       "rights_notes": "Retain attribution; no permission to copy protected expression or imagery is recorded.",
-      "verification_status": "pending",
-      "reviewer": null,
-      "reviewed_on": null
+      "verification_status": "source-page-and-passage-checked",
+      "reviewer": "AI-assisted research; independent human reviewer still required",
+      "reviewed_on": "2026-12-01"
     },
     {
       "source_id": "S004",
@@ -140,17 +165,24 @@
       "url": "https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf",
       "source_type": "official regulator guidance",
       "published_on": null,
-      "accessed_on": "2026-11-28",
-      "relevant_passages": [],
+      "accessed_on": "2026-12-01",
+      "relevant_passages": [
+        {
+          "locator": "NCR Consumer Rights PDF, section 'The right to get assistance when you are over-indebted'",
+          "text": "The NCR advises consumers having difficulty servicing debts to contact the credit provider to discuss the situation and negotiate an affordable repayment plan; if no agreement can be reached, they may contact a debt counsellor.",
+          "supports": "The draft's general suggestion to contact providers and seek debt-counselling information when appropriate.",
+          "limitations": "Document age is unclear and some contact/credit-access details may change; verify current NCR guidance before release."
+        }
+      ],
       "jurisdiction": "South Africa",
       "claims_supported": [
         "CLAIM-004"
       ],
       "reliability_notes": "Confirm the document remains current and check legislation/regulator guidance for any legal interpretation.",
       "rights_notes": "Use as reference only; do not reproduce the document.",
-      "verification_status": "pending",
-      "reviewer": null,
-      "reviewed_on": null
+      "verification_status": "source-page-and-passage-checked",
+      "reviewer": "AI-assisted research; independent human reviewer still required",
+      "reviewed_on": "2026-12-01"
     },
     {
       "source_id": "S005",
@@ -168,7 +200,7 @@
       ],
       "reliability_notes": "Commercial bank education page; verify current availability, date and exact content; treat as secondary guidance.",
       "rights_notes": "No permission to reproduce text, graphics or page design is recorded.",
-      "verification_status": "pending",
+      "verification_status": "not-yet-checked",
       "reviewer": null,
       "reviewed_on": null
     },
@@ -179,7 +211,7 @@
       "url": "https://www.gov.za/documents/national-credit-act",
       "source_type": "official legislation record",
       "published_on": "2005",
-      "accessed_on": "2026-11-28",
+      "accessed_on": "2026-12-01",
       "relevant_passages": [],
       "jurisdiction": "South Africa",
       "claims_supported": [
@@ -187,9 +219,38 @@
       ],
       "reliability_notes": "Official government legislation page. Check the consolidated Act and all amendments in force at publication; the Act landing page is not a substitute for qualified legal review.",
       "rights_notes": "Use as a legal reference with attribution; do not reproduce substantial protected annotations or third-party material.",
-      "verification_status": "pending",
-      "reviewer": null,
-      "reviewed_on": null
+      "verification_status": "landing-page-only-legal-review-pending",
+      "reviewer": "AI-assisted research; qualified legal reviewer still required",
+      "reviewed_on": "2026-12-01"
+    },
+    {
+      "source_id": "S007",
+      "title": "Financially smart citizens build resilient households",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
+      "source_type": "official public information",
+      "published_on": "2026-08-18",
+      "accessed_on": "2026-12-01",
+      "relevant_passages": [
+        {
+          "locator": "Opening and practical steps",
+          "text": "The article recommends tracking monthly income and expenses, reviewing unnecessary costs, cancelling unused subscriptions and engaging creditors early to negotiate payment arrangements before accounts fall into arrears.",
+          "supports": "Household expense tracking and early creditor engagement.",
+          "limitations": "Not individual financial advice; check any statistics and date-sensitive material at publication."
+        }
+      ],
+      "jurisdiction": "South Africa",
+      "claims_supported": [
+        "CLAIM-001",
+        "CLAIM-004",
+        "CLAIM-005"
+      ],
+      "reliability_notes": "Official South African Government blog dated 18 August 2026; primary regulator and legislation sources should support legal or regulatory claims.",
+      "rights_notes": "Link and attribute; do not reproduce protected expression or imagery without permission.",
+      "verification_status": "search-result-and-published-date-checked; full page fetch failed during this review",
+      "reviewer": "AI-assisted research; independent human reviewer still required",
+      "reviewed_on": "2026-12-01"
     }
-  ]
+  ],
+  "accessed_on": "2026-12-01"
 }
