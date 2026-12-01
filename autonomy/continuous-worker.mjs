@@ -24,17 +24,21 @@ function workerEvidence(storageMode, claimed = false) {
  * Prefer IZAKHONO's existing Supabase worker ledger when service credentials
  * are configured. Local JSON remains an explicit development fallback.
  */
-export async function runContinuousWorker(worker = runAgentWorker, options = {}) {
-  if (typeof worker !== 'function') throw new TypeError('worker must be a function');
-  const env = options.env || process.env;
+export function assertDurableQueueConfigured(env = process.env) {
   const url = env.IZAKHONO_SUPABASE_URL || env.SUPABASE_URL;
   const serviceRoleKey = env.IZAKHONO_SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   const hasPartialCredentials = Boolean(url) !== Boolean(serviceRoleKey);
   if (hasPartialCredentials) throw new Error('supabase-worker-queue-requires-url-and-service-role-key');
-
   if (!url && !serviceRoleKey && env.IZAKHONO_REQUIRE_DURABLE_QUEUE === 'true') {
     throw new Error('durable-worker-queue-required-but-credentials-missing');
   }
+  return { url, serviceRoleKey };
+}
+
+export async function runContinuousWorker(worker = runAgentWorker, options = {}) {
+  if (typeof worker !== 'function') throw new TypeError('worker must be a function');
+  const env = options.env || process.env;
+  const { url, serviceRoleKey } = assertDurableQueueConfigured(env);
 
   if (!url && !serviceRoleKey) {
     const workerResult = validateWorkerResult(await worker());
