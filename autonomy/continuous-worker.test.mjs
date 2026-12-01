@@ -59,4 +59,8 @@ await assert.rejects(
   () => runContinuousWorker(async () => ({ status: 'idle' }), { env: { SUPABASE_URL: 'https://example.supabase.co' } }),
   /requires-url-and-service-role-key/,
 );
+await assert.rejects(
+  () => runContinuousWorker(async () => ({ status: 'idle' }), { env: { IZAKHONO_REQUIRE_DURABLE_QUEUE: 'true' } }),
+  /durable-worker-queue-required-but-credentials-missing/,
+);
 console.log('[PASS] Continuous execution uses durable leases when configured and fails jobs for retry on worker errors.');
