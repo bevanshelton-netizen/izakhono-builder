@@ -12,6 +12,7 @@ function signedToken(role = "viewer") {
     aud: "izakhono-host-control-plane",
     sub: "route-test-operator",
     role,
+    iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 600
   });
   const signature = createHmac("sha256", secret).update(header + "." + payload).digest("base64url");
