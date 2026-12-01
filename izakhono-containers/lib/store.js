@@ -58,6 +58,12 @@ function loadState(seed) {
 
 function saveState(state) {
   ensureDir();
+  try {
+    const existing = fs.lstatSync(STATE_FILE);
+    if (existing.isSymbolicLink() || !existing.isFile()) throw new Error("state_file_must_be_regular_file");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const tmp = STATE_FILE + "." + crypto.randomBytes(12).toString("hex") + ".tmp";
   let fd;
   try {
