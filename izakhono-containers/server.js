@@ -7,8 +7,19 @@ const { loadState, saveState } = require("./lib/store");
 const { appendAudit, verifyAuditFile } = require("./lib/audit");
 
 function audit(event) {
-  try { appendAudit(event); }
-  catch (error) { console.error("IZAKHONO audit write failed:", error.message); }
+  try {
+    return appendAudit({ ...event, outcome: event.outcome || "mutation_attempted" });
+  } catch (cause) {
+    const error = new Error("audit_unavailable");
+    error.code = "AUDIT_UNAVAILABLE";
+    error.cause = cause;
+    console.error("IZAKHONO audit write failed:", cause.message);
+    throw error;
+  }
+}
+
+function mutationErrorStatus(error) {
+  return error && error.code === "AUDIT_UNAVAILABLE" ? 503 : 400;
 }
 
 const PORT = Number(process.env.PORT || 8080);
@@ -159,11 +170,11 @@ const server = http.createServer(async (req, res) => {
     const node = state.nodes.find(n => n.name === name);
     if (!node) return json(res, 404, { error: "node_not_found" });
     const credential = crypto.randomBytes(32).toString("hex");
+    audit({ actor: "operator", action: "node.credential.rotate", target: node.name });
     node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
     node.status = "offline";
     node.lastSeen = null;
     persist();
-    audit({ actor: "operator", action: "node.credential.rotate", target: node.name });
     return json(res, 200, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
   }
 
@@ -175,20 +186,21 @@ const server = http.createServer(async (req, res) => {
       if (!name || name.length > 100) return json(res, 400, { error: "valid_node_name_required" });
       let node = state.nodes.find(n => n.name === name);
       if (node && node.credentialHash) return json(res, 409, { error: "node_already_enrolled_use_operator_rotation" });
+      audit({ actor: "enrollment", action: "node.credential.enroll", target: name });
       const credential = crypto.randomBytes(32).toString("hex");
       if (!node) {
         node = { name, region: body.region || "unknown", status: "online", cpu: 0, memory: 0, workloads: 0 };
         state.nodes.push(node);
       }
+      audit({ actor: node.name, action: "node.heartbeat", target: node.name });
       node.status = "online";
       node.region = body.region || node.region;
       node.lastSeen = new Date().toISOString();
       // Store only a one-way digest. Re-registration rotates and revokes the prior credential.
       node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
       persist();
-      audit({ actor: "enrollment", action: "node.credential.rotate", target: node.name });
       return json(res, 201, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
-    } catch (e) { return json(res, 400, { error: e.message }); }
+    } catch (e) { return json(res, mutationErrorStatus(e), { error: e.code === "AUDIT_UNAVAILABLE" ? "audit_unavailable_mutation_blocked" : e.message }); }
   }
 
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/heartbeat") {
@@ -205,7 +217,7 @@ const server = http.createServer(async (req, res) => {
       persist();
       const { credentialHash, ...safeNode } = node;
       return json(res, 200, { ok: true, node: safeNode });
-    } catch (e) { return json(res, 400, { error: e.message }); }
+    } catch (e) { return json(res, mutationErrorStatus(e), { error: e.code === "AUDIT_UNAVAILABLE" ? "audit_unavailable_mutation_blocked" : e.message }); }
   }
 
   if (req.method === "GET" && url.pathname === "/api/engine/workloads/next") {
@@ -213,10 +225,11 @@ const server = http.createServer(async (req, res) => {
     if (!node) return json(res, 401, { error: "invalid_node_credential" });
     const workload = state.workloads.find(w => w.node === node.name && w.status === "queued") || null;
     if (workload) {
+      try { audit({ actor: node.name, action: "workload.claim", target: workload.id }); }
+      catch { return json(res, 503, { error: "audit_unavailable_mutation_blocked" }); }
       workload.status = "claimed";
       workload.claimedAt = new Date().toISOString();
       persist();
-      audit({ actor: node.name, action: "workload.claim", target: workload.id });
     }
     return json(res, 200, { workload });
   }
@@ -232,6 +245,7 @@ const server = http.createServer(async (req, res) => {
       if (workload.node !== node.name) return json(res, 403, { error: "workload_not_assigned_to_node" });
       const allowedStatuses = new Set(["queued", "claimed", "running", "succeeded", "failed"]);
       if (body.status && !allowedStatuses.has(body.status)) return json(res, 400, { error: "invalid_workload_status" });
+      audit({ actor: node.name, action: "workload.status." + (body.status || workload.status), target: workload.id });
       workload.status = body.status || workload.status;
       workload.containerId = body.containerId || workload.containerId;
       workload.containerName = body.containerName || workload.containerName;
@@ -240,9 +254,8 @@ const server = http.createServer(async (req, res) => {
       const deployment = state.deployments.find(d => d.id === workload.deploymentId);
       if (deployment) deployment.status = workload.status;
       persist();
-      audit({ actor: node.name, action: "workload.status." + workload.status, target: workload.id });
       return json(res, 200, { ok: true, workload });
-    } catch (e) { return json(res, 400, { error: e.message }); }
+    } catch (e) { return json(res, mutationErrorStatus(e), { error: e.code === "AUDIT_UNAVAILABLE" ? "audit_unavailable_mutation_blocked" : e.message }); }
   }
 
   if (req.method === "POST" && url.pathname === "/api/builds") {
@@ -257,11 +270,11 @@ const server = http.createServer(async (req, res) => {
         duration: "—",
         commit: body.commit || "main"
       };
+      audit({ actor: "operator", action: "build.queued", target: build.id });
       state.builds.unshift(build);
       persist();
-      audit({ actor: "operator", action: "build.queued", target: build.id });
       return json(res, 202, { message: "Build accepted by IZAKHONO Build Cloud", build });
-    } catch (e) { return json(res, 400, { error: e.message }); }
+    } catch (e) { return json(res, mutationErrorStatus(e), { error: e.code === "AUDIT_UNAVAILABLE" ? "audit_unavailable_mutation_blocked" : e.message }); }
   }
 
   if (req.method === "POST" && url.pathname === "/api/deployments") {
@@ -289,12 +302,12 @@ const server = http.createServer(async (req, res) => {
         status: "queued",
         createdAt: new Date().toISOString()
       };
+      audit({ actor: "operator", action: "deployment.queued", target: deployment.id });
       state.deployments.unshift(deployment);
       state.workloads.unshift(workload);
       persist();
-      audit({ actor: "operator", action: "deployment.queued", target: deployment.id });
       return json(res, 202, { message: "Deployment scheduled on IZAKHONO Engine", deployment, workload });
-    } catch (e) { return json(res, 400, { error: e.message }); }
+    } catch (e) { return json(res, mutationErrorStatus(e), { error: e.code === "AUDIT_UNAVAILABLE" ? "audit_unavailable_mutation_blocked" : e.message }); }
   }
 
   if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "api_route_not_found" });
