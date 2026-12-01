@@ -12,7 +12,7 @@ function token(claims = {}) {
     aud: "izakhono-host-control-plane",
     sub: "test-operator",
     role: "operator",
-    exp: 2_000_000_000,
+    exp: 1_900_000_600,
     ...claims
   });
   const signature = createHmac("sha256", secret).update(header + "." + payload).digest("base64url");
@@ -50,4 +50,12 @@ test("rejects oversized bearer tokens and unsafe or oversized subjects", () => {
   assert.equal(verifyOperatorToken("x".repeat(8193), secret, 1_900_000_000).reason, "invalid-token");
   assert.equal(verifyOperatorToken(token({ sub: "operator\nforged-log-entry" }), secret, 1_900_000_000).reason, "invalid-token");
   assert.equal(verifyOperatorToken(token({ sub: "x".repeat(129) }), secret, 1_900_000_000).reason, "invalid-token");
+});
+
+test("rejects excessive token lifetime and invalid not-before or issued-at claims", () => {
+  assert.equal(verifyOperatorToken(token({ exp: 1_900_004_000 }), secret, 1_900_000_000).reason, "invalid-token");
+  assert.equal(verifyOperatorToken(token({ nbf: 1_900_000_100 }), secret, 1_900_000_000).reason, "invalid-token");
+  assert.equal(verifyOperatorToken(token({ iat: 1_900_000_100 }), secret, 1_900_000_000).reason, "invalid-token");
+  assert.equal(verifyOperatorToken(token({ iat: 1_899_900_000 }), secret, 1_900_000_000).reason, "invalid-token");
+  assert.equal(verifyOperatorToken(token({ iat: 1_900_000_000, nbf: 1_900_000_000 }), secret, 1_900_000_000).ok, true);
 });
