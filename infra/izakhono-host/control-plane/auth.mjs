@@ -3,6 +3,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const OPERATOR_ROLES = Object.freeze(["viewer", "operator", "admin"]);
 const ISSUER = "izakhono-host";
 const AUDIENCE = "izakhono-host-control-plane";
+const MAX_TOKEN_LIFETIME_SECONDS = 60 * 60;
+const CLOCK_SKEW_SECONDS = 30;
 
 function decodePart(part) {
   return Buffer.from(part, "base64url").toString("utf8");
@@ -35,6 +37,14 @@ export function verifyOperatorToken(token, secret, nowSeconds = Math.floor(Date.
   }
   if (claims?.iss !== ISSUER || claims?.aud !== AUDIENCE) return { ok: false, reason: "invalid-token" };
   if (!Number.isInteger(claims.exp) || claims.exp <= nowSeconds) return { ok: false, reason: "expired-token" };
+  if (claims.exp - nowSeconds > MAX_TOKEN_LIFETIME_SECONDS) return { ok: false, reason: "invalid-token" };
+  if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + CLOCK_SKEW_SECONDS)) {
+    return { ok: false, reason: "invalid-token" };
+  }
+  if (claims.iat !== undefined && (!Number.isInteger(claims.iat) || claims.iat > nowSeconds + CLOCK_SKEW_SECONDS ||
+      nowSeconds - claims.iat > MAX_TOKEN_LIFETIME_SECONDS)) {
+    return { ok: false, reason: "invalid-token" };
+  }
   if (typeof claims.sub !== "string" || claims.sub.trim().length === 0 ||
       Buffer.byteLength(claims.sub, "utf8") > 128 || /[\u0000-\u001f\u007f]/.test(claims.sub)) {
     return { ok: false, reason: "invalid-token" };
