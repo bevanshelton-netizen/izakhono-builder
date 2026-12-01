@@ -24,14 +24,15 @@ with l.db_connect() as db:
         {"account_code":"sales","side":"credit","amount":"399.00"}
     ])
     assert replay2 is True
+    l.create_account(db,"entity-a","other-income","Other income","income","ZAR")
     try:
-        l.post_transaction(db,"entity-a","INV-1","Different payload","ZAR",[
+        l.post_transaction(db,"entity-a","INV-1","Sale","ZAR",[
             {"account_code":"cash","side":"debit","amount":"399.00"},
-            {"account_code":"sales","side":"credit","amount":"398.00"}
+            {"account_code":"other-income","side":"credit","amount":"399.00"}
         ])
-        raise AssertionError("conflicting idempotency reference accepted")
+        raise AssertionError("same reference with different postings accepted")
     except ValueError as exc:
-        assert str(exc)=="transaction_not_balanced"
+        assert str(exc)=="idempotency_reference_conflict"
     try:
         l.post_transaction(db,"entity-a","INV-1","Sale changed","ZAR",[
             {"account_code":"cash","side":"debit","amount":"399.00"},
