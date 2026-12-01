@@ -19,6 +19,12 @@ This dependency-free Node.js service is the first locally runnable component of 
 
 A healthy control-plane process does not mean a production runtime is connected. The launch gate remains blocked until actual runtime evidence and security controls exist.
 
+## Node classification — non-negotiable
+
+`NODE01` through `NODE04` are software components in the IZAKHONO platform architecture. They are not physical servers, virtual machines, Incus hosts, or execution hosts, and they must never be counted as runtime capacity or treated as machines that need to be powered on.
+
+The `softwareNodes` field in the overview reports these software components with `executionHost: false`. Physical compute capacity is reported separately under `runtime.executionHosts` and the approved execution-host count. An empty execution-host inventory means no certified physical compute host is connected; it says nothing about the software-node inventory.
+
 ## Runtime adapter boundary
 
 `runtime-adapter.mjs` defines the provider-neutral runtime contract and currently supplies a disabled adapter only. The provider selector recognizes `none` and `incus`, but selecting Incus does **not** connect to it or enable operations. Every inspect/list/create/delete operation fails closed with `runtime-adapter-disabled`.
