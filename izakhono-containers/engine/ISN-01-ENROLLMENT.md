@@ -62,14 +62,18 @@ export IZ_NODE_REGION="Johannesburg"
 
 ## 5. Verify registration manually before installing systemd
 
+Run the agent in the foreground:
+
 ```bash
 node agent.js
 ```
 
-Then check the control plane:
+On first enrollment, the control plane returns a unique node credential. The agent saves it to `~/.config/izakhono-engine/node-credential` with owner-only directory/file permissions. The enrollment token is used only for registration; subsequent heartbeats and workload requests use the individual node credential. Keep the credential file private and back it up only through an approved encrypted process.
+
+Then check the control plane using the operator token:
 
 ```bash
-curl -fsS "$IZ_CONTROL_URL/api/nodes"
+curl -fsS "$IZ_CONTROL_URL/api/nodes" -H "x-iz-admin-token: $IZ_ADMIN_TOKEN"
 ```
 
 ISN-01 should appear online with a recent heartbeat. Stop the foreground agent with Ctrl+C after proof.
@@ -103,6 +107,10 @@ Then verify on ISN-01:
 docker ps
 curl -I http://127.0.0.1:8088
 ```
+
+## Credential rotation
+
+Re-enrolling the same node rotates its credential and immediately invalidates the previous one. The agent will need its credential file securely replaced with the newly issued value. Do not share node credentials between machines.
 
 ## Production-readiness boundary
 
