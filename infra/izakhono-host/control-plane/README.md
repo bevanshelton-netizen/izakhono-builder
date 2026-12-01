@@ -53,7 +53,7 @@ The sample binds to loopback on the host. Do not expose the dashboard publicly. 
 
 ## Operator diagnostics authentication
 
-The operator diagnostics endpoint accepts externally issued HS256 JWTs only. The token must contain `iss=izakhono-host`, `aud=izakhono-host-control-plane`, a non-empty `sub`, an allowed `role` (`viewer`, `operator`, or `admin`), and a future integer `exp`. Configure `HOST_OPERATOR_JWT_SECRET` with at least 32 bytes of secret material through a deployment secret manager. There is intentionally no token-issuing/login endpoint. Missing or weak configuration returns 503; invalid tokens return 401. Operator events are written as structured JSON to stderr. This endpoint is read-only.
+The operator diagnostics endpoint accepts externally issued HS256 JWTs only. The token must contain `iss=izakhono-host`, `aud=izakhono-host-control-plane`, a non-empty `sub`, an allowed `role` (`viewer`, `operator`, or `admin`), integer `iat` and future integer `exp` claims, with `exp` no more than one hour after `iat`. Optional `nbf` must be an integer and no more than 30 seconds in the future. Configure `HOST_OPERATOR_JWT_SECRET` with at least 32 bytes of secret material through a deployment secret manager. There is intentionally no token-issuing/login endpoint. Missing or weak configuration returns 503; invalid tokens return 401. Failed authentication is throttled in-process at 12 failures per source IP per 60-second window; this is a local abuse guard, not distributed rate limiting. Operator events are written as structured JSON to stderr. This endpoint is read-only.
 
 ## PostgreSQL metadata foundation
 
