@@ -152,6 +152,21 @@ const server = http.createServer(async (req, res) => {
     }) || null;
   };
 
+  if (req.method === "POST" && /^\\/api\\/nodes\\/[^/]+\\/rotate-credential$/.test(url.pathname)) {
+    const auth = operatorAuth();
+    if (!auth.ok) return json(res, auth.status, { error: auth.error });
+    const name = decodeURIComponent(url.pathname.split("/")[3]);
+    const node = state.nodes.find(n => n.name === name);
+    if (!node) return json(res, 404, { error: "node_not_found" });
+    const credential = crypto.randomBytes(32).toString("hex");
+    node.credentialHash = crypto.createHash("sha256").update(credential).digest("hex");
+    node.status = "offline";
+    node.lastSeen = null;
+    persist();
+    audit({ actor: "operator", action: "node.credential.rotate", target: node.name });
+    return json(res, 200, { ok: true, node: (({ credentialHash, ...safeNode }) => safeNode)(node), credential });
+  }
+
   if (req.method === "POST" && url.pathname === "/api/engine/nodes/register") {
     if (!enrollmentAuth()) return json(res, 401, { error: "invalid_enrollment_token" });
     try {
@@ -159,6 +174,7 @@ const server = http.createServer(async (req, res) => {
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name || name.length > 100) return json(res, 400, { error: "valid_node_name_required" });
       let node = state.nodes.find(n => n.name === name);
+      if (node && node.credentialHash) return json(res, 409, { error: "node_already_enrolled_use_operator_rotation" });
       const credential = crypto.randomBytes(32).toString("hex");
       if (!node) {
         node = { name, region: body.region || "unknown", status: "online", cpu: 0, memory: 0, workloads: 0 };
