@@ -8,6 +8,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-agent-security-"));
 const credentialFile = path.join(tempDir, "private", "node-credential");
 process.env.IZ_NODE_CREDENTIAL_FILE = credentialFile;
 process.env.IZ_CONTROL_URL = "http://127.0.0.1:8080";
+process.env.IZ_ALLOWED_IMAGE_REGISTRIES = "registry.example.test,localhost:5000";
 const agent = require("../engine/agent");
 const credential = "a".repeat(64);
 
@@ -59,7 +60,7 @@ test("node agent rejects remote plain HTTP before opening a request", async () =
 test("container launch arguments enforce resource and privilege limits", () => {
   const { args, containerName } = agent.buildDockerArgs({
     id: "1234567890abcdef",
-    image: "node:22-alpine",
+    image: "registry.example.test/team/node@sha256:" + "a".repeat(64),
     port: 3000
   });
   assert.equal(containerName, "iz-1234567890ab");
@@ -69,12 +70,23 @@ test("container launch arguments enforce resource and privilege limits", () => {
     "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m"
   ]) assert.ok(args.includes(required), `missing container restriction: ${required}`);
   assert.ok(args.includes("-p"));
-  assert.equal(args.at(-1), "node:22-alpine");
+  assert.equal(args.at(-1), "registry.example.test/team/node@sha256:" + "a".repeat(64));
 });
 
-test("container launch rejects unsafe image references, IDs, and ports", () => {
-  assert.throws(() => agent.buildDockerArgs({ id: "short", image: "node:22" }), /invalid_workload_id/);
-  assert.throws(() => agent.buildDockerArgs({ id: "1234567890abcdef", image: "--privileged" }), /invalid_container_image_reference/);
-  assert.throws(() => agent.buildDockerArgs({ id: "1234567890abcdef", image: "node:22", port: 70000 }), /invalid_workload_port/);
-  assert.throws(() => agent.buildDockerArgs({ id: "1234567890abcdef", image: "node:22;touch" }), /invalid_container_image_reference/);
+test("container launch rejects unsafe, unpinned, and unapproved image references", () => {
+  const id = "1234567890abcdef";
+  assert.throws(() => agent.buildDockerArgs({ id: "short", image: "registry.example.test/team/app@sha256:" + "a".repeat(64) }), /invalid_workload_id/);
+  assert.throws(() => agent.buildDockerArgs({ id, image: "--privileged" }), /image_must_be_fully_qualified_and_digest_pinned/);
+  assert.throws(() => agent.buildDockerArgs({ id, image: "docker.io/library/node:22" }), /image_must_be_fully_qualified_and_digest_pinned/);
+  assert.throws(() => agent.buildDockerArgs({ id, image: "untrusted.example.test/team/app@sha256:" + "a".repeat(64) }), /image_registry_not_allowed/);
+  assert.throws(() => agent.buildDockerArgs({ id, image: "registry.example.test/team/app:latest" }), /image_must_be_fully_qualified_and_digest_pinned/);
+  assert.throws(() => agent.buildDockerArgs({ id, image: "registry.example.test/team/../app@sha256:" + "a".repeat(64) }), /image_must_be_fully_qualified_and_digest_pinned/);
+  assert.throws(() => agent.buildDockerArgs({ id, image: "registry.example.test/team/app@sha256:" + "a".repeat(64), port: 70000 }), /invalid_workload_port/);
+  const previous = process.env.IZ_ALLOWED_IMAGE_REGISTRIES;
+  delete process.env.IZ_ALLOWED_IMAGE_REGISTRIES;
+  try {
+    assert.throws(() => agent.buildDockerArgs({ id, image: "registry.example.test/team/app@sha256:" + "a".repeat(64) }), /image_registry_not_allowed/);
+  } finally {
+    process.env.IZ_ALLOWED_IMAGE_REGISTRIES = previous;
+  }
 });
