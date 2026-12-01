@@ -102,8 +102,13 @@ cat > "$TMP/backup-bin/docker" <<'DOCKER_BACKUP'
 set -Eeuo pipefail
 printf '%s\n' "$*" >> "$DOCKER_CALL_LOG"
 case " $* " in
-  *" ps --services "*) printf '%s\n' "${FAKE_RUNNING_SERVICES-node-agent
-scheduler-engine}" ;;
+  *" ps --services "*) 
+    if [[ -v FAKE_RUNNING_SERVICES ]]; then
+      if [[ -n "$FAKE_RUNNING_SERVICES" ]]; then printf '%s\\n' "$FAKE_RUNNING_SERVICES" | tr ' ' '\\n'; fi
+    else
+      printf 'node-agent\\nscheduler-engine\\n'
+    fi
+    ;;
   *" run --rm --no-deps "*)
     if [[ "${DOCKER_FAIL_RUN:-0}" == "1" ]]; then exit 42; fi
     name=""
