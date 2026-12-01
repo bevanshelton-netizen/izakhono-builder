@@ -241,6 +241,7 @@ begin
          lease_expires_at = now() + make_interval(secs => greatest(60, least(coalesce(p_lease_seconds, 900), 1800))),
          updated_at = now()
    where id = p_job_id and status = 'running' and lease_token = p_lease_token
+     and lease_expires_at > now()
    returning * into v_job;
   if not found then raise exception 'worker_lease_lost' using errcode = '40001'; end if;
   return jsonb_build_object('job_id', v_job.id, 'lease_expires_at', v_job.lease_expires_at);
