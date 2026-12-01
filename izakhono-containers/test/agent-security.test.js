@@ -16,10 +16,20 @@ test("node agent persists credentials with restrictive permissions and reloads t
     agent.saveCredential(credential);
     assert.equal(agent.loadCredential(), credential);
     assert.equal(fs.readFileSync(credentialFile, "utf8").trim(), credential);
-    assert.equal(fs.existsSync(credentialFile + ".tmp"), false, "atomic temporary file should be renamed away");
+    assert.equal(fs.readdirSync(path.dirname(credentialFile)).some(name => name.endsWith(".tmp")), false, "temporary credential file should be renamed away");
     if (process.platform !== "win32") {
       assert.equal(fs.statSync(path.dirname(credentialFile)).mode & 0o777, 0o700);
       assert.equal(fs.statSync(credentialFile).mode & 0o777, 0o600);
+    }
+    if (process.platform !== "win32") {
+      const target = path.join(tempDir, "must-not-be-overwritten");
+      fs.writeFileSync(target, "keep-this-content");
+      fs.unlinkSync(credentialFile);
+      fs.symlinkSync(target, credentialFile);
+      agent.saveCredential("b".repeat(64));
+      assert.equal(fs.readFileSync(target, "utf8"), "keep-this-content", "credential write must not follow a pre-existing symlink");
+      assert.equal(fs.readFileSync(credentialFile, "utf8").trim(), "b".repeat(64));
+      assert.equal(fs.lstatSync(credentialFile).isSymbolicLink(), false, "credential path should be replaced by a regular file");
     }
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
