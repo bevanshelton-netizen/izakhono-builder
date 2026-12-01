@@ -58,3 +58,35 @@ test("audit append rejects a symlink in the audit directory path", { skip: proce
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("audit append fails closed while another writer holds the lock", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-lock-"));
+  const file = path.join(dir, "audit.jsonl");
+  const lock = file + ".lock";
+  try {
+    appendAudit({ action: "before.lock" }, file);
+    const before = fs.readFileSync(file, "utf8");
+    fs.mkdirSync(lock, { mode: 0o700 });
+    assert.throws(() => appendAudit({ action: "must.not.append" }, file), /audit_write_locked/);
+    assert.equal(fs.readFileSync(file, "utf8"), before);
+    fs.rmdirSync(lock);
+    appendAudit({ action: "after.lock" }, file);
+    assert.equal(verifyAuditFile(file).entries, 2);
+    assert.equal(fs.existsSync(lock), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("audit append cleans up its writer lock after an integrity failure", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-lock-cleanup-"));
+  const file = path.join(dir, "audit.jsonl");
+  const lock = file + ".lock";
+  try {
+    fs.writeFileSync(file, '{"tampered":true}\\n');
+    assert.throws(() => appendAudit({ action: "must.not.append" }, file), /audit_integrity_check_failed/);
+    assert.equal(fs.existsSync(lock), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
