@@ -120,12 +120,16 @@ export async function runContinuousWorker(worker = runAgentWorker, options = {})
   } catch (error) {
     clearInterval(heartbeatTimer);
     await heartbeatInFlight;
-    await queue.fail({
-      p_job_id: claim.job_id,
-      p_lease_token: claim.lease_token,
-      p_error: error instanceof Error ? error.message : String(error),
-      p_retry_delay_seconds: 60,
-    });
+    try {
+      await queue.fail({
+        p_job_id: claim.job_id,
+        p_lease_token: claim.lease_token,
+        p_error: error instanceof Error ? error.message : String(error),
+        p_retry_delay_seconds: 60,
+      });
+    } catch (leaseError) {
+      error.queueRecoveryError = leaseError instanceof Error ? leaseError.message : String(leaseError);
+    }
     throw error;
   }
 }
