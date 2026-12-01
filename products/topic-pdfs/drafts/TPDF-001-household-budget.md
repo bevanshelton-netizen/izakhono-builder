@@ -61,7 +61,7 @@ Do not make the first week a performance. Record honestly. If you hide an expens
 
 At the end of the month, group expenses into categories. Common household categories include housing, electricity and water, groceries, transport, school and childcare, communication, medical costs, insurance, debt payments, savings, family support, personal spending and occasional costs.
 
-South African budgeting guidance supports recording household income and expenses and using practical categories. SAQA's replacement personal-budget unit standard (119913) describes recording and analysing spending, distinguishing fixed, variable and discretionary expenses, comparing predicted and actual costs, and compiling a personal budget. Its registration has passed its end date, so it is cited here only as a reference to the subject matter, not as a current qualification or endorsement. The point is not to use someone else’s categories exactly. It is to create a picture that fits your household.
+South African budgeting guidance supports recording household income and expenses and using practical categories. SAQA's replacement personal-budget unit standard (119913) describes recording and analysing spending, distinguishing fixed, variable and discretionary expenses, comparing predicted and actual costs, and compiling a personal budget. Its registration has passed its end date, so it is cited here only as a reference to the subject matter, not as a current qualification or endorsement. The point is not to use someone else’s categories exactly. It is to create a picture that fits your household. The Financial Sector Conduct Authority’s 2025 consumer guide also recommends recording income and expenses, planning for unexpected costs, and comparing planned spending with actual expenditure. Its suggested budgeting ratios are guidance, not rules that every household must follow.
 
 ## 3. Separate fixed, variable and occasional costs
 
@@ -289,9 +289,10 @@ Start with the money you have, the responsibilities you carry, and the month in 
 ## Sources and further reading
 
 1. National Credit Regulator (South Africa), *Household Monthly Budget* brochure: https://www.ncr.org.za/brochures/Ncra/1475AD%20NCR%20NCAA%20Brochure%20ENG.pdf
-2. SAQA, Unit Standard 119913, *Use a personal budget to manage own money* (replacement for 10718; registration end date passed): https://regqs.saqa.org.za/showUnitStandard.php?id=119913
+2. South African Qualifications Authority (SAQA), Unit Standard 119913, *Use a personal budget to manage own money* (replacement for 10718; registration end date passed): https://regqs.saqa.org.za/showUnitStandard.php?id=119913
 3. South African Government, David Jacobs, *Financially smart citizens build resilient households* (18 August 2026): https://www.gov.za/blog/financially-smart-citizens-build-resilient-households
-4. National Credit Regulator, consumer rights under the National Credit Act: https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf
-6. South African Government, *National Credit Act 34 of 2005*: https://www.gov.za/documents/national-credit-act
+4. National Credit Regulator, *Consumer rights under the National Credit Act*: https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf
+5. Financial Sector Conduct Authority (FSCA), *Financially SMART — Good financial habits: How to budget* (Updated 2025): https://www.fscamymoney.co.za/Financiallly%20Smart/More%20About%20How%20to%20budget.pdf
+6. South African Government, *National Credit Act 34 of 2005* (listed as a legislative reference; qualified legal review required): https://www.gov.za/documents/national-credit-act
 
 **Editorial note:** This is general educational information, not individual financial, legal or debt-counselling advice. Review source dates and local guidance before publication. The South African edition must be checked by an appropriate reviewer before release.
