@@ -184,3 +184,15 @@ Before public launch:
 - [ ] Set up UTM tracking and weekly dashboard.
 - [ ] Recruit first founding cohort and start feedback cycle.
 - [ ] Publish only after the relevant demo and CTA work.
+
+
+## 11. VIBE creator economics — 90/10 principle
+
+The VIBE creator proposition is **90% to the artist/creator and 10% to IZAKHONO** on the defined distributable creator revenue. This is a core differentiator and must be reflected consistently in product design, creator onboarding, the partner pack and marketing.
+
+- Say “Creators earn 90%. IZAKHONO takes 10%. Your creativity. Your rights. Your share.” only when the terms and monetisation feature are ready to be offered.
+- Before monetisation is operational, label it “planned creator revenue-share policy”; never imply payouts are already happening.
+- The 90% applies to the clearly disclosed distributable revenue base. Show gross receipts, each permitted deduction, distributable base, creator share and platform share transparently. No hidden platform overhead deductions.
+- The creator retains ownership of their content and underlying intellectual property. Platform hosting/distribution permissions must be limited and clearly explained.
+- Do not collect money or activate monetisation until payment settlement, refunds/chargebacks, tax treatment, rights handling, fraud controls, creator statements and payout tests pass.
+- The full implementation and acceptance criteria are in [VIBE Creator Revenue Share](vibe-creator-revenue-share.md).
