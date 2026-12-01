@@ -40,7 +40,7 @@ Registry endpoint: localhost:5000
 
 Control-plane security events (node credential enrollment/rotation, workload claims and status changes, build queueing and deployment queueing) are appended to `audit.jsonl` under the configured data directory. Entries are SHA-256 hash-chained, flushed to disk, and written with owner-only file permissions. The authenticated `GET /api/audit/status` endpoint reports chain integrity and entry count; it does not expose the raw audit log. This local append-only file is tamper-evident, not immutable against a host administrator. Export and independently retain audit records before relying on them for compliance.
 
-The current metadata store remains an atomic JSON-file prototype. The audit trail does not replace the planned PostgreSQL migration, tested backup/restore, or independent log retention.
+The current metadata store remains an atomic JSON-file prototype. A first PostgreSQL schema is prepared in `migrations/001_initial_control_plane.sql`, covering nodes, images, builds, deployments, workloads and hash-chained audit events. It is a migration foundation only: the live server still uses the JSON-file store until a tested PostgreSQL adapter, migration runner, backup/restore procedure and controlled cutover are completed. The audit trail does not replace independent log retention.
 
 ## Product direction
 
