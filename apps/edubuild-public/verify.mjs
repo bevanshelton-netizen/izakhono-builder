@@ -12,7 +12,7 @@ for(const obsolete of ["Level 4 Certificate (140 Credits)","ECD Level 4 Certific
 for(const guard of ["tracking: false","learner_writes: false","payment_writes: false","EDUBUILD_360_ORIGIN","target.protocol === \"https:\"","target.hostname.endsWith(\".edubuildshelton.org.za\")"]){
   if(!worker.includes(guard)) throw new Error("Missing boundary: "+guard);
 }
-for(const marker of ["Secure campus access is being prepared","/apply/","info@edubuildshelton.org.za"]){
+for(const marker of ["Secure campus access is being prepared","edubuildshelton.org.za/form/","info@edubuildshelton.org.za"]){
   if(!portal.includes(marker)) throw new Error("Missing portal fallback marker: "+marker);
 }
 console.log("EDUBUILD_PUBLIC_VERIFY=PASS");
