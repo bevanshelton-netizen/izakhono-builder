@@ -27,52 +27,52 @@
   "language": "en-ZA",
   "sources": [
     {
-      "title": "National Credit Regulator — Household Monthly Budget brochure",
+      "title": "Household Monthly Budget",
       "publisher": "National Credit Regulator, South Africa",
       "url": "https://www.ncr.org.za/brochures/Ncra/1475AD%20NCR%20NCAA%20Brochure%20ENG.pdf",
-      "accessed_on": "2026-11-28",
-      "use": "Budget categories and consumer budgeting worksheet; verify current contact details before release.",
-      "rights_notes": "Use facts and brief references only; do not reproduce brochure tables or design."
-    },
-    {
-      "title": "Financially smart citizens build resilient households",
-      "publisher": "South African Government",
-      "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
-      "accessed_on": "2026-11-28",
-      "use": "Recent public guidance on tracking income and expenses, needs and wants, and engaging creditors early.",
-      "rights_notes": "Government source; retain attribution and check current context."
-    },
-    {
-      "title": "Consumer rights under the National Credit Act",
-      "publisher": "National Credit Regulator, South Africa",
-      "url": "https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf",
-      "accessed_on": "2026-11-28",
-      "use": "Consumer support and debt-related escalation information; confirm current contact details.",
-      "rights_notes": "Use as reference; do not reproduce the document."
-    },
-    {
-      "title": "Budgeting",
-      "publisher": "First National Bank, South Africa",
-      "url": "https://www.fnb.co.za/education/budgeting.html",
-      "accessed_on": "2026-11-28",
-      "use": "Secondary consumer education reference for budgeting categories and practical budget planning; exact content and current availability must be verified before release.",
-      "rights_notes": "No permission to reproduce text, graphics or page design is recorded; use factual reference only."
-    },
-    {
-      "title": "National Credit Act 34 of 2005",
-      "publisher": "South African Government",
-      "url": "https://www.gov.za/documents/national-credit-act",
-      "accessed_on": "2026-11-28",
-      "use": "Primary legislative reference for the South African credit framework; legal interpretation and current amendments require qualified review.",
-      "rights_notes": "Reference legislation with attribution; do not reproduce substantial protected annotations or third-party material."
+      "accessed_on": "2026-12-01",
+      "use": "South African household income and expense categories; reference only, not a current financial-advice endorsement.",
+      "rights_notes": "No permission to reproduce brochure text, tables or design is recorded."
     },
     {
       "title": "Unit Standard 119913 — Use a personal budget to manage own money",
       "publisher": "South African Qualifications Authority",
       "url": "https://regqs.saqa.org.za/showUnitStandard.php?id=119913",
-      "accessed_on": "2026-11-28",
-      "use": "Replacement record for legacy Unit Standard 10718; reference for general budgeting concepts including spending analysis, comparison of estimated and actual costs, and savings planning.",
-      "rights_notes": "SAQA records that 119913 replaces 10718; registration has passed its end date and last date for achievement is 2027-06-30. Do not reproduce unit-standard content or imply accreditation."
+      "accessed_on": "2026-12-01",
+      "use": "General personal-budget concepts, spending analysis and comparing predicted with actual costs; registration end date has passed and this is not an endorsement or accreditation.",
+      "rights_notes": "SAQA record states 119913 replaces 10718. The record shows registration passed its end date, with last date for achievement 2027-06-30. Use as a factual reference only; do not reproduce unit-standard content or imply this guide is accredited."
+    },
+    {
+      "title": "Financially smart citizens build resilient households",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/blog/financially-smart-citizens-build-resilient-households",
+      "accessed_on": "2026-12-01",
+      "use": "Recent government public information on tracking income and expenses, reviewing unnecessary costs and engaging creditors early.",
+      "rights_notes": "Retain attribution; no permission to copy protected expression or imagery is recorded."
+    },
+    {
+      "title": "Consumer rights under the National Credit Act",
+      "publisher": "National Credit Regulator, South Africa",
+      "url": "https://www.ncr.org.za/documents/Consumer%20Rights%20as%20per%20the%20National%20Credit%20Act%20%28NCA%29%5B4%5D.pdf",
+      "accessed_on": "2026-12-01",
+      "use": "NCR consumer guidance on seeking assistance with debt difficulties; confirm current guidance and contacts before publication.",
+      "rights_notes": "Use as reference only; do not reproduce the document."
+    },
+    {
+      "title": "National Credit Act 34 of 2005",
+      "publisher": "South African Government",
+      "url": "https://www.gov.za/documents/national-credit-act",
+      "accessed_on": "2026-12-01",
+      "use": "Official legislation landing page for reference only; consolidated law, amendments and legal interpretation require qualified review.",
+      "rights_notes": "Use as a legal reference with attribution; do not reproduce substantial protected annotations or third-party material."
+    },
+    {
+      "title": "Financially SMART — Good financial habits: How to budget",
+      "publisher": "Financial Sector Conduct Authority (FSCA), South Africa",
+      "url": "https://www.fscamymoney.co.za/Financiallly%20Smart/More%20About%20How%20to%20budget.pdf",
+      "accessed_on": "2026-12-01",
+      "use": "FSCA consumer-education guidance on budget categories, regular expense tracking, planned-versus-actual review and preparing for unexpected costs.",
+      "rights_notes": "Link and attribute the guide; no permission to reproduce its wording, template, illustrations or page design is recorded."
     }
   ],
   "author": "Bevan Shelton",
@@ -100,7 +100,7 @@
   },
   "price_target_usd": 7,
   "actual_price": "",
-  "notes": "Draft stored at drafts/TPDF-001-household-budget.md. Not approved for sale; storefront preview only; no checkout or payment setup. Internal evidence ledger: products/TPDF-001-source-ledger.json; all claims and sources remain pending independent verification.",
+  "notes": "Draft stored at drafts/TPDF-001-household-budget.md. Not approved for sale; storefront preview only; no checkout or payment setup. Internal evidence ledger: products/TPDF-001-source-ledger.json. AI-assisted source checks are recorded separately from pending independent human, specialist, legal, editorial and rights approvals.",
   "pricing": {
     "south_africa": {
       "amount_minor": 10000,
