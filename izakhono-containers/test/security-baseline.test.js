@@ -133,6 +133,18 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     }).then(r => r.json());
     assert.equal(auditStatus.ok, true);
     assert.ok(auditStatus.entries >= 4, "node enrollment, workload claim/status and deployment should be audited");
+
+    // Corrupt the audit chain: state-changing operator requests must fail closed.
+    fs.appendFileSync(path.join(dataDir, "audit.jsonl"), '{"tampered":true}\\n');
+    const blockedBuild = await fetch(`${base}/api/builds`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-iz-admin-token": "test-admin-token" },
+      body: JSON.stringify({ project: "must-not-queue" })
+    });
+    assert.equal(blockedBuild.status, 503, "mutations must be blocked when audit integrity cannot be verified");
+    assert.deepEqual((await fetch(`${base}/api/builds`, {
+      headers: { "x-iz-admin-token": "test-admin-token" }
+    }).then(r => r.json())), [], "blocked mutation must not change build state");
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill();
