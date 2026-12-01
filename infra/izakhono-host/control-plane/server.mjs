@@ -17,12 +17,18 @@ export function overview() {
     release: RELEASE,
     controlPlaneNode: NODE_ID,
     controlPlaneStatus: "ready",
+    softwareNodes: ["NODE01", "NODE02", "NODE03", "NODE04"].map(id => ({
+      id,
+      classification: "software-component",
+      executionHost: false
+    })),
     runtime: {
       adapter: runtimeAdapter.status(),
       connected: false,
       state: "not-connected",
       approvedNodes: 0,
-      note: "No approved runtime host is connected. This control plane does not provision infrastructure."
+      executionHosts: [],
+      note: "No approved physical execution host is connected. NODE01–NODE04 are software components and are not execution hosts."
     },
     launch: {
       allowed: false,
@@ -191,7 +197,8 @@ code{overflow-wrap:anywhere}
    ["Control plane",d.controlPlaneStatus],
    ["Release",d.release],
    ["Control-plane identity",d.controlPlaneNode],
-   ["Approved runtime nodes",String(d.runtime.approvedNodes)],
+   ["Software nodes",d.softwareNodes.map(node=>node.id).join(", ")],
+   ["Physical execution hosts",String(d.runtime.executionHosts.length)],
    ["Provisioning",d.capabilities.provisioning?"enabled":"disabled"],
    ["Launch gate",d.launch.allowed?"open":"blocked"]
   ];
