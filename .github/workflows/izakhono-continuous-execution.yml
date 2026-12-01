@@ -58,10 +58,11 @@ jobs:
         run: node autonomy/node-adapter.test.mjs
 
       - name: Run continuous execution engine
+        env:
+          IZAKHONO_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          IZAKHONO_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node autonomy/runner.mjs
 
-      - name: Drain approved autonomous AI worker queue
-        run: npm run ai-agent:run
 
       - name: Persist execution state
         run: |
