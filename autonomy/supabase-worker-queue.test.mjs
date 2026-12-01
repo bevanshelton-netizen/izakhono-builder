@@ -29,7 +29,7 @@ assert.equal(calls[0].url, 'https://example.supabase.co/rest/v1/rpc/iz_enqueue_a
 assert.equal(calls[0].init.headers.apikey, 'test-service-role-key');
 assert.equal(calls[0].init.headers.Authorization, 'Bearer test-service-role-key');
 await assert.rejects(
-  () => createSupabaseWorkerQueue({ url: 'https://example.supabase.co', serviceRoleKey: 'key', fetchImpl: async () => new Response('denied', { status: 403 })).claim({}),
+  () => createSupabaseWorkerQueue({ url: 'https://example.supabase.co', serviceRoleKey: 'key', fetchImpl: async () => new Response('denied', { status: 403 }) }).claim({}),
   /denied/,
 );
 console.log('[PASS] Supabase worker queue client authenticates, calls the RPC contract, and surfaces errors.');
