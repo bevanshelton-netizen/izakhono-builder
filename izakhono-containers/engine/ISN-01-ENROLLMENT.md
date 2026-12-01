@@ -110,7 +110,7 @@ curl -I http://127.0.0.1:8088
 
 ## Credential rotation
 
-Re-enrolling the same node rotates its credential and immediately invalidates the previous one. The agent will need its credential file securely replaced with the newly issued value. Do not share node credentials between machines.
+Credential rotation is an operator-controlled action using `POST /api/nodes/ISN-01/rotate-credential` with the `x-iz-admin-token` header. The response returns the replacement credential once; the old credential is immediately revoked. Securely replace the node credential file before restarting the agent. The shared enrollment token cannot take over an already-enrolled node. Do not share node credentials between machines.
 
 ## Production-readiness boundary
 
