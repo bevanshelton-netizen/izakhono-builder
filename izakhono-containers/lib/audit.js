@@ -80,7 +80,6 @@ function appendAudit(event, file = AUDIT_FILE) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const dirStat = fs.lstatSync(dir);
   if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) throw new Error("audit_directory_must_be_real_directory");
-  try { fs.chmodSync(dir, 0o700); } catch {}
 
   const verified = verifyAuditFile(file);
   if (!verified.ok) throw new Error("audit_integrity_check_failed:" + verified.reason);
@@ -89,10 +88,10 @@ function appendAudit(event, file = AUDIT_FILE) {
   const line = JSON.stringify({ ...payload, hash }) + "\n";
   const fd = openAuditFile(file, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT, 0o600);
   try {
+    fs.fchmodSync(fd, 0o600);
     fs.writeSync(fd, line);
     fs.fsyncSync(fd);
   } finally { fs.closeSync(fd); }
-  try { fs.chmodSync(file, 0o600); } catch {}
   return { ok: true, hash };
 }
 
