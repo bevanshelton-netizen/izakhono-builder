@@ -117,7 +117,7 @@ async function tick() {
   }
 }
 
-(async()=>{
+async function startAgent() {
   NODE_CREDENTIAL = loadCredential();
   if (!NODE_CREDENTIAL) {
     if (ENROLL_TOKEN.length < 32) {
@@ -133,4 +133,13 @@ async function tick() {
   }
   await tick();
   setInterval(tick, INTERVAL);
-})();
+}
+
+module.exports = { loadCredential, saveCredential, request };
+
+if (require.main === module) {
+  startAgent().catch(error => {
+    console.error("IZAKHONO Engine agent startup failed:", error.message);
+    process.exitCode = 1;
+  });
+}
