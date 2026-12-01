@@ -23,7 +23,7 @@ create or replace function public.iz_enqueue_autonomy_worker_job(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $function$
 declare
   v_job public.iz_worker_jobs%rowtype;
@@ -69,7 +69,7 @@ create or replace function public.iz_claim_autonomy_worker_job(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $function$
 declare
   v_job public.iz_worker_jobs%rowtype;
@@ -147,7 +147,7 @@ create or replace function public.iz_complete_autonomy_worker_job(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $function$
 declare v_job public.iz_worker_jobs%rowtype;
 begin
@@ -184,7 +184,7 @@ create or replace function public.iz_fail_autonomy_worker_job(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $function$
 declare
   v_job public.iz_worker_jobs%rowtype;
@@ -229,7 +229,7 @@ create or replace function public.iz_heartbeat_autonomy_worker_job(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $function$
 declare v_job public.iz_worker_jobs%rowtype;
 begin
