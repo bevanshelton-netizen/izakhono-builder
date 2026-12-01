@@ -56,7 +56,8 @@ begin
     'job_key', v_job.job_key,
     'status', v_job.status,
     'attempts', v_job.attempts,
-    'result', v_job.result
+    'result', v_job.result,
+    'lease_expires_at', v_job.lease_expires_at
   );
 end;
 $function$;
@@ -217,11 +218,40 @@ begin
 end;
 $function$;
 
+
+create or replace function public.iz_heartbeat_autonomy_worker_job(
+  p_job_id uuid,
+  p_lease_token uuid,
+  p_lease_seconds integer default 900
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare v_job public.iz_worker_jobs%rowtype;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'service_role_required' using errcode = '42501';
+  end if;
+  update public.iz_worker_jobs
+     set heartbeat_at = now(),
+         lease_expires_at = now() + make_interval(secs => greatest(60, least(coalesce(p_lease_seconds, 900), 1800))),
+         updated_at = now()
+   where id = p_job_id and status = 'running' and lease_token = p_lease_token
+   returning * into v_job;
+  if not found then raise exception 'worker_lease_lost' using errcode = '40001'; end if;
+  return jsonb_build_object('job_id', v_job.id, 'lease_expires_at', v_job.lease_expires_at);
+end;
+$function$;
+
 revoke all on function public.iz_enqueue_autonomy_worker_job(text,text,integer,jsonb,integer) from public, anon, authenticated;
 revoke all on function public.iz_claim_autonomy_worker_job(text,integer) from public, anon, authenticated;
 revoke all on function public.iz_complete_autonomy_worker_job(uuid,uuid,jsonb) from public, anon, authenticated;
+revoke all on function public.iz_heartbeat_autonomy_worker_job(uuid,uuid,integer) from public, anon, authenticated;
 revoke all on function public.iz_fail_autonomy_worker_job(uuid,uuid,text,integer) from public, anon, authenticated;
 grant execute on function public.iz_enqueue_autonomy_worker_job(text,text,integer,jsonb,integer) to service_role;
 grant execute on function public.iz_claim_autonomy_worker_job(text,integer) to service_role;
 grant execute on function public.iz_complete_autonomy_worker_job(uuid,uuid,jsonb) to service_role;
+grant execute on function public.iz_heartbeat_autonomy_worker_job(uuid,uuid,integer) to service_role;
 grant execute on function public.iz_fail_autonomy_worker_job(uuid,uuid,text,integer) to service_role;
