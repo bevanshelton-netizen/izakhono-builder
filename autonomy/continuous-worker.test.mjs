@@ -16,6 +16,7 @@ const queueFactory = () => ({
   enqueue: async (args) => { rpcCalls.push(['enqueue', args]); return { job_id: 'job-2', status: 'queued' }; },
   claim: async (args) => { rpcCalls.push(['claim', args]); return { job_id: 'job-2', lease_token: 'lease-2', attempts: 1 }; },
   complete: async (args) => { rpcCalls.push(['complete', args]); return { job_id: 'job-2', status: 'completed' }; },
+  heartbeat: async (args) => { rpcCalls.push(['heartbeat', args]); return { job_id: 'job-2' }; },
   fail: async (args) => { rpcCalls.push(['fail', args]); return { job_id: 'job-2', status: 'queued' }; },
 });
 let durableWorkerCalls = 0;
@@ -45,6 +46,7 @@ await assert.rejects(
       enqueue: async () => ({ job_id: 'job-3' }),
       claim: async () => ({ job_id: 'job-3', lease_token: 'lease-3' }),
       complete: async () => { throw new Error('should-not-complete'); },
+      heartbeat: async () => ({ job_id: 'job-3' }),
       fail: async (args) => { failCalls.push(args); return { status: 'queued' }; },
     }),
   }),
