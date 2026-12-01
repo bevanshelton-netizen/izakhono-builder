@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 const { appendAudit, verifyAuditFile } = require("../lib/audit");
 
 test("audit log appends verifiable hash-chained events without accepting arbitrary payloads", () => {
@@ -102,6 +103,77 @@ test("audit verification does not inspect a log during an active append", () => 
     fs.rmdirSync(lock);
     assert.equal(verifyAuditFile(file).entries, 1);
     assert.equal(fs.existsSync(lock), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("audit log rejects incomplete final records instead of appending after them", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-incomplete-"));
+  const file = path.join(dir, "audit.jsonl");
+  try {
+    appendAudit({ action: "valid.entry" }, file);
+    fs.appendFileSync(file, '{"timestamp":"partial-but-valid-json"}');
+    const result = verifyAuditFile(file);
+    assert.deepEqual({ ok: result.ok, reason: result.reason }, { ok: false, reason: "incomplete_record" });
+    assert.throws(() => appendAudit({ action: "must.not.append" }, file), /audit_integrity_check_failed:incomplete_record/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("audit log rejects blank records instead of silently skipping them", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-blank-record-"));
+  const file = path.join(dir, "audit.jsonl");
+  try {
+    appendAudit({ action: "valid.entry" }, file);
+    fs.appendFileSync(file, "\\n");
+    const result = verifyAuditFile(file);
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "invalid_json");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("separate processes serialize audit appends without losing hash-chain entries", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "iz-audit-multiprocess-"));
+  const file = path.join(dir, "audit.jsonl");
+  const modulePath = path.resolve(__dirname, "../lib/audit.js");
+  const workerCount = 6;
+  const script = [
+    'const { appendAudit } = require(process.argv[1]);',
+    'const file = process.argv[2];',
+    'const target = process.argv[3];',
+    'const waitCell = new Int32Array(new SharedArrayBuffer(4));',
+    'let retries = 0;',
+    'for (;;) {',
+    '  try { appendAudit({ actor: "process-test", action: "parallel.append", target }, file); break; }',
+    '  catch (error) {',
+    '    if (error.message !== "audit_write_locked" || ++retries > 500) throw error;',
+    '    Atomics.wait(waitCell, 0, 0, 5);',
+    '  }',
+    '}'
+  ].join("\\n");
+  try {
+    const children = Array.from({ length: workerCount }, (_, index) =>
+      spawn(process.execPath, ["-e", script, modulePath, file, "worker-" + index], { stdio: ["ignore", "ignore", "pipe"] })
+    );
+    await Promise.all(children.map(child => new Promise((resolve, reject) => {
+      let stderr = "";
+      child.stderr.setEncoding("utf8");
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", reject);
+      child.once("close", code => {
+        if (code === 0) resolve();
+        else reject(new Error("audit child exited " + code + ": " + stderr));
+      });
+    })));
+    const verified = verifyAuditFile(file);
+    assert.equal(verified.ok, true);
+    assert.equal(verified.entries, workerCount);
+    const entries = fs.readFileSync(file, "utf8").trim().split("\\n").map(JSON.parse);
+    assert.deepEqual(entries.map(entry => entry.target).sort(), Array.from({ length: workerCount }, (_, i) => "worker-" + i).sort());
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
