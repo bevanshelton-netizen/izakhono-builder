@@ -119,6 +119,14 @@ test("control plane starts empty and rejects unauthenticated mutations", async (
     assert.equal(nodeAUpdate.status, 200, "assigned node should be allowed to update its workload");
     const unauthenticatedClaim = await fetch(`${base}/api/engine/workloads/next?node=node-b`);
     assert.equal(unauthenticatedClaim.status, 401, "workload polling must require a node credential");
+
+    const auditUnauth = await fetch(`${base}/api/audit/status`);
+    assert.equal(auditUnauth.status, 401, "audit integrity status must require operator authentication");
+    const auditStatus = await fetch(`${base}/api/audit/status`, {
+      headers: { "x-iz-admin-token": "test-admin-token" }
+    }).then(r => r.json());
+    assert.equal(auditStatus.ok, true);
+    assert.ok(auditStatus.entries >= 4, "node enrollment, workload claim/status and deployment should be audited");
   } finally {
     child.kill();
     await new Promise(resolve => child.once("exit", resolve));
