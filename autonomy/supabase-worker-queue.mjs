@@ -13,7 +13,7 @@ export function createSupabaseWorkerQueue({
 }) {
   if (!url || !serviceRoleKey) throw new Error('supabase-worker-queue-credentials-required');
   if (typeof fetchImpl !== 'function') throw new Error('fetch-implementation-required');
-  const baseUrl = url.replace(/\\/+$/, '');
+  const baseUrl = url.replace(/\/+$/, '');
 
   async function rpc(name, args) {
     const response = await fetchImpl(`${baseUrl}/rest/v1/rpc/${name}`, {
