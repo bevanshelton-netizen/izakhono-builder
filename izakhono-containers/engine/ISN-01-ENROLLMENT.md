@@ -17,10 +17,10 @@ cd izakhono-containers/engine
 ## 2. Set the control plane URL
 
 ```bash
-export IZ_CONTROL_URL="http://CONTROL-PLANE-IP:8080"
+export IZ_CONTROL_URL="https://CONTROL-PLANE-DNS-NAME"
 ```
 
-For the first proof, use a LAN/VPN address only. Do not expose port 8080 publicly.
+For remote nodes, use an HTTPS control-plane endpoint with a valid certificate. Plain HTTP is accepted only for loopback development. Do not expose port 8080 publicly.
 
 ## 3. Run read-only preflight
 
