@@ -25,6 +25,22 @@ with l.db_connect() as db:
     ])
     assert replay2 is True
     try:
+        l.post_transaction(db,"entity-a","INV-1","Different payload","ZAR",[
+            {"account_code":"cash","side":"debit","amount":"399.00"},
+            {"account_code":"sales","side":"credit","amount":"398.00"}
+        ])
+        raise AssertionError("conflicting idempotency reference accepted")
+    except ValueError as exc:
+        assert str(exc)=="transaction_not_balanced"
+    try:
+        l.post_transaction(db,"entity-a","INV-1","Sale changed","ZAR",[
+            {"account_code":"cash","side":"debit","amount":"399.00"},
+            {"account_code":"sales","side":"credit","amount":"399.00"}
+        ])
+        raise AssertionError("same reference with different description accepted")
+    except ValueError as exc:
+        assert str(exc)=="idempotency_reference_conflict"
+    try:
         l.post_transaction(db,"entity-a","BAD-1","Bad","ZAR",[
             {"account_code":"cash","side":"debit","amount":"10.00"},
             {"account_code":"sales","side":"credit","amount":"9.00"}
@@ -32,5 +48,19 @@ with l.db_connect() as db:
         raise AssertionError("unbalanced transaction accepted")
     except ValueError as exc:
         assert str(exc)=="transaction_not_balanced"
+    l.create_account(db,"entity-a","cash-jpy","JPY cash","asset","JPY")
+    l.create_account(db,"entity-a","sales-jpy","JPY sales","income","JPY")
+    jpy,_,_=l.post_transaction(db,"entity-a","JPY-1","JPY sale","JPY",[
+        {"account_code":"cash-jpy","side":"debit","amount":"100"},
+        {"account_code":"sales-jpy","side":"credit","amount":"100"}
+    ])
+    assert jpy["currency"]=="JPY"
+    assert l.money_to_minor("100","JPY")==100
+    assert l.money_to_minor("1.234","BHD")==1234
+    try:
+        l.money_to_minor("1.001","ZAR")
+        raise AssertionError("unsupported ZAR precision accepted")
+    except ValueError as exc:
+        assert str(exc)=="amount_exceeds_currency_precision:2"
 print("IZAKHONO_LEDGER_TEST=PASS")
 TMP.cleanup()
