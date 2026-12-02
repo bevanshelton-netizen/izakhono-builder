@@ -23,7 +23,7 @@ services:
       - "${WG_LISTEN_PORT:-51820}:51820/udp"
 
   unbound:
-    image: ${UNBOUND_IMAGE:?set a reviewed pinned Unbound image}
+    build: ./unbound
     container_name: izakhono-private-recursion
     restart: unless-stopped
     network_mode: service:wireguard
