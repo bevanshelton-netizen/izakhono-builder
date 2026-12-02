@@ -7,27 +7,27 @@ const spec = { name: 'cloud-test', image: 'ubuntu-24-04', region: 'za-jhb-1', zo
 const capacity = { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, health_status: 'healthy', provider: 'proxmox-ve', provider_node: 'owned-node-a', available: { vcpu: 16, memory_mib: 32768, disk_gib: 500 } } } };
 function intent() { return createResourceIntent({ tenantId: 'org_test', projectId: 'project_test', spec }); }
 
-test('queues only against verified healthy capacity and does not provision', () => {
+test('queues only against verified healthy capacity and does not provision', async () => {
   const store = createMemoryCloudJobStore();
-  const planned = submitInstanceJob({ store, intent: intent(), inventory: {}, idempotencyKey: 'cloud-request-0001' });
+  const planned = await submitInstanceJob({ store, intent: intent(), inventory: {}, idempotencyKey: 'cloud-request-0001' });
   assert.equal(planned.accepted, false);
-  const queued = submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0002' });
+  const queued = await submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0002' });
   assert.equal(queued.accepted, true);
   assert.equal(queued.job.status, 'queued');
   assert.equal(queued.mutation_performed, false);
 });
 
-test('idempotency replays same request and rejects same key with different intent', () => {
+test('idempotency replays same request and rejects same key with different intent', async () => {
   const store = createMemoryCloudJobStore();
-  const first = submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0003' });
-  const replay = submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0003' });
+  const first = await submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0003' });
+  const replay = await submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0003' });
   assert.equal(replay.created, false);
   assert.equal(replay.job.id, first.job.id);
   const different = createResourceIntent({ tenantId: 'org_test', projectId: 'project_test', spec: { ...spec, vcpu: 4 } });
   assert.throws(() => submitInstanceJob({ store, intent: different, inventory: capacity, idempotencyKey: 'cloud-request-0003' }), { message: 'IDEMPOTENCY_KEY_REQUEST_CONFLICT' });
 });
 
-test('job reads and events are tenant-scoped and transitions use versions', () => {
+test('job reads and events are tenant-scoped and transitions use versions', async () => {
   const store = createMemoryCloudJobStore();
   const queued = submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0004' });
   assert.equal(store.get(queued.job.id, 'other-org'), null);
