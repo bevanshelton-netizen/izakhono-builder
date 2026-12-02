@@ -1,0 +1,130 @@
+openapi: 3.1.0
+info:
+  title: IZAKHONO CLOUD API
+  version: 2026-12-01
+  description: Provider-neutral cloud resource control plane. NODE01 is a software identity, never infrastructure.
+servers:
+  - url: https://cloud-api.izakhono.africa
+    description: Reserved production hostname; not yet deployed
+security:
+  - bearerAuth: []
+paths:
+  /v1/catalog:
+    get:
+      summary: List published cloud resource offerings
+      operationId: listCatalog
+      responses:
+        '200':
+          description: Catalog response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [api_version, offerings]
+                properties:
+                  api_version: { type: string }
+                  offerings:
+                    type: array
+                    items: { $ref: '#/components/schemas/Offering' }
+  /v1/regions:
+    get:
+      summary: List regions and zones with verified availability state
+      operationId: listRegions
+      responses:
+        '200':
+          description: Region inventory
+  /v1/instances/plan:
+    post:
+      summary: Validate and plan an instance without provisioning
+      operationId: planInstance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceRequest' }
+      responses:
+        '200':
+          description: Non-mutating plan
+        '400':
+          description: Invalid resource specification
+        '409':
+          description: Capacity is unverified or insufficient
+  /v1/instances:
+    post:
+      summary: Submit an approved instance provisioning job
+      description: Requires owner-authorized approval evidence, tenant authorization, idempotency and a verified capacity reservation. Disabled until production control-plane security gates pass.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstanceRequest' }
+      responses:
+        '202':
+          description: Accepted asynchronous provisioning job
+        '401':
+          description: Authentication required
+        '403':
+          description: Tenant or approval policy denied
+        '409':
+          description: Duplicate or conflicting request
+  /v1/instances/{instance_id}:
+    get:
+      summary: Get an IZAKHONO instance resource
+      parameters:
+        - name: instance_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Instance resource }
+        '404': { description: Resource not found in caller tenant }
+  /v1/jobs/{job_id}:
+    get:
+      summary: Get asynchronous job state
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Job state and sanitized evidence }
+        '404': { description: Job not found }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 12
+        maxLength: 200
+  schemas:
+    InstanceRequest:
+      type: object
+      additionalProperties: false
+      required: [name, image, region, zone, vcpu, memory_mib, disk_gib]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        image: { type: string, minLength: 1, maxLength: 128 }
+        region: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        zone: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        vcpu: { type: integer, minimum: 1, maximum: 128 }
+        memory_mib: { type: integer, minimum: 512, maximum: 1048576 }
+        disk_gib: { type: integer, minimum: 8, maximum: 65536 }
+    Offering:
+      type: object
+      required: [id, resource_type, status]
+      properties:
+        id: { type: string }
+        resource_type: { type: string }
+        status: { type: string, enum: [planned, private_preview, available, unavailable] }
+        region: { type: string }
+        zone: { type: string }
