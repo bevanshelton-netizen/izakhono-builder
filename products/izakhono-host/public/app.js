@@ -98,9 +98,9 @@ async function runJob(item) {
   const target=String(item.target_id||'unspecified target');
   const provider=String(item.provider||'provider not assigned');
   const warning=['dns_apply','site_provision','domain_register','mailbox_provision'].includes(item.job_type)
-    ? '\\n\\nThis may change provider or hosting infrastructure. Confirm the target and authorisation before continuing.'
-    : '\\n\\nReview the job details before continuing.';
-  if(!window.confirm('Run '+operation+'?\\nProvider: '+provider+'\\nTarget: '+target+warning)) return;
+    ? '\n\nThis may change provider or hosting infrastructure. Confirm the target and authorisation before continuing.'
+    : '\n\nReview the job details before continuing.';
+  if(!window.confirm('Run '+operation+'?\nProvider: '+provider+'\nTarget: '+target+warning)) return;
   $('#formMsg').textContent='Running job…';
   try { const result=await api('/api/jobs/'+encodeURIComponent(id)+'/run',{method:'POST'});$('#formMsg').textContent='Job '+id+': '+result.status;await loadDashboard(); }
   catch(error){$('#formMsg').textContent=error.message;}
