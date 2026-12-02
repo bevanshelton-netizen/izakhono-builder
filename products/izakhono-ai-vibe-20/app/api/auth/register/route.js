@@ -1,13 +1,9 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { trustedServiceBase } from '../../../../lib/internal-url.js';
 
 const COOKIE = 'connecta_session';
-function engineUrl() {
-  const raw = String(process.env.CONNECTA_ENGINE_URL || '').trim().replace(/\/+$/, '');
-  if (!raw) return null;
-  try { const url = new URL(raw); if (url.protocol !== 'https:' && !['localhost','127.0.0.1','::1'].includes(url.hostname)) return null; return raw; }
-  catch { return null; }
-}
+function engineUrl() { return trustedServiceBase(process.env.CONNECTA_ENGINE_URL); }
 export async function POST(request) {
   const base = engineUrl();
   if (!base) return NextResponse.json({ok:false,error:'Identity service is not configured.'},{status:503});
