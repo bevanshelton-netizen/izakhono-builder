@@ -168,10 +168,11 @@ export async function beginInstanceProvisioning({
       result: { reservation_id: lease.reservation_id, provider: provider.provider, provider_node: providerNode, template_vmid: String(templateVmid) }
     });
   } catch (error) {
-    try { await releaseCapacity({ job, intent, reservation_id: lease.reservation_id, reason: 'provider_submission_failed' }); } catch { /* reservation reconciler must detect unreleased leases */ }
+    // Provider submission outcome may be ambiguous (request accepted, response lost).
+    // Keep capacity held until provider inventory reconciliation proves safe release.
     return store.transition(job.id, organizationId, running.version, 'failed', {
       error_code: String(error?.code || error?.message || 'PROVIDER_SUBMISSION_FAILED').slice(0, 120),
-      result: { reservation_id: lease.reservation_id }
+      result: { reservation_id: lease.reservation_id, capacity_retained_for_reconciliation: true }
     });
   }
 }
@@ -194,29 +195,35 @@ export async function advanceInstanceProvisioning({
   if (task?.status !== 'stopped') return Object.freeze({ ...job, provider_task_pending: true });
 
   if (task.exitstatus !== 'OK') {
-    if (typeof releaseCapacity === 'function' && job.result?.reservation_id) {
-      try { await releaseCapacity({ job, intent, reservation_id: job.result.reservation_id, reason: 'provider_task_failed' }); } catch { /* reconciler handles orphaned lease */ }
-    }
+    // Provider tasks can leave partial resources. Keep the lease until a provider-side
+    // inventory check confirms cleanup; never overbook on assumption.
     return store.transition(job.id, organizationId, job.version, 'failed', {
       error_code: String(task.exitstatus || 'PROVIDER_TASK_FAILED').slice(0, 120),
-      result: { ...(job.result || {}), provider_task_status: task.status, provider_exit_status: task.exitstatus || null }
+      result: { ...(job.result || {}), provider_task_status: task.status, provider_exit_status: task.exitstatus || null, capacity_retained_for_reconciliation: true }
     });
   }
 
   if (job.status === 'waiting_provider') {
     if (!approval?.enabled || !approval?.ownerApproved) throw new Error('OWNER_APPROVAL_REQUIRED');
     if (typeof provider.configureInstance !== 'function') throw new Error('PROVIDER_CONFIGURE_CAPABILITY_REQUIRED');
-    const configTask = await provider.configureInstance({
-      node: providerNode, vmid, spec: intent.spec,
-      approvalToken: approval.providerApprovalToken,
-      idempotencyKey: approval.configureIdempotencyKey
-    });
-    const configTaskRef = typeof configTask === 'string' ? configTask : configTask?.task;
-    if (!configTaskRef) throw new Error('PROVIDER_CONFIG_TASK_REFERENCE_REQUIRED');
-    return store.transition(job.id, organizationId, job.version, 'configuring', {
-      provider_task_ref: String(configTaskRef),
-      result: { ...(job.result || {}), clone_completed: true, configuration_submitted: true }
-    });
+    try {
+      const configTask = await provider.configureInstance({
+        node: providerNode, vmid, spec: intent.spec,
+        approvalToken: approval.providerApprovalToken,
+        idempotencyKey: approval.configureIdempotencyKey
+      });
+      const configTaskRef = typeof configTask === 'string' ? configTask : configTask?.task;
+      if (!configTaskRef) throw new Error('PROVIDER_CONFIG_TASK_REFERENCE_REQUIRED');
+      return store.transition(job.id, organizationId, job.version, 'configuring', {
+        provider_task_ref: String(configTaskRef),
+        result: { ...(job.result || {}), clone_completed: true, configuration_submitted: true }
+      });
+    } catch (error) {
+      return store.transition(job.id, organizationId, job.version, 'failed', {
+        error_code: String(error?.code || error?.message || 'PROVIDER_CONFIG_SUBMISSION_FAILED').slice(0, 120),
+        result: { ...(job.result || {}), clone_completed: true, capacity_retained_for_reconciliation: true }
+      });
+    }
   }
 
   if (typeof commitCapacity !== 'function') throw new Error('CAPACITY_COMMIT_CALLBACK_REQUIRED');
