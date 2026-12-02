@@ -1,0 +1,22 @@
+$ORIGIN iz.
+$TTL 60
+@ IN SOA ns1.izakhono. admin.izakhono. (
+  2026120201
+  60
+  60
+  604800
+  60
+)
+@ IN NS ns1.izakhono.
+
+; IZAKHONO Internet Universe service identities.
+; TXT reservations are intentionally published before any A/AAAA routing.
+; Add routable records only after the corresponding service endpoint is verified.
+yhvhgospeltv IN TXT "state=reserved;owner=IZAKHONO;service=yhvh-gospel-tv"
+kora IN TXT "state=reserved;owner=IZAKHONO;service=kora"
+command IN TXT "state=reserved;owner=IZAKHONO;service=command-centre"
+studio IN TXT "state=reserved;owner=IZAKHONO;service=izakhono-studio"
+bank IN TXT "state=reserved;owner=IZAKHONO;service=izakhono-bank"
+fortress IN TXT "state=reserved;owner=IZAKHONO;service=shelton-fortress"
+edubuild IN TXT "state=reserved;owner=IZAKHONO;service=edubuild"
+nextradefinx IN TXT "state=reserved;owner=IZAKHONO;service=nextradefinx"
