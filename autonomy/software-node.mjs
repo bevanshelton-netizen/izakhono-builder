@@ -66,6 +66,7 @@ function heartbeat() {
   const bindingErrors = state.runtimeBinding ? validateRuntimeBinding(state.runtimeBinding) : ['runtime-binding-not-configured'];
   const payload = {
     contract: 'izakhono.node-heartbeat/v1',
+    nodeId: state.logicalNodeId,
     logicalNodeId: state.logicalNodeId,
     identityType: state.identityType,
     timestamp: new Date().toISOString(),
