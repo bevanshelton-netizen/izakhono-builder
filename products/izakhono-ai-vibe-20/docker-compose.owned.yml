@@ -17,8 +17,6 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:3030:3000"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     networks:
       - connecta_private
     healthcheck:
