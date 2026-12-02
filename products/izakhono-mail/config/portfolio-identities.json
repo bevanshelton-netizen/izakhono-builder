@@ -2,11 +2,11 @@
   "version": 1,
   "managed_by": "NODE01",
   "policy": "owned-first",
-  "status": "pending_domain_verification",
+  "status": "pending_domain_ownership_verification",
   "identities": [
     {
       "platform": "IZAKHONO",
-      "domain": "izakhono.africa",
+      "domain": "izakhonoafrica.co.za",
       "mailboxes": [
         "ceo",
         "sales",
@@ -14,7 +14,7 @@
         "support",
         "finance"
       ],
-      "domain_status": "pending_dns_verification"
+      "domain_status": "owner_registration_and_dns_verification_required"
     },
     {
       "platform": "KORA NETWORK",

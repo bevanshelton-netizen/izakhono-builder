@@ -23,7 +23,7 @@
       "next_action": "Provision the NODE01 owned mail server, publish A/MX/SPF/DKIM/DMARC, verify trusted TLS, then complete real external inbound/outbound/reply acceptance before enabling the sender identity."
     },
     "izakhonoafrica.co.za": {
-      "status": "DOMAIN_AVAILABLE_UNREGISTERED",
+      "status": "OWNER_VERIFICATION_REQUIRED",
       "sender_enabled": false,
       "evidence": {
         "ns": false,
@@ -34,7 +34,7 @@
         "dkim": false,
         "registry": "Available / no matching registry object on 25 Sep 2026"
       },
-      "next_action": "Secure domain registration immediately, then establish authoritative DNS and MX/SPF/DKIM/DMARC before sender activation."
+      "next_action": "The previous registry observation is dated 25 Sep 2026 and is stale. Confirm current registration, registrant authority and authoritative nameservers in the owner's registrar account. Then verify live A/MX/SPF/DKIM/DMARC/PTR and complete external send/receive acceptance before enabling any sender identity."
     },
     "faisready.co.za": {
       "status": "DOMAIN_AVAILABLE_UNREGISTERED",
