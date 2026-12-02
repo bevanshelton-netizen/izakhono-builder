@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   project_id text,
   resource_id text,
   operation text NOT NULL,
-  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed','cancelled')),
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','waiting_provider','configuring','succeeded','failed','cancelled')),
   idempotency_key text NOT NULL,
   request_hash char(64) NOT NULL,
   approval_ref text,
@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organization_id, idempotency_key),
+  UNIQUE (organization_id, id),
   FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id),
   FOREIGN KEY (organization_id, resource_id) REFERENCES cloud_resources(organization_id, id)
 );
