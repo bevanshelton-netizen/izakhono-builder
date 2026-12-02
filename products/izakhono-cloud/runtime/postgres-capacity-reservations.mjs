@@ -120,3 +120,18 @@ export function createPostgresCapacityReservationStore(pool, { maxInventoryAgeSe
     }
   });
 }
+
+/** Bind reservation-store operations to the orchestration worker contract. */
+export function bindCapacityReservationCallbacks(reservationStore, { organizationId, capacityIdFor = capacity => capacity?.capacity_id, leaseSeconds = 900 } = {}) {
+  if (!reservationStore || typeof reservationStore.reserve !== 'function' || typeof reservationStore.release !== 'function' || typeof reservationStore.commit !== 'function') throw new Error('CAPACITY_RESERVATION_STORE_REQUIRED');
+  if (!organizationId) throw new Error('ORGANIZATION_ID_REQUIRED');
+  return Object.freeze({
+    reserveCapacity: async ({ job, intent, capacity }) => {
+      const capacityId = capacityIdFor(capacity);
+      if (!capacityId) throw new Error('CAPACITY_INVENTORY_ID_REQUIRED');
+      return reservationStore.reserve({ organizationId, jobId: job.id, capacityId, spec: intent.spec, leaseSeconds });
+    },
+    releaseCapacity: async ({ reservation_id, reason }) => reservationStore.release({ organizationId, reservationId: reservation_id, reason }),
+    commitCapacity: async ({ reservation_id }) => reservationStore.commit({ organizationId, reservationId: reservation_id })
+  });
+}
