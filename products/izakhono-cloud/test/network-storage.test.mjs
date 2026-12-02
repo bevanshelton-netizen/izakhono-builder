@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrivateNetworkIntent, createVolumeIntent, normalizePrivateNetworkSpec, normalizeVolumeSpec, planVolume } from '../runtime/resource-model.mjs';
+import { createPrivateNetworkIntent, createVolumeIntent, normalizePrivateNetworkSpec, normalizeVolumeSpec, planPrivateNetwork, planVolume } from '../runtime/resource-model.mjs';
 
 test('private network intent is tenant-scoped and non-public by default', () => {
   const intent = createPrivateNetworkIntent({
@@ -39,4 +39,27 @@ test('volume planning requires verified zone storage inventory', () => {
   const plan = planVolume(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, provider: 'proxmox-ve', available_storage_gib: 500 } } });
   assert.equal(plan.accepted, true);
   assert.equal(plan.mutation_performed, false);
+});
+
+test('private network plan rejects CIDR overlap and unverified capacity', () => {
+  const intent = createPrivateNetworkIntent({
+    tenantId: 'tenant_demo', projectId: 'project_demo',
+    spec: { name: 'private-app', region: 'za-jhb-1', zone: 'za-jhb-1a', cidr_ipv4: '10.20.0.0/24' }
+  });
+  assert.equal(planPrivateNetwork(intent, {}).status, 'capacity_unverified');
+  const overlap = planPrivateNetwork(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, health_status: 'healthy', available_networks: 2, allocated_cidrs: ['10.20.0.128/25'] } } });
+  assert.equal(overlap.status, 'cidr_overlap');
+  const plan = planPrivateNetwork(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, health_status: 'healthy', available_networks: 2, allocated_cidrs: ['10.30.0.0/24'] } } });
+  assert.equal(plan.accepted, true);
+  assert.equal(plan.mutation_performed, false);
+});
+
+test('volume planner fails closed when available storage is missing', () => {
+  const intent = createVolumeIntent({
+    tenantId: 'tenant_demo', projectId: 'project_demo',
+    spec: { name: 'data', region: 'za-jhb-1', zone: 'za-jhb-1a', size_gib: 10 }
+  });
+  const plan = planVolume(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, health_status: 'healthy' } } });
+  assert.equal(plan.accepted, false);
+  assert.equal(plan.status, 'insufficient_capacity');
 });
