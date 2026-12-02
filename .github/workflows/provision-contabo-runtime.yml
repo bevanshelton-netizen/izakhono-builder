@@ -69,6 +69,7 @@ jobs:
           echo "Required Contabo credentials are present; values are not printed."
 
       - name: Read-only account inventory and duplicate guard
+        id: inventory
         shell: bash
         env:
           CONTABO_CLIENT_ID: ${{ secrets.CONTABO_CLIENT_ID }}
@@ -82,13 +83,16 @@ jobs:
           inventory="$RUNNER_TEMP/contabo-inventory.tsv"
           bash infra/contabo/inventory.sh > "$inventory"
           if awk -F '\t' -v host="$IZAKHONO_RUNTIME_HOST_NAME" 'NR > 1 && $3 == host { found=1 } END { exit !found }' "$inventory"; then
+            echo "existing=true" >> "$GITHUB_OUTPUT"
             echo "An instance with the requested runtime hostname already exists. No duplicate was created."
             echo "Inspect the existing instance and bind it to the logical runtime identity."
             exit 0
           fi
+          echo "existing=false" >> "$GITHUB_OUTPUT"
           echo "Read-only inventory completed; no matching runtime hostname was found."
 
       - name: Provision selected profile
+        if: steps.inventory.outputs.existing != 'true'
         shell: bash
         env:
           CONTABO_CLIENT_ID: ${{ secrets.CONTABO_CLIENT_ID }}
