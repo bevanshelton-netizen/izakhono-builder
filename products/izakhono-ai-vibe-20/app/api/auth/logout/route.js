@@ -5,7 +5,7 @@ import { trustedServiceBase } from '../../../../lib/internal-url.js';
 export async function POST() {
   const store = await cookies();
   const token = store.get('connecta_session')?.value;
-  const base = String(process.env.CONNECTA_ENGINE_URL || '').trim().replace(/\/+$/, '');
+  const base = trustedServiceBase(process.env.CONNECTA_ENGINE_URL);
   if (base && token) {
     await fetch(base+'/v1/auth/logout',{method:'POST',headers:{authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(5000)}).catch(()=>{});
   }
