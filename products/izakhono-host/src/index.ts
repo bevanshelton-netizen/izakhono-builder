@@ -70,7 +70,7 @@ async function api(req:Request,env:Env,url:URL):Promise<Response>{
     const invoiceNumber='IZH-'+domain.split('.')[0].toUpperCase()+'-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+Math.floor(Math.random()*900+100);
     try{
       await env.DB.prepare('INSERT INTO host_customers(id,legal_name,trading_name,email,phone) VALUES(?,?,?,?,?)').bind(customerId,legalName,tradingName,email,clean(b.phone,60)).run();
-      await env.DB.prepare('INSERT INTO host_domains(id,customer_id,domain,registrar,dns_provider,verification_status) VALUES(?,?,?,?,?,?)').bind(domainId,customerId,domain,clean(b.registrar||'Cloudflare',80),clean(b.dns_provider||'Cloudflare',80),'pending').run();
+      await env.DB.prepare('INSERT INTO host_domains(id,customer_id,domain,registrar,dns_provider,verification_status) VALUES(?,?,?,?,?,?)').bind(domainId,customerId,domain,clean(b.registrar||'Unassigned',80),clean(b.dns_provider||'Unassigned',80),'pending').run();
       await env.DB.prepare('INSERT INTO host_sites(id,customer_id,domain_id,name,deployment_provider,canonical_host,status,ssl_status) VALUES(?,?,?,?,?,?,?,?)').bind(siteId,customerId,domain,'izakhono-runtime',domain,'planned','pending').run();
       await env.DB.prepare('INSERT INTO host_subscriptions(id,customer_id,plan_id,status) VALUES(?,?,?,?)').bind(uid('sub'),customerId,'plan_business','pending').run();
       await env.DB.prepare('INSERT INTO host_invoices(id,customer_id,invoice_number,amount_cents,currency,status) VALUES(?,?,?,?,?,?)').bind(invoiceId,customerId,invoiceNumber,54800,'ZAR','unpaid').run();
@@ -85,7 +85,7 @@ async function api(req:Request,env:Env,url:URL):Promise<Response>{
       await env.DB.prepare('INSERT INTO host_jobs(id,customer_id,job_type,target_id,provider,input_json) VALUES(?,?,?,?,?,?)').bind(uid('job'),customerId,'ssl_verify',siteId,'izakhono-edge',JSON.stringify({domain})).run();
       for(const address of ['info','calvin','projects','diamonds','tenders']) await env.DB.prepare('INSERT INTO host_mailboxes(id,customer_id,domain_id,address,provider,status) VALUES(?,?,?,?,?,?)').bind(uid('mb'),customerId,domainId,address+'@'+domain,'izakhono-mail','planned').run();
       await audit(env,customerId,'customer.onboarded',{domain,invoice_number:invoiceNumber,plan:'business',runtime:'izakhono-native'});
-    }catch(e){ return json({ok:false,error:'Onboarding failed; retry safely',detail:String(e)},500); }
+    }catch(e){ return json({ok:false,error:'Onboarding could not be completed. Check the domain record and retry.'},500); }
     return json({ok:true,customer_id:customerId,domain_id:domainId,site_id:siteId,invoice_id:invoiceId,invoice_number:invoiceNumber,amount_zar:548,monthly_zar:249,mailboxes:['info','calvin','projects','diamonds','tenders'].map(x=>x+'@'+domain),next_gates:['cleared payment','owned DNS verification','native site provision','HTTPS/SSL verification','mail provider activation']},201);
   }
 
@@ -132,4 +132,4 @@ async function api(req:Request,env:Env,url:URL):Promise<Response>{
   return json({ok:false,error:'Not found'},404);
 }
 
-export default { async fetch(req:Request,env:Env){ const url=new URL(req.url); if(url.pathname.startsWith('/api/')){try{return await api(req,env,url);}catch(e){return json({ok:false,error:e instanceof Error?e.message:'Unexpected error'},500);}} return env.ASSETS.fetch(req); } };
+export default { async fetch(req:Request,env:Env){ const url=new URL(req.url); if(url.pathname.startsWith('/api/')){try{return await api(req,env,url);}catch{return json({ok:false,error:'The HOST request could not be completed.'},500);}} return env.ASSETS.fetch(req); } };
