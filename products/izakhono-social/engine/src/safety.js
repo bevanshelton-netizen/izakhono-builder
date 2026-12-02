@@ -203,7 +203,9 @@ export async function clearSafetyCase(caseId, reviewer = 'owner', note = '') {
         where moderation_case_id=$1 and state='active'`,
       [caseId],
     );
-    if (item.target_type === 'vibe_video') {
+    if (item.target_type === 'media') {
+      await client.query("update media_assets set moderation_state='allowed' where id=$1 and moderation_state='review'", [item.target_id]);
+    } else if (item.target_type === 'vibe_video') {
       await client.query("update vibe_video_posts set moderation_state='allowed',updated_at=now() where id=$1 and moderation_state='review'", [item.target_id]);
     } else if (item.target_type === 'vibe_video_comment') {
       await client.query("update vibe_video_comments set moderation_state='allowed' where id=$1 and moderation_state='review'", [item.target_id]);
