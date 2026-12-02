@@ -1,0 +1,38 @@
+name: NODE01 Runtime Adapter CI
+
+on:
+  push:
+    branches:
+      - feat/node01-runtime-provider-adapter
+  pull_request:
+    paths:
+      - 'autonomy/node-runtime-adapter.mjs'
+      - 'autonomy/node-runtime-adapter.test.mjs'
+      - 'autonomy/software-node.mjs'
+      - 'autonomy/software-node.test.mjs'
+      - 'autonomy/node-registry.mjs'
+      - 'autonomy/node-registry.test.mjs'
+      - 'autonomy/node-failover.mjs'
+      - 'autonomy/node-failover.test.mjs'
+      - 'package.json'
+      - '.github/workflows/node01-runtime-adapter-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  node01-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test provider adapter contract
+        run: npm run node-runtime-adapter:test
+      - name: Test NODE01 software identity and promotion gate
+        run: npm run software-node:test
+      - name: Test node registry freshness
+        run: npm run node-registry:test
+      - name: Test owned-node failover selection
+        run: npm run node-failover:test
