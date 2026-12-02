@@ -2,8 +2,6 @@
 -- PostgreSQL 17+. Apply only to an explicitly approved development database.
 -- This migration creates schema objects only; it does not create cloud resources.
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 CREATE TABLE IF NOT EXISTS cloud_organizations (
   id text PRIMARY KEY,
   legal_name text NOT NULL,
@@ -87,14 +85,15 @@ CREATE TABLE IF NOT EXISTS cloud_resources (
   CHECK (logical_node_id IS NULL OR identity_type = 'software-runtime'),
   CHECK (runtime_host_is_separate = true),
   CHECK (public_live = false OR lifecycle_state = 'running'),
-  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id),
+  UNIQUE (organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_jobs (
   id text PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
   project_id text,
-  resource_id text REFERENCES cloud_resources(id),
+  resource_id text,
   operation text NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed','cancelled')),
   idempotency_key text NOT NULL,
@@ -106,25 +105,27 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organization_id, idempotency_key),
-  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id),
+  FOREIGN KEY (organization_id, resource_id) REFERENCES cloud_resources(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_resource_events (
   id bigserial PRIMARY KEY,
-  resource_id text NOT NULL REFERENCES cloud_resources(id),
+  resource_id text NOT NULL,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
   event_type text NOT NULL,
   from_state text,
   to_state text,
   evidence_json jsonb NOT NULL DEFAULT '{}'::jsonb,
-  occurred_at timestamptz NOT NULL DEFAULT now()
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (organization_id, resource_id) REFERENCES cloud_resources(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_usage_events (
   id text PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
   project_id text NOT NULL,
-  resource_id text REFERENCES cloud_resources(id),
+  resource_id text,
   meter text NOT NULL,
   quantity numeric(24,8) NOT NULL CHECK (quantity >= 0),
   unit text NOT NULL,
@@ -133,7 +134,9 @@ CREATE TABLE IF NOT EXISTS cloud_usage_events (
   received_at timestamptz NOT NULL DEFAULT now(),
   dimensions jsonb NOT NULL DEFAULT '{}'::jsonb,
   UNIQUE (organization_id, source_event_id),
-  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
+  UNIQUE (organization_id, id),
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id),
+  FOREIGN KEY (organization_id, resource_id) REFERENCES cloud_resources(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_price_books (
@@ -168,18 +171,22 @@ CREATE TABLE IF NOT EXISTS cloud_invoices (
   issued_at timestamptz,
   due_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, id),
   FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_invoice_lines (
   id text PRIMARY KEY,
-  invoice_id text NOT NULL REFERENCES cloud_invoices(id),
-  usage_event_id text REFERENCES cloud_usage_events(id),
+  organization_id text NOT NULL REFERENCES cloud_organizations(id),
+  invoice_id text NOT NULL,
+  usage_event_id text,
   description text NOT NULL,
   quantity numeric(24,8) NOT NULL CHECK (quantity >= 0),
   unit text NOT NULL,
   unit_price_minor numeric(24,8) NOT NULL CHECK (unit_price_minor >= 0),
-  amount_minor numeric(24,8) NOT NULL CHECK (amount_minor >= 0)
+  amount_minor numeric(24,8) NOT NULL CHECK (amount_minor >= 0),
+  FOREIGN KEY (organization_id, invoice_id) REFERENCES cloud_invoices(organization_id, id),
+  FOREIGN KEY (organization_id, usage_event_id) REFERENCES cloud_usage_events(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_audit_events (
@@ -210,6 +217,7 @@ ALTER TABLE cloud_resource_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_usage_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_invoice_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cloud_audit_events ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS cloud_organizations_tenant_isolation ON cloud_organizations;
 CREATE POLICY cloud_organizations_tenant_isolation ON cloud_organizations
@@ -246,15 +254,12 @@ CREATE POLICY cloud_invoices_tenant_isolation ON cloud_invoices
   USING (organization_id = current_setting('app.tenant_id', true))
   WITH CHECK (organization_id = current_setting('app.tenant_id', true));
 
+DROP POLICY IF EXISTS cloud_audit_events_tenant_isolation ON cloud_audit_events;
+CREATE POLICY cloud_audit_events_tenant_isolation ON cloud_audit_events
+  USING (organization_id = current_setting('app.tenant_id', true))
+  WITH CHECK (organization_id = current_setting('app.tenant_id', true));
+
 DROP POLICY IF EXISTS cloud_invoice_lines_tenant_isolation ON cloud_invoice_lines;
 CREATE POLICY cloud_invoice_lines_tenant_isolation ON cloud_invoice_lines
-  USING (EXISTS (
-    SELECT 1 FROM cloud_invoices i
-    WHERE i.id = invoice_id
-      AND i.organization_id = current_setting('app.tenant_id', true)
-  ))
-  WITH CHECK (EXISTS (
-    SELECT 1 FROM cloud_invoices i
-    WHERE i.id = invoice_id
-      AND i.organization_id = current_setting('app.tenant_id', true)
-  ));
+  USING (organization_id = current_setting('app.tenant_id', true))
+  WITH CHECK (organization_id = current_setting('app.tenant_id', true));
