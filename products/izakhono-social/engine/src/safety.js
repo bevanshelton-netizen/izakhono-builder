@@ -24,6 +24,8 @@ async function targetAccount(client, targetType, targetId) {
     comment: ['select author_id as id from comments where id=$1', 'id'],
     message: ['select sender_id as id from messages where id=$1', 'id'],
     media: ['select owner_id as id from media_assets where id=$1', 'id'],
+    vibe_video: ['select author_id as id from vibe_video_posts where id=$1', 'id'],
+    vibe_video_comment: ['select author_id as id from vibe_video_comments where id=$1', 'id'],
     community: ['select owner_id as id from communities where id=$1', 'id'],
   };
   const lookup = lookups[targetType];
@@ -132,6 +134,10 @@ async function removeTargetContent(client, targetType, targetId) {
     await client.query("update messages set moderation_state='removed' where id=$1", [targetId]);
   } else if (targetType === 'media') {
     await client.query("update media_assets set moderation_state='removed' where id=$1", [targetId]);
+  } else if (targetType === 'vibe_video') {
+    await client.query("update vibe_video_posts set moderation_state='removed',updated_at=now() where id=$1", [targetId]);
+  } else if (targetType === 'vibe_video_comment') {
+    await client.query("update vibe_video_comments set moderation_state='removed' where id=$1", [targetId]);
   } else if (targetType === 'community') {
     await client.query("update communities set status='suspended' where id=$1", [targetId]);
   }
@@ -197,6 +203,11 @@ export async function clearSafetyCase(caseId, reviewer = 'owner', note = '') {
         where moderation_case_id=$1 and state='active'`,
       [caseId],
     );
+    if (item.target_type === 'vibe_video') {
+      await client.query("update vibe_video_posts set moderation_state='allowed',updated_at=now() where id=$1 and moderation_state='review'", [item.target_id]);
+    } else if (item.target_type === 'vibe_video_comment') {
+      await client.query("update vibe_video_comments set moderation_state='allowed' where id=$1 and moderation_state='review'", [item.target_id]);
+    }
 
     const other = await client.query(
       `select 1 from account_enforcements
