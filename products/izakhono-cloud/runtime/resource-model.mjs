@@ -171,7 +171,8 @@ export function planPrivateNetwork(intent, inventory = {}) {
   if (cidrs.some(cidr => {
     try { return cidrsOverlap(intent.spec.cidr_ipv4, cidr); } catch { return true; }
   })) return Object.freeze({ accepted: false, status: 'cidr_overlap', resource_id: intent.id, mutation_performed: false });
-  if (Number(capacity.available_networks) < 1) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
+  const availableNetworks = Number(capacity.available_networks);
+  if (!Number.isFinite(availableNetworks) || availableNetworks < 1) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
   return Object.freeze({ accepted: true, status: 'plan_ready', resource_id: intent.id, requires_owner_approval: true, mutation_performed: false });
 }
 
@@ -180,7 +181,8 @@ export function planVolume(intent, inventory = {}) {
   const key = `${intent.region}/${intent.zone}`;
   const capacity = inventory.zones?.[key];
   if (!capacity || capacity.verified !== true || capacity.health_status !== 'healthy') return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, mutation_performed: false });
-  if (Number(capacity.available_storage_gib) < intent.spec.size_gib) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
+  const availableStorage = Number(capacity.available_storage_gib);
+  if (!Number.isFinite(availableStorage) || availableStorage < intent.spec.size_gib) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
   return Object.freeze({ accepted: true, status: 'plan_ready', resource_id: intent.id, provider: capacity.provider || null, requires_owner_approval: true, mutation_performed: false });
 }
 
