@@ -2,10 +2,12 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { normalizeZoneRecords, validateZoneName } from './dns-zone.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const STATE_FILE = path.join(DATA_DIR, 'sites.json');
+const DNS_STATE_FILE = path.join(DATA_DIR, 'dns-zones.json');
 const SITES_DIR = path.join(DATA_DIR, 'sites');
 const ADMIN_TOKEN = process.env.HOST_RUNTIME_TOKEN || '';
 if (!ADMIN_TOKEN) throw new Error('HOST_RUNTIME_TOKEN_REQUIRED');
@@ -18,6 +20,16 @@ async function loadState() {
   await fs.mkdir(SITES_DIR, { recursive: true });
   try { return JSON.parse(await fs.readFile(STATE_FILE, 'utf8')); }
   catch { return { version: 2, sites: [], deployments: [] }; }
+}
+async function loadDnsState() {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  try { return JSON.parse(await fs.readFile(DNS_STATE_FILE, 'utf8')); }
+  catch (error) { if (error?.code === 'ENOENT') return { version: 1, zones: [], audit: [] }; throw error; }
+}
+async function saveDnsState(state) {
+  const tmp = DNS_STATE_FILE + '.tmp';
+  await fs.writeFile(tmp, JSON.stringify(state, null, 2), { encoding: 'utf8', mode: 0o600 });
+  await fs.rename(tmp, DNS_STATE_FILE);
 }
 async function saveState(state) {
   const tmp = STATE_FILE + '.tmp';
@@ -107,6 +119,62 @@ const server = http.createServer(async (req, res) => {
   }
   if (!url.pathname.startsWith('/api/')) return serveSite(req, res);
   if (!authorized(req)) return json(res, 401, {ok:false,error:'Unauthorized'});
+
+  if (req.method === 'GET' && url.pathname === '/api/dns/zones') {
+    const dnsState = await loadDnsState();
+    return json(res, 200, {ok:true,zones:dnsState.zones.map(({records,...zone})=>({...zone,record_count:records.length}))});
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/dns/zones') {
+    try {
+      const input = await body(req);
+      const zoneName = validateZoneName(input.zone);
+      const records = normalizeZoneRecords(input.records || [], zoneName);
+      const dnsState = await loadDnsState();
+      if (dnsState.zones.some(zone => zone.name === zoneName)) return json(res, 409, {ok:false,error:'Zone already exists'});
+      const now = new Date().toISOString();
+      const zone = {
+        id:id('zone'), name:zoneName, namespace:'private.iz', revision:1,
+        serial:Math.floor(Date.now()/1000), records, publication_status:'not_published',
+        created_at:now, updated_at:now
+      };
+      dnsState.zones.push(zone);
+      dnsState.audit.push({id:id('audit'),action:'zone.created',zone:zoneName,revision:1,actor:'runtime-admin',at:now});
+      await saveDnsState(dnsState);
+      return json(res, 201, {ok:true,zone});
+    } catch (error) { return json(res, 400, {ok:false,error:error?.message || 'Invalid DNS zone'}); }
+  }
+
+  if (req.method === 'GET' && url.pathname.startsWith('/api/dns/zones/')) {
+    try {
+      const zoneName = validateZoneName(decodeURIComponent(url.pathname.slice('/api/dns/zones/'.length)));
+      const dnsState = await loadDnsState();
+      const zone = dnsState.zones.find(item => item.name === zoneName);
+      return zone ? json(res, 200, {ok:true,zone}) : json(res, 404, {ok:false,error:'Zone not found'});
+    } catch (error) { return json(res, 400, {ok:false,error:error?.message || 'Invalid zone name'}); }
+  }
+
+  if (req.method === 'PUT' && url.pathname.startsWith('/api/dns/zones/')) {
+    try {
+      const zoneName = validateZoneName(decodeURIComponent(url.pathname.slice('/api/dns/zones/'.length)));
+      const input = await body(req);
+      const dnsState = await loadDnsState();
+      const zone = dnsState.zones.find(item => item.name === zoneName);
+      if (!zone) return json(res, 404, {ok:false,error:'Zone not found'});
+      if (!Number.isInteger(input.expected_revision) || input.expected_revision !== zone.revision) {
+        return json(res, 409, {ok:false,error:'zone_revision_conflict',current_revision:zone.revision});
+      }
+      const records = normalizeZoneRecords(input.records || [], zoneName);
+      zone.records = records;
+      zone.revision += 1;
+      zone.serial += 1;
+      zone.publication_status = 'not_published';
+      zone.updated_at = new Date().toISOString();
+      dnsState.audit.push({id:id('audit'),action:'zone.records_replaced',zone:zoneName,revision:zone.revision,serial:zone.serial,actor:'runtime-admin',at:zone.updated_at});
+      await saveDnsState(dnsState);
+      return json(res, 200, {ok:true,zone});
+    } catch (error) { return json(res, 400, {ok:false,error:error?.message || 'Invalid DNS zone update'}); }
+  }
 
   if (req.method === 'GET' && url.pathname === '/api/sites') {
     const state=await loadState();
