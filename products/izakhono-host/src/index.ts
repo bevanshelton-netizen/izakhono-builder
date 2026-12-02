@@ -48,6 +48,21 @@ async function api(req:Request,env:Env,url:URL):Promise<Response>{
     const rows=await env.DB.prepare('SELECT * FROM host_customers ORDER BY created_at DESC LIMIT 200').all<any>(); return json({ok:true,customers:rows.results||[]});
   }
 
+  if(url.pathname==='/api/domains' && req.method==='GET'){
+    const rows=await env.DB.prepare(`
+      SELECT d.id,d.customer_id,d.domain,d.registrar,d.registrar_status,d.expires_at,d.auto_renew,
+             d.dns_provider,d.dns_status,d.verification_status,d.created_at,
+             c.legal_name AS customer_name,
+             (SELECT s.status FROM host_sites s WHERE s.domain_id=d.id ORDER BY s.created_at DESC LIMIT 1) AS site_status,
+             (SELECT s.ssl_status FROM host_sites s WHERE s.domain_id=d.id ORDER BY s.created_at DESC LIMIT 1) AS ssl_status
+      FROM host_domains d
+      JOIN host_customers c ON c.id=d.customer_id
+      ORDER BY d.created_at DESC
+      LIMIT 500
+    `).all<any>();
+    return json({ok:true,domains:rows.results||[]});
+  }
+
   if(url.pathname==='/api/onboard' && req.method==='POST'){
     const b=await body(req); const legalName=clean(b.legal_name,180), tradingName=clean(b.trading_name,180), domain=clean(b.domain,253).toLowerCase(), email=clean(b.email,320).toLowerCase();
     if(!legalName || !domain || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(domain)) return json({ok:false,error:'Legal name and a valid domain are required'},400);
