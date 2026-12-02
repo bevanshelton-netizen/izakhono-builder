@@ -131,3 +131,21 @@ npm test --prefix products/izakhono-social/engine
 This is not the full 20.0 ambition. Remaining work includes AI streaming, persisted/searchable conversations, user-controlled memory, multimodal input, citations/retrieval, safe tools/agents and workspace collaboration; VIBE editing, transcoding/adaptive streaming, captions, creator profiles/analytics, rights/remix workflows, richer comments/reports and live video. End-to-end tests against a real configured AI gateway, CONNECTA database and media store are still required.
 
 Payments, subscriptions, creator payouts, iKhokha checkout, livestreaming and public publishing campaigns remain disabled. The creator 90/10 policy is documented, but no payout or payment execution is connected.
+
+## Owned NODE staging deployment
+
+The app is packaged for the existing IZAKHONO NODE software deployment contract. It does not use Vercel or a new hosting provider.
+
+- Container build: `Dockerfile` (Next.js standalone output).
+- Owned Compose stack: `docker-compose.owned.yml`.
+- NODE profile: `products/izakhono-node/profiles/izakhono-ai-vibe-20.staging.json`.
+- Deployment client: `deploy_owned_staging.py`.
+- Deployment workflow: `.github/workflows/izakhono-ai-vibe-20-owned-staging.yml`.
+- The workflow waits for the AI/VIBE CI workflow to pass, then submits a staging job through IZAKHONO CONTROL to the NODE fabric.
+- Source resolution attempts IZAKHONO CODE first. The GitHub repository is only a source-mirror fallback if the owned repository or requested commit is missing. The application runtime remains IZAKHONO NODE.
+- The container binds to host loopback only at port 3030. There is no public URL, DNS change or public promotion in this staging profile.
+- The health gate requires CONNECTA database/storage health, the subscriber access service configuration and available owned AI model capacity. It fails closed if any dependency is missing.
+
+The NODE runtime requires the owner-managed file `/etc/izakhono/apps/izakhono-ai-vibe-20.env`; use `runtime.env.example` as the key template. The CONNECTA private Docker network must already exist under the current owned CONNECTA stack. The AI gateway URL must be reachable from the app container over a private route; do not expose the gateway's management/API port publicly.
+
+The deployment workflow uses the GitHub Actions secrets `IZAKHONO_CONTROL_URL` and `IZAKHONO_CONTROL_TOKEN` to reach the owner-authenticated IZAKHONO CONTROL API. These are not stored in source. A deployment is reported successful only when the NODE job reaches `succeeded` after its local application health gate and writes its deployment proof. This does not by itself authorize public DNS/TLS promotion.
