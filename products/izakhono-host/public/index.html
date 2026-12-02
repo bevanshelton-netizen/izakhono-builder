@@ -31,6 +31,12 @@
   <div class="notice"><strong>Registration boundary:</strong> IZAKHONO HOST manages the domain lifecycle and DNS. Actual domain purchases and transfers require a verified registrar account or accredited registrar partner. No domain is purchased automatically from this dashboard.</div>
 </section>
 
+<section class="panel">
+  <div class="sectionHead"><div><div class="eyebrow">IZAKHONO DNS AUTHORITY</div><h2>Owned DNS zones</h2><p class="muted">Control-plane inventory only. A zone is not publicly authoritative until both nameservers, delegation and external resolver tests are verified.</p></div><span class="pill">READ ONLY</span></div>
+  <div class="tableWrap"><table class="domains"><thead><tr><th>Zone</th><th>State</th><th>Serial</th><th>Primary NS</th><th>Secondary NS</th><th>Records</th></tr></thead><tbody id="zones"><tr><td colspan="6" class="empty">Connect to load DNS zones.</td></tr></tbody></table></div>
+  <div class="notice"><strong>Production DNS gate:</strong> two independent public nodes, UDP/TCP 53, DNSSEC, external resolver checks and registrar delegation evidence are required before customer nameservers can be changed.</div>
+</section>
+
 <section class="grid">
   <div class="panel">
     <div class="eyebrow">CUSTOMER SETUP</div><h2>Onboard a domain and website</h2>
