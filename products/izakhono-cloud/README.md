@@ -34,7 +34,7 @@ This foundation implements deterministic resource intents, a Proxmox VE adapter 
 - test/simulation from real provider mutation;
 - usage metering from payment collection.
 
-The adapter is read-only by default. Mutations require an explicit runtime enable flag, an owner approval token, an idempotency key and an allowed target node. Instance creation clones a catalog-approved Proxmox template and returns an asynchronous task; the orchestration worker must verify task completion before separately configuring the instance. Disk sizing is a template/catalog policy and must be validated before provisioning. Credentials are supplied only through the execution environment and must never be committed.
+The adapter is read-only by default. Mutations require an explicit runtime enable flag, an owner approval token, an idempotency key and an allowed target node. Instance creation clones a catalog-approved Proxmox template and returns an asynchronous task; the orchestration worker verifies task completion before separately configuring the instance. Disk sizing is a template/catalog policy and must be validated before provisioning. The worker does not start instances. Ambiguous provider failures retain the capacity lease for reconciliation. Credentials are supplied only through the execution environment and must never be committed.
 
 ## Proxmox adapter
 
@@ -53,6 +53,7 @@ The adapter refuses mutation unless all gates are satisfied:
 - `migrations/001_cloud_control_plane.sql` defines organizations, projects, regions, zones, capacity inventory, resources, jobs, job events, usage, price books, invoices and tenant isolation policies.
 - `runtime/job-engine.mjs` queues against verified capacity, enforces idempotency and tenant scope, and coordinates asynchronous clone/configure tasks. It does not start instances.
 - `runtime/postgres-job-store.mjs` provides transactional job persistence, tenant context, version-checked state transitions and job event history. The memory store is test/development-only.
+- `runtime/postgres-capacity-reservations.mjs` locks verified owned capacity, atomically reserves CPU/RAM/disk, and provides commit/release operations for tenant-scoped leases. Provider failures with ambiguous outcomes retain capacity until reconciliation rather than risking overbooking.
 - `api/openapi.yaml` defines the initial customer API surface for catalog, regions, instance planning, resource submission and job inspection.
 - `runtime/metering.mjs` creates content-hashed usage events and prices them only against an approved versioned price book. It does not issue invoices or request payment.
 - Tenant/project composite foreign keys prevent cross-organization resource and invoice relationships at the database layer.
