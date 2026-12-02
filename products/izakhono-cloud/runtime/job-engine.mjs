@@ -175,3 +175,53 @@ export async function beginInstanceProvisioning({
     });
   }
 }
+
+/**
+ * Reconcile one asynchronous provider task.
+ * Clone completion is checked before configuration; configuration completion
+ * is checked before success. This function never starts the VM.
+ */
+export async function advanceInstanceProvisioning({
+  store, jobId, organizationId, provider, providerNode, vmid, intent,
+  approval, releaseCapacity, commitCapacity
+}) {
+  const job = store.get(jobId, organizationId);
+  if (!job) throw new Error('JOB_NOT_FOUND');
+  if (!['waiting_provider', 'configuring'].includes(job.status)) throw new Error('JOB_NOT_AWAITING_PROVIDER');
+  if (!provider || typeof provider.getTaskStatus !== 'function') throw new Error('PROVIDER_TASK_INSPECTION_REQUIRED');
+
+  const task = await provider.getTaskStatus(providerNode, job.provider_task_ref);
+  if (task?.status !== 'stopped') return Object.freeze({ ...job, provider_task_pending: true });
+
+  if (task.exitstatus !== 'OK') {
+    if (typeof releaseCapacity === 'function' && job.result?.reservation_id) {
+      try { await releaseCapacity({ job, intent, reservation_id: job.result.reservation_id, reason: 'provider_task_failed' }); } catch { /* reconciler handles orphaned lease */ }
+    }
+    return store.transition(job.id, organizationId, job.version, 'failed', {
+      error_code: String(task.exitstatus || 'PROVIDER_TASK_FAILED').slice(0, 120),
+      result: { ...(job.result || {}), provider_task_status: task.status, provider_exit_status: task.exitstatus || null }
+    });
+  }
+
+  if (job.status === 'waiting_provider') {
+    if (!approval?.enabled || !approval?.ownerApproved) throw new Error('OWNER_APPROVAL_REQUIRED');
+    if (typeof provider.configureInstance !== 'function') throw new Error('PROVIDER_CONFIGURE_CAPABILITY_REQUIRED');
+    const configTask = await provider.configureInstance({
+      node: providerNode, vmid, spec: intent.spec,
+      approvalToken: approval.providerApprovalToken,
+      idempotencyKey: approval.configureIdempotencyKey
+    });
+    const configTaskRef = typeof configTask === 'string' ? configTask : configTask?.task;
+    if (!configTaskRef) throw new Error('PROVIDER_CONFIG_TASK_REFERENCE_REQUIRED');
+    return store.transition(job.id, organizationId, job.version, 'configuring', {
+      provider_task_ref: String(configTaskRef),
+      result: { ...(job.result || {}), clone_completed: true, configuration_submitted: true }
+    });
+  }
+
+  if (typeof commitCapacity !== 'function') throw new Error('CAPACITY_COMMIT_CALLBACK_REQUIRED');
+  await commitCapacity({ job, intent, reservation_id: job.result?.reservation_id, provider_resource_id: job.provider_resource_id });
+  return store.transition(job.id, organizationId, job.version, 'succeeded', {
+    result: { ...(job.result || {}), configuration_completed: true, provider_task_status: task.status, provider_exit_status: task.exitstatus }
+  });
+}
