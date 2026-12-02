@@ -10,7 +10,7 @@ services:
       - net.ipv4.conf.all.src_valid_mark=1
     environment:
       SERVERURL: ${SERVER_PUBLIC_ENDPOINT:?set verified public endpoint}
-      SERVERPORT: 51820
+      SERVERPORT: ${WG_LISTEN_PORT:-51820}
       PEERS: ${IZ_PEERS:-android}
       PEERDNS: 10.77.0.1
       INTERNAL_SUBNET: 10.77.0.0
