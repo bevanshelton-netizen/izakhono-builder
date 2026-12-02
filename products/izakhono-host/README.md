@@ -4,60 +4,52 @@ IZAKHONO HOST is the owned-first customer hosting control plane for domains, web
 
 ## Production architecture
 
-`IZAKHONO CODE → BUILDER → PROVISIONER → IZAKHONO logical node roles → execution-host capacity → CoreDNS/Caddy/TLS → native site runtime`
+`IZAKHONO CODE → BUILDER → PROVISIONER → NODE01 logical software role → approved provider runtime binding → IZAKHONO DNS/Caddy/TLS → native site runtime`
 
-The customer web runtime is owned by IZAKHONO. External services are bounded adapters and are not the runtime of record.
+The customer web runtime, orchestration contracts and platform state are owned by IZAKHONO. External execution suppliers are bounded, replaceable infrastructure adapters and are not the application platform of record.
 
 ## Native runtime
 
-`runtime/control-plane` now:
+`runtime/control-plane`:
 - provisions a tenant site record;
 - creates the site's persistent public document root;
 - serves static site content by customer hostname;
 - exposes `/health`;
 - exposes `/api/tls/ask` for Caddy on-demand TLS admission;
-- records acceptance evidence for HTTPS, DNS and content;
-- persists site/deployment state on the owned data volume.
+- records evidence for HTTPS, DNS and content acceptance;
+- persists site/deployment state on the configured data volume.
 
-`docker-compose.owned.yml` supplies the owned-runtime baseline: native runtime, Caddy edge, CoreDNS, PostgreSQL, MinIO and Valkey.
+`docker-compose.owned.yml` defines the owned-runtime service topology: native runtime, Caddy edge, CoreDNS, PostgreSQL, MinIO and Valkey.
 
-## Logical node roles and execution hosts
+## NODE01 and execution resources
 
-`CLUSTER-NODE-ROLES.md` defines logical workload roles and the resilience model. Role names such as NODE01, NODE02 and NODE03 are software/orchestration identities; they are not physical servers or cloud instances.
+NODE01 is a software identity, not a laptop or physical/virtual server. The owner's laptop is an owner-side software workspace and is not required to instantiate, operate or host NODE01.
 
-A separate physical or virtual **execution host** supplies CPU, memory, storage and network capacity. The execution host must be identified, ownership/administrative authority verified, inspected and approved before activation. A logical node role is bound to a real execution host only through the documented Runtime Fabric/FORTRESS authorization and evidence process.
+A separately managed provider resource supplies execution capacity. Its identity and health are stored in a runtime binding, separate from NODE01. Replacing the provider resource must not change NODE01's identity or lose customer state.
 
-`NODE-PREFLIGHT.sh` is a read-only host suitability check. It must be run on the actual designated Linux execution host after its identity and authorization are established; it does not discover, create or enroll a server.
+The NODE01 runtime-provider adapter defines this boundary. Real provisioning is fail-closed until a provider adapter is configured and owner approval, cost/region limits, secret handling and recovery policy are satisfied.
 
-## Activation
+## Activation and deployment
 
-On the approved execution host designated for the initial CONTROL/EDGE/RUNTIME roles, run the preflight first:
+NODE01 activation is an orchestration workflow:
+1. validate the release and software configuration;
+2. resolve an approved provider adapter and resource policy;
+3. provision/select a separate execution resource only after approval;
+4. deploy immutable application/runtime artifacts;
+5. verify service health, storage, network, TLS, backups and recovery;
+6. collect acceptance evidence before promoting customer services to live.
 
-```bash
-./NODE-PREFLIGHT.sh
-```
-
-Only after owner approval of the target, configuration, cost and change plan, run the activation script on that same execution host:
-
-```bash
-./NODE01-ACTIVATE.sh
-```
-
-The script name preserves the logical role label; its target is the separately approved execution host. For a first-time host this creates `.env` with generated secrets. Set `TLS_EMAIL` to the operational certificate address before public HTTPS activation. Never commit `.env`.
-
-Activation starts workloads and is therefore not a read-only inspection step. Do not run it on an unidentified workstation, CI runner or production host without explicit approval.
+Do not run infrastructure bootstrap scripts on the owner's laptop. Legacy shell scripts in this directory are execution-resource bootstrap utilities and must only be invoked by the approved deployment workflow against its selected provider resource.
 
 ## Recovery
 
-- `backup-owned.sh` creates a verified SHA-256 runtime backup.
+- `backup-owned.sh` creates a SHA-256 runtime backup.
 - `restore-owned.sh <backup.tar.gz>` performs a controlled state restore after explicit confirmation.
 - `runtime/control-plane/smoke.mjs` is the native end-to-end smoke test used by CI.
 
 ## DNS and HTTPS
 
-Caddy uses on-demand public TLS and asks the native runtime whether a hostname is provisioned before a certificate can be issued. Public DNS still requires the customer's A/AAAA records to reach the owned edge, and authoritative DNS delegation requires independent external resolver evidence.
-
-CoreDNS is included as the owned authoritative-DNS baseline. Secondary DNS capacity should run in an independent network/failure domain before production delegation is considered complete.
+Caddy uses on-demand public TLS and asks the native runtime whether a hostname is provisioned before a certificate can be issued. Public DNS must route to the approved edge execution resource. Authoritative DNS delegation requires independent resolver evidence and secondary capacity in an independent failure domain.
 
 ## Security
 
