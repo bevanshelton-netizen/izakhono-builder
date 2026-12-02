@@ -611,6 +611,9 @@ async function createMedia(req, res, account) {
   const mediaType = allowedTypes.includes(body.mediaType) ? body.mediaType : null;
   const mimeType = typeof body.mimeType === 'string' ? body.mimeType.slice(0, 120) : '';
   if (!mediaType || !mimeType) return send(res, 400, { ok: false, error: 'mediaType and mimeType required' });
+  if (mediaType === 'video' && !['video/mp4', 'video/webm'].includes(mimeType)) {
+    return send(res, 415, { ok: false, error: 'VIBE accepts MP4 and WebM video uploads only' });
+  }
 
   const id = randomUUID();
   const objectKey = `${account.id}/${id}`;
@@ -638,6 +641,14 @@ async function uploadMedia(req, res, account, mediaId) {
   }
 
   const bytes = await readRaw(req, MAX_MEDIA_BYTES);
+  if (media.media_type === 'video' && !validVideoSignature(bytes, media.mime_type)) {
+    const sha256Invalid = createHash('sha256').update(bytes).digest('hex');
+    await query(
+      `update media_assets set byte_size=$1,sha256=$2,moderation_state='blocked' where id=$3`,
+      [bytes.length, sha256Invalid, mediaId],
+    );
+    return send(res, 422, { ok: false, error: 'The uploaded file does not match its declared MP4 or WebM format' });
+  }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
 
   let fingerprint = null;
@@ -778,6 +789,166 @@ async function mediaContent(req, res, account, mediaId) {
     'x-content-type-options': 'nosniff',
   });
   res.end(bytes);
+}
+
+
+function validVideoSignature(bytes, mimeType) {
+  if (mimeType === 'video/mp4') return bytes.length >= 12 && bytes.toString('ascii', 4, 8) === 'ftyp';
+  if (mimeType === 'video/webm') return bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  return false;
+}
+
+async function vibeFeed(req, res, account) {
+  const requested = Number.parseInt(new URL(req.url, 'http://connecta.local').searchParams.get('limit') || '20', 10);
+  const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 30) : 20;
+  const result = await query(
+    `select v.id,v.caption,v.visibility,v.created_at,
+            a.id as author_id,p.handle,p.display_name,p.avatar_key,
+            m.id as media_id,m.mime_type,m.byte_size,
+            (select count(*)::int from vibe_video_likes l where l.video_id=v.id) as like_count,
+            (select count(*)::int from vibe_video_comments c where c.video_id=v.id and c.moderation_state='allowed') as comment_count,
+            exists(select 1 from vibe_video_likes vl where vl.video_id=v.id and vl.account_id=$1) as viewer_liked
+       from vibe_video_posts v
+       join accounts a on a.id=v.author_id
+       join profiles p on p.account_id=a.id
+       join media_assets m on m.id=v.media_id
+      where v.moderation_state='allowed'
+        and m.moderation_state='allowed'
+        and a.status='active'
+        and (v.visibility='public' or v.author_id=$1)
+        and not exists(
+          select 1 from safety_blocks sb
+          where (sb.blocker_id=$1 and sb.blocked_id=v.author_id)
+             or (sb.blocker_id=v.author_id and sb.blocked_id=$1)
+        )
+      order by v.created_at desc
+      limit $2`,
+    [account.id, limit],
+  );
+  return send(res, 200, {
+    ok: true,
+    feed: 'following-and-public',
+    ranking: 'Chronological, with explicit account controls; no behavioural profiling or advertising identifiers.',
+    videos: result.rows.map((row) => ({ ...row, mediaPath: `/v1/media/${row.media_id}/content` })),
+  });
+}
+
+async function createVibeVideo(req, res, account) {
+  if (!(await rateLimit(`vibe-video:${account.id}`, 12, 3600))) {
+    return send(res, 429, { ok: false, error: 'Video publishing rate limit reached' });
+  }
+  const body = await readJson(req);
+  const mediaId = typeof body.mediaId === 'string' ? body.mediaId.trim() : '';
+  const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 1200) : '';
+  const visibility = ['public', 'followers', 'private'].includes(body.visibility) ? body.visibility : 'public';
+  if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return send(res, 400, { ok: false, error: 'A valid mediaId is required' });
+  const mediaResult = await query(
+    `select id,owner_id,media_type,mime_type,moderation_state,byte_size
+       from media_assets where id=$1 limit 1`,
+    [mediaId],
+  );
+  const media = mediaResult.rows[0];
+  if (!media || media.owner_id !== account.id) return send(res, 404, { ok: false, error: 'Video media not found' });
+  if (media.media_type !== 'video' || !['video/mp4', 'video/webm'].includes(media.mime_type)) {
+    return send(res, 422, { ok: false, error: 'Only validated MP4 and WebM video assets can be published to VIBE' });
+  }
+  if (media.moderation_state !== 'allowed') {
+    return send(res, 409, { ok: false, error: 'Video is awaiting media moderation and cannot be published yet', media_state: media.moderation_state });
+  }
+  const moderation = moderateText(caption);
+  if (moderation.action === 'block') {
+    const enforcement = await automaticViolation({
+      accountId: account.id,
+      targetType: 'account',
+      targetId: account.id,
+      category: moderation.categories[0] || 'harassment',
+      rationale: moderation.reason,
+    });
+    return send(res, 423, { ok: false, blocked: true, moderation, enforcement });
+  }
+  const state = moderation.action === 'review' ? 'review' : 'allowed';
+  const created = await query(
+    `insert into vibe_video_posts(author_id,media_id,caption,visibility,moderation_state)
+     values($1,$2,$3,$4,$5)
+     returning id,author_id,media_id,caption,visibility,moderation_state,created_at`,
+    [account.id, mediaId, caption, visibility, state],
+  );
+  const video = created.rows[0];
+  if (state === 'review') {
+    await query(
+      `insert into moderation_cases(source,target_type,target_id,category,severity,state,rationale)
+       values('automatic','vibe_video',$1,$2,2,'open',$3)`,
+      [video.id, moderation.categories.join(','), moderation.reason],
+    );
+  }
+  await audit('vibe.video.created', account.id, 'vibe_video', video.id, { mediaId, visibility, moderationState: state });
+  return send(res, state === 'allowed' ? 201 : 202, { ok: true, video, moderation });
+}
+
+async function toggleVibeLike(req, res, account, videoId) {
+  const exists = await query(
+    `select id from vibe_video_posts
+      where id=$1 and moderation_state='allowed'
+        and (visibility='public' or author_id=$2)
+      limit 1`,
+    [videoId, account.id],
+  );
+  if (!exists.rowCount) return send(res, 404, { ok: false, error: 'Video not found' });
+  const body = await readJson(req);
+  if (body.active === false) {
+    await query('delete from vibe_video_likes where video_id=$1 and account_id=$2', [videoId, account.id]);
+  } else {
+    await query(
+      'insert into vibe_video_likes(video_id,account_id) values($1,$2) on conflict do nothing',
+      [videoId, account.id],
+    );
+  }
+  const count = await query('select count(*)::int as count from vibe_video_likes where video_id=$1', [videoId]);
+  return send(res, 200, { ok: true, liked: body.active !== false, likeCount: count.rows[0]?.count || 0 });
+}
+
+async function createVibeComment(req, res, account, videoId) {
+  const body = await readJson(req);
+  const text = typeof body.body === 'string' ? body.body.trim().slice(0, 1200) : '';
+  if (!text) return send(res, 400, { ok: false, error: 'Comment body required' });
+  if (!(await rateLimit(`vibe-comment:${account.id}`, 60, 3600))) {
+    return send(res, 429, { ok: false, error: 'Comment rate limit reached' });
+  }
+  const video = await query(
+    `select id from vibe_video_posts
+      where id=$1 and moderation_state='allowed'
+        and (visibility='public' or author_id=$2)
+      limit 1`,
+    [videoId, account.id],
+  );
+  if (!video.rowCount) return send(res, 404, { ok: false, error: 'Video not found' });
+  const moderation = moderateText(text);
+  if (moderation.action === 'block') {
+    const enforcement = await automaticViolation({
+      accountId: account.id,
+      targetType: 'account',
+      targetId: account.id,
+      category: moderation.categories[0] || 'harassment',
+      rationale: moderation.reason,
+    });
+    return send(res, 423, { ok: false, blocked: true, moderation, enforcement });
+  }
+  const state = moderation.action === 'review' ? 'review' : 'allowed';
+  const created = await query(
+    `insert into vibe_video_comments(video_id,author_id,body,moderation_state)
+     values($1,$2,$3,$4)
+     returning id,video_id,author_id,body,moderation_state,created_at`,
+    [videoId, account.id, text, state],
+  );
+  if (state === 'review') {
+    await query(
+      `insert into moderation_cases(source,target_type,target_id,category,severity,state,rationale)
+       values('automatic','vibe_video_comment',$1,$2,2,'open',$3)`,
+      [created.rows[0].id, moderation.categories.join(','), moderation.reason],
+    );
+  }
+  await audit('vibe.video.comment.created', account.id, 'vibe_video_comment', created.rows[0].id, { videoId, moderationState: state });
+  return send(res, state === 'allowed' ? 201 : 202, { ok: true, comment: created.rows[0], moderation });
 }
 
 async function route(req, res) {
@@ -971,6 +1142,13 @@ async function route(req, res) {
     if (result.error) return send(res, 400, { ok: false, error: result.error });
     return send(res, 201, { ok: true, ...result });
   }
+  if (req.method === 'GET' && url.pathname === '/v1/vibe/feed') return vibeFeed(req, res, account);
+  if (req.method === 'POST' && url.pathname === '/v1/vibe/videos') return createVibeVideo(req, res, account);
+  const vibeLikeMatch = url.pathname.match(/^\/v1\/vibe\/videos\/([0-9a-f-]+)\/likes$/i);
+  if (req.method === 'POST' && vibeLikeMatch) return toggleVibeLike(req, res, account, vibeLikeMatch[1]);
+  const vibeCommentMatch = url.pathname.match(/^\/v1\/vibe\/videos\/([0-9a-f-]+)\/comments$/i);
+  if (req.method === 'POST' && vibeCommentMatch) return createVibeComment(req, res, account, vibeCommentMatch[1]);
+
   if (req.method === 'GET' && url.pathname === '/v1/feed') return feed(req, res, account);
   if (req.method === 'POST' && url.pathname === '/v1/posts') return createPost(req, res, account);
 
