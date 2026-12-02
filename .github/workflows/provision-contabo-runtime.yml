@@ -1,0 +1,123 @@
+name: Provision IZAKHONO Contabo Runtime (Owner Approval Required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Paid Contabo profile. Check current account price before running.
+        type: choice
+        required: true
+        default: plus8
+        options:
+          - plus4
+          - plus6
+          - plus8
+      confirm_billing:
+        description: Confirm that you reviewed and approve the selected paid instance.
+        type: boolean
+        required: true
+        default: false
+      node_id:
+        description: Logical software/runtime identity (not the physical host).
+        type: choice
+        required: true
+        default: NODE01
+        options:
+          - NODE01
+          - NODE02
+          - NODE03
+          - NODE04
+      runtime_host_name:
+        description: Infrastructure hostname; separate from NODE01 identity.
+        type: string
+        required: true
+        default: izakhono-runtime-01
+
+permissions:
+  contents: read
+
+concurrency:
+  group: izakhono-contabo-runtime-provisioning
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    if: inputs.confirm_billing == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout provisioning contract
+        uses: actions/checkout@v4
+
+      - name: Verify required credentials and provisioning inputs
+        shell: bash
+        env:
+          CONTABO_CLIENT_ID: ${{ secrets.CONTABO_CLIENT_ID }}
+          CONTABO_CLIENT_SECRET: ${{ secrets.CONTABO_CLIENT_SECRET }}
+          CONTABO_API_USER: ${{ secrets.CONTABO_API_USER }}
+          CONTABO_API_PASSWORD: ${{ secrets.CONTABO_API_PASSWORD }}
+          CONTABO_IMAGE_ID: ${{ secrets.CONTABO_IMAGE_ID }}
+          CONTABO_SSH_KEY_IDS: ${{ secrets.CONTABO_SSH_KEY_IDS }}
+        run: |
+          set -euo pipefail
+          for key in CONTABO_CLIENT_ID CONTABO_CLIENT_SECRET CONTABO_API_USER CONTABO_API_PASSWORD CONTABO_IMAGE_ID CONTABO_SSH_KEY_IDS; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "Required GitHub Actions secret is missing: $key" >&2
+              exit 2
+            fi
+          done
+          echo "Required Contabo credentials are present; values are not printed."
+
+      - name: Read-only account inventory and duplicate guard
+        id: inventory
+        shell: bash
+        env:
+          CONTABO_CLIENT_ID: ${{ secrets.CONTABO_CLIENT_ID }}
+          CONTABO_CLIENT_SECRET: ${{ secrets.CONTABO_CLIENT_SECRET }}
+          CONTABO_API_USER: ${{ secrets.CONTABO_API_USER }}
+          CONTABO_API_PASSWORD: ${{ secrets.CONTABO_API_PASSWORD }}
+          CONTABO_REGION: ${{ vars.CONTABO_REGION || 'EU' }}
+          IZAKHONO_RUNTIME_HOST_NAME: ${{ inputs.runtime_host_name }}
+        run: |
+          set -euo pipefail
+          inventory="$RUNNER_TEMP/contabo-inventory.tsv"
+          bash infra/contabo/inventory.sh > "$inventory"
+          if awk -F '\t' -v host="$IZAKHONO_RUNTIME_HOST_NAME" 'NR > 1 && $3 == host { found=1 } END { exit !found }' "$inventory"; then
+            echo "existing=true" >> "$GITHUB_OUTPUT"
+            echo "An instance with the requested runtime hostname already exists. No duplicate was created."
+            echo "Inspect the existing instance and bind it to the logical runtime identity."
+            exit 0
+          fi
+          echo "existing=false" >> "$GITHUB_OUTPUT"
+          echo "Read-only inventory completed; no matching runtime hostname was found."
+
+      - name: Provision selected profile
+        if: steps.inventory.outputs.existing != 'true'
+        shell: bash
+        env:
+          CONTABO_CLIENT_ID: ${{ secrets.CONTABO_CLIENT_ID }}
+          CONTABO_CLIENT_SECRET: ${{ secrets.CONTABO_CLIENT_SECRET }}
+          CONTABO_API_USER: ${{ secrets.CONTABO_API_USER }}
+          CONTABO_API_PASSWORD: ${{ secrets.CONTABO_API_PASSWORD }}
+          CONTABO_IMAGE_ID: ${{ secrets.CONTABO_IMAGE_ID }}
+          CONTABO_SSH_KEY_IDS: ${{ secrets.CONTABO_SSH_KEY_IDS }}
+          CONTABO_REGION: ${{ vars.CONTABO_REGION || 'EU' }}
+          CONTABO_PERIOD: ${{ vars.CONTABO_PERIOD || '1' }}
+          IZAKHONO_NODE_ID: ${{ inputs.node_id }}
+          IZAKHONO_RUNTIME_HOST_NAME: ${{ inputs.runtime_host_name }}
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/contabo-provision.log"
+          if bash infra/contabo/provision.sh "$PROFILE" > "$log" 2>&1; then
+            grep -q 'Provisioning request accepted' "$log"
+            echo "Contabo provisioning request accepted for the selected profile."
+            echo "Instance identifiers and provider response were withheld from public workflow logs."
+            echo "Next: inspect the Contabo console, verify host access and health, then bind the logical runtime."
+          else
+            echo "Provisioning failed. Provider output was withheld from public workflow logs; inspect the Contabo account and correct the inputs before retrying." >&2
+            exit 1
+          fi
+
+      - name: Explicitly keep public traffic disabled
+        run: echo "Provisioning does not enable public traffic or claim a live application deployment."
