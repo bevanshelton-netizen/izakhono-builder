@@ -99,6 +99,9 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   idempotency_key text NOT NULL,
   request_hash char(64) NOT NULL,
   approval_ref text,
+  provider_task_ref text,
+  provider_resource_id text,
+  version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
   attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   result_json jsonb NOT NULL DEFAULT '{}'::jsonb,
   error_code text,
@@ -107,6 +110,18 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   UNIQUE (organization_id, idempotency_key),
   FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id),
   FOREIGN KEY (organization_id, resource_id) REFERENCES cloud_resources(organization_id, id)
+);
+
+
+CREATE TABLE IF NOT EXISTS cloud_job_events (
+  id bigserial PRIMARY KEY,
+  organization_id text NOT NULL REFERENCES cloud_organizations(id),
+  job_id text NOT NULL,
+  from_state text,
+  to_state text NOT NULL,
+  event_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (organization_id, job_id) REFERENCES cloud_jobs(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_resource_events (
@@ -213,6 +228,7 @@ ALTER TABLE cloud_organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_resources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cloud_job_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_resource_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_usage_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_invoices ENABLE ROW LEVEL SECURITY;
@@ -236,6 +252,11 @@ CREATE POLICY cloud_resources_tenant_isolation ON cloud_resources
 
 DROP POLICY IF EXISTS cloud_jobs_tenant_isolation ON cloud_jobs;
 CREATE POLICY cloud_jobs_tenant_isolation ON cloud_jobs
+  USING (organization_id = current_setting('app.tenant_id', true))
+  WITH CHECK (organization_id = current_setting('app.tenant_id', true));
+
+DROP POLICY IF EXISTS cloud_job_events_tenant_isolation ON cloud_job_events;
+CREATE POLICY cloud_job_events_tenant_isolation ON cloud_job_events
   USING (organization_id = current_setting('app.tenant_id', true))
   WITH CHECK (organization_id = current_setting('app.tenant_id', true));
 
