@@ -98,7 +98,7 @@ export function submitInstanceJob({ store, intent, inventory, idempotencyKey }) 
   if (!intent || intent.type !== 'compute.instance' || intent.state !== 'planned') throw new Error('PLANNED_INSTANCE_INTENT_REQUIRED');
   const zoneKey = `${intent.region}/${intent.zone}`;
   const capacity = inventory?.zones?.[zoneKey];
-  if (!capacity || capacity.verified !== true || capacity.health_status && capacity.health_status !== 'healthy') {
+  if (!capacity || capacity.verified !== true || capacity.health_status !== 'healthy') {
     return Object.freeze({ accepted: false, status: 'capacity_unverified', mutation_performed: false });
   }
   const available = capacity.available || {};
@@ -108,7 +108,7 @@ export function submitInstanceJob({ store, intent, inventory, idempotencyKey }) 
   if (!enough) return Object.freeze({ accepted: false, status: 'insufficient_capacity', mutation_performed: false });
 
   const request = {
-    type: intent.type, intent_hash: intent.intent_hash, tenant_id: intent.tenant_id,
+    type: intent.type, tenant_id: intent.tenant_id,
     project_id: intent.project_id, region: intent.region, zone: intent.zone, spec: intent.spec
   };
   const result = store.create({
@@ -137,13 +137,14 @@ export function submitInstanceJob({ store, intent, inventory, idempotencyKey }) 
  */
 export async function beginInstanceProvisioning({
   store, jobId, organizationId, intent, inventory, provider, providerNode,
-  templateVmid, vmid, approval, reserveCapacity
+  templateVmid, vmid, approval, reserveCapacity, releaseCapacity
 }) {
   const job = store.get(jobId, organizationId);
   if (!job) throw new Error('JOB_NOT_FOUND');
   if (job.status !== 'queued') throw new Error('JOB_NOT_QUEUED');
   if (!approval || approval.enabled !== true || approval.ownerApproved !== true) throw new Error('OWNER_APPROVAL_REQUIRED');
   if (typeof reserveCapacity !== 'function') throw new Error('ATOMIC_CAPACITY_RESERVATION_REQUIRED');
+  if (typeof releaseCapacity !== 'function') throw new Error('CAPACITY_RELEASE_CALLBACK_REQUIRED');
   if (!provider || provider.provider !== 'proxmox-ve' || typeof provider.createInstance !== 'function') throw new Error('SUPPORTED_PROVIDER_ADAPTER_REQUIRED');
 
   const zoneKey = `${intent.region}/${intent.zone}`;
@@ -167,6 +168,7 @@ export async function beginInstanceProvisioning({
       result: { reservation_id: lease.reservation_id, provider: provider.provider, provider_node: providerNode, template_vmid: String(templateVmid) }
     });
   } catch (error) {
+    try { await releaseCapacity({ job, intent, reservation_id: lease.reservation_id, reason: 'provider_submission_failed' }); } catch { /* reservation reconciler must detect unreleased leases */ }
     return store.transition(job.id, organizationId, running.version, 'failed', {
       error_code: String(error?.code || error?.message || 'PROVIDER_SUBMISSION_FAILED').slice(0, 120),
       result: { reservation_id: lease.reservation_id }
