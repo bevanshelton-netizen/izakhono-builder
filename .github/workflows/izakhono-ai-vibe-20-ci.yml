@@ -1,0 +1,54 @@
+name: IZAKHONO AI 20.0 + VIBE 20.0 CI
+
+on:
+  push:
+    branches: [main, feat/izakhono-ai-vibe-20-foundation]
+    paths:
+      - 'products/izakhono-ai-vibe-20/**'
+      - 'products/izakhono-social/db/**'
+      - 'products/izakhono-social/engine/**'
+      - '.github/workflows/izakhono-ai-vibe-20-ci.yml'
+  pull_request:
+    paths:
+      - 'products/izakhono-ai-vibe-20/**'
+      - 'products/izakhono-social/db/**'
+      - 'products/izakhono-social/engine/**'
+      - '.github/workflows/izakhono-ai-vibe-20-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-vibe-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: products/izakhono-ai-vibe-20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: products/izakhono-ai-vibe-20/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Ensure no server secrets are embedded in client source
+        run: |
+          ! grep -R --line-number -E 'IZAKHONO_AI_GATEWAY_INTERNAL_KEY=[^<[:space:]][^[:space:]]+' app
+          ! grep -R --line-number -E 'x-izakhono-ai-key.*NEXT_PUBLIC_' app
+
+  connecta-engine:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: products/izakhono-social/engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
