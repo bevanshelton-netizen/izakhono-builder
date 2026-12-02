@@ -3,8 +3,22 @@
   "authority": "IZAKHONO",
   "purpose": "Seed the YHVH GOSPEL TV acquisition queue with publicly documented free/royalty-free Christian visual and music sources.",
   "critical_rule": "FREE_DOWNLOAD_OR_ROYALTY_FREE_DOES_NOT_EQUAL_BROADCAST_CLEARED. Every asset remains REVIEW_REQUIRED until its specific license, creator, commercial-use terms, territory, music/performer rights and any Content ID restrictions are recorded.",
-  "preferred_order": ["CC0", "Public Domain", "Explicit commercial royalty-free", "Commercial Creative Commons", "Free stock with explicit commercial terms", "Creator-granted written licence"],
-  "excluded": ["CC-BY-NC", "CC-BY-NC-SA", "unknown-license assets", "unverified reposts", "assets with unresolved music/performer rights", "assets whose terms prohibit broadcast/monetisation"],
+  "preferred_order": [
+    "CC0",
+    "Public Domain",
+    "Explicit commercial royalty-free",
+    "Commercial Creative Commons",
+    "Free stock with explicit commercial terms",
+    "Creator-granted written licence"
+  ],
+  "excluded": [
+    "CC-BY-NC",
+    "CC-BY-NC-SA",
+    "unknown-license assets",
+    "unverified reposts",
+    "assets with unresolved music/performer rights",
+    "assets whose terms prohibit broadcast/monetisation"
+  ],
   "seed_sources": [
     {
       "id": "pexels-church-service-28145145",
@@ -86,6 +100,105 @@
       "note": "Album page states tracks are CC0 and melodies are public domain; retain the license evidence and verify each individual track before ingestion."
     }
   ],
-  "acquisition_workflow": ["capture source URL", "capture license evidence", "download original asset", "hash asset", "record creator", "record license", "check commercial/broadcast rights", "check music/performer rights", "check territory", "technical QC", "owner rights decision", "ingest into vault"],
-  "broadcast_rule": "Only assets reaching READY through the YHVH Content Vault approval gate may enter the 24/7 playout engine."
+  "acquisition_workflow": [
+    "capture source URL",
+    "capture license evidence",
+    "download original asset",
+    "hash asset",
+    "record creator",
+    "record license",
+    "check commercial/broadcast rights",
+    "check music/performer rights",
+    "check territory",
+    "technical QC",
+    "owner rights decision",
+    "ingest into vault"
+  ],
+  "broadcast_rule": "Only assets reaching READY through the YHVH Content Vault approval gate may enter the 24/7 playout engine.",
+  "verified_starter_assets": [
+    {
+      "id": "ebible-web-audio-psalm001",
+      "source": "eBible.org / eBible.us",
+      "title": "World English Bible Audio — Psalm 1",
+      "assetUrl": "https://ebible.us/webaudio/Psalm001.mp3",
+      "license": "Public Domain",
+      "licenseEvidenceUrl": "https://ebible.us/webaudio/mp3.htm",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Official page states these recordings are public domain and may be downloaded, copied, mirrored and shared. Audio has not yet been copied into the IZAKHONO vault or technically QC'd."
+    },
+    {
+      "id": "ebible-web-audio-matthew01",
+      "source": "eBible.org / eBible.us",
+      "title": "World English Bible Audio — Matthew 1",
+      "assetUrl": "https://ebible.us/webaudio/Mat01.mp3",
+      "license": "Public Domain",
+      "licenseEvidenceUrl": "https://ebible.us/webaudio/mp3.htm",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Official page states these recordings are public domain and may be downloaded, copied, mirrored and shared. Audio has not yet been copied into the IZAKHONO vault or technically QC'd."
+    },
+    {
+      "id": "ebible-web-audio-mark01",
+      "source": "eBible.org / eBible.us",
+      "title": "World English Bible Audio — Mark 1",
+      "assetUrl": "https://ebible.us/webaudio/Mark01.mp3",
+      "license": "Public Domain",
+      "licenseEvidenceUrl": "https://ebible.us/webaudio/mp3.htm",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Official page states these recordings are public domain and may be downloaded, copied, mirrored and shared. Audio has not yet been copied into the IZAKHONO vault or technically QC'd."
+    },
+    {
+      "id": "ebible-web-audio-john01",
+      "source": "eBible.org / eBible.us",
+      "title": "World English Bible Audio — John 1",
+      "assetUrl": "https://ebible.us/webaudio/John01.mp3",
+      "license": "Public Domain",
+      "licenseEvidenceUrl": "https://ebible.us/webaudio/mp3.htm",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Official page states these recordings are public domain and may be downloaded, copied, mirrored and shared. Audio has not yet been copied into the IZAKHONO vault or technically QC'd."
+    },
+    {
+      "id": "fma-amazing-grace-timo-versemann",
+      "source": "Free Music Archive",
+      "title": "Amazing Grace — Timo Versemann",
+      "sourceUrl": "https://freemusicarchive.org/index.php/music/timoversemann/electronic-church-instrumentals/amazing-grace-1/",
+      "license": "CC0 1.0 Universal",
+      "licenseEvidenceUrl": "https://freemusicarchive.org/index.php/music/timoversemann/electronic-church-instrumentals/amazing-grace-1/",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Individual track page identifies CC0 1.0 Universal. Retain page evidence and confirm file identity after download."
+    },
+    {
+      "id": "fma-kyrie-eleison-timo-versemann",
+      "source": "Free Music Archive",
+      "title": "Kyrie Eleison — Timo Versemann",
+      "sourceUrl": "https://freemusicarchive.org/music/timoversemann/electronic-church-instrumentals/kyrie-eleison-1",
+      "license": "CC0 1.0 Universal",
+      "licenseEvidenceUrl": "https://freemusicarchive.org/music/timoversemann/electronic-church-instrumentals/kyrie-eleison-1",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Individual track page identifies CC0 1.0 Universal. Retain page evidence and confirm file identity after download."
+    },
+    {
+      "id": "fma-verleih-uns-frieden-timo-versemann",
+      "source": "Free Music Archive",
+      "title": "Verleih uns Frieden gnädiglich — Timo Versemann",
+      "sourceUrl": "https://freemusicarchive.org/music/timoversemann/verleih-uns-frieden-ep/verleih-uns-frieden-gnadiglich/",
+      "license": "CC0 1.0 Universal",
+      "licenseEvidenceUrl": "https://freemusicarchive.org/music/timoversemann/verleih-uns-frieden-ep/verleih-uns-frieden-gnadiglich/",
+      "status": "SOURCE_VERIFIED_NOT_INGESTED",
+      "broadcastStatus": "NOT_CLEARED",
+      "territories": [],
+      "note": "Individual track page identifies CC0 1.0 Universal. Retain page evidence and confirm file identity after download."
+    }
+  ]
 }
