@@ -3,42 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IZAKHONO HOST — Control Plane</title>
-<meta name="description" content="Owned-first hosting control plane for IZAKHONO customers.">
+<title>IZAKHONO HOST — Domain & Hosting Control Centre</title>
+<meta name="description" content="IZAKHONO-owned domain, DNS and website hosting control plane.">
+<meta name="theme-color" content="#07120f">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header><div class="brand"><span>IZ</span>AKHONO HOST</div><div class="pill" id="status">ENGINE CHECKING</div></header>
+<header>
+  <div class="brand"><span>IZ</span>AKHONO HOST <small>DOMAIN & HOSTING CONTROL CENTRE</small></div>
+  <div class="auth"><span class="pill" id="status">AUTH REQUIRED</span><input id="adminSecret" type="password" autocomplete="current-password" placeholder="Owner access key" aria-label="Owner access key"><button id="connect" type="button">Connect</button></div>
+</header>
 <main>
 <section class="hero">
-<div><div class="eyebrow">OWNED-FIRST HOSTING</div><h1>Domains. Sites. Email. <span>One control plane.</span></h1><p>Provision customer infrastructure without repeating dashboard work. Customer state stays in IZAKHONO HOST; provider APIs remain replaceable adapters.</p></div>
-<div class="heroCard"><strong>Customer #001</strong><b>!XQWAXQWAMILÉ HOLDINGS</b><code>xqwaxqwamile.com</code><button onclick="loadCustomer()">Load control plane</button></div>
+  <div><div class="eyebrow">OWNED-FIRST DIGITAL INFRASTRUCTURE</div><h1>Your domains.<br>Your servers.<br><span>Your platform.</span></h1><p>Manage customer domains, DNS, websites, certificates and hosting services through one IZAKHONO control plane. The native runtime is the target; external registrars and DNS providers remain replaceable adapters.</p>
+    <div class="heroFacts"><span>OWNED RUNTIME</span><span>DNS CONTROL</span><span>FORTRESS GOVERNANCE</span></div>
+  </div>
+  <div class="heroCard"><div class="eyebrow">INFRASTRUCTURE PRINCIPLE</div><strong>OWNED-FIRST.<br>EXTERNALLY REVERSIBLE.</strong><p class="muted">A domain or site is never labelled live without current registration, DNS, HTTPS and content evidence.</p><div class="heroState"><i></i><span id="runtimeState">Waiting for owner connection</span></div></div>
 </section>
-<section class="metrics" id="metrics"></section>
+
+<section class="metrics" id="metrics" aria-live="polite">
+  <div class="metric"><b>—</b><span>Customers</span></div><div class="metric"><b>—</b><span>Domains</span></div><div class="metric"><b>—</b><span>Websites</span></div><div class="metric"><b>—</b><span>Active jobs</span></div><div class="metric"><b>—</b><span>Unpaid invoices</span></div>
+</section>
+
+<section class="panel domainPanel">
+  <div class="sectionHead"><div><div class="eyebrow">DOMAIN PORTFOLIO</div><h2>Domains under management</h2><p class="muted">Registration, registrar ownership, expiry and DNS verification are tracked separately.</p></div><button id="refresh" class="secondary" type="button">Refresh portfolio</button></div>
+  <div class="tableWrap"><table class="domains"><thead><tr><th>Domain</th><th>Customer</th><th>Registrar</th><th>DNS</th><th>Website / SSL</th><th>Renewal</th></tr></thead><tbody id="domains"><tr><td colspan="6" class="empty">Connect with the owner access key to load domains.</td></tr></tbody></table></div>
+  <div class="notice"><strong>Registration boundary:</strong> IZAKHONO HOST manages the domain lifecycle and DNS. Actual domain purchases and transfers require a verified registrar account or accredited registrar partner. No domain is purchased automatically from this dashboard.</div>
+</section>
+
 <section class="grid">
-<div class="panel">
-<h2>Onboard customer</h2>
-<p class="muted">Creates the customer, domain, site, five planned mailboxes, invoice and typed provisioning jobs. It does not claim external services are live.</p>
-<form id="onboard">
-<input name="legal_name" value="!XQWAXQWAMILÉ HOLDINGS (PTY) LTD" required>
-<input name="trading_name" placeholder="Trading name">
-<input name="domain" value="xqwaxqwamile.com" required>
-<input name="email" placeholder="Customer email">
-<input name="phone" placeholder="Phone">
-<button type="submit">Create onboarding record</button>
-<div id="formMsg" class="msg"></div>
-</form>
-</div>
-<div class="panel">
-<h2>Provisioning pipeline</h2>
-<div id="jobs" class="jobs"><p class="muted">Unlock the control plane to view jobs.</p></div>
-</div>
+  <div class="panel">
+    <div class="eyebrow">CUSTOMER SETUP</div><h2>Onboard a domain and website</h2>
+    <p class="muted">Creates internal customer, domain, website, invoice and provisioning records. It does not buy a domain, change public DNS or publish a website by itself.</p>
+    <form id="onboard">
+      <label>Legal business / customer name<input name="legal_name" placeholder="Registered legal name" required maxlength="180"></label>
+      <label>Trading name<input name="trading_name" placeholder="Trading name (optional)" maxlength="180"></label>
+      <label>Requested domain<input name="domain" placeholder="example.com" required maxlength="253" autocapitalize="none"></label>
+      <label>Contact email<input name="email" type="email" placeholder="admin@example.com" maxlength="320"></label>
+      <label>Phone<input name="phone" type="tel" placeholder="+27 ..." maxlength="60"></label>
+      <button type="submit">Create internal onboarding record</button>
+      <div id="formMsg" class="msg" role="status"></div>
+    </form>
+  </div>
+  <div class="panel">
+    <div class="eyebrow">PROVISIONING</div><h2>Infrastructure jobs</h2>
+    <p class="muted">Typed, auditable jobs. Run only after the required provider credentials and owned runtime are configured.</p>
+    <div id="jobs" class="jobs"><p class="muted">Connect to load provisioning jobs.</p></div>
+  </div>
 </section>
+
 <section class="panel">
-<h2>Customer / service state</h2>
-<div id="customer" class="state"><p class="muted">No customer loaded.</p></div>
+  <div class="eyebrow">CUSTOMER & SERVICE RECORD</div><h2>Latest onboarding state</h2>
+  <div id="customer" class="state"><p class="muted">No customer loaded.</p></div>
 </section>
+<footer><span>IZAKHONO HOST</span><span>OWNED-FIRST · AUDITABLE · REVERSIBLE</span></footer>
 </main>
-<script src="/app.js"></script>
+<script src="/app.js" defer></script>
 </body>
 </html>
