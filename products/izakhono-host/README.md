@@ -2,6 +2,12 @@
 
 IZAKHONO HOST is the owned-first customer hosting control plane for domains, websites, SSL, DNS, email and billing.
 
+## Domain & hosting control centre
+
+The owner dashboard provides an authenticated domain portfolio, customer onboarding records, registrar/DNS/site/SSL status visibility, provisioning job controls and a latest-customer service view. Domain data is served by the owner-protected `/api/domains` endpoint. Dashboard data is rendered with DOM text nodes rather than injecting provider/customer values as HTML.
+
+The dashboard does not itself purchase domains, change registrar ownership, or claim DNS/HTTPS/public-live status. Registrar operations remain gated until an authorised registrar partner adapter is configured. See `DOMAIN-REGISTRATION-AND-TRANSFER.md`.
+
 ## Production architecture
 
 `IZAKHONO CODE → BUILDER → PROVISIONER → IZAKHONO logical node roles → execution-host capacity → CoreDNS/Caddy/TLS → native site runtime`
