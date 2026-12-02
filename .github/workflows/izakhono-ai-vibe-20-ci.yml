@@ -56,10 +56,6 @@ jobs:
           ! grep -R --line-number -E 'IZAKHONO_AI_GATEWAY_INTERNAL_KEY=[^<[:space:]][^[:space:]]+' app
           ! grep -R --line-number -E 'x-izakhono-ai-key.*NEXT_PUBLIC_' app
 
-        run: |
-          ! grep -R --line-number -E 'IZAKHONO_AI_GATEWAY_INTERNAL_KEY=[^<[:space:]][^[:space:]]+' app
-          ! grep -R --line-number -E 'x-izakhono-ai-key.*NEXT_PUBLIC_' app
-
   connecta-engine:
     runs-on: ubuntu-latest
     defaults:
