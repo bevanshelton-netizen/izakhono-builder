@@ -1,12 +1,13 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { trustedServiceBase } from '../../../../lib/internal-url.js';
 
 export const dynamic = 'force-dynamic';
 export async function POST(request) {
   const store = await cookies();
   const token = store.get('connecta_session')?.value;
-  const identityBase = String(process.env.CONNECTA_ENGINE_URL || '').trim().replace(/\/+$/, '');
-  const gatewayBase = String(process.env.IZAKHONO_AI_GATEWAY_URL || '').trim().replace(/\/+$/, '');
+  const identityBase = trustedServiceBase(process.env.CONNECTA_ENGINE_URL);
+  const gatewayBase = trustedServiceBase(process.env.IZAKHONO_AI_GATEWAY_URL);
   const gatewayKey = String(process.env.IZAKHONO_AI_GATEWAY_INTERNAL_KEY || '');
   if (!token || !identityBase) return NextResponse.json({ok:false,error:'Authentication required.'},{status:401});
   if (!gatewayBase || !gatewayKey) return NextResponse.json({ok:false,error:'IZAKHONO AI runtime is not configured.'},{status:503});
