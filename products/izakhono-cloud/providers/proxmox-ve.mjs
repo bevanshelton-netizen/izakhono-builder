@@ -37,8 +37,12 @@ export function createProxmoxAdapter(env = {}, fetchImpl = fetch) {
   async function request(path, { method = 'GET', body, idempotencyKey } = {}) {
     const response = await fetchImpl(url(path), {
       method,
-      headers: { ...headers(), ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {})
+      headers: {
+        ...headers(),
+        ...(body instanceof URLSearchParams ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
+      },
+      ...(body ? { body: body instanceof URLSearchParams ? body.toString() : JSON.stringify(body) } : {})
     });
     const raw = await response.text();
     let parsed;
@@ -93,7 +97,7 @@ export function createProxmoxAdapter(env = {}, fetchImpl = fetch) {
       });
       return request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu`, {
         method: 'POST',
-        body: Object.fromEntries(form.entries()),
+        body: form,
         idempotencyKey
       });
     },
