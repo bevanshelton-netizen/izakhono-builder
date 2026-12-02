@@ -46,13 +46,15 @@ test('provider submission requires owner approval and an atomic capacity lease',
     store, jobId: queued.job.id, organizationId: 'org_test', intent: instance, inventory: capacity,
     provider, providerNode: 'owned-node-a', templateVmid: 9000, vmid: 120,
     approval: { enabled: true, ownerApproved: false },
-    reserveCapacity: async () => ({ reserved: true, reservation_id: 'lease-1' })
+    reserveCapacity: async () => ({ reserved: true, reservation_id: 'lease-1' }),
+    releaseCapacity: async () => {}
   }), { message: 'OWNER_APPROVAL_REQUIRED' });
   const result = await beginInstanceProvisioning({
     store, jobId: queued.job.id, organizationId: 'org_test', intent: instance, inventory: capacity,
     provider, providerNode: 'owned-node-a', templateVmid: 9000, vmid: 120,
     approval: { enabled: true, ownerApproved: true, providerApprovalToken: 'approval', providerIdempotencyKey: 'provider-request-0001' },
-    reserveCapacity: async () => ({ reserved: true, reservation_id: 'lease-1' })
+    reserveCapacity: async () => ({ reserved: true, reservation_id: 'lease-1' }),
+    releaseCapacity: async () => {}
   });
   assert.equal(result.status, 'waiting_provider');
   assert.equal(result.provider_task_ref, 'UPID:demo');
