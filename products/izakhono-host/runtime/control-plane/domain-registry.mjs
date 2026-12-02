@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 const RESERVED = new Set([
   'www','mail','smtp','imap','pop','ftp','api','admin','administrator',
-  'root','registry','registrar','iana','icann','iin​​na','ns1','ns2',
+  'root','registry','registrar','iana','icann','iinna','ns1','ns2',
   'dns','status','support','help','security','abuse','postmaster'
 ]);
 const STATUSES = new Set(['pending_verification','active','suspended','expired','transferred']);
