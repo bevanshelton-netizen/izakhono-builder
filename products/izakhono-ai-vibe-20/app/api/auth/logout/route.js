@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { trustedServiceBase } from '../../../../lib/internal-url.js';
 
 export async function POST() {
   const store = await cookies();
