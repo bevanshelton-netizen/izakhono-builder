@@ -31,7 +31,7 @@ test('compute mutation is denied by default', async () => {
   const mock = mockFetch();
   const adapter = createProxmoxAdapter(credentials, mock.fetch);
   await assert.rejects(adapter.createInstance({
-    node: 'compute-a', vmid: 120, spec: { name: 'test', vcpu: 2, memory_mib: 4096, disk_gib: 40 },
+    node: 'compute-a', templateVmid: 9000, vmid: 120, spec: { name: 'test', vcpu: 2, memory_mib: 4096, disk_gib: 40 },
     approvalToken: 'owner-secret', idempotencyKey: 'request-00000001'
   }), { message: 'CLOUD_MUTATIONS_DISABLED' });
   assert.equal(mock.calls.length, 0);
@@ -69,6 +69,10 @@ test('approved mutation sends a request only after all gates pass', async () => 
   assert.equal(mock.calls.length, 1);
   assert.equal(mock.calls[0].options.method, 'POST');
   assert.equal(mock.calls[0].options.headers['Idempotency-Key'], 'request-00000001');
+  assert.match(mock.calls[0].url, /9000\\/clone$/);
+  assert.match(mock.calls[0].options.body, /newid=120/);
+  assert.equal(mock.calls[0].options.headers['Content-Type'], 'application/x-www-form-urlencoded');
+  assert.equal(mock.calls[1].options.method, 'PUT');
 });
 
 test('refuses insecure Proxmox endpoints before network access', async () => {
