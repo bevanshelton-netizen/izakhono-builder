@@ -144,6 +144,7 @@ export class IKhokhaProvider implements PaymentProvider {
   }
 
   async createPaymentLink(input: CreatePaymentInput): Promise<PaymentLink> {
+    if (input.mode !== 'live') throw new Error('iKhokha payment creation requires explicit mode: live; no test mode is assumed');
     const path = '/public-api/v1/api/payment';
     const body = JSON.stringify({
       entityID: this.config.entityId,
@@ -151,7 +152,7 @@ export class IKhokhaProvider implements PaymentProvider {
       amount: input.amountMinor,
       currency: input.currency,
       requesterUrl: input.requesterUrl,
-      mode: input.mode ?? 'live',
+      mode: input.mode,
       description: input.description,
       externalTransactionID: input.externalTransactionId,
       urls: {
