@@ -76,6 +76,8 @@ IZAKHONO HOST — tenant / domain / identity control plane
 
 ## 4. Canonical domain and mailbox onboarding
 
+The intended IZAKHONO corporate email identity is `bevans@izakhonoafrica.co.za`; the proposed mail endpoints are `mail.izakhonoafrica.co.za` and `webmail.izakhonoafrica.co.za`. This is an identity/configuration decision, not verified registration. The source readiness registry contains a 25 September 2026 unregistered observation; it is stale and must be replaced by a current registrar/registry and authoritative DNS check before activation. Keep sender identities disabled until ownership and live DNS are proven.
+
 The first portfolio domains documented for the platform are:
 
 - IZAKHONO Africa — `izakhonoafrica.co.za`
@@ -134,7 +136,7 @@ A message accepted by the local SMTP server is not evidence of inbox placement. 
 | Mailbox inventory | Source manifests exist; addresses are not thereby provisioned |
 | Corporate deliverability | Not verified; obtain the exact rejection/bounce diagnostics before diagnosing any one cause |
 
-**No production mailbox is declared live by this register.** The current state is software/source prepared, infrastructure and external acceptance pending.
+**No production mailbox is declared live by this register.** The current state is software/source prepared, intended domain ownership not yet re-verified, infrastructure and external acceptance pending.
 
 ## 7. Immediate completion sequence
 
