@@ -34,7 +34,7 @@ This foundation implements a deterministic resource-intent model and a Proxmox V
 - test/simulation from real provider mutation;
 - usage metering from payment collection.
 
-The adapter is read-only by default. Mutations require an explicit runtime enable flag, an owner approval token, an idempotency key and an allowed target node. Credentials are supplied only through the execution environment and must never be committed.
+The adapter is read-only by default. Mutations require an explicit runtime enable flag, an owner approval token, an idempotency key and an allowed target node. Instance creation clones a catalog-approved Proxmox template and returns an asynchronous task; the orchestration worker must verify task completion before separately configuring the instance. Disk sizing is a template/catalog policy and must be validated before provisioning. Credentials are supplied only through the execution environment and must never be committed.
 
 ## Proxmox adapter
 
@@ -47,6 +47,13 @@ The adapter refuses mutation unless all gates are satisfied:
 - the target node is in `IZCLOUD_ALLOWED_NODES`
 - TLS verification remains enabled
 - required provider credentials are present
+
+## Control-plane and commercial foundations
+
+- `migrations/001_cloud_control_plane.sql` defines organizations, projects, regions, zones, capacity inventory, resources, jobs, events, usage, price books, invoices and tenant isolation policies.
+- `api/openapi.yaml` defines the initial customer API surface for catalog, regions, instance planning, resource submission and job inspection.
+- `runtime/metering.mjs` creates content-hashed usage events and prices them only against an approved versioned price book. It does not issue invoices or request payment.
+- Tenant/project composite foreign keys prevent cross-organization resource and invoice relationships at the database layer.
 
 ## Local checks
 
