@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMemoryCloudJobStore, submitInstanceJob, beginInstanceProvisioning } from '../runtime/job-engine.mjs';
+import { createMemoryCloudJobStore, submitInstanceJob, beginInstanceProvisioning, advanceInstanceProvisioning } from '../runtime/job-engine.mjs';
 import { createResourceIntent } from '../runtime/resource-model.mjs';
 
 const spec = { name: 'cloud-test', image: 'ubuntu-24-04', region: 'za-jhb-1', zone: 'za-jhb-1a', vcpu: 2, memory_mib: 4096, disk_gib: 40 };
@@ -58,4 +58,61 @@ test('provider submission requires owner approval and an atomic capacity lease',
   });
   assert.equal(result.status, 'waiting_provider');
   assert.equal(result.provider_task_ref, 'UPID:demo');
+});
+
+test('clone and configure provider tasks must both finish before job success', async () => {
+  const store = createMemoryCloudJobStore();
+  const instance = intent();
+  const queued = submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0011' });
+  const provider = {
+    provider: 'proxmox-ve',
+    async createInstance() { return { task: 'UPID:clone' }; },
+    async getTaskStatus(node, taskRef) { return { status: 'stopped', exitstatus: 'OK', taskRef }; },
+    async configureInstance() { return { task: 'UPID:config' }; }
+  };
+  const approval = { enabled: true, ownerApproved: true, providerApprovalToken: 'approval', providerIdempotencyKey: 'provider-request-0011', configureIdempotencyKey: 'provider-config-0011' };
+  let job = await beginInstanceProvisioning({
+    store, jobId: queued.job.id, organizationId: 'org_test', intent: instance, inventory: capacity,
+    provider, providerNode: 'owned-node-a', templateVmid: 9000, vmid: 131, approval,
+    reserveCapacity: async () => ({ reserved: true, reservation_id: 'lease-11' }),
+    releaseCapacity: async () => {}
+  });
+  assert.equal(job.status, 'waiting_provider');
+  job = await advanceInstanceProvisioning({
+    store, jobId: job.id, organizationId: 'org_test', provider, providerNode: 'owned-node-a',
+    vmid: 131, intent: instance, approval, releaseCapacity: async () => {}, commitCapacity: async () => {}
+  });
+  assert.equal(job.status, 'configuring');
+  job = await advanceInstanceProvisioning({
+    store, jobId: job.id, organizationId: 'org_test', provider, providerNode: 'owned-node-a',
+    vmid: 131, intent: instance, approval, releaseCapacity: async () => {}, commitCapacity: async () => {}
+  });
+  assert.equal(job.status, 'succeeded');
+});
+
+test('failed provider task retains capacity until reconciliation', async () => {
+  const store = createMemoryCloudJobStore();
+  const instance = intent();
+  const queued = submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0012' });
+  const provider = {
+    provider: 'proxmox-ve',
+    async createInstance() { return { task: 'UPID:bad-clone' }; },
+    async getTaskStatus() { return { status: 'stopped', exitstatus: 'ERROR: clone failed' }; }
+  };
+  const job = await beginInstanceProvisioning({
+    store, jobId: queued.job.id, organizationId: 'org_test', intent: instance, inventory: capacity,
+    provider, providerNode: 'owned-node-a', templateVmid: 9000, vmid: 132,
+    approval: { enabled: true, ownerApproved: true, providerApprovalToken: 'approval', providerIdempotencyKey: 'provider-request-0012' },
+    reserveCapacity: async () => ({ reserved: true, reservation_id: 'lease-12' }),
+    releaseCapacity: async () => {}
+  });
+  let released = false;
+  const failed = await advanceInstanceProvisioning({
+    store, jobId: job.id, organizationId: 'org_test', provider, providerNode: 'owned-node-a',
+    vmid: 132, intent: instance, approval: { enabled: true, ownerApproved: true },
+    releaseCapacity: async () => { released = true; }
+  });
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.result.capacity_retained_for_reconciliation, true);
+  assert.equal(released, false);
 });
