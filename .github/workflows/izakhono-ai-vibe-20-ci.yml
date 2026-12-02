@@ -34,6 +34,19 @@ jobs:
           cache-dependency-path: products/izakhono-ai-vibe-20/package.json
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - name: Validate owned Docker build and Compose topology
+        run: |
+          docker build -f Dockerfile -t izakhono-ai-vibe-20:ci .
+          sudo mkdir -p /etc/izakhono/apps
+          sudo tee /etc/izakhono/apps/izakhono-ai-vibe-20.env >/dev/null <<'EOF'
+          CONNECTA_ENGINE_URL=http://engine:4100
+          IZAKHONO_AI_GATEWAY_URL=http://host.docker.internal:9595
+          IZAKHONO_AI_GATEWAY_INTERNAL_KEY=ci-only-key
+          IZAKHONO_AI_ENTITY_ID=ci-entity
+          IZAKHONO_AI_PRODUCT_ID=ci-product
+          EOF
+          docker compose -f docker-compose.owned.yml config >/dev/null
+          sudo rm -f /etc/izakhono/apps/izakhono-ai-vibe-20.env
       - name: Ensure no server secrets are embedded in client source
         run: |
           ! grep -R --line-number -E 'IZAKHONO_AI_GATEWAY_INTERNAL_KEY=[^<[:space:]][^[:space:]]+' app
