@@ -2,15 +2,15 @@
 /**
  * IZAKHONO SOFTWARE NODE v1
  *
- * Software is the infrastructure unit. A node is instantiated in the
- * available execution substrate and promoted only after runtime evidence.
- * No physical-server prerequisite exists in this contract.
+ * NODE01 is a stable logical software identity. Execution environments are
+ * separately identified, replaceable substrates. No physical-server
+ * prerequisite exists for software-level instantiation or testing.
  */
 
 import fs from 'node:fs';
 import os from 'node:os';
-import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { validateRuntimeBinding } from './node-runtime-adapter.mjs';
 
 const ROOT = process.env.IZAKHONO_NODE_STORAGE_PATH || `${process.cwd()}/.izakhono-node`;
 const STATE = `${ROOT}/software-node.json`;
@@ -33,22 +33,25 @@ function read(path) {
 function instantiate(request = {}) {
   mkdir();
   const existing = read(STATE);
-  const nodeId = existing?.nodeId || request.nodeId || process.env.IZAKHONO_NODE_ID ||
-    `snode-${crypto.randomUUID().slice(0, 12)}`;
+  const logicalNodeId = request.logicalNodeId || process.env.IZAKHONO_LOGICAL_NODE_ID || 'NODE01';
   const substrate = request.substrate || process.env.IZAKHONO_NODE_SUBSTRATE || 'local-software';
   const state = {
     contract: 'izakhono.software-node/v1',
-    nodeId,
+    logicalNodeId,
+    identityType: 'software-runtime',
     status: 'instantiated',
-    substrate,
-    hostname: os.hostname(),
-    runtime: { node: process.version, platform: process.platform, arch: process.arch },
-    capabilities: {
-      process: true,
-      persistentStorage: true,
-      containerRuntime: has('docker') || has('podman'),
-      http: true,
-      https: true
+    runtimeBinding: existing?.runtimeBinding || null,
+    executionEnvironment: {
+      substrate,
+      locator: { hostname: os.hostname() },
+      runtime: { node: process.version, platform: process.platform, arch: process.arch },
+      capabilities: {
+        process: true,
+        persistentStorage: true,
+        containerRuntime: has('docker') || has('podman'),
+        http: true,
+        https: true
+      }
     },
     createdAt: existing?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -60,36 +63,60 @@ function instantiate(request = {}) {
 function heartbeat() {
   mkdir();
   const state = read(STATE) || instantiate();
+  const bindingErrors = state.runtimeBinding ? validateRuntimeBinding(state.runtimeBinding) : ['runtime-binding-not-configured'];
   const payload = {
     contract: 'izakhono.node-heartbeat/v1',
-    nodeId: state.nodeId,
+    nodeId: state.logicalNodeId,
+    logicalNodeId: state.logicalNodeId,
+    identityType: state.identityType,
     timestamp: new Date().toISOString(),
-    health: 'healthy',
+    health: 'software-healthy',
     checks: {
-      nodeReachable: true,
+      softwareProcessReady: true,
       persistentStorageReady: fs.existsSync(ROOT),
-      containerRuntimeReady: state.capabilities.containerRuntime,
-      monitoringOnline: true
-    }
+      containerRuntimeReady: state.executionEnvironment.capabilities.containerRuntime,
+      runtimeBindingEligible: bindingErrors.length === 0
+    },
+    runtimeBindingErrors: bindingErrors
   };
   write(HEARTBEAT, payload);
   return payload;
 }
 
+function bindRuntime(request = {}) {
+  const state = read(STATE) || instantiate();
+  const binding = request.binding || null;
+  const errors = validateRuntimeBinding(binding);
+  state.runtimeBinding = binding;
+  state.status = errors.length ? 'instantiated' : 'runtime-bound';
+  state.updatedAt = new Date().toISOString();
+  write(STATE, state);
+  return { logicalNodeId: state.logicalNodeId, status: state.status, eligible: errors.length === 0, errors };
+}
+
 function promote(request = {}) {
   const state = read(STATE) || instantiate(request);
   const beat = heartbeat();
+  const bindingErrors = validateRuntimeBinding(state.runtimeBinding);
   const required = [
-    beat.checks.nodeReachable,
+    beat.checks.softwareProcessReady,
     beat.checks.persistentStorageReady,
-    beat.checks.monitoringOnline
+    beat.checks.runtimeBindingEligible
   ];
-  if (!required.every(Boolean)) return { status: 'waiting', reason: 'required-evidence-missing', nodeId: state.nodeId, heartbeat: beat };
+  if (!required.every(Boolean) || bindingErrors.length) {
+    return {
+      status: 'waiting',
+      reason: 'verified-runtime-binding-required',
+      logicalNodeId: state.logicalNodeId,
+      bindingErrors,
+      heartbeat: beat
+    };
+  }
   state.status = 'eligible';
   state.updatedAt = new Date().toISOString();
   state.promotion = { status: 'eligible', requestId: request.requestId || null, evidence: beat };
   write(STATE, state);
-  return { contract: 'izakhono.software-node/v1', status: 'eligible', nodeId: state.nodeId, substrate: state.substrate, heartbeat: beat };
+  return { contract: 'izakhono.software-node/v1', status: 'eligible', logicalNodeId: state.logicalNodeId, runtimeBinding: state.runtimeBinding, heartbeat: beat };
 }
 
 function inspect() {
@@ -101,7 +128,8 @@ function inspect() {
 const input = process.argv[2] ? JSON.parse(process.argv[2]) : { operation: 'inspect' };
 const result = input.operation === 'instantiate' ? instantiate(input)
   : input.operation === 'heartbeat' ? heartbeat()
+  : input.operation === 'bind-runtime' ? bindRuntime(input)
   : input.operation === 'promote' ? promote(input)
   : input.operation === 'inspect' ? inspect()
-  : { status: 'failed', reason: 'unsupported-operation', supported: ['instantiate', 'heartbeat', 'promote', 'inspect'] };
+  : { status: 'failed', reason: 'unsupported-operation', supported: ['instantiate', 'heartbeat', 'bind-runtime', 'promote', 'inspect'] };
 console.log(JSON.stringify(result, null, 2));
