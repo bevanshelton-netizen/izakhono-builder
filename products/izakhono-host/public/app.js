@@ -50,6 +50,15 @@ function renderDomains(domains=[]) {
     body.append(row);
   }
 }
+function renderZones(zones=[]) {
+  const body=$('#zones'); body.replaceChildren();
+  if(!zones.length){const row=node('tr');cell(row,'No zones have been created in the IZAKHONO DNS control plane.','empty');row.firstChild.colSpan=6;body.append(row);return;}
+  for(const zone of zones){
+    const row=node('tr');cell(row,zone.zone_name,'domainName');const state=node('td');state.append(statusLabel(zone.status));row.append(state);
+    cell(row,zone.serial);cell(row,zone.primary_nameserver);cell(row,zone.secondary_nameserver);
+    cell(row,Number(zone.enabled_records||0)+' / '+Number(zone.record_count||0)+' enabled');body.append(row);
+  }
+}
 function renderCustomer(latest={}) {
   const host=$('#customer'); host.replaceChildren();
   const values=[
@@ -72,8 +81,8 @@ function renderJobs(items=[]) {
   }
 }
 async function loadDashboard() {
-  const [dashboard, domainData, jobData] = await Promise.all([api('/api/dashboard'),api('/api/domains'),api('/api/jobs')]);
-  renderMetrics(dashboard.metrics);renderCustomer(dashboard.latest);renderDomains(domainData.domains);renderJobs(jobData.jobs);
+  const [dashboard, domainData, jobData, dnsData] = await Promise.all([api('/api/dashboard'),api('/api/domains'),api('/api/jobs'),api('/api/dns/zones')]);
+  renderMetrics(dashboard.metrics);renderCustomer(dashboard.latest);renderDomains(domainData.domains);renderJobs(jobData.jobs);renderZones(dnsData.zones);
   setStatus('ENGINE CONNECTED',true);
 }
 async function connect() {
