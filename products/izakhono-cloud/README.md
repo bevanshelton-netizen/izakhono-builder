@@ -26,7 +26,7 @@ It is not a Hetzner reseller or a wrapper around one cloud vendor. The control p
 
 ## Current implementation scope
 
-This foundation implements a deterministic resource-intent model and a Proxmox VE adapter contract. It deliberately separates:
+This foundation implements deterministic resource intents, a Proxmox VE adapter contract, asynchronous job orchestration, a PostgreSQL-backed transactional job store, tenant-scoped schema, OpenAPI and metering primitives. It deliberately separates:
 
 - resource planning from provider execution;
 - logical NODE identities from execution environments;
@@ -50,7 +50,9 @@ The adapter refuses mutation unless all gates are satisfied:
 
 ## Control-plane and commercial foundations
 
-- `migrations/001_cloud_control_plane.sql` defines organizations, projects, regions, zones, capacity inventory, resources, jobs, events, usage, price books, invoices and tenant isolation policies.
+- `migrations/001_cloud_control_plane.sql` defines organizations, projects, regions, zones, capacity inventory, resources, jobs, job events, usage, price books, invoices and tenant isolation policies.
+- `runtime/job-engine.mjs` queues against verified capacity, enforces idempotency and tenant scope, and coordinates asynchronous clone/configure tasks. It does not start instances.
+- `runtime/postgres-job-store.mjs` provides transactional job persistence, tenant context, version-checked state transitions and job event history. The memory store is test/development-only.
 - `api/openapi.yaml` defines the initial customer API surface for catalog, regions, instance planning, resource submission and job inspection.
 - `runtime/metering.mjs` creates content-hashed usage events and prices them only against an approved versioned price book. It does not issue invoices or request payment.
 - Tenant/project composite foreign keys prevent cross-organization resource and invoice relationships at the database layer.
@@ -78,7 +80,7 @@ No external network, provider credentials, physical infrastructure, cloud spend 
 ## Roadmap
 
 - **Foundation:** resource model, policy gates, provider contract, Proxmox adapter and tests.
-- **Control plane:** persistent PostgreSQL schema, tenant/RBAC/audit, job queue, idempotency ledger and API.
+- **Control plane:** authenticated API integration, production PostgreSQL/RLS role verification, durable queue worker, reservation reconciliation and audit.
 - **Network/storage:** SDN, IPAM, security groups, volumes, snapshots, object storage and recovery.
 - **Console/commerce:** customer portal, catalog, usage ledger, invoices and approved payment integration.
 - **Owned infrastructure:** capacity inventory, procurement/colocation decision, private staging, acceptance, then production regions and failure-domain resilience.
