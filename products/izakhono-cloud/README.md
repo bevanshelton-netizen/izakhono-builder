@@ -54,7 +54,8 @@ The adapter refuses mutation unless all gates are satisfied:
 - `runtime/job-engine.mjs` queues against verified capacity, enforces idempotency and tenant scope, and coordinates asynchronous clone/configure tasks. It does not start instances.
 - `runtime/postgres-job-store.mjs` provides transactional job persistence, tenant context, version-checked state transitions and job event history. The memory store is test/development-only.
 - `runtime/postgres-capacity-reservations.mjs` locks verified owned capacity, atomically reserves CPU/RAM/disk, and provides commit/release operations for tenant-scoped leases. Provider failures with ambiguous outcomes retain capacity until reconciliation rather than risking overbooking.
-- `api/openapi.yaml` defines the initial customer API surface for catalog, regions, instance planning, resource submission and job inspection.
+- `api/openapi.yaml` defines the initial customer API surface for catalog, regions, instance/network/volume planning, resource submission and job inspection.
+- `api/handler.mjs` implements an injected-authenticator HTTP handler with organization/project scope, body-size limits, sanitized job responses and non-mutating planning/submission routes. It returns an explicit non-production health response and does not execute provider mutations.
 - `runtime/metering.mjs` creates content-hashed usage events and prices them only against an approved versioned price book. It does not issue invoices or request payment.
 - Tenant/project composite foreign keys prevent cross-organization resource and invoice relationships at the database layer.
 
