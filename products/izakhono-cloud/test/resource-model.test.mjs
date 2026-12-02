@@ -32,7 +32,7 @@ test('planning fails closed when the zone has no verified capacity', () => {
 
 test('planning returns a non-mutating reservation only against sufficient inventory', () => {
   const intent = createResourceIntent({ tenantId: 't1', projectId: 'p1', spec });
-  const plan = planInstance(intent, { zones: { 'za-jhb-1/za-jhb-1a': { provider: 'proxmox-ve', provider_node: 'compute-a', available: { vcpu: 16, memory_mib: 32768, disk_gib: 500 } } } });
+  const plan = planInstance(intent, { zones: { 'za-jhb-1/za-jhb-1a': { provider: 'proxmox-ve', provider_node: 'compute-a', verified: true, health_status: 'healthy', available: { vcpu: 16, memory_mib: 32768, disk_gib: 500 } } } });
   assert.equal(plan.accepted, true);
   assert.equal(plan.mutation_performed, false);
   assert.equal(plan.requires_owner_approval, true);
