@@ -815,7 +815,7 @@ async function vibeFeed(req, res, account) {
       where v.moderation_state='allowed'
         and m.moderation_state='allowed'
         and a.status='active'
-        and (v.visibility='public' or v.author_id=$1)
+        and (v.visibility='public' or v.author_id=$1 or (v.visibility='followers' and exists(select 1 from follows vf where vf.follower_id=$1 and vf.followed_id=v.author_id)))
         and not exists(
           select 1 from safety_blocks sb
           where (sb.blocker_id=$1 and sb.blocked_id=v.author_id)
@@ -905,6 +905,29 @@ async function toggleVibeLike(req, res, account, videoId) {
   }
   const count = await query('select count(*)::int as count from vibe_video_likes where video_id=$1', [videoId]);
   return send(res, 200, { ok: true, liked: body.active !== false, likeCount: count.rows[0]?.count || 0 });
+}
+
+
+async function vibeComments(req, res, account, videoId) {
+  const requested = Number.parseInt(new URL(req.url, 'http://connecta.local').searchParams.get('limit') || '50', 10);
+  const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 100) : 50;
+  const video = await query(
+    `select id from vibe_video_posts
+      where id=$1 and moderation_state='allowed'
+        and (visibility='public' or author_id=$2 or (visibility='followers' and exists(select 1 from follows f where f.follower_id=$2 and f.followed_id=author_id)))
+      limit 1`,
+    [videoId, account.id],
+  );
+  if (!video.rowCount) return send(res, 404, { ok: false, error: 'Video not found' });
+  const result = await query(
+    `select c.id,c.body,c.created_at,p.handle,p.display_name,p.avatar_key
+       from vibe_video_comments c
+       join profiles p on p.account_id=c.author_id
+      where c.video_id=$1 and c.moderation_state='allowed'
+      order by c.created_at asc limit $2`,
+    [videoId, limit],
+  );
+  return send(res, 200, { ok: true, comments: result.rows });
 }
 
 async function createVibeComment(req, res, account, videoId) {
@@ -1147,6 +1170,7 @@ async function route(req, res) {
   const vibeLikeMatch = url.pathname.match(/^\/v1\/vibe\/videos\/([0-9a-f-]+)\/likes$/i);
   if (req.method === 'POST' && vibeLikeMatch) return toggleVibeLike(req, res, account, vibeLikeMatch[1]);
   const vibeCommentMatch = url.pathname.match(/^\/v1\/vibe\/videos\/([0-9a-f-]+)\/comments$/i);
+  if (req.method === 'GET' && vibeCommentMatch) return vibeComments(req, res, account, vibeCommentMatch[1]);
   if (req.method === 'POST' && vibeCommentMatch) return createVibeComment(req, res, account, vibeCommentMatch[1]);
 
   if (req.method === 'GET' && url.pathname === '/v1/feed') return feed(req, res, account);
