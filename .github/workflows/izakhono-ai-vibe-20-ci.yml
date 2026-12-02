@@ -7,6 +7,8 @@ on:
       - 'products/izakhono-ai-vibe-20/**'
       - 'products/izakhono-social/db/**'
       - 'products/izakhono-social/engine/**'
+      - 'products/izakhono-node/profiles/izakhono-ai-vibe-20.staging.json'
+      - 'products/izakhono-ai-vibe-20/deploy_owned_staging.py'
       - '.github/workflows/izakhono-ai-vibe-20-ci.yml'
   pull_request:
     paths:
@@ -47,7 +49,13 @@ jobs:
           EOF
           docker compose -f docker-compose.owned.yml config >/dev/null
           sudo rm -f /etc/izakhono/apps/izakhono-ai-vibe-20.env
-      - name: Ensure no server secrets are embedded in client source
+      - name: Validate owned NODE deployment profile and client source hygiene
+        run: |
+          python3 -m py_compile deploy_owned_staging.py
+          python3 -m json.tool ../izakhono-node/profiles/izakhono-ai-vibe-20.staging.json >/dev/null
+          ! grep -R --line-number -E 'IZAKHONO_AI_GATEWAY_INTERNAL_KEY=[^<[:space:]][^[:space:]]+' app
+          ! grep -R --line-number -E 'x-izakhono-ai-key.*NEXT_PUBLIC_' app
+
         run: |
           ! grep -R --line-number -E 'IZAKHONO_AI_GATEWAY_INTERNAL_KEY=[^<[:space:]][^[:space:]]+' app
           ! grep -R --line-number -E 'x-izakhono-ai-key.*NEXT_PUBLIC_' app
