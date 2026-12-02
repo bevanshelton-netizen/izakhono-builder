@@ -24,12 +24,12 @@ test('idempotency replays same request and rejects same key with different inten
   assert.equal(replay.created, false);
   assert.equal(replay.job.id, first.job.id);
   const different = createResourceIntent({ tenantId: 'org_test', projectId: 'project_test', spec: { ...spec, vcpu: 4 } });
-  assert.throws(() => submitInstanceJob({ store, intent: different, inventory: capacity, idempotencyKey: 'cloud-request-0003' }), { message: 'IDEMPOTENCY_KEY_REQUEST_CONFLICT' });
+  await assert.rejects(submitInstanceJob({ store, intent: different, inventory: capacity, idempotencyKey: 'cloud-request-0003' }), { message: 'IDEMPOTENCY_KEY_REQUEST_CONFLICT' });
 });
 
 test('job reads and events are tenant-scoped and transitions use versions', async () => {
   const store = createMemoryCloudJobStore();
-  const queued = submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0004' });
+  const queued = await submitInstanceJob({ store, intent: intent(), inventory: capacity, idempotencyKey: 'cloud-request-0004' });
   assert.equal(store.get(queued.job.id, 'other-org'), null);
   assert.equal(store.listEvents(queued.job.id, 'other-org').length, 0);
   const running = store.transition(queued.job.id, 'org_test', queued.job.version, 'running');
