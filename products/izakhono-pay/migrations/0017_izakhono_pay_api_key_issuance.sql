@@ -1,4 +1,4 @@
 -- IZAKHONO PAY merchant API-key issuance foundation.
--- Raw keys are never stored; only SHA-256 hashes are persisted.
-CREATE INDEX IF NOT EXISTS idx_pay_api_keys_merchant_status
-  ON pay_api_keys(merchant_id,status);
+-- Schema creation and indexes are consolidated in migration 0021 so existing
+-- environments that already recorded this migration can safely upgrade.
+-- Raw API keys are never stored; only SHA-256 hashes are persisted.
