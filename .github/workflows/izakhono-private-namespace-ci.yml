@@ -33,6 +33,18 @@ jobs:
         run: npx --yes tsx@4.20.3 registry/private-tld.test.ts
       - name: Validate both private zones and reserved identities
         run: node products/izakhono-domain/validate-domain.mjs
+      - name: Validate private VPN and recursion boundary
+        run: node products/izakhono-domain/validate-vpn-access.mjs
+      - name: Validate private VPN Compose configuration
+        env:
+          WIREGUARD_IMAGE: lscr.io/linuxserver/wireguard:latest
+          SERVER_PUBLIC_ENDPOINT: 198.51.100.1
+          WG_LISTEN_PORT: 51820
+        run: docker compose -f products/izakhono-domain/docker-compose.vpn.yml config
+      - name: Build and validate Unbound configuration
+        run: |
+          docker build -t izakhono-private-unbound-ci products/izakhono-domain/unbound
+          docker run --rm --entrypoint unbound-checkconf izakhono-private-unbound-ci /etc/unbound/unbound.conf
       - name: Validate resolver compose configuration
         run: docker compose -f products/izakhono-domain/docker-compose.yml config
       - name: Start CoreDNS and query .iz reservation
