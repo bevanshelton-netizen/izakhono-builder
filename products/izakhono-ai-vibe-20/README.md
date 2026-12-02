@@ -84,3 +84,50 @@ Create a tracked implementation plan and contract tests for:
 4. acceptance test matrix with local/CI evidence.
 
 Do not mark the slice complete until code, tests and runtime evidence exist.
+
+## Implemented private-beta foundation (feature branch)
+
+The current branch now contains a runnable Next.js application at this product path, with separate \`/ai\` and \`/vibe\` experiences.
+
+### AI 20.0 — implemented slice
+
+- CONNECTA account login/registration using an HTTP-only \`connecta_session\` cookie.
+- Server-side session validation against the existing CONNECTA engine.
+- Subscriber access check through the existing IZAKHONO AI Gateway.
+- Server-side gateway credentials; no AI gateway key is sent to the browser.
+- AI requests explicitly ask for the owned route and reject a response unless the gateway confirms \`route: owned\`.
+- Conversation state is currently held in page memory only.
+
+### VIBE 20.0 — implemented slice
+
+- Reuses CONNECTA identity, session validation, existing media storage and moderation.
+- MP4/WebM video upload through the existing authenticated media API, with a 25 MB MVP limit and container-signature validation.
+- New VIBE video, like and comment tables in \`products/izakhono-social/db/0011_vibe_video.sql\`.
+- Authenticated chronological feed, likes and comments.
+- Private moderation-first upload. A video is not publishable or visible in the public feed until the media review has been cleared.
+- FORTRESS moderation resolution now supports VIBE videos/comments and approves media assets when a review is cleared.
+
+### Required server configuration
+
+- \`CONNECTA_ENGINE_URL\` — private or HTTPS CONNECTA engine base URL.
+- \`IZAKHONO_AI_GATEWAY_URL\` — private or HTTPS IZAKHONO AI Gateway base URL.
+- \`IZAKHONO_AI_GATEWAY_INTERNAL_KEY\` — server-only gateway credential.
+- \`IZAKHONO_AI_ENTITY_ID\` — access-control entity identifier; defaults to \`izakhono-africa\`.
+- \`IZAKHONO_AI_PRODUCT_ID\` — access-control product identifier; defaults to \`izakhono-ai-20\`.
+
+The CONNECTA engine's normal database and media-storage configuration remains authoritative. Apply the new database migration through the existing CONNECTA migration runner before enabling VIBE video tables.
+
+### Local build
+
+\`\`\`bash
+npm install --prefix products/izakhono-ai-vibe-20 --no-audit --no-fund
+npm run build --prefix products/izakhono-ai-vibe-20
+npm run check --prefix products/izakhono-social/engine
+npm test --prefix products/izakhono-social/engine
+\`\`\`
+
+### Not yet implemented or release-approved
+
+This is not the full 20.0 ambition. Remaining work includes AI streaming, persisted/searchable conversations, user-controlled memory, multimodal input, citations/retrieval, safe tools/agents and workspace collaboration; VIBE editing, transcoding/adaptive streaming, captions, creator profiles/analytics, rights/remix workflows, richer comments/reports and live video. End-to-end tests against a real configured AI gateway, CONNECTA database and media store are still required.
+
+Payments, subscriptions, creator payouts, iKhokha checkout, livestreaming and public publishing campaigns remain disabled. The creator 90/10 policy is documented, but no payout or payment execution is connected.
