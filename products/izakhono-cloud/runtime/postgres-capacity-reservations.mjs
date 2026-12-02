@@ -22,15 +22,16 @@ function validateRequest(spec, leaseSeconds) {
   if (!Number.isInteger(leaseSeconds) || leaseSeconds < 60 || leaseSeconds > 86400) throw new Error('INVALID_CAPACITY_LEASE_DURATION');
 }
 
-export function createPostgresCapacityReservationStore(pool, { maxInventoryAgeSeconds = 300 } = {}) {
+export function createPostgresCapacityReservationStore(pool, { maxInventoryAgeSeconds = 300, authorizedOwnerEntities = ['IZAKHONO Africa (Pty) Ltd'] } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error('POSTGRES_POOL_REQUIRED');
   if (!Number.isInteger(maxInventoryAgeSeconds) || maxInventoryAgeSeconds < 30 || maxInventoryAgeSeconds > 3600) throw new Error('INVALID_INVENTORY_FRESHNESS_LIMIT');
+  if (!Array.isArray(authorizedOwnerEntities) || !authorizedOwnerEntities.length || authorizedOwnerEntities.some(entity => typeof entity !== 'string' || !entity.trim())) throw new Error('AUTHORIZED_OWNER_ENTITY_LIST_REQUIRED');
 
   return Object.freeze({
     persistence: 'postgresql',
-    async reserve({ organizationId, jobId, capacityId, spec, leaseSeconds = 900 }) {
+    async reserve({ organizationId, jobId, capacityId, regionId, zoneId, spec, leaseSeconds = 900 }) {
       validateRequest(spec, leaseSeconds);
-      if (!organizationId || !jobId || !capacityId) throw new Error('CAPACITY_RESERVATION_SCOPE_REQUIRED');
+      if (!organizationId || !jobId || !capacityId || !regionId || !zoneId) throw new Error('CAPACITY_RESERVATION_SCOPE_REQUIRED');
       return tenantTransaction(pool, organizationId, async client => {
         const existing = await client.query(
           'SELECT * FROM cloud_capacity_reservations WHERE organization_id=$1 AND job_id=$2 FOR UPDATE',
@@ -47,12 +48,13 @@ export function createPostgresCapacityReservationStore(pool, { maxInventoryAgeSe
           `SELECT id, provider, provider_node_ref, administrative_authority_verified, health_status,
                   verified_at, available_vcpu, available_memory_mib, available_storage_gib
            FROM cloud_capacity_inventory
-           WHERE id=$1
+           WHERE id=$1 AND region_id=$2 AND zone_id=$3
+             AND owner_entity = ANY($4::text[])
              AND administrative_authority_verified=true
              AND health_status='healthy'
-             AND verified_at >= now() - ($2::int * interval '1 second')
+             AND verified_at >= now() - ($5::int * interval '1 second')
            FOR UPDATE`,
-          [String(capacityId), maxInventoryAgeSeconds]
+          [String(capacityId), String(regionId), String(zoneId), authorizedOwnerEntities, maxInventoryAgeSeconds]
         );
         const row = inventory.rows[0];
         if (!row) throw new Error('VERIFIED_OWNED_CAPACITY_REQUIRED');
@@ -129,7 +131,7 @@ export function bindCapacityReservationCallbacks(reservationStore, { organizatio
     reserveCapacity: async ({ job, intent, capacity }) => {
       const capacityId = capacityIdFor(capacity);
       if (!capacityId) throw new Error('CAPACITY_INVENTORY_ID_REQUIRED');
-      return reservationStore.reserve({ organizationId, jobId: job.id, capacityId, spec: intent.spec, leaseSeconds });
+      return reservationStore.reserve({ organizationId, jobId: job.id, capacityId, regionId: capacity.region_id || intent.region, zoneId: capacity.zone_id || intent.zone, spec: intent.spec, leaseSeconds });
     },
     releaseCapacity: async ({ reservation_id, reason }) => reservationStore.release({ organizationId, reservationId: reservation_id, reason }),
     commitCapacity: async ({ reservation_id }) => reservationStore.commit({ organizationId, reservationId: reservation_id })
