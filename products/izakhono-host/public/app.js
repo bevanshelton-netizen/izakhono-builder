@@ -77,7 +77,7 @@ function renderJobs(items=[]) {
     const card=node('article',undefined,'job');
     card.append(node('strong',item.job_type),node('span',(item.provider || 'provider pending')+' · '+(item.status || 'unknown')),node('small',item.target_id || 'No target'));
     const run=node('button','Run / verify','smallButton');run.type='button';run.disabled=['verified','paused'].includes(item.status);
-    run.addEventListener('click',()=>runJob(item.id));card.append(run);host.append(card);
+    run.addEventListener('click',()=>runJob(item));card.append(run);host.append(card);
   }
 }
 async function loadDashboard() {
@@ -92,7 +92,15 @@ async function connect() {
   try { await loadDashboard();sessionStorage.setItem('iz_host_secret',state.secret);state.connected=true;$('#adminSecret').value='';$('#adminSecret').placeholder='Owner session connected'; }
   catch(error){state.connected=false;sessionStorage.removeItem('iz_host_secret');state.secret='';setStatus('AUTHENTICATION FAILED');$('#formMsg').textContent=error.message;}
 }
-async function runJob(id) {
+async function runJob(item) {
+  const id=item.id;
+  const operation=String(item.job_type||'infrastructure').replaceAll('_',' ');
+  const target=String(item.target_id||'unspecified target');
+  const provider=String(item.provider||'provider not assigned');
+  const warning=['dns_apply','site_provision','domain_register','mailbox_provision'].includes(item.job_type)
+    ? '\\n\\nThis may change provider or hosting infrastructure. Confirm the target and authorisation before continuing.'
+    : '\\n\\nReview the job details before continuing.';
+  if(!window.confirm('Run '+operation+'?\\nProvider: '+provider+'\\nTarget: '+target+warning)) return;
   $('#formMsg').textContent='Running job…';
   try { const result=await api('/api/jobs/'+encodeURIComponent(id)+'/run',{method:'POST'});$('#formMsg').textContent='Job '+id+': '+result.status;await loadDashboard(); }
   catch(error){$('#formMsg').textContent=error.message;}
