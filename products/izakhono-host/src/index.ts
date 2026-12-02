@@ -63,6 +63,20 @@ async function api(req:Request,env:Env,url:URL):Promise<Response>{
     return json({ok:true,domains:rows.results||[]});
   }
 
+  if(url.pathname==='/api/dns/zones' && req.method==='GET'){
+    const rows=await env.DB.prepare(`
+      SELECT z.id,z.zone_name,z.status,z.serial,z.primary_nameserver,z.secondary_nameserver,
+             COUNT(r.id) AS record_count,
+             SUM(CASE WHEN r.enabled=1 THEN 1 ELSE 0 END) AS enabled_records
+      FROM dns_zones z
+      LEFT JOIN dns_records r ON r.zone_id=z.id
+      GROUP BY z.id
+      ORDER BY z.zone_name
+      LIMIT 500
+    `).all<any>();
+    return json({ok:true,zones:rows.results||[]});
+  }
+
   if(url.pathname==='/api/onboard' && req.method==='POST'){
     const b=await body(req); const legalName=clean(b.legal_name,180), tradingName=clean(b.trading_name,180), domain=clean(b.domain,253).toLowerCase(), email=clean(b.email,320).toLowerCase();
     if(!legalName || !domain || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(domain)) return json({ok:false,error:'Legal name and a valid domain are required'},400);
