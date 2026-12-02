@@ -6,7 +6,7 @@ export function trustedServiceBase(raw) {
     if (url.protocol === 'https:') return value;
     if (url.protocol !== 'http:') return null;
     const host = url.hostname.toLowerCase();
-    if (['localhost','127.0.0.1','::1'].includes(host)) return value;
+    if (['localhost','127.0.0.1','::1','host.docker.internal'].includes(host)) return value;
     if (host.endsWith('.internal') || host.endsWith('.local') || !host.includes('.')) return value;
     const parts = host.split('.').map(Number);
     if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
