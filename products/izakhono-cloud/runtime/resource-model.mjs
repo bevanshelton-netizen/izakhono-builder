@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 
 export const CLOUD_API_VERSION = '2026-12-01';
 export const RESOURCE_TYPES = Object.freeze(['compute.instance', 'network.private', 'network.public-ip', 'storage.volume', 'storage.snapshot', 'storage.object-bucket']);
@@ -6,6 +7,7 @@ export const INSTANCE_STATES = Object.freeze(['planned', 'queued', 'provisioning
 
 const slug = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const safeLabel = /^[a-zA-Z0-9][a-zA-Z0-9 ._:/-]{0,127}$/;
+const VOLUME_CLASSES = new Set(['standard','ssd','fast']);
 
 export function cloudId(prefix = 'res') {
   return `${prefix}_${randomUUID().replaceAll('-', '')}`;
@@ -67,6 +69,85 @@ export function createResourceIntent({ tenantId, projectId, logicalNodeId = 'NOD
     request_id: String(requestId)
   };
   return Object.freeze({ ...body, intent_hash: createHash('sha256').update(JSON.stringify(body)).digest('hex') });
+}
+
+
+export function normalizePrivateNetworkSpec(input = {}) {
+  const name = String(input.name ?? '').trim();
+  const region = String(input.region ?? '').trim().toLowerCase();
+  const zone = String(input.zone ?? '').trim().toLowerCase();
+  const cidr = String(input.cidr_ipv4 ?? '').trim();
+  const [address, prefixText, extra] = cidr.split('/');
+  const prefix = Number(prefixText);
+  const errors = [];
+  if (!name || !safeLabel.test(name)) errors.push('name must be 1-128 safe characters');
+  if (!slug.test(region)) errors.push('region must be a valid region slug');
+  if (!slug.test(zone)) errors.push('zone must be a valid zone slug');
+  if (extra !== undefined || isIP(address) !== 4 || !Number.isInteger(prefix) || prefix < 8 || prefix > 30) errors.push('cidr_ipv4 must be a valid IPv4 CIDR from /8 to /30');
+  if (input.cidr_ipv6 && (typeof input.cidr_ipv6 !== 'string' || !input.cidr_ipv6.includes('/') || isIP(input.cidr_ipv6.split('/')[0]) !== 6)) errors.push('cidr_ipv6 must be a valid IPv6 CIDR');
+  const mtu = input.mtu === undefined ? 1500 : Number(input.mtu);
+  if (!Number.isInteger(mtu) || mtu < 576 || mtu > 9000) errors.push('mtu must be an integer from 576 to 9000');
+  if (errors.length) {
+    const error = new Error('INVALID_NETWORK_SPEC');
+    error.code = 'INVALID_NETWORK_SPEC';
+    error.details = errors;
+    throw error;
+  }
+  return Object.freeze({ name, region, zone, cidr_ipv4: cidr, cidr_ipv6: input.cidr_ipv6 || null, mtu, isolation: 'tenant' });
+}
+
+export function createPrivateNetworkIntent({ tenantId, projectId, spec, requestId = cloudId('req') }) {
+  if (!tenantId || !projectId) throw new Error('TENANT_AND_PROJECT_REQUIRED');
+  const normalized = normalizePrivateNetworkSpec(spec);
+  const body = {
+    api_version: CLOUD_API_VERSION, id: cloudId('net'), type: 'network.private',
+    tenant_id: String(tenantId), project_id: String(projectId),
+    region: normalized.region, zone: normalized.zone, name: normalized.name,
+    spec: normalized, state: 'planned', public_live: false, request_id: String(requestId)
+  };
+  return Object.freeze({ ...body, intent_hash: createHash('sha256').update(JSON.stringify(body)).digest('hex') });
+}
+
+export function normalizeVolumeSpec(input = {}) {
+  const name = String(input.name ?? '').trim();
+  const region = String(input.region ?? '').trim().toLowerCase();
+  const zone = String(input.zone ?? '').trim().toLowerCase();
+  const sizeGiB = Number(input.size_gib);
+  const volumeClass = String(input.volume_class || 'standard');
+  const errors = [];
+  if (!name || !safeLabel.test(name)) errors.push('name must be 1-128 safe characters');
+  if (!slug.test(region)) errors.push('region must be a valid region slug');
+  if (!slug.test(zone)) errors.push('zone must be a valid zone slug');
+  if (!Number.isInteger(sizeGiB) || sizeGiB < 1 || sizeGiB > 65536) errors.push('size_gib must be an integer from 1 to 65536');
+  if (!VOLUME_CLASSES.has(volumeClass)) errors.push('volume_class must be standard, ssd or fast');
+  if (errors.length) {
+    const error = new Error('INVALID_VOLUME_SPEC');
+    error.code = 'INVALID_VOLUME_SPEC';
+    error.details = errors;
+    throw error;
+  }
+  return Object.freeze({ name, region, zone, size_gib: sizeGiB, volume_class: volumeClass, encrypted: input.encrypted !== false, multi_attach: input.multi_attach === true });
+}
+
+export function createVolumeIntent({ tenantId, projectId, spec, requestId = cloudId('req') }) {
+  if (!tenantId || !projectId) throw new Error('TENANT_AND_PROJECT_REQUIRED');
+  const normalized = normalizeVolumeSpec(spec);
+  const body = {
+    api_version: CLOUD_API_VERSION, id: cloudId('vol'), type: 'storage.volume',
+    tenant_id: String(tenantId), project_id: String(projectId),
+    region: normalized.region, zone: normalized.zone, name: normalized.name,
+    spec: normalized, state: 'planned', public_live: false, request_id: String(requestId)
+  };
+  return Object.freeze({ ...body, intent_hash: createHash('sha256').update(JSON.stringify(body)).digest('hex') });
+}
+
+export function planVolume(intent, inventory = {}) {
+  if (!intent || intent.type !== 'storage.volume' || intent.state !== 'planned') throw new Error('PLANNED_VOLUME_INTENT_REQUIRED');
+  const key = `${intent.region}/${intent.zone}`;
+  const capacity = inventory.zones?.[key];
+  if (!capacity || capacity.verified !== true) return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, mutation_performed: false });
+  if (Number(capacity.available_storage_gib) < intent.spec.size_gib) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
+  return Object.freeze({ accepted: true, status: 'plan_ready', resource_id: intent.id, provider: capacity.provider || null, requires_owner_approval: true, mutation_performed: false });
 }
 
 export function planInstance(intent, catalog = {}) {
