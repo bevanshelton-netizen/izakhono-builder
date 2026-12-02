@@ -40,7 +40,7 @@ test('job reads and events are tenant-scoped and transitions use versions', asyn
 test('provider submission requires owner approval and an atomic capacity lease', async () => {
   const store = createMemoryCloudJobStore();
   const instance = intent();
-  const queued = submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0005' });
+  const queued = await submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0005' });
   const provider = { provider: 'proxmox-ve', async createInstance() { return { task: 'UPID:demo' }; } };
   await assert.rejects(beginInstanceProvisioning({
     store, jobId: queued.job.id, organizationId: 'org_test', intent: instance, inventory: capacity,
@@ -63,7 +63,7 @@ test('provider submission requires owner approval and an atomic capacity lease',
 test('clone and configure provider tasks must both finish before job success', async () => {
   const store = createMemoryCloudJobStore();
   const instance = intent();
-  const queued = submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0011' });
+  const queued = await submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0011' });
   const provider = {
     provider: 'proxmox-ve',
     async createInstance() { return { task: 'UPID:clone' }; },
@@ -93,7 +93,7 @@ test('clone and configure provider tasks must both finish before job success', a
 test('failed provider task retains capacity until reconciliation', async () => {
   const store = createMemoryCloudJobStore();
   const instance = intent();
-  const queued = submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0012' });
+  const queued = await submitInstanceJob({ store, intent: instance, inventory: capacity, idempotencyKey: 'cloud-request-0012' });
   const provider = {
     provider: 'proxmox-ve',
     async createInstance() { return { task: 'UPID:bad-clone' }; },
