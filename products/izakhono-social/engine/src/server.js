@@ -780,6 +780,15 @@ async function mediaContent(req, res, account, mediaId) {
   if (media.owner_id !== account.id && media.moderation_state !== 'allowed') {
     return send(res, 403, { ok: false, error: 'Media is not available' });
   }
+  if (media.owner_id !== account.id && media.media_type === 'video') {
+    const publishedVideo = await query(
+      `select id from vibe_video_posts
+        where media_id=$1 and moderation_state='allowed' and visibility='public'
+        limit 1`,
+      [mediaId],
+    );
+    if (!publishedVideo.rowCount) return send(res, 403, { ok: false, error: 'Video is not publicly published' });
+  }
   const bytes = await getMedia(media.object_key).catch(() => null);
   if (!bytes) return send(res, 404, { ok: false, error: 'Media content missing' });
   res.writeHead(200, {
@@ -840,7 +849,8 @@ async function createVibeVideo(req, res, account) {
   const body = await readJson(req);
   const mediaId = typeof body.mediaId === 'string' ? body.mediaId.trim() : '';
   const caption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 1200) : '';
-  const visibility = ['public', 'followers', 'private'].includes(body.visibility) ? body.visibility : 'public';
+  if (body.visibility && body.visibility !== 'public') return send(res, 422, { ok: false, error: 'Only public VIBE publishing is enabled in this release slice' });
+  const visibility = 'public';
   if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return send(res, 400, { ok: false, error: 'A valid mediaId is required' });
   const mediaResult = await query(
     `select id,owner_id,media_type,mime_type,moderation_state,byte_size
@@ -855,6 +865,8 @@ async function createVibeVideo(req, res, account) {
   if (media.moderation_state !== 'allowed') {
     return send(res, 409, { ok: false, error: 'Video is awaiting media moderation and cannot be published yet', media_state: media.moderation_state });
   }
+  const alreadyPublished = await query('select id from vibe_video_posts where media_id=$1 limit 1', [mediaId]);
+  if (alreadyPublished.rowCount) return send(res, 409, { ok: false, error: 'This media asset has already been used in a VIBE post' });
   const moderation = moderateText(caption);
   if (moderation.action === 'block') {
     const enforcement = await automaticViolation({
