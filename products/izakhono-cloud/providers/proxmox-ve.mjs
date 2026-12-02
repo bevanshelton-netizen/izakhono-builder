@@ -81,25 +81,26 @@ export function createProxmoxAdapter(env = {}, fetchImpl = fetch) {
       if (!allowedNodes.includes(node)) throw new Error('TARGET_NOT_ALLOWLISTED');
       return request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/current`);
     },
-    async createInstance({ node, vmid, spec, approvalToken: suppliedToken, idempotencyKey }) {
+    async createInstance({ node, templateVmid, vmid, spec, approvalToken: suppliedToken, idempotencyKey }) {
       authorizeMutation({ approvalToken: suppliedToken, idempotencyKey, target: node });
-      if (!Number.isInteger(Number(vmid)) || Number(vmid) < 100) throw new Error('INVALID_PROVIDER_RESOURCE_ID');
+      if (!Number.isInteger(Number(vmid)) || Number(vmid) < 100 || !Number.isInteger(Number(templateVmid)) || Number(templateVmid) < 100) throw new Error('INVALID_PROVIDER_RESOURCE_ID');
       if (!spec || !Number.isInteger(spec.vcpu) || !Number.isInteger(spec.memory_mib) || !Number.isInteger(spec.disk_gib)) throw new Error('VALIDATED_INSTANCE_SPEC_REQUIRED');
+      // The catalog/scheduler must resolve the approved image to a verified Proxmox template.
+      // Disk sizing is template/catalog policy and must be validated before this adapter is called.
       const form = new URLSearchParams({
-        vmid: String(vmid),
+        newid: String(vmid),
         name: String(spec.name),
-        cores: String(spec.vcpu),
-        memory: String(spec.memory_mib),
-        scsi0: `local-lvm:${spec.disk_gib}`,
-        ostype: 'l26',
-        agent: '1',
-        onboot: '0'
+        full: '1',
+        target: node
       });
-      return request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu`, {
+      const cloned = await request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(templateVmid))}/clone`, {
         method: 'POST',
         body: form,
         idempotencyKey
       });
+      const config = new URLSearchParams({ cores: String(spec.vcpu), memory: String(spec.memory_mib), agent: '1', onboot: '0' });
+      await request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`, { method: 'PUT', body: config, idempotencyKey: `${idempotencyKey}:config` });
+      return { task: cloned, provider_resource_id: String(vmid), configured: { vcpu: spec.vcpu, memory_mib: spec.memory_mib, disk_gib: spec.disk_gib, disk_policy: 'approved-template-catalog' } };
     },
     async startInstance({ node, vmid, approvalToken: suppliedToken, idempotencyKey }) {
       authorizeMutation({ approvalToken: suppliedToken, idempotencyKey, target: node });
