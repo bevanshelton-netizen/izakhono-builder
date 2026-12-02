@@ -114,6 +114,23 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
 );
 
 
+
+CREATE TABLE IF NOT EXISTS cloud_capacity_reservations (
+  id text PRIMARY KEY,
+  organization_id text NOT NULL REFERENCES cloud_organizations(id),
+  job_id text NOT NULL,
+  capacity_id text NOT NULL REFERENCES cloud_capacity_inventory(id),
+  vcpu integer NOT NULL CHECK (vcpu > 0),
+  memory_mib bigint NOT NULL CHECK (memory_mib > 0),
+  disk_gib bigint NOT NULL CHECK (disk_gib > 0),
+  status text NOT NULL DEFAULT 'held' CHECK (status IN ('held','committed','released','expired')),
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, job_id),
+  FOREIGN KEY (organization_id, job_id) REFERENCES cloud_jobs(organization_id, id)
+);
+
 CREATE TABLE IF NOT EXISTS cloud_job_events (
   id bigserial PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
@@ -230,6 +247,7 @@ ALTER TABLE cloud_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_resources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_job_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cloud_capacity_reservations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_resource_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_usage_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_invoices ENABLE ROW LEVEL SECURITY;
@@ -253,6 +271,11 @@ CREATE POLICY cloud_resources_tenant_isolation ON cloud_resources
 
 DROP POLICY IF EXISTS cloud_jobs_tenant_isolation ON cloud_jobs;
 CREATE POLICY cloud_jobs_tenant_isolation ON cloud_jobs
+  USING (organization_id = current_setting('app.tenant_id', true))
+  WITH CHECK (organization_id = current_setting('app.tenant_id', true));
+
+DROP POLICY IF EXISTS cloud_capacity_reservations_tenant_isolation ON cloud_capacity_reservations;
+CREATE POLICY cloud_capacity_reservations_tenant_isolation ON cloud_capacity_reservations
   USING (organization_id = current_setting('app.tenant_id', true))
   WITH CHECK (organization_id = current_setting('app.tenant_id', true));
 
