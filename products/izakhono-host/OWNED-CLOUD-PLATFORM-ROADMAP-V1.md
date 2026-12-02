@@ -1,174 +1,201 @@
-# IZAKHONO Owned Cloud Platform — Roadmap v1
+# IZAKHONO Digital Universe — First-Principles Master Architecture v1
 
-**Purpose:** Replace strategic dependence on Vercel, Cloudflare, GitHub and adjacent SaaS infrastructure with IZAKHONO-owned products, control planes, data and operational capability.
+**Mission:** Build a complete, independently governed IZAKHONO digital universe with capabilities spanning search, communications, productivity, media, commerce, education, AI, developer infrastructure, cloud computing, networking, identity and security.
 
-**Status:** Architecture and delivery roadmap. This is not a claim that the replacement services are deployed, production-ready or globally available.
+**Architecture decision:** IZAKHONO will not import, rebrand, white-label, fork, embed or make existing commercial platforms or current open-source platforms the foundational products of this universe. Existing products may be studied as external examples of user needs and market capabilities, but their software, control planes, proprietary protocols, hosted dependencies and product architectures are not to be adopted as the universe's foundation.
 
-## 1. Ownership rule
+**Status:** Strategic architecture directive. No claim is made that the universe or its constituent services are deployed, operational, globally available or production-ready.
 
-IZAKHONO owns the product identity, user experience, control plane, APIs, configuration, data governance, security policies, deployment definitions and intellectual property of its cloud platform.
+## 1. The foundational principle
 
-Where useful, proven open-source engines may be adopted, hardened, integrated and progressively replaced. Reuse is not the same as outsourcing ownership: maintain an SBOM, license review, fork/patch policy, upstream monitoring, reproducible builds, migration path and ability to operate without a vendor's hosted control plane.
+We are not building a bundle of substitutes held together by somebody else's platform. We are designing an integrated digital environment whose foundational architecture, software, protocols, identity, governance, data model, security model and intellectual property are IZAKHONO's.
 
-Do not reimplement mature cryptography, DNS standards, TLS, routing or storage protocols merely for branding. Own the integration, policy, control plane and operational capability; use independently reviewed implementations.
+Build from first principles:
+- Define the user and societal problem before selecting an implementation.
+- Design the architecture, data structures, protocols, APIs and threat model as IZAKHONO-owned work.
+- Write original software and maintain its source, build chain, documentation and release history under IZAKHONO control.
+- Develop original protocols where they provide a genuine advantage; use open, published interoperability standards where compatibility and safety require them.
+- Do not reproduce another company's protected code, branding, confidential implementation or proprietary interface.
+- Do not treat a current vendor, open-source package, hosted API or external control plane as a required runtime dependency.
+- Keep external connectivity at explicit, replaceable interoperability boundaries.
+- Require security review, privacy review, accessibility, resilience and recovery evidence before production release.
 
-## 2. Product map — IZAKHONO equivalents
+The examples Google, Microsoft and MSN express the breadth of services and user needs to address. They are not blueprints to copy and do not define the limits of the IZAKHONO universe.
 
-| External dependency being replaced | IZAKHONO-owned product capability | Required scope |
-| --- | --- | --- |
-| Vercel | **IZAKHONO HOST / LAUNCH** | Git-to-build, buildpacks and containers, previews, environments, deployments, rollbacks, domains, TLS, edge routing, logs, health, autoscaling and secrets injection. |
-| Cloudflare | **IZAKHONO EDGE** | Authoritative DNS, recursive resolver, CDN/cache, reverse proxy, WAF, bot/rate controls, DDoS response integration, origin shielding, traffic analytics and private network access. |
-| GitHub | **IZAKHONO CODE** | Git hosting, repositories, branches, reviews, issues, releases, webhooks, package/container registries, CI runners, artifact provenance and backups. |
-| GitHub Actions | **IZAKHONO PIPELINE** | Isolated build runners, workflow orchestration, test gates, signing, SBOM generation, artifact promotion and deployment approvals. |
-| Cloud object storage | **IZAKHONO VAULT / OBJECT** | S3-compatible object storage, versioning, retention, lifecycle, encryption, replication, access policy and verified restore. |
-| Supabase / managed backend | **IZAKHONO DATA** | Managed PostgreSQL, database provisioning, migrations, backups, connection pooling, tenant isolation, APIs and realtime services. |
-| Auth0 / hosted identity | **IZAKHONO IDENTITY** | SSO, OAuth/OIDC, passkeys, MFA, service identities, customer identity, role and policy management, secure recovery. |
-| Hosted secrets services | **IZAKHONO KEYSAFE** | Secret storage, KMS integration, key rotation, signing, short-lived credentials, audit and break-glass custody. |
-| Hosted observability | **FORTRESS OBSERVE** | Metrics, logs, traces, alerting, asset inventory, security telemetry, incident management and audit evidence. |
-| Managed email / messaging | **IZAKHONO MESSAGING** | Transactional email, inbound routing, queues, SMS/WhatsApp integrations through approved providers, delivery evidence and abuse controls. |
-| Hosted AI gateways | **IZAKHONO AI GATEWAY** | Model routing, provider abstraction, local model support, budgets, policy, prompt/tool audit, evaluation and fallback. |
-| Hosted backup and recovery | **IZAKHONO CONTINUITY** | Encrypted immutable/offline backups, cross-failure-domain copies, recovery orchestration, restore tests and continuity reporting. |
-| Hosted analytics | **IZAKHONO INSIGHTS** | Privacy-respecting product, infrastructure, usage, performance and business analytics under customer data policies. |
-| Hosted support / status | **IZAKHONO SERVICE DESK** | Customer tickets, incident notices, status pages, knowledge base, escalation and service-level reporting. |
+## 2. The universe — complete capability map
 
-Names above are working product labels, not a claim that separate products have already been launched.
+### A. Discovery, information and knowledge
+- Universal web and IZ namespace search.
+- Search indexing, crawling, ranking, freshness, spam resistance and source transparency.
+- News and current-affairs portal with publisher tools and user controls.
+- Knowledge graph, encyclopaedia, research and scholarly discovery.
+- Maps, geospatial search, local discovery, navigation and location services.
+- Translation, language tools, accessibility and multimodal visual search.
+- Public-interest information, emergency notices and verified civic information.
 
-## 3. Existing foundation to preserve and inspect
+### B. Communications and relationships
+- Private email and calendar.
+- Direct messaging, group messaging and communities.
+- Voice, video conferencing, live events and webinars.
+- Contacts, address books, presence and notification services.
+- Business communications, customer service and collaboration.
+- Interoperability gateways for external networks without surrendering identity or data control.
 
-The IZAKHONO HOST repository already contains a runtime foundation with a Node control plane, Caddy edge proxy, CoreDNS private service discovery, PostgreSQL, object storage and Valkey-related services, plus the initial private .iz DNS-zone and registry work.
+### C. Personal productivity and work
+- Original word processor, spreadsheets, presentations and publishing tools.
+- Notes, tasks, planning, forms, databases and workflow automation.
+- Personal and business storage, synchronisation and device backup.
+- Team workspaces, document collaboration and knowledge management.
+- Enterprise applications, resource planning, customer management, HR, finance and operations.
+- Digital signatures, records management and governed document exchange.
 
-Preserve and assess these components before adding parallel infrastructure:
-- Caddy remains the current edge proxy and TLS automation component; it is not by itself a global CDN or full Cloudflare replacement.
-- CoreDNS remains suitable for internal service discovery and private resolver functions; public authoritative DNS needs a deliberate authoritative-primary/secondary design, DNSSEC and independent failure domains.
-- PostgreSQL remains the relational data foundation, subject to tenant isolation, backup, recovery and security review.
-- Object storage requires a fresh license, maintenance, security and feature assessment before production adoption. Do not assume the existing MinIO component is a safe long-term choice; evaluate actively maintained alternatives and verify the exact upstream status and compatibility before migration.
-- Valkey and existing mail services remain candidates pending dependency, persistence, license and operational review.
+### D. Media, culture and entertainment
+- Video hosting, streaming, live broadcasting and creator channels.
+- Music, podcasts, radio, audiobooks and digital publishing.
+- Film, animation, gaming, interactive media and virtual experiences.
+- Creator studios, editing, production, distribution, rights and royalty management.
+- Newsroom, cultural archives and African creative-economy services.
+- Content discovery, parental controls, moderation, copyright and appeals.
 
-No component is production-ready merely because it exists in a repository or Compose file.
+### E. Commerce, finance and economic participation
+- Searchable marketplace and merchant storefronts.
+- Product discovery, comparison, catalogues, orders, fulfilment and returns.
+- Advertising, publisher monetisation and business promotion with transparent controls.
+- Payment orchestration, wallets and account interfaces subject to applicable authorisation.
+- Cross-border trade, supplier discovery, invoicing, FX and settlement through appropriately authorised partners until IZAKHONO has the required licences.
+- Business identity, verified supplier credentials and fraud controls.
+- Small-business tools, procurement, logistics and market access.
 
-## 4. Recommended service architecture
+### F. Education, skills and research
+- Learning management, virtual classrooms and digital campuses.
+- Curriculum, assessment, credentials and learner portfolios.
+- Teacher tools, parent communication and institutional administration.
+- Research collaboration, scientific data and knowledge discovery.
+- Age-appropriate experiences, safeguarding and education privacy.
 
-### A. IZAKHONO CODE — source of truth
+### G. AI and intelligent systems
+- IZAKHONO-owned AI research, model development and inference infrastructure.
+- Multimodal assistants for search, work, education, creativity and operations.
+- Agent runtime, tool permissions, memory governance and auditable actions.
+- Model evaluation, safety testing, red-teaming and human oversight.
+- Data provenance, consent, licensing and controlled training pipelines.
+- Local and distributed compute strategies, with workload and cost controls.
 
-Deploy an internally controlled Git forge and artifact registry on IZAKHONO infrastructure. A self-hostable Forgejo deployment can provide a migration bridge for Git repositories, package registries and workflow definitions; its Actions runners are separate execution components and must be isolated from the forge control plane.
+### H. Developer and digital infrastructure
+- IZAKHONO-owned programming languages, SDKs, APIs and developer portal where justified.
+- Source, versioning, collaboration, issue management and code review services written as native IZAKHONO products.
+- Original build, test, package, signing and release systems.
+- Application runtime, compute scheduling, containers or other execution models designed and controlled by IZAKHONO.
+- Databases, object storage, file systems, queues, caches and data services.
+- Operating environment, browser, device services and application distribution.
+- Private and public networking, naming, DNS, certificates, routing and service discovery.
+- Infrastructure orchestration, monitoring, billing and customer service management.
 
-The long-term IZAKHONO CODE product must own the user experience, identity integration, policy, repository lifecycle, audit, backups and API contract. Keep signed, independently restorable bare Git mirrors and portable repository exports.
+### I. Devices and physical systems
+- Device operating environment and secure hardware identity.
+- Computers, mobile devices, smart displays and connected equipment.
+- Edge appliances, network equipment, sensors and IoT management.
+- Secure boot, hardware-backed keys, update integrity and lifecycle support.
+- Local manufacturing and repair strategy where technically and economically feasible.
 
-Do not migrate the only copy of an important repository until the new service has passed acceptance tests and recovery exercises.
+## 3. A single coherent architecture, not disconnected clones
 
-### B. IZAKHONO PIPELINE — isolated build and release
+The products must operate as one ecosystem through IZAKHONO-owned foundational services:
 
-Use disposable, isolated runners with no standing production credentials. Build from pinned source and dependencies. Test, scan, generate SBOM and provenance, sign artifacts, store immutable outputs, then promote the exact same artifact between environments. Production deployment requires explicit policy gates, rollback and audit.
+1. **IINNA and .iz governance** — naming policy, registry, root operations, registrar framework, dispute resolution and namespace security. Private .iz resolution is distinct from global public-root delegation.
+2. **IZAKHONO IDENTITY** — user, organization, device and workload identity; authentication, authorization, consent and account recovery.
+3. **IZAKHONO TRUST** — cryptographic trust policy, key lifecycle, signed software, certificates, provenance and verifiable credentials.
+4. **IZAKHONO DATA** — data architecture, storage, databases, portability, classification, retention and customer-controlled permissions.
+5. **IZAKHONO COMPUTE** — scheduling, execution, capacity, resource isolation and workload lifecycle.
+6. **IZAKHONO NETWORK** — naming, addressing, routing, secure connectivity, edge delivery and external Internet gateways.
+7. **IZAKHONO BUILD** — original source and build systems, reproducible releases, testing and software supply-chain integrity.
+8. **FORTRESS** — security operations, fraud defence, abuse prevention, incident response, resilience and public-safety controls.
+9. **IZAKHONO CONTROL** — platform governance, service catalogue, policy enforcement, operator console, audit and cost allocation.
+10. **IZAKHONO EXCHANGE** — governed interoperability with external public Internet services, payment rails, carriers and institutions.
 
-Untrusted pull-request code must never receive secrets or production network access.
+These are architecture domains and working names. They are not claims of existing products or deployed services.
 
-### C. IZAKHONO HOST / LAUNCH — application cloud
+## 4. Security and public safety are foundational
 
-The control plane provisions application resources, environments, domains, certificates, secrets references, resource limits, health checks, logs, deployments and rollback. Workloads run on IZAKHONO-controlled or explicitly approved infrastructure. Separate management plane from workload plane. Use immutable images and infrastructure-as-code.
+Security is not a premium add-on and cannot be postponed until after launch.
 
-A self-hostable PaaS may be used as a temporary engine only after license, security and architecture review. The IZAKHONO product must not depend on a vendor-hosted control plane.
+Mandatory design requirements:
+- Zero-trust access and least privilege for users, administrators, devices and agents.
+- Strong authentication, phishing-resistant MFA for privileged access and protected account recovery.
+- Isolation between tenants, workloads, services and critical control planes.
+- Encryption in transit and at rest, with controlled key custody and rotation.
+- Secure development lifecycle, threat modelling, code review, vulnerability handling and signed releases.
+- Abuse, fraud, impersonation, spam, malware and coordinated manipulation detection.
+- Child and vulnerable-user safeguards, age-appropriate controls and clear escalation routes.
+- Privacy by design, data minimisation, transparent consent and user data export/deletion processes.
+- Human review, appeal and accountability for consequential moderation or automated decisions.
+- Immutable audit evidence, incident response, tested backups and disaster recovery.
+- No hack-back, unlawful surveillance, indiscriminate censorship or absolute claims that intrusion can be made impossible.
 
-### D. IZAKHONO EDGE — network and delivery
+## 5. Independent ownership and external boundaries
 
-Build in layers:
-1. DNS registry, authoritative primary and independently operated secondary.
-2. Recursive resolver and opt-in private .iz resolution.
-3. Edge reverse proxies, TLS termination, origin shielding and health-aware routing.
-4. Cache/CDN nodes in locations where IZAKHONO has verified hardware, transit and peering.
-5. WAF, abuse controls, rate limiting, bot signals and incident response.
-6. Multi-provider or multi-network DDoS resilience and origin failover.
+IZAKHONO aims to own the software, intellectual property, data governance, control planes, naming policy, identity systems and customer relationship.
 
-A software stack alone cannot reproduce Cloudflare's global anycast footprint, backbone, peering or DDoS absorption. Those require physical points of presence, transit, peering, upstream carriers and sufficient capacity. Until those are independently established, use measured upstream protection as a replaceable fallback, and do not claim global CDN or DDoS equivalence.
+Some physical and global dependencies cannot be wished away: electricity, fibre, mobile spectrum, subsea cables, physical devices, upstream connectivity, public trust stores, payment networks, laws and international standards. The universe must connect to these through controlled, documented and replaceable boundaries.
 
-### E. IZAKHONO VAULT / OBJECT and DATA
+External providers may be used as temporary transport or interoperability paths only when necessary and explicitly approved. They must not become hidden foundational dependencies. Maintain exit plans and avoid claims of independent global reach until physical points of presence, capacity, peering, resilience and legal rights are verified.
 
-Provide object, block and relational data services with tenant-scoped access, encryption, lifecycle policy, versioning, retention and independently tested recovery. Select storage engines only after feature compatibility, license, performance, security and failure testing. Test actual application workloads and restore complete datasets before migration.
+## 6. Delivery order
 
-### F. IDENTITY, KEYS and FORTRESS
+Build the universe in dependency order, not by launching dozens of disconnected front ends:
 
-Use a central identity and policy plane, separate human and workload identities, phishing-resistant MFA for privileged users, short-lived credentials, least privilege, multi-person approval for root keys and destructive operations, central audit and immediate revocation. FORTRESS receives security events and coordinates approved containment. AI agents receive narrow, revocable service identities and never unrestricted root access.
+**Stage 1 — Foundational sovereignty**
+- Define the constitution, governance, threat model, data classification and technical standards.
+- Design identity, cryptographic trust, audit, policy and control-plane architecture.
+- Specify .iz namespace and public-Internet gateway boundaries.
+- Inventory and verify IZAKHONO-controlled hardware, connectivity, power, storage and recovery capability.
+- Establish source ownership, secure build principles and independent backups for original code.
 
-## 5. Control plane and service boundaries
+**Stage 2 — Core digital substrate**
+- Implement identity, trust, data, compute, network, build and control foundations.
+- Create developer APIs, service catalogue, observability and operational tooling.
+- Test tenant isolation, disaster recovery, security and external interoperability.
 
-The platform is a collection of separately secured services, not one giant administrator account.
+**Stage 3 — Everyday digital services**
+- Deliver search, portal/news, email, calendar, messaging, browser, storage and productivity.
+- Integrate them through one identity and permission system.
+- Provide accessible web and mobile experiences.
 
-Core platform services:
-- organization, tenant and project catalogue;
-- identity, roles, policy and service-account management;
-- asset/dependency inventory and cost allocation;
-- provisioning and reconciliation engine;
-- secrets broker and signing service;
-- DNS, domain and certificate lifecycle;
-- build, artifact, deployment and rollback orchestration;
-- telemetry, audit and incident events;
-- backup, restore and disaster recovery;
-- customer portal, operator console and documented APIs.
+**Stage 4 — Economic and institutional services**
+- Deliver commerce, business tools, education, creator services, payments integration and cross-border trade workflows.
+- Keep regulated activities within authorised legal structures until IZAKHONO itself holds required permissions.
 
-Every service must have a defined owner, data classification, API contract, permissions, SLO, recovery objectives, dependency list and exit plan.
+**Stage 5 — Global scale**
+- Expand data centres, edge sites, network capacity, peering, regional operations, device ecosystem and international service coverage.
+- Establish independent operational teams, service-level evidence and regional legal compliance.
+- Scale only where measured capacity and safety controls support it.
 
-## 6. Migration strategy — reversible and evidence-led
+## 7. Product launch gates
 
-**Phase 0 — inventory and protect**
-- Inventory current owned hardware, network connectivity, storage, repository dependencies, credentials, domains, backups and existing deployments.
-- Verify physical host reachability, capacity, power, network, operating system, patch state and recovery access.
-- Create encrypted backups and test restoration.
-- Keep current external services intact as fallbacks.
+No service is called live merely because a design or code repository exists. Every product must pass:
+- requirements and architecture review;
+- original-IP and licensing review;
+- threat model, privacy and safety review;
+- implementation and automated test evidence;
+- penetration/security assessment appropriate to risk;
+- performance and capacity tests;
+- backup, restore, failover and incident exercises;
+- accessibility and usability validation;
+- legal and regulatory review where applicable;
+- owner approval for production exposure.
 
-**Phase 1 — owned source and build**
-- Stand up IZAKHONO CODE in an isolated test environment.
-- Mirror repositories; verify commit history, branches, tags, large files, issues and permissions where migration scope requires.
-- Stand up isolated pipeline runners and test builds.
-- Prove artifact signing, provenance, backups and recovery.
+## 8. Honest status labels
 
-**Phase 2 — owned HOST**
-- Connect the source forge and pipeline to the HOST control plane.
-- Deploy a non-critical test application.
-- Verify TLS, domain routing, logs, health checks, secrets handling, rollback, restore and external reachability.
-- Do not migrate revenue-critical services until acceptance gates pass.
-
-**Phase 3 — owned EDGE and DNS**
-- Deploy private .iz resolver and authoritative service first.
-- Add public-domain DNS and edge services only after independent authoritative nodes, DNSSEC, public reachability, DDoS plan, monitoring and rollback are verified.
-- Keep existing public DNS and CDN routes available until the new path has passed controlled traffic tests.
-
-**Phase 4 — data, identity and continuity**
-- Add owned identity, secrets, object storage, managed database, backups and observability.
-- Migrate service by service with data validation, customer notice where required and tested rollback.
-
-**Phase 5 — reduce external dependency**
-- Shift traffic and workflows in controlled stages.
-- Retain provider-independent backups and emergency fallback paths.
-- Remove an external dependency only after no critical workflow relies on it and the owner has approved removal.
-
-## 7. Acceptance gates
-
-A replacement is accepted only when evidence demonstrates:
-- IZAKHONO-controlled administration and documented ownership boundaries;
-- successful authentication, authorization and tenant isolation tests;
-- reproducible build and deployment from IZAKHONO CODE;
-- independent backups and successful restore;
-- security scanning, patching, audit and incident response;
-- DNS, TLS, network reachability and failover tests appropriate to the service;
-- measurable performance and capacity under realistic load;
-- service health, logs, alerts, rollback and operator runbooks;
-- export and exit path without vendor lock-in;
-- explicit owner approval before production cutover or external service cancellation.
-
-## 8. Status vocabulary
-
-Use these labels accurately:
-- **DESIGNED** — architecture documented.
-- **CODE COMMITTED** — code exists in a repository.
-- **TESTED** — specified tests passed with evidence.
+- **VISION** — strategic direction agreed.
+- **DESIGNED** — architecture and requirements documented.
+- **BUILT** — implementation exists.
+- **TESTED** — defined tests passed with evidence.
 - **DEPLOYED** — installed on a verified target.
-- **LIVE** — serving real traffic with independent checks.
-- **MIGRATED** — production workloads/data have moved and been validated.
-- **RETIRED** — old dependency is no longer required and owner approved its removal.
+- **LIVE** — serving users or traffic with independent checks.
+- **SCALED** — capacity and resilience demonstrated under real operating conditions.
 
-## 9. Current status and constraints
+## 9. Supersession note
 
-This roadmap is an architecture document. It does not establish that IZAKHONO owns or operates a verified data centre, global network, CDN footprint, public DNS service, source forge, production CI fleet or fully independent cloud.
+This first-principles directive supersedes any earlier suggestion in this roadmap to adopt an existing hosted platform, open-source forge, PaaS, DNS engine, storage engine or other current software product as the foundational IZAKHONO product. Earlier experimental repository work is not automatically approved as a foundation. It must be separately reviewed against this directive; incompatible components are to remain isolated experiments or be retired from the intended architecture through a separately approved change.
 
-Existing HOST repository work is on a development branch and has not been represented as merged, deployed or live. SentinelX previously showed no active connected host, so physical infrastructure activation requires a fresh, explicit verification and owner-approved change plan.
-
-**Operating principle:** IZAKHONO owns the platform and the customer relationship; external engines and carriers are replaceable components, never the permanent centre of control.
+**The ambition:** an IZAKHONO-owned digital universe offering the breadth of the world's major technology ecosystems, with original foundations, stronger security, public safety, African participation and global reach built through verified capability—not marketing claims.
