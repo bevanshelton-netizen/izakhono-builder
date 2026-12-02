@@ -25,7 +25,7 @@ Unbound performs recursive resolution using root hints and a DNSSEC trust anchor
 ## Required host-only environment
 
 - WIREGUARD_IMAGE: reviewed, pinned image reference.
-- UNBOUND_IMAGE: reviewed, pinned image reference.
+- The Unbound container is built from the repository Dockerfile; pin and verify its Alpine base image before production.
 - SERVER_PUBLIC_ENDPOINT: verified reachable public IP or hostname.
 - IZ_PEERS: device peer names, default android.
 - WG_LISTEN_PORT: UDP port, default 51820.
@@ -37,14 +37,15 @@ The host must have a stable public route and permit the selected UDP port. Do no
 1. Approve and identify a real IZAKHONO execution host (NODE01 is software, not physical hardware).
 2. Verify host OS, public endpoint, firewall and backup.
 3. Review and pin WireGuard and Unbound image digests.
-4. Refresh root hints from the official IANA root hints source.
-5. Set host-only environment variables.
-6. Start with docker compose -f docker-compose.vpn.yml up -d.
-7. Verify WireGuard handshake from a separate network.
-8. Verify yhvhgospeltv.iz TXT and mail.izakhono A queries over the tunnel.
-9. Verify a public domain resolves recursively and DNSSEC validation works.
-10. Verify restart persistence, key backup and revocation procedure.
-11. Export peer profile securely to the owner device; never commit or email peer private keys.
+4. Refresh root hints from the official IANA root hints source and verify the DNSSEC trust-anchor file is writable.
+5. Set host-only environment variables and a reviewed, digest-pinned LinuxServer-compatible WireGuard image.
+6. Build the Unbound image from the repository Dockerfile and run unbound-checkconf.
+7. Start with docker compose -f docker-compose.vpn.yml up -d.
+8. Verify WireGuard handshake from a separate network.
+9. Verify yhvhgospeltv.iz TXT and mail.izakhono A queries over the tunnel.
+10. Verify a public domain resolves recursively and DNSSEC validation works.
+11. Verify restart persistence, key backup and revocation procedure.
+12. Export peer profile securely to the owner device; never commit or email peer private keys.
 
 ## Activation state
 
