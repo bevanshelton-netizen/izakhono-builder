@@ -69,7 +69,7 @@ export function createProxmoxAdapter(env = {}, fetchImpl = fetch) {
 
   return Object.freeze({
     provider: 'proxmox-ve',
-    capabilities: Object.freeze(['compute.list', 'compute.get', 'compute.create', 'compute.start', 'compute.stop']),
+    capabilities: Object.freeze(['compute.list', 'compute.get', 'compute.task.get', 'compute.create', 'compute.configure', 'compute.start', 'compute.stop']),
     async listNodes() {
       return request('/api2/json/nodes');
     },
@@ -80,6 +80,10 @@ export function createProxmoxAdapter(env = {}, fetchImpl = fetch) {
     async getInstance(node, vmid) {
       if (!allowedNodes.includes(node)) throw new Error('TARGET_NOT_ALLOWLISTED');
       return request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/status/current`);
+    },
+    async getTaskStatus(node, upid) {
+      if (!allowedNodes.includes(node)) throw new Error('TARGET_NOT_ALLOWLISTED');
+      return request(`/api2/json/nodes/${encodeURIComponent(node)}/tasks/${encodeURIComponent(String(upid))}/status`);
     },
     async createInstance({ node, templateVmid, vmid, spec, approvalToken: suppliedToken, idempotencyKey }) {
       authorizeMutation({ approvalToken: suppliedToken, idempotencyKey, target: node });
@@ -98,9 +102,14 @@ export function createProxmoxAdapter(env = {}, fetchImpl = fetch) {
         body: form,
         idempotencyKey
       });
+      return { task: cloned, provider_resource_id: String(vmid), configuration_pending: true, requested: { vcpu: spec.vcpu, memory_mib: spec.memory_mib, disk_gib: spec.disk_gib, disk_policy: 'approved-template-catalog' } };
+    },
+    async configureInstance({ node, vmid, spec, approvalToken: suppliedToken, idempotencyKey }) {
+      authorizeMutation({ approvalToken: suppliedToken, idempotencyKey, target: node });
+      if (!Number.isInteger(Number(vmid)) || Number(vmid) < 100) throw new Error('INVALID_PROVIDER_RESOURCE_ID');
+      if (!spec || !Number.isInteger(spec.vcpu) || !Number.isInteger(spec.memory_mib)) throw new Error('VALIDATED_INSTANCE_SPEC_REQUIRED');
       const config = new URLSearchParams({ cores: String(spec.vcpu), memory: String(spec.memory_mib), agent: '1', onboot: '0' });
-      await request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`, { method: 'PUT', body: config, idempotencyKey: `${idempotencyKey}:config` });
-      return { task: cloned, provider_resource_id: String(vmid), configured: { vcpu: spec.vcpu, memory_mib: spec.memory_mib, disk_gib: spec.disk_gib, disk_policy: 'approved-template-catalog' } };
+      return request(`/api2/json/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(String(vmid))}/config`, { method: 'PUT', body: config, idempotencyKey });
     },
     async startInstance({ node, vmid, approvalToken: suppliedToken, idempotencyKey }) {
       authorizeMutation({ approvalToken: suppliedToken, idempotencyKey, target: node });
