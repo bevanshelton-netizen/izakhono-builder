@@ -2,7 +2,7 @@
 
 ## Decision
 
-IZAKHONO HOST is the production architecture target. The customer web runtime is owned by IZAKHONO and is not dependent on a third-party web-hosting platform.
+IZAKHONO HOST is the production architecture target. The customer web runtime and platform control plane are IZAKHONO-owned software. They are not dependent on a third-party web-hosting platform.
 
 **Owned-first. Externally reversible.**
 
@@ -10,13 +10,13 @@ IZAKHONO HOST is the production architecture target. The customer web runtime is
 
 1. **Control plane** — customer, domain, site, billing, jobs and audit state.
 2. **Edge plane** — IZAKHONO DNS, reverse proxy and TLS termination.
-3. **Runtime plane** — isolated tenant/site runtimes across IZAKHONO nodes.
+3. **Runtime plane** — isolated tenant/site runtimes assigned to IZAKHONO logical nodes.
 4. **Data plane** — PostgreSQL, object storage and Valkey.
 5. **Mail plane** — Postfix/Dovecot/Rspamd-class services with DKIM/SPF/DMARC and deliverability gates.
 6. **Provisioner** — typed jobs: domain → DNS → site → SSL → mail → payment reconciliation → acceptance.
 7. **FORTRESS** — secrets, identity, audit, rate limits, backups and recovery controls.
 
-## Software baseline completed
+## Software baseline
 
 - Native Node control-plane runtime at `runtime/control-plane`.
 - Persistent site state and per-domain public document roots.
@@ -24,23 +24,45 @@ IZAKHONO HOST is the production architecture target. The customer web runtime is
 - Caddy edge with on-demand public TLS admission.
 - CoreDNS authoritative-DNS baseline.
 - PostgreSQL, MinIO and Valkey service definitions with health checks.
-- One-command NODE01 bootstrap/activation path.
-- Multi-node topology and role separation.
-- Node preflight verification script.
-- Runtime smoke test in CI.
+- NODE01 logical software identity and runtime-provider adapter contract.
+- Multi-node logical topology and role separation.
+- Runtime smoke test and acceptance gates in CI.
 - Runtime backup and controlled restore scripts.
-- Existing HOST application control plane and provider adapters remain replaceable orchestration components.
 
-## Cluster model
+## NODE01 identity boundary
 
-The platform is not constrained to one machine. Multiple owned nodes can carry CONTROL, EDGE, DNS, RUNTIME, DATA, MAIL, BACKUP and FORTRESS roles. See `CLUSTER-NODE-ROLES.md`.
+NODE01 is a logical software node and stable identity in IZAKHONO's orchestration fabric. It is not a laptop, workstation, physical server, virtual machine, cloud instance or provider resource.
+
+The owner laptop is an owner-side software workspace/console, not the NODE01 runtime and not a prerequisite for NODE01 to exist. Do not require the owner to power on, reconnect or expose a personal device to run the platform.
+
+The execution substrate is a separate, replaceable resource selected and managed by the provider/runtime adapter. Its resource ID, locator, region, capacity and health evidence are recorded separately from NODE01. The logical identity and application state must survive replacement of that substrate.
 
 ## Promotion rule
 
-A site is not called `live` until HTTPS, DNS and intended-content acceptance evidence all exist. A mail service is not called `live` until the full mail acceptance gate passes.
+A site is not called `live` until HTTPS, DNS and intended-content acceptance evidence all exist. A mail service is not called `live` until the full mail acceptance gate passes. NODE01 runtime promotion also requires a separately verified, recent provider binding; software CI success alone is not proof of live compute.
 
-## Physical activation gate
+## Runtime activation
 
-IZAKHONO has confirmed that the required nodes are available. The remaining work is execution and evidence on those nodes: Docker/runtime activation, public IPv4/IPv6 reachability, TCP/UDP 53 where delegated, ports 80/443, public DNS delegation, trusted HTTPS, backup/restore, mail acceptance, FORTRESS controls and end-to-end customer QA.
+Runtime activation is an orchestration operation initiated by IZAKHONO's software control plane through an approved provider adapter. It is not a manual instruction to run commands on the owner's laptop.
 
-No repository commit is treated as proof that a physical node or public Internet path is live.
+The adapter must:
+- resolve the approved provider account and target resource;
+- keep credentials in the server-side secret store;
+- create or select the execution resource only within approved cost, region and size limits;
+- configure the owned runtime from versioned source and immutable release references;
+- bind the resource to NODE01 without conflating their identities;
+- verify health, public/private network paths, storage, TLS, backup and recovery;
+- support idempotent retries, rollback and provider replacement.
+
+Real resource creation, billing changes, public DNS changes and production promotion require explicit owner approval. No provider API credentials or secrets belong in Git.
+
+## Verification vocabulary
+
+- `planned`: design exists, no execution evidence.
+- `queued`: provider/orchestration request accepted for processing.
+- `running`: execution resource and workload are starting.
+- `verified`: required health and acceptance evidence collected.
+- `live`: customer-facing DNS, TLS and content checks pass.
+- `failed` / `paused`: execution blocked or intentionally stopped.
+
+No repository commit or CI result is treated as proof that a provider resource or public Internet path is live.
