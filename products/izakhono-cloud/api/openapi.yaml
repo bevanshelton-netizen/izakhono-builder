@@ -49,6 +49,32 @@ paths:
           description: Invalid resource specification
         '409':
           description: Capacity is unverified or insufficient
+  /v1/networks/plan:
+    post:
+      summary: Validate and plan an isolated private network without provisioning
+      operationId: planPrivateNetwork
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrivateNetworkRequest' }
+      responses:
+        '200': { description: Non-mutating network plan }
+        '400': { description: Invalid network specification }
+        '409': { description: Network capacity or address inventory unavailable }
+  /v1/volumes/plan:
+    post:
+      summary: Validate and plan an encrypted block volume without provisioning
+      operationId: planVolume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VolumeRequest' }
+      responses:
+        '200': { description: Non-mutating storage plan }
+        '400': { description: Invalid volume specification }
+        '409': { description: Storage capacity is unverified or insufficient }
   /v1/instances:
     post:
       summary: Submit an approved instance provisioning job
@@ -119,6 +145,29 @@ components:
         vcpu: { type: integer, minimum: 1, maximum: 128 }
         memory_mib: { type: integer, minimum: 512, maximum: 1048576 }
         disk_gib: { type: integer, minimum: 8, maximum: 65536 }
+    PrivateNetworkRequest:
+      type: object
+      additionalProperties: false
+      required: [name, region, zone, cidr_ipv4]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        region: { type: string }
+        zone: { type: string }
+        cidr_ipv4: { type: string, format: ipv4 }
+        cidr_ipv6: { type: string, format: ipv6 }
+        mtu: { type: integer, minimum: 576, maximum: 9000, default: 1500 }
+    VolumeRequest:
+      type: object
+      additionalProperties: false
+      required: [name, region, zone, size_gib]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        region: { type: string }
+        zone: { type: string }
+        size_gib: { type: integer, minimum: 1, maximum: 65536 }
+        volume_class: { type: string, enum: [standard, ssd, fast], default: standard }
+        encrypted: { type: boolean, default: true }
+        multi_attach: { type: boolean, default: false }
     Offering:
       type: object
       required: [id, resource_type, status]
