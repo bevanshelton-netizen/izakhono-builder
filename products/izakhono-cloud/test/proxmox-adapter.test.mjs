@@ -63,13 +63,13 @@ test('approved mutation sends a request only after all gates pass', async () => 
     IZCLOUD_OWNER_APPROVAL_TOKEN: 'owner-secret'
   }, mock.fetch);
   await adapter.createInstance({
-    node: 'compute-a', vmid: 120, spec: { name: 'test', vcpu: 2, memory_mib: 4096, disk_gib: 40 },
+    node: 'compute-a', templateVmid: 9000, vmid: 120, spec: { name: 'test', vcpu: 2, memory_mib: 4096, disk_gib: 40 },
     approvalToken: 'owner-secret', idempotencyKey: 'request-00000001'
   });
-  assert.equal(mock.calls.length, 1);
+  assert.equal(mock.calls.length, 2);
   assert.equal(mock.calls[0].options.method, 'POST');
   assert.equal(mock.calls[0].options.headers['Idempotency-Key'], 'request-00000001');
-  assert.match(mock.calls[0].url, /9000\\/clone$/);
+  assert.ok(mock.calls[0].url.endsWith('/9000/clone'));
   assert.match(mock.calls[0].options.body, /newid=120/);
   assert.equal(mock.calls[0].options.headers['Content-Type'], 'application/x-www-form-urlencoded');
   assert.equal(mock.calls[1].options.method, 'PUT');
