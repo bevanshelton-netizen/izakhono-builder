@@ -1,0 +1,47 @@
+name: IZAKHONO Private .iz Namespace CI
+
+on:
+  push:
+    paths:
+      - 'registry/private-tld.ts'
+      - 'registry/private-tld.test.ts'
+      - 'products/izakhono-domain/**'
+      - '.github/workflows/izakhono-private-namespace-ci.yml'
+  pull_request:
+    paths:
+      - 'registry/private-tld.ts'
+      - 'registry/private-tld.test.ts'
+      - 'products/izakhono-domain/**'
+      - '.github/workflows/izakhono-private-namespace-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  private-namespace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install repository dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Typecheck registry
+        run: npm run registry:typecheck
+      - name: Test private namespace lifecycle
+        run: npx --yes tsx@4.20.3 registry/private-tld.test.ts
+      - name: Validate both private zones and reserved identities
+        run: node products/izakhono-domain/validate-domain.mjs
+      - name: Validate resolver compose configuration
+        run: docker compose -f products/izakhono-domain/docker-compose.yml config
+      - name: Start CoreDNS and query .iz reservation
+        run: |
+          set -euo pipefail
+          cd products/izakhono-domain
+          docker compose up -d resolver
+          trap 'docker compose down -v' EXIT
+          docker run --rm --network container:izakhono-resolver alpine:3.20 sh -c \
+            'apk add --no-cache bind-tools >/dev/null && dig @127.0.0.1 yhvhgospeltv.iz TXT +short | grep -q "state=reserved"'
+          docker run --rm --network container:izakhono-resolver alpine:3.20 sh -c \
+            'apk add --no-cache bind-tools >/dev/null && dig @127.0.0.1 mail.izakhono A +short'
