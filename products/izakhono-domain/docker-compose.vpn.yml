@@ -1,0 +1,55 @@
+services:
+  wireguard:
+    image: ${WIREGUARD_IMAGE:?set a reviewed pinned WireGuard image}
+    container_name: izakhono-private-vpn
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    environment:
+      SERVERURL: ${SERVER_PUBLIC_ENDPOINT:?set verified public endpoint}
+      SERVERPORT: 51820
+      PEERS: ${IZ_PEERS:-android}
+      PEERDNS: 10.77.0.1
+      INTERNAL_SUBNET: 10.77.0.0
+      ALLOWEDIPS: 10.77.0.0/24
+      LOG_CONFS: "false"
+    volumes:
+      - ./vpn-data:/config
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "${WG_LISTEN_PORT:-51820}:51820/udp"
+
+  unbound:
+    image: ${UNBOUND_IMAGE:?set a reviewed pinned Unbound image}
+    container_name: izakhono-private-recursion
+    restart: unless-stopped
+    network_mode: service:wireguard
+    depends_on:
+      wireguard:
+        condition: service_started
+    volumes:
+      - ./unbound/unbound.conf:/etc/unbound/unbound.conf:ro
+      - ./unbound/root.hints:/etc/unbound/root.hints:ro
+      - unbound-state:/var/lib/unbound
+
+  coredns:
+    image: coredns/coredns:1.12.4
+    container_name: izakhono-private-dns
+    restart: unless-stopped
+    network_mode: service:wireguard
+    depends_on:
+      wireguard:
+        condition: service_started
+      unbound:
+        condition: service_started
+    command: ["-conf", "/etc/coredns/Corefile"]
+    volumes:
+      - ./coredns/Corefile.vpn:/etc/coredns/Corefile:ro
+      - ./coredns/iz.db:/etc/coredns/iz.db:ro
+      - ./coredns/izakhono.db:/etc/coredns/izakhono.db:ro
+
+volumes:
+  unbound-state:
