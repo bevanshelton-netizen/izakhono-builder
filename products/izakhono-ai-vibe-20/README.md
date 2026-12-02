@@ -87,44 +87,44 @@ Do not mark the slice complete until code, tests and runtime evidence exist.
 
 ## Implemented private-beta foundation (feature branch)
 
-The current branch now contains a runnable Next.js application at this product path, with separate \`/ai\` and \`/vibe\` experiences.
+The current branch now contains a runnable Next.js application at this product path, with separate `/ai` and `/vibe` experiences.
 
 ### AI 20.0 — implemented slice
 
-- CONNECTA account login/registration using an HTTP-only \`connecta_session\` cookie.
+- CONNECTA account login/registration using an HTTP-only `connecta_session` cookie.
 - Server-side session validation against the existing CONNECTA engine.
 - Subscriber access check through the existing IZAKHONO AI Gateway.
 - Server-side gateway credentials; no AI gateway key is sent to the browser.
-- AI requests explicitly ask for the owned route and reject a response unless the gateway confirms \`route: owned\`.
+- AI requests explicitly ask for the owned route and reject a response unless the gateway confirms `route: owned`.
 - Conversation state is currently held in page memory only.
 
 ### VIBE 20.0 — implemented slice
 
 - Reuses CONNECTA identity, session validation, existing media storage and moderation.
 - MP4/WebM video upload through the existing authenticated media API, with a 25 MB MVP limit and container-signature validation.
-- New VIBE video, like and comment tables in \`products/izakhono-social/db/0011_vibe_video.sql\`.
+- New VIBE video, like and comment tables in `products/izakhono-social/db/0011_vibe_video.sql`.
 - Authenticated chronological feed, likes and comments.
 - Private moderation-first upload. A video is not publishable or visible in the public feed until the media review has been cleared.
 - FORTRESS moderation resolution now supports VIBE videos/comments and approves media assets when a review is cleared.
 
 ### Required server configuration
 
-- \`CONNECTA_ENGINE_URL\` — private or HTTPS CONNECTA engine base URL.
-- \`IZAKHONO_AI_GATEWAY_URL\` — private or HTTPS IZAKHONO AI Gateway base URL.
-- \`IZAKHONO_AI_GATEWAY_INTERNAL_KEY\` — server-only gateway credential.
-- \`IZAKHONO_AI_ENTITY_ID\` — access-control entity identifier; defaults to \`izakhono-africa\`.
-- \`IZAKHONO_AI_PRODUCT_ID\` — access-control product identifier; defaults to \`izakhono-ai-20\`.
+- `CONNECTA_ENGINE_URL` — private or HTTPS CONNECTA engine base URL.
+- `IZAKHONO_AI_GATEWAY_URL` — private or HTTPS IZAKHONO AI Gateway base URL.
+- `IZAKHONO_AI_GATEWAY_INTERNAL_KEY` — server-only gateway credential.
+- `IZAKHONO_AI_ENTITY_ID` — explicit access-control entity identifier.
+- `IZAKHONO_AI_PRODUCT_ID` — explicit access-control product slug. The access subject is the authenticated CONNECTA account email, matching the existing entitlement service contract.
 
 The CONNECTA engine's normal database and media-storage configuration remains authoritative. Apply the new database migration through the existing CONNECTA migration runner before enabling VIBE video tables.
 
 ### Local build
 
-\`\`\`bash
+```bash
 npm install --prefix products/izakhono-ai-vibe-20 --no-audit --no-fund
 npm run build --prefix products/izakhono-ai-vibe-20
 npm run check --prefix products/izakhono-social/engine
 npm test --prefix products/izakhono-social/engine
-\`\`\`
+```
 
 ### Not yet implemented or release-approved
 
@@ -140,8 +140,8 @@ The app is packaged for the existing IZAKHONO NODE software deployment contract.
 - Owned Compose stack: `docker-compose.owned.yml`.
 - NODE profile: `products/izakhono-node/profiles/izakhono-ai-vibe-20.staging.json`.
 - Deployment client: `deploy_owned_staging.py`.
-- Deployment workflow: `.github/workflows/izakhono-ai-vibe-20-owned-staging.yml`.
-- The workflow waits for the AI/VIBE CI workflow to pass, then submits a staging job through IZAKHONO CONTROL to the NODE fabric.
+- Deployment workflow: the `deploy-owned-staging` job in `.github/workflows/izakhono-ai-vibe-20-ci.yml`.
+- On a same-repository PR or branch push, the job waits for the app build, container build, deployment-profile validation and CONNECTA engine tests to pass, then submits a staging job through IZAKHONO CONTROL to the NODE fabric. Fork PRs cannot receive deployment secrets and are not deployed.
 - Source resolution attempts IZAKHONO CODE first. The GitHub repository is only a source-mirror fallback if the owned repository or requested commit is missing. The application runtime remains IZAKHONO NODE.
 - The container binds to host loopback only at port 3030. There is no public URL, DNS change or public promotion in this staging profile.
 - The health gate requires CONNECTA database/storage health, the subscriber access service configuration and available owned AI model capacity. It fails closed if any dependency is missing.
