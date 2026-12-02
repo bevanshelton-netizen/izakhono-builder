@@ -93,7 +93,7 @@ export function createMemoryCloudJobStore() {
 }
 
 /** Validate and queue a non-mutating instance request using verified capacity. */
-export function submitInstanceJob({ store, intent, inventory, idempotencyKey }) {
+export async function submitInstanceJob({ store, intent, inventory, idempotencyKey }) {
   if (!store || typeof store.create !== 'function') throw new Error('CLOUD_JOB_STORE_REQUIRED');
   if (!intent || intent.type !== 'compute.instance' || intent.state !== 'planned') throw new Error('PLANNED_INSTANCE_INTENT_REQUIRED');
   const zoneKey = `${intent.region}/${intent.zone}`;
@@ -111,7 +111,7 @@ export function submitInstanceJob({ store, intent, inventory, idempotencyKey }) 
     type: intent.type, tenant_id: intent.tenant_id,
     project_id: intent.project_id, region: intent.region, zone: intent.zone, spec: intent.spec
   };
-  const result = store.create({
+  const result = await store.create({
     organizationId: intent.tenant_id,
     projectId: intent.project_id,
     resourceId: intent.id,
