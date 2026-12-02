@@ -1,0 +1,21 @@
+iz:53 {
+  bind 10.77.0.1
+  file /etc/coredns/iz.db
+  errors
+  log
+  health 10.77.0.1:8080
+}
+
+izakhono:53 {
+  bind 10.77.0.1
+  file /etc/coredns/izakhono.db
+  errors
+  log
+}
+
+.:53 {
+  bind 10.77.0.1
+  forward . 127.0.0.1:5335
+  cache 600
+  errors
+}
