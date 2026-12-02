@@ -9,8 +9,10 @@ export async function POST(request) {
   const identityBase = trustedServiceBase(process.env.CONNECTA_ENGINE_URL);
   const gatewayBase = trustedServiceBase(process.env.IZAKHONO_AI_GATEWAY_URL);
   const gatewayKey = String(process.env.IZAKHONO_AI_GATEWAY_INTERNAL_KEY || '');
+  const entityId = String(process.env.IZAKHONO_AI_ENTITY_ID || '').trim().toLowerCase();
+  const productId = String(process.env.IZAKHONO_AI_PRODUCT_ID || '').trim().toLowerCase();
   if (!token || !identityBase) return NextResponse.json({ok:false,error:'Authentication required.'},{status:401});
-  if (!gatewayBase || !gatewayKey) return NextResponse.json({ok:false,error:'IZAKHONO AI runtime is not configured.'},{status:503});
+  if (!gatewayBase || !gatewayKey || !entityId || !productId) return NextResponse.json({ok:false,error:'IZAKHONO AI runtime or subscriber entitlement mapping is not configured.'},{status:503});
   let payload;
   try { payload = await request.json(); } catch { return NextResponse.json({ok:false,error:'Invalid request.'},{status:400}); }
   if (!Array.isArray(payload.messages) || payload.messages.length < 1 || payload.messages.length > 20) return NextResponse.json({ok:false,error:'Conversation is too long.'},{status:422});
@@ -27,14 +29,14 @@ export async function POST(request) {
   try {
     const identity = await fetch(identityBase+'/v1/me',{headers:{authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(8000)});
     const identityData = await identity.json().catch(()=>({ok:false}));
-    if (!identity.ok || !identityData.ok || !identityData.account?.id) return NextResponse.json({ok:false,error:'Authentication required.'},{status:401});
+    if (!identity.ok || !identityData.ok || !identityData.account?.email) return NextResponse.json({ok:false,error:'Authentication required.'},{status:401});
     const gateway = await fetch(gatewayBase+'/api/v1/chat',{
       method:'POST',
       headers:{'content-type':'application/json','x-izakhono-ai-key':gatewayKey},
       body:JSON.stringify({
-        entity_id:String(process.env.IZAKHONO_AI_ENTITY_ID || 'izakhono-africa').toLowerCase(),
-        subject:String(identityData.account.id).toLowerCase(),
-        product:String(process.env.IZAKHONO_AI_PRODUCT_ID || 'izakhono-ai-20').toLowerCase(),
+        entity_id:entityId,
+        subject:String(identityData.account.email).trim().toLowerCase(),
+        product:productId,
         access_mode:'subscriber',
         route:'owned',
         data_classification:'internal',
