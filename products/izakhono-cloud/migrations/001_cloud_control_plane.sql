@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS cloud_projects (
   name text NOT NULL,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','closed')),
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, name)
+  UNIQUE (organization_id, name),
+  UNIQUE (organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_regions (
@@ -65,7 +66,7 @@ CREATE TABLE IF NOT EXISTS cloud_capacity_inventory (
 CREATE TABLE IF NOT EXISTS cloud_resources (
   id text PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
-  project_id text NOT NULL REFERENCES cloud_projects(id),
+  project_id text NOT NULL,
   resource_type text NOT NULL CHECK (resource_type IN ('compute.instance','network.private','network.public-ip','storage.volume','storage.snapshot','storage.object-bucket')),
   name text NOT NULL,
   region_id text NOT NULL REFERENCES cloud_regions(id),
@@ -85,13 +86,14 @@ CREATE TABLE IF NOT EXISTS cloud_resources (
   CHECK (logical_node_id IS NULL OR logical_node_id ~ '^NODE[0-9]{2,}$'),
   CHECK (logical_node_id IS NULL OR identity_type = 'software-runtime'),
   CHECK (runtime_host_is_separate = true),
-  CHECK (public_live = false OR lifecycle_state = 'running')
+  CHECK (public_live = false OR lifecycle_state = 'running'),
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_jobs (
   id text PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
-  project_id text REFERENCES cloud_projects(id),
+  project_id text,
   resource_id text REFERENCES cloud_resources(id),
   operation text NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed','cancelled')),
@@ -103,7 +105,8 @@ CREATE TABLE IF NOT EXISTS cloud_jobs (
   error_code text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, idempotency_key)
+  UNIQUE (organization_id, idempotency_key),
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_resource_events (
@@ -120,7 +123,7 @@ CREATE TABLE IF NOT EXISTS cloud_resource_events (
 CREATE TABLE IF NOT EXISTS cloud_usage_events (
   id text PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
-  project_id text NOT NULL REFERENCES cloud_projects(id),
+  project_id text NOT NULL,
   resource_id text REFERENCES cloud_resources(id),
   meter text NOT NULL,
   quantity numeric(24,8) NOT NULL CHECK (quantity >= 0),
@@ -129,7 +132,8 @@ CREATE TABLE IF NOT EXISTS cloud_usage_events (
   occurred_at timestamptz NOT NULL,
   received_at timestamptz NOT NULL DEFAULT now(),
   dimensions jsonb NOT NULL DEFAULT '{}'::jsonb,
-  UNIQUE (organization_id, source_event_id)
+  UNIQUE (organization_id, source_event_id),
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_price_books (
@@ -154,7 +158,7 @@ CREATE TABLE IF NOT EXISTS cloud_price_items (
 CREATE TABLE IF NOT EXISTS cloud_invoices (
   id text PRIMARY KEY,
   organization_id text NOT NULL REFERENCES cloud_organizations(id),
-  project_id text REFERENCES cloud_projects(id),
+  project_id text,
   invoice_number text NOT NULL UNIQUE,
   currency char(3) NOT NULL,
   subtotal_minor bigint NOT NULL DEFAULT 0 CHECK (subtotal_minor >= 0),
@@ -163,7 +167,8 @@ CREATE TABLE IF NOT EXISTS cloud_invoices (
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved','issued','paid','void','overdue')),
   issued_at timestamptz,
   due_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (organization_id, project_id) REFERENCES cloud_projects(organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS cloud_invoice_lines (
@@ -197,6 +202,7 @@ CREATE INDEX IF NOT EXISTS cloud_audit_org_time_idx ON cloud_audit_events(organi
 CREATE INDEX IF NOT EXISTS cloud_capacity_zone_health_idx ON cloud_capacity_inventory(region_id, zone_id, health_status, verified_at DESC);
 
 -- Tenant-scoped tables use the transaction-local app.tenant_id set by the authenticated API.
+ALTER TABLE cloud_organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_resources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_jobs ENABLE ROW LEVEL SECURITY;
@@ -204,6 +210,11 @@ ALTER TABLE cloud_resource_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_usage_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cloud_invoice_lines ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS cloud_organizations_tenant_isolation ON cloud_organizations;
+CREATE POLICY cloud_organizations_tenant_isolation ON cloud_organizations
+  USING (id = current_setting('app.tenant_id', true))
+  WITH CHECK (id = current_setting('app.tenant_id', true));
 
 DROP POLICY IF EXISTS cloud_projects_tenant_isolation ON cloud_projects;
 CREATE POLICY cloud_projects_tenant_isolation ON cloud_projects
