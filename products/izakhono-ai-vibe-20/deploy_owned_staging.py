@@ -6,12 +6,14 @@ only when the owned repository or requested revision is missing. The runtime
 remains the IZAKHONO NODE deployment fabric.
 """
 import hashlib
+import ipaddress
 import json
 import os
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 PROFILE = Path(__file__).resolve().parents[1] / "izakhono-node" / "profiles" / "izakhono-ai-vibe-20.staging.json"
 APP = "izakhono-ai-vibe-20"
@@ -69,12 +71,32 @@ def deploy(base, token, profile, ref, source):
     return result
 
 
+def validate_control_url(value):
+    parsed = urlparse(value)
+    if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise SystemExit("IZAKHONO_CONTROL_URL must be a clean service URL without embedded credentials or query data.")
+    if parsed.scheme == "https":
+        return value.rstrip("/")
+    if parsed.scheme != "http":
+        raise SystemExit("IZAKHONO_CONTROL_URL must use HTTPS or a private HTTP address.")
+    host = parsed.hostname.lower()
+    try:
+        address = ipaddress.ip_address(host)
+        if address.is_private or address.is_loopback or address.is_link_local:
+            return value.rstrip("/")
+    except ValueError:
+        if host.endswith(".internal") or host.endswith(".local") or "." not in host:
+            return value.rstrip("/")
+    raise SystemExit("Plain HTTP is permitted only for private IZAKHONO CONTROL addresses; do not expose management traffic publicly.")
+
+
 def main():
     base = os.getenv("IZAKHONO_CONTROL_URL", "").strip()
     token = os.getenv("IZAKHONO_CONTROL_TOKEN", "").strip()
     ref = os.getenv("GITHUB_SHA", "").strip().lower()
     if not base or not token:
         raise SystemExit("IZAKHONO_CONTROL_URL and IZAKHONO_CONTROL_TOKEN GitHub secrets are required.")
+    base = validate_control_url(base)
     if len(ref) != 40 or any(ch not in "0123456789abcdef" for ch in ref):
         raise SystemExit("GITHUB_SHA must be a full immutable 40-character commit SHA.")
     try:
