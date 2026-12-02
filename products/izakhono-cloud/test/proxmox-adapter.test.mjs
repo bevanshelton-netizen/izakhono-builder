@@ -24,7 +24,7 @@ test('read-only inventory is available without enabling mutations', async () => 
   const result = await adapter.listNodes();
   assert.equal(result.task, 'UPID:mock');
   assert.equal(mock.calls.length, 1);
-  assert.equal(mock.calls[0].options.method, undefined);
+  assert.equal(mock.calls[0].options.method, 'GET');
 });
 
 test('compute mutation is denied by default', async () => {
