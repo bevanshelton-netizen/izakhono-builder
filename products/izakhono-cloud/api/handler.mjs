@@ -14,7 +14,7 @@ function safeError(error) {
     'INVALID_INSTANCE_SPEC','INVALID_NETWORK_SPEC','INVALID_VOLUME_SPEC',
     'TENANT_AND_PROJECT_REQUIRED','PLANNED_INSTANCE_INTENT_REQUIRED',
     'PLANNED_NETWORK_INTENT_REQUIRED','PLANNED_VOLUME_INTENT_REQUIRED',
-    'VALID_IDEMPOTENCY_KEY_REQUIRED','IDEMPOTENCY_KEY_REQUEST_CONFLICT'
+    'VALID_IDEMPOTENCY_KEY_REQUIRED','IDEMPOTENCY_KEY_REQUEST_CONFLICT','INVALID_JSON','REQUEST_BODY_TOO_LARGE'
   ]);
   return known.has(code) ? code : 'REQUEST_FAILED';
 }
@@ -64,10 +64,10 @@ export function createCloudApiHandler({ authenticate, jobStore, inventoryProvide
     try {
       principal = await authenticate(request);
       if (!principal?.organizationId) throw new Error('AUTHENTICATION_REQUIRED');
-      assertRole(principal, READ_ROLES);
     } catch {
       return json({ error: 'UNAUTHENTICATED' }, 401);
     }
+    try { assertRole(principal, READ_ROLES); } catch { return json({ error: 'FORBIDDEN' }, 403); }
 
     if (method === 'GET' && path === '/v1/catalog') {
       return json({
@@ -91,7 +91,7 @@ export function createCloudApiHandler({ authenticate, jobStore, inventoryProvide
     if (method === 'GET' && jobMatch) {
       const job = await jobStore.get(jobMatch[1], principal.organizationId);
       if (!job) return json({ error: 'JOB_NOT_FOUND' }, 404);
-      assertProject(principal, job.project_id);
+      if (!Array.isArray(principal.projectIds) || !principal.projectIds.map(String).includes(String(job.project_id))) return json({ error: 'PROJECT_SCOPE_DENIED' }, 403);
       return json(publicJob(job));
     }
 
