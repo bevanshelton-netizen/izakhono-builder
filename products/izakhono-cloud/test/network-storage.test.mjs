@@ -35,8 +35,8 @@ test('volume planning requires verified zone storage inventory', () => {
     spec: { name: 'data', region: 'za-jhb-1', zone: 'za-jhb-1a', size_gib: 100 }
   });
   assert.equal(planVolume(intent, {}).status, 'capacity_unverified');
-  assert.equal(planVolume(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, available_storage_gib: 50 } } }).status, 'insufficient_capacity');
-  const plan = planVolume(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, provider: 'proxmox-ve', available_storage_gib: 500 } } });
+  assert.equal(planVolume(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, health_status: 'healthy', available_storage_gib: 50 } } }).status, 'insufficient_capacity');
+  const plan = planVolume(intent, { zones: { 'za-jhb-1/za-jhb-1a': { verified: true, health_status: 'healthy', provider: 'proxmox-ve', available_storage_gib: 500 } } });
   assert.equal(plan.accepted, true);
   assert.equal(plan.mutation_performed, false);
 });
