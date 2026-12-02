@@ -1,0 +1,46 @@
+name: IZA-PAY Payment Engine CI
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-super-engine/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/iza-pay-payment-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/izakhono-super-engine/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/iza-pay-payment-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iza-pay-payment-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  payment-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Install repository dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Payment engine tests
+        run: npm run super-engine:payment:test
+
+      - name: Payment engine typecheck
+        run: npm run super-engine:payment:typecheck

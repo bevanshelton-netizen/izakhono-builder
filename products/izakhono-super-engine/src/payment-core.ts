@@ -144,6 +144,7 @@ export class IKhokhaProvider implements PaymentProvider {
   }
 
   async createPaymentLink(input: CreatePaymentInput): Promise<PaymentLink> {
+    if (input.mode !== 'live') throw new Error('iKhokha payment creation requires explicit mode: live; no test mode is assumed');
     const path = '/public-api/v1/api/payment';
     const body = JSON.stringify({
       entityID: this.config.entityId,
@@ -151,7 +152,7 @@ export class IKhokhaProvider implements PaymentProvider {
       amount: input.amountMinor,
       currency: input.currency,
       requesterUrl: input.requesterUrl,
-      mode: input.mode ?? 'live',
+      mode: input.mode,
       description: input.description,
       externalTransactionID: input.externalTransactionId,
       urls: {
@@ -178,8 +179,18 @@ export class IKhokhaProvider implements PaymentProvider {
   }
 
   parseWebhook(rawBody: string): PaymentWebhook {
-    const body = JSON.parse(rawBody) as Partial<PaymentWebhook>;
-    if (!body.paylinkID || !body.externalTransactionID || !body.status || !body.responseCode) throw new Error('Invalid iKhokha webhook payload');
+    const body = JSON.parse(rawBody) as {
+      paylinkID?: unknown;
+      externalTransactionID?: unknown;
+      status?: unknown;
+      responseCode?: unknown;
+    };
+    if (
+      typeof body.paylinkID !== 'string' || !body.paylinkID ||
+      typeof body.externalTransactionID !== 'string' || !body.externalTransactionID ||
+      typeof body.status !== 'string' ||
+      typeof body.responseCode !== 'string' || !body.responseCode
+    ) throw new Error('Invalid iKhokha webhook payload');
     if (body.status !== 'SUCCESS' && body.status !== 'FAILURE') throw new Error('Invalid iKhokha webhook status');
     return { provider: this.id, providerPaymentId: body.paylinkID, externalTransactionId: body.externalTransactionID, status: body.status, responseCode: body.responseCode };
   }
