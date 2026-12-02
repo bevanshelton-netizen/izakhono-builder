@@ -1,9 +1,10 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { trustedServiceBase } from '../../../../lib/internal-url.js';
+import { trustedServiceBase } from '../../../../lib/internal-url.js';
 
 export async function GET() {
-  const base = String(process.env.CONNECTA_ENGINE_URL || '').trim().replace(/\/+$/, '');
+  const base = trustedServiceBase(process.env.CONNECTA_ENGINE_URL);
   const token = (await cookies()).get('connecta_session')?.value;
   if (!base || !token) return NextResponse.json({ok:false,error:'Authentication required.'},{status:401});
   try {
