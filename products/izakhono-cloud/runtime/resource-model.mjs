@@ -141,11 +141,45 @@ export function createVolumeIntent({ tenantId, projectId, spec, requestId = clou
   return Object.freeze({ ...body, intent_hash: createHash('sha256').update(JSON.stringify(body)).digest('hex') });
 }
 
+
+function ipv4Number(address) {
+  const parts = address.split('.').map(Number);
+  if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) throw new Error('INVALID_IPV4_ADDRESS');
+  return parts.reduce((value, part) => ((value << 8) | part) >>> 0, 0);
+}
+function cidrRange(cidr) {
+  const [address, prefixText] = cidr.split('/');
+  const prefix = Number(prefixText);
+  const base = ipv4Number(address);
+  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+  const network = (base & mask) >>> 0;
+  const broadcast = (network | (~mask >>> 0)) >>> 0;
+  return [network, broadcast];
+}
+function cidrsOverlap(left, right) {
+  const [aStart, aEnd] = cidrRange(left);
+  const [bStart, bEnd] = cidrRange(right);
+  return aStart <= bEnd && bStart <= aEnd;
+}
+
+export function planPrivateNetwork(intent, inventory = {}) {
+  if (!intent || intent.type !== 'network.private' || intent.state !== 'planned') throw new Error('PLANNED_NETWORK_INTENT_REQUIRED');
+  const key = `${intent.region}/${intent.zone}`;
+  const capacity = inventory.zones?.[key];
+  if (!capacity || capacity.verified !== true || capacity.health_status !== 'healthy') return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, mutation_performed: false });
+  const cidrs = Array.isArray(capacity.allocated_cidrs) ? capacity.allocated_cidrs : [];
+  if (cidrs.some(cidr => {
+    try { return cidrsOverlap(intent.spec.cidr_ipv4, cidr); } catch { return true; }
+  })) return Object.freeze({ accepted: false, status: 'cidr_overlap', resource_id: intent.id, mutation_performed: false });
+  if (Number(capacity.available_networks) < 1) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
+  return Object.freeze({ accepted: true, status: 'plan_ready', resource_id: intent.id, requires_owner_approval: true, mutation_performed: false });
+}
+
 export function planVolume(intent, inventory = {}) {
   if (!intent || intent.type !== 'storage.volume' || intent.state !== 'planned') throw new Error('PLANNED_VOLUME_INTENT_REQUIRED');
   const key = `${intent.region}/${intent.zone}`;
   const capacity = inventory.zones?.[key];
-  if (!capacity || capacity.verified !== true) return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, mutation_performed: false });
+  if (!capacity || capacity.verified !== true || capacity.health_status !== 'healthy') return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, mutation_performed: false });
   if (Number(capacity.available_storage_gib) < intent.spec.size_gib) return Object.freeze({ accepted: false, status: 'insufficient_capacity', resource_id: intent.id, mutation_performed: false });
   return Object.freeze({ accepted: true, status: 'plan_ready', resource_id: intent.id, provider: capacity.provider || null, requires_owner_approval: true, mutation_performed: false });
 }
@@ -154,7 +188,7 @@ export function planInstance(intent, catalog = {}) {
   if (!intent || intent.type !== 'compute.instance' || intent.state !== 'planned') throw new Error('PLANNED_INSTANCE_INTENT_REQUIRED');
   const key = `${intent.region}/${intent.zone}`;
   const capacity = catalog.zones?.[key];
-  if (!capacity) return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, reason: 'No verified capacity inventory exists for the requested zone.' });
+  if (!capacity || capacity.verified !== true || capacity.health_status !== 'healthy') return Object.freeze({ accepted: false, status: 'capacity_unverified', resource_id: intent.id, reason: 'No verified healthy capacity inventory exists for the requested zone.' });
   const available = capacity.available || {};
   const enough = Number(available.vcpu) >= intent.spec.vcpu
     && Number(available.memory_mib) >= intent.spec.memory_mib
