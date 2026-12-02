@@ -13,13 +13,13 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-PROFILE = Path(__file__).resolve().parents[2] / "izakhono-node" / "profiles" / "izakhono-ai-vibe-20.staging.json"
+PROFILE = Path(__file__).resolve().parents[1] / "izakhono-node" / "profiles" / "izakhono-ai-vibe-20.staging.json"
 APP = "izakhono-ai-vibe-20"
 REPOSITORY = "izakhono-builder"
 TERMINAL = {"succeeded", "failed", "timed_out", "interrupted"}
 SOURCE_MISSING_MARKERS = (
     "repository does not exist", "repository not found", "couldn't find remote ref",
-    "pathspec", "not a valid object name", "does not appear to be a git repository",
+    "pathspec", "not a valid object name", "reference is not a tree", "does not appear to be a git repository",
 )
 
 
