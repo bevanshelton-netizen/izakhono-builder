@@ -15,11 +15,12 @@ create table if not exists public.business_engine_usage_events (
     'website_published',
     'campaign_published'
   )),
-  event_key text not null unique,
+  event_key text not null,
   source text not null default 'business_engine',
   metadata jsonb not null default '{}'::jsonb,
   occurred_at timestamptz not null default now(),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (workspace_id, event_key)
 );
 
 create index if not exists business_engine_usage_workspace_time_idx
@@ -68,11 +69,11 @@ begin
     (workspace_id,event_type,event_key,source,metadata)
   values
     (p_workspace_id,p_event_type,p_event_key,coalesce(nullif(trim(p_source),''),'business_engine'),coalesce(p_metadata,'{}'::jsonb))
-  on conflict (event_key) do nothing
+  on conflict (workspace_id, event_key) do nothing
   returning id into v_id;
 
   if v_id is null then
-    select id into v_id from public.business_engine_usage_events where event_key=p_event_key;
+    select id into v_id from public.business_engine_usage_events where workspace_id=p_workspace_id and event_key=p_event_key;
   end if;
   return v_id;
 end;
