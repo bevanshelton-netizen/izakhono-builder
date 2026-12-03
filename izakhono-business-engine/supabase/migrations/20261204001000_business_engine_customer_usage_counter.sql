@@ -84,35 +84,36 @@ language sql
 security definer
 set search_path = public
 as $$
-  with paid_orders as (
-    select o.*,
-      lower(coalesce(o.business_email,'')) as customer_key,
+  with all_orders as (
+    select o.*, lower(coalesce(o.business_email,'')) as customer_key,
       coalesce(nullif(upper(o.plan),''),'UNSPECIFIED') as package_key
     from public.business_engine_commercial_orders o
-    where lower(coalesce(o.status,'')) in ('paid','provisioning','active')
+  ),
+  paid_orders as (
+    select * from all_orders where lower(coalesce(status,'')) in ('paid','provisioning','active')
   ),
   package_rows as (
-    select
-      package_key as package,
+    select package_key as package,
       count(*)::int as selected_orders,
-      count(*) filter (where customer_key <> '')::int as paid_orders,
-      count(distinct customer_key) filter (where customer_key <> '')::int as paid_customers,
+      count(*) filter (where lower(coalesce(status,'')) in ('paid','provisioning','active'))::int as paid_orders,
+      count(distinct customer_key) filter (where customer_key <> '' and lower(coalesce(status,'')) in ('paid','provisioning','active'))::int as paid_customers,
       count(distinct customer_key) filter (where customer_key <> '' and lower(coalesce(status,''))='active')::int as active_customers,
-      coalesce(sum(coalesce(setup_amount_zar,0)+coalesce(monthly_amount_zar,0)),0)::numeric(14,2) as verified_initial_value_zar
-    from paid_orders
-    group by package_key
+      coalesce(sum(coalesce(setup_amount_zar,0)+coalesce(monthly_amount_zar,0)) filter (where lower(coalesce(status,'')) in ('paid','provisioning','active')),0)::numeric(14,2) as verified_initial_value_zar
+    from all_orders group by package_key
+  ),
+  paid_workspaces as (
+    select distinct workspace_id::text as workspace_id from paid_orders where workspace_id is not null
   ),
   used_workspaces as (
-    select distinct e.workspace_id
-    from public.business_engine_usage_events e
-    join paid_orders o on o.workspace_id::text=e.workspace_id
+    select distinct e.workspace_id from public.business_engine_usage_events e
+    join paid_workspaces w on w.workspace_id=e.workspace_id
   ),
   usage_rows as (
     select e.event_type, count(*)::int as events,
       count(distinct e.workspace_id)::int as workspaces,
       max(e.occurred_at) as last_used_at
     from public.business_engine_usage_events e
-    join paid_orders o on o.workspace_id::text=e.workspace_id
+    join paid_workspaces w on w.workspace_id=e.workspace_id
     group by e.event_type
   )
   select jsonb_build_object(
@@ -123,7 +124,7 @@ as $$
       'active_customers', (select count(distinct customer_key)::int from paid_orders where customer_key <> '' and lower(coalesce(status,''))='active'),
       'customers_used_system', (select count(distinct lower(o.business_email))::int from paid_orders o join public.business_engine_usage_events e on e.workspace_id=o.workspace_id::text where coalesce(o.business_email,'') <> ''),
       'used_workspaces', (select count(*)::int from used_workspaces),
-      'usage_events', (select count(*)::int from public.business_engine_usage_events e join paid_orders o on o.workspace_id::text=e.workspace_id),
+      'usage_events', (select count(*)::int from public.business_engine_usage_events e join paid_workspaces w on w.workspace_id=e.workspace_id),
       'verified_initial_value_zar', (select coalesce(sum(coalesce(setup_amount_zar,0)+coalesce(monthly_amount_zar,0)),0)::numeric(14,2) from paid_orders)
     ),
     'packages', coalesce((select jsonb_agg(to_jsonb(p) order by p.package) from package_rows p),'[]'::jsonb),
