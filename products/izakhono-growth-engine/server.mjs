@@ -159,7 +159,7 @@ async function attemptCRMDelivery(leads,lead){
   lead.crm_last_attempt_at=now();
   const result=await pushCRM(lead);
   if(result.ok){lead.crm_status="pushed";lead.crm_pushed_at=now();delete lead.crm_next_retry_at;delete lead.crm_last_error;}
-  else{lead.crm_status="queued";const delay=CRM_RETRY_DELAYS_MS[Math.min(lead.crm_attempts-1,CRM_RETRY_DELAYS_MS.length-1)];lead.crm_next_retry_at=new Date(Date.now()+delay).toISOString();lead.crm_last_error=result.reason||("CRM returned HTTP "+(result.status||"unknown"));}
+  else{lead.crm_status=lead.crm_attempts>=CRM_MAX_ATTEMPTS?"dead_letter":"queued";if(lead.crm_status==="queued"){const delay=CRM_RETRY_DELAYS_MS[Math.min(lead.crm_attempts-1,CRM_RETRY_DELAYS_MS.length-1)];lead.crm_next_retry_at=new Date(Date.now()+delay).toISOString();}else{delete lead.crm_next_retry_at;lead.crm_dead_lettered_at=now();}lead.crm_last_error=result.reason||("CRM returned HTTP "+(result.status||"unknown"));}
   await writeLeads(leads);
   return result;
 }
