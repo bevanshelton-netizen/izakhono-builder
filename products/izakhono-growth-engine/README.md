@@ -15,7 +15,7 @@ This is the portfolio's original Zeely-class equivalent. It does **not** copy Ze
 - Multi-channel copy variants for WhatsApp, email, social, short video and B2B outreach.
 - Landing/enquiry pages for approved offers.
 - Consent-aware lead capture without advertising IDs, cookies or behavioural tracking.
-- Server-side lead queue with CRM handoff adapter.
+- Server-side lead queue with CRM handoff adapter, bounded retry schedule and admin-triggered retry worker.
 - Aggregate campaign and lead dashboard.
 - Explicit conversion gates: campaigns cannot be marked ready for public distribution when their destination is unverified.
 - Owned-first Docker package for NODE01; external deployment remains a reversible resilience option.
@@ -40,10 +40,10 @@ This is the portfolio's original Zeely-class equivalent. It does **not** copy Ze
 - `POST /api/campaigns/generate`
 - `POST /api/public/lead`\n- `POST /api/public/growth-diagnostic`\n- `POST /api/public/growth-diagnostic/lead`\n- `GET /growth-check/`
 - `GET /api/leads` (admin token)
-- `POST /api/leads/:id/push-crm` (admin token)
+- `POST /api/leads/:id/push-crm` (admin token)\n- `POST /api/leads/retry-crm` (admin token; retries up to 25 due leads, bounded backoff, maximum 8 attempts)
 - `GET /l/:slug` generated landing/enquiry page
 
-Write/admin calls use `Authorization: Bearer $GROWTH_ADMIN_TOKEN`.
+Write/admin calls use `Authorization: Bearer $GROWTH_ADMIN_TOKEN`. A trusted internal scheduler may call `POST /api/leads/retry-crm` periodically; do not expose this administrative route publicly or configure an unapproved external scheduler. CRM intake is idempotent by the stable lead `external_ref`, so delivery retries do not create duplicate CRM activities or automation events.
 
 ## NODE01
 
