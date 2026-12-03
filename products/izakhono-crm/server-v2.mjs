@@ -291,8 +291,20 @@ async function handler(req,res){
       if(!contact){ contact={id:id("contact"),...payload,created_at:now(),updated_at:now()}; store.contacts.push(contact); }
       else if(hasContactInput) Object.assign(contact,payload,{updated_at:now()});
       if(dp){
-        const pipeline=await getPipeline(store,scope); if(!dp.stage) dp.stage=pipeline.stages[0].label; if(!pipelineStage(pipeline,dp.stage)) return json(res,400,{error:`unknown pipeline stage: ${dp.stage}`});
-        if(deal) Object.assign(deal,dp,{contact_id:contact.id,updated_at:now()}); else { deal={id:id("deal"),...dp,contact_id:contact.id,created_at:now(),updated_at:now()}; store.deals.push(deal); }
+        const pipeline=await getPipeline(store,scope),dealInput=body.deal||body;
+        if(!dp.stage&&!deal) dp.stage=pipeline.stages[0].label;
+        if(dp.stage&&!pipelineStage(pipeline,dp.stage)) return json(res,400,{error:`unknown pipeline stage: ${dp.stage}`});
+        if(deal){
+          const updates={...dp,contact_id:contact.id,updated_at:now()};
+          if(!Object.hasOwn(dealInput,"title")) updates.title=deal.title;
+          if(!Object.hasOwn(dealInput,"value")) updates.value=deal.value;
+          if(!dealInput.currency) updates.currency=deal.currency;
+          if(!Object.hasOwn(dealInput,"stage")||!dealInput.stage) updates.stage=deal.stage;
+          if(!dealInput.owner) updates.owner=deal.owner;
+          if(!dealInput.next_action) updates.next_action=deal.next_action;
+          if(!dealInput.next_action_due) updates.next_action_due=deal.next_action_due;
+          Object.assign(deal,updates);
+        }else{deal={id:id("deal"),...dp,contact_id:contact.id,created_at:now(),updated_at:now()};store.deals.push(deal);}
       }
       if(url.searchParams.get("dry_run")==="true") return json(res,200,{ok:true,dry_run:true,scope,contact_valid:true,deal_valid:Boolean(dp),external_ref:dp?.external_ref||""});
       if(!existingExternalDeal){
