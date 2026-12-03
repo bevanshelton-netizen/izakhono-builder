@@ -121,6 +121,7 @@ as $$
     'totals', jsonb_build_object(
       'paid_customers', (select count(distinct customer_key)::int from paid_orders where customer_key <> ''),
       'paid_orders', (select count(*)::int from paid_orders),
+      'selected_orders', (select count(*)::int from all_orders),
       'active_customers', (select count(distinct customer_key)::int from paid_orders where customer_key <> '' and lower(coalesce(status,''))='active'),
       'customers_used_system', (select count(distinct lower(o.business_email))::int from paid_orders o join public.business_engine_usage_events e on e.workspace_id=o.workspace_id::text where coalesce(o.business_email,'') <> ''),
       'used_workspaces', (select count(*)::int from used_workspaces),
