@@ -2,7 +2,7 @@ import {WORKERS,WORKER_INDEX} from './workers';
 import {executeLeasedSupervisorJob, type SupervisorWorkerHandlers} from './worker-executor';
 import {D1Database} from './d1-store';
 import {discoverBuilderQueue,classifyBuilderIssue,shouldIngest} from './builder-queue';
-import {ensureSupervisorSchema,upsertSupervisorJob,listSupervisorJobs,supervisorCounts,transitionSupervisorJob,recordEvidence,SupervisorJob,claimSupervisorLease,heartbeatSupervisorLease,finishSupervisorLease,recoverExpiredSupervisorLeases,SupervisorLease} from './supervisor-store';
+import {ensureSupervisorSchema,upsertSupervisorJob,listSupervisorJobs,supervisorCounts,transitionSupervisorJob,recordEvidence,SupervisorJob,claimSupervisorLease,heartbeatSupervisorLease,finishSupervisorLease,recoverExpiredSupervisorLeases,SupervisorLease,cancelSupervisorJob} from './supervisor-store';
 
 const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const now=()=>new Date().toISOString();
@@ -75,6 +75,18 @@ export async function workerControl(request:Request,authorized:boolean,db:D1Data
  if(url.pathname==='/workers/jobs'&&request.method==='GET'){
   const status=url.searchParams.get('status') as SupervisorJob['status']|null;
   return json({ok:true,counts:await supervisorCounts(db),jobs:await listSupervisorJobs(db,status||undefined)});
+ }
+
+ if(url.pathname==='/workers/cancel'&&request.method==='POST'){
+  let body:{jobId?:string;reason?:string};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
+  if(!body.jobId)return json({ok:false,error:'jobId required'},400);
+  try{
+   const cancelled=await cancelSupervisorJob(db,body.jobId,'authorized-operator',body.reason||'cancelled by operator');
+   return json({ok:true,...cancelled},200);
+  }catch(error){
+   const message=error instanceof Error?error.message:String(error);
+   return json({ok:false,error:message},message.startsWith('Unknown supervisor job:')?404:409);
+  }
  }
  if(url.pathname==='/workers/claim'&&request.method==='POST'){
   let body:{jobId?:string;workerId?:string;idempotencyKey?:string;leaseSeconds?:number};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
