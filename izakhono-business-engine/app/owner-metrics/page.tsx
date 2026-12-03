@@ -6,7 +6,7 @@ import { RefreshCw, ShieldCheck, Users, CreditCard, Activity, Package } from 'lu
 type Metrics = {
   generated_at?: string;
   totals: {
-    paid_customers: number; paid_orders: number; active_customers: number;
+    paid_customers: number; paid_orders: number; selected_orders:number; active_customers: number;
     customers_used_system: number; used_workspaces: number; usage_events: number;
     verified_initial_value_zar: number;
   };
@@ -47,6 +47,7 @@ export default function OwnerMetricsPage(){
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12}}>
           {[
             ['Paid customers',metrics.totals.paid_customers,Users],
+            ['Packages selected',metrics.totals.selected_orders,Package],
             ['Paid orders',metrics.totals.paid_orders,CreditCard],
             ['Active customers',metrics.totals.active_customers,ShieldCheck],
             ['Customers who used system',metrics.totals.customers_used_system,Activity],
@@ -54,7 +55,7 @@ export default function OwnerMetricsPage(){
             ['Verified initial order value',money(metrics.totals.verified_initial_value_zar),CreditCard]
           ].map(([label,value,Icon]:any)=><div key={label} style={{background:'#fff',border:'1px solid #e3e8ea',borderRadius:13,padding:18}}><Icon size={19} color="#789c28"/><div style={{fontSize:12,color:'#69777d',marginTop:12}}>{label}</div><strong style={{display:'block',fontSize:27,marginTop:5}}>{value}</strong></div>)}
         </div>
-        <section style={{marginTop:22,background:'#fff',border:'1px solid #e3e8ea',borderRadius:13,padding:18,overflowX:'auto'}}><h2 style={{fontSize:18}}>Packages selected and paid</h2><table style={{width:'100%',borderCollapse:'collapse',fontSize:13,minWidth:620}}><thead><tr>{['Package','Paid orders','Paid customers','Active customers','Verified initial value'].map(x=><th key={x} style={{textAlign:'left',padding:12,borderBottom:'1px solid #e3e8ea',color:'#69777d'}}>{x}</th>)}</tr></thead><tbody>{metrics.packages.map(p=><tr key={p.package}>{[p.package,p.paid_orders,p.paid_customers,p.active_customers,money(p.verified_initial_value_zar)].map((x,i)=><td key={i} style={{padding:12,borderBottom:'1px solid #edf0f2'}}>{x}</td>)}</tr>)}</tbody></table></section>
+        <section style={{marginTop:22,background:'#fff',border:'1px solid #e3e8ea',borderRadius:13,padding:18,overflowX:'auto'}}><h2 style={{fontSize:18}}>Packages selected and paid</h2><table style={{width:'100%',borderCollapse:'collapse',fontSize:13,minWidth:620}}><thead><tr>{['Package','Selected orders','Paid orders','Paid customers','Active customers','Verified initial value'].map(x=><th key={x} style={{textAlign:'left',padding:12,borderBottom:'1px solid #e3e8ea',color:'#69777d'}}>{x}</th>)}</tr></thead><tbody>{metrics.packages.map(p=><tr key={p.package}>{[p.package,p.selected_orders,p.paid_orders,p.paid_customers,p.active_customers,money(p.verified_initial_value_zar)].map((x,i)=><td key={i} style={{padding:12,borderBottom:'1px solid #edf0f2'}}>{x}</td>)}</tr>)}</tbody></table></section>
         <section style={{marginTop:22,background:'#fff',border:'1px solid #e3e8ea',borderRadius:13,padding:18,overflowX:'auto'}}><h2 style={{fontSize:18}}>What customers actually use</h2><table style={{width:'100%',borderCollapse:'collapse',fontSize:13,minWidth:520}}><thead><tr>{['Feature','Events','Workspaces','Last used'].map(x=><th key={x} style={{textAlign:'left',padding:12,borderBottom:'1px solid #e3e8ea',color:'#69777d'}}>{x}</th>)}</tr></thead><tbody>{metrics.usage.map(u=><tr key={u.event_type}><td style={{padding:12,borderBottom:'1px solid #edf0f2'}}>{labels[u.event_type]||u.event_type}</td><td style={{padding:12,borderBottom:'1px solid #edf0f2'}}>{u.events}</td><td style={{padding:12,borderBottom:'1px solid #edf0f2'}}>{u.workspaces}</td><td style={{padding:12,borderBottom:'1px solid #edf0f2'}}>{u.last_used_at?new Date(u.last_used_at).toLocaleString():'—'}</td></tr>)}</tbody></table></section>
         <p style={{fontSize:11,color:'#78858a',marginTop:18}}>Generated {metrics.generated_at?new Date(metrics.generated_at).toLocaleString():'just now'}. Payment counts use verified gateway-activated orders only. Value shown is the verified initial order value, not recurring revenue.</p>
       </>}
