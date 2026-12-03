@@ -147,8 +147,14 @@ function growthDiagnostic(input={}){
 async function pushCRM(lead){
   if(!CRM_URL||!CRM_TOKEN)return{ok:false,reason:"CRM adapter not configured"};
   const profile=lead.growth_profile;const tags=["growth-engine",lead.campaign,profile?.lane&&("lane-"+profile.lane.toLowerCase()),profile?.focus&&("focus-"+profile.focus.replace(/[^a-z0-9]+/gi,"-").toLowerCase())].filter(Boolean);const payload={contact:{name:lead.name,email:lead.email,phone:lead.phone,company:lead.company,source:"IZAKHONO Growth Engine",tags},deal:{external_ref:lead.id,title:(lead.company||lead.name||"Lead")+" — "+lead.campaign,source:"IZAKHONO Growth Engine",next_action:lead.intent?("Growth diagnostic next step: "+lead.intent):"Respond to qualified Growth Engine enquiry"},note:lead.message||"Growth Engine enquiry"};
-  const r=await fetch(CRM_URL+"/api/intake",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+CRM_TOKEN,"X-Entity-ID":ENTITY_ID,"X-Platform-ID":lead.product||"izakhono-growth-engine"},body:JSON.stringify(payload)});
-  return{ok:r.ok,status:r.status,result:await r.json().catch(()=>({}))};
+  try{
+    const r=await fetch(CRM_URL+"/api/intake",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+CRM_TOKEN,"X-Entity-ID":ENTITY_ID,"X-Platform-ID":lead.product||"izakhono-growth-engine"},body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
+    return{ok:r.ok,status:r.status,result:await r.json().catch(()=>({}))};
+  }catch{
+    // The lead is already durably stored locally. Keep it queued for an authorised retry
+    // instead of failing the public submission and encouraging duplicate form submissions.
+    return{ok:false,reason:"CRM adapter temporarily unavailable"};
+  }
 }
 function landing(c){
   const gated=!isPublicReadyCampaign(c);
