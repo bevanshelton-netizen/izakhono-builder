@@ -11,6 +11,8 @@ const LEADS_FILE=path.join(DATA_DIR,"leads.json");
 const ADMIN_TOKEN=process.env.GROWTH_ADMIN_TOKEN||"";
 const CRM_URL=(process.env.CRM_URL||"").replace(/\/$/,"");
 const CRM_TOKEN=process.env.CRM_INGEST_TOKEN||"";
+const CRM_RETRY_DELAYS_MS=[60_000,300_000,900_000,3_600_000,21_600_000,86_400_000];
+const CRM_MAX_ATTEMPTS=8;
 const ENTITY_ID=process.env.GROWTH_ENTITY_ID||"izakhono-africa";
 const campaigns=JSON.parse(await fs.readFile(path.join(__dirname,"campaigns","wave1.json"),"utf8"));
 await fs.mkdir(DATA_DIR,{recursive:true});
@@ -150,11 +152,16 @@ async function pushCRM(lead){
   try{
     const r=await fetch(CRM_URL+"/api/intake",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+CRM_TOKEN,"X-Entity-ID":ENTITY_ID,"X-Platform-ID":lead.product||"izakhono-growth-engine"},body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
     return{ok:r.ok,status:r.status,result:await r.json().catch(()=>({}))};
-  }catch{
-    // The lead is already durably stored locally. Keep it queued for an authorised retry
-    // instead of failing the public submission and encouraging duplicate form submissions.
-    return{ok:false,reason:"CRM adapter temporarily unavailable"};
-  }
+  }catch{return{ok:false,reason:"CRM adapter temporarily unavailable"}}
+}
+async function attemptCRMDelivery(leads,lead){
+  lead.crm_attempts=(Number(lead.crm_attempts)||0)+1;
+  lead.crm_last_attempt_at=now();
+  const result=await pushCRM(lead);
+  if(result.ok){lead.crm_status="pushed";lead.crm_pushed_at=now();delete lead.crm_next_retry_at;delete lead.crm_last_error;}
+  else{lead.crm_status="queued";const delay=CRM_RETRY_DELAYS_MS[Math.min(lead.crm_attempts-1,CRM_RETRY_DELAYS_MS.length-1)];lead.crm_next_retry_at=new Date(Date.now()+delay).toISOString();lead.crm_last_error=result.reason||("CRM returned HTTP "+(result.status||"unknown"));}
+  await writeLeads(leads);
+  return result;
 }
 function landing(c){
   const gated=!isPublicReadyCampaign(c);
@@ -173,10 +180,19 @@ export async function handler(req,res){
     if(req.method==="GET"&&url.pathname==="/api/dashboard"){const leads=await readLeads();return json(res,200,{campaigns:campaigns.campaigns.length,direct_outreach_ready:campaigns.campaigns.filter(x=>x.mode==="DIRECT_OUTREACH_READY").length,leads:leads.length,diagnostic_leads:leads.filter(x=>x.campaign==="growth-diagnostic").length,crm_pushed:leads.filter(x=>x.crm_status==="pushed").length})}
     if(req.method==="POST"&&url.pathname==="/api/campaigns/generate"){const x=await readBody(req);if(!clean(x.product)||!clean(x.audience)||!clean(x.offer))return json(res,400,{error:"product, audience and offer are required"});return json(res,201,pack(x))}
     
-    if(req.method==="POST"&&url.pathname==="/api/public/growth-diagnostic/lead"){if(!rateOk(req))return json(res,429,{error:"too many requests"});const x=await readBody(req);if(clean(x.website))return json(res,202,{ok:true});const email=clean(x.email,200),phone=clean(x.phone,80);if(!x.consent)return json(res,400,{error:"contact consent is required"});if(!email&&!phone)return json(res,400,{error:"email or phone is required"});const profile=growthDiagnostic(x.answers||{}),allowedIntent=new Set(["start_now","request_whatsapp","book_strategy","get_proposal"]),intent=allowedIntent.has(clean(x.intent,80))?clean(x.intent,80):"get_proposal";const lead={id:uid("lead"),campaign:"growth-diagnostic",product:"izakhono-growth-engine",name:clean(x.name,160),company:clean(x.company,180),email,phone,message:clean(x.message,900)||(`Growth diagnostic: ${profile.lane} / ${profile.focus}. Requested next step: ${intent}.`),consent:true,intent,growth_profile:{lane:profile.lane,lead_score:profile.lead_score,focus:profile.focus,answers:profile.answers,recommended_products:profile.recommended_products},created_at:now(),crm_status:"queued"};const leads=await readLeads();leads.push(lead);await writeLeads(leads);if(CRM_URL&&CRM_TOKEN){const crm=await pushCRM(lead);if(crm.ok){lead.crm_status="pushed";lead.crm_pushed_at=now();await writeLeads(leads)}}return json(res,201,{ok:true,id:lead.id,crm_status:lead.crm_status,profile})}
-    if(req.method==="POST"&&url.pathname==="/api/public/lead"){if(!rateOk(req))return json(res,429,{error:"too many requests"});const x=await readBody(req);if(clean(x.website))return json(res,202,{ok:true});const campaign=getCampaign(clean(x.campaign,120)),email=clean(x.email,200),phone=clean(x.phone,80);if(!x.consent)return json(res,400,{error:"contact consent is required"});if(!email&&!phone)return json(res,400,{error:"email or phone is required"});const lead={id:uid("lead"),campaign:campaign?.slug||clean(x.campaign,120),product:campaign?.product||"izakhono-growth-engine",name:clean(x.name,160),company:clean(x.company,180),email,phone,message:clean(x.message,1500),consent:true,created_at:now(),crm_status:"queued"};const leads=await readLeads();leads.push(lead);await writeLeads(leads);if(CRM_URL&&CRM_TOKEN){const crm=await pushCRM(lead);if(crm.ok){lead.crm_status="pushed";lead.crm_pushed_at=now();await writeLeads(leads)}}return json(res,201,{ok:true,id:lead.id,crm_status:lead.crm_status})}
+    if(req.method==="POST"&&url.pathname==="/api/public/growth-diagnostic/lead"){if(!rateOk(req))return json(res,429,{error:"too many requests"});const x=await readBody(req);if(clean(x.website))return json(res,202,{ok:true});const email=clean(x.email,200),phone=clean(x.phone,80);if(!x.consent)return json(res,400,{error:"contact consent is required"});if(!email&&!phone)return json(res,400,{error:"email or phone is required"});const profile=growthDiagnostic(x.answers||{}),allowedIntent=new Set(["start_now","request_whatsapp","book_strategy","get_proposal"]),intent=allowedIntent.has(clean(x.intent,80))?clean(x.intent,80):"get_proposal";const lead={id:uid("lead"),campaign:"growth-diagnostic",product:"izakhono-growth-engine",name:clean(x.name,160),company:clean(x.company,180),email,phone,message:clean(x.message,900)||(`Growth diagnostic: ${profile.lane} / ${profile.focus}. Requested next step: ${intent}.`),consent:true,intent,growth_profile:{lane:profile.lane,lead_score:profile.lead_score,focus:profile.focus,answers:profile.answers,recommended_products:profile.recommended_products},created_at:now(),crm_status:"queued"};const leads=await readLeads();leads.push(lead);await writeLeads(leads);if(CRM_URL&&CRM_TOKEN)await attemptCRMDelivery(leads,lead);return json(res,201,{ok:true,id:lead.id,crm_status:lead.crm_status,crm_next_retry_at:lead.crm_next_retry_at||null,profile})}
+    if(req.method==="POST"&&url.pathname==="/api/public/lead"){if(!rateOk(req))return json(res,429,{error:"too many requests"});const x=await readBody(req);if(clean(x.website))return json(res,202,{ok:true});const campaign=getCampaign(clean(x.campaign,120)),email=clean(x.email,200),phone=clean(x.phone,80);if(!x.consent)return json(res,400,{error:"contact consent is required"});if(!email&&!phone)return json(res,400,{error:"email or phone is required"});const lead={id:uid("lead"),campaign:campaign?.slug||clean(x.campaign,120),product:campaign?.product||"izakhono-growth-engine",name:clean(x.name,160),company:clean(x.company,180),email,phone,message:clean(x.message,1500),consent:true,created_at:now(),crm_status:"queued"};const leads=await readLeads();leads.push(lead);await writeLeads(leads);if(CRM_URL&&CRM_TOKEN)await attemptCRMDelivery(leads,lead);return json(res,201,{ok:true,id:lead.id,crm_status:lead.crm_status,crm_next_retry_at:lead.crm_next_retry_at||null})}
     if(req.method==="GET"&&url.pathname==="/api/leads"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});return json(res,200,{items:await readLeads()})}
-    const m=url.pathname.match(/^\/api\/leads\/([^/]+)\/push-crm$/);if(req.method==="POST"&&m){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const leads=await readLeads(),lead=leads.find(x=>x.id===m[1]);if(!lead)return json(res,404,{error:"lead not found"});const crm=await pushCRM(lead);if(crm.ok){lead.crm_status="pushed";lead.crm_pushed_at=now();await writeLeads(leads)}return json(res,crm.ok?200:503,{ok:crm.ok,crm})}
+    if(req.method==="POST"&&url.pathname==="/api/leads/retry-crm"){
+      if(!isAdmin(req))return json(res,401,{error:"unauthorized"});
+      if(!CRM_URL||!CRM_TOKEN)return json(res,503,{error:"CRM adapter not configured"});
+      const body=await readBody(req),limit=Math.max(1,Math.min(25,Number(body.limit)||20)),leads=await readLeads(),current=Date.now();
+      const due=leads.filter(x=>x.crm_status!=="pushed"&&(Number(x.crm_attempts)||0)<CRM_MAX_ATTEMPTS&&(!x.crm_next_retry_at||Date.parse(x.crm_next_retry_at)<=current)).slice(0,limit);
+      const results=[];
+      for(const lead of due){const result=await attemptCRMDelivery(leads,lead);results.push({id:lead.id,ok:result.ok,status:lead.crm_status,next_retry_at:lead.crm_next_retry_at||null});}
+      return json(res,200,{ok:true,processed:results.length,pushed:results.filter(x=>x.ok).length,queued:results.filter(x=>!x.ok).length,remaining_due:leads.filter(x=>x.crm_status!=="pushed"&&(Number(x.crm_attempts)||0)<CRM_MAX_ATTEMPTS&&(!x.crm_next_retry_at||Date.parse(x.crm_next_retry_at)<=Date.now())).length,results});
+    }
+    const m=url.pathname.match(/^\/api\/leads\/([^/]+)\/push-crm$/);if(req.method==="POST"&&m){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const leads=await readLeads(),lead=leads.find(x=>x.id===m[1]);if(!lead)return json(res,404,{error:"lead not found"});if(!CRM_URL||!CRM_TOKEN)return json(res,503,{error:"CRM adapter not configured"});const crm=await attemptCRMDelivery(leads,lead);return json(res,crm.ok?200:503,{ok:crm.ok,crm,crm_status:lead.crm_status,crm_next_retry_at:lead.crm_next_retry_at||null})}
     if(req.method==="GET"&&url.pathname.startsWith("/l/")){const c=getCampaign(decodeURIComponent(url.pathname.slice(3)));if(!c)return json(res,404,{error:"campaign not found"});res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"});return res.end(landing(c))}
     if(req.method==="GET"&&!url.pathname.startsWith("/api/")&&await staticFile(url,res))return;
     return json(res,404,{error:"not found"});
