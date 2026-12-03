@@ -56,6 +56,9 @@ jobs:
       - name: SUPERAGENT Intelligence planning contract
         run: npm run superagent:intelligence:test
 
+      - name: Autonomous AI agent worker and planner regression tests
+        run: npm run ai-agent:test
+
       - name: Validate NODE01 command gateway package
         shell: bash
         run: |
