@@ -30,7 +30,7 @@ test("pipeline, automations, intake and outbox",async()=>{
   await wait();
   const p=await fetch(`http://127.0.0.1:${port}/api/pipeline`,{headers:hdr("manager-secret")}).then(r=>r.json()); assert.ok(p.stages.length>=2);
   const rule=await fetch(`http://127.0.0.1:${port}/api/automations`,{method:"POST",headers:hdr("manager-secret"),body:JSON.stringify({name:"Won follow-up",event:"stage_changed",conditions:{to_stage:"Won"},actions:[{type:"create_activity",activity_type:"handover",note:"Start customer handover"}]})}); assert.equal(rule.status,201);
-  const intake=await fetch(`http://127.0.0.1:${port}/api/intake`,{method:"POST",headers:hdr("ingest-secret"),body:JSON.stringify({contact:{name:"Lead",email:"lead@example.test"},create_deal:true,deal:{title:"RE5",value:299,stage:p.stages[0].label,external_ref:"test:1"}})}); assert.equal(intake.status,201); const ib=await intake.json();
+  const intake=await fetch(`http://127.0.0.1:${port}/api/intake`,{method:"POST",headers:hdr("ingest-secret"),body:JSON.stringify({contact:{name:"Lead",email:"lead@example.test"},create_deal:true,deal:{title:"RE5",external_ref:"test:1"}})}); assert.equal(intake.status,201); const ib=await intake.json();
   const activityCountBefore=(await fetch(`http://127.0.0.1:${port}/api/activities`,{headers:hdr("manager-secret")}).then(r=>r.json())).items.length;
   const replay=await fetch(`http://127.0.0.1:${port}/api/intake`,{method:"POST",headers:hdr("ingest-secret"),body:JSON.stringify({contact:{name:"Lead",email:"lead@example.test"},create_deal:true,deal:{title:"RE5",value:299,stage:p.stages[0].label,external_ref:"test:1"}})});
   assert.equal(replay.status,200); assert.equal((await replay.json()).idempotent_replay,true);
