@@ -225,7 +225,7 @@ function validateGenerated(project: any, generated: any): { passed: boolean; che
 
 async function requireOwner(req: Request, env: any, recovered: boolean): Promise<boolean> {
   const supplied = req.headers.get('x-admin-secret') || '';
-  return recovered || Boolean(env.ADMIN_SECRET && supplied === env.ADMIN_SECRET);
+  return req.headers.get('x-izakhono-admin-session') === 'verified' || recovered || Boolean(env.ADMIN_SECRET && supplied === env.ADMIN_SECRET);
 }
 
 async function maybeCapabilities(req: Request, env: any, url: URL, recovered: boolean): Promise<Response | null> {

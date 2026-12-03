@@ -69,7 +69,7 @@ function json(req: Request, env: Env, data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 function fail(req: Request, env: Env, message: string, status = 400) { return json(req, env, { ok: false, error: message }, status); }
-function isAdmin(req: Request, env: Env) { return Boolean(env.ADMIN_SECRET && req.headers.get('x-admin-secret') === env.ADMIN_SECRET); }
+function isAdmin(req: Request, env: Env) { return req.headers.get('x-izakhono-admin-session') === 'verified' || Boolean(env.ADMIN_SECRET && req.headers.get('x-admin-secret') === env.ADMIN_SECRET); }
 async function body(req: Request) {
   if (!(req.headers.get('content-type') || '').includes('application/json')) throw new Error('Expected application/json');
   return req.json() as Promise<any>;

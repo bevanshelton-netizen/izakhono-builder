@@ -1,0 +1,59 @@
+name: IZAKHONO Admin Passkey Core CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'products/izakhono-identity/**'
+      - 'products/fortress-security/src/access-control.ts'
+      - 'src/index.ts'
+      - 'src/secure.ts'
+      - 'src/sovereign.ts'
+      - 'migrations/**'
+      - 'public/**'
+      - 'scripts/validate-izakhono-pwa.mjs'
+      - 'scripts/validate-admin-passkey-migration.mjs'
+      - '.github/workflows/izakhono-admin-passkey.yml'
+  push:
+    branches:
+      - security/android-trusted-admin-passkey-standard-v1
+    paths:
+      - 'products/izakhono-identity/**'
+      - 'products/fortress-security/src/access-control.ts'
+      - 'src/index.ts'
+      - 'src/secure.ts'
+      - 'src/sovereign.ts'
+      - 'migrations/**'
+      - 'public/**'
+      - 'scripts/validate-izakhono-pwa.mjs'
+      - 'scripts/validate-admin-passkey-migration.mjs'
+      - '.github/workflows/izakhono-admin-passkey.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  passkey-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned WebAuthn verifier dependency
+        run: npm install --no-save --package-lock=false
+      - name: Report dependency security advisories
+        run: |
+          npm audit --json > /tmp/izakhono-npm-audit.json || true
+          node -e 'const a=require("/tmp/izakhono-npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:(v.via || []).map(x => typeof x === "string" ? x : {title:x.title,url:x.url,range:x.range})}));'
+      - name: Typecheck passkey runtime and FORTRESS adapter
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler products/fortress-security/src/access-control.ts products/izakhono-identity/src/admin-passkeys.ts products/izakhono-identity/src/admin-passkeys.test.ts products/izakhono-identity/src/simplewebauthn-verifier.ts products/izakhono-identity/src/simplewebauthn-verifier.test.ts products/izakhono-identity/src/d1-passkey-stores.ts products/izakhono-identity/src/admin-session.ts products/izakhono-identity/src/admin-session.test.ts products/izakhono-identity/src/fortress-passkey-policy.ts products/izakhono-identity/src/fortress-passkey-policy.test.ts products/izakhono-identity/src/admin-passkey-http.ts products/izakhono-identity/src/admin-passkey-http.test.ts
+      - name: Parse application Worker integration
+        run: npx --yes -p typescript@5.9.2 tsc --noEmit --noCheck --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler src/index.ts src/secure.ts src/sovereign.ts
+      - name: Run passkey and FORTRESS tests
+        run: npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkeys.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/simplewebauthn-verifier.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-session.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/fortress-passkey-policy.test.ts && npx --yes tsx@4.20.3 products/izakhono-identity/src/admin-passkey-http.test.ts
+      - name: Validate IZAKHONO AI PWA shell
+        run: node scripts/validate-izakhono-pwa.mjs
+      - name: Exercise passkey and FORTRESS database migration
+        run: node scripts/validate-admin-passkey-migration.mjs

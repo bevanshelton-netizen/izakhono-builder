@@ -139,3 +139,13 @@ The immediate operating layer is the node-agnostic Runtime Fabric.
 8. Promote to **FABRIC LIVE VERIFIED** only after real failover evidence passes.
 
 This directive is effective immediately.
+
+## Mandatory administrator trusted-device security
+
+All IZAKHONO owner and administrator interfaces must follow the [Trusted Administrator Device & Passkey Security Standard](security/IZAKHONO-TRUSTED-ADMIN-DEVICE-PASSKEY-STANDARD.md).
+
+IZAKHONO's identity authority remains authoritative for administrator identity, passkey credentials, sessions, device enrollment and revocation. FORTRESS enforces security policy and audit. Android platform passkeys may use the phone's biometric or screen-lock verification without exposing biometric data or device secrets to IZAKHONO.
+
+A trusted device may reduce repeated sign-in prompts during ordinary use only within a bounded, revocable server-side session. Sensitive operations require fresh step-up verification. No authentication bypass, permanent session, browser-fingerprint trust, or client-side token authority is permitted.
+
+This is a mandatory architecture requirement. It must not be represented as implemented or production-protecting until the standard's implementation, test, operational, and production-acceptance gates have passed.
