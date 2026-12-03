@@ -57,6 +57,9 @@ jobs:
       - name: Validate KORA workload and routing gates
         run: node autonomy/node-adapter.test.mjs
 
+      - name: Test bounded autonomy retry policy
+        run: node autonomy/retry-policy.test.mjs
+
       - name: Run continuous execution engine
         run: node autonomy/runner.mjs
 
