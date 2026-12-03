@@ -27,6 +27,10 @@
   handle @contact {
     reverse_proxy contact-gateway:8090
   }
+  @files path /api/files* /d/*
+  handle @files {
+    reverse_proxy host-files:8092
+  }
   @webmail host webmail.izakhono.africa
   handle @webmail {
     reverse_proxy roundcube:80

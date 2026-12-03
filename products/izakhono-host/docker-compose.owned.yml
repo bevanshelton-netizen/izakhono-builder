@@ -1,4 +1,54 @@
 services:
+  minio-files-init:
+    image: minio/mc:latest
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      FILES_S3_ACCESS_KEY: ${FILES_S3_ACCESS_KEY:?set FILES_S3_ACCESS_KEY}
+      FILES_S3_SECRET_KEY: ${FILES_S3_SECRET_KEY:?set FILES_S3_SECRET_KEY}
+      S3_BUCKET: ${S3_BUCKET:-izakhono-files}
+    volumes:
+      - ./minio/files-policy.json:/policy.json:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until mc alias set owned http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; do sleep 2; done
+        mc mb --ignore-existing owned/"$S3_BUCKET"
+        mc admin policy create owned izakhono-files-policy /policy.json || true
+        mc admin user add owned "$FILES_S3_ACCESS_KEY" "$FILES_S3_SECRET_KEY" || true
+        mc admin policy attach owned izakhono-files-policy --user "$FILES_S3_ACCESS_KEY"
+    networks: [izakhono]
+    depends_on:
+      minio:
+        condition: service_started
+
+  host-files:
+    build: ./runtime/files
+    restart: unless-stopped
+    environment:
+      PORT: 8092
+      HOST_FILES_ADMIN_TOKEN: ${HOST_FILES_ADMIN_TOKEN:?set HOST_FILES_ADMIN_TOKEN}
+      DATABASE_URL: postgres://${POSTGRES_USER:-izakhono}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-izakhono}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-izakhono-files}
+      S3_ACCESS_KEY: ${FILES_S3_ACCESS_KEY:?set FILES_S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${FILES_S3_SECRET_KEY:?set FILES_S3_SECRET_KEY}
+      MAX_FILE_BYTES: ${MAX_FILE_BYTES:-26214400}
+      MAX_LINK_HOURS: ${MAX_LINK_HOURS:-168}
+      PUBLIC_BASE_URL: ${FILES_PUBLIC_BASE_URL:?set FILES_PUBLIC_BASE_URL}
+    networks: [izakhono]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-files-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8092/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
   host-runtime:
     build: ./runtime/control-plane
     restart: unless-stopped
@@ -64,6 +114,8 @@ services:
       host-runtime:
         condition: service_healthy
       contact-gateway:
+        condition: service_healthy
+      host-files:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/" ]

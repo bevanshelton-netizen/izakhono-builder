@@ -16,6 +16,10 @@ env:
   POSTGRES_PASSWORD: ci-postgres-password
   MINIO_ROOT_USER: ci-minio-admin
   MINIO_ROOT_PASSWORD: ci-minio-password
+  HOST_FILES_ADMIN_TOKEN: ci-host-files-admin-token
+  FILES_PUBLIC_BASE_URL: https://files.ci.example.com
+  FILES_S3_ACCESS_KEY: ci-files-service
+  FILES_S3_SECRET_KEY: ci-files-service-password
   IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token
 
 jobs:
