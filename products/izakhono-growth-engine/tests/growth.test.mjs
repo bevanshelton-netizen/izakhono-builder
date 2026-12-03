@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import fs from "node:fs/promises";
 process.env.NODE_ENV="test";
 process.env.GROWTH_DATA_DIR="/tmp/izakhono-growth-"+process.pid;
 process.env.CRM_URL="http://crm.test";
 process.env.CRM_INGEST_TOKEN="test-ingest-token";
+process.env.GROWTH_ADMIN_TOKEN="test-admin-token";
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=async(input,init)=>String(input).startsWith("http://crm.test/")?Promise.reject(new Error("simulated CRM outage")):nativeFetch(input,init);
 const {handler}=await import("../server.mjs");
@@ -20,4 +22,24 @@ test("growth diagnostic produces a private prescription",async()=>{const r=await
 test("diagnostic lead capture requires consent",async()=>{const r=await fetch(base+"/api/public/growth-diagnostic/lead",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Test",phone:"27000000000",answers:{goal:"customers"}})});assert.equal(r.status,400)});
 test("lead capture requires consent",async()=>{const r=await fetch(base+"/api/public/lead",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({campaign:"izakhono-host-business",name:"Test",email:"test@example.com"})});assert.equal(r.status,400)});
 test("lead remains accepted and queued when CRM adapter is temporarily unavailable",async()=>{const r=await fetch(base+"/api/public/lead",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({campaign:"izakhono-host-business",name:"Resilience Test",email:"resilience@example.com",consent:true})});assert.equal(r.status,201);const x=await r.json();assert.equal(x.ok,true);assert.equal(x.crm_status,"queued");});
+test("CRM retry worker requires admin and retries only due queued leads",async()=>{
+  const denied=await fetch(base+"/api/leads/retry-crm",{method:"POST",headers:{"content-type":"application/json"},body:"{}"});
+  assert.equal(denied.status,401);
+  const file=process.env.GROWTH_DATA_DIR+"/leads.json";
+  const rows=JSON.parse(await fs.readFile(file,"utf8"));
+  const lead=rows.find(x=>x.name==="Resilience Test");
+  assert.ok(lead);
+  assert.equal(lead.crm_attempts,1);
+  assert.ok(lead.crm_next_retry_at);
+  lead.crm_next_retry_at=new Date(Date.now()-1000).toISOString();
+  await fs.writeFile(file,JSON.stringify(rows,null,2));
+  const retried=await fetch(base+"/api/leads/retry-crm",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer test-admin-token"},body:JSON.stringify({limit:5})});
+  assert.equal(retried.status,200);
+  const result=await retried.json();
+  assert.equal(result.processed,1);
+  assert.equal(result.queued,1);
+  const after=JSON.parse(await fs.readFile(file,"utf8")).find(x=>x.id===lead.id);
+  assert.equal(after.crm_attempts,2);
+  assert.ok(Date.parse(after.crm_next_retry_at)>Date.now());
+});
 test.after(()=>new Promise(r=>server.close(r)));
