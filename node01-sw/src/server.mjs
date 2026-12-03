@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createComputerApi } from './computer-api.mjs';
 import { createComputeRegistry } from './compute-provider.mjs';
+import { createServiceRegistry } from './service-registry.mjs';
 
 const PORT = Number(process.env.PORT || 8940);
 const DATA_DIR = process.env.NODE01_DATA_DIR || path.join(process.cwd(), 'data');
@@ -54,6 +55,7 @@ function capabilities() {
 
 const computer = createComputerApi({ workspaceRoot: WORKSPACE_ROOT, state, persist });
 const providers = createComputeRegistry({ computer });
+const services = createServiceRegistry();
 const safeWorkspace = (id) => computer.getWorkspace(id) || null;
 
 async function executeJob(job, provider) {
@@ -96,6 +98,15 @@ async function route(req, res) {
   if (req.method === 'GET' && pathname === '/v1/capabilities') return json(res, 200, capabilities());
   if (req.method === 'GET' && pathname === '/v1/providers') return json(res, 200, { providers: providers.list() });
   if (req.method === 'GET' && pathname === '/v1/apps') return json(res, 200, { apps: computer.apps.list() });
+  if (req.method === 'GET' && pathname === '/v1/services') return json(res, 200, { services: services.list() });
+
+  const serviceHealthMatch = pathname.match(/^\/v1\/services\/([^/]+)\/health$/);
+  if (req.method === 'GET' && serviceHealthMatch) {
+    const result = await services.health(serviceHealthMatch[1]);
+    return result
+      ? json(res, result.healthy ? 200 : 503, result)
+      : json(res, 404, { error: 'service not found' });
+  }
   if (req.method === 'GET' && pathname === '/v1/workspaces') return json(res, 200, { workspaces: state.workspaces });
 
   if (req.method === 'POST' && pathname === '/v1/workspaces') {

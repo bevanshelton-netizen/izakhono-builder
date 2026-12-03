@@ -42,8 +42,23 @@ def test_deployment_id_cannot_change_workload():
         raise AssertionError("deployment identity was reused across workloads")
 
 
+def test_list_active_excludes_terminal_records():
+    store = MemoryDeploymentStore()
+    active = ensure_deployment(store, "dep-active", "kora-mail")
+    completed = ensure_deployment(store, "dep-completed", "site")
+    transition(completed, "PLANNED")
+    transition(completed, "ACTIVATING")
+    transition(completed, "DEPLOYED")
+    transition(completed, "HEALTH_CHECKING")
+    transition(completed, "ACCEPTANCE_PENDING")
+    transition(completed, "READY_FOR_PROMOTION")
+    transition(completed, "LIVE_VERIFIED")
+    assert store.list_active() == [active]
+
+
 if __name__ == "__main__":
     test_idempotent_resume_and_checkpoint()
     test_invalid_transition_is_rejected()
     test_deployment_id_cannot_change_workload()
+    test_list_active_excludes_terminal_records()
     print("DEPLOYMENT_STATE_MACHINE: PASS")

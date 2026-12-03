@@ -1,52 +1,87 @@
-name: IZAKHONO NAV NODE01 Production Promotion
+name: IZAKHONO NAV Runtime-Neutral Release Package
 
 on:
+  pull_request:
+    paths:
+      - 'products/izakhono-nav/engine/**'
+      - '.github/workflows/izakhono-nav-node01-production.yml'
   workflow_dispatch:
     inputs:
       release_sha:
-        description: Exact GitHub main commit SHA to promote
+        description: Exact commit SHA on main to package
         required: true
         type: string
       confirm:
-        description: Type DEPLOY to authorize production promotion
+        description: Type PACKAGE to authorize release packaging (not production deployment)
         required: true
         type: string
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
-  group: izakhono-nav-node01-production
+  group: izakhono-nav-release-package
   cancel-in-progress: false
 
 jobs:
-  promote:
-    if: ${{ github.event.inputs.confirm == 'DEPLOY' }}
-    runs-on: [self-hosted, node01]
-    environment: production
+  package:
+    if: ${{ inputs.confirm == 'PACKAGE' }}
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout main
+      - name: Checkout exact main release
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
 
-      - name: Verify exact release
+      - name: Verify exact main SHA
         shell: bash
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
-          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "release_sha must be exactly 40 lowercase hexadecimal characters" >&2; exit 1; }
-          test "$(git branch --show-current)" = "main"
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "release_sha must be 40 lowercase hexadecimal characters" >&2; exit 1; }
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          echo "Exact main release verified: $(git rev-parse HEAD)"
+          echo "Packaging exact main release $RELEASE_SHA"
 
-      - name: Promote on NODE01
-        shell: bash
-        env:
-          NODE01_ALLOW_DEPLOY: "1"
-          EXPECTED_RELEASE: ${{ github.event.inputs.release_sha }}
+      - name: Test NAV engine
+        working-directory: products/izakhono-nav/engine
+        run: |
+          node --version
+          npm test
+
+      - name: Build runtime image (no push, no deployment)
         run: |
           set -euo pipefail
-          ./infra/node01/node01-promote-release.sh "$EXPECTED_RELEASE"
+          docker build -t "izakhono-nav-engine:${GITHUB_SHA}" products/izakhono-nav/engine
+          docker save "izakhono-nav-engine:${GITHUB_SHA}" -o izakhono-nav-engine.tar
+          sha256sum izakhono-nav-engine.tar > izakhono-nav-engine.tar.sha256
+
+      - name: Upload immutable release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: izakhono-nav-engine-${{ github.sha }}
+          path: |
+            izakhono-nav-engine.tar
+            izakhono-nav-engine.tar.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: State deployment boundary
+        run: |
+          echo "PACKAGE VERIFIED. No runtime target was selected."
+          echo "No host enrollment, infrastructure provisioning, DNS change, or production deployment occurred."
+
+  verify-source:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test NAV engine
+        working-directory: products/izakhono-nav/engine
+        run: |
+          node --version
+          npm test
+      - name: Build NAV engine image
+        run: docker build -t izakhono-nav-engine:pr products/izakhono-nav/engine
