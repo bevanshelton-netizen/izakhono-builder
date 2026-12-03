@@ -6,19 +6,21 @@ This gate verifies a separately managed execution environment before it is bound
 
 **NODE01 IS SOFTWARE. NODE01 IS NOT PHYSICAL INFRASTRUCTURE.**
 
-The machine, VM, cloud instance or container host on which the software runs is an independently managed, replaceable execution environment. It must never be renamed or identified as NODE01.
+The machine, VM or container host on which the software runs is an independently managed, replaceable execution environment. It must never be renamed or identified as NODE01.
 
 ## Required evidence
 
-Run the approved preflight and activation procedures against the actual execution environment, using its real infrastructure locator:
+Run the approved procedures on the actual, identified and owner-authorized execution host, using its real infrastructure locator:
 
 ```bash
 ./NODE-PREFLIGHT.sh
-./NODE-ENVIRONMENT-ACTIVATE.sh
+./NODE01-ACTIVATE.sh
 ./NODE-COMPLIANCE.sh
 ```
 
-The activation sequence must complete successfully and the owned runtime health endpoint must respond locally. Record the environment locator separately from the logical software identity in the runtime-binding record.
+`NODE01-ACTIVATE.sh` is the repository's activation entry point. It runs preflight, bootstraps the owned runtime and executes the compliance gate. It is a state-changing operation: do not run it until the target host, configuration, cost and change plan have been approved. Do not run it on a CI runner, unidentified workstation or production machine without explicit authorization.
+
+Record the execution environment locator separately from the logical software identity in the runtime-binding record. The binding must identify NODE01 as `software-runtime`, set `runtime_host_is_separate: true`, and use a real host locator—not a placeholder.
 
 ## Public acceptance evidence
 
@@ -35,11 +37,11 @@ Independently verify:
 - FORTRESS controls
 - mail transport readiness before mailbox activation
 
+Local activation and a healthy local endpoint do not prove public availability or production acceptance.
+
 ## Promotion rule
 
 No deployment is marked LIVE merely because the repository contains activation scripts, a software identity record, a container image, or a successful CI run. Promotion requires current execution-environment binding and independent machine-side and public-side evidence.
-
-The binding must identify NODE01 as `software-runtime`, identify the execution environment using its own locator, and state `runtime_host_is_separate: true`. A missing or placeholder locator blocks execution.
 
 ## Customer handoff
 
