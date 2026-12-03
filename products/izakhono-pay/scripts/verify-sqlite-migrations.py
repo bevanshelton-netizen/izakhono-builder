@@ -21,6 +21,7 @@ MIGRATIONS = [
     "0018_izakhono_pay_live_readiness.sql",
     "0019_business_of_music_merchant_staged.sql",
     "0021_merchant_api_key_schema.sql",
+    "0022_retire_legacy_provider_routes.sql",
 ]
 
 db = sqlite3.connect(":memory:")
@@ -46,6 +47,12 @@ required_tables = {
 missing = required_tables - tables
 if missing:
     raise SystemExit(f"Migration chain missing tables: {sorted(missing)}")
+
+legacy_routes = list(db.execute(
+    "SELECT provider, enabled FROM routing_rules WHERE provider IN ('paystack', 'payfast') AND enabled != 0"
+))
+if legacy_routes:
+    raise SystemExit(f"Retired providers remain enabled for routing: {legacy_routes}")
 
 indexes = {
     row[0]
