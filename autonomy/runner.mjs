@@ -3,6 +3,7 @@ import path from 'node:path';
 import { runBuilderAdapter } from './builder-adapter.mjs';
 import { runNodeAdapter } from './node-adapter.mjs';
 import { resolveFailover } from './node-failover.mjs';
+import { isAttemptEligible, waitRetryState } from './retry-policy.mjs';
 
 const root = process.cwd();
 const manifestPath = path.join(root, 'autonomy', 'engine-manifest.json');
@@ -34,10 +35,11 @@ function transition(task, status, extra = {}) {
   state.history.push({ at, task: task.id, from: previous.status, to: status, ...extra });
 }
 function evidenceFor(task, status = 'pending') { return (task.evidence ?? []).map(name => ({ name, status })); }
+const attemptedThisRun = new Set();
 function selectNext() {
   return manifest.queue.find(task => {
     const current = taskState(task.id);
-    return !['completed', 'blocked'].includes(current.status) && !persistentWaitFor(task) && ready(task);
+    return isAttemptEligible(task.id, current, attemptedThisRun) && !persistentWaitFor(task) && ready(task);
   });
 }
 function executeInternal(task) {
@@ -66,6 +68,7 @@ while (progressed < manifest.queue.length) {
   const next = selectNext();
   if (!next) break;
   const current = taskState(next.id);
+  attemptedThisRun.add(next.id);
   transition(next, 'running', { attempts: current.attempts + 1, action: next.action, adapter: next.adapter });
 
   let result = executeInternal(next);
@@ -87,7 +90,7 @@ while (progressed < manifest.queue.length) {
   }
 
   if (!result) {
-    transition(next, 'awaiting_adapter', { evidence: evidenceFor(next) });
+    transition(next, 'awaiting_adapter', { evidence: evidenceFor(next), ...waitRetryState() });
     externalGates.push(next);
   } else if (['completed', 'ready', 'assigned', 'eligible', 'instantiated'].includes(result.status)) {
     transition(next, 'completed', {
@@ -110,6 +113,7 @@ while (progressed < manifest.queue.length) {
       evidence: result.evidence ?? evidenceFor(next),
       evidenceSource: result.source ?? null,
       acceptance: result.acceptance ?? null,
+      ...(ownerGate ? {} : waitRetryState()),
     });
     externalGates.push(next);
   } else {
