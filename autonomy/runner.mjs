@@ -39,7 +39,7 @@ const attemptedThisRun = new Set();
 function selectNext() {
   return manifest.queue.find(task => {
     const current = taskState(task.id);
-    return isAttemptEligible(task.id, current, attemptedThisRun) && !persistentWaitFor(task) && ready(task);
+    return !persistentWaitFor(task) && isAttemptEligible(task.id, taskState(task.id), attemptedThisRun) && ready(task);
   });
 }
 function executeInternal(task) {
