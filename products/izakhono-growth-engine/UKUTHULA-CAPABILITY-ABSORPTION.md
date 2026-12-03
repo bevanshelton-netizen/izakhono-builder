@@ -45,7 +45,7 @@ The existing READMEs establish foundations, not end-to-end production proof. Bef
 
 1. A working multi-tenant business onboarding flow with server-enforced entity/workspace isolation.
 2. Public website publishing through owned HOST/EDGE and the existing Provisioner, including DNS/TLS checks.
-3. End-to-end lead intake from each enabled channel into Growth Engine and CRM with idempotency. The Growth Engine persists queued leads, exposes an admin-only bounded retry endpoint with exponential backoff, and the CRM intake adapter suppresses duplicate side effects for a replayed external reference. A trusted scheduler and production storage durability still require deployment verification.
+3. End-to-end lead intake from each enabled channel into Growth Engine and CRM with idempotency. The Growth Engine persists queued leads, exposes an admin-only bounded retry endpoint with exponential backoff and dead-lettering after eight failed attempts, and the CRM intake adapter suppresses duplicate side effects for a replayed external reference. A trusted scheduler and production storage durability still require deployment verification.
 4. A real AI receptionist runtime with approved knowledge sources, guardrails, escalation, transcript retention policy and cost controls.
 5. Calendar availability and booking confirmation through a connected provider.
 6. WhatsApp Business and email provider credentials, webhook signature checks, opt-in and opt-out handling.
