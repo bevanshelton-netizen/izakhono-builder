@@ -44,7 +44,8 @@ jobs:
       - name: Build and validate Unbound configuration
         run: |
           docker build -t izakhono-private-unbound-ci products/izakhono-domain/unbound
-          docker run --rm --entrypoint unbound-checkconf izakhono-private-unbound-ci /etc/unbound/unbound.conf
+          docker run --rm --entrypoint sh izakhono-private-unbound-ci -c 'unbound-anchor -a /var/lib/unbound/root.key && unbound-checkconf /etc/unbound/unbound.conf'
+          docker run --rm --entrypoint sh izakhono-private-unbound-ci -c 'sh -n /usr/local/bin/izakhono-unbound-entrypoint'
       - name: Validate resolver compose configuration
         run: docker compose -f products/izakhono-domain/docker-compose.yml config
       - name: Start CoreDNS and query .iz reservation
