@@ -6,7 +6,10 @@ RUN apk add --no-cache unbound \
 
 COPY unbound.conf /etc/unbound/unbound.conf
 COPY root.hints /etc/unbound/root.hints
+COPY entrypoint.sh /usr/local/bin/izakhono-unbound-entrypoint
+
+RUN chmod 0755 /usr/local/bin/izakhono-unbound-entrypoint
 
 USER unbound
 EXPOSE 5335/udp 5335/tcp
-CMD ["unbound", "-d", "-c", "/etc/unbound/unbound.conf"]
+ENTRYPOINT ["/usr/local/bin/izakhono-unbound-entrypoint"]
