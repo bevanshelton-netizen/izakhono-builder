@@ -16,4 +16,4 @@ assert.equal(isAttemptEligible('kora', { status: 'waiting_owner' }, new Set(), n
 assert.equal(isAttemptEligible('kora', { status: 'completed' }, new Set(), now), false);
 assert.equal(isAttemptEligible('kora', { status: 'blocked' }, new Set(), now), false);
 assert.deepEqual(waitRetryState(now, 300000), { nextAttemptAt: '2026-12-03T12:05:00.000Z' });
-console.log('Autonomy retry policy: 7 assertions passed.');
+console.log('Autonomy retry policy: 8 assertions passed.');
