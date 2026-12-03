@@ -6,6 +6,12 @@ services:
       PORT: 8080
       DATA_DIR: /data
       HOST_RUNTIME_TOKEN: ${HOST_RUNTIME_TOKEN:?set HOST_RUNTIME_TOKEN}
+      HOST_STORAGE_DRIVER: ${HOST_STORAGE_DRIVER:-filesystem}
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-izakhono}
+      PGUSER: ${POSTGRES_USER:-izakhono}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - host-runtime-data:/data
     networks: [izakhono]
