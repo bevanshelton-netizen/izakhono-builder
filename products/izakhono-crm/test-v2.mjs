@@ -38,6 +38,14 @@ test("pipeline, automations, intake and outbox",async()=>{
   assert.equal(activityCountAfter,activityCountBefore);
   const wonStage=p.stages.find(s=>/won/i.test(s.label))?.label||p.stages.at(-2).label;
   const patch=await fetch(`http://127.0.0.1:${port}/api/deals/${encodeURIComponent(ib.deal.id)}`,{method:"PATCH",headers:hdr("manager-secret"),body:JSON.stringify({stage:wonStage})}); assert.equal(patch.status,200);
+  const beforeReplay=(await fetch(`http://127.0.0.1:${port}/api/activities`,{headers:hdr("manager-secret")}).then(r=>r.json())).items.length;
+  const replayAfterWin=await fetch(`http://127.0.0.1:${port}/api/intake`,{method:"POST",headers:hdr("ingest-secret"),body:JSON.stringify({contact:{name:"Lead",email:"lead@example.test"},create_deal:true,deal:{title:"RE5",value:299,stage:p.stages[0].label,external_ref:"test:1"}})});
+  assert.equal(replayAfterWin.status,200);
+  const dealsAfterReplay=(await fetch(`http://127.0.0.1:${port}/api/deals`,{headers:hdr("manager-secret")}).then(r=>r.json())).items;
+  const preserved=dealsAfterReplay.find(d=>d.id===ib.deal.id);
+  assert.equal(preserved.stage,wonStage); assert.equal(preserved.value,299);
+  const afterReplay=(await fetch(`http://127.0.0.1:${port}/api/activities`,{headers:hdr("manager-secret")}).then(r=>r.json())).items.length;
+  assert.equal(afterReplay,beforeReplay);
   const acts=await fetch(`http://127.0.0.1:${port}/api/activities`,{headers:hdr("manager-secret")}).then(r=>r.json()); assert.ok(acts.items.some(a=>a.type==="handover"));
   const out=await fetch(`http://127.0.0.1:${port}/api/integrations/outbox`,{headers:hdr("manager-secret")}).then(r=>r.json()); assert.ok(out.items.some(e=>e.event_type==="crm.intake.received"));
 });
