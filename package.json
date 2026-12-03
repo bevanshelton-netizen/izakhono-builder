@@ -5,6 +5,7 @@
   "scripts": {
     "mail:validate": "node mail/node01-mail-engine.mjs validate",
     "mail:plan": "node mail/node01-mail-engine.mjs plan",
+    "nexus-mail:test": "node --test mail/nexus/nexus-core.test.mjs",
     "dev": "wrangler dev",
     "ai-agent:run": "node autonomy/ai-agent-worker.mjs",
     "ai-agent:test": "node autonomy/ai-agent-worker.test.mjs && node autonomy/ai-agent-planner.test.mjs",
