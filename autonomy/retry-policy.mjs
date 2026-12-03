@@ -3,7 +3,8 @@ export function isAttemptEligible(taskId, current, attemptedThisRun, now = Date.
   if (['completed', 'blocked', 'waiting_owner'].includes(current.status)) return false;
   if (current.nextAttemptAt) {
     const retryAt = Date.parse(current.nextAttemptAt);
-    if (Number.isFinite(retryAt) && retryAt > now) return false;
+    // Corrupt persisted retry state must fail closed, not trigger an immediate retry loop.
+    if (!Number.isFinite(retryAt) || retryAt > now) return false;
   }
   return true;
 }
