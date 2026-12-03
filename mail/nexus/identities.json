@@ -1,0 +1,31 @@
+{
+  "schema": "izakhono.nexus-mail.identities/v1",
+  "owner": "IZAKHONO AFRICA",
+  "logical_node_id": "NODE01",
+  "identity_type": "software-runtime",
+  "status": "configuration-only",
+  "domains": [
+    {
+      "domain": "izakhono.africa",
+      "status": "proposed-unverified",
+      "identities": [
+        {"localPart": "bevan", "role": "executive", "status": "proposed"},
+        {"localPart": "ceo", "role": "executive-office", "status": "proposed"},
+        {"localPart": "info", "role": "general-enquiries", "status": "proposed"},
+        {"localPart": "finance", "role": "finance", "status": "proposed"},
+        {"localPart": "projects", "role": "projects", "status": "proposed"},
+        {"localPart": "tenders", "role": "tenders", "status": "proposed"}
+      ]
+    },
+    {
+      "domain": "izakhonoafrica.co.za",
+      "status": "legacy-domain-unverified",
+      "identities": [
+        {"localPart": "info", "role": "general-enquiries", "status": "legacy-configured"},
+        {"localPart": "sales", "role": "sales", "status": "legacy-configured"},
+        {"localPart": "orders", "role": "orders", "status": "legacy-configured"},
+        {"localPart": "accounts", "role": "accounts", "status": "legacy-configured"}
+      ]
+    }
+  ]
+}
