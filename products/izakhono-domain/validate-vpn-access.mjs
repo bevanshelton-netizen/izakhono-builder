@@ -15,7 +15,7 @@ function must(condition, message) {
 }
 
 must(compose.includes('network_mode: service:wireguard'), 'DNS and recursion must share the VPN network namespace');
-must(compose.includes('51820:51820/udp'), 'WireGuard UDP endpoint must be configured');
+const wgPortMapping = compose.match(/^\\s*-\\s*[\"']?(\\$\\{WG_LISTEN_PORT:-51820\\}|51820):51820\\/udp[\"']?\\s*$/m);\nconst wgServerPort = compose.match(/^\\s*SERVERPORT:\\s*(\\$\\{WG_LISTEN_PORT:-51820\\}|51820)\\s*$/m);\nmust(Boolean(wgPortMapping && wgServerPort && wgPortMapping[1] === wgServerPort[1]), 'WireGuard host mapping and server listen port must use the same configured UDP port');
 must(!/^\s*-?\s*["']?\d{1,3}(?:\.\d{1,3}){3}:53:53\/(?:udp|tcp)/m.test(compose), 'DNS port 53 must not be published on the host');
 must(!compose.includes('UNBOUND_IMAGE'), 'Unbound must build from the repository-owned Dockerfile');
 must(compose.includes('build: ./unbound'), 'Unbound source build must be wired into compose');
