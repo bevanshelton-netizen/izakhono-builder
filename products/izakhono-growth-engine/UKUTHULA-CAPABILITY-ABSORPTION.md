@@ -45,7 +45,7 @@ The existing READMEs establish foundations, not end-to-end production proof. Bef
 
 1. A working multi-tenant business onboarding flow with server-enforced entity/workspace isolation.
 2. Public website publishing through owned HOST/EDGE and the existing Provisioner, including DNS/TLS checks.
-3. End-to-end lead intake from each enabled channel into Growth Engine and CRM with idempotency.
+3. End-to-end lead intake from each enabled channel into Growth Engine and CRM with idempotency. The Growth Engine now persists queued leads, exposes an admin-only bounded retry endpoint with exponential backoff, and the CRM intake adapter suppresses duplicate side effects for a replayed external reference. A trusted scheduler and production storage durability still require deployment verification.
 4. A real AI receptionist runtime with approved knowledge sources, guardrails, escalation, transcript retention policy and cost controls.
 5. Calendar availability and booking confirmation through a connected provider.
 6. WhatsApp Business and email provider credentials, webhook signature checks, opt-in and opt-out handling.
@@ -114,7 +114,7 @@ Separate subscription, setup/managed-service fees and media spend. Media spend i
 ### Phase 1 — Connect existing systems
 Map existing Growth Engine lead capture to CRM intake/outbox and Marketing OS campaign identifiers. Add contract tests for tenant scope, idempotency, retries and audit. Do not introduce a second CRM.
 
-**Accept when:** one synthetic lead traverses website form → Growth Engine → CRM contact/deal/activity → auditable status, with duplicate submission producing no duplicate deal.
+**Accept when:** one synthetic lead traverses website form → Growth Engine → CRM contact/deal/activity → auditable status, with duplicate submission producing no duplicate deal or activity; a simulated CRM outage leaves the lead queued and an authorised due-retry call later delivers it exactly once.
 
 ### Phase 2 — Business workspace and vertical templates
 Connect Business Studio onboarding to the existing CRM Factory workspace provisioning. Ship reusable templates for construction/home services, brick-and-mortar, steel/fabrication/mining, education and professional services. Keep health template data minimised and separate from clinical systems.
