@@ -1,7 +1,7 @@
 import {D1Database} from './d1-store';
 import {evaluateWorkerPolicy} from './workers';
 
-export type SupervisorStatus='queued'|'running'|'verified'|'completed'|'blocked'|'failed';
+export type SupervisorStatus='queued'|'running'|'cancel_requested'|'verified'|'completed'|'blocked'|'failed'|'cancelled';
 export type SupervisorRisk='low'|'medium'|'high';
 export type SupervisorJob={
   id:string; source:string; sourceId:string; title:string; workerId:string;
@@ -55,7 +55,7 @@ export async function upsertSupervisorJob(db:D1Database,job:SupervisorJob){
 export async function transitionSupervisorJob(db:D1Database,id:string,to:SupervisorStatus,actor:string,detail:unknown={}){
  const current=await db.prepare('SELECT status,attempts FROM supervisor_jobs WHERE id=?').bind(id).first<{status:SupervisorStatus;attempts:number}>();
  if(!current)throw new Error(`Unknown supervisor job: ${id}`);
- const allowed:Record<SupervisorStatus,SupervisorStatus[]>={queued:['running','blocked'],running:['verified','failed','blocked'],verified:['completed','failed'],completed:[],blocked:['queued','running'],failed:['queued']};
+ const allowed:Record<SupervisorStatus,SupervisorStatus[]>={queued:['running','blocked'],running:['verified','failed','blocked','cancel_requested'],cancel_requested:['cancelled','failed'],verified:['completed','failed'],completed:[],blocked:['queued','running'],failed:['queued'],cancelled:[]};
  if(!allowed[current.status].includes(to))throw new Error(`Invalid supervisor transition ${current.status} -> ${to}`);
  const attempts=to==='running'?Number(current.attempts||0)+1:Number(current.attempts||0);
  const at=new Date().toISOString();
@@ -77,9 +77,37 @@ export async function listSupervisorJobs(db:D1Database,status?:SupervisorStatus)
 
 export async function supervisorCounts(db:D1Database){
  const r=await db.prepare('SELECT status,COUNT(*) as count FROM supervisor_jobs GROUP BY status').all<{status:SupervisorStatus;count:number}>();
- const counts={queued:0,running:0,verified:0,completed:0,blocked:0,failed:0};
+ const counts={queued:0,running:0,cancel_requested:0,verified:0,completed:0,blocked:0,failed:0,cancelled:0};
  for(const row of r.results)counts[row.status]=Number(row.count); return counts;
 }
+
+
+/**
+ * Requests cancellation. Queued work is cancelled immediately; running work
+ * enters cancel_requested and must cooperatively observe the request.
+ */
+export async function cancelSupervisorJob(db:D1Database,id:string,actor:string,reason='cancelled by operator'){
+  if(!id.trim()||!actor.trim())throw new Error('job id and actor are required');
+  const current=await db.prepare('SELECT status FROM supervisor_jobs WHERE id=?').bind(id).first<{status:SupervisorStatus}>();
+  if(!current)throw new Error(`Unknown supervisor job: ${id}`);
+  if(!['queued','blocked','failed','running'].includes(current.status)){
+    throw new Error(`Job cannot be cancelled from ${current.status}`);
+  }
+  const target=current.status==='running'?'cancel_requested':'cancelled';
+  const at=new Date().toISOString();
+  const updated=await db.prepare('UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status=?')
+    .bind(target,at,id,current.status).run() as {meta?:{changes?:number}};
+  if(updated.meta?.changes!==1)throw new Error('Job changed while cancellation was being requested');
+  await db.prepare('INSERT INTO supervisor_job_events(id,job_id,at,from_status,to_status,actor,detail_json) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(),id,at,current.status,target,actor,JSON.stringify({reason,cooperative:target==='cancel_requested'})).run();
+  return {id,status:target,updatedAt:at};
+}
+
+export async function isSupervisorCancellationRequested(db:D1Database,id:string):Promise<boolean>{
+  const row=await db.prepare('SELECT status FROM supervisor_jobs WHERE id=?').bind(id).first<{status:SupervisorStatus}>();
+  return row?.status==='cancel_requested';
+}
+
 
 export type SupervisorLease = {
   jobId: string; workerId: string; leaseToken: string;
@@ -163,7 +191,7 @@ export async function heartbeatSupervisorLease(db:D1Database, lease:SupervisorLe
 }
 
 export async function finishSupervisorLease(
-  db:D1Database, lease:SupervisorLease, outcome:'verified'|'failed'|'blocked', detail:unknown
+  db:D1Database, lease:SupervisorLease, outcome:'verified'|'failed'|'blocked'|'cancelled', detail:unknown
 ):Promise<boolean>{
   if (outcome === 'verified') {
     const evidence = detail && typeof detail === 'object' ? detail as { checks?: unknown } : null;
@@ -177,14 +205,14 @@ export async function finishSupervisorLease(
     .bind(lease.jobId,lease.workerId,hash,at).first<{job_id:string}>();
   if(!owned)return false;
   const current=await db.prepare('SELECT status FROM supervisor_jobs WHERE id=?').bind(lease.jobId).first<{status:SupervisorStatus}>();
-  if(!current || current.status!=='running')return false;
-  const updated=await db.prepare('UPDATE supervisor_jobs SET status=?,updated_at=?,evidence_json=? WHERE id=? AND status=\'running\'')
-    .bind(outcome,at,JSON.stringify(detail),lease.jobId).run() as {meta?:{changes?:number}};
+  if(!current || (outcome==='cancelled'?current.status!=='cancel_requested':current.status!=='running'))return false;
+  const updated=await db.prepare('UPDATE supervisor_jobs SET status=?,updated_at=?,evidence_json=? WHERE id=? AND status=?')
+    .bind(outcome,at,JSON.stringify(detail),lease.jobId,current.status).run() as {meta?:{changes?:number}};
   if(updated.meta?.changes!==1)return false;
   await db.prepare('UPDATE supervisor_execution_attempts SET outcome=?,detail_json=?,finished_at=? WHERE job_id=? AND attempt=? AND outcome=\'running\'')
     .bind(outcome,JSON.stringify(detail),at,lease.jobId,lease.attempt).run();
   await db.prepare('INSERT INTO supervisor_job_events(id,job_id,at,from_status,to_status,actor,detail_json) VALUES(?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(),lease.jobId,at,'running',outcome,lease.workerId,JSON.stringify(detail)).run();
+    .bind(crypto.randomUUID(),lease.jobId,at,current.status,outcome,lease.workerId,JSON.stringify(detail)).run();
   await db.prepare('DELETE FROM supervisor_execution_leases WHERE job_id=? AND lease_token_hash=?').bind(lease.jobId,hash).run();
   return true;
 }
@@ -192,21 +220,21 @@ export async function finishSupervisorLease(
 /** Requeue only expired, ungated jobs below the retry ceiling; otherwise fail closed. */
 export async function recoverExpiredSupervisorLeases(db:D1Database,maxAttempts=3):Promise<{requeued:number;failed:number}>{
   const at=new Date().toISOString();
-  const expired=await db.prepare('SELECT l.job_id,l.worker_id,l.attempt FROM supervisor_execution_leases l WHERE l.expires_at<=?').bind(at).all<{job_id:string;worker_id:string;attempt:number}>();
-  let requeued=0,failed=0;
+  const expired=await db.prepare('SELECT l.job_id,l.worker_id,l.attempt,j.status FROM supervisor_execution_leases l JOIN supervisor_jobs j ON j.id=l.job_id WHERE l.expires_at<=?').bind(at).all<{job_id:string;worker_id:string;attempt:number;status:SupervisorStatus}>();
+  let requeued=0,failed=0,cancelled=0;
   for(const lease of expired.results){
-    const target=Number(lease.attempt)<maxAttempts?'queued':'failed';
-    const updated=await db.prepare("UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status='running' AND risk!='high' AND human_gate IS NULL")
-      .bind(target,at,lease.job_id).run() as {meta?:{changes?:number}};
+    const target=lease.status==='cancel_requested'?'cancelled':Number(lease.attempt)<maxAttempts?'queued':'failed';
+    const updated=await db.prepare("UPDATE supervisor_jobs SET status=?,updated_at=? WHERE id=? AND status=? AND risk!='high' AND human_gate IS NULL")
+      .bind(target,at,lease.job_id,lease.status).run() as {meta?:{changes?:number}};
     if(updated.meta?.changes===1){
-      const outcome=target==='queued'?'lease_expired_requeued':'lease_expired_retry_limit';
+      const outcome=target==='cancelled'?'cancellation_completed_after_worker_exit':target==='queued'?'lease_expired_requeued':'lease_expired_retry_limit';
       await db.prepare("UPDATE supervisor_execution_attempts SET outcome=?,detail_json=?,finished_at=? WHERE job_id=? AND attempt=? AND outcome='running'")
         .bind(outcome,JSON.stringify({reason:'worker lease expired'}),at,lease.job_id,lease.attempt).run();
       await db.prepare('INSERT INTO supervisor_job_events(id,job_id,at,from_status,to_status,actor,detail_json) VALUES(?,?,?,?,?,?,?)')
-        .bind(crypto.randomUUID(),lease.job_id,at,'running',target,'lease-reaper',JSON.stringify({attempt:lease.attempt})).run();
-      if(target==='queued')requeued++;else failed++;
+        .bind(crypto.randomUUID(),lease.job_id,at,lease.status,target,'lease-reaper',JSON.stringify({attempt:lease.attempt})).run();
+      if(target==='queued')requeued++;else if(target==='cancelled')cancelled++;else failed++;
     }
     await db.prepare('DELETE FROM supervisor_execution_leases WHERE job_id=? AND expires_at<=?').bind(lease.job_id,at).run();
   }
-  return {requeued,failed};
+  return {requeued,failed,cancelled};
 }

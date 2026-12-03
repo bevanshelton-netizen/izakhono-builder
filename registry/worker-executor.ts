@@ -1,13 +1,13 @@
 import type { D1Database } from "./d1-store";
-import { listSupervisorJobs, heartbeatSupervisorLease, finishSupervisorLease, type SupervisorLease, type SupervisorJob } from "./supervisor-store";
+import { listSupervisorJobs, heartbeatSupervisorLease, finishSupervisorLease, isSupervisorCancellationRequested, type SupervisorLease, type SupervisorJob } from "./supervisor-store";
 
 export type WorkerCheck = { name: string; passed: boolean; detail: string };
 export type WorkerResult = { summary: string; checks: WorkerCheck[]; artifact?: unknown };
-export type SupervisorWorkerHandler = (job: SupervisorJob, context: { attempt: number; idempotencyKey: string }) => Promise<WorkerResult>;
+export type SupervisorWorkerHandler = (job: SupervisorJob, context: { attempt: number; idempotencyKey: string; isCancellationRequested: () => Promise<boolean> }) => Promise<WorkerResult>;
 export type SupervisorWorkerHandlers = Record<string, SupervisorWorkerHandler>;
 export type ExecutionResult =
   | { ok: true; jobId: string; outcome: "verified"; checks: WorkerCheck[] }
-  | { ok: false; jobId: string; outcome: "failed" | "blocked"; reason: string; checks?: WorkerCheck[] };
+  | { ok: false; jobId: string; outcome: "failed" | "blocked" | "cancelled"; reason: string; checks?: WorkerCheck[] };
 
 /**
  * Executes exactly one already-leased job through an explicitly registered handler.
@@ -36,7 +36,11 @@ export async function executeLeasedSupervisorJob(
   }
 
   try {
-    const result = await handler(job, { attempt: lease.attempt, idempotencyKey: lease.idempotencyKey });
+    const result = await handler(job, { attempt: lease.attempt, idempotencyKey: lease.idempotencyKey, isCancellationRequested: () => isSupervisorCancellationRequested(db, lease.jobId) });
+    if (await isSupervisorCancellationRequested(db, lease.jobId)) {
+      const finished = await finishSupervisorLease(db, lease, 'cancelled', { workerId: lease.workerId, attempt: lease.attempt, idempotencyKey: lease.idempotencyKey, reason: 'cooperative_cancellation_observed' });
+      return { ok: false, jobId: lease.jobId, outcome: finished ? 'cancelled' : 'blocked', reason: finished ? 'cancellation_observed' : 'lease_lost_before_cancellation' };
+    }
     const checks = Array.isArray(result.checks) ? result.checks : [];
     const valid = checks.length > 0 && checks.every(check =>
       typeof check.name === "string" && check.name.trim().length > 0 &&
@@ -59,6 +63,13 @@ export async function executeLeasedSupervisorJob(
       : { ok: false, jobId: lease.jobId, outcome: "failed", reason: valid ? "one_or_more_checks_failed" : "missing_or_invalid_verification_checks", checks };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
+    if (await isSupervisorCancellationRequested(db, lease.jobId)) {
+      const cancelled = await finishSupervisorLease(db, lease, "cancelled", {
+        workerId: lease.workerId, attempt: lease.attempt, idempotencyKey: lease.idempotencyKey,
+        reason: "cooperative_cancellation_observed", handlerError: reason,
+      });
+      return { ok: false, jobId: lease.jobId, outcome: cancelled ? "cancelled" : "blocked", reason: cancelled ? "cancellation_observed" : "lease_lost_before_cancellation" };
+    }
     const finished = await finishSupervisorLease(db, lease, "failed", {
       workerId: lease.workerId, attempt: lease.attempt, idempotencyKey: lease.idempotencyKey,
       error: reason, checks: [{ name: "handler_execution", passed: false, detail: "Worker handler threw before verification." }],
