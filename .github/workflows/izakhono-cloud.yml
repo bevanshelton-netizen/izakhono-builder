@@ -1,0 +1,25 @@
+name: IZAKHONO CLOUD
+on:
+  pull_request:
+    paths:
+      - 'platform/izakhono-cloud/**'
+      - 'package.json'
+      - '.github/workflows/izakhono-cloud.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'platform/izakhono-cloud/**'
+      - 'package.json'
+jobs:
+  mock-control-plane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run control-plane tests
+        run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/control-plane.test.ts
+      - name: Typecheck control plane
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/control-plane.ts platform/izakhono-cloud/src/mock-adapter.ts
