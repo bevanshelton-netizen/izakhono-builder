@@ -90,7 +90,9 @@
     "cloud:fabric:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/fabric-contract.test.ts",
     "cloud:fabric:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/fabric-contract.ts",
     "cloud:resource-engine:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/resource-engine.test.ts",
-    "cloud:resource-engine:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/host-registry.ts platform/izakhono-cloud/src/resource-engine.ts"
+    "cloud:resource-engine:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/host-registry.ts platform/izakhono-cloud/src/resource-engine.ts",
+    "cloud:network-plane:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/network-plane.test.ts",
+    "cloud:network-plane:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/network-plane.ts"
   },
   "dependencies": {
     "wrangler": "4.127.1"
