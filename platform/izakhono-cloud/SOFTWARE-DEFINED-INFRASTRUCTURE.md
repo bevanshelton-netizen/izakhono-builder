@@ -117,3 +117,18 @@ Publish only the capabilities, locations, capacity, availability and service lev
 ## North-star outcome
 
 IZAKHONO becomes the software owner and orchestrator of a portable computing fabric. Customers consume secure compute, network and storage services through IZAKHONO software; the underlying execution resources are pooled, abstracted, replaceable and progressively optimised. The customer buys outcomes and capacity—not a specific server brand.
+
+
+## Universal Resource Engine — software-first allocation core
+
+The branch now includes a deterministic resource planning and reservation core:
+
+- Plans mixed workload demand against verified, recently heartbeating hosts.
+- Uses CPU, memory and disk capacity together; rejects stale, unverified, unhealthy or capability-incompatible hosts.
+- Supports region constraints, host anti-affinity and failure-domain spreading for placement groups.
+- Orders larger demands first to reduce avoidable fragmentation, then uses a best-fit score for remaining capacity.
+- Creates reservations transactionally in the ledger; an incomplete plan is rejected as a whole rather than partially reserving capacity.
+- Supports explicit held → committed or held → released transitions; release is idempotent and committed reservations cannot be silently released.
+- Includes a serial in-memory ledger for deterministic contract tests. This is a test adapter, not durable production storage; the PostgreSQL-backed transactional ledger remains the production integration task.
+
+The resource engine is a control-plane scheduler, not a hypervisor. It allocates declared capacity only; it does not create CPU, RAM, disks, power or bandwidth. The next integration gate is to connect reservation transactions to the existing PostgreSQL host scheduler and then bind verified FABRIC receipts to committed reservations. No real workload execution is enabled by this module.
