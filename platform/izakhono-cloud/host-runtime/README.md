@@ -24,3 +24,6 @@
 ## Status
 
 Source scaffold only. No execution host, database, process supervisor, secret vault, public endpoint, or production deployment is claimed. The systemd unit is a reviewed template, not an installed service.
+
+
+Database migrations are applied by `npm run migrate` from this directory after setting `CLOUD_DATABASE_URL`; production also requires verified PostgreSQL TLS (`CLOUD_DATABASE_SSL=true`). The runner does not create a database or provision infrastructure.
