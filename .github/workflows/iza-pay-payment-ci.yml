@@ -5,7 +5,6 @@ on:
     paths:
       - "products/izakhono-super-engine/**"
       - "products/izakhono-pay/**"
-      - "products/izakhono-pay/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/iza-pay-payment-ci.yml"
@@ -13,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "products/izakhono-super-engine/**"
+      - "products/izakhono-pay/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/iza-pay-payment-ci.yml"
