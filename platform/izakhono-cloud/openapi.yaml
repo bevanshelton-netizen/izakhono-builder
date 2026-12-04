@@ -1,0 +1,196 @@
+openapi: 3.1.0
+info:
+  title: IZAKHONO CLOUD Control Plane API
+  version: 0.1.0
+  description: Initial provider-neutral contract; not a statement of production deployment or compute capacity.
+servers:
+  - url: https://cloud-api.izakhonoafrica.co.za
+    description: Reserved hostname; not asserted to be live.
+  - url: http://localhost:8080
+    description: Local development
+security:
+  - bearerAuth: []
+paths:
+  /v1/health:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Liveness response
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /v1/organizations:
+    get:
+      operationId: listOrganizations
+      responses:
+        '200':
+          description: Caller-visible organizations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Organization' }
+  /v1/projects:
+    get:
+      operationId: listProjects
+      parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+      responses:
+        '200':
+          description: Project list
+          content:
+            application/json:
+              schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Project' } } } }
+    post:
+      operationId: createProject
+      parameters:
+        - { $ref: '#/components/parameters/OrganizationId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                region: { type: string, description: Logical placement label only }
+      responses:
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Operation' } } } }
+  /v1/compute/instances:
+    get:
+      operationId: listInstances
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      responses:
+        '200': { description: Instance list, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Instance' } } } } } }
+    post:
+      operationId: createInstance
+      description: Requires permission, tenant quota, approved backend and budget policy. Mock adapter is default for tests.
+      parameters:
+        - { $ref: '#/components/parameters/ProjectId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, profile, image]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 63 }
+                profile: { type: string }
+                image: { type: string, description: Immutable image identifier }
+                network_ids: { type: array, items: { type: string } }
+                labels: { type: object, additionalProperties: { type: string } }
+      responses:
+        '202': { description: Provisioning accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Operation' } } } }
+        '403': { description: Permission or policy denied }
+        '409': { description: Idempotency or quota conflict }
+  /v1/compute/instances/{instance_id}:
+    get:
+      operationId: getInstance
+      parameters: [{ $ref: '#/components/parameters/InstanceId' }]
+      responses:
+        '200': { description: Instance details, content: { application/json: { schema: { $ref: '#/components/schemas/Instance' } } } }
+        '404': { description: Not found }
+    delete:
+      operationId: deleteInstance
+      description: Destructive; requires explicit confirmation and retention-policy checks.
+      parameters:
+        - { $ref: '#/components/parameters/InstanceId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - name: X-IZK-Confirm-Destruction
+          in: header
+          required: true
+          schema: { type: string, minLength: 20 }
+      responses:
+        '202': { description: Deletion accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Operation' } } } }
+        '403': { description: Confirmation or permission missing }
+  /v1/operations/{operation_id}:
+    get:
+      operationId: getOperation
+      parameters: [{ name: operation_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Operation state, content: { application/json: { schema: { $ref: '#/components/schemas/Operation' } } } }
+        '404': { description: Not found }
+  /v1/usage:
+    get:
+      operationId: getUsage
+      parameters:
+        - { $ref: '#/components/parameters/ProjectId' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Metered usage
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project_id, items]
+                properties:
+                  project_id: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [metric, quantity, unit]
+                      properties:
+                        metric: { type: string }
+                        quantity: { type: number, minimum: 0 }
+                        unit: { type: string }
+                        source: { type: string }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: opaque }
+  parameters:
+    OrganizationId: { name: X-IZK-Organization, in: header, required: true, schema: { type: string } }
+    ProjectId: { name: X-IZK-Project, in: header, required: true, schema: { type: string } }
+    InstanceId: { name: instance_id, in: path, required: true, schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 16, maxLength: 128 } }
+  schemas:
+    Health:
+      type: object
+      required: [status, service, version]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string, const: izakhono-cloud-control-plane }
+        version: { type: string }
+    Organization:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    Project:
+      type: object
+      required: [id, organization_id, name]
+      properties: { id: { type: string }, organization_id: { type: string }, name: { type: string }, region: { type: string } }
+    Instance:
+      type: object
+      required: [id, project_id, name, state, adapter]
+      properties:
+        id: { type: string }
+        project_id: { type: string }
+        name: { type: string }
+        state: { type: string, enum: [requested, provisioning, running, stopping, stopped, deleting, deleted, failed] }
+        profile: { type: string }
+        image: { type: string }
+        adapter: { type: string }
+        addresses: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+    Operation:
+      type: object
+      required: [id, kind, status, created_at]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        status: { type: string, enum: [queued, running, succeeded, failed, cancelled] }
+        resource_id: { type: string }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+        error: { type: object, properties: { code: { type: string }, message: { type: string } } }
