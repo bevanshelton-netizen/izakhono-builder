@@ -20,7 +20,9 @@ export function majorToMinorUnits(value) {
 
 export function verifyBenefitTransaction(transaction, event) {
   if (!transaction || transaction.status !== "succeeded") return { ok: false, reason: "payment_not_verified_succeeded" };
-  if (!transaction.external_reference || !transaction.merchant_account_id) return { ok: false, reason: "payment_record_incomplete" };
+  if (!transaction.external_reference || !transaction.merchant_account_id || !transaction.currency || transaction.amount === null || transaction.amount === undefined) return { ok: false, reason: "payment_record_incomplete" };
+  if (transaction.provider_requested !== "ikhokha" || !transaction.provider_payment_id) return { ok: false, reason: "provider_payment_not_authoritatively_verified" };
+  try { majorToMinorUnits(transaction.amount); } catch { return { ok: false, reason: "payment_amount_invalid" }; }
   if (event?.currency && String(event.currency).toUpperCase() !== String(transaction.currency).toUpperCase()) {
     return { ok: false, reason: "currency_mismatch" };
   }
