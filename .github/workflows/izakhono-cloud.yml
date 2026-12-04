@@ -44,6 +44,10 @@ jobs:
         run: npm run cloud:resource-engine:test
       - name: Typecheck Universal Resource Engine
         run: npm run cloud:resource-engine:typecheck
+      - name: Run software-defined network and IPAM tests
+        run: npm run cloud:network-plane:test
+      - name: Typecheck software-defined network plane
+        run: npm run cloud:network-plane:typecheck
       - name: Run native HOST API tests
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-api.test.ts
       - name: Typecheck control plane
