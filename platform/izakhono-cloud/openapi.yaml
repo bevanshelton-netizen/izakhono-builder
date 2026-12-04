@@ -113,7 +113,7 @@ paths:
         '404': { description: Not found in token scope }
     delete:
       operationId: deleteInstance
-      description: Destructive operation. Only mock-adapter instances can be deleted by this initial worker implementation.
+      description: Destructive operation. Queues a deletion request; a separately approved executor must process it.
       parameters:
         - { $ref: '#/components/parameters/InstanceId' }
         - name: X-IZK-Confirm-Destruction
@@ -121,7 +121,7 @@ paths:
           required: true
           schema: { type: string, minLength: 20 }
       responses:
-        '200': { description: Deletion operation accepted }
+        '202': { description: Deletion operation queued }
         '403': { description: Permission or confirmation missing }
         '409': { description: Unsupported adapter; deletion refused }
   /v1/operations/{operation_id}:
@@ -138,6 +138,39 @@ paths:
         - { name: project_id, in: query, required: true, schema: { type: string } }
       responses:
         '200': { description: Project usage, content: { application/json: { schema: { type: object, properties: { project_id: { type: string }, usage: { type: object } } } } }
+  /v1/admin/tokens:
+    post:
+      operationId: issueProjectToken
+      description: Owner-authorized issuance of a project-scoped token. The raw token is returned once only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project_id, subject, permissions]
+              properties:
+                project_id: { type: string }
+                subject: { type: string, minLength: 2, maxLength: 100 }
+                permissions:
+                  type: array
+                  minItems: 1
+                  items: { type: string, enum: [projects.read, compute.instances.read, compute.instances.create, compute.instances.delete, usage.read] }
+                expires_in_days: { type: integer, minimum: 1, maximum: 365, default: 90 }
+      responses:
+        '201': { description: Scoped token issued once; store securely }
+        '403': { description: Caller lacks token-management permission }
+        '404': { description: Project not found in caller scope }
+  /v1/admin/tokens/{token_id}:
+    delete:
+      operationId: revokeProjectToken
+      description: Revokes a project token. The active owner token cannot revoke itself.
+      parameters: [{ $ref: '#/components/parameters/TokenId' }]
+      responses:
+        '200': { description: Project token revoked }
+        '403': { description: Caller lacks token-management permission }
+        '404': { description: Revocable token not found }
+        '409': { description: Self-revocation refused }
   /v1/admin/bootstrap:
     post:
       security: []
@@ -146,7 +179,7 @@ paths:
         - name: X-IZK-Bootstrap-Secret
           in: header
           required: true
-          schema: { type: string, minLength: 24 }
+          schema: { type: string, minLength: 40 }
       responses:
         '201': { description: One-time owner token created }
         '401': { description: Invalid bootstrap secret }
@@ -157,6 +190,7 @@ components:
   parameters:
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 16, maxLength: 128 } }
     InstanceId: { name: instance_id, in: path, required: true, schema: { type: string } }
+    TokenId: { name: token_id, in: path, required: true, schema: { type: string } }
   schemas:
     Health:
       type: object
