@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "izakhono-cloud-control-plane",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/v1/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "izakhono-cloud",
+      "database_id": "REPLACE_WITH_APPROVED_IZAKHONO_CLOUD_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "CLOUD_COMPUTE_ADAPTER": "disabled"
+  }
+}
