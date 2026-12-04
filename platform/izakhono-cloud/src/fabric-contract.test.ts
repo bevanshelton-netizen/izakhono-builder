@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {applyVerifiedWorkload,verifyAgentAttestation,FabricProtocolError,type AgentTransport,type ReceiptVerifier,type WorkloadSpec} from './fabric-contract.js';
+async function main(){
 const spec:WorkloadSpec={workloadId:'wl_1',projectId:'prj_1',kind:'container',imageDigest:'registry/app@sha256:'+'a'.repeat(64),resources:{vcpu:2,memoryMb:1024,storageMb:2048},networkPolicyId:'netpol_1',secretReferences:['secret:prod/db/password']};
 let tamper=false;
 const transport:AgentTransport={
@@ -15,3 +16,6 @@ await assert.rejects(()=>applyVerifiedWorkload(transport,verifier,'host-1',{...s
 tamper=true;
 await assert.rejects(()=>applyVerifiedWorkload(transport,verifier,'host-1',spec),(e:any)=>e instanceof FabricProtocolError&&e.code==='receipt_unverified');
 console.log('IZAKHONO FABRIC contract tests passed');
+
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
