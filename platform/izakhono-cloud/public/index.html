@@ -21,7 +21,7 @@ main{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,36px) 60px}.hero
 <section class="hero"><div><div class="eyebrow">Infrastructure. Under our control.</div><h1>Cloud Command</h1><p class="muted">Manage projects, compute resources and usage through IZAKHONO's own control plane.</p></div><span class="pill">PRIVATE OWNER CONSOLE · v0.1</span></section>
 <div class="grid">
 <section class="panel connect"><h2>Secure connection</h2><div class="fields">
-<div class="field half"><label for="api">IZAKHONO CLOUD API URL</label><input id="api" type="url" value="https://cloud-api.izakhonoafrica.co.za" autocomplete="url"></div>
+<div class="field half"><label for="api">IZAKHONO CLOUD API URL</label><input id="api" type="url" value="" placeholder="Private API URL — configured after deployment" autocomplete="url"></div>
 <div class="field half"><label for="token">OWNER API TOKEN</label><input id="token" type="password" placeholder="izk_live_…" autocomplete="off" spellcheck="false"></div>
 </div><div class="actions"><button id="connect">Connect securely</button><button class="secondary" id="disconnect">Disconnect</button></div><div class="notice">Your API token stays in this browser tab's memory only. It is not saved to local storage, cookies or this page. Never share it or paste it into a public device.</div><div id="message" role="status" aria-live="polite"></div></section>
 <div class="panel metric"><small>Projects</small><div class="metrics" id="m-projects">—</div></div>
@@ -30,7 +30,16 @@ main{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,36px) 60px}.hero
 <div class="panel metric"><small>Memory (MB)</small><div class="metrics" id="m-memory">—</div></div>
 <section class="panel wide"><h2>Projects</h2><div class="fields"><div class="field half"><label for="project-name">PROJECT NAME</label><input id="project-name" maxlength="80" placeholder="e.g. IZAKHONO Core"></div><div class="field half"><label for="project-region">LOGICAL REGION</label><input id="project-region" maxlength="80" placeholder="e.g. za-jhb-1"></div></div><div class="actions"><button id="create-project" disabled>Create project</button><button class="secondary" id="refresh-projects" disabled>Refresh</button></div><div class="list" id="projects" style="margin-top:14px"><div class="muted">Connect to load projects.</div></div></section>
 <section class="panel side"><h2>Provision test instance</h2><p class="muted">The mock adapter simulates an instance. It does not create a real virtual machine.</p><div class="fields"><div class="field full"><label for="instance-project">PROJECT</label><select id="instance-project" disabled><option value="">Connect and choose a project</option></select></div><div class="field half"><label for="instance-name">INSTANCE NAME</label><input id="instance-name" maxlength="63" placeholder="web-01"></div><div class="field half"><label for="instance-profile">PROFILE</label><select id="instance-profile"><option value="small">Small · 1 vCPU · 1 GB</option><option value="standard">Standard · 2 vCPU · 4 GB</option><option value="compute">Compute · 4 vCPU · 8 GB</option></select></div><div class="field full"><label for="instance-image">IMMUTABLE IMAGE REFERENCE</label><input id="instance-image" placeholder="ubuntu-24.04@sha256:…"></div></div><div class="actions"><button id="create-instance" disabled>Provision mock instance</button><button class="secondary" id="refresh-instances" disabled>Refresh instances</button></div><div class="list" id="instances" style="margin-top:14px"><div class="muted">Connect and select a project.</div></div></section>
-<section class="panel connect"><h2>Operations & safeguards</h2><p class="muted">All provisioning is tenant-scoped, permission-checked, quota-checked and recorded. Real compute adapters remain disabled until separately reviewed and approved.</p><div class="notice">No live infrastructure has been provisioned by this console. Public DNS, production routes, provider billing and physical capacity are outside this mock-only test environment.</div></section>
+<section class="panel connect"><h2>Project access credentials</h2><p class="muted">Issue a scoped API token for one project. Tokens are displayed once; store them in the approved secret manager. Never send them in email or chat.</p><div class="fields">
+<div class="field half"><label for="token-project">PROJECT SCOPE</label><select id="token-project" disabled><option value="">Connect and choose a project</option></select></div>
+<div class="field half"><label for="token-subject">TOKEN DESCRIPTION</label><input id="token-subject" maxlength="100" placeholder="e.g. Website deployment"></div>
+<div class="field half"><label for="token-permissions">PERMISSIONS</label><select id="token-permissions"><option value="read">Read projects, instances and usage</option><option value="deploy">Read + create compute instances</option><option value="manage">Read + create + delete instances</option></select></div>
+<div class="field half"><label for="token-expiry">EXPIRY (DAYS)</label><select id="token-expiry"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option><option value="365">365 days</option></select></div>
+</div><div class="actions"><button id="issue-token" disabled>Issue project token</button></div>
+<div class="field full" style="margin-top:12px"><label for="issued-token">NEW TOKEN — SHOWN ONCE</label><input id="issued-token" type="password" readonly placeholder="No token issued in this session"></div>
+<div class="actions"><button class="secondary" id="show-token" type="button">Show / hide token</button><button class="secondary" id="copy-token" type="button">Copy token</button></div>
+<div class="fields" style="margin-top:14px"><div class="field half"><label for="revoke-token-id">PROJECT TOKEN ID TO REVOKE</label><input id="revoke-token-id" placeholder="tok_…"></div><div class="field half" style="align-self:end"><button class="secondary" id="revoke-token" disabled>Revoke token</button></div></div>
+</section><section class="panel connect"><h2>Operations & safeguards</h2><p class="muted">All provisioning is tenant-scoped, permission-checked, quota-checked and recorded. Real compute adapters remain disabled until separately reviewed and approved.</p><div class="notice">No live infrastructure has been provisioned by this console. Public DNS, production routes, provider billing and physical capacity are outside this mock-only test environment.</div></section>
 </div>
 </main>
 <script>
@@ -41,7 +50,7 @@ main{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,36px) 60px}.hero
   let instances = [];
   const $ = id => document.getElementById(id);
   const message = (text, kind='') => { $('message').textContent=text; $('message').className=kind; };
-  const setConnected = value => { $('connection').textContent=value?'CONNECTED':'NOT CONNECTED'; $('connection').style.color=value?'#9fe0b4':'#b7d3e7'; ['create-project','refresh-projects','instance-project','create-instance','refresh-instances'].forEach(id=>$(id).disabled=!value); };
+  const setConnected = value => { $('connection').textContent=value?'CONNECTED':'NOT CONNECTED'; $('connection').style.color=value?'#9fe0b4':'#b7d3e7'; ['create-project','refresh-projects','instance-project','create-instance','refresh-instances','token-project','issue-token','revoke-token'].forEach(id=>$(id).disabled=!value); };
   const request = async (path, options={}) => {
     const response = await fetch(api.replace(/\/$/, '')+path,{...options,headers:{'authorization':'Bearer '+token,'content-type':'application/json',...(options.headers||{})}});
     const data = await response.json().catch(()=>({error:'Invalid server response'}));
@@ -51,13 +60,15 @@ main{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,36px) 60px}.hero
   const renderProjects = () => {
     $('projects').replaceChildren();
     $('instance-project').replaceChildren();
-    if(!projects.length){$('projects').textContent='No projects yet.';$('instance-project').add(new Option('Create a project first',''));return;}
+    $('token-project').replaceChildren();
+    if(!projects.length){$('projects').textContent='No projects yet.';$('instance-project').add(new Option('Create a project first',''));$('token-project').add(new Option('Create a project first',''));return;}
     projects.forEach(p=>{
       const card=document.createElement('div');card.className='item';
       const title=document.createElement('strong');title.textContent=p.name;
       const detail=document.createElement('small');detail.textContent=p.id+' · '+p.region;
       card.append(title,detail);$('projects').append(card);
       $('instance-project').add(new Option(p.name,p.id));
+      $('token-project').add(new Option(p.name,p.id));
     });
   };
   const renderInstances = () => {
@@ -73,6 +84,17 @@ main{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,36px) 60px}.hero
   $('create-project').addEventListener('click',async()=>{try{const name=$('project-name').value.trim();const region=$('project-region').value.trim();await request('/v1/projects',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()+'-project'},body:JSON.stringify({name,region})});await refreshProjects();message('Project created.','success');}catch(e){message(e.message,'error');}});
   $('instance-project').addEventListener('change',async()=>{try{await refreshInstances();}catch(e){message(e.message,'error');}});
   $('refresh-instances').addEventListener('click',async()=>{try{await refreshInstances();message('Instances refreshed.','success');}catch(e){message(e.message,'error');}});
+  $('issue-token').addEventListener('click',async()=>{try{
+    const project_id=$('token-project').value,subject=$('token-subject').value.trim(),expires_in_days=Number($('token-expiry').value);
+    const sets={read:['projects.read','compute.instances.read','usage.read'],deploy:['projects.read','compute.instances.read','compute.instances.create','usage.read'],manage:['projects.read','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read']};
+    const permissions=sets[$('token-permissions').value];if(!project_id||!subject)throw new Error('Choose a project and enter a token description.');
+    const data=await request('/v1/admin/tokens',{method:'POST',body:JSON.stringify({project_id,subject,permissions,expires_in_days})});
+    $('issued-token').value=data.token;$('issued-token').type='password';$('revoke-token-id').value=data.token_id;
+    message('Project token issued. Copy it now; the server will not show it again. Expires '+data.expires_at+'.','success');
+  }catch(e){message(e.message,'error');}});
+  $('show-token').addEventListener('click',()=>$('issued-token').type=$('issued-token').type==='password'?'text':'password');
+  $('copy-token').addEventListener('click',async()=>{try{if(!$('issued-token').value)throw new Error('No token is available to copy.');await navigator.clipboard.writeText($('issued-token').value);message('Token copied. Store it securely and clear it from this screen.','success');}catch(e){message('Copy unavailable. Select the token field and copy it manually.','error');}});
+  $('revoke-token').addEventListener('click',async()=>{try{const id=$('revoke-token-id').value.trim();if(!id)throw new Error('Enter a project token ID to revoke.');if(!confirm('Revoke this project token now? Existing applications using it will lose access.'))return;await request('/v1/admin/tokens/'+encodeURIComponent(id),{method:'DELETE'});message('Project token revoked.','success');$('revoke-token-id').value='';}catch(e){message(e.message,'error');}});
   $('create-instance').addEventListener('click',async()=>{try{const projectId=$('instance-project').value;const name=$('instance-name').value.trim();const profile_id=$('instance-profile').value;const image=$('instance-image').value.trim();await request('/v1/compute/instances',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()+'-instance'},body:JSON.stringify({project_id:projectId,name,profile_id,image})});await refreshInstances();message('Mock instance created. No external compute was used.','success');}catch(e){message(e.message,'error');}});
   setConnected(false);
 })();
