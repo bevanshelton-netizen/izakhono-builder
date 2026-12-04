@@ -10,10 +10,10 @@ Provision professional email for every authorized IZAKHONO platform from one own
 
 ### Mail plane
 
-- Postfix-class SMTP transport
-- Dovecot-class IMAP/mailbox access
-- Rspamd-class filtering and reputation controls
-- DKIM signing
+- Stalwart SMTP/submission and IMAP/JMAP transport and mailbox directory
+- Stalwart DKIM signing and ACME certificate lifecycle
+- Roundcube browser webmail on the shared HOST edge
+- FORTRESS rate limits, abuse controls and delivery monitoring
 - SPF publication
 - DMARC publication and reporting
 - TLS for SMTP/IMAP/webmail
