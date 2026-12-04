@@ -30,8 +30,8 @@ if (!pkg.scripts?.['node-control']?.includes('test-persistent-node-control.mjs')
 if (!dockerfile.includes('COPY services ./services')) throw new Error('owned container must include services runtime');
 if (!dockerfile.includes('CMD ["node","server-entry.mjs"]')) throw new Error('owned container entrypoint mismatch');
 const entry = await readFile(join(root, 'server-entry.mjs'), 'utf8');
-if (!entry.includes("./services/node-control-api.mjs") || !entry.includes("server.listen(port,host")) throw new Error('node-control integration guard missing');
-if (!server.includes("createNodeControlApi()") || !server.includes("/api/node-control/register") || !server.includes("/api/node-control/heartbeat")) throw new Error('node-control HTTP routes missing');
+if (!entry.includes("./services/supabase-runtime-store.mjs") || !entry.includes("server.listen(port,host")) throw new Error('runtime-store integration guard missing');
+if (server.includes("createNodeControlApi()") || server.includes("/api/node-control/register")) throw new Error('duplicate node-control HTTP API must not be exposed by the ONE application server');
 if (!server.includes("createSupabaseRuntimeStore()") || !server.includes("supabase-runtime-store.mjs")) throw new Error('canonical runtime store integration missing');
 if (!pkg.scripts?.['runtime-store']?.includes('test-supabase-runtime-store.mjs')) throw new Error('runtime store test missing from package scripts');
 if (!server.includes("process.env.HOST || '0.0.0.0'")) console.log('HOST_BINDING=NOT_YET_FIXED');
