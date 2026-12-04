@@ -1,0 +1,31 @@
+name: IZAKHONO Autonomy Retry Policy
+
+on:
+  pull_request:
+    paths:
+      - 'autonomy/retry-policy.mjs'
+      - 'autonomy/retry-policy.test.mjs'
+      - '.github/workflows/autonomy-retry-policy.yml'
+  push:
+    branches:
+      - 'fix/autonomy-wait-retry-backoff-2026-12-03'
+    paths:
+      - 'autonomy/retry-policy.mjs'
+      - 'autonomy/retry-policy.test.mjs'
+      - '.github/workflows/autonomy-retry-policy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  retry-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify bounded autonomy retry policy
+        run: node autonomy/retry-policy.test.mjs
