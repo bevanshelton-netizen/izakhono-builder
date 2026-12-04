@@ -34,6 +34,8 @@ jobs:
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/operation-runner.test.ts
       - name: Run verified host placement tests
         run: npm run cloud:host-registry:test
+      - name: Run transactional host scheduler tests
+        run: npm run cloud:host-scheduler:test
       - name: Run native HOST API tests
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-api.test.ts
       - name: Typecheck control plane
