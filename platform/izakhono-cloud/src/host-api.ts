@@ -41,6 +41,16 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
       }
       const rawToken=bearer(req);const principal:PgPrincipal|null=rawToken?await options.repository.authenticate(rawToken):null;
       if(!principal){respond(res,401,{error:'unauthorized'},origin,allowedOrigin);return;}
+      if(url.pathname==='/v1/admin/tokens'&&req.method==='POST'){
+        const body=await readJson(req,maxBodyBytes);
+        const result=await options.repository.issueProjectToken(principal,{projectId:typeof body.project_id==='string'?body.project_id:'',subject:typeof body.subject==='string'?body.subject:'',permissions:Array.isArray(body.permissions)?body.permissions:[],expiresInDays:typeof body.expires_in_days==='number'?body.expires_in_days:undefined});
+        respond(res,201,{token:result.token,token_id:result.tokenId,expires_at:result.expiresAt,warning:'Store this token securely. It is shown once and cannot be retrieved again.'},origin,allowedOrigin);return;
+      }
+      const tokenMatch=url.pathname.match(/^\\/v1\\/admin\\/tokens\\/([^/]+)$/);
+      if(tokenMatch&&req.method==='DELETE'){
+        await options.repository.revokeProjectToken(principal,decodeURIComponent(tokenMatch[1]));
+        respond(res,200,{revoked:true},origin,allowedOrigin);return;
+      }
       if(url.pathname==='/v1/organizations'&&req.method==='GET'){
         respond(res,200,{items:[{id:principal.organizationId,name:'IZAKHONO'}]},origin,allowedOrigin);return;
       }
