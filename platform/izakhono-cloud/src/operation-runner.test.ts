@@ -30,7 +30,7 @@ async function main(){
   const failedExecutor:CloudComputeExecutor={name:'test-executor',create:async()=>{throw Object.assign(new Error('temporary host fault'),{code:'host_busy',retryable:true});},delete:async()=>{}};
   const failedRunner=new CloudOperationRunner(repo as any,failedExecutor,{workerId:'worker-test'});
   const failed=await failedRunner.runOnce();
-  assert.equal(failed.status,'queued');
+  assert.equal('status' in failed && failed.status==='queued',true);
   assert.equal(completed[0][2].code,'host_busy');
   assert.equal(completed[0][3],true);
 
