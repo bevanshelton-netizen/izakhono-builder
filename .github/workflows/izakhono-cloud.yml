@@ -10,6 +10,9 @@ on:
     paths:
       - 'platform/izakhono-cloud/**'
       - 'package.json'
+concurrency:
+  group: izakhono-cloud-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   mock-control-plane:
     runs-on: ubuntu-latest
