@@ -102,3 +102,34 @@ The platform must not promise infinite compute. It must instead avoid artificial
 ## Definition of done
 
 IZAKHONO ONE is accepted only when the owner can securely access the unified command centre, inspect and control the portfolio within explicit permissions, build and export projects, see real capacity and costs, recover data, replace execution hosts, and operate without artificial IZAKHONO-imposed usage ceilings — with evidence for every capability and a tested rollback path.
+
+
+## Existing IZAKHONO ONE implementation discovered during repository audit
+
+The repository already contains `products/izakhono-one/`. This migration therefore **must extend and activate the existing IZAKHONO ONE implementation**, not create a competing product or duplicate control plane.
+
+The existing product documentation establishes:
+- a seven-pillar SUPER APP access layer: IZAKHONO SEARCH, CONNECTA, ONE AI, ONE CLOUD, ONE COMMERCE, IZAKHONO NAV and FORTRESS;
+- provider-neutral service contracts and prepare-only adapters;
+- policy/action preparation, audit correlation IDs and fail-closed dispatch;
+- an owned-node production architecture: `IZAKHONO CONTROL -> IZAKHONO NODE -> IZAKHONO ONE`;
+- independently deployable BUILDER and FLOW engines connected through owned service bridges;
+- a promotion ladder ending in independently verified OWNED LIVE status.
+
+Relevant existing contracts:
+- `products/izakhono-one/README.md`
+- `products/izakhono-one/COMPLETION-GATES.md`
+- `products/izakhono-one/INFRASTRUCTURE-POLICY.md`
+- `products/izakhono-one/OWNED-NODE-CONTROL.md`
+- `products/izakhono-one/NODE01-RUNBOOK.md`
+
+### Revised execution direction
+
+1. Preserve the existing IZAKHONO ONE architecture and seven-pillar service contracts.
+2. Audit its current code, tests, CI results, data dependencies and control-plane integrations before changing implementation.
+3. Reconcile the portfolio registry and owner command-centre requirements with the existing ONE service registry; reuse existing sources of truth.
+4. Keep IZAKHONO WORK 1.0.0 as the existing owner workspace and integrate it through a narrow authenticated service boundary; do not silently replace its data store or model runtime.
+5. Build and test the owner-facing migration path as a reversible, non-production change.
+6. Do not claim a working owner interface, secure phone access, node readiness or deployment until each has real test evidence.
+
+The existing product source establishes architecture and code presence, not live operation. Runtime, node-fabric, security, remote access and owner acceptance remain separate verification gates.
