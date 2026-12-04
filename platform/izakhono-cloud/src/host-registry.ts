@@ -11,18 +11,18 @@ export class PlacementError extends Error {
   constructor(public code:'no_capacity'|'unverified_host'|'invalid_request',message:string){super(message);this.name='PlacementError';}
 }
 const valid=(n:number)=>Number.isSafeInteger(n)&&n>=0;
-const fits=(host:CloudHost,request:PlacementRequest)=>validateHostHeartbeat(host)&&
+const fits=(host:CloudHost,request:PlacementRequest,now:number)=>validateHostHeartbeat(host,now)&&
   (!request.region||host.region===request.region)&&(!request.zone||host.zone===request.zone)&&
   !request.failureDomainAvoid?.includes(host.failureDomain)&&
   (request.requiredCapabilities||[]).every(c=>host.capabilities.includes(c))&&
   host.capacity.vcpu-host.reserved.vcpu>=request.resources.vcpu&&
   host.capacity.memoryMb-host.reserved.memoryMb>=request.resources.memoryMb&&
   host.capacity.diskGb-host.reserved.diskGb>=request.resources.diskGb;
-export function chooseHost(hosts:CloudHost[],request:PlacementRequest):PlacementDecision{
+export function chooseHost(hosts:CloudHost[],request:PlacementRequest,now=Date.now()):PlacementDecision{
   const r=request.resources;
   if(!request.projectId||!valid(r.vcpu)||!valid(r.memoryMb)||!valid(r.diskGb)||r.vcpu===0||r.memoryMb===0||r.diskGb===0)
     throw new PlacementError('invalid_request','Project and positive integer resource requirements are required');
-  const candidates=hosts.filter(h=>fits(h,request)).sort((a,b)=>{
+  const candidates=hosts.filter(h=>fits(h,request,now)).sort((a,b)=>{
     const score=(h:CloudHost)=>((h.capacity.vcpu-h.reserved.vcpu-r.vcpu)/Math.max(h.capacity.vcpu,1))+
       ((h.capacity.memoryMb-h.reserved.memoryMb-r.memoryMb)/Math.max(h.capacity.memoryMb,1))+
       ((h.capacity.diskGb-h.reserved.diskGb-r.diskGb)/Math.max(h.capacity.diskGb,1));
