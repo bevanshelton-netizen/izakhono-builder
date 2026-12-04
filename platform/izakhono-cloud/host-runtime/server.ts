@@ -16,7 +16,7 @@ if(process.env.NODE_ENV==='production'&&!ssl)throw new Error('TLS verification t
 const pool=new Pool({connectionString:databaseUrl,ssl,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000});
 const repository=new PostgresCloudRepository(pool as unknown as PgPool);
 const server=createCloudHostApi({repository,bootstrapSecret,allowedOrigin});
-server.listen(port,host,()=>process.stdout.write(`IZAKHONO CLOUD HOST API listening privately on ${host}:${port}\\n`));
-const shutdown=(signal:string)=>{process.stdout.write(`Received ${signal}; shutting down\\n`);server.close(()=>{void pool.end().finally(()=>process.exit(0));});setTimeout(()=>process.exit(1),10000).unref();};
+server.listen(port,host,()=>process.stdout.write(`IZAKHONO CLOUD HOST API listening privately on ${host}:${port}\n`));
+const shutdown=(signal:string)=>{process.stdout.write(`Received ${signal}; shutting down\n`);server.close(()=>{void pool.end().finally(()=>process.exit(0));});setTimeout(()=>process.exit(1),10000).unref();};
 process.on('SIGTERM',()=>shutdown('SIGTERM'));
 process.on('SIGINT',()=>shutdown('SIGINT'));
