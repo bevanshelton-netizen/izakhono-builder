@@ -13,7 +13,6 @@ import { authorizeRequest, evaluateAuthorization, fortressPermissions, fortressR
 import { prepareSearchRequest, searchModes, searchProviders } from './services/search.mjs';
 import { createSearchApi } from './services/search-api.mjs';
 import { createOneAIChat } from './services/chat.mjs';
-import { createNodeControlApi } from './services/node-control-api.mjs';
 import { createSupabaseRuntimeStore } from './services/supabase-runtime-store.mjs';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
@@ -34,7 +33,6 @@ const bySlug = new Map(services.map(service => [service.slug, service]));
 const runtime = new Map(parallel.map(service => [service.slug, {service_slug:service.slug,state:'foundation',health:'unknown',version:'v1',last_check_at:null}]));
 const searchApi = createSearchApi();
 const oneAIChat = createOneAIChat({env:process.env});
-const nodeControl = createNodeControlApi();
 const runtimeStore = createSupabaseRuntimeStore();
 const builderInternalUrl = String(process.env.IZAKHONO_BUILDER_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const flowInternalUrl = String(process.env.IZAKHONO_FLOW_INTERNAL_URL || '').trim().replace(/\/+$/, '');
@@ -48,7 +46,7 @@ async function proxyHealth(res,baseUrl,path,descriptor,errorPrefix){ if(!baseUrl
 async function runtimeSnapshot(){const result=await runtimeStore.list();if(result.ok){const persisted=new Map(result.rows.map(row=>[row.service_slug,row]));return{source:'supabase',persistence:{configured:true,readOk:true,table:runtimeStore.contract.table},get:slug=>persisted.get(slug)||runtime.get(slug)};}return{source:'foundation-fallback',persistence:{configured:runtimeStore.contract.available,readOk:false,reason:result.reason},get:slug=>runtime.get(slug)};}
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url||'/','http://localhost');
-  if(url.pathname==='/health')return json(res,200,{status:'ok',platform:'IZAKHONO ONE',engine:registry.engine,services:services.length,parallelPillars:parallel.length,serviceContracts:Object.keys(contracts).length,pillarAdapters:7,adapterRegistry:adapterRegistry().length,noTracking:true,policyGate:true,actionGate:true,fortressGate:true,notificationChannels:supportedNotificationChannels(),runtimeState:true,runtimePersistence:{configured:runtimeStore.contract.available,table:runtimeStore.contract.table,access:runtimeStore.contract.access},dispatcher:true,searchAdapter:true,searchStore:searchApi.contract(),builderIntegration:{integrated:true,configured:Boolean(builderInternalUrl),engineIndependent:true},flowIntegration:{integrated:true,configured:Boolean(flowInternalUrl),engineIndependent:true},nodeControl:{configured:nodeControl.store.contract.available,controlAuthConfigured:nodeControl.control.contract.controlAuthConfigured,nodeAuthConfigured:nodeControl.control.contract.nodeAuthConfigured,persistence:nodeControl.control.contract.persistence}});
+  if(url.pathname==='/health')return json(res,200,{status:'ok',platform:'IZAKHONO ONE',engine:registry.engine,services:services.length,parallelPillars:parallel.length,serviceContracts:Object.keys(contracts).length,pillarAdapters:7,adapterRegistry:adapterRegistry().length,noTracking:true,policyGate:true,actionGate:true,fortressGate:true,notificationChannels:supportedNotificationChannels(),runtimeState:true,runtimePersistence:{configured:runtimeStore.contract.available,table:runtimeStore.contract.table,access:runtimeStore.contract.access},dispatcher:true,searchAdapter:true,searchStore:searchApi.contract(),builderIntegration:{integrated:true,configured:Boolean(builderInternalUrl),engineIndependent:true},flowIntegration:{integrated:true,configured:Boolean(flowInternalUrl),engineIndependent:true}});
   if(url.pathname==='/api/node-control/health'&&req.method==='GET')return json(res,200,{ok:true,configured:nodeControl.store.contract.available,...nodeControl.control.contract});
   if(url.pathname==='/api/node-control/ready'&&req.method==='GET'){const result=await nodeControl.control.listReady(req.headers);return json(res,result.ok?200:(result.status||503),result);}
   if(url.pathname==='/api/node-control/register'&&req.method==='POST'){const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});const result=await nodeControl.control.register(req.headers,parsed.value);return json(res,result.ok?200:(result.status||503),result);}
