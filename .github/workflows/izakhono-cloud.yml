@@ -21,6 +21,8 @@ jobs:
           node-version: 22
       - name: Install repository development dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install isolated HOST runtime dependencies
+        run: npm install --prefix platform/izakhono-cloud/host-runtime --ignore-scripts --no-audit --no-fund
       - name: Run control-plane tests
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/control-plane.test.ts
       - name: Run provider capability tests
@@ -33,3 +35,5 @@ jobs:
         run: npm run cloud:control-plane:typecheck
       - name: Typecheck native HOST API
         run: npm run cloud:host-api:typecheck
+      - name: Typecheck native HOST server entrypoint
+        run: npm run typecheck --prefix platform/izakhono-cloud/host-runtime
