@@ -86,7 +86,9 @@
     "cloud:host-api:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-api.test.ts",
     "cloud:host-api:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --types node --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/host-api.ts platform/izakhono-cloud/src/postgres-repository.ts",
     "cloud:host-registry:test": "tsx platform/izakhono-cloud/src/host-registry.test.ts",
-    "cloud:host-scheduler:test": "tsx platform/izakhono-cloud/src/host-scheduler.test.ts"
+    "cloud:host-scheduler:test": "tsx platform/izakhono-cloud/src/host-scheduler.test.ts",
+    "cloud:fabric:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/fabric-contract.test.ts",
+    "cloud:fabric:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/fabric-contract.ts"
   },
   "dependencies": {
     "wrangler": "4.127.1"
