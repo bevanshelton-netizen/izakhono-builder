@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
 const port=8899;
-const child=spawn(process.execPath,['server.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});
+const child=spawn(process.execPath,['server-entry.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});
 const waitForServer=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('server start timeout')),5000);const onData=chunk=>{if(String(chunk).includes('IZAKHONO_ONE_ENGINE=READY')){clearTimeout(timer);child.stdout.off('data',onData);resolve();}};child.stdout.on('data',onData);child.once('error',reject);});
 try{await waitForServer;const get=async path=>{const response=await fetch(`http://127.0.0.1:${port}${path}`);return{status:response.status,body:await response.json()};};
-const health=await get('/health');if(health.status!==200||health.body.status!=='ok'||health.body.parallelPillars!==7||health.body.serviceContracts!==7||health.body.pillarAdapters!==7)throw new Error('health contract failed');
+const health=await get('/health');if(health.status!==200||health.body.status!=='ok'||health.body.parallelPillars!==7||health.body.serviceContracts!==7||health.body.pillarAdapters!==7||!health.body.nodeControl)throw new Error('health contract failed');
+const nodeHealth=await get('/api/node-control/health');if(nodeHealth.status!==200||nodeHealth.body.configured!==false||nodeHealth.body.controlAuthConfigured!==false)throw new Error('node control health contract failed');
+const ready=await get('/api/node-control/ready');if(ready.status!==401||ready.body.reason!=='control_authentication_required')throw new Error('node control owner authorization failed');
+const unauth=await fetch(`http://127.0.0.1:${port}/api/node-control/register`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({node:{node_id:'unauthorized-node'}})});if(unauth.status!==401)throw new Error('node control registration auth failed');
 const pillars=await get('/api/pillars');if(pillars.status!==200||pillars.body.pillars.length!==7||pillars.body.pillars.some(x=>x.status!=='foundation'||x.execution!=='adapter_required'))throw new Error('pillar adapter endpoint failed');
 const pillarNav=await get('/api/pillars/nav');if(pillarNav.status!==200||pillarNav.body.pillar.service!=='nav')throw new Error('pillar service endpoint failed');
 const contracts=await get('/api/contracts');if(contracts.status!==200||contracts.body.contracts.length!==7)throw new Error('service contract endpoint failed');
