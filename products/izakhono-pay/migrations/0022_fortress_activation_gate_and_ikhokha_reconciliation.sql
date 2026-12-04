@@ -15,6 +15,7 @@ DECLARE
   v_checkout_capability boolean := false;
   v_ready boolean := false;
   v_live jsonb;
+  v_live jsonb;
 BEGIN
   SELECT ma.id, ma.merchant_id, ma.status
     INTO v_merchant
