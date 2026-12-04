@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {chooseHost,PlacementError,validateHostHeartbeat,type CloudHost} from './host-registry.js';
+const now=new Date().toISOString();
+const host=(id:string,overrides:Partial<CloudHost>={}):CloudHost=>({id,identity:'host-identity-'+id,region:'za-jhb-1',zone:'zone-a',failureDomain:'rack-'+id,status:'ready',verifiedAt:now,lastHeartbeatAt:now,capacity:{vcpu:16,memoryMb:65536,diskGb:1000},reserved:{vcpu:0,memoryMb:0,diskGb:0},capabilities:['kvm','cloud-init'],...overrides});
+const request={projectId:'prj_test',resources:{vcpu:2,memoryMb:4096,diskGb:60},requiredCapabilities:['kvm']};
+const chosen=chooseHost([host('b'),host('a')],request);
+assert.equal(chosen.hostId,'a','placement is deterministic when capacity is equal');
+assert.deepEqual(chosen.reserved,request.resources);
+assert.throws(()=>chooseHost([host('unverified',{verifiedAt:null})],request),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
+assert.throws(()=>chooseHost([host('offline',{status:'offline'})],request),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
+assert.throws(()=>chooseHost([host('stale',{lastHeartbeatAt:new Date(Date.now()-120000).toISOString()})],request),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
+assert.throws(()=>chooseHost([host('full',{reserved:{vcpu:15,memoryMb:64000,diskGb:990}})],request),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
+assert.throws(()=>chooseHost([host('wrong-region',{region:'za-cpt-1'})],request),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
+assert.throws(()=>chooseHost([host('avoid',{failureDomain:'rack-a'})],{...request,failureDomainAvoid:['rack-a']}),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
+assert.throws(()=>chooseHost([host('a')],{...request,resources:{vcpu:0,memoryMb:1,diskGb:1}}),(e)=>e instanceof PlacementError&&e.code==='invalid_request');
+assert.equal(validateHostHeartbeat(host('fresh')),true);
+assert.equal(validateHostHeartbeat(host('unverified',{verifiedAt:null})),false);
+console.log('IZAKHONO CLOUD host registry placement tests passed');
