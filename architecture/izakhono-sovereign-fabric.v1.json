@@ -1,0 +1,170 @@
+{
+  "schema_version": "izakhono.sovereign-fabric/v1",
+  "status": "architecture_and_existing_foundations_audited",
+  "owner": "IZAKHONO",
+  "control_plane": "IZAKHONO ONE",
+  "node_identity": "NODE01_IS_SOFTWARE",
+  "invariants": [
+    "owned-first",
+    "externally-reversible",
+    "data-portable",
+    "no-secrets-in-source",
+    "evidence-gated-live-status"
+  ],
+  "services": [
+    {
+      "id": "data",
+      "name": "IZAKHONO DATA",
+      "replaces": [
+        "Supabase Database",
+        "Supabase Storage",
+        "Supabase Realtime"
+      ],
+      "foundation": [
+        "PostgreSQL",
+        "MinIO",
+        "Valkey"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "identity",
+      "name": "FORTRESS IDENTITY",
+      "replaces": [
+        "Supabase Auth"
+      ],
+      "foundation": [
+        "IZAKHONO ONE policy routes",
+        "FORTRESS"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "dns",
+      "name": "IZAKHONO DNS",
+      "replaces": [
+        "Cloudflare DNS"
+      ],
+      "foundation": [
+        "PowerDNS",
+        "CoreDNS",
+        "zone replication"
+      ],
+      "status": "software_baseline_in_source"
+    },
+    {
+      "id": "edge",
+      "name": "IZAKHONO EDGE",
+      "replaces": [
+        "Cloudflare CDN",
+        "Cloudflare WAF",
+        "Cloudflare Tunnel"
+      ],
+      "foundation": [
+        "Caddy",
+        "HOST ingress"
+      ],
+      "status": "software_baseline_in_source"
+    },
+    {
+      "id": "deploy",
+      "name": "IZAKHONO DEPLOY",
+      "replaces": [
+        "Vercel deployments",
+        "Vercel Functions"
+      ],
+      "foundation": [
+        "Builder",
+        "HOST runtime",
+        "OCI workload contracts"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "ci",
+      "name": "IZAKHONO CI",
+      "replaces": [
+        "GitHub Actions"
+      ],
+      "foundation": [
+        "Builder validation",
+        "release workflows"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "code",
+      "name": "IZAKHONO CODE",
+      "replaces": [
+        "GitHub repositories"
+      ],
+      "foundation": [
+        "content-addressed internal repository"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "object",
+      "name": "IZAKHONO OBJECT",
+      "replaces": [
+        "Vercel Blob",
+        "S3"
+      ],
+      "foundation": [
+        "MinIO"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "stream",
+      "name": "IZAKHONO STREAM",
+      "replaces": [
+        "Supabase Realtime"
+      ],
+      "foundation": [
+        "ONE service contracts",
+        "Valkey"
+      ],
+      "status": "foundation_in_source"
+    },
+    {
+      "id": "observability",
+      "name": "IZAKHONO OBSERVABILITY",
+      "replaces": [
+        "external monitoring"
+      ],
+      "foundation": [
+        "health endpoints",
+        "release receipts",
+        "FORTRESS audit"
+      ],
+      "status": "foundation_in_source"
+    }
+  ],
+  "release_gates": [
+    "build",
+    "validate",
+    "package",
+    "register",
+    "provision",
+    "deploy",
+    "health",
+    "https",
+    "acceptance",
+    "promote",
+    "rollback"
+  ],
+  "external_fallbacks": [
+    "Supabase",
+    "Cloudflare",
+    "Vercel",
+    "GitHub"
+  ],
+  "no_claims": [
+    "globally distributed CDN",
+    "DDoS protection",
+    "production sovereign data plane",
+    "production sovereign runtime",
+    "live authoritative DNS"
+  ]
+}
