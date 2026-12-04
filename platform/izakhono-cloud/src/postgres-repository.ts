@@ -1,7 +1,7 @@
 export interface PgResult<Row> { rows: Row[]; rowCount: number; }
 export interface PgClient { query<Row = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<PgResult<Row>>; release(): void; }
 export interface PgPool { connect(): Promise<PgClient>; }
-export type CloudPermission = 'projects.read'|'projects.create'|'compute.instances.read'|'compute.instances.create'|'compute.instances.delete'|'usage.read';
+export type CloudPermission = 'projects.read'|'projects.create'|'compute.instances.read'|'compute.instances.create'|'compute.instances.delete'|'usage.read'|'tokens.manage';
 export interface PgPrincipal { tokenId: string; subject: string; organizationId: string; permissions: CloudPermission[]; projectIds: string[]; }
 export interface PgProject { id: string; organization_id: string; name: string; region: string; }
 export interface PgInstance { id: string; organization_id: string; project_id: string; name: string; profile_id: string; vcpu: number; memory_mb: number; disk_gb: number; image: string; state: string; adapter: string; }
@@ -9,6 +9,7 @@ export interface PgOperation { id: string; organization_id: string; project_id: 
 export class RepositoryError extends Error { constructor(public code: string, message: string, public status: number) { super(message); this.name='RepositoryError'; } }
 const PROFILES = { small:{vcpu:1,memory_mb:1024,disk_gb:20}, standard:{vcpu:2,memory_mb:4096,disk_gb:60}, compute:{vcpu:4,memory_mb:8192,disk_gb:100} } as const;
 const makeId=(prefix:string)=>`${prefix}_${crypto.randomUUID().replaceAll('-','')}`;
+const newRawToken=()=>{const bytes=crypto.getRandomValues(new Uint8Array(48));const binary=Array.from(bytes,x=>String.fromCharCode(x)).join('');return 'izk_live_'+btoa(binary).replace(/=/g,'').replace(/\\+/g,'-').replace(/\\//g,'_');};
 const sha256=async(value:string)=>{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');};
 const requirePermission=(principal:PgPrincipal, permission:CloudPermission)=>{if(!principal.permissions.includes(permission))throw new RepositoryError('permission_denied','Caller lacks required permission',403);};
 const audit=async(client:PgClient,principal:PgPrincipal,action:string,outcome:'allowed'|'denied',detail:Record<string,unknown>={},projectId:string|null=null)=>{await client.query('INSERT INTO cloud_audit_events(id,organization_id,project_id,actor,action,outcome,detail) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[makeId('audit'),principal.organizationId,projectId,principal.subject,action,outcome,JSON.stringify(detail)]);};
@@ -115,11 +116,9 @@ export class PostgresCloudRepository {
     const a=new TextEncoder().encode(providedSecret),b=new TextEncoder().encode(expectedSecret);
     let mismatch=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)mismatch|=(a[i]||0)^(b[i]||0);
     if(!expectedSecret||expectedSecret.length<32||mismatch!==0)throw new RepositoryError('bootstrap_unauthorized','Invalid bootstrap secret',401);
-    const bytes=crypto.getRandomValues(new Uint8Array(48));
-    const binary=Array.from(bytes,x=>String.fromCharCode(x)).join('');
-    const token='izk_live_'+btoa(binary).replace(/=/g,'').replace(/\\+/g,'-').replace(/\\//g,'_');
+    const token=newRawToken();
     const tokenId=makeId('tok');const tokenHash=await sha256(token);
-    const permissions:CloudPermission[]=['projects.read','projects.create','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read'];
+    const permissions:CloudPermission[]=['projects.read','projects.create','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read','tokens.manage'];
     const client=await this.pool.connect();
     try{
       await client.query('BEGIN');
@@ -128,6 +127,38 @@ export class PostgresCloudRepository {
       if(Number(existing.rows[0]?.n||0)>0)throw new RepositoryError('bootstrap_completed','Owner bootstrap has already been completed',409);
       await client.query('INSERT INTO cloud_api_tokens(id,token_hash,organization_id,subject,permissions,project_ids) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb)',[tokenId,tokenHash,'org_izakhono','IZAKHONO cloud owner',JSON.stringify(permissions),'[]']);
       await client.query('COMMIT');return{token,tokenId};
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async issueProjectToken(principal:PgPrincipal,input:{projectId:string;subject:string;permissions:CloudPermission[];expiresInDays?:number}):Promise<{token:string;tokenId:string;expiresAt:string}>{
+    requirePermission(principal,'tokens.manage');
+    if(!principal.projectIds.includes(input.projectId))throw new RepositoryError('project_not_found','Project not found in caller scope',404);
+    const subject=input.subject.trim();
+    if(subject.length<2||subject.length>100)throw new RepositoryError('invalid_subject','Token subject must contain 2 to 100 characters',400);
+    const allowed:CloudPermission[]=['projects.read','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read'];
+    if(!Array.isArray(input.permissions)||input.permissions.length===0||input.permissions.some(p=>!allowed.includes(p)||!principal.permissions.includes(p)))throw new RepositoryError('invalid_permissions','Requested token permissions are not allowed',400);
+    const days=input.expiresInDays??90;
+    if(!Number.isInteger(days)||days<1||days>365)throw new RepositoryError('invalid_expiry','Token expiry must be between 1 and 365 days',400);
+    const token=newRawToken(),tokenId=makeId('tok'),tokenHash=await sha256(token);
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const project=await client.query('SELECT id FROM cloud_projects WHERE id=$1 AND organization_id=$2',[input.projectId,principal.organizationId]);
+      if(!project.rows[0])throw new RepositoryError('project_not_found','Project not found in caller scope',404);
+      const expires=(await client.query<{expires_at:string}>("INSERT INTO cloud_api_tokens(id,token_hash,organization_id,subject,permissions,project_ids,expires_at) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,now()+($7::int * interval '1 day')) RETURNING expires_at",[tokenId,tokenHash,principal.organizationId,subject,JSON.stringify(input.permissions),JSON.stringify([input.projectId]),days])).rows[0].expires_at;
+      await audit(client,principal,'tokens.issue','allowed',{tokenId,projectId:input.projectId,permissions:input.permissions,expiresAt:expires},input.projectId);
+      await client.query('COMMIT');return{token,tokenId,expiresAt:expires};
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async revokeProjectToken(principal:PgPrincipal,tokenId:string):Promise<void>{
+    requirePermission(principal,'tokens.manage');
+    if(tokenId===principal.tokenId)throw new RepositoryError('self_revoke_denied','The active owner token cannot revoke itself',409);
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const result=await client.query("UPDATE cloud_api_tokens SET revoked_at=now() WHERE id=$1 AND organization_id=$2 AND revoked_at IS NULL AND subject<>'IZAKHONO cloud owner' RETURNING id,project_ids",[tokenId,principal.organizationId]);
+      if(!result.rows[0])throw new RepositoryError('token_not_found','Revocable project token not found',404);
+      await audit(client,principal,'tokens.revoke','allowed',{tokenId},null);
+      await client.query('COMMIT');
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
   async listInstances(principal:PgPrincipal,projectId:string):Promise<PgInstance[]>{
