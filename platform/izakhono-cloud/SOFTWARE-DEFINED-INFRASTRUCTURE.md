@@ -132,3 +132,15 @@ The branch now includes a deterministic resource planning and reservation core:
 - Includes a serial in-memory ledger for deterministic contract tests. This is a test adapter, not durable production storage; the PostgreSQL-backed transactional ledger remains the production integration task.
 
 The resource engine is a control-plane scheduler, not a hypervisor. It allocates declared capacity only; it does not create CPU, RAM, disks, power or bandwidth. The next integration gate is to connect reservation transactions to the existing PostgreSQL host scheduler and then bind verified FABRIC receipts to committed reservations. No real workload execution is enabled by this module.
+
+## Software-defined network and IPAM core
+
+The branch now also includes an IPv4 tenant-network control module that can replace parts of dedicated router/firewall appliances in software:
+
+- Validates IPv4 CIDR ranges and rejects overlapping network allocations within a region.
+- Allocates and releases tenant IP leases within project scope.
+- Applies ordered ingress/egress policy rules with explicit default-deny behavior.
+- Evaluates packet intents against protocol, remote CIDR and destination-port constraints.
+- Enforces organization/project scope for network and lease operations.
+
+This is a deterministic software control-plane model with in-memory state. It is not a virtual switch, packet filter, router, tunnel, or live dataplane. The production integration must compile policies into a verified host dataplane (for example, an approved Linux networking backend), test isolation between tenants, and keep a fail-closed policy during reconciliation. IPv6, routing, NAT, public ingress and multi-region overlays remain separate engineering work.
