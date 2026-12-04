@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx ../src/host-server.ts",
-    "typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --types node --module NodeNext --moduleResolution NodeNext ../src/host-server.ts ../src/host-api.ts ../src/postgres-repository.ts"
+    "start": "tsx server.ts",
+    "typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --types node --module NodeNext --moduleResolution NodeNext server.ts ../src/host-api.ts ../src/postgres-repository.ts"
   },
   "dependencies": {
     "pg": "8.16.3",
