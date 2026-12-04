@@ -8,6 +8,7 @@ IZAKHONO CLOUD is the IZAKHONO-owned alternative to a conventional cloud-provide
 
 ## Delivered foundations
 - Provider-neutral TypeScript control-plane core with tenant/project isolation, permissions, idempotency, quotas, audit and lifecycle operations.
+- Verified-host eligibility and deterministic placement policy, plus PostgreSQL host inventory and transactional capacity reservation/release with host row locks.
 - Local-only mock compute adapter and deterministic test suite.
 - Persistent D1 schema and Worker API implementation with hashed bearer tokens and one-time owner bootstrap.
 - Responsive owner console for connection, projects, mock instances and usage.
@@ -40,4 +41,4 @@ Run `npm run cloud:control-plane:test`, `npm run cloud:operations:test`, `npm ru
 Follow `DEPLOYMENT-GATES.md`. The intended owned deployment is the native IZAKHONO HOST runtime with PostgreSQL using `migrations/postgres/0001_control_plane.sql`. The current Worker/D1 implementation is a compatibility prototype, not a requirement and not the production source of truth. Do not deploy either path until the runtime/account is explicitly approved, database identity is configured, secrets are stored securely and a private test plan is approved.
 
 ## No-cost safety boundary
-No provider purchase, paid resource creation, DNS/MX/nameserver change, firewall exposure or production route change is performed by this branch. Real compute provisioning remains disabled until a reviewed adapter, verified execution host and explicit cost approval exist. The durable queue, worker runner, native HOST API, server entrypoint, verified-host placement contract and host inventory schema are implemented as code, but are not deployed or connected to a live executor or database. Host placement is currently a deterministic policy function; transactional reservation, host attestation and a real host agent remain gated engineering work.
+No provider purchase, paid resource creation, DNS/MX/nameserver change, firewall exposure or production route change is performed by this branch. Real compute provisioning remains disabled until a reviewed adapter, verified execution host and explicit cost approval exist. The durable queue, worker runner, native HOST API, server entrypoint, verified-host placement contract and host inventory schema are implemented as code, but are not deployed or connected to a live executor or database. Host placement and transactional reservation/release are implemented as software foundations. Host attestation/enrolment, a real host agent, capacity heartbeat ingestion and production placement integration remain gated engineering work.
