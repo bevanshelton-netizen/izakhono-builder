@@ -1,0 +1,20 @@
+import { ProviderAdapterError, type CloudProviderAdapter, type FirewallRule, type ImageRecord, type NetworkRecord, type NetworkSpec, type SnapshotRecord, type VolumeRecord, type VolumeSpec } from './provider-contract';
+
+/** Local-only simulation. Never provisions a VM, IP, network, volume or billable cloud resource. */
+export class MockCloudProvider implements CloudProviderAdapter {
+  readonly name='mock';
+  readonly capabilities={compute:true,privateNetworks:true,firewall:true,blockStorage:true,snapshots:true,images:true,publicIPv4:false,publicIPv6:false,loadBalancers:false,managedKubernetes:false};
+  readonly networks=new Map<string,NetworkRecord>();
+  readonly firewalls=new Map<string,FirewallRule[]>();
+  readonly volumes=new Map<string,VolumeRecord>();
+  readonly snapshots=new Map<string,SnapshotRecord>();
+  private sequence=0;
+  private next(prefix:string){return `${prefix}_mock_${++this.sequence}`;}
+  async listImages():Promise<ImageRecord[]>{return[{id:'ubuntu-24.04@sha256:'+'a'.repeat(64),name:'Ubuntu Server',os:'ubuntu',version:'24.04 LTS',architecture:'x86_64',immutable:true},{id:'debian-13@sha256:'+'b'.repeat(64),name:'Debian',os:'debian',version:'13',architecture:'x86_64',immutable:true}];}
+  async createNetwork(spec:NetworkSpec):Promise<NetworkRecord>{if(!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$/.test(spec.name))throw new ProviderAdapterError('invalid_network_name','Invalid network name');if(!/^([0-9]{1,3}\.){3}[0-9]{1,3}\/(?:[0-9]|[12][0-9]|3[0-2])$/.test(spec.cidr))throw new ProviderAdapterError('invalid_cidr','Expected an IPv4 CIDR');if([...this.networks.values()].some(n=>n.projectId===spec.projectId&&n.cidr===spec.cidr&&n.state!=='deleted'))throw new ProviderAdapterError('cidr_conflict','CIDR already allocated in this project');const record:NetworkRecord={...spec,id:this.next('net'),state:'available',adapter:this.name,createdAt:new Date().toISOString()};this.networks.set(record.id,record);return{...record};}
+  async deleteNetwork(networkId:string){const network=this.networks.get(networkId);if(!network)throw new ProviderAdapterError('network_not_found','Network not found');network.state='deleted';this.firewalls.delete(networkId);}
+  async setFirewall(networkId:string,rules:FirewallRule[]){if(!this.networks.has(networkId))throw new ProviderAdapterError('network_not_found','Network not found');for(const rule of rules){if(rule.cidr!=='0.0.0.0/0'&&!/^([0-9]{1,3}\.){3}[0-9]{1,3}\/(?:[0-9]|[12][0-9]|3[0-2])$/.test(rule.cidr))throw new ProviderAdapterError('invalid_firewall_cidr','Invalid firewall CIDR');if(rule.portStart!==undefined&&(rule.portStart<1||rule.portStart>65535))throw new ProviderAdapterError('invalid_port','Port outside 1–65535');if(rule.portEnd!==undefined&&(rule.portEnd<1||rule.portEnd>65535||rule.portEnd<(rule.portStart||1)))throw new ProviderAdapterError('invalid_port_range','Invalid port range');}this.firewalls.set(networkId,rules.map(r=>({...r})));}
+  async createVolume(spec:VolumeSpec):Promise<VolumeRecord>{if(!Number.isInteger(spec.sizeGb)||spec.sizeGb<1||spec.sizeGb>10000)throw new ProviderAdapterError('invalid_volume_size','Volume size must be between 1 and 10000 GB');if(!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$/.test(spec.name))throw new ProviderAdapterError('invalid_volume_name','Invalid volume name');const record:VolumeRecord={...spec,id:this.next('vol'),state:'available',adapter:this.name,createdAt:new Date().toISOString()};this.volumes.set(record.id,record);return{...record};}
+  async createSnapshot(volumeId:string):Promise<SnapshotRecord>{const volume=this.volumes.get(volumeId);if(!volume||volume.state==='deleted')throw new ProviderAdapterError('volume_not_found','Volume not found');const snapshot:SnapshotRecord={id:this.next('snap'),volumeId,projectId:volume.projectId,state:'available',createdAt:new Date().toISOString()};this.snapshots.set(snapshot.id,snapshot);return{...snapshot};}
+  async deleteVolume(volumeId:string){const volume=this.volumes.get(volumeId);if(!volume)throw new ProviderAdapterError('volume_not_found','Volume not found');volume.state='deleted';}
+}
