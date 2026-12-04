@@ -1,5 +1,11 @@
 # IZAKHONO CLOUD — Deployment and activation gates
 
+## Runtime ownership decision
+
+- Canonical target: native IZAKHONO HOST runtime with PostgreSQL using `migrations/postgres/0001_control_plane.sql`.
+- The D1 schema and Cloudflare Worker are a compatibility prototype for test/integration only. They are not a mandatory provider dependency and must not become the source of truth for IZAKHONO customer data.
+- Do not activate Cloudflare Worker/D1 as production infrastructure merely because the template exists. Prefer the verified IZAKHONO-owned runtime first.
+
 ## Current delivery state
 
 - Product architecture and OpenAPI contract: committed in the feature branch.
@@ -11,16 +17,18 @@
 ## Safe activation sequence
 
 1. Review and merge the feature branch only after the repository checks and code review are satisfactory.
-2. Create the IZAKHONO CLOUD D1 database in an approved IZAKHONO-owned account, apply `migrations/0001_control_plane.sql`, and record the database identifier in the deployment configuration.
-3. Store `CLOUD_BOOTSTRAP_SECRET` as a deployment secret. Do not place it in source control or chat.
-4. Deploy the Worker privately first. Do not connect a public customer hostname yet.
-5. Call `/v1/admin/bootstrap` once using the bootstrap secret. Store the returned `izk_live_...` token in the owner secret vault immediately; it is shown once.
-6. Restrict the initial owner token to the owner organisation. Create separate least-privilege project tokens through the operator workflow before any tenant onboarding.
-7. Keep `CLOUD_COMPUTE_ADAPTER` unset. The API must refuse real provisioning until a reviewed adapter and budget policy are approved.
-8. Test health, token authentication, project creation, tenant isolation, idempotency and audit persistence.
-9. Enable the mock adapter only in an isolated test environment. It simulates lifecycle and creates no actual virtual machines.
+2. Prepare the native IZAKHONO HOST runtime and PostgreSQL database on a verified IZAKHONO-controlled execution host; apply `migrations/postgres/0001_control_plane.sql` after backup and schema review.
+3. Implement and test the PostgreSQL repository adapter against the existing HOST runtime before moving any customer or production data.
+4. Store bootstrap and API secrets in the approved IZAKHONO secrets vault. Do not place them in source control or chat.
+5. Deploy the owner API privately on the approved IZAKHONO runtime. Do not connect a public customer hostname yet.
+6. Issue the initial owner token once through the secured bootstrap process and store it in the owner secret vault; it must be shown once only.
+7. Restrict owner and project tokens by least privilege before any tenant onboarding.
+8. Keep real compute provisioning disabled. The mock adapter is test-only and must never create external resources.
+9. Test health, token authentication, project creation, tenant isolation, idempotency, quota enforcement and audit persistence.
 10. Add and test an owned execution-host adapter only after host ownership, hardware, network, storage, backup, monitoring and FORTRESS checks are evidenced.
 11. Configure the public hostname and DNS only after domain control, TLS, rate limits, WAF, backup and rollback are verified.
+
+Optional D1/Worker compatibility testing is separate and must not displace the owned PostgreSQL runtime.
 
 ## Critical security note
 
