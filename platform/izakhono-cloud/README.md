@@ -11,7 +11,7 @@ IZAKHONO CLOUD is the IZAKHONO-owned alternative to a conventional cloud-provide
 - Local-only mock compute adapter and deterministic test suite.
 - Persistent D1 schema and Worker API implementation with hashed bearer tokens and one-time owner bootstrap.
 - Responsive owner console for connection, projects, mock instances and usage.
-- Private deployment template with public Workers.dev routes disabled.
+- Private Cloudflare Worker/D1 compatibility template with public Workers.dev routes disabled; it is not the canonical IZAKHONO-owned production runtime.
 - Integration map to existing IZAKHONO HOST, DNS, MAIL, runtime fabric and FORTRESS.
 
 ## Ownership boundary
@@ -35,7 +35,7 @@ IZAKHONO can own the software/control plane while physical execution capacity is
 Run `npm run cloud:control-plane:test` and `npm run cloud:control-plane:typecheck` from the repository root. The mock adapter makes no network calls and creates no billable resources.
 
 ## Activation gates
-Follow `DEPLOYMENT-GATES.md`. The Worker deployment template has `workers_dev` disabled and a placeholder database ID. Do not deploy until the selected runtime/account is explicitly approved, database identity is configured, secrets are stored securely and a private test plan is approved.
+Follow `DEPLOYMENT-GATES.md`. The intended owned deployment is the native IZAKHONO HOST runtime with PostgreSQL using `migrations/postgres/0001_control_plane.sql`. The current Worker/D1 implementation is a compatibility prototype, not a requirement and not the production source of truth. Do not deploy either path until the runtime/account is explicitly approved, database identity is configured, secrets are stored securely and a private test plan is approved.
 
 ## No-cost safety boundary
 No provider purchase, paid resource creation, DNS/MX/nameserver change, firewall exposure or production route change is performed by this branch. Real compute provisioning remains disabled until a reviewed adapter, verified execution host and explicit cost approval exist.
