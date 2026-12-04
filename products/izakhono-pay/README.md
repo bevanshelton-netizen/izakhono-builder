@@ -50,3 +50,11 @@ The internal iKhokha-labeled acceptance suite passed 6/6 checks without calling 
 The iKhokha webhook is treated as a signed notification, not proof of payment. The webhook handler resolves the immutable payment-link intent, checks the original transaction, queries iKhokha's external-reference status endpoint, and only then updates payment state when the returned paylink ID and amount match exactly. Only ZAR is supported by this status-reconciliation contract.
 
 Settlement-fee reconciliation remains a separate step and requires the provider settlement report; the payment-status endpoint does not prove the actual fee. Fulfilment is not released by the webhook. The live activation gate remains closed until provider credentials, provider-account binding, SARB/acquiring evidence and external end-to-end testing are verified.
+
+
+## Merchant and benefits service boundaries
+
+- The merchant dashboard uses `izakhono-pay-merchant-api`, authenticated with a merchant API key and restricted to the configured dashboard origin for browser access. Transaction reads are bounded to 1–100 records and are never cached.
+- The obsolete `izakhono-pay-merchant` endpoint is retired; it called legacy RPC names that are not part of the current schema.
+- The non-executing provider bridge stub fails closed and must not be treated as a provider integration.
+- Benefits evaluation is an internal service operation only. It requires the Supabase service-role bearer, a verified succeeded iKhokha transaction, exact stored amount/currency, a customer UUID and transaction-derived idempotency. Client-supplied payment events cannot create benefits.
