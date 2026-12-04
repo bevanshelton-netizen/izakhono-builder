@@ -4,11 +4,30 @@ const networkRoute = require('./api/network-route');
 const { getReadiness } = require('./api/readiness');
 
 const app = express();
+app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
+// Baseline browser/API hardening. Apply before any public asset or API route.
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('X-Frame-Options', 'DENY');
+  next();
+});
+
 const root = __dirname;
-app.use('/agent', express.static(path.join(root, 'agent')));
-app.use(express.static(root));
+
+// Serve only the explicitly public web assets. Never expose the API handlers,
+// deployment files, environment examples, or internal operational documents.
+app.get('/', (req, res) => res.sendFile(path.join(root, 'index.html')));
+for (const asset of ['styles.css', 'app.js', 'health.js', 'auth.js', 'customer-control.js', 'checkout.js']) {
+  app.get(`/${asset}`, (req, res) => res.sendFile(path.join(root, asset)));
+}
+app.use('/agent', express.static(path.join(root, 'agent'), {
+  dotfiles: 'deny',
+  index: 'index.html',
+  fallthrough: false
+}));
 
 // Liveness: proves only that this process can answer HTTP requests.
 // Keep this independent of supplier, database and payment activation.
@@ -40,8 +59,12 @@ app.get('/api/runtime', (req, res) => res.json({
 app.all('/api/network/route', networkRoute);
 
 // Shared authenticated customer and lifecycle APIs. Mount explicitly for the
-// owned Express runtime; these handlers also remain independently deployable.
+// owned Express runtime and the single-function Vercel fallback.
 require('./runtime/register-api-routes')(app);
 
-const port = Number(process.env.PORT || 3000);
-app.listen(port, () => console.log(`I-CONNECT listening on ${port}`));
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3000);
+  app.listen(port, () => console.log(`I-CONNECT listening on ${port}`));
+}
+
+module.exports = app;
