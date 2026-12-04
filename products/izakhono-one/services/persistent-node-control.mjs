@@ -138,6 +138,9 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     authorizeWorkload,
     recordDeployment,
     drain,
-    async listReady() { return store.listReady(); }
+    async listReady(headers = {}) {
+      if (!controlPrincipal(headers)) return { ok: false, status: 401, reason: 'control_authentication_required' };
+      return store.listReady();
+    }
   };
 }
