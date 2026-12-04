@@ -21,5 +21,7 @@ jobs:
           node-version: 22
       - name: Run control-plane tests
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/control-plane.test.ts
+      - name: Run provider capability tests
+        run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/provider-contract.test.ts
       - name: Typecheck control plane
-        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/control-plane.ts platform/izakhono-cloud/src/mock-adapter.ts platform/izakhono-cloud/src/worker.ts platform/izakhono-cloud/src/postgres-repository.ts
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/control-plane.ts platform/izakhono-cloud/src/mock-adapter.ts platform/izakhono-cloud/src/worker.ts platform/izakhono-cloud/src/postgres-repository.ts platform/izakhono-cloud/src/provider-contract.ts platform/izakhono-cloud/src/mock-provider.ts
