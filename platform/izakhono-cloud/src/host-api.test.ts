@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {createCloudHostApi} from './host-api.js';
+import {RepositoryError} from './postgres-repository.js';
 
 async function main(){
   let bootstrapped=false;let projects:any[]=[];
   const repository={
     health:async()=>true,
-    bootstrapOwner:async(secret:string,expected:string)=>{if(secret!==expected)throw Object.assign(new Error('Invalid bootstrap secret'),{code:'bootstrap_unauthorized',status:401});if(bootstrapped)throw Object.assign(new Error('Bootstrap completed'),{code:'bootstrap_completed',status:409});bootstrapped=true;return{token:'izk_live_'+'t'.repeat(48),tokenId:'tok_owner'};},
+    bootstrapOwner:async(secret:string,expected:string)=>{if(secret!==expected)throw new RepositoryError('bootstrap_unauthorized','Invalid bootstrap secret',401);if(bootstrapped)throw new RepositoryError('bootstrap_completed','Bootstrap completed',409);bootstrapped=true;return{token:'izk_live_'+'t'.repeat(48),tokenId:'tok_owner'};},
     authenticate:async(token:string)=>token==='izk_live_'+'t'.repeat(48)?{tokenId:'tok_owner',subject:'owner',organizationId:'org_izakhono',permissions:['projects.read','projects.create','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read'],projectIds:['prj_1']}:null,
     listProjects:async()=>projects,
     createProject:async(_principal:any,input:any,key:string)=>{assert.ok(key.length>=16);const project={id:'prj_new',organization_id:'org_izakhono',name:input.name,region:input.region||'default'};projects.push(project);return project;},
