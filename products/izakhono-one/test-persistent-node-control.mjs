@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { createPersistentNodeControl } from './services/persistent-node-control.mjs';
 
-function fakeStore() {
+function fakeStore({ failRead = false, failEvents = false } = {}) {
   const nodes = new Map();
   const events = [];
   return {
     contract: { persistence: 'supabase' },
-    async read(id) { return { ok: true, node: nodes.get(id) || null }; },
+    async read(id) { return failRead ? { ok: false, reason: 'read_failed' } : { ok: true, node: nodes.get(id) || null }; },
     async listReady() { return { ok: true, nodes: [...nodes.values()].filter(n => n.state === 'ready' && n.health === 'healthy' && n.security_posture === 'ready') }; },
     async upsert(node) { nodes.set(node.node_id, structuredClone(node)); return { ok: true, node }; },
-    async appendEvent(event) { events.push(event); return { ok: true }; },
+    async appendEvent(event) { if (failEvents) return { ok: false, reason: 'event_write_failed' }; events.push(event); return { ok: true }; },
     events,
     nodes
   };
@@ -66,4 +66,22 @@ assert.equal(result.ok, false);
 assert.equal(result.status, 401);
 
 assert.ok(store.events.some(event => event.event_type === 'deployment.verified'));
+
+const readFailureStore = fakeStore({ failRead: true });
+const readFailureApi = createPersistentNodeControl({ store: readFailureStore, controlToken, nodeTokens: JSON.stringify({ 'node-01': nodeToken }) });
+const readFailure = await readFailureApi.register(controlHeaders, { node: { node_id: 'node-01' } });
+assert.equal(readFailure.ok, false);
+assert.equal(readFailure.status, 503);
+assert.equal(readFailure.reason, 'read_failed');
+assert.equal(readFailureStore.nodes.size, 0);
+
+const eventFailureStore = fakeStore({ failEvents: true });
+const eventFailureApi = createPersistentNodeControl({ store: eventFailureStore, controlToken, nodeTokens: JSON.stringify({ 'node-01': nodeToken }) });
+const eventFailure = await eventFailureApi.register(controlHeaders, { node: { node_id: 'node-01' } });
+assert.equal(eventFailure.ok, false);
+assert.equal(eventFailure.status, 503);
+assert.equal(eventFailure.reason, 'node_event_persistence_failed');
+assert.equal(eventFailure.state_persisted, true);
+assert.ok(eventFailureStore.nodes.has('node-01'));
+
 console.log('PERSISTENT_NODE_CONTROL_TEST=PASS');
