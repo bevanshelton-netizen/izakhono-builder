@@ -37,7 +37,7 @@ export function createSupabaseRuntimeStore({
       };
       try {
         const response = await fetchImpl(
-          `${target}?select=service_slug,state,health,version,last_check_at,last_event_at,metadata&order=service_slug.asc`,
+          `${target}?select=service_slug,state,health,version,last_check_at&order=service_slug.asc`,
           { method: 'GET', headers, signal: AbortSignal.timeout(5000) }
         );
         const text = await response.text();
@@ -51,8 +51,8 @@ export function createSupabaseRuntimeStore({
           health: row.health,
           version: row.version,
           last_check_at: row.last_check_at || null,
-          last_event_at: row.last_event_at || null,
-          metadata: row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata) ? row.metadata : {}
+          last_event_at: null,
+          metadata: {}
         }));
         return { ok: true, rows, source: 'supabase', sideEffects: false };
       } catch {
