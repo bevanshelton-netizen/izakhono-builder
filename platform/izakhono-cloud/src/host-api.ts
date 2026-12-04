@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { RepositoryError, type PgPrincipal, type PostgresCloudRepository } from './postgres-repository.js';
+import { RepositoryError, type CloudPermission, type PgPrincipal, type PostgresCloudRepository } from './postgres-repository.js';
 
 export interface CloudHostApiOptions {
   repository:PostgresCloudRepository;
@@ -50,6 +50,18 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
       if(tokenMatch&&req.method==='DELETE'){
         await options.repository.revokeProjectToken(principal,decodeURIComponent(tokenMatch[1]));
         respond(res,200,{revoked:true},origin,allowedOrigin);return;
+      }
+      if(url.pathname==='/v1/admin/tokens'&&req.method==='POST'){
+        const body=await readJson(req,maxBodyBytes);
+        const permissions=Array.isArray(body.permissions)?body.permissions as CloudPermission[]:[];
+        const projectIds=Array.isArray(body.project_ids)?body.project_ids.filter((value:unknown):value is string=>typeof value==='string'):[];
+        const issued=await options.repository.issueToken(principal,{subject:typeof body.subject==='string'?body.subject:'',permissions,projectIds,expiresAt:typeof body.expires_at==='string'?body.expires_at:undefined});
+        respond(res,201,{token:issued.token,token_id:issued.tokenId,expires_at:issued.expiresAt,warning:'Store this token securely. It is shown once and cannot be retrieved again.'},origin,allowedOrigin);return;
+      }
+      const tokenMatch=url.pathname.match(/^\\/v1\\/admin\\/tokens\\/([^/]+)$/);
+      if(tokenMatch&&req.method==='DELETE'){
+        await options.repository.revokeToken(principal,decodeURIComponent(tokenMatch[1]));
+        respond(res,200,{ok:true,revoked:true},origin,allowedOrigin);return;
       }
       if(url.pathname==='/v1/organizations'&&req.method==='GET'){
         respond(res,200,{items:[{id:principal.organizationId,name:'IZAKHONO'}]},origin,allowedOrigin);return;
