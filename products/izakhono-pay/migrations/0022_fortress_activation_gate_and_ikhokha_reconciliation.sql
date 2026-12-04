@@ -14,6 +14,7 @@ DECLARE
   v_webhook_exists boolean := false;
   v_checkout_capability boolean := false;
   v_ready boolean := false;
+  v_live jsonb;
 BEGIN
   SELECT ma.id, ma.merchant_id, ma.status
     INTO v_merchant
@@ -40,6 +41,7 @@ BEGIN
   ) INTO v_webhook_exists;
 
   v_checkout_capability := COALESCE((v_connection.capabilities->>'checkout')::boolean, false);
+  SELECT public.pay_live_activation_status('ikhokha') INTO v_live;
   v_ready := COALESCE(v_merchant.status = 'active', false)
              AND COALESCE(v_connection.status IN ('ready','active'), false)
              AND COALESCE(NULLIF(BTRIM(v_connection.external_account_ref), '') IS NOT NULL, false)
@@ -59,8 +61,9 @@ BEGIN
       'checkout_capability_confirmed', v_checkout_capability
     ),
     'webhook_verification_contract', jsonb_build_object('configured', v_webhook_exists),
-    'live_checkout_ready', v_ready,
-    'mode', CASE WHEN v_ready THEN 'ready_for_controlled_test' ELSE 'configuration_required' END
+    'provider_connection_ready', v_ready,
+    'live_gate', v_live,
+    'mode', CASE WHEN v_ready THEN 'provider_connection_ready' ELSE 'configuration_required' END
   );
 END;
 $function$;
