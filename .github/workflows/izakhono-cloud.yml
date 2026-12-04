@@ -26,6 +26,10 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Install isolated HOST runtime dependencies
         run: npm install --prefix platform/izakhono-cloud/host-runtime --ignore-scripts --no-audit --no-fund
+      - name: Run IZAKHONO FABRIC host-agent protocol tests
+        run: npm run cloud:fabric:test
+      - name: Typecheck IZAKHONO FABRIC protocol
+        run: npm run cloud:fabric:typecheck
       - name: Run control-plane tests
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/control-plane.test.ts
       - name: Run provider capability tests
