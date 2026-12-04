@@ -1,0 +1,92 @@
+{
+  "schema": "izakhono.voice.commercial-offer.v1",
+  "product": "IZAKHONO VOICE",
+  "offer_status": "pilot_offer_draft_not_for_public_sale_until_gates_pass",
+  "seller": "IZAKHONO Africa (Pty) Ltd",
+  "positioning": "A managed AI receptionist for inbound calls, FAQs, appointment requests, lead capture and human handoff.",
+  "ideal_customers": [
+    "salons_and_beauty_businesses",
+    "home_and_vehicle_services",
+    "property_agencies",
+    "hospitality_and_venues",
+    "training_and_education_providers",
+    "professional_services_low_risk_admin_only"
+  ],
+  "excluded_initial_use_cases": [
+    "emergency_dispatch",
+    "medical_diagnosis_or_triage",
+    "legal_advice",
+    "financial_or_investment_advice",
+    "debt_collection",
+    "unsolicited_ai_outbound_marketing",
+    "identity_verification_or_high_impact_automated_decisions"
+  ],
+  "pilot_pricing_hypotheses": {
+    "south_africa": {
+      "starter_monthly_zar": 999,
+      "setup_zar": 1500,
+      "included_ai_minutes": 100,
+      "overage": "quote_after measured provider cost and approved rate card"
+    },
+    "international": {
+      "starter_monthly_usd": 79,
+      "setup_usd": 149,
+      "included_ai_minutes": 100,
+      "overage": "quote by country and measured carrier/model cost"
+    },
+    "note": "Hypotheses for willingness-to-pay tests, not approved published prices. Recalculate after telephony, speech, model, support, tax, FX and payment fees are measured."
+  },
+  "service_inclusions": [
+    "one_business_number_or_forwarding_route_subject_to_carrier",
+    "business_faq_and_hours_knowledge_setup",
+    "inbound_call_answering",
+    "caller_name_and_contact_capture",
+    "appointment_or_callback_request_capture",
+    "human_transfer_when_configured",
+    "post_call_summary",
+    "monthly_usage_and_outcome_report",
+    "customer_data_export_and_deletion_workflow"
+  ],
+  "customer_requirements": [
+    "verified_business_identity_and_authorised_signatory",
+    "approved_business_faq_and_service_catalogue",
+    "business_hours_and_escalation_contacts",
+    "written_authority_to_route_calls_and_configure_number",
+    "privacy_notice_and_recording_notice_approval",
+    "lawful_processing_basis_and_operator_agreement",
+    "successful_payment_and_refund_terms_acceptance"
+  ],
+  "safety_and_service_controls": {
+    "inbound_first": true,
+    "no_unsolicited_automated_marketing_calls": true,
+    "recording_disabled_by_default": true,
+    "recording_requires_legal_review_and_notice": true,
+    "human_handoff_required_for_uncertainty": true,
+    "never_invent_prices_or_availability": true,
+    "never_provide_medical_legal_or_financial_advice": true,
+    "emergency_request": "Tell caller to contact local emergency services immediately; do not attempt dispatch.",
+    "data_minimisation": true,
+    "tenant_isolation": true,
+    "usage_caps_and_overage_disclosure": true
+  },
+  "commercial_validation": {
+    "pilot_customer_target": 5,
+    "minimum_paid_validation": 3,
+    "success_requires": [
+      "signed_customer_order_and_terms",
+      "first_payment_settled",
+      "real_inbound_call_passed",
+      "human_handoff_test_passed",
+      "privacy_and_recording_notice_verified",
+      "measured_unit_economics_positive",
+      "customer_acceptance_recorded"
+    ]
+  },
+  "payment": {
+    "initial_provider": "iKhokha iK Pay API subject to merchant account and product approval",
+    "merchant_of_record": "IZAKHONO Africa (Pty) Ltd for its own service fees only",
+    "third_party_funds": false,
+    "wallet_or_escrow": false,
+    "global_settlement_claim": false
+  }
+}
