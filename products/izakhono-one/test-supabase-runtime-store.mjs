@@ -9,10 +9,10 @@ const calls = [];
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url, options });
   return new Response(JSON.stringify([
-    { service_slug: 'search', state: 'foundation', health: 'unknown', version: 'v1', metadata: {} },
-    { service_slug: 'nav', state: 'verified', health: 'healthy', version: 'v2', metadata: { source: 'test' } },
+    { service_slug: 'search', state: 'foundation', health: 'unknown', version: 'v1' },
+    { service_slug: 'nav', state: 'verified', health: 'healthy', version: 'v2' },
     { service_slug: null, state: 'verified' },
-    { service_slug: 'ignored', state: 'verified', metadata: [] }
+    { service_slug: 'ignored', state: 'verified' }
   ]), { status: 200, headers: { 'content-type': 'application/json' } });
 };
 
