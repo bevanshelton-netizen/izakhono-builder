@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const required = [
   'server.mjs',
+  'server-entry.mjs',
   'package.json',
   'Dockerfile',
   'public/registry.json',
@@ -25,7 +26,10 @@ const server = await readFile(join(root, 'server.mjs'), 'utf8');
 if (!pkg.scripts?.test) throw new Error('missing npm test script');
 if (!pkg.scripts?.['node-control']?.includes('test-persistent-node-control.mjs')) throw new Error('persistent node control test missing from node-control suite');
 if (!dockerfile.includes('COPY services ./services')) throw new Error('owned container must include services runtime');
-if (!dockerfile.includes('CMD ["node","server.mjs"]')) throw new Error('owned container entrypoint mismatch');
+if (!dockerfile.includes('CMD ["node","server-entry.mjs"]')) throw new Error('owned container entrypoint mismatch');
+const entry = await readFile(join(root, 'server-entry.mjs'), 'utf8');
+if (!entry.includes("./services/node-control-api.mjs") || !entry.includes("server.listen(port,host")) throw new Error('node-control integration guard missing');
+if (!server.includes("createNodeControlApi()") || !server.includes("/api/node-control/register") || !server.includes("/api/node-control/heartbeat")) throw new Error('node-control HTTP routes missing');
 if (!server.includes("process.env.HOST || '0.0.0.0'")) console.log('HOST_BINDING=NOT_YET_FIXED');
 else console.log('HOST_BINDING=CONFIGURABLE');
 if (!process.env.SUPABASE_SERVICE_ROLE_KEY) console.log('SUPABASE_SERVICE_ROLE_KEY=NOT_PRESENT (expected for structural preflight)');
