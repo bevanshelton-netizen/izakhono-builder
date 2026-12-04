@@ -122,7 +122,8 @@ export class PostgresCloudRepository {
     const client=await this.pool.connect();
     try{
       await client.query('BEGIN');
-      const existing=await client.query<{n:number}>('SELECT COUNT(*)::int AS n FROM cloud_api_tokens WHERE organization_id=$1 FOR UPDATE',['org_izakhono']);
+      await client.query('SELECT id FROM cloud_organizations WHERE id=$1 FOR UPDATE',['org_izakhono']);
+      const existing=await client.query<{n:number}>('SELECT COUNT(*)::int AS n FROM cloud_api_tokens WHERE organization_id=$1',['org_izakhono']);
       if(Number(existing.rows[0]?.n||0)>0)throw new RepositoryError('bootstrap_completed','Owner bootstrap has already been completed',409);
       await client.query('INSERT INTO cloud_api_tokens(id,token_hash,organization_id,subject,permissions,project_ids) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb)',[tokenId,tokenHash,'org_izakhono','IZAKHONO cloud owner',JSON.stringify(permissions),'[]']);
       await client.query('COMMIT');return{token,tokenId};
