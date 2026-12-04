@@ -42,7 +42,7 @@ result = await api.recordDeployment(controlHeaders, { node_id:'node-01', revisio
 assert.equal(result.ok, true);
 assert.equal(result.deployment_verified, true);
 
-result = await api.listReady();
+result = await api.listReady(controlHeaders);
 assert.equal(result.ok, true);
 assert.equal(result.nodes.length, 1);
 
@@ -50,7 +50,7 @@ result = await api.drain(controlHeaders, { node_id:'node-01', correlation_id:'co
 assert.equal(result.ok, true);
 assert.equal(result.node.state, 'draining');
 
-result = await api.listReady();
+result = await api.listReady(controlHeaders);
 assert.equal(result.nodes.length, 0);
 
 result = await api.register({}, { node: { node_id:'node-02' } });
@@ -58,6 +58,10 @@ assert.equal(result.ok, false);
 assert.equal(result.status, 401);
 
 result = await api.heartbeat({}, { node_id:'node-01', health:'healthy' });
+assert.equal(result.ok, false);
+assert.equal(result.status, 401);
+
+result = await api.listReady({});
 assert.equal(result.ok, false);
 assert.equal(result.status, 401);
 
