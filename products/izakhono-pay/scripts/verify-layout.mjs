@@ -8,6 +8,12 @@ const required=[
   'public/mock-checkout.html',
   'migrations/0001_core.sql',
   'migrations/0007_reconciliation.sql',
+  'migrations/0017_izakhono_pay_api_key_issuance.sql',
+  'migrations/0018_izakhono_pay_live_readiness.sql',
+  'migrations/0019_business_of_music_merchant_staged.sql',
+  'migrations/0021_merchant_api_key_schema.sql',
+  'migrations/0022_retire_legacy_provider_routes.sql',
+  'scripts/verify-sqlite-migrations.py',
   'ZERO-TOUCH-RECONCILIATION.md',
   'wrangler.jsonc',
 ];

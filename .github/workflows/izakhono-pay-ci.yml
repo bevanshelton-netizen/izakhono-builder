@@ -31,6 +31,8 @@ jobs:
         run: npm run check
       - name: Verify product layout
         run: node scripts/verify-layout.mjs
+      - name: Execute SQLite-compatible migration chain
+        run: python3 scripts/verify-sqlite-migrations.py
       - name: Bundle Cloudflare Worker without production bindings
         run: npx wrangler deploy --dry-run --config wrangler.ci.jsonc
       - name: Fail if obvious live secrets were committed
