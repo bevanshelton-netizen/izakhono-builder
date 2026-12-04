@@ -84,7 +84,7 @@ export class PostgresCloudRepository {
     const client=await this.pool.connect();
     try{const result=await client.query("UPDATE cloud_operations SET lease_expires_at=now()+($3::int * interval '1 second') WHERE id=$1 AND status='running' AND lease_owner=$2 AND lease_expires_at>now() RETURNING id",[operationId,workerId,leaseSeconds]);return result.rowCount===1;}finally{client.release();}
   }
-  async completeOperation(operationId:string,workerId:string,result:{ok:true;instanceState:'running'|'deleted';adapter:string}|{ok:false;code:string;message:string},retryable=false):Promise<void>{
+  async completeOperation(operationId:string,workerId:string,result:{ok:true;instanceState:'running'|'deleted';adapter:string}|{ok:false;code:string;message:string},retryable=false):Promise<'succeeded'|'queued'|'failed'>{
     const client=await this.pool.connect();
     try{
       await client.query('BEGIN');
@@ -103,6 +103,7 @@ export class PostgresCloudRepository {
           [operationId,retry?'queued':'failed',JSON.stringify({code:result.code,message:result.message})]);
       }
       await client.query('COMMIT');
+      return result.ok?'succeeded':(retryable&&(op.rows[0].attempts||1)<8?'queued':'failed');
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
   async getUsage(principal:PgPrincipal,projectId:string){requirePermission(principal,'usage.read');if(!principal.projectIds.includes(projectId))throw new RepositoryError('project_not_found','Project not found in caller scope',404);const client=await this.pool.connect();try{const result=await client.query<any>("SELECT COUNT(*)::int AS instances,COALESCE(SUM(vcpu),0)::int AS vcpu,COALESCE(SUM(memory_mb),0)::bigint AS memory_mb,COALESCE(SUM(disk_gb),0)::int AS disk_gb FROM cloud_instances WHERE organization_id=$1 AND project_id=$2 AND state NOT IN ('deleted','failed')",[principal.organizationId,projectId]);return{projectId,usage:result.rows[0]};}finally{client.release();}}
