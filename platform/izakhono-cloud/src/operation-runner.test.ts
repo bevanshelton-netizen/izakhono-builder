@@ -36,12 +36,12 @@ async function main(){
 
   completed=[];persistedStatus='failed';
   const exhausted=await failedRunner.runOnce();
-  assert.equal(exhausted.status,'failed','runner must report retry exhaustion returned by the repository');
+  assert.equal('status' in exhausted && exhausted.status,'failed','runner must report retry exhaustion returned by the repository');
 
   completed=[];persistedStatus='failed';
   const terminalExecutor:CloudComputeExecutor={name:'test-executor',create:async()=>{throw Object.assign(new Error('invalid host request'),{code:'invalid_request',retryable:false});},delete:async()=>{}};
   const terminalRunner=new CloudOperationRunner(repo as any,terminalExecutor,{workerId:'worker-test'});
-  assert.equal((await terminalRunner.runOnce()).status,'failed');
+  const terminal=await terminalRunner.runOnce();assert.equal('status' in terminal && terminal.status,'failed');
   assert.equal(completed[0][3],false);
 
   claimed=null;
