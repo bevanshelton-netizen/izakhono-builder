@@ -19,37 +19,38 @@ paths:
         '200': { description: Health, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
   /v1/admin/tokens:
     post:
-      operationId: issueScopedToken
-      description: Owner-only. Creates a scoped API token and returns its raw value once.
+      operationId: issueProjectScopedToken
+      description: Owner-only. Issues a short-lived token restricted to one existing project and a subset of the owner's permissions. The raw token is returned once.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [subject, permissions, project_ids]
+              required: [project_id, subject, permissions]
               properties:
+                project_id: { type: string }
                 subject: { type: string, minLength: 2, maxLength: 100 }
                 permissions:
                   type: array
-                  items: { type: string, enum: [projects.read, projects.create, compute.instances.read, compute.instances.create, compute.instances.delete, usage.read, tokens.manage] }
-                project_ids: { type: array, items: { type: string }, maxItems: 100 }
-                expires_at: { type: string, format: date-time }
+                  items: { type: string, enum: [projects.read, compute.instances.read, compute.instances.create, compute.instances.delete, usage.read] }
+                expires_in_days: { type: integer, minimum: 1, maximum: 365, default: 90 }
       responses:
-        '201': { description: Scoped token created; raw token shown once }
-        '400': { description: Invalid permissions, project scope or expiry }
+        '201': { description: Project-scoped token created; raw token shown once }
+        '400': { description: Invalid permissions or expiry }
         '403': { description: Caller lacks tokens.manage }
+        '404': { description: Project not found in caller scope }
   /v1/admin/tokens/{token_id}:
     delete:
-      operationId: revokeScopedToken
-      description: Owner-only. Revokes a token in the caller organisation; the active caller token cannot revoke itself.
+      operationId: revokeProjectScopedToken
+      description: Owner-only. Revokes a project token in the caller organisation; owner bootstrap credentials cannot be revoked through this route.
       parameters:
         - { name: token_id, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Token revoked }
+        '200': { description: Project token revoked }
         '403': { description: Caller lacks tokens.manage }
-        '404': { description: Token not found or already revoked }
-        '409': { description: Self-revocation refused }
+        '404': { description: Project token not found or already revoked }
+        '409': { description: Active owner token cannot revoke itself }
   /v1/organizations:
     get:
       operationId: listOrganizations
