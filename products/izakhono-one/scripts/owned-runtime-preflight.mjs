@@ -32,7 +32,7 @@ if (!dockerfile.includes('CMD ["node","server-entry.mjs"]')) throw new Error('ow
 const entry = await readFile(join(root, 'server-entry.mjs'), 'utf8');
 if (!entry.includes("./services/node-control-api.mjs") || !entry.includes("server.listen(port,host")) throw new Error('node-control integration guard missing');
 if (!server.includes("createNodeControlApi()") || !server.includes("/api/node-control/register") || !server.includes("/api/node-control/heartbeat")) throw new Error('node-control HTTP routes missing');
-if (!server.includes("createSupabaseRuntimeStore()") || !server.includes("service_runtime_state")) throw new Error('canonical runtime store integration missing');
+if (!server.includes("createSupabaseRuntimeStore()") || !server.includes("supabase-runtime-store.mjs")) throw new Error('canonical runtime store integration missing');
 if (!pkg.scripts?.['runtime-store']?.includes('test-supabase-runtime-store.mjs')) throw new Error('runtime store test missing from package scripts');
 if (!server.includes("process.env.HOST || '0.0.0.0'")) console.log('HOST_BINDING=NOT_YET_FIXED');
 else console.log('HOST_BINDING=CONFIGURABLE');
