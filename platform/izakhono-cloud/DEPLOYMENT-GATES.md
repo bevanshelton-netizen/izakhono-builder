@@ -10,6 +10,7 @@
 
 - Product architecture and OpenAPI contract: committed in the feature branch.
 - TypeScript control-plane engine and deterministic mock adapter: committed.
+- Native Node.js HOST HTTP API adapter, one-time owner bootstrap, scoped routes and API security tests: committed; not wired to a live process.
 - D1 persistence schema and Worker API implementation: committed.
 - Dedicated CI workflow: committed; run status must be observed before claiming tests pass.
 - Production D1 database, API secrets, custom domains, compute adapter, public DNS and runtime: not configured or verified.
@@ -18,9 +19,9 @@
 
 1. Review and merge the feature branch only after the repository checks and code review are satisfactory.
 2. Prepare the native IZAKHONO HOST runtime and PostgreSQL database on a verified IZAKHONO-controlled execution host; apply `migrations/postgres/0001_control_plane.sql` after backup and schema review.
-3. Implement and test the PostgreSQL repository adapter against the existing HOST runtime before moving any customer or production data.
+3. Wire `createCloudHostApi()` into the native HOST process, inject a verified PostgreSQL pool, and test the repository against a disposable PostgreSQL database before moving any customer or production data.
 4. Store bootstrap and API secrets in the approved IZAKHONO secrets vault. Do not place them in source control or chat.
-5. Deploy the owner API privately on the approved IZAKHONO runtime. Do not connect a public customer hostname yet.
+5. Deploy the owner API privately on the approved IZAKHONO runtime only after TLS termination, ingress rate limiting, origin policy, service supervision and health checks are configured. Do not connect a public customer hostname yet.
 6. Issue the initial owner token once through the secured bootstrap process and store it in the owner secret vault; it must be shown once only.
 7. Restrict owner and project tokens by least privilege before any tenant onboarding.
 8. Keep real compute provisioning disabled. The mock adapter is test-only and must never create external resources.
@@ -32,7 +33,7 @@ Optional D1/Worker compatibility testing is separate and must not displace the o
 
 ## Critical security note
 
-The bootstrap endpoint is intended for a single controlled activation. It refuses to issue another token once an organisation token exists. Token revocation and rotation must be performed through a separate secured operator workflow. Do not expose the bootstrap secret to browsers or public clients.
+The bootstrap endpoint is intended for a single controlled activation. It refuses to issue another token once an organisation token exists and serializes bootstrap attempts on the organisation row. Token revocation and rotation must be performed through a separate secured operator workflow. The bootstrap secret must be at least 32 characters and held only in the approved secrets vault. Do not expose the bootstrap secret to browsers or public clients.
 
 ## Not yet a full cloud provider
 
