@@ -76,6 +76,7 @@ export class PostgresCloudRepository {
       const operation=claimed.rows[0];
       const found=await client.query<PgInstance>('SELECT * FROM cloud_instances WHERE id=$1 AND organization_id=$2 FOR UPDATE',[operation.resource_id,operation.organization_id]);
       if(!found.rows[0]){await client.query("UPDATE cloud_operations SET status='failed',last_error=$2::jsonb,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL WHERE id=$1",[operation.id,JSON.stringify({code:'resource_missing',message:'Queued operation resource no longer exists'})]);await client.query('COMMIT');return null;}
+      if(operation.kind==='compute.instance.create'){await client.query("UPDATE cloud_instances SET state='provisioning' WHERE id=$1",[operation.resource_id]);found.rows[0].state='provisioning';}
       await client.query('COMMIT');return{operation,instance:found.rows[0]};
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
