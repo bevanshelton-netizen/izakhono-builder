@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node server-entry.mjs",
     "check": "node --check server.mjs",
     "preflight": "node scripts/owned-runtime-preflight.mjs",
     "contracts": "node contract-check.mjs",
