@@ -9,7 +9,8 @@ export interface PgOperation { id: string; organization_id: string; project_id: 
 export class RepositoryError extends Error { constructor(public code: string, message: string, public status: number) { super(message); this.name='RepositoryError'; } }
 const PROFILES = { small:{vcpu:1,memory_mb:1024,disk_gb:20}, standard:{vcpu:2,memory_mb:4096,disk_gb:60}, compute:{vcpu:4,memory_mb:8192,disk_gb:100} } as const;
 const makeId=(prefix:string)=>`${prefix}_${crypto.randomUUID().replaceAll('-','')}`;
-const newRawToken=()=>{const bytes=crypto.getRandomValues(new Uint8Array(48));const binary=Array.from(bytes,x=>String.fromCharCode(x)).join('');return 'izk_live_'+btoa(binary).replace(/=/g,'').replace(/\\+/g,'-').replace(/\\//g,'_');};
+const base64url=(value:string)=>btoa(value).replaceAll('=','').split('+').join('-').split('/').join('_');
+const newRawToken=()=>{const bytes=crypto.getRandomValues(new Uint8Array(48));const binary=Array.from(bytes,x=>String.fromCharCode(x)).join('');return 'izk_live_'+base64url(binary);};
 const sha256=async(value:string)=>{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');};
 const requirePermission=(principal:PgPrincipal, permission:CloudPermission)=>{if(!principal.permissions.includes(permission))throw new RepositoryError('permission_denied','Caller lacks required permission',403);};
 const audit=async(client:PgClient,principal:PgPrincipal,action:string,outcome:'allowed'|'denied',detail:Record<string,unknown>={},projectId:string|null=null)=>{await client.query('INSERT INTO cloud_audit_events(id,organization_id,project_id,actor,action,outcome,detail) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[makeId('audit'),principal.organizationId,projectId,principal.subject,action,outcome,JSON.stringify(detail)]);};
