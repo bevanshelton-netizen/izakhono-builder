@@ -40,7 +40,7 @@ Deployment is considered verified only after the node reports the same authorize
 The existing `one` schema is the canonical database namespace; do not create a parallel registry or control-plane schema.
 
 - `one.service_registry` — canonical service identities and catalogue.
-- `one.service_runtime_state` — canonical service runtime state. IZAKHONO ONE reads this through a backend-only, read-only adapter; only public state fields are returned by the API.
+- `one.service_runtime_state` — canonical service runtime state. IZAKHONO ONE contains a backend-only, read-only adapter; only public state fields are returned by the API. The current Supabase PostgREST configuration does not expose schema `one`, so live REST reads remain blocked until an owner-approved API configuration change or alternate backend-only transport is in place.
 - `one.service_events`, `one.runtime_events`, and `one.audit_events` — canonical service and audit event streams.
 - `one.node_registry` and `one.node_events` — existing node-specific identity, health and event records. These extend the service registry; they do not replace it.
 - `one.node_control_credentials` and `one.node_agent_credentials` — existing credential records. Credential-table verification is not yet wired into the ONE node-control API; current control and node tokens are injected through protected environment variables.
@@ -49,7 +49,7 @@ The existing `one` schema is the canonical database namespace; do not create a p
 
 `services/node-control.mjs` provides the deterministic control contract. `services/supabase-node-store.mjs` persists node identity and node events in the existing `one.node_registry` and `one.node_events` tables. `services/supabase-runtime-store.mjs` reads service state from `one.service_runtime_state` without writing or exposing private metadata.
 
-Authenticated control endpoints are integrated into the ONE server entrypoint. Registry read failures and node-event persistence failures fail closed. The runtime API explicitly reports `foundation-fallback` when the canonical runtime state cannot be read.
+Authenticated control endpoints are integrated into the ONE server entrypoint. Registry read failures and node-event persistence failures fail closed. The runtime API explicitly reports `foundation-fallback` when the canonical runtime state cannot be read. The Supabase API exposure gap is recorded as a blocker; no database or API configuration has been changed.
 
 The remaining integration gate is to connect the authenticated node lifecycle to the authoritative owner CONTROL contract, wire credential verification to the approved credential source, and correlate service-level runtime transitions with the existing `one.service_events`, `one.runtime_events`, and `one.audit_events` contracts. No new tables are required for this work.
 
