@@ -28,7 +28,7 @@ The owned mail plane targets SMTP for transport and IMAP/JMAP-compatible access,
 
 ## Owned-first architecture
 
-Mail is a first-class IZAKHONO infrastructure plane alongside CONTROL, EDGE, DNS, RUNTIME, DATA, BACKUP and FORTRESS. The existing HOST architecture defines the mail plane as Postfix/Dovecot/Rspamd-class services with DKIM/SPF/DMARC and deliverability gates.
+Mail is a first-class IZAKHONO infrastructure plane alongside CONTROL, EDGE, DNS, RUNTIME, DATA, BACKUP and FORTRESS. The canonical owned mail engine is Stalwart for SMTP, submission, IMAP/JMAP, domain/mailbox management, DKIM and ACME; Roundcube provides browser webmail through the shared IZAKHONO HOST edge. NODE01 owns orchestration, policy, provisioning and evidence. Alternate SMTP/IMAP engines remain reversible adapters only. SPF, DKIM, DMARC and deliverability acceptance gates remain mandatory.
 
 ## Provisioning flow
 
