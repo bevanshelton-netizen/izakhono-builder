@@ -24,7 +24,7 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
   if(!options.bootstrapSecret||options.bootstrapSecret.length<32)throw new Error('A bootstrap secret of at least 32 characters is required');
   const allowedOrigin=options.allowedOrigin||'http://127.0.0.1:8787';
   const maxBodyBytes=options.maxBodyBytes??65536;
-  return createServer(async(req,res)=>{
+  const server=createServer(async(req,res)=>{
     const origin=typeof req.headers.origin==='string'?req.headers.origin:null;
     try{
       if(origin&&origin!==allowedOrigin){respond(res,403,{error:'origin_not_allowed'},origin,allowedOrigin);return;}
@@ -78,4 +78,9 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
       respond(res,404,{error:'not_found'},origin,allowedOrigin);
     }catch(error){const result=errorResponse(error);respond(res,result.status,result.body,origin,allowedOrigin);}
   });
+  server.requestTimeout=15_000;
+  server.headersTimeout=10_000;
+  server.keepAliveTimeout=5_000;
+  server.maxRequestsPerSocket=1_000;
+  return server;
 }
