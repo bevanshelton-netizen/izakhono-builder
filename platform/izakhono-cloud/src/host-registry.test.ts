@@ -15,4 +15,6 @@ assert.throws(()=>chooseHost([host('avoid',{failureDomain:'rack-a'})],{...reques
 assert.throws(()=>chooseHost([host('a')],{...request,resources:{vcpu:0,memoryMb:1,diskGb:1}}),(e)=>e instanceof PlacementError&&e.code==='invalid_request');
 assert.equal(validateHostHeartbeat(host('fresh')),true);
 assert.equal(validateHostHeartbeat(host('unverified',{verifiedAt:null})),false);
+assert.equal(validateHostHeartbeat(host('future-heartbeat',{lastHeartbeatAt:new Date(Date.now()+60_000).toISOString()})),false);
+assert.throws(()=>chooseHost([host('future-heartbeat',{lastHeartbeatAt:new Date(Date.now()+60_000).toISOString()})],request),(e)=>e instanceof PlacementError&&e.code==='no_capacity');
 console.log('IZAKHONO CLOUD host registry placement tests passed');
