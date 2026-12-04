@@ -11,6 +11,8 @@ WorkingDirectory=/opt/izakhono/cloud/host-runtime
 EnvironmentFile=/etc/izakhono/cloud.env
 Environment=NODE_ENV=production
 ExecStart=/opt/izakhono/cloud/host-runtime/node_modules/.bin/tsx ../src/host-server.ts
+StateDirectory=izakhono-cloud
+StateDirectoryMode=0750
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=15
