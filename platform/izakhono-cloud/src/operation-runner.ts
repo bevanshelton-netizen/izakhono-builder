@@ -39,12 +39,12 @@ export class CloudOperationRunner {
     }finally{clearInterval(heartbeat);}
     if(leaseLost)throw new Error(`Lease lost while processing operation ${work.operation.id}; another worker may have reclaimed it`);
     if(failure){
-      await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:false,code:failure.code,message:failure.message},failure.retryable);
-      return{claimed:true,operationId:work.operation.id,status:failure.retryable?'queued':'failed',error:failure.message};
+      const status=await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:false,code:failure.code,message:failure.message},failure.retryable);
+      return{claimed:true,operationId:work.operation.id,status,error:failure.message};
     }
     const instanceState=work.operation.kind==='compute.instance.delete'?'deleted':'running';
-    await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:true,instanceState,adapter:this.executor.name});
-    return{claimed:true,operationId:work.operation.id,status:'succeeded'};
+    const status=await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:true,instanceState,adapter:this.executor.name});
+    return{claimed:true,operationId:work.operation.id,status};
   }
   private async execute(work:PgClaimedWork):Promise<void>{
     const {operation,instance}=work;
