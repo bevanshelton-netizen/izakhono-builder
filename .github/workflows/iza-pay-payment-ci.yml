@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "products/izakhono-super-engine/**"
+      - "products/izakhono-pay/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/iza-pay-payment-ci.yml"
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "products/izakhono-super-engine/**"
+      - "products/izakhono-pay/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/iza-pay-payment-ci.yml"
@@ -44,3 +46,18 @@ jobs:
 
       - name: Payment engine typecheck
         run: npm run super-engine:payment:typecheck
+
+  iza-pay-product:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Validate IZA-PAY product and run lifecycle tests
+        run: npm --prefix products/izakhono-pay run check
