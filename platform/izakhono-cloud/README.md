@@ -15,6 +15,9 @@ IZAKHONO CLOUD is the IZAKHONO-owned alternative to a conventional cloud-provide
 - Private Cloudflare Worker/D1 compatibility template with public Workers.dev routes disabled; it is not the canonical IZAKHONO-owned production runtime.
 - Integration map to existing IZAKHONO HOST, DNS, MAIL, runtime fabric and FORTRESS.
 
+## Software-defined infrastructure mission
+IZAKHONO's north star is to replace dedicated infrastructure appliances and per-customer servers with pooled, policy-controlled software services wherever technically sound. The underlying processors, memory, storage, power and network remain physical; the software virtualises, shares and orchestrates them. See [`SOFTWARE-DEFINED-INFRASTRUCTURE.md`](./SOFTWARE-DEFINED-INFRASTRUCTURE.md) for the programme architecture and phased engineering plan.
+
 ## Ownership boundary
 IZAKHONO owns the product source, API contracts, identity policy, tenant model, audit, workload definitions, provider adapters and customer experience. External compute providers are replaceable execution backends, not the owner of the platform.
 
@@ -33,6 +36,7 @@ See [`CAPACITY-AND-OWNERSHIP.md`](./CAPACITY-AND-OWNERSHIP.md) for the owned hos
 8. Observability — metrics, logs, events and usage.
 9. Billing and quotas — internal ledger, metering, plans and invoices; payment collection remains a separate regulated/payment integration.
 10. Security — least privilege, secrets isolation, audit, encryption, backups and recovery.
+11. IZAKHONO FABRIC — common workload abstraction for VM, container and WASM execution, host attestation and verified receipts.
 
 ## Local validation
 Run `npm run cloud:control-plane:test`, `npm run cloud:operations:test`, `npm run cloud:host-api:test`, `npm run cloud:provider:test`, `npm run cloud:control-plane:typecheck` and `npm run cloud:host-api:typecheck` from the repository root. Validate the isolated native runtime with `npm install --prefix platform/izakhono-cloud/host-runtime` and `npm run typecheck --prefix platform/izakhono-cloud/host-runtime`. Apply PostgreSQL migrations in order: `migrations/postgres/0001_control_plane.sql`, then `migrations/postgres/0002_operation_leases.sql`, then `migrations/postgres/0003_host_registry.sql`. The mock adapter makes no network calls and creates no billable resources.
