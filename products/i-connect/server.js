@@ -7,6 +7,14 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
+// Baseline browser/API hardening. Apply before any public asset or API route.
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('X-Frame-Options', 'DENY');
+  next();
+});
+
 const root = __dirname;
 
 // Serve only the explicitly public web assets. Never expose the API handlers,
@@ -20,14 +28,6 @@ app.use('/agent', express.static(path.join(root, 'agent'), {
   index: 'index.html',
   fallthrough: false
 }));
-
-// Baseline browser/API hardening.
-app.use((req, res, next) => {
-  res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.set('X-Frame-Options', 'DENY');
-  next();
-});
 
 // Liveness: proves only that this process can answer HTTP requests.
 // Keep this independent of supplier, database and payment activation.
