@@ -106,5 +106,38 @@ export class PostgresCloudRepository {
       return result.ok?'succeeded':(retryable&&(op.rows[0].attempts||1)<8?'queued':'failed');
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
+  async health():Promise<boolean>{
+    const client=await this.pool.connect();
+    try{await client.query('SELECT 1');return true;}catch{return false;}finally{client.release();}
+  }
+  async bootstrapOwner(providedSecret:string,expectedSecret:string):Promise<{token:string;tokenId:string}>{
+    const a=new TextEncoder().encode(providedSecret),b=new TextEncoder().encode(expectedSecret);
+    let mismatch=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)mismatch|=(a[i]||0)^(b[i]||0);
+    if(!expectedSecret||expectedSecret.length<32||mismatch!==0)throw new RepositoryError('bootstrap_unauthorized','Invalid bootstrap secret',401);
+    const bytes=crypto.getRandomValues(new Uint8Array(48));
+    const binary=Array.from(bytes,x=>String.fromCharCode(x)).join('');
+    const token='izk_live_'+btoa(binary).replace(/=/g,'').replace(/\\+/g,'-').replace(/\\//g,'_');
+    const tokenId=makeId('tok');const tokenHash=await sha256(token);
+    const permissions:CloudPermission[]=['projects.read','projects.create','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read'];
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const existing=await client.query<{n:number}>('SELECT COUNT(*)::int AS n FROM cloud_api_tokens WHERE organization_id=$1 FOR UPDATE',['org_izakhono']);
+      if(Number(existing.rows[0]?.n||0)>0)throw new RepositoryError('bootstrap_completed','Owner bootstrap has already been completed',409);
+      await client.query('INSERT INTO cloud_api_tokens(id,token_hash,organization_id,subject,permissions,project_ids) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb)',[tokenId,tokenHash,'org_izakhono','IZAKHONO cloud owner',JSON.stringify(permissions),'[]']);
+      await client.query('COMMIT');return{token,tokenId};
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async listInstances(principal:PgPrincipal,projectId:string):Promise<PgInstance[]>{
+    requirePermission(principal,'compute.instances.read');
+    if(!principal.projectIds.includes(projectId))throw new RepositoryError('project_not_found','Project not found in caller scope',404);
+    const client=await this.pool.connect();
+    try{const result=await client.query<PgInstance>("SELECT * FROM cloud_instances WHERE organization_id=$1 AND project_id=$2 AND state!='deleted' ORDER BY created_at DESC",[principal.organizationId,projectId]);return result.rows;}finally{client.release();}
+  }
+  async getInstance(principal:PgPrincipal,instanceId:string):Promise<PgInstance>{
+    requirePermission(principal,'compute.instances.read');
+    const client=await this.pool.connect();
+    try{const result=await client.query<PgInstance>('SELECT * FROM cloud_instances WHERE id=$1 AND organization_id=$2 AND project_id=ANY($3::text[])',[instanceId,principal.organizationId,principal.projectIds]);if(!result.rows[0])throw new RepositoryError('instance_not_found','Instance not found in caller scope',404);return result.rows[0];}finally{client.release();}
+  }
   async getUsage(principal:PgPrincipal,projectId:string){requirePermission(principal,'usage.read');if(!principal.projectIds.includes(projectId))throw new RepositoryError('project_not_found','Project not found in caller scope',404);const client=await this.pool.connect();try{const result=await client.query<any>("SELECT COUNT(*)::int AS instances,COALESCE(SUM(vcpu),0)::int AS vcpu,COALESCE(SUM(memory_mb),0)::bigint AS memory_mb,COALESCE(SUM(disk_gb),0)::int AS disk_gb FROM cloud_instances WHERE organization_id=$1 AND project_id=$2 AND state NOT IN ('deleted','failed')",[principal.organizationId,projectId]);return{projectId,usage:result.rows[0]};}finally{client.release();}}
 }
