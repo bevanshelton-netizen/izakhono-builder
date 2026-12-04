@@ -36,7 +36,7 @@ assert.equal(calls.length, 1);
 assert.equal(calls[0].options.method, 'GET');
 assert.equal(calls[0].options.headers['accept-profile'], 'one');
 assert.equal(calls[0].options.headers.apikey, 'test-service-role-key');
-assert.match(calls[0].url, /service_runtime_state\\?select=/);
+assert.match(calls[0].url, /service_runtime_state\?select=/);
 
 const failed = createSupabaseRuntimeStore({
   url: 'https://example.supabase.co',
