@@ -1,0 +1,16 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS cloud_organizations (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cloud_projects (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES cloud_organizations(id), name TEXT NOT NULL, region TEXT NOT NULL DEFAULT 'default', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(organization_id,name));
+CREATE INDEX IF NOT EXISTS cloud_projects_org_idx ON cloud_projects(organization_id);
+CREATE TABLE IF NOT EXISTS cloud_api_tokens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, organization_id TEXT NOT NULL REFERENCES cloud_organizations(id), subject TEXT NOT NULL, permissions_json TEXT NOT NULL, project_ids_json TEXT NOT NULL DEFAULT '[]', expires_at TEXT, revoked_at TEXT, last_used_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS cloud_api_tokens_org_idx ON cloud_api_tokens(organization_id);
+CREATE TABLE IF NOT EXISTS cloud_quotas (organization_id TEXT PRIMARY KEY REFERENCES cloud_organizations(id), max_instances INTEGER NOT NULL DEFAULT 2, max_vcpu INTEGER NOT NULL DEFAULT 4, max_memory_mb INTEGER NOT NULL DEFAULT 8192);
+CREATE TABLE IF NOT EXISTS cloud_instances (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES cloud_organizations(id), project_id TEXT NOT NULL REFERENCES cloud_projects(id), name TEXT NOT NULL, profile_id TEXT NOT NULL, vcpu INTEGER NOT NULL, memory_mb INTEGER NOT NULL, disk_gb INTEGER NOT NULL, image TEXT NOT NULL, state TEXT NOT NULL, adapter TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, deleted_at TEXT, UNIQUE(project_id,name));
+CREATE INDEX IF NOT EXISTS cloud_instances_org_idx ON cloud_instances(organization_id,state);
+CREATE TABLE IF NOT EXISTS cloud_operations (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES cloud_organizations(id), project_id TEXT NOT NULL REFERENCES cloud_projects(id), kind TEXT NOT NULL, status TEXT NOT NULL, resource_id TEXT, error_json TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, completed_at TEXT);
+CREATE INDEX IF NOT EXISTS cloud_operations_org_idx ON cloud_operations(organization_id,created_at);
+CREATE TABLE IF NOT EXISTS cloud_audit_events (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES cloud_organizations(id), project_id TEXT, actor TEXT NOT NULL, action TEXT NOT NULL, outcome TEXT NOT NULL, detail_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS cloud_audit_org_idx ON cloud_audit_events(organization_id,created_at);
+CREATE TABLE IF NOT EXISTS cloud_idempotency (organization_id TEXT NOT NULL, scope TEXT NOT NULL, idem_key TEXT NOT NULL, resource_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(organization_id,scope,idem_key));
+INSERT OR IGNORE INTO cloud_organizations(id,name) VALUES('org_izakhono','IZAKHONO Africa (Pty) Ltd');
+INSERT OR IGNORE INTO cloud_quotas(organization_id,max_instances,max_vcpu,max_memory_mb) VALUES('org_izakhono',2,4,8192);
