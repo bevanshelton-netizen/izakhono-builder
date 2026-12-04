@@ -11,8 +11,7 @@ export class PlacementError extends Error {
   constructor(public code:'no_capacity'|'unverified_host'|'invalid_request',message:string){super(message);this.name='PlacementError';}
 }
 const valid=(n:number)=>Number.isSafeInteger(n)&&n>=0;
-const fits=(host:CloudHost,request:PlacementRequest)=>host.status==='ready'&&!!host.verifiedAt&&!!host.lastHeartbeatAt&&
-  Date.now()-Date.parse(host.lastHeartbeatAt)<=90_000&&
+const fits=(host:CloudHost,request:PlacementRequest)=>validateHostHeartbeat(host)&&
   (!request.region||host.region===request.region)&&(!request.zone||host.zone===request.zone)&&
   !request.failureDomainAvoid?.includes(host.failureDomain)&&
   (request.requiredCapabilities||[]).every(c=>host.capabilities.includes(c))&&
