@@ -1,4 +1,4 @@
-import type {PgClient,PgPool} from './postgres-repository.js';
+import type {PgPool} from './postgres-repository.js';
 import {chooseHost,type CloudHost,type PlacementRequest} from './host-registry.js';
 
 const makeReservationId=()=>`res_${crypto.randomUUID().replaceAll('-','')}`;
