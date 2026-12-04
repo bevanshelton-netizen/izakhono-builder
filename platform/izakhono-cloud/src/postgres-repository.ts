@@ -94,7 +94,7 @@ export class PostgresCloudRepository {
         const state=result.instanceState;
         await client.query('UPDATE cloud_instances SET state=$2,adapter=$3,deleted_at=CASE WHEN $2=\'deleted\' THEN now() ELSE NULL END WHERE id=$1',[op.rows[0].resource_id,state,result.adapter]);
         await client.query("UPDATE cloud_operations SET status='succeeded',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,last_error=NULL WHERE id=$1",[operationId]);
-      }else{
+      }else if('code' in result){
         const attempts=op.rows[0].attempts||1;
         const retry=retryable&&attempts<8;
         await client.query('UPDATE cloud_instances SET state=$2 WHERE id=$1',[op.rows[0].resource_id,retry?(op.rows[0].kind==='compute.instance.delete'?'deleting':'requested'):'failed']);
