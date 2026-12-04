@@ -59,6 +59,8 @@ export class PostgresCloudRepository {
     const client=await this.pool.connect();
     try{
       await client.query('BEGIN');
+      await client.query(`UPDATE cloud_operations SET status='failed',completed_at=now(),last_error=COALESCE(last_error,'{"code":"attempt_limit","message":"Operation exhausted its retry limit"}'::jsonb),lease_owner=NULL,lease_expires_at=NULL WHERE status='running' AND lease_expires_at < now() AND attempts >= 8`);
+      await client.query(`UPDATE cloud_instances i SET state='failed' FROM cloud_operations o WHERE o.resource_id=i.id AND o.status='failed' AND o.last_error->>'code'='attempt_limit' AND i.state IN ('requested','provisioning','deleting')`);
       const claimed=await client.query<PgClaimedOperation>(`WITH candidate AS (
         SELECT id FROM cloud_operations
         WHERE (status='queued' OR (status='running' AND lease_expires_at < now()))
@@ -76,6 +78,11 @@ export class PostgresCloudRepository {
       if(!found.rows[0]){await client.query("UPDATE cloud_operations SET status='failed',last_error=$2::jsonb,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL WHERE id=$1",[operation.id,JSON.stringify({code:'resource_missing',message:'Queued operation resource no longer exists'})]);await client.query('COMMIT');return null;}
       await client.query('COMMIT');return{operation,instance:found.rows[0]};
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async renewOperationLease(operationId:string,workerId:string,leaseSeconds=60):Promise<boolean>{
+    if(!Number.isInteger(leaseSeconds)||leaseSeconds<10||leaseSeconds>600)throw new RepositoryError('invalid_lease','Lease must be 10 to 600 seconds',400);
+    const client=await this.pool.connect();
+    try{const result=await client.query("UPDATE cloud_operations SET lease_expires_at=now()+($3::int * interval '1 second') WHERE id=$1 AND status='running' AND lease_owner=$2 AND lease_expires_at>now() RETURNING id",[operationId,workerId,leaseSeconds]);return result.rowCount===1;}finally{client.release();}
   }
   async completeOperation(operationId:string,workerId:string,result:{ok:true;instanceState:'running'|'deleted';adapter:string}|{ok:false;code:string;message:string},retryable=false):Promise<void>{
     const client=await this.pool.connect();
