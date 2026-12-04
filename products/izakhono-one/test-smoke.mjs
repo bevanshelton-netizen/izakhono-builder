@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 const port=8899;
-const child=spawn(process.execPath,['server-entry.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});
+const child=spawn(process.execPath,['server-entry.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port),SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:'',IZAKHONO_CONTROL_TOKEN:'',IZAKHONO_NODE_TOKENS_JSON:''},stdio:['ignore','pipe','pipe']});
 const waitForServer=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('server start timeout')),5000);const onData=chunk=>{if(String(chunk).includes('IZAKHONO_ONE_ENGINE=READY')){clearTimeout(timer);child.stdout.off('data',onData);resolve();}};child.stdout.on('data',onData);child.once('error',reject);});
 try{await waitForServer;const get=async path=>{const response=await fetch(`http://127.0.0.1:${port}${path}`);return{status:response.status,body:await response.json()};};
 const health=await get('/health');if(health.status!==200||health.body.status!=='ok'||health.body.parallelPillars!==7||health.body.serviceContracts!==7||health.body.pillarAdapters!==7||!health.body.nodeControl)throw new Error('health contract failed');
