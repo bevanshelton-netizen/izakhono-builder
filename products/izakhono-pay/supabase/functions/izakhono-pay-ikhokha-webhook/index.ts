@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
     // amount. Resolve the immutable link intent and original transaction first.
     const { data: intent, error: intentError } = await sb
       .from("pay_ikhokha_payment_link_intents")
-      .select("id,transaction_id,external_transaction_id,amount_minor,currency,paylink_id")
+      .select("id,transaction_id,provider_connection_id,external_transaction_id,amount_minor,currency,paylink_id")
       .eq("paylink_id", paylinkId)
       .eq("external_transaction_id", externalTransactionId)
       .maybeSingle();
@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: transaction, error: transactionError } = await sb
       .from("pay_payment_transactions")
-      .select("id,external_reference,amount,currency,status,provider_requested,provider_payment_id")
+      .select("id,external_reference,amount,currency,status,provider_requested,provider_connection_id,provider_payment_id")
       .eq("id", intent.transaction_id)
       .maybeSingle();
     if (transactionError) throw transactionError;
@@ -117,6 +117,7 @@ Deno.serve(async (req: Request) => {
       transaction.currency?.toUpperCase() !== "ZAR" ||
       intent.currency?.toUpperCase() !== "ZAR" ||
       intent.paylink_id !== paylinkId ||
+      transaction.provider_connection_id !== intent.provider_connection_id ||
       majorToMinorUnits(transaction.amount) !== String(intent.amount_minor) ||
       (transaction.provider_payment_id && transaction.provider_payment_id !== paylinkId) ||
       !["created", "pending", "succeeded", "failed"].includes(transaction.status)
@@ -145,8 +146,12 @@ Deno.serve(async (req: Request) => {
     } catch {
       return new Response(JSON.stringify({ ok: false, status: "awaiting_authoritative_reconciliation", retry_recommended: true, reason: "provider_status_response_invalid", event_id: eventRecordId, fulfilment_released: false }), { status: 503, headers });
     }
+    const statusRecords = Array.isArray(statusPayload) ? statusPayload : [statusPayload];
+    if (statusRecords.length !== 1 || !statusRecords[0] || typeof statusRecords[0] !== "object") {
+      return new Response(JSON.stringify({ ok: false, status: "manual_review", reason: "provider_status_response_ambiguous", event_id: eventRecordId, fulfilment_released: false }), { status: 409, headers });
+    }
     const authoritative = verifyAuthoritativeStatus(
-      Array.isArray(statusPayload) ? statusPayload[0] : statusPayload,
+      statusRecords[0],
       { paylinkId, amountMinor: String(intent.amount_minor), currency: String(intent.currency) },
     );
     if (!authoritative.ok) {
