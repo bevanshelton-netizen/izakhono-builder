@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chooseHost,PlacementError,validateHostHeartbeat,type CloudHost} from './host-registry.js';
 const now=new Date().toISOString();
 const host=(id:string,overrides:Partial<CloudHost>={}):CloudHost=>({id,identity:'host-identity-'+id,region:'za-jhb-1',zone:'zone-a',failureDomain:'rack-'+id,status:'ready',verifiedAt:now,lastHeartbeatAt:now,capacity:{vcpu:16,memoryMb:65536,diskGb:1000},reserved:{vcpu:0,memoryMb:0,diskGb:0},capabilities:['kvm','cloud-init'],...overrides});
-const request={projectId:'prj_test',resources:{vcpu:2,memoryMb:4096,diskGb:60},requiredCapabilities:['kvm']};
+const request={projectId:'prj_test',region:'za-jhb-1',resources:{vcpu:2,memoryMb:4096,diskGb:60},requiredCapabilities:['kvm']};
 const chosen=chooseHost([host('b'),host('a')],request);
 assert.equal(chosen.hostId,'a','placement is deterministic when capacity is equal');
 assert.deepEqual(chosen.reserved,request.resources);
