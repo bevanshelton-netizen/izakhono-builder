@@ -19,6 +19,8 @@ IZAKHONO owns the product source, API contracts, identity policy, tenant model, 
 
 IZAKHONO can own the software/control plane while physical execution capacity is separately operated by IZAKHONO or supplied by a replaceable approved runtime partner. This repository does not claim that data-centre facilities, public IP allocations, carrier links, redundant storage or 24/7 operations are already owned.
 
+See [`CAPACITY-AND-OWNERSHIP.md`](./CAPACITY-AND-OWNERSHIP.md) for the owned host-pool architecture, customer service scope, N+3 design target and hardware activation gates.
+
 ## Modules
 1. Identity and tenancy — organisations, projects, members, service identities, RBAC and scoped API credentials.
 2. Compute — instances, lifecycle, images, CPU/RAM/disk profiles, placement and provider adapters.
