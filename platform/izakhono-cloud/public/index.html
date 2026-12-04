@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>IZAKHONO CLOUD</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#f4f7fb;background:#0a111b;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#18304a 0,transparent 40%),#0a111b}
+header{padding:24px clamp(18px,4vw,48px);border-bottom:1px solid #253447;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand{display:flex;align-items:center;gap:13px}.mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#d8b45a,#f3e0a0);color:#142033;display:grid;place-items:center;font-weight:900;letter-spacing:-2px}.brand strong{letter-spacing:.12em}.brand small{display:block;color:#91a6bd;margin-top:3px}
+main{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,36px) 60px}.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:12px 0 24px}.eyebrow{color:#d9b65d;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.hero h1{font-size:clamp(30px,5vw,48px);margin:8px 0 6px;letter-spacing:-.045em}.muted{color:#9cafc2;line-height:1.55}.pill{border:1px solid #36516a;border-radius:99px;padding:7px 11px;color:#b7d3e7;font-size:12px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}.panel{background:rgba(17,29,43,.92);border:1px solid #26394e;border-radius:16px;padding:20px;min-width:0}.connect{grid-column:span 12}.metric{grid-column:span 3}.wide{grid-column:span 7}.side{grid-column:span 5}.panel h2{font-size:16px;margin:0 0 14px}.panel p{margin:0 0 14px}.fields{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}.field{grid-column:span 4}.field.full{grid-column:span 12}.field.half{grid-column:span 6}label{display:block;font-size:12px;color:#9cafc2;margin:0 0 6px}input,select{width:100%;background:#0b1521;border:1px solid #344b62;color:#f4f7fb;border-radius:9px;padding:11px 12px;font:inherit;min-width:0}input:focus,select:focus{outline:2px solid #c6a34f;outline-offset:1px}button{background:#d8b45a;color:#152234;border:0;border-radius:9px;padding:11px 15px;font-weight:800;cursor:pointer}button.secondary{background:#1d3146;color:#d9e8f5;border:1px solid #39516a}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.metrics{font-size:29px;font-weight:800;letter-spacing:-.04em}.metric small{display:block;color:#91a6bd;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}.list{display:grid;gap:9px}.item{border:1px solid #293c50;background:#0d1926;border-radius:10px;padding:12px;overflow-wrap:anywhere}.item strong{display:block;font-size:13px}.item small{display:block;color:#91a6bd;margin-top:5px}.status{font-size:12px;color:#d8b45a}.notice{border-left:3px solid #d8b45a;padding:10px 12px;background:#172638;color:#c5d5e4;font-size:12px;line-height:1.5;margin-top:14px}.error{color:#ff9c9c}.success{color:#9fe0b4}#message{min-height:20px;margin-top:10px;font-size:13px}.hidden{display:none}
+@media(max-width:800px){.metric{grid-column:span 6}.wide,.side{grid-column:span 12}.field{grid-column:span 6}}@media(max-width:480px){header{align-items:flex-start}.hero{display:block}.pill{display:inline-block;margin-top:8px}.metric{grid-column:span 6}.field,.field.half{grid-column:span 12}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="mark">IZ</div><div><strong>IZAKHONO CLOUD</strong><small>OWNED CLOUD CONTROL PLANE</small></div></div><span class="pill" id="connection">NOT CONNECTED</span></header>
+<main>
+<section class="hero"><div><div class="eyebrow">Infrastructure. Under our control.</div><h1>Cloud Command</h1><p class="muted">Manage projects, compute resources and usage through IZAKHONO's own control plane.</p></div><span class="pill">PRIVATE OWNER CONSOLE · v0.1</span></section>
+<div class="grid">
+<section class="panel connect"><h2>Secure connection</h2><div class="fields">
+<div class="field half"><label for="api">IZAKHONO CLOUD API URL</label><input id="api" type="url" value="https://cloud-api.izakhonoafrica.co.za" autocomplete="url"></div>
+<div class="field half"><label for="token">OWNER API TOKEN</label><input id="token" type="password" placeholder="izk_live_…" autocomplete="off" spellcheck="false"></div>
+</div><div class="actions"><button id="connect">Connect securely</button><button class="secondary" id="disconnect">Disconnect</button></div><div class="notice">Your API token stays in this browser tab's memory only. It is not saved to local storage, cookies or this page. Never share it or paste it into a public device.</div><div id="message" role="status" aria-live="polite"></div></section>
+<div class="panel metric"><small>Projects</small><div class="metrics" id="m-projects">—</div></div>
+<div class="panel metric"><small>Instances</small><div class="metrics" id="m-instances">—</div></div>
+<div class="panel metric"><small>vCPU allocated</small><div class="metrics" id="m-cpu">—</div></div>
+<div class="panel metric"><small>Memory (MB)</small><div class="metrics" id="m-memory">—</div></div>
+<section class="panel wide"><h2>Projects</h2><div class="fields"><div class="field half"><label for="project-name">PROJECT NAME</label><input id="project-name" maxlength="80" placeholder="e.g. IZAKHONO Core"></div><div class="field half"><label for="project-region">LOGICAL REGION</label><input id="project-region" maxlength="80" placeholder="e.g. za-jhb-1"></div></div><div class="actions"><button id="create-project" disabled>Create project</button><button class="secondary" id="refresh-projects" disabled>Refresh</button></div><div class="list" id="projects" style="margin-top:14px"><div class="muted">Connect to load projects.</div></div></section>
+<section class="panel side"><h2>Provision test instance</h2><p class="muted">The mock adapter simulates an instance. It does not create a real virtual machine.</p><div class="fields"><div class="field full"><label for="instance-project">PROJECT</label><select id="instance-project" disabled><option value="">Connect and choose a project</option></select></div><div class="field half"><label for="instance-name">INSTANCE NAME</label><input id="instance-name" maxlength="63" placeholder="web-01"></div><div class="field half"><label for="instance-profile">PROFILE</label><select id="instance-profile"><option value="small">Small · 1 vCPU · 1 GB</option><option value="standard">Standard · 2 vCPU · 4 GB</option><option value="compute">Compute · 4 vCPU · 8 GB</option></select></div><div class="field full"><label for="instance-image">IMMUTABLE IMAGE REFERENCE</label><input id="instance-image" placeholder="ubuntu-24.04@sha256:…"></div></div><div class="actions"><button id="create-instance" disabled>Provision mock instance</button><button class="secondary" id="refresh-instances" disabled>Refresh instances</button></div><div class="list" id="instances" style="margin-top:14px"><div class="muted">Connect and select a project.</div></div></section>
+<section class="panel connect"><h2>Operations & safeguards</h2><p class="muted">All provisioning is tenant-scoped, permission-checked, quota-checked and recorded. Real compute adapters remain disabled until separately reviewed and approved.</p><div class="notice">No live infrastructure has been provisioned by this console. Public DNS, production routes, provider billing and physical capacity are outside this mock-only test environment.</div></section>
+</div>
+</main>
+<script>
+(() => {
+  let token = '';
+  let api = '';
+  let projects = [];
+  let instances = [];
+  const $ = id => document.getElementById(id);
+  const message = (text, kind='') => { $('message').textContent=text; $('message').className=kind; };
+  const setConnected = value => { $('connection').textContent=value?'CONNECTED':'NOT CONNECTED'; $('connection').style.color=value?'#9fe0b4':'#b7d3e7'; ['create-project','refresh-projects','instance-project','create-instance','refresh-instances'].forEach(id=>$(id).disabled=!value); };
+  const request = async (path, options={}) => {
+    const response = await fetch(api.replace(/\/$/, '')+path,{...options,headers:{'authorization':'Bearer '+token,'content-type':'application/json',...(options.headers||{})}});
+    const data = await response.json().catch(()=>({error:'Invalid server response'}));
+    if(!response.ok) throw new Error(data.error||('HTTP '+response.status));
+    return data;
+  };
+  const renderProjects = () => {
+    $('projects').replaceChildren();
+    $('instance-project').replaceChildren();
+    if(!projects.length){$('projects').textContent='No projects yet.';$('instance-project').add(new Option('Create a project first',''));return;}
+    projects.forEach(p=>{
+      const card=document.createElement('div');card.className='item';
+      const title=document.createElement('strong');title.textContent=p.name;
+      const detail=document.createElement('small');detail.textContent=p.id+' · '+p.region;
+      card.append(title,detail);$('projects').append(card);
+      $('instance-project').add(new Option(p.name,p.id));
+    });
+  };
+  const renderInstances = () => {
+    $('instances').replaceChildren();
+    if(!instances.length){$('instances').textContent='No instances in this project.';return;}
+    instances.forEach(i=>{const card=document.createElement('div');card.className='item';const title=document.createElement('strong');title.textContent=i.name+' · '+i.state;const detail=document.createElement('small');detail.textContent=i.profile_id+' · '+i.vcpu+' vCPU · '+i.memory_mb+' MB · '+i.adapter;card.append(title,detail);$('instances').append(card);});
+  };
+  const refreshProjects = async () => { const data=await request('/v1/projects');projects=data.items||[];renderProjects();$('m-projects').textContent=projects.length; };
+  const refreshInstances = async () => { const projectId=$('instance-project').value;if(!projectId){instances=[];renderInstances();return;}const data=await request('/v1/compute/instances?project_id='+encodeURIComponent(projectId));instances=data.items||[];renderInstances();$('m-instances').textContent=instances.length;$('m-cpu').textContent=instances.reduce((n,x)=>n+Number(x.vcpu||0),0);$('m-memory').textContent=instances.reduce((n,x)=>n+Number(x.memory_mb||0),0); };
+  $('connect').addEventListener('click',async()=>{try{api=$('api').value.trim();token=$('token').value.trim();if(!/^https:\/\//.test(api)||!token.startsWith('izk_live_'))throw new Error('Enter the HTTPS API address and a valid IZAKHONO owner token.');await request('/v1/health',{headers:{}}).catch(()=>{});await refreshProjects();setConnected(true);$('token').value='';message('Connected. Token retained in memory only.','success');if(projects.length){$('instance-project').value=projects[0].id;await refreshInstances();}}catch(e){token='';setConnected(false);message(e.message,'error');}});
+  $('disconnect').addEventListener('click',()=>{token='';api='';projects=[];instances=[];$('token').value='';renderProjects();renderInstances();setConnected(false);['m-projects','m-instances','m-cpu','m-memory'].forEach(id=>$(id).textContent='—');message('Disconnected.');});
+  $('refresh-projects').addEventListener('click',async()=>{try{await refreshProjects();message('Projects refreshed.','success');}catch(e){message(e.message,'error');}});
+  $('create-project').addEventListener('click',async()=>{try{const name=$('project-name').value.trim();const region=$('project-region').value.trim();await request('/v1/projects',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()+'-project'},body:JSON.stringify({name,region})});await refreshProjects();message('Project created.','success');}catch(e){message(e.message,'error');}});
+  $('instance-project').addEventListener('change',async()=>{try{await refreshInstances();}catch(e){message(e.message,'error');}});
+  $('refresh-instances').addEventListener('click',async()=>{try{await refreshInstances();message('Instances refreshed.','success');}catch(e){message(e.message,'error');}});
+  $('create-instance').addEventListener('click',async()=>{try{const projectId=$('instance-project').value;const name=$('instance-name').value.trim();const profile_id=$('instance-profile').value;const image=$('instance-image').value.trim();await request('/v1/compute/instances',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()+'-instance'},body:JSON.stringify({project_id:projectId,name,profile_id,image})});await refreshInstances();message('Mock instance created. No external compute was used.','success');}catch(e){message(e.message,'error');}});
+  setConnected(false);
+})();
+</script>
+</body>
+</html>
