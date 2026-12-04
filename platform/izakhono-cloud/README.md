@@ -32,10 +32,10 @@ IZAKHONO can own the software/control plane while physical execution capacity is
 10. Security — least privilege, secrets isolation, audit, encryption, backups and recovery.
 
 ## Local validation
-Run `npm run cloud:control-plane:test`, `npm run cloud:operations:test`, `npm run cloud:provider:test` and `npm run cloud:control-plane:typecheck` from the repository root. Apply PostgreSQL migrations in order: `migrations/postgres/0001_control_plane.sql`, then `migrations/postgres/0002_operation_leases.sql`. The mock adapter makes no network calls and creates no billable resources.
+Run `npm run cloud:control-plane:test`, `npm run cloud:operations:test`, `npm run cloud:host-api:test`, `npm run cloud:provider:test`, `npm run cloud:control-plane:typecheck` and `npm run cloud:host-api:typecheck` from the repository root. Validate the isolated native runtime with `npm install --prefix platform/izakhono-cloud/host-runtime` and `npm run typecheck --prefix platform/izakhono-cloud/host-runtime`. Apply PostgreSQL migrations in order: `migrations/postgres/0001_control_plane.sql`, then `migrations/postgres/0002_operation_leases.sql`. The mock adapter makes no network calls and creates no billable resources.
 
 ## Activation gates
 Follow `DEPLOYMENT-GATES.md`. The intended owned deployment is the native IZAKHONO HOST runtime with PostgreSQL using `migrations/postgres/0001_control_plane.sql`. The current Worker/D1 implementation is a compatibility prototype, not a requirement and not the production source of truth. Do not deploy either path until the runtime/account is explicitly approved, database identity is configured, secrets are stored securely and a private test plan is approved.
 
 ## No-cost safety boundary
-No provider purchase, paid resource creation, DNS/MX/nameserver change, firewall exposure or production route change is performed by this branch. Real compute provisioning remains disabled until a reviewed adapter, verified execution host and explicit cost approval exist. The durable queue and worker runner are implemented as code, but are not deployed or connected to a live executor.
+No provider purchase, paid resource creation, DNS/MX/nameserver change, firewall exposure or production route change is performed by this branch. Real compute provisioning remains disabled until a reviewed adapter, verified execution host and explicit cost approval exist. The durable queue, worker runner, native HOST API and server entrypoint are implemented as code, but are not deployed or connected to a live executor or database.
