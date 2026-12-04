@@ -9,6 +9,11 @@ on:
       - 'infra/izakhono-control-plane/controller/src/node01-mail-bridge.test.js'
       - 'infra/izakhono-ci/**'
       - 'products/izakhono-mail/runtime-v1/**'
+      - 'mail/identities.json'
+      - 'products/izakhono-mail/**'
+      - 'products/izakhono-host/mail/**'
+      - 'products/izakhono-host/docker-compose.owned.yml'
+      - 'products/izakhono-host/edge/Caddyfile'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/izakhono-mail-ci.yml'
@@ -20,6 +25,11 @@ on:
       - 'infra/izakhono-control-plane/controller/src/node01-mail-bridge.test.js'
       - 'infra/izakhono-ci/**'
       - 'products/izakhono-mail/runtime-v1/**'
+      - 'mail/identities.json'
+      - 'products/izakhono-mail/**'
+      - 'products/izakhono-host/mail/**'
+      - 'products/izakhono-host/docker-compose.owned.yml'
+      - 'products/izakhono-host/edge/Caddyfile'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/izakhono-mail-ci.yml'
@@ -105,6 +115,9 @@ jobs:
           node --check infra/mail-stack/engine/smtp-transport.mjs
           node --check infra/mail-stack/engine/mail-worker.mjs
           node --check infra/mail-stack/engine/mail-api.mjs
+
+      - name: Validate IZAKHONO MAIL product unit tests
+        run: npm test --prefix products/izakhono-mail
 
       - name: Validate runtime-v1 shell scripts
         working-directory: products/izakhono-mail/runtime-v1
