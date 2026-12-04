@@ -54,10 +54,10 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ ok: false, error: "invalid_webhook_signature" }), { status: 401, headers });
     }
 
-    const paylinkId = String(body.paylinkID || "");
-    const externalTransactionId = String(body.externalTransactionID || "");
-    const paymentStatus = String(body.status || "").toUpperCase();
-    const responseCode = String(body.responseCode || "");
+    const paylinkId = String(body.paylinkID || "").trim();
+    const externalTransactionId = String(body.externalTransactionID || "").trim();
+    const paymentStatus = String(body.status || "").trim().toUpperCase();
+    const responseCode = String(body.responseCode || "").trim();
     if (!paylinkId || !externalTransactionId || !["SUCCESS", "FAILURE"].includes(paymentStatus)) {
       throw new Error("ikhokha_webhook_fields_invalid");
     }
