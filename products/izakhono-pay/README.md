@@ -58,3 +58,8 @@ Settlement-fee reconciliation remains a separate step and requires the provider 
 - The obsolete `izakhono-pay-merchant` endpoint is retired; it called legacy RPC names that are not part of the current schema.
 - The non-executing provider bridge stub fails closed and must not be treated as a provider integration.
 - Benefits evaluation is an internal service operation only. It requires the Supabase service-role bearer, a verified succeeded iKhokha transaction, exact stored amount/currency, a customer UUID and transaction-derived idempotency. Client-supplied payment events cannot create benefits.
+
+
+## I-CONNECT activation boundary
+
+A provider-confirmed iKhokha payment can update the IZA-PAY transaction record, but it does not automatically release service fulfilment. If the transaction is linked to an I-CONNECT onboarding intent, the processor asks the Fortress activation gate for permission before calling customer onboarding. The gate is a pure decision function: it requires a bound, ready provider connection, the checkout capability, the provider account reference and an explicit live-gate decision of GO. If any condition is absent, the payment is recorded while customer entitlement activation remains blocked. The payment webhook reports this activation state and never bypasses the gate.
