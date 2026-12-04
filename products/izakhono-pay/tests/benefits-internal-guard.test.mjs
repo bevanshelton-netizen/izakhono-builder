@@ -15,6 +15,8 @@ const transaction = {
   amount: "99.95",
   currency: "ZAR",
   status: "succeeded",
+  provider_requested: "ikhokha",
+  provider_payment_id: "PL-1",
 };
 
 test("internal service token comparison is exact", () => {
@@ -32,6 +34,7 @@ test("benefit customer and transaction IDs must be UUIDs", () => {
 test("benefits require a succeeded transaction and exact optional amount/currency", () => {
   assert.deepEqual(verifyBenefitTransaction(transaction, { amount: "99.95", currency: "ZAR" }), { ok: true });
   assert.equal(verifyBenefitTransaction({ ...transaction, status: "pending" }, {}).reason, "payment_not_verified_succeeded");
+  assert.equal(verifyBenefitTransaction({ ...transaction, provider_payment_id: null }, {}).reason, "provider_payment_not_authoritatively_verified");
   assert.equal(verifyBenefitTransaction(transaction, { amount: "99.94", currency: "ZAR" }).reason, "amount_mismatch");
   assert.equal(verifyBenefitTransaction(transaction, { amount: "99.95", currency: "USD" }).reason, "currency_mismatch");
 });
