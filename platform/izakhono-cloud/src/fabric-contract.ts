@@ -51,6 +51,8 @@ export function validateWorkloadSpec(spec:WorkloadSpec):void {
 export async function verifyAgentAttestation(transport:AgentTransport,verifier:ReceiptVerifier,hostId:string,nonce:string,required:Partial<AgentCapabilities>={}):Promise<AgentCapabilities>{
   if(!hostId||nonce.length<24)throw new FabricProtocolError('invalid_challenge','Host ID and a strong challenge nonce are required');
   const attestation=await transport.attest(hostId,nonce);
+  const attestedAt=Date.parse(attestation.issuedAt);
+  if(!Number.isFinite(attestedAt)||Math.abs(Date.now()-attestedAt)>60_000||!attestation.identity.keyId||!attestation.identity.certificateFingerprint)throw new FabricProtocolError('stale_attestation','Host attestation is stale or missing identity material');
   if(attestation.identity.hostId!==hostId||attestation.nonce!==nonce||!await verifier.verifyAttestation(attestation,hostId,nonce))throw new FabricProtocolError('attestation_failed','Host identity could not be cryptographically verified');
   const caps=attestation.capabilities;
   if(required.protocolVersion&&caps.protocolVersion!==required.protocolVersion)throw new FabricProtocolError('protocol_mismatch','Host agent protocol version is not approved');
@@ -61,6 +63,8 @@ export async function verifyAgentAttestation(transport:AgentTransport,verifier:R
 export async function applyVerifiedWorkload(transport:AgentTransport,verifier:ReceiptVerifier,hostId:string,spec:WorkloadSpec):Promise<ExecutionReceipt>{
   validateWorkloadSpec(spec);
   const receipt=await transport.applyDesiredState(hostId,spec);
+  const receivedAt=Date.parse(receipt.issuedAt);
+  if(!Number.isFinite(receivedAt)||Math.abs(Date.now()-receivedAt)>60_000||!Number.isSafeInteger(receipt.agentSequence)||receipt.agentSequence<1||!receipt.keyId)throw new FabricProtocolError('stale_receipt','Execution receipt is stale or incomplete');
   if(receipt.hostId!==hostId||receipt.workloadId!==spec.workloadId||receipt.imageDigest!==spec.imageDigest||!await verifier.verifyReceipt(receipt,hostId,spec.workloadId))
     throw new FabricProtocolError('receipt_unverified','Execution receipt failed identity, image or cryptographic verification');
   if(receipt.state!=='running')throw new FabricProtocolError('execution_not_running','Host did not confirm the requested workload is running');
