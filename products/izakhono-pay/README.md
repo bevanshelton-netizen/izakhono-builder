@@ -43,3 +43,10 @@ Supabase Edge Function source is versioned under `supabase/functions/`. See [iKh
 ## Live status
 
 The internal iKhokha-labeled acceptance suite passed 6/6 checks without calling the provider or moving money. The platform remains controlled-pilot only until provider credentials, account binding, acquiring approval, external provider testing and public-domain DNS/SSL are verified.
+
+
+## iKhokha authoritative reconciliation
+
+The iKhokha webhook is treated as a signed notification, not proof of payment. The webhook handler resolves the immutable payment-link intent, checks the original transaction, queries iKhokha's external-reference status endpoint, and only then updates payment state when the returned paylink ID and amount match exactly. Only ZAR is supported by this status-reconciliation contract.
+
+Settlement-fee reconciliation remains a separate step and requires the provider settlement report; the payment-status endpoint does not prove the actual fee. Fulfilment is not released by the webhook. The live activation gate remains closed until provider credentials, provider-account binding, SARB/acquiring evidence and external end-to-end testing are verified.
