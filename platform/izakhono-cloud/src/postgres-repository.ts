@@ -1,7 +1,7 @@
 export interface PgResult<Row> { rows: Row[]; rowCount: number; }
 export interface PgClient { query<Row = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<PgResult<Row>>; release(): void; }
 export interface PgPool { connect(): Promise<PgClient>; }
-export type CloudPermission = 'projects.read'|'projects.create'|'compute.instances.read'|'compute.instances.create'|'compute.instances.delete'|'usage.read'|'tokens.manage';
+export type CloudPermission = 'projects.read'|'projects.create'|'compute.instances.read'|'compute.instances.create'|'compute.instances.delete'|'usage.read'|'tokens.manage'|'tokens.manage';
 export interface PgPrincipal { tokenId: string; subject: string; organizationId: string; permissions: CloudPermission[]; projectIds: string[]; }
 export interface PgProject { id: string; organization_id: string; name: string; region: string; }
 export interface PgInstance { id: string; organization_id: string; project_id: string; name: string; profile_id: string; vcpu: number; memory_mb: number; disk_gb: number; image: string; state: string; adapter: string; }
@@ -158,6 +158,48 @@ export class PostgresCloudRepository {
       const result=await client.query("UPDATE cloud_api_tokens SET revoked_at=now() WHERE id=$1 AND organization_id=$2 AND revoked_at IS NULL AND subject<>'IZAKHONO cloud owner' RETURNING id,project_ids",[tokenId,principal.organizationId]);
       if(!result.rows[0])throw new RepositoryError('token_not_found','Revocable project token not found',404);
       await audit(client,principal,'tokens.revoke','allowed',{tokenId},null);
+      await client.query('COMMIT');
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async issueToken(principal:PgPrincipal,input:{subject:string;permissions:CloudPermission[];projectIds:string[];expiresAt?:string}):Promise<{token:string;tokenId:string;expiresAt:string|null}>{
+    requirePermission(principal,'tokens.manage');
+    const subject=input.subject.trim();
+    if(subject.length<2||subject.length>100)throw new RepositoryError('invalid_subject','Token subject must contain 2 to 100 characters',400);
+    const allowed:CloudPermission[]=['projects.read','projects.create','compute.instances.read','compute.instances.create','compute.instances.delete','usage.read','tokens.manage'];
+    const permissions=[...new Set(input.permissions)];
+    if(!permissions.length||permissions.some(p=>!allowed.includes(p)))throw new RepositoryError('invalid_permissions','Token permissions contain an unsupported value',400);
+    const projectIds=[...new Set(input.projectIds)];
+    if(projectIds.length>100)throw new RepositoryError('invalid_project_scope','A token may be scoped to at most 100 projects',400);
+    let expiresAt:string|null=null;
+    if(input.expiresAt){
+      const expiry=new Date(input.expiresAt);
+      if(!Number.isFinite(expiry.getTime())||expiry.getTime()<=Date.now()+60_000||expiry.getTime()>Date.now()+365*24*60*60*1000)throw new RepositoryError('invalid_expiry','Token expiry must be between one minute and one year from now',400);
+      expiresAt=expiry.toISOString();
+    }else expiresAt=new Date(Date.now()+90*24*60*60*1000).toISOString();
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      if(projectIds.length){
+        const scoped=await client.query<{id:string}>('SELECT id FROM cloud_projects WHERE organization_id=$1 AND id=ANY($2::text[])',[principal.organizationId,projectIds]);
+        if(scoped.rows.length!==projectIds.length)throw new RepositoryError('invalid_project_scope','One or more projects are outside the organisation',400);
+      }
+      const bytes=crypto.getRandomValues(new Uint8Array(48));const binary=Array.from(bytes,x=>String.fromCharCode(x)).join('');
+      const token='izk_live_'+btoa(binary).replace(/=/g,'').replace(/\\+/g,'-').replace(/\\//g,'_');
+      const tokenId=makeId('tok');const tokenHash=await sha256(token);
+      await client.query('INSERT INTO cloud_api_tokens(id,token_hash,organization_id,subject,permissions,project_ids,expires_at) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7)',[tokenId,tokenHash,principal.organizationId,subject,JSON.stringify(permissions),JSON.stringify(projectIds),expiresAt]);
+      await audit(client,principal,'tokens.issue','allowed',{tokenId,subject,permissions,projectIds,expiresAt});
+      await client.query('COMMIT');return{token,tokenId,expiresAt};
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async revokeToken(principal:PgPrincipal,tokenId:string):Promise<void>{
+    requirePermission(principal,'tokens.manage');
+    if(tokenId===principal.tokenId)throw new RepositoryError('self_revoke_denied','Use a separate owner token to revoke this credential',409);
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const updated=await client.query('UPDATE cloud_api_tokens SET revoked_at=now() WHERE id=$1 AND organization_id=$2 AND revoked_at IS NULL RETURNING id',[tokenId,principal.organizationId]);
+      if(updated.rowCount!==1)throw new RepositoryError('token_not_found','Token not found or already revoked',404);
+      await audit(client,principal,'tokens.revoke','allowed',{tokenId});
       await client.query('COMMIT');
     }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
