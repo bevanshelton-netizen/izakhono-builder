@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { CloudControlPlane, CloudError, type Principal } from './control-plane';
 import { MockComputeAdapter } from './mock-adapter';
 
+async function main() {
 const adapter = new MockComputeAdapter();
 let next = 0;
 const cloud = new CloudControlPlane({ adapter, profiles: [{ id: 'small', vcpu: 1, memoryMb: 1024, diskGb: 20 }, { id: 'large', vcpu: 4, memoryMb: 8192, diskGb: 100 }], quota: { maxInstances: 2, maxVcpu: 3, maxMemoryMb: 4096 }, id: () => `id-${++next}`, now: () => new Date('2026-12-04T12:00:00.000Z') });
@@ -27,3 +28,6 @@ assert.equal(cloud.getUsage(owner, project.id).instances, 0);
 assert.ok(cloud.store.audit.some(e => e.outcome === 'denied' && e.action === 'compute.instances.create'), 'denied actions are audited');
 assert.ok(cloud.store.audit.length >= 4, 'allowed and denied actions are audited');
 console.log('IZAKHONO CLOUD control-plane tests passed');
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
