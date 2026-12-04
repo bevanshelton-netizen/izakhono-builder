@@ -14,6 +14,11 @@ const requirePermission=(principal:PgPrincipal, permission:CloudPermission)=>{if
 const audit=async(client:PgClient,principal:PgPrincipal,action:string,outcome:'allowed'|'denied',detail:Record<string,unknown>={},projectId:string|null=null)=>{await client.query('INSERT INTO cloud_audit_events(id,organization_id,project_id,actor,action,outcome,detail) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[makeId('audit'),principal.organizationId,projectId,principal.subject,action,outcome,JSON.stringify(detail)]);};
 
 /** PostgreSQL persistence adapter for the IZAKHONO-owned HOST runtime. No provider SDK or vendor API is used here. */
+
+export interface PgClaimedOperation extends PgOperation { attempts:number; lease_owner:string; }
+export interface PgClaimedWork { operation:PgClaimedOperation; instance:PgInstance; }
+
+/** Durable queue operations. Claims are exclusive across concurrent workers and leases expire after worker loss. */
 export class PostgresCloudRepository {
   constructor(private readonly pool:PgPool) {}
   async authenticate(rawToken:string):Promise<PgPrincipal|null>{
@@ -31,5 +36,67 @@ export class PostgresCloudRepository {
     const client=await this.pool.connect();try{await client.query('BEGIN');const project=await client.query('SELECT id FROM cloud_projects WHERE id=$1 AND organization_id=$2 FOR UPDATE',[input.projectId,principal.organizationId]);if(!project.rows[0])throw new RepositoryError('project_not_found','Project not found in caller scope',404);const old=await client.query<{resource_id:string}>('SELECT resource_id FROM cloud_idempotency WHERE organization_id=$1 AND scope=$2 AND idem_key=$3',[principal.organizationId,`instance:${input.projectId}`,idempotencyKey]);if(old.rows[0]){const existing=await client.query<PgInstance>('SELECT * FROM cloud_instances WHERE id=$1',[old.rows[0].resource_id]);const operation=await client.query<PgOperation>('SELECT * FROM cloud_operations WHERE resource_id=$1 AND kind=$2 ORDER BY created_at DESC LIMIT 1',[old.rows[0].resource_id,'compute.instance.create']);if(existing.rows[0]&&operation.rows[0]){await client.query('COMMIT');return{instance:existing.rows[0],operation:operation.rows[0]};}}const quota=await client.query<any>('SELECT max_instances,max_vcpu,max_memory_mb FROM cloud_quotas WHERE organization_id=$1 FOR UPDATE',[principal.organizationId]);const q=quota.rows[0];if(!q)throw new RepositoryError('quota_missing','Organisation quota is not configured',409);const usage=await client.query<any>("SELECT COUNT(*)::int AS n,COALESCE(SUM(vcpu),0)::int AS cpu,COALESCE(SUM(memory_mb),0)::bigint AS mem FROM cloud_instances WHERE organization_id=$1 AND state NOT IN ('deleted','failed')",[principal.organizationId]);const u=usage.rows[0];if(Number(u.n)+1>q.max_instances||Number(u.cpu)+profile.vcpu>q.max_vcpu||Number(u.mem)+profile.memory_mb>q.max_memory_mb){await audit(client,principal,'compute.instances.create','denied',{reason:'quota_exceeded',profileId:input.profileId},input.projectId);await client.query('COMMIT');throw new RepositoryError('quota_exceeded','Organisation quota exceeded',409);}const instanceId=makeId('vm');const opId=makeId('op');const instance=(await client.query<PgInstance>("INSERT INTO cloud_instances(id,organization_id,project_id,name,profile_id,vcpu,memory_mb,disk_gb,image,state,adapter) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'requested','pending') RETURNING *",[instanceId,principal.organizationId,input.projectId,input.name,input.profileId,profile.vcpu,profile.memory_mb,profile.disk_gb,input.image])).rows[0];const operation=(await client.query<PgOperation>("INSERT INTO cloud_operations(id,organization_id,project_id,kind,status,resource_id) VALUES($1,$2,$3,'compute.instance.create','queued',$4) RETURNING *",[opId,principal.organizationId,input.projectId,instanceId])).rows[0];await client.query('INSERT INTO cloud_idempotency(organization_id,scope,idem_key,resource_id) VALUES($1,$2,$3,$4)',[principal.organizationId,`instance:${input.projectId}`,idempotencyKey,instanceId]);await audit(client,principal,'compute.instances.create','allowed',{instanceId,profileId:input.profileId,adapter:'pending'},input.projectId);await client.query('COMMIT');return{instance,operation};}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
   async getOperation(principal:PgPrincipal,operationId:string):Promise<PgOperation>{requirePermission(principal,'compute.instances.read');const client=await this.pool.connect();try{const result=await client.query<PgOperation>('SELECT * FROM cloud_operations WHERE id=$1 AND organization_id=$2 AND project_id=ANY($3::text[])',[operationId,principal.organizationId,principal.projectIds]);if(!result.rows[0])throw new RepositoryError('operation_not_found','Operation not found in caller scope',404);return result.rows[0];}finally{client.release();}}
+  async requestDeleteInstance(principal:PgPrincipal,instanceId:string,confirmation:string):Promise<PgOperation>{
+    requirePermission(principal,'compute.instances.delete');
+    if(!confirmation||confirmation.length<20)throw new RepositoryError('confirmation_required','A valid explicit destruction confirmation is required',403);
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const found=await client.query<PgInstance>("SELECT * FROM cloud_instances WHERE id=$1 AND organization_id=$2 AND project_id=ANY($3::text[]) FOR UPDATE",[instanceId,principal.organizationId,principal.projectIds]);
+      const instance=found.rows[0];if(!instance)throw new RepositoryError('instance_not_found','Instance not found in caller scope',404);
+      if(instance.state==='deleted'){const old=await client.query<PgOperation>("SELECT * FROM cloud_operations WHERE resource_id=$1 AND kind='compute.instance.delete' ORDER BY created_at DESC LIMIT 1",[instanceId]);if(old.rows[0]){await client.query('COMMIT');return old.rows[0];}}
+      if(instance.state==='deleting'){const old=await client.query<PgOperation>("SELECT * FROM cloud_operations WHERE resource_id=$1 AND kind='compute.instance.delete' AND status IN ('queued','running') ORDER BY created_at DESC LIMIT 1",[instanceId]);if(old.rows[0]){await client.query('COMMIT');return old.rows[0];}}
+      if(instance.state==='failed')throw new RepositoryError('instance_state_conflict','Failed instances require operator review before deletion',409);
+      await client.query("UPDATE cloud_instances SET state='deleting' WHERE id=$1",[instanceId]);
+      const op=(await client.query<PgOperation>("INSERT INTO cloud_operations(id,organization_id,project_id,kind,status,resource_id) VALUES($1,$2,$3,'compute.instance.delete','queued',$4) RETURNING *",[makeId('op'),principal.organizationId,instance.project_id,instanceId])).rows[0];
+      await audit(client,principal,'compute.instances.delete','allowed',{instanceId,queued:true},instance.project_id);
+      await client.query('COMMIT');return op;
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async claimNextOperation(workerId:string,leaseSeconds=60):Promise<PgClaimedWork|null>{
+    if(!/^[a-zA-Z0-9._:-]{3,100}$/.test(workerId))throw new RepositoryError('invalid_worker_id','Invalid worker identity',400);
+    if(!Number.isInteger(leaseSeconds)||leaseSeconds<10||leaseSeconds>600)throw new RepositoryError('invalid_lease','Lease must be 10 to 600 seconds',400);
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const claimed=await client.query<PgClaimedOperation>(`WITH candidate AS (
+        SELECT id FROM cloud_operations
+        WHERE (status='queued' OR (status='running' AND lease_expires_at < now()))
+          AND attempts < 8
+        ORDER BY created_at ASC
+        FOR UPDATE SKIP LOCKED LIMIT 1
+      )
+      UPDATE cloud_operations op SET status='running',attempts=op.attempts+1,lease_owner=$1,
+        lease_expires_at=now()+($2::int * interval '1 second'),last_error=NULL
+      FROM candidate WHERE op.id=candidate.id
+      RETURNING op.*`,[workerId,leaseSeconds]);
+      if(!claimed.rows[0]){await client.query('COMMIT');return null;}
+      const operation=claimed.rows[0];
+      const found=await client.query<PgInstance>('SELECT * FROM cloud_instances WHERE id=$1 AND organization_id=$2 FOR UPDATE',[operation.resource_id,operation.organization_id]);
+      if(!found.rows[0]){await client.query("UPDATE cloud_operations SET status='failed',last_error=$2::jsonb,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL WHERE id=$1",[operation.id,JSON.stringify({code:'resource_missing',message:'Queued operation resource no longer exists'})]);await client.query('COMMIT');return null;}
+      await client.query('COMMIT');return{operation,instance:found.rows[0]};
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
+  async completeOperation(operationId:string,workerId:string,result:{ok:true;instanceState:'running'|'deleted';adapter:string}|{ok:false;code:string;message:string},retryable=false):Promise<void>{
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      const op=await client.query<PgOperation & {attempts:number}>('SELECT * FROM cloud_operations WHERE id=$1 AND status=\'running\' AND lease_owner=$2 FOR UPDATE',[operationId,workerId]);
+      if(!op.rows[0])throw new RepositoryError('lease_lost','Worker no longer owns this operation lease',409);
+      if(result.ok){
+        const state=result.instanceState;
+        await client.query('UPDATE cloud_instances SET state=$2,adapter=$3,deleted_at=CASE WHEN $2=\'deleted\' THEN now() ELSE NULL END WHERE id=$1',[op.rows[0].resource_id,state,result.adapter]);
+        await client.query("UPDATE cloud_operations SET status='succeeded',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,last_error=NULL WHERE id=$1",[operationId]);
+      }else{
+        const attempts=op.rows[0].attempts||1;
+        const retry=retryable&&attempts<8;
+        await client.query('UPDATE cloud_instances SET state=$2 WHERE id=$1',[op.rows[0].resource_id,retry?(op.rows[0].kind==='compute.instance.delete'?'deleting':'requested'):'failed']);
+        await client.query(`UPDATE cloud_operations SET status=$2,completed_at=CASE WHEN $2='failed' THEN now() ELSE NULL END,
+          lease_owner=NULL,lease_expires_at=NULL,last_error=$3::jsonb WHERE id=$1`,
+          [operationId,retry?'queued':'failed',JSON.stringify({code:result.code,message:result.message})]);
+      }
+      await client.query('COMMIT');
+    }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  }
   async getUsage(principal:PgPrincipal,projectId:string){requirePermission(principal,'usage.read');if(!principal.projectIds.includes(projectId))throw new RepositoryError('project_not_found','Project not found in caller scope',404);const client=await this.pool.connect();try{const result=await client.query<any>("SELECT COUNT(*)::int AS instances,COALESCE(SUM(vcpu),0)::int AS vcpu,COALESCE(SUM(memory_mb),0)::bigint AS memory_mb,COALESCE(SUM(disk_gb),0)::int AS disk_gb FROM cloud_instances WHERE organization_id=$1 AND project_id=$2 AND state NOT IN ('deleted','failed')",[principal.organizationId,projectId]);return{projectId,usage:result.rows[0]};}finally{client.release();}}
 }
