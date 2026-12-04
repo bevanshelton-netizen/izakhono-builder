@@ -48,11 +48,14 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     if (!node.node_id) return { ok: false, status: 400, reason: 'node_id_required' };
     const gate = authorizeRequest({ principal, action: 'manage', resource: `service:node-control:${node.node_id}`, sensitive: true });
     if (gate.decision !== 'allow') return { ok: false, status: gate.decision === 'review' ? 202 : 403, reason: `fortress_${gate.decision}`, gate };
-    const existing = (await store.read(node.node_id)).node;
+    const current = await store.read(node.node_id);
+    if (!current.ok) return { ok: false, status: 503, reason: current.reason || 'node_registry_read_failed' };
+    const existing = current.node;
     const registered = normalizeNode({ ...existing, ...node, state: 'registered', registered_at: existing?.registered_at || now(), last_seen_at: now() });
     const saved = await store.upsert(registered);
     if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(node.node_id, 'node.registered', { state: registered.state, environment: registered.environment });
+    const recorded = await event(node.node_id, 'node.registered', { state: registered.state, environment: registered.environment });
+    if (!recorded?.ok) return { ok: false, status: 503, reason: 'node_event_persistence_failed', state_persisted: true, node: registered };
     return { ok: true, node: registered, gate };
   }
 
@@ -69,7 +72,8 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     if (updated.state === 'ready' && updated.health !== 'healthy') updated.state = 'registered';
     const saved = await store.upsert(updated);
     if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'node.heartbeat', { health: updated.health, state: updated.state, revision: updated.revision });
+    const recorded = await event(nodeId, 'node.heartbeat', { health: updated.health, state: updated.state, revision: updated.revision });
+    if (!recorded?.ok) return { ok: false, status: 503, reason: 'node_event_persistence_failed', state_persisted: true, node: updated };
     return { ok: true, node: updated };
   }
 
@@ -91,7 +95,8 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const desired = normalizeNode({ ...existing, desired_workload: { revision, authorized_at: now() } });
     const saved = await store.upsert(desired);
     if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'workload.authorized', { revision }, input.correlation_id || null);
+    const recorded = await event(nodeId, 'workload.authorized', { revision }, input.correlation_id || null);
+    if (!recorded?.ok) return { ok: false, status: 503, reason: 'node_event_persistence_failed', state_persisted: true, node: desired };
     return { ok: true, node: desired, gate };
   }
 
@@ -110,7 +115,8 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const deployed = normalizeNode({ ...existing, revision, state: 'ready', last_seen_at: now(), desired_workload: { ...existing.desired_workload, deployed_at: now() } });
     const saved = await store.upsert(deployed);
     if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'deployment.verified', { revision }, input.correlation_id || null);
+    const recorded = await event(nodeId, 'deployment.verified', { revision }, input.correlation_id || null);
+    if (!recorded?.ok) return { ok: false, status: 503, reason: 'node_event_persistence_failed', state_persisted: true, node: deployed };
     return { ok: true, node: deployed, deployment_verified: true };
   }
 
@@ -127,7 +133,8 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const drained = normalizeNode({ ...current.node, state: 'draining' });
     const saved = await store.upsert(drained);
     if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'node.draining', {}, input.correlation_id || null);
+    const recorded = await event(nodeId, 'node.draining', {}, input.correlation_id || null);
+    if (!recorded?.ok) return { ok: false, status: 503, reason: 'node_event_persistence_failed', state_persisted: true, node: drained };
     return { ok: true, node: drained, gate };
   }
 
