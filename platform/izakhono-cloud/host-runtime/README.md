@@ -1,6 +1,6 @@
 # IZAKHONO CLOUD — Native HOST runtime
 
-This is the Node.js/PostgreSQL runtime entrypoint for the IZAKHONO-owned control plane. It binds to loopback by default and refuses non-loopback binding unless the operator explicitly enables it after private-network and FORTRESS review.
+`server.ts` is the Node.js/PostgreSQL runtime entrypoint for the IZAKHONO-owned control plane. It binds to loopback by default and refuses non-loopback binding unless the operator explicitly enables it after private-network and FORTRESS review.
 
 ## Prepare
 
