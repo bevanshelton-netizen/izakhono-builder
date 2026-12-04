@@ -15,7 +15,7 @@ export type WorkerResult = {claimed:false}|{claimed:true;operationId:string;stat
  */
 export class CloudOperationRunner {
   constructor(
-    private readonly repository:Pick<PostgresCloudRepository,'claimNextOperation'|'completeOperation'>,
+    private readonly repository:Pick<PostgresCloudRepository,'claimNextOperation'|'completeOperation'|'renewOperationLease'>,
     private readonly executor:CloudComputeExecutor,
     private readonly options:ProvisioningWorkerOptions,
   ) {
@@ -23,21 +23,28 @@ export class CloudOperationRunner {
     if(options.leaseSeconds!==undefined&&(!Number.isInteger(options.leaseSeconds)||options.leaseSeconds<10||options.leaseSeconds>600))throw new Error('Invalid lease duration');
   }
   async runOnce():Promise<WorkerResult>{
-    const work=await this.repository.claimNextOperation(this.options.workerId,this.options.leaseSeconds??60);
+    const leaseSeconds=this.options.leaseSeconds??60;
+    const work=await this.repository.claimNextOperation(this.options.workerId,leaseSeconds);
     if(!work)return{claimed:false};
-    try{
-      await this.execute(work);
-      const instanceState=work.operation.kind==='compute.instance.delete'?'deleted':'running';
-      await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:true,instanceState,adapter:this.executor.name});
-      return{claimed:true,operationId:work.operation.id,status:'succeeded'};
-    }catch(error){
-      const failure=error as {code?:unknown;message?:unknown;retryable?:unknown};
-      const code=typeof failure?.code==='string'?failure.code:'executor_error';
-      const message=typeof failure?.message==='string'?failure.message:'Compute executor failed';
-      const retryable=failure?.retryable!==false;
-      await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:false,code,message},retryable);
-      return{claimed:true,operationId:work.operation.id,status:retryable?'queued':'failed',error:message};
+    let leaseLost=false;
+    const heartbeat=setInterval(async()=>{
+      try{if(!await this.repository.renewOperationLease(work.operation.id,this.options.workerId,leaseSeconds))leaseLost=true;}
+      catch{leaseLost=true;}
+    },Math.max(3000,Math.floor(leaseSeconds*1000/3)));
+    let failure:{code:string;message:string;retryable:boolean}|null=null;
+    try{await this.execute(work);}
+    catch(error){
+      const issue=error as {code?:unknown;message?:unknown;retryable?:unknown};
+      failure={code:typeof issue?.code==='string'?issue.code:'executor_error',message:typeof issue?.message==='string'?issue.message:'Compute executor failed',retryable:issue?.retryable!==false};
+    }finally{clearInterval(heartbeat);}
+    if(leaseLost)throw new Error(`Lease lost while processing operation ${work.operation.id}; another worker may have reclaimed it`);
+    if(failure){
+      await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:false,code:failure.code,message:failure.message},failure.retryable);
+      return{claimed:true,operationId:work.operation.id,status:failure.retryable?'queued':'failed',error:failure.message};
     }
+    const instanceState=work.operation.kind==='compute.instance.delete'?'deleted':'running';
+    await this.repository.completeOperation(work.operation.id,this.options.workerId,{ok:true,instanceState,adapter:this.executor.name});
+    return{claimed:true,operationId:work.operation.id,status:'succeeded'};
   }
   private async execute(work:PgClaimedWork):Promise<void>{
     const {operation,instance}=work;
