@@ -46,7 +46,7 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
         const result=await options.repository.issueProjectToken(principal,{projectId:typeof body.project_id==='string'?body.project_id:'',subject:typeof body.subject==='string'?body.subject:'',permissions:Array.isArray(body.permissions)?body.permissions:[],expiresInDays:typeof body.expires_in_days==='number'?body.expires_in_days:undefined});
         respond(res,201,{token:result.token,token_id:result.tokenId,expires_at:result.expiresAt,warning:'Store this token securely. It is shown once and cannot be retrieved again.'},origin,allowedOrigin);return;
       }
-      const tokenMatch=url.pathname.match(/^\\/v1\\/admin\\/tokens\\/([^/]+)$/);
+      const tokenMatch=url.pathname.match(/^\/v1\/admin\/tokens\/([^/]+)$/);
       if(tokenMatch&&req.method==='DELETE'){
         await options.repository.revokeProjectToken(principal,decodeURIComponent(tokenMatch[1]));
         respond(res,200,{revoked:true},origin,allowedOrigin);return;
@@ -69,7 +69,7 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
         const result=await options.repository.createInstance(principal,{projectId:typeof body.project_id==='string'?body.project_id:'',name:typeof body.name==='string'?body.name:'',profileId:typeof body.profile_id==='string'?body.profile_id:'',image:typeof body.image==='string'?body.image:''},idempotency(req));
         respond(res,202,result,origin,allowedOrigin);return;
       }
-      const instanceMatch=url.pathname.match(/^\\/v1\\/compute\\/instances\\/([^/]+)$/);
+      const instanceMatch=url.pathname.match(/^\/v1\/compute\/instances\/([^/]+)$/);
       if(instanceMatch&&req.method==='GET'){
         const instance=await options.repository.getInstance(principal,decodeURIComponent(instanceMatch[1]));respond(res,200,{instance},origin,allowedOrigin);return;
       }
@@ -78,7 +78,7 @@ export function createCloudHostApi(options:CloudHostApiOptions):Server{
         const operation=await options.repository.requestDeleteInstance(principal,decodeURIComponent(instanceMatch[1]),confirmation);
         respond(res,202,{operation},origin,allowedOrigin);return;
       }
-      const operationMatch=url.pathname.match(/^\\/v1\\/operations\\/([^/]+)$/);
+      const operationMatch=url.pathname.match(/^\/v1\/operations\/([^/]+)$/);
       if(operationMatch&&req.method==='GET'){
         const operation=await options.repository.getOperation(principal,decodeURIComponent(operationMatch[1]));respond(res,200,{operation},origin,allowedOrigin);return;
       }
