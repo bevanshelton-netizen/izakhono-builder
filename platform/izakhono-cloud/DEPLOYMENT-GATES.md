@@ -13,18 +13,20 @@
 - Native Node.js HOST HTTP API adapter, one-time owner bootstrap, scoped routes and API security tests: committed; not wired to a live process.
 - D1 persistence schema and Worker API implementation: committed.
 - Dedicated CI workflow: committed; run status must be observed before claiming tests pass.
-- Production D1 database, API secrets, custom domains, compute adapter, public DNS and runtime: not configured or verified.
+- Native Node.js HOST API and PostgreSQL repository entrypoint: implemented as a private-loopback-first source scaffold; dependencies and runtime configuration are not installed on a verified production host.
+- Durable PostgreSQL queue, lease/retry worker and queued deletion workflow: implemented and under CI validation; no live worker is running.
+- Production PostgreSQL database, API secrets, custom domains, compute adapter, public DNS and runtime: not configured or verified.
 
 ## Safe activation sequence
 
 1. Review and merge the feature branch only after the repository checks and code review are satisfactory.
-2. Prepare the native IZAKHONO HOST runtime and PostgreSQL database on a verified IZAKHONO-controlled execution host; apply `migrations/postgres/0001_control_plane.sql` after backup and schema review.
+2. Prepare the native IZAKHONO HOST runtime and PostgreSQL database on a verified IZAKHONO-controlled execution host; apply `migrations/postgres/0001_control_plane.sql` and `0002_operation_leases.sql` in order after backup and schema review.
 3. Wire `createCloudHostApi()` into the native HOST process, inject a verified PostgreSQL pool, and test the repository against a disposable PostgreSQL database before moving any customer or production data.
 4. Store bootstrap and API secrets in the approved IZAKHONO secrets vault. Do not place them in source control or chat.
 5. Deploy the owner API privately on the approved IZAKHONO runtime only after TLS termination, ingress rate limiting, origin policy, service supervision and health checks are configured. Do not connect a public customer hostname yet.
 6. Issue the initial owner token once through the secured bootstrap process and store it in the owner secret vault; it must be shown once only.
 7. Restrict owner and project tokens by least privilege before any tenant onboarding.
-8. Keep real compute provisioning disabled. The mock adapter is test-only and must never create external resources.
+8. Keep real compute provisioning disabled. The durable queue may persist requests, but do not start a worker with a real executor until the host, adapter, isolation, backups, capacity and explicit cost approval are verified. The mock adapter is test-only and must never create external resources.
 9. Test health, token authentication, project creation, tenant isolation, idempotency, quota enforcement and audit persistence.
 10. Add and test an owned execution-host adapter only after host ownership, hardware, network, storage, backup, monitoring and FORTRESS checks are evidenced.
 11. Configure the public hostname and DNS only after domain control, TLS, rate limits, WAF, backup and rollback are verified.
