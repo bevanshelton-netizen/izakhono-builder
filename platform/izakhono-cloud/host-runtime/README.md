@@ -7,8 +7,10 @@ This is the Node.js/PostgreSQL runtime entrypoint for the IZAKHONO-owned control
 1. Provision an IZAKHONO-authorised Linux execution host and private PostgreSQL database. This directory does not provision infrastructure or create accounts.
 2. Apply migrations in order from `../migrations/postgres/`.
 3. Copy `.env.example` into the host's protected environment/secret manager and set real values there. Never commit secrets or send them through chat.
-4. Install this isolated runtime's dependencies with `npm install --omit=dev` for production; install dev dependencies for validation.
-5. Start with `npm start` (or run the service under a reviewed systemd unit).
+4. Install this isolated runtime's dependencies with `npm install --omit=dev` for production; the `tsx` launcher is a production dependency so the start command remains available.
+5. Create the dedicated `izakhono-cloud` service account and protected `/etc/izakhono/cloud.env` file; keep the environment file readable only by root and the service group.
+6. Review `izakhono-cloud.service`, install it under `/etc/systemd/system/`, then enable/start it only on the verified private host. The unit binds to loopback by default and applies systemd sandboxing.
+7. Start manually with `npm start` only for local validation.
 
 ## Security defaults
 
@@ -21,4 +23,4 @@ This is the Node.js/PostgreSQL runtime entrypoint for the IZAKHONO-owned control
 
 ## Status
 
-Source scaffold only. No execution host, database, process supervisor, secret vault, public endpoint, or production deployment is claimed.
+Source scaffold only. No execution host, database, process supervisor, secret vault, public endpoint, or production deployment is claimed. The systemd unit is a reviewed template, not an installed service.
