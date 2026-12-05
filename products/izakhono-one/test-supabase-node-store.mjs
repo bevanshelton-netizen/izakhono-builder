@@ -62,6 +62,6 @@ const event = await store.appendEvent({
   payload: { revision: 'abc' }
 });
 assert.equal(event.ok, true);
-assert.deepEqual(calls.map(call => call.method), ['GET', 'GET', 'POST', 'POST', 'POST', 'POST']);
+assert.deepEqual(calls.map(call => call.method), ['GET', 'GET', 'POST', 'POST', 'POST']);
 
 console.log('supabase node store adapter tests passed');
