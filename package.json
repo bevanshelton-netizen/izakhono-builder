@@ -78,7 +78,25 @@
     "code-agent:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler products/izakhono-code-agent/src/index.ts products/izakhono-code-agent/src/worker.ts",
     "code-agent:runner-check": "node --check products/izakhono-code-agent/runner/server.mjs",
     "code-agent:runner-test": "node products/izakhono-code-agent/runner/server.test.mjs",
-    "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc"
+    "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc",
+    "cloud:control-plane:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/control-plane.test.ts",
+    "cloud:control-plane:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --types node --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/control-plane.ts platform/izakhono-cloud/src/mock-adapter.ts platform/izakhono-cloud/src/worker.ts platform/izakhono-cloud/src/postgres-repository.ts platform/izakhono-cloud/src/operation-runner.ts platform/izakhono-cloud/src/operation-runner.test.ts platform/izakhono-cloud/src/provider-contract.ts platform/izakhono-cloud/src/mock-provider.ts platform/izakhono-cloud/src/host-api.ts platform/izakhono-cloud/src/host-api.test.ts platform/izakhono-cloud/src/host-registry.ts platform/izakhono-cloud/src/host-registry.test.ts platform/izakhono-cloud/src/host-scheduler.ts platform/izakhono-cloud/src/host-scheduler.test.ts platform/izakhono-cloud/src/postgres-resource-ledger.ts",
+    "cloud:provider:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/provider-contract.test.ts",
+    "cloud:operations:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/operation-runner.test.ts",
+    "cloud:host-api:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-api.test.ts",
+    "cloud:host-api:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --types node --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/host-api.ts platform/izakhono-cloud/src/postgres-repository.ts",
+    "cloud:host-registry:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-registry.test.ts",
+    "cloud:host-scheduler:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-scheduler.test.ts",
+    "cloud:fabric:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/fabric-contract.test.ts",
+    "cloud:fabric:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/fabric-contract.ts",
+    "cloud:resource-engine:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/resource-engine.test.ts",
+    "cloud:resource-engine:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/host-registry.ts platform/izakhono-cloud/src/resource-engine.ts",
+    "cloud:network-plane:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/network-plane.test.ts",
+    "cloud:network-plane:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/network-plane.ts",
+    "cloud:storage-plane:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/storage-plane.test.ts",
+    "cloud:storage-plane:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/storage-plane.ts",
+    "cloud:resource-ledger:test": "npx --yes tsx@4.20.3 platform/izakhono-cloud/src/postgres-resource-ledger.test.ts",
+    "cloud:resource-ledger:typecheck": "npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM --module NodeNext --moduleResolution NodeNext platform/izakhono-cloud/src/host-registry.ts platform/izakhono-cloud/src/resource-engine.ts platform/izakhono-cloud/src/postgres-repository.ts platform/izakhono-cloud/src/postgres-resource-ledger.ts"
   },
   "dependencies": {
     "wrangler": "4.127.1"

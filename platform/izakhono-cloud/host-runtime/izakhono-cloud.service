@@ -1,0 +1,35 @@
+[Unit]
+Description=IZAKHONO CLOUD native HOST API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=izakhono-cloud
+Group=izakhono-cloud
+WorkingDirectory=/opt/izakhono/cloud/host-runtime
+EnvironmentFile=/etc/izakhono/cloud.env
+Environment=NODE_ENV=production
+ExecStart=/opt/izakhono/cloud/host-runtime/node_modules/.bin/tsx server.ts
+StateDirectory=izakhono-cloud
+StateDirectoryMode=0750
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/izakhono-cloud
+
+[Install]
+WantedBy=multi-user.target

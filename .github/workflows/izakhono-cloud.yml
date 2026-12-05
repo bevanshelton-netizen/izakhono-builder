@@ -1,0 +1,101 @@
+name: IZAKHONO CLOUD
+on:
+  pull_request:
+    paths:
+      - 'platform/izakhono-cloud/**'
+      - 'package.json'
+      - '.github/workflows/izakhono-cloud.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'platform/izakhono-cloud/**'
+      - 'package.json'
+concurrency:
+  group: izakhono-cloud-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  mock-control-plane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install repository development dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install isolated HOST runtime dependencies
+        run: npm install --prefix platform/izakhono-cloud/host-runtime --ignore-scripts --no-audit --no-fund
+      - name: Run IZAKHONO FABRIC host-agent protocol tests
+        run: npm run cloud:fabric:test
+      - name: Typecheck IZAKHONO FABRIC protocol
+        run: npm run cloud:fabric:typecheck
+      - name: Run control-plane tests
+        run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/control-plane.test.ts
+      - name: Run provider capability tests
+        run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/provider-contract.test.ts
+      - name: Run durable operation runner tests
+        run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/operation-runner.test.ts
+      - name: Run verified host placement tests
+        run: npm run cloud:host-registry:test
+      - name: Run transactional host scheduler tests
+        run: npm run cloud:host-scheduler:test
+      - name: Run Universal Resource Engine tests
+        run: npm run cloud:resource-engine:test
+      - name: Run durable PostgreSQL resource ledger tests
+        run: npm run cloud:resource-ledger:test
+      - name: Typecheck PostgreSQL resource ledger
+        run: npm run cloud:resource-ledger:typecheck
+      - name: Typecheck Universal Resource Engine
+        run: npm run cloud:resource-engine:typecheck
+      - name: Run software-defined network and IPAM tests
+        run: npm run cloud:network-plane:test
+      - name: Typecheck software-defined network plane
+        run: npm run cloud:network-plane:typecheck
+      - name: Run software-defined storage tests
+        run: npm run cloud:storage-plane:test
+      - name: Typecheck software-defined storage plane
+        run: npm run cloud:storage-plane:typecheck
+      - name: Run native HOST API tests
+        run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-api.test.ts
+      - name: Typecheck control plane
+        run: npm run cloud:control-plane:typecheck
+      - name: Typecheck native HOST API
+        run: npm run cloud:host-api:typecheck
+      - name: Typecheck native HOST server entrypoint
+        run: npm run typecheck --prefix platform/izakhono-cloud/host-runtime
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: izakhono_cloud_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d izakhono_cloud_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CLOUD_DATABASE_URL: postgres://postgres:postgres@localhost:5432/izakhono_cloud_test
+      CLOUD_DATABASE_SSL: "false"
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated HOST runtime dependencies
+        run: npm install --prefix platform/izakhono-cloud/host-runtime --ignore-scripts --no-audit --no-fund
+      - name: Apply PostgreSQL migrations
+        run: npm run migrate --prefix platform/izakhono-cloud/host-runtime
+      - name: Verify migration idempotence and checksums
+        run: npm run migrate --prefix platform/izakhono-cloud/host-runtime
+      - name: Run real PostgreSQL concurrency and shared-capacity tests
+        run: npm run integration:postgres --prefix platform/izakhono-cloud/host-runtime

@@ -1,0 +1,22 @@
+import {Pool} from 'pg';
+import {createCloudHostApi} from '../src/host-api.js';
+import {PostgresCloudRepository,type PgPool} from '../src/postgres-repository.js';
+
+const databaseUrl=process.env.CLOUD_DATABASE_URL||'';
+const bootstrapSecret=process.env.CLOUD_BOOTSTRAP_SECRET||'';
+const host=process.env.CLOUD_BIND_HOST||'127.0.0.1';
+const port=Number(process.env.CLOUD_PORT||8787);
+const allowedOrigin=process.env.CLOUD_ALLOWED_ORIGIN||'http://127.0.0.1:8787';
+if(!databaseUrl)throw new Error('CLOUD_DATABASE_URL is required');
+if(bootstrapSecret.length<40)throw new Error('CLOUD_BOOTSTRAP_SECRET must contain at least 40 characters');
+if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('CLOUD_PORT must be between 1024 and 65535');
+if(host!=='127.0.0.1'&&host!=='::1'&&process.env.CLOUD_ALLOW_NON_LOOPBACK_BIND!=='true')throw new Error('Non-loopback binding is disabled; explicitly review private-network exposure before enabling it');
+const ssl=process.env.CLOUD_DATABASE_SSL==='true'?{rejectUnauthorized:true}:false;
+if(process.env.NODE_ENV==='production'&&!ssl)throw new Error('TLS verification to PostgreSQL is required in production');
+const pool=new Pool({connectionString:databaseUrl,ssl,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000});
+const repository=new PostgresCloudRepository(pool as unknown as PgPool);
+const server=createCloudHostApi({repository,bootstrapSecret,allowedOrigin});
+server.listen(port,host,()=>process.stdout.write(`IZAKHONO CLOUD HOST API listening privately on ${host}:${port}\n`));
+const shutdown=(signal:string)=>{process.stdout.write(`Received ${signal}; shutting down\n`);server.close(()=>{void pool.end().finally(()=>process.exit(0));});setTimeout(()=>process.exit(1),10000).unref();};
+process.on('SIGTERM',()=>shutdown('SIGTERM'));
+process.on('SIGINT',()=>shutdown('SIGINT'));
