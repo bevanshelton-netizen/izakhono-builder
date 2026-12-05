@@ -97,7 +97,7 @@ export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan, worksp
 }
 
 
-export function buildCinematicVideoConcatManifest(plan: CinematicMasterPlan, workspaceRoot = '/work'): string {
+export function buildCinematicVideoConcatManifest(plan: CinematicMasterPlan, workspaceRoot = '/work/default'): string {
   if (plan.status !== 'ready') throw new Error('Cannot create a render manifest for a blocked master.');
   if (!workspaceRoot.startsWith('/work/') || workspaceRoot.includes('..') || !/^[a-zA-Z0-9_/-]+$/.test(workspaceRoot)) throw new Error('Invalid isolated master workspace path.');
   return plan.shots.map(shot => [
