@@ -131,3 +131,25 @@ A fail-closed Ed25519 verification core now exists in `services/node-attestation
 - requires a durable store with an atomic `commitVerifiedAttestation` operation, otherwise fails closed.
 
 This is a tested verification core only. It is not yet connected to HTTP routes or a durable Supabase attestation store. The live schema has no attestation key/challenge/evidence tables or corresponding RPCs. No node can become READY from this module until owner key enrollment, durable challenge persistence, independent evidence verification and the atomic database commit are implemented and deployed under separate review.
+
+
+## 12. Durable Supabase persistence proposal — implemented in source, not applied
+
+Live metadata inspection confirmed the existing `one.node_registry` and `one.node_events` structures and their relevant columns. A new SQL proposal is available at `database-proposals/node-attestation-persistence.sql`. It proposes:
+- owner-mediated Ed25519 key enrollment, rotation and revocation records;
+- unique, expiring, single-use challenge records;
+- append-only attestation evidence with statement and evidence digests;
+- atomic challenge consumption, evidence insertion, node readiness/evidence flags and audit event insertion;
+- service-role-only RPC execution and no anon/authenticated table access.
+
+The proposal adds two explicit evidence booleans to `one.node_registry` because the current workload gate consumes those flags. The key-management RPCs are application-owner-authorized operations; service-role-only SQL grants are not a substitute for owner authentication in the API. The SQL has not been applied, reviewed as a migration, or tested against a migrated database.
+
+A Supabase RPC adapter now exists in `services/supabase-node-attestation-store.mjs`, with tests in `test-supabase-node-attestation-store.mjs`. It implements durable challenge creation/read, active-key lookup, owner key lifecycle RPC calls, and atomic verified-attestation commit. The adapter is not wired into production routes and cannot work until the proposal is reviewed and applied.
+
+## 13. Remaining gates
+
+- Independent health, security and approved-release evidence providers must be implemented and tested; node-supplied claims alone remain insufficient.
+- Owner-authenticated key enrollment/rotation/revocation HTTP routes and durable adapter integration remain to be built and reviewed.
+- Challenge and attestation HTTP routes must remain disabled until the migration and independent evidence provider are available.
+- Add integration tests against a migrated disposable database for concurrency/replay, rollback, key revocation, restart, expiry and atomic audit behavior.
+- Keep workload authorization and deployment verification fail-closed until all gates pass and a separate owner-approved release review is completed.
