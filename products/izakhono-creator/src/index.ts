@@ -45,3 +45,5 @@ export type { InspectedMediaMetadata, PreparedSourceMedia, SourceMediaInspection
 export { compileCinematicMaster, buildAudioProductionTasks, buildCinematicMasterFfmpegArgs, buildCinematicVideoConcatManifest, type CinematicMasterInput, type CinematicMasterPlan, type MasterVideoShot, type MasterAudioTrack, type AudioTrackKind, type AudioProductionTask, type PipelineCheck } from './cinematic-master-pipeline';
 
 export { compileMasterPlanFromProductionGraph, type GraphAudioTimelineItem, type GraphMasterRenderProfile } from './cinematic-master-graph-adapter';
+
+export { executeProductionMasterRender, type MasterRenderRuntime, type MasterAssetStore, type ProductionMasterRenderRequest, type ProductionMasterRenderResult } from './cinematic-master-render-worker';
