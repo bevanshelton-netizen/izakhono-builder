@@ -894,7 +894,7 @@ async function route(req, res) {
     const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
     return send(res, 200, { ok: true, appeals: await listSafetyAppeals({ limit, offset }), limit, offset });
   }
-  const appealDecisionMatch = url.pathname.match(/^\\/v1\\/admin\\/appeals\\/([0-9a-f-]+)$/i);
+  const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f-]+)$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
     if (!requireOwner(req, res)) return;
     const body = await readJson(req);
