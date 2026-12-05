@@ -19,6 +19,10 @@ export class PostgresResourceLedger implements ResourceLedger {
         'SELECT * FROM cloud_resource_reservations WHERE organization_id=$1 ORDER BY id FOR UPDATE',
         [this.organizationId]
       );
+      const instanceReservationRows = await client.query<any>(
+        "SELECT host_id,vcpu,memory_mb,disk_gb FROM cloud_capacity_reservations WHERE organization_id=$1 AND status IN ('reserved','committed') ORDER BY id FOR UPDATE",
+        [this.organizationId]
+      );
       const reservations = new Map<string, Reservation>();
       for (const row of reservationRows.rows) {
         reservations.set(row.id, {
@@ -29,15 +33,16 @@ export class PostgresResourceLedger implements ResourceLedger {
       }
       const hosts: CloudHost[] = hostRows.rows.map((row: any) => {
         const reserved = [...reservations.values()].filter(r => r.hostId === row.id && r.state !== 'released');
+        const instanceReserved = instanceReservationRows.rows.filter((r: any) => r.host_id === row.id);
         return {
           id: row.id, identity: row.host_identity, region: row.region, zone: row.zone, failureDomain: row.failure_domain,
           status: row.status, verifiedAt: row.verified_at ? new Date(row.verified_at).toISOString() : null,
           lastHeartbeatAt: row.last_heartbeat_at ? new Date(row.last_heartbeat_at).toISOString() : null,
           capacity: { vcpu: Number(row.capacity_vcpu), memoryMb: Number(row.capacity_memory_mb), diskGb: Number(row.capacity_disk_gb) },
           reserved: {
-            vcpu: reserved.reduce((n, r) => n + r.resources.vcpu, 0),
-            memoryMb: reserved.reduce((n, r) => n + r.resources.memoryMb, 0),
-            diskGb: reserved.reduce((n, r) => n + r.resources.diskGb, 0)
+            vcpu: reserved.reduce((n, r) => n + r.resources.vcpu, 0) + instanceReserved.reduce((n: number, r: any) => n + Number(r.vcpu), 0),
+            memoryMb: reserved.reduce((n, r) => n + r.resources.memoryMb, 0) + instanceReserved.reduce((n: number, r: any) => n + Number(r.memory_mb), 0),
+            diskGb: reserved.reduce((n, r) => n + r.resources.diskGb, 0) + instanceReserved.reduce((n: number, r: any) => n + Number(r.disk_gb), 0)
           },
           capabilities: Array.isArray(row.capabilities) ? row.capabilities : JSON.parse(row.capabilities || '[]')
         };
