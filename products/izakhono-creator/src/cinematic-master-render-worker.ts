@@ -58,6 +58,10 @@ export async function executeProductionMasterRender(
     const blockers = plan.checks.filter(check => !check.passed).map(check => check.id).join(', ');
     throw new Error('Master render is blocked by production evidence: ' + blockers);
   }
+  const requiredInputAssetIds = [...plan.shots.map(item => item.assetId), ...plan.audioTracks.map(item => item.assetId)];
+  if (requiredInputAssetIds.some(assetId => !task.inputAssetIds.includes(assetId))) {
+    throw new Error('Render task must declare every approved shot and audio asset as an explicit input.');
+  }
   const workspaceRoot = '/work/' + (project.id + '_' + request.masterAssetId).replace(/[^a-zA-Z0-9_-]/g, '_');
   if (workspaceRoot.includes('..')) throw new Error('Unsafe master workspace identity.');
   const shotAssets = plan.shots.map(shot => {
