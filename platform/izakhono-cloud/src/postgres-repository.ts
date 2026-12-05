@@ -91,7 +91,7 @@ export class PostgresCloudRepository {
     const client=await this.pool.connect();
     try{
       await client.query('BEGIN');
-      const op=await client.query<PgOperation & {attempts:number}>('SELECT * FROM cloud_operations WHERE id=$1 AND status=\'running\' AND lease_owner=$2 FOR UPDATE',[operationId,workerId]);
+      const op=await client.query<PgOperation & {attempts:number}>('SELECT * FROM cloud_operations WHERE id=$1 AND status=\'running\' AND lease_owner=$2 AND lease_expires_at>now() FOR UPDATE',[operationId,workerId]);
       if(!op.rows[0])throw new RepositoryError('lease_lost','Worker no longer owns this operation lease',409);
       if(result.ok){
         const state=result.instanceState;
