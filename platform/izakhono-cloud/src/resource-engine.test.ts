@@ -12,6 +12,7 @@ async function main(): Promise<void> {
   const hosts = [host('h1', 'rack-a'), host('h2', 'rack-b')];
   const demand = (id: string) => ({ id, projectId: 'p1', kind: 'container' as const, resources: { vcpu: 4, memoryMb: 4096, diskGb: 40 }, placementGroup: 'web', spreadAcrossFailureDomains: true });
   const plan = planPlacements(hosts, [demand('a'), demand('b')]);
+  assert.throws(() => planPlacements(hosts, [demand('duplicate'), demand('duplicate')]), (e: unknown) => e instanceof ResourceEngineError && e.code === 'invalid_demand');
   assert.equal(plan.placements.length, 2);
   assert.notEqual(plan.placements[0].failureDomain, plan.placements[1].failureDomain);
   const ledger = new InMemoryResourceLedger(hosts);
