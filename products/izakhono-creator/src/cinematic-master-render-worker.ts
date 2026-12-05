@@ -4,7 +4,7 @@ import {
   type GraphMasterRenderProfile,
 } from './cinematic-master-graph-adapter';
 import { compileMasterPlanFromProductionGraph } from './cinematic-master-graph-adapter';
-import { validateMediaProbe, validateMp4FastStart, type ProbeDocument } from './media-export-profile';
+import { FACEBOOK_REELS_1080X1920, validateMediaProbe, validateMp4FastStart, type ProbeDocument } from './media-export-profile';
 import { updateTaskWithEvidence, type CinematicProduction, type ProductionAsset } from './cinematic-production-graph';
 
 export type MasterRenderRuntime = {
@@ -64,17 +64,19 @@ export async function executeProductionMasterRender(
   const shotAssets = plan.shots.map(shot => {
     const asset = project.assets.find(item => item.id === shot.assetId);
     if (!asset?.storageKey || !sha256(asset.contentHash)) throw new Error('Approved shot asset is missing its canonical storage key or SHA-256: ' + shot.shotId);
-    return { asset, path: '/work/video/' + asset.id + '.mp4' };
+    return { asset, path: workspaceRoot + '/video/' + asset.id + '.mp4' };
   });
   const audioAssets = plan.audioTracks.map(track => {
     const asset = project.assets.find(item => item.id === track.assetId);
     if (!asset?.storageKey || !sha256(asset.contentHash)) throw new Error('Approved audio asset is missing its canonical storage key or SHA-256: ' + track.trackId);
-    return { asset, path: '/work/audio/' + asset.id };
+    return { asset, path: workspaceRoot + '/audio/' + asset.id };
   });
-  const outputPath = '/work/output/master.mp4';
-  const manifestPath = '/work/video.concat.txt';
+  const workspaceRoot = '/work/' + project.id + '_' + request.masterAssetId;
+  if (workspaceRoot.includes('..')) throw new Error('Unsafe master workspace identity.');
+  const outputPath = workspaceRoot + '/output/master.mp4';
+  const manifestPath = workspaceRoot + '/video.concat.txt';
   await runtime.prepareWorkspace([
-    '/work/video', '/work/audio', '/work/output',
+    workspaceRoot + '/video', workspaceRoot + '/audio', workspaceRoot + '/output',
     ...shotAssets.map(item => item.path), ...audioAssets.map(item => item.path),
     manifestPath, outputPath,
   ]);
@@ -87,9 +89,9 @@ export async function executeProductionMasterRender(
     }
     await runtime.writeFile(item.path, bytes);
   }
-  const manifest = new TextEncoder().encode(buildCinematicVideoConcatManifest(plan));
+  const manifest = new TextEncoder().encode(buildCinematicVideoConcatManifest(plan, workspaceRoot));
   await runtime.writeFile(manifestPath, manifest);
-  await runtime.run('ffmpeg', buildCinematicMasterFfmpegArgs(plan));
+  await runtime.run('ffmpeg', buildCinematicMasterFfmpegArgs(plan, workspaceRoot));
   const probeResult = await runtime.run('ffprobe', [
     '-v', 'error', '-show_streams', '-show_format', '-of', 'json', outputPath,
   ]);
@@ -101,10 +103,10 @@ export async function executeProductionMasterRender(
   const contentHash = await runtime.sha256(output);
   if (!sha256(contentHash)) throw new Error('Master runtime did not return a valid SHA-256 digest.');
   const profileQa = validateMediaProbe(probe, {
-    id: 'creator-cinematic-master-v1', width: plan.width, height: plan.height,
-    fps: plan.fps, videoCodec: 'h264', audioCodec: 'aac', audioSampleRate: 48000,
-    audioChannels: 2, pixelFormat: 'yuv420p', container: 'mp4',
-  } as Parameters<typeof validateMediaProbe>[1]);
+    ...FACEBOOK_REELS_1080X1920,
+    id: 'creator-cinematic-master-v1',
+    video: { ...FACEBOOK_REELS_1080X1920.video, width: plan.width, height: plan.height, frameRate: { numerator: plan.fps, denominator: 1 } },
+  });
   const fastStart = validateMp4FastStart(output);
   const machineChecks = [...profileQa.checks, fastStart];
   if (!machineChecks.every(check => check.passed)) {
