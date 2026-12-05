@@ -1,5 +1,9 @@
 # I-Pay Regulatory Gates
 
+## South African regulatory authority reference
+
+For South African National Payment System licensing, authorisation and registration, use the South African Reserve Bank (SARB) as the current authority. The SARB records that the transition of the relevant PSMB functions from PASA took effect from 11 August 2026, with the transition to PayInc for other functions completed by 2 September 2026. Confirm the exact activity classification, authorisation, registration, exemption or sponsoring-bank requirements with SARB and qualified counsel before offering the relevant service. Do not rely on legacy PASA application routes.
+
 ## Core rule
 
 I-Pay must not enable a payment activity merely because the code exists. A capability is enabled only when the applicable legal, regulatory, banking, compliance, security and operational gates have been satisfied for the relevant country and product.

@@ -1,0 +1,4 @@
+project_id = "yfawrenhudjomhnglfhq"
+
+[functions.izakhono-revenue]
+verify_jwt = false

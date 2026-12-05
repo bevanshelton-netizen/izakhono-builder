@@ -95,5 +95,11 @@ jobs:
           config_status="$(curl -sS -o /tmp/i-connect-config.json -w '%{http_code}' http://127.0.0.1:3000/api/public-config)"
           test "$config_status" = "503"
           grep -q '"authentication_not_configured"' /tmp/i-connect-config.json
-          echo '[PASS] Owned container starts, health is live, and auth config fails closed without secrets.'
+          docker exec i-connect-ci node --test server.test.js
+          source_status="$(curl -sS -o /tmp/i-connect-api-source.txt -w '%{http_code}' http://127.0.0.1:3000/api/checkout-intent.js)"
+          test "$source_status" = "404"
+          docs_status="$(curl -sS -o /tmp/i-connect-readme.txt -w '%{http_code}' http://127.0.0.1:3000/README.md)"
+          test "$docs_status" = "404"
+          curl -fsS http://127.0.0.1:3000/styles.css >/dev/null
+          echo '[PASS] Owned container starts, public assets are allowlisted, source/docs stay private, and auth config fails closed.'
 

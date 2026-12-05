@@ -1,0 +1,25 @@
+name: IZAKHONO Repository Fabric Contract CI
+
+on:
+  push:
+    paths:
+      - 'products/izakhono-repository-fabric/**'
+      - 'docs/IZAKHONO-REPOSITORY-FABRIC-ARCHITECTURE.md'
+  pull_request:
+    paths:
+      - 'products/izakhono-repository-fabric/**'
+      - 'docs/IZAKHONO-REPOSITORY-FABRIC-ARCHITECTURE.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes tsx@4.20.3 products/izakhono-repository-fabric/src/contracts.test.ts

@@ -17,7 +17,7 @@ try {
 
   const execution = await runNodeAdapter('kora-workload-execute', { selectedNode: 'test-software-node' });
   assert.equal(execution.status, 'waiting');
-  assert.equal(execution.reason, 'kora-runtime-execution-requires-eligible-node');
+  assert.equal(execution.reason, 'kora-runtime-executor-not-attached-to-selected-node');
   assert.equal(execution.acceptance, 'not-verified');
   assert.equal(execution.nodeId, 'test-software-node');
 

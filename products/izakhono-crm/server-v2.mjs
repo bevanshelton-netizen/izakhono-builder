@@ -283,6 +283,7 @@ async function handler(req,res){
       const actor=await requireAccess(req,res,scope,"integration.ingest",{ingest:true}); if(!actor) return;
       const body=await readBody(req),store=await readStore(),payload=contactPayload(body.contact||body,scope),dp=(body.deal||body.create_deal)?dealPayload(body.deal||body,scope):null;
       let deal=dp?.external_ref?scoped(store.deals,scope).find(r=>r.external_ref===dp.external_ref)||null:null;
+      const existingExternalDeal=Boolean(deal);
       const hasContactInput=Boolean(payload.name||payload.email||payload.phone||payload.company);
       let contact=hasContactInput?scoped(store.contacts,scope).find(r=>(payload.email&&r.email===payload.email)||(payload.phone&&r.phone===payload.phone)):null;
       if(!contact&&deal?.contact_id) contact=scoped(store.contacts,scope).find(r=>r.id===deal.contact_id)||null;
@@ -290,13 +291,30 @@ async function handler(req,res){
       if(!contact){ contact={id:id("contact"),...payload,created_at:now(),updated_at:now()}; store.contacts.push(contact); }
       else if(hasContactInput) Object.assign(contact,payload,{updated_at:now()});
       if(dp){
-        const pipeline=await getPipeline(store,scope); if(!dp.stage) dp.stage=pipeline.stages[0].label; if(!pipelineStage(pipeline,dp.stage)) return json(res,400,{error:`unknown pipeline stage: ${dp.stage}`});
-        if(deal) Object.assign(deal,dp,{contact_id:contact.id,updated_at:now()}); else { deal={id:id("deal"),...dp,contact_id:contact.id,created_at:now(),updated_at:now()}; store.deals.push(deal); }
+        const pipeline=await getPipeline(store,scope),dealInput=body.deal||body;
+        if(!dp.stage&&!deal) dp.stage=pipeline.stages[0].label;
+        if(dp.stage&&!pipelineStage(pipeline,dp.stage)) return json(res,400,{error:`unknown pipeline stage: ${dp.stage}`});
+        if(deal){
+          const updates={...dp,contact_id:contact.id,updated_at:now()};
+          if(!Object.hasOwn(dealInput,"title")) updates.title=deal.title;
+          if(!Object.hasOwn(dealInput,"value")) updates.value=deal.value;
+          if(!dealInput.currency) updates.currency=deal.currency;
+          if(!Object.hasOwn(dealInput,"stage")||!dealInput.stage) updates.stage=deal.stage;
+          if(!dealInput.owner) updates.owner=deal.owner;
+          if(!dealInput.next_action) updates.next_action=deal.next_action;
+          if(!dealInput.next_action_due) updates.next_action_due=deal.next_action_due;
+          Object.assign(deal,updates);
+        }else{deal={id:id("deal"),...dp,contact_id:contact.id,created_at:now(),updated_at:now()};store.deals.push(deal);}
       }
       if(url.searchParams.get("dry_run")==="true") return json(res,200,{ok:true,dry_run:true,scope,contact_valid:true,deal_valid:Boolean(dp),external_ref:dp?.external_ref||""});
-      const activity={id:id("activity"),...scope,contact_id:contact.id,deal_id:deal?.id||"",type:"lead_intake",note:cleanString(body.note||"Lead captured",1000),created_at:now(),updated_at:now()}; store.activities.push(activity);
-      addAudit(store,scope,actor,"intake.received","contact",contact.id,{deal_id:deal?.id||""}); emitOutbox(store,scope,"crm.intake.received",{contact_id:contact.id,deal_id:deal?.id||"",external_ref:deal?.external_ref||""});
-      runAutomations(store,scope,{type:"lead_intake",contact_id:contact.id,deal_id:deal?.id||"",stage:deal?.stage||""}); await writeStore(store); return json(res,201,{contact,deal});
+      if(!existingExternalDeal){
+        const activity={id:id("activity"),...scope,contact_id:contact.id,deal_id:deal?.id||"",type:"lead_intake",note:cleanString(body.note||"Lead captured",1000),created_at:now(),updated_at:now()}; store.activities.push(activity);
+        addAudit(store,scope,actor,"intake.received","contact",contact.id,{deal_id:deal?.id||""}); emitOutbox(store,scope,"crm.intake.received",{contact_id:contact.id,deal_id:deal?.id||"",external_ref:deal?.external_ref||""});
+        runAutomations(store,scope,{type:"lead_intake",contact_id:contact.id,deal_id:deal?.id||"",stage:deal?.stage||""});
+      }else{
+        addAudit(store,scope,actor,"intake.replayed","deal",deal.id,{external_ref:deal.external_ref});
+      }
+      await writeStore(store); return json(res,existingExternalDeal?200:201,{contact,deal,idempotent_replay:existingExternalDeal});
     }
 
     const actor=await requireAccess(req,res,scope,"crm.read"); if(!actor) return;

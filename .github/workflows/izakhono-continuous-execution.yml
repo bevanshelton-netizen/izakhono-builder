@@ -57,7 +57,12 @@ jobs:
       - name: Validate KORA workload and routing gates
         run: node autonomy/node-adapter.test.mjs
 
+      - name: Validate waiting-task retry backoff
+        run: node autonomy/wait-backoff.test.mjs
+
       - name: Run continuous execution engine
+        env:
+          IZAKHONO_RETRY_WAITING: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
         run: node autonomy/runner.mjs
 
       - name: Persist execution state

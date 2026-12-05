@@ -331,9 +331,15 @@
 
     qs("learnerForm").addEventListener("submit", function(event){
       event.preventDefault();
-      var data = serializeForm(event.currentTarget);
+      var form = event.currentTarget;
+      var consent = form.querySelector('[name="consent_to_contact"]');
+      if(!consent || !consent.checked){ toast("Please consent before sending your enquiry"); return; }
+      var data = serializeForm(form);
+      data.consent_to_contact = true;
       var record = saveLead("learner", data);
       emitFabric("lead.created", record.id, {
+        consent_to_contact: true,
+        campaign: "faisready-exam-preparation",
         contact: leadContact(record),
         opportunity: {
           title: data.offer || "FAISReady learner enquiry",
@@ -344,15 +350,21 @@
         },
         note: "Learner requested payment / enrolment follow-up."
       });
-      event.currentTarget.reset();
+      form.reset();
       toast("FAISReady follow-up request saved");
     });
 
     qs("businessForm").addEventListener("submit", function(event){
       event.preventDefault();
-      var data = serializeForm(event.currentTarget);
+      var form = event.currentTarget;
+      var consent = form.querySelector('[name="consent_to_contact"]');
+      if(!consent || !consent.checked){ toast("Please consent before sending your enquiry"); return; }
+      var data = serializeForm(form);
+      data.consent_to_contact = true;
       var record = saveLead("business", data);
       emitFabric("lead.created", record.id, {
+        consent_to_contact: true,
+        campaign: "faisready-institutional-enquiries",
         contact: leadContact(record),
         opportunity: {
           title: (data.organisation || "Business") + " — " + (data.type || "FAISReady enquiry"),
@@ -363,7 +375,7 @@
         },
         note: "Estimated learners: " + (data.learners || "not supplied")
       });
-      event.currentTarget.reset();
+      form.reset();
       toast("Business enquiry saved");
     });
 

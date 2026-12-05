@@ -20,6 +20,8 @@
 - [x] share action available
 - [x] APP FABRIC lead + checkout-start adapter built with no browser secret
 - [x] checkout-start event explicitly does not claim payment success
+- [x] learner and institutional enquiry forms require explicit contact consent
+- [x] FAISReady lead enquiries persist server-side in a FAISReady-specific table through the existing IZAKHONO gateway-event function
 - [x] no FSCA endorsement or pass-guarantee claim
 
 ## Owner portal + merch
