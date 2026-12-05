@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'products/izakhono-host/mail/**'
+      - 'products/izakhono-host/runtime/mail-bridge/**'
       - 'products/izakhono-host/docker-compose.owned.yml'
       - 'products/izakhono-host/edge/Caddyfile'
       - 'products/izakhono-mail/runtime-v1/**'
@@ -11,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'products/izakhono-host/mail/**'
+      - 'products/izakhono-host/runtime/mail-bridge/**'
       - 'products/izakhono-host/docker-compose.owned.yml'
       - 'products/izakhono-host/edge/Caddyfile'
       - 'products/izakhono-mail/runtime-v1/**'
@@ -24,7 +26,10 @@ jobs:
       - name: Validate owned HOST and Stalwart Compose files
         env:
           HOST_RUNTIME_TOKEN: ci-host-runtime-token
-          IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token
+          IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token-0123456789abcdef0123456789abcdef
+          IZAKHONO_MAIL_TENANTS_JSON: '{"izakhono":{"token":"ci-mail-api-token-0123456789abcdef0123456789abcdef","allowedFrom":["info@izakhono.africa"]}}'
+          SMTP_USER: ci-mailer
+          SMTP_PASS: ci-mailer-password
           TLS_EMAIL: ci@example.test
           POSTGRES_PASSWORD: ci-postgres-password-only
           MINIO_ROOT_USER: ci-minio-user
@@ -38,8 +43,12 @@ jobs:
         run: |
           docker run --rm -e TLS_EMAIL=ci@example.test -v "$PWD/products/izakhono-host/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-      - name: Validate mail bridge JavaScript
-        run: node --check products/izakhono-host/runtime/mail-bridge/server.mjs
+      - name: Validate mail bridge security contracts
+        run: |
+          node --check products/izakhono-host/runtime/mail-bridge/server.mjs
+          node --check products/izakhono-host/runtime/mail-bridge/security.mjs
+          node products/izakhono-host/runtime/mail-bridge/security.test.mjs
+          docker build -f products/izakhono-host/runtime/mail-bridge/Dockerfile -t izakhono-mail-bridge:ci products/izakhono-host/runtime/mail-bridge
       - name: Validate runtime-v1 shell scripts
         run: |
           for f in products/izakhono-mail/runtime-v1/ops/*.sh; do bash -n "$f"; done
