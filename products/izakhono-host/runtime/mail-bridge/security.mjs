@@ -19,10 +19,13 @@ export function loadTenantConfig(raw) {
     throw new Error('tenant_config_must_be_nonempty_object');
   }
   const tenants = new Map();
+  const seenTokens = new Set();
   for (const [id, value] of Object.entries(parsed)) {
     if (!/^[a-z0-9][a-z0-9_-]{1,62}$/i.test(id)) throw new Error('tenant_id_invalid');
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('tenant_entry_invalid');
     if (typeof value.token !== 'string' || value.token.length < 32) throw new Error('tenant_token_must_be_at_least_32_characters');
+    if (seenTokens.has(value.token)) throw new Error('tenant_tokens_must_be_unique');
+    seenTokens.add(value.token);
     if (!Array.isArray(value.allowedFrom) || value.allowedFrom.length === 0) throw new Error('tenant_allowedFrom_required');
     const allowedFrom = new Set();
     for (const address of value.allowedFrom) {
