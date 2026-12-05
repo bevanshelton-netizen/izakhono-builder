@@ -22,8 +22,9 @@
     "chat": "node test-chat.mjs",
     "node-control-http": "node test-node-control-http.mjs",
     "node-attestation": "node test-node-attestation.mjs",
-    "node-attestation-store": "node test-supabase-node-attestation-store.mjs",
-    "node-attestation-api": "node test-node-attestation-api.mjs"
+    "node-attestation-store": "node test-supabase-node-attestation-store.mjs && npm run node-attestation-sql-proposal",
+    "node-attestation-api": "node test-node-attestation-api.mjs",
+    "node-attestation-sql-proposal": "node test-node-attestation-sql-proposal.mjs"
   },
   "engines": {
     "node": ">=20"
