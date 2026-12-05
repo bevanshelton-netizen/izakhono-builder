@@ -38,6 +38,7 @@ function bindingMatches(statement, challenge) {
     && statement?.workload_id === challenge.workload_id
     && statement?.environment === challenge.environment
     && statement?.release_digest === challenge.release_digest
+    && statement?.expires_at === challenge.expires_at
     && typeof statement?.key_id === 'string'
     && statement.key_id.length > 0;
 }
@@ -98,6 +99,9 @@ export function createNodeAttestationService({
     const expiry = Date.parse(challenge.expires_at || '');
     if (!Number.isFinite(expiry) || expiry <= nowMs) return { ok: false, status: 409, reason: 'challenge_expired' };
     if (!bindingMatches(statement, challenge)) return { ok: false, status: 400, reason: 'attestation_challenge_binding_mismatch' };
+    const statementTime = Date.parse(statement.created_at || '');
+    const challengeStart = Date.parse(challenge.issued_at || '');
+    if (!Number.isFinite(statementTime) || !Number.isFinite(challengeStart) || statementTime < challengeStart - 5000 || statementTime > Math.min(expiry, nowMs + 5000)) return { ok: false, status: 400, reason: 'attestation_timestamp_invalid' };
     if (typeof signature !== 'string' || !/^[A-Za-z0-9_-]{86}$/.test(signature)) return { ok: false, status: 400, reason: 'invalid_ed25519_signature_encoding' };
 
     let keyResult;
