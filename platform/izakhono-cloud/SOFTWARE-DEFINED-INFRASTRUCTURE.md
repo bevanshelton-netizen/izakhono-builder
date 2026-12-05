@@ -144,3 +144,17 @@ The branch now also includes an IPv4 tenant-network control module that can repl
 - Enforces organization/project scope for network and lease operations.
 
 This is a deterministic software control-plane model with in-memory state. It is not a virtual switch, packet filter, router, tunnel, or live dataplane. The production integration must compile policies into a verified host dataplane (for example, an approved Linux networking backend), test isolation between tenants, and keep a fail-closed policy during reconciliation. IPv6, routing, NAT, public ingress and multi-region overlays remain separate engineering work.
+
+## Software-defined storage and virtual volume core
+
+The branch now includes a provider-neutral storage control module:
+
+- Declares tenant-scoped virtual volumes with standard, SSD and archive classes.
+- Enforces project volume-count, aggregate-capacity and allowed-class quotas before provisioning.
+- Tracks lifecycle states and isolates volume listing, snapshot, restore and deletion by organization/project.
+- Creates snapshots with immutable identifiers and requires SHA-256 integrity metadata from the backend before marking them available.
+- Restores only into an available same-project target volume that is at least as large as the source snapshot.
+- Supports explicit snapshot and volume deletion with state checks and retry-safe handling of already-deleted records.
+- Uses a backend interface so the control plane is not coupled to one storage vendor.
+
+The current tests use a fake metadata backend. No bytes are persisted and no physical disk, object store, encryption-at-rest mechanism, replication, deduplication, block protocol or restore operation is actually provided by this test adapter. The production milestone is a durable PostgreSQL metadata repository plus a reviewed storage backend with encryption-key custody, checksummed data paths, snapshot consistency, retention controls, capacity accounting, backup immutability and scheduled restore drills. The service must never advertise encrypted or replicated storage until the backend proves those properties.
