@@ -32,7 +32,7 @@ if [[ "$ROUNDCUBE_DB_ROOT_PASSWORD" == CHANGE_ME* || "$ROUNDCUBE_DB_PASSWORD" ==
   echo "BLOCKED: replace all placeholder credentials in .env before bootstrap." >&2
   exit 1
 fi
-if [[ "$MAILBOX" != *@ "$MAIL_DOMAIN" ]]; then
+if [[ "$MAILBOX" != *@"$MAIL_DOMAIN" ]]; then
   echo "BLOCKED: MAILBOX must belong to MAIL_DOMAIN." >&2
   exit 1
 fi
