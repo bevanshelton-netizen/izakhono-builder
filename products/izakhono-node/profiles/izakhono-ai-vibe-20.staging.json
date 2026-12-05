@@ -1,0 +1,11 @@
+{
+  "source": "izakhono-code",
+  "repository": "izakhono-builder",
+  "app": "izakhono-ai-vibe-20",
+  "ref": "__REF__",
+  "environment": "staging",
+  "mode": "compose",
+  "compose_file": "products/izakhono-ai-vibe-20/docker-compose.owned.yml",
+  "health_url": "http://127.0.0.1:3030/api/health/ready",
+  "env_file": "/etc/izakhono/apps/izakhono-ai-vibe-20.env"
+}
