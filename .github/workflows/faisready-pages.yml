@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'faisready-site/**'
+      - 'products/seven-dollar-pdf-market/site/**'
       - '.github/workflows/faisready-pages.yml'
   workflow_dispatch:
 
@@ -26,8 +27,14 @@ jobs:
 
       - name: Prepare site
         run: |
-          mkdir -p _site
+          set -euo pipefail
+          mkdir -p _site _site/seven-dollar-pdf-market
           cp -R faisready-site/. _site/
+          cp -R products/seven-dollar-pdf-market/site/. _site/seven-dollar-pdf-market/
+          test -f _site/seven-dollar-pdf-market/index.html
+          grep -q 'id="flyover"' _site/seven-dollar-pdf-market/index.html
+          grep -q 'id="platform-tour"' _site/seven-dollar-pdf-market/index.html
+          echo "FAISReady and $7 PDF MARKET Pages artifacts prepared."
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
