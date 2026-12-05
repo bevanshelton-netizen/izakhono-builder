@@ -75,7 +75,7 @@ export function recordDeployment(store, input = {}) {
   const existing = store.get(nodeId);
   if (!existing) return { ok:false, reason:'node_not_registered' };
   if (!existing.desired_workload || existing.desired_workload.revision !== revision) return { ok:false, reason:'revision_not_authorized' };
-  if (existing.health !== 'healthy' || existing.security_posture !== 'ready' || existing.health_evidence_verified !== true || existing.security_evidence_verified !== true) return { ok:false, reason:'independent_node_attestation_required' };
+  if (existing.health !== 'healthy' || existing.security_posture !== 'ready' || existing.health_evidence_verified !== true || existing.security_evidence_verified !== true || existing.revision !== revision) return { ok:false, reason:'independent_node_attestation_required' };
   const deployed = normalizeNode({ ...existing, revision, state:'ready', last_seen_at:now() });
   deployed.desired_workload = { ...existing.desired_workload, deployed_at:now() };
   store.set(nodeId, deployed);
