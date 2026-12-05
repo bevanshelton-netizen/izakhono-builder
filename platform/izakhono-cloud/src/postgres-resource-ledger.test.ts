@@ -57,7 +57,7 @@ async function main(): Promise<void> {
   const [again] = await engine.reserve([workload]);
   assert.notEqual(again.id, first.id, 'released workload can be reserved again');
   assert.equal(reservations.size, 2);
-  await assert.rejects(() => engine.reserve([{ ...workload, resources: { vcpu: 5, memoryMb: 2048, diskGb: 20 } }]), (e: unknown) => e instanceof ResourceEngineError && e.code === 'no_capacity');
+  await assert.rejects(() => engine.reserve([{ ...workload, id: 'oversized', resources: { vcpu: 5, memoryMb: 2048, diskGb: 20 } }]), (e: unknown) => e instanceof ResourceEngineError && e.code === 'no_capacity');
   await assert.rejects(() => engine.reserve([{ ...workload, id: 'foreign-workload', projectId: 'project-foreign', resources: { vcpu: 1, memoryMb: 512, diskGb: 10 } }]), /outside the organization scope/);
   assert.ok(calls.filter(x => x === 'BEGIN').length >= 5);
   assert.ok(calls.includes('COMMIT'));
