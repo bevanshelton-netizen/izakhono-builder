@@ -15,7 +15,7 @@ export class HostCapacityScheduler {
       const locked=await client.query<any>("SELECT * FROM cloud_hosts WHERE organization_id=$1 AND status='ready' AND verified_at IS NOT NULL AND last_heartbeat_at>now()-interval '90 seconds' ORDER BY id FOR UPDATE",[input.organizationId]);
       const hosts:CloudHost[]=[];
       for(const row of locked.rows){
-        const totals=await client.query<any>("SELECT COALESCE(SUM(vcpu),0)::int AS vcpu,COALESCE(SUM(memory_mb),0)::bigint AS memory_mb,COALESCE(SUM(disk_gb),0)::int AS disk_gb FROM cloud_capacity_reservations WHERE host_id=$1 AND status IN ('reserved','committed')",[row.id]);
+        const totals=await client.query<any>("SELECT COALESCE(SUM(vcpu),0)::int AS vcpu,COALESCE(SUM(memory_mb),0)::bigint AS memory_mb,COALESCE(SUM(disk_gb),0)::int AS disk_gb FROM (SELECT vcpu,memory_mb,disk_gb FROM cloud_capacity_reservations WHERE host_id=$1 AND status IN ('reserved','committed') UNION ALL SELECT vcpu,memory_mb,disk_gb FROM cloud_resource_reservations WHERE host_id=$1 AND state IN ('held','committed')) active_reservations",[row.id]);
         const reserved=totals.rows[0]||{};
         hosts.push({id:row.id,identity:row.host_identity,region:row.region,zone:row.zone,failureDomain:row.failure_domain,status:row.status,verifiedAt:row.verified_at?new Date(row.verified_at).toISOString():null,lastHeartbeatAt:row.last_heartbeat_at?new Date(row.last_heartbeat_at).toISOString():null,capacity:{vcpu:Number(row.capacity_vcpu),memoryMb:Number(row.capacity_memory_mb),diskGb:Number(row.capacity_disk_gb)},reserved:{vcpu:Number(reserved.vcpu||0),memoryMb:Number(reserved.memory_mb||0),diskGb:Number(reserved.disk_gb||0)},capabilities:Array.isArray(row.capabilities)?row.capabilities:JSON.parse(row.capabilities||'[]')});
       }
