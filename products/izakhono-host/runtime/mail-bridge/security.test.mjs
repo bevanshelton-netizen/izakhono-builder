@@ -13,6 +13,7 @@ const tenants = loadTenantConfig(JSON.stringify({
 }));
 assert.equal(authenticateTenant('Bearer ' + token, tenants)?.id, 'izakhono');
 assert.equal(authenticateTenant('Bearer wrong', tenants), null);
+assert.throws(() => loadTenantConfig(JSON.stringify({ first: { token, allowedFrom: ['info@example.org'] }, second: { token, allowedFrom: ['support@example.org'] } })), /tenant_tokens_must_be_unique/);
 assert.equal(safeEqualSecret(token, token), true);
 assert.equal(safeEqualSecret(token, token + 'x'), false);
 
