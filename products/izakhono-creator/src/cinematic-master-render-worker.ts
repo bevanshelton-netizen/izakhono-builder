@@ -145,6 +145,10 @@ export async function executeProductionMasterRender(
     tasks: updated.tasks.map(item => item.id === task.id
       ? { ...item, outputAssetIds: [...new Set([...item.outputAssetIds, asset.id])] }
       : item),
+    // A newly rendered master invalidates any prior master/distribution sign-off.
+    approvals: updated.approvals.map(approval => approval.gate === 'master' || approval.gate === 'distribution'
+      ? { ...approval, status: 'pending', approverId: undefined, decidedAt: undefined, notes: undefined }
+      : approval),
   };
   return { production: updated, asset, plan, contentHash: contentHash.toLowerCase(), byteLength: output.byteLength, machineChecks };
   } catch (error) {
