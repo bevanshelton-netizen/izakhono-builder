@@ -119,9 +119,30 @@ export async function handleProductionMasterRenderRequest(
   if (!Number.isSafeInteger(declaredLength) || declaredLength < 1 || declaredLength > 16_384) {
     return masterJson({ error: 'Master render request must be between 1 byte and 16 KB.' }, 413);
   }
-  const body = await request.json().catch(() => null) as {
+  if (!request.body) return masterJson({ error: 'A JSON request body is required.' }, 400);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bodyBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      bodyBytes += part.value.byteLength;
+      if (bodyBytes > 16_384) {
+        await reader.cancel();
+        return masterJson({ error: 'Master render request exceeds the 16 KB limit.' }, 413);
+      }
+      chunks.push(part.value);
+    }
+  } catch {
+    return masterJson({ error: 'Could not read the master render request.' }, 400);
+  }
+  const raw = new Uint8Array(bodyBytes);
+  let offset = 0;
+  for (const chunk of chunks) { raw.set(chunk, offset); offset += chunk.byteLength; }
+  const body = (() => { try { return JSON.parse(new TextDecoder().decode(raw)) as {
     expectedUpdatedAt?: unknown; renderTaskId?: unknown; masterAssetId?: unknown; profile?: unknown;
-  } | null;
+  }; } catch { return null; } })();
   if (!body || typeof body.expectedUpdatedAt !== 'string' || typeof body.renderTaskId !== 'string'
     || typeof body.masterAssetId !== 'string' || !body.profile || typeof body.profile !== 'object') {
     return masterJson({ error: 'expectedUpdatedAt, renderTaskId, masterAssetId and profile are required.' }, 400);
