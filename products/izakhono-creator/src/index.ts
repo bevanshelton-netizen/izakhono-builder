@@ -48,4 +48,4 @@ export { compileMasterPlanFromProductionGraph, type GraphAudioTimelineItem, type
 
 export { executeProductionMasterRender, type MasterRenderRuntime, type MasterAssetStore, type ProductionMasterRenderRequest, type ProductionMasterRenderResult } from './cinematic-master-render-worker';
 
-export { executeAndPersistProductionMaster, createMasterAssetStoreAdapter, type ReconciliableMasterAssetStore } from './cinematic-master-persistence-adapter';
+export { executeAndPersistProductionMaster, createMasterAssetStoreAdapter, handleProductionMasterRenderRequest, type ReconciliableMasterAssetStore, type MasterRenderHttpDependencies } from './cinematic-master-persistence-adapter';
