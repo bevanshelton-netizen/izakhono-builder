@@ -8,7 +8,8 @@ let result = registerNode(store, { principal:owner, node:{ node_id:'node-a', env
 if (!result.ok || result.node.state !== 'registered') throw new Error('node registration failed');
 
 result = heartbeatNode(store, { node_id:'node-a', health:'healthy', revision:'rev-1' });
-if (!result.ok || result.node.state !== 'registered') throw new Error('heartbeat incorrectly promoted an unattested node');\nif (listReadyNodes(store).length !== 0) throw new Error('heartbeat exposed an unattested node as ready');
+if (!result.ok || result.node.state !== 'registered') throw new Error('heartbeat incorrectly promoted an unattested node');
+if (listReadyNodes(store).length !== 0) throw new Error('heartbeat exposed an unattested node as ready');
 // Simulate only a separately verified attestation store result; heartbeat itself does not set these flags.
 store.set('node-a', { ...store.get('node-a'), state:'ready', health_evidence_verified:true, security_evidence_verified:true });
 
@@ -42,4 +43,5 @@ console.log('IZAKHONO ONE node control test: PASS');
 
 const unattestedStore = createNodeStore([{ node_id:'node-d', state:'ready', health:'healthy', security_posture:'ready' }]);
 result = authorizeWorkload(unattestedStore, { principal:owner, node_id:'node-d', revision:'rev-5' });
-if (result.ok || result.reason !== 'independent_health_attestation_required') throw new Error('unattested node accepted workload');\nif (listReadyNodes(unattestedStore).length !== 0) throw new Error('unattested node appeared in ready inventory');
+if (result.ok || result.reason !== 'independent_health_attestation_required') throw new Error('unattested node accepted workload');
+if (listReadyNodes(unattestedStore).length !== 0) throw new Error('unattested node appeared in ready inventory');
