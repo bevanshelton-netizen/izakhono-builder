@@ -1,8 +1,5 @@
-function cleanBase(value) {
-  return String(value || '').trim().replace(/\\/+$/, '');
-}
 function headersFor(schema, key, write = false) {
-  const headers = { accept:'application/json', apikey:key, authorization:`Bearer ${key}`, 'content-type':'application/json', 'accept-profile':schema };
+  const headers = { accept:'application/json', apikey:key, authorization:\`Bearer \${key}\`, 'content-type':'application/json', 'accept-profile':schema };
   if (write) headers['content-profile'] = schema;
   return headers;
 }
@@ -14,12 +11,12 @@ function rowFromEvent(event={}) {
   return { node_id:String(event.node_id||'').trim(), event_type:String(event.event_type||'node.event').trim(), correlation_id:event.correlation_id||null, payload:event.payload||{} };
 }
 export function createSupabaseNodeStore({ url=process.env.SUPABASE_URL, key=process.env.SUPABASE_SERVICE_ROLE_KEY, schema='one', fetchImpl=globalThis.fetch }={}) {
-  const base=String(url||'').trim().replace(/\\/+$/,'');
+  const base=String(url||'').trim().replace(/\/+$/,'');
   const secret=String(key||'').trim();
   const available=Boolean(base&&secret&&typeof fetchImpl==='function');
-  const nodes=`${base}/rest/v1/node_registry`;
-  const events=`${base}/rest/v1/node_events`;
-  const atomicCommit=`${base}/rest/v1/rpc/commit_node_control_state`;
+  const nodes=\`\${base}/rest/v1/node_registry\`;
+  const events=\`\${base}/rest/v1/node_events\`;
+  const atomicCommit=\`\${base}/rest/v1/rpc/commit_node_control_state\`;
   async function request(target,options={}) {
     if(!available)return {ok:false,status:503,reason:'supabase_node_store_not_configured',body:null};
     try {
@@ -33,12 +30,12 @@ export function createSupabaseNodeStore({ url=process.env.SUPABASE_URL, key=proc
     async read(nodeId) {
       const id=encodeURIComponent(String(nodeId||'').trim());
       if(!id)return {ok:false,reason:'node_id_required',sideEffects:false};
-      const result=await request(`${nodes}?select=*&node_id=eq.${id}&limit=1`);
+      const result=await request(\`\${nodes}?select=*&node_id=eq.\${id}&limit=1\`);
       if(!result.ok)return {ok:false,reason:result.reason,status:result.status,sideEffects:false};
       return {ok:true,node:result.body?.[0]||null,sideEffects:false};
     },
     async listReady() {
-      const result=await request(`${nodes}?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&order=node_id.asc`);
+      const result=await request(\`\${nodes}?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&order=node_id.asc\`);
       if(!result.ok)return {ok:false,reason:result.reason,status:result.status,sideEffects:false};
       return {ok:true,nodes:Array.isArray(result.body)?result.body:[],sideEffects:false};
     },
