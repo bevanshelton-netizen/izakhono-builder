@@ -2,13 +2,12 @@ name: Deploy IZAKHONO MCP Bridge
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'wrangler.jsonc'
-      - 'package.json'
-      - '.github/workflows/deploy-mcp-bridge.yml'
+    inputs:
+      confirm_production:
+        description: "Explicitly authorize deployment of the IZAKHONO MCP Bridge"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +18,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ inputs.confirm_production == true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -34,6 +34,16 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Verify required deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MCP_BRIDGE_TOKEN: ${{ secrets.MCP_BRIDGE_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$MCP_BRIDGE_TOKEN"
 
       - name: Deploy Worker
         env:
