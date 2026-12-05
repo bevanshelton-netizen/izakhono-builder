@@ -56,6 +56,15 @@ export class PostgresResourceLedger implements ResourceLedger {
         updateHost: host => { hostMap.set(host.id, { ...host, capacity: { ...host.capacity }, reserved: { ...host.reserved }, capabilities: [...host.capabilities] }); }
       };
       const result = await work(tx);
+      const newRows = [...reservations].filter(([id]) => !original.has(id)).map(([, row]) => row);
+      const projectIds = [...new Set(newRows.map(row => row.projectId))];
+      if (projectIds.length) {
+        const ownedProjects = await client.query<{ id: string }>(
+          'SELECT id FROM cloud_projects WHERE organization_id=$1 AND id=ANY($2::text[])',
+          [this.organizationId, projectIds]
+        );
+        if (ownedProjects.rows.length !== projectIds.length) throw new Error('Resource reservation project is outside the organization scope');
+      }
       for (const [id, row] of reservations) {
         const prior = original.get(id);
         if (!prior) {
