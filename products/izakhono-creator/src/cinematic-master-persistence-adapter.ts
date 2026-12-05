@@ -8,6 +8,7 @@ import {
   type ProductionMasterRenderResult,
 } from './cinematic-master-render-worker';
 import { getProject, saveProjectIfUnchanged, type CreatorStorageEnv } from './project-store';
+import type { PrivateObjectStore } from './private-object-store';
 
 export type ReconciliableMasterAssetStore = MasterAssetStore & {
   delete(key: string): Promise<void>;
@@ -65,4 +66,20 @@ export async function executeAndPersistProductionMaster(
   const saved = await getProject(env, projectId);
   if (!saved) throw new Error('Master was committed but canonical project could not be re-read; operator reconciliation is required.');
   return { result, projectUpdatedAt: saved.updatedAt };
+}
+
+/** Adapt Creator's existing private object store to the master worker byte port. */
+export function createMasterAssetStoreAdapter(store: PrivateObjectStore): ReconciliableMasterAssetStore {
+  return {
+    async get(key) {
+      const object = await store.get(key);
+      return object?.bytes ?? null;
+    },
+    put(key, bytes, metadata) {
+      return store.put(key, bytes, metadata);
+    },
+    delete(key) {
+      return store.delete(key);
+    },
+  };
 }
