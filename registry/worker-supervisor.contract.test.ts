@@ -9,6 +9,10 @@ assert.ok(WORKER_INDEX['task-dispatcher']);
 assert.ok(WORKER_INDEX['build-worker']);
 assert.ok(WORKER_INDEX['deployment-worker']);
 assert.ok(WORKER_INDEX['provision-worker']);
+assert.ok(WORKER_INDEX['reference-study-worker']);
+assert.equal(WORKER_INDEX['reference-study-worker'].domain,'search');
+assert.equal(WORKER_INDEX['reference-study-worker'].risk,'medium');
+assert.equal(WORKER_INDEX['reference-study-worker'].humanGate,undefined);
 
 const control=classifyBuilderIssue({number:359,title:'P0: Build IZAKHONO Control Plane',state:'open'});
 assert.equal(control.workerId,'portfolio-orchestrator');
