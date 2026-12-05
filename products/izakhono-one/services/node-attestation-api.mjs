@@ -4,7 +4,7 @@ import { createSupabaseNodeAttestationStore } from './supabase-node-attestation-
 
 function bearerMatches(headers, expected) {
   const secret = String(expected || '');
-  const supplied = String(headers?.authorization || '').replace(/^Bearer\\s+/i, '');
+  const supplied = String(headers?.authorization || '').replace(/^Bearer\s+/i, '');
   if (!secret || !supplied) return false;
   const left = Buffer.from(secret);
   const right = Buffer.from(supplied);
