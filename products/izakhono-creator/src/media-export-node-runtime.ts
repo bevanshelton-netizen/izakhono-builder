@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import type { MediaExportRuntime } from './media-export-executor';
 
@@ -8,6 +8,13 @@ export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxO
   const timeoutMs = options.timeoutMs ?? 30 * 60 * 1000;
   const maxOutputBytes = options.maxOutputBytes ?? 8 * 1024 * 1024;
   return {
+    async prepareWorkspace(paths: string[]) {
+      const roots = paths.filter(path => path.startsWith('/work/')).map(path => path.slice(0, path.lastIndexOf('/')));
+      if (!roots.length || paths.some(path => !path.startsWith('/work/') || path.includes('..'))) throw new Error('Media workspace paths must remain inside /work.');
+      await rm('/work', { recursive: true, force: true });
+      await mkdir('/work', { recursive: true });
+      for (const root of [...new Set(roots)]) await mkdir(root, { recursive: true });
+    },
     run(command, args) {
       return new Promise((resolve, reject) => {
         const child = spawn(command, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
