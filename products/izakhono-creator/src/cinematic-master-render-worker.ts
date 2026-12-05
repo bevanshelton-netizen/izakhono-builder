@@ -9,6 +9,7 @@ import { getRunnableTasks, updateTaskWithEvidence, type CinematicProduction, typ
 
 export type MasterRenderRuntime = {
   prepareWorkspace(paths: string[]): Promise<void>;
+  cleanupWorkspace?(workspaceRoot: string): Promise<void>;
   run(command: string, args: string[]): Promise<{ stdout: string; stderr: string }>;
   writeFile(path: string, bytes: Uint8Array): Promise<void>;
   readFile(path: string): Promise<Uint8Array>;
@@ -122,6 +123,7 @@ export async function executeProductionMasterRender(
   const licence = [...new Set([...shotAssets, ...audioAssets].map(item => item.asset.provenance.licence).filter((value): value is string => Boolean(value?.trim())))].join('; ');
   const consentRecordIds = [...new Set([...shotAssets, ...audioAssets].flatMap(item => item.asset.provenance.consentRecordIds))];
   if (!licence) throw new Error('Master cannot be stored without inherited source licence evidence.');
+  await runtime.cleanupWorkspace?.(workspaceRoot);
   await store.put(objectKey, output, { contentType: 'video/mp4', sha256: contentHash.toLowerCase() });
   const timestamp = now();
   const asset: ProductionAsset = {
