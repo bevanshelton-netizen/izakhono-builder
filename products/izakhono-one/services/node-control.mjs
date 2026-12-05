@@ -48,7 +48,7 @@ export function heartbeatNode(store, input = {}) {
   const existing = store.get(nodeId);
   if (!existing) return { ok:false, reason:'node_not_registered' };
   const updated = normalizeNode({ ...existing, health:text(input.health) || existing.health, revision:text(input.revision) || existing.revision, last_seen_at:now() });
-  if (updated.state === 'registered' && updated.health === 'healthy' && updated.security_posture === 'ready') updated.state = 'ready';
+  // Heartbeats are identity/liveness signals only; readiness requires separately verified evidence.\n  if (updated.state === 'ready' && (updated.health_evidence_verified !== true || updated.security_evidence_verified !== true)) updated.state = 'registered';
   if (updated.state === 'ready' && updated.health !== 'healthy') updated.state = 'registered';
   store.set(nodeId, updated);
   return { ok:true, node:updated };
@@ -76,7 +76,7 @@ export function recordDeployment(store, input = {}) {
   const existing = store.get(nodeId);
   if (!existing) return { ok:false, reason:'node_not_registered' };
   if (!existing.desired_workload || existing.desired_workload.revision !== revision) return { ok:false, reason:'revision_not_authorized' };
-  if (existing.health !== 'healthy' || existing.security_posture !== 'ready') return { ok:false, reason:'node_not_ready' };
+  if (existing.health !== 'healthy' || existing.security_posture !== 'ready' || existing.health_evidence_verified !== true || existing.security_evidence_verified !== true) return { ok:false, reason:'independent_node_attestation_required' };
   const deployed = normalizeNode({ ...existing, revision, state:'ready', last_seen_at:now() });
   deployed.desired_workload = { ...existing.desired_workload, deployed_at:now() };
   store.set(nodeId, deployed);
@@ -95,7 +95,7 @@ export function drainNode(store, input = {}) {
 }
 
 export function listReadyNodes(store) {
-  return [...store.values()].filter(node => node.state === 'ready' && node.health === 'healthy' && node.security_posture === 'ready').map(normalizeNode);
+  return [...store.values()].filter(node => node.state === 'ready' && node.health === 'healthy' && node.security_posture === 'ready' && node.health_evidence_verified === true && node.security_evidence_verified === true).map(normalizeNode);
 }
 
 export function createNodeStore(initial = []) {
