@@ -9,11 +9,16 @@ export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxO
   const maxOutputBytes = options.maxOutputBytes ?? 8 * 1024 * 1024;
   return {
     async prepareWorkspace(paths: string[]) {
-      const roots = paths.filter(path => path.startsWith('/work/')).map(path => path.slice(0, path.lastIndexOf('/')));
-      if (!roots.length || paths.some(path => !path.startsWith('/work/') || path.includes('..'))) throw new Error('Media workspace paths must remain inside /work.');
-      await rm('/work', { recursive: true, force: true });
-      await mkdir('/work', { recursive: true });
-      for (const root of [...new Set(roots)]) await mkdir(root, { recursive: true });
+      const workspaceRoot = paths[0];
+      if (!workspaceRoot || !/^\\/work\\/[a-zA-Z0-9_-]+$/.test(workspaceRoot)
+        || paths.some(path => !path.startsWith(workspaceRoot + '/') || path.includes('..'))) {
+        throw new Error('Media workspace paths must remain inside one isolated /work project directory.');
+      }
+      await rm(workspaceRoot, { recursive: true, force: true });
+      await mkdir(workspaceRoot, { recursive: true });
+      for (const path of paths.slice(1)) await mkdir(path, { recursive: true }).catch(async error => {
+        if (!String(error).includes('EEXIST')) throw error;
+      });
     },
     run(command, args) {
       return new Promise((resolve, reject) => {
