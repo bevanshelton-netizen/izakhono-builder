@@ -76,7 +76,7 @@ export function compileCinematicMaster(input: CinematicMasterInput): CinematicMa
   };
 }
 /** Build worker-side FFmpeg argv. Worker writes the concat manifest and downloads approved assets. */
-export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan, workspaceRoot = '/work'): string[] {
+export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan, workspaceRoot = '/work/default'): string[] {
   if (plan.status !== 'ready') throw new Error('Master render is blocked until all picture, audio, approval and rights checks pass.');
   if (!workspaceRoot.startsWith('/work/') || workspaceRoot.includes('..') || !/^[a-zA-Z0-9_/-]+$/.test(workspaceRoot)) throw new Error('Invalid isolated master workspace path.');
   const args = ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', workspaceRoot + '/video.concat.txt'];
