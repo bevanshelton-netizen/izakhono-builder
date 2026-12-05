@@ -879,11 +879,19 @@ async function route(req, res) {
       [row.id, caseId],
     );
     if (!enforcement.rowCount) return send(res, 404, { ok: false, error: 'Safety case not found for this account' });
-    const appeal = await query(
-      `insert into appeals(moderation_case_id,appellant_id,statement)
-       values($1,$2,$3) returning id,state,created_at`,
-      [caseId, row.id, statement],
-    );
+    let appeal;
+    try {
+      appeal = await query(
+        `insert into appeals(moderation_case_id,appellant_id,statement)
+         values($1,$2,$3) returning id,state,created_at`,
+        [caseId, row.id, statement],
+      );
+    } catch (error) {
+      if (String(error?.code) === '23505' && error?.constraint === 'appeals_one_pending_per_case_idx') {
+        return send(res, 409, { ok: false, error: 'An appeal for this safety case is already awaiting review' });
+      }
+      throw error;
+    }
     await audit('safety.appeal_submitted', row.id, 'account', row.id, { caseId, appealId: appeal.rows[0].id });
     return send(res, 201, { ok: true, appeal: appeal.rows[0] });
   }
@@ -902,7 +910,7 @@ async function route(req, res) {
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 2000) : '';
     const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: 'owner', note });
     if (result.error) return send(res, result.conflict ? 409 : 400, { ok: false, ...result });
-    await audit('safety.appeal_decided', null, 'appeal', appealDecisionMatch[1], { caseId: result.caseId, accountId: result.accountId, state: result.state });
+    await audit('safety.appeal_decided', 'owner', 'appeal', appealDecisionMatch[1], { caseId: result.caseId, accountId: result.accountId, state: result.state });
     return send(res, 200, { ok: true, ...result });
   }
   if (req.method === 'GET' && url.pathname === '/v1/admin/moderation') return moderationQueue(req, res);
