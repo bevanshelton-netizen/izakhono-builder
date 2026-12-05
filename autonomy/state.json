@@ -206,7 +206,7 @@
       "attempts": 1685,
       "action": "kora-workload-execute",
       "adapter": "deploy",
-      "updatedAt": "2026-12-05T15:53:41.143Z",
+      "updatedAt": "2026-12-05T15:55:36.285Z",
       "ownerGate": null,
       "reason": "kora-runtime-execution-requires-eligible-node",
       "provider": "izakhono-node",
@@ -224,7 +224,8 @@
         }
       ],
       "evidenceSource": null,
-      "acceptance": "not-verified"
+      "acceptance": "not-verified",
+      "retryAt": "2026-12-05T21:55:36.285Z"
     }
   },
   "history": [
