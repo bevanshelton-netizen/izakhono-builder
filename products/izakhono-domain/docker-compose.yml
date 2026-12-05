@@ -7,6 +7,7 @@ services:
     volumes:
       - ./coredns/Corefile:/etc/coredns/Corefile:ro
       - ./coredns/izakhono.db:/etc/coredns/izakhono.db:ro
+      - ./coredns/iz.db:/etc/coredns/iz.db:ro
     ports:
       - "127.0.0.1:5353:53/udp"
       - "127.0.0.1:5353:53/tcp"

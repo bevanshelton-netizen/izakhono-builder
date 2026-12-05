@@ -1,8 +1,14 @@
+iz:53 {
+  file /etc/coredns/iz.db
+  errors
+  log
+  health :8080
+}
+
 izakhono:53 {
   file /etc/coredns/izakhono.db
   errors
   log
-  health :8080
 }
 
 .:53 {
