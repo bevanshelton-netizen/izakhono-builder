@@ -182,3 +182,62 @@ export async function handleProductionMasterRenderRequest(
     return masterJson({ error: message }, status);
   }
 }
+
+
+/**
+ * Node-hosted persistence path for deployments that reach Creator through its
+ * authenticated API instead of holding a direct D1 binding. The API PATCH uses
+ * expectedUpdatedAt compare-and-swap, and a failed commit removes the private
+ * master object before returning.
+ */
+export async function executeAndPersistProductionMasterViaApi(
+  apiBaseUrl: string,
+  projectId: string,
+  expectedUpdatedAt: string,
+  request: ProductionMasterRenderRequest,
+  profile: GraphMasterRenderProfile,
+  runtime: MasterRenderRuntime,
+  store: ReconciliableMasterAssetStore,
+  serviceSecret: string,
+  fetcher: typeof fetch = fetch,
+  now: () => string = () => new Date().toISOString(),
+): Promise<{ result: ProductionMasterRenderResult; projectUpdatedAt: string }> {
+  if (!serviceSecret.trim()) throw new Error('Creator service credential is required for master persistence.');
+  const base = new URL(apiBaseUrl);
+  if (base.protocol !== 'https:' && base.hostname !== 'localhost' && base.hostname !== '127.0.0.1') {
+    throw new Error('Creator API persistence requires HTTPS outside localhost.');
+  }
+  if (!projectId.trim() || !expectedUpdatedAt.trim() || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+    throw new Error('Project ID and valid expected update timestamp are required.');
+  }
+  const projectUrl = new URL('/api/cinematic/projects/' + encodeURIComponent(projectId), base);
+  const headers = { 'content-type': 'application/json', 'x-creator-generation-secret': serviceSecret };
+  const currentResponse = await fetcher(projectUrl, { method: 'GET', headers });
+  if (!currentResponse.ok) throw new Error('Creator API project read failed with HTTP ' + currentResponse.status + '.');
+  const currentPayload = await currentResponse.json() as {
+    project?: { id?: string; updatedAt?: string };
+    production?: CinematicProduction;
+  };
+  if (currentPayload.project?.id !== projectId || !currentPayload.production
+    || currentPayload.project.updatedAt !== expectedUpdatedAt) {
+    throw new Error('Creator API returned a missing, mismatched or changed canonical project.');
+  }
+  const result = await executeProductionMasterRender(
+    currentPayload.production, request, profile, runtime, store, now,
+  );
+  const patchResponse = await fetcher(projectUrl, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ production: result.production, expectedUpdatedAt }),
+  });
+  if (!patchResponse.ok) {
+    try { await store.delete(result.asset.storageKey!); }
+    catch { throw new Error('Creator API rejected master persistence and private-object cleanup failed; operator reconciliation is required.'); }
+    throw new Error('Creator API rejected master graph persistence with HTTP ' + patchResponse.status + '.');
+  }
+  const savedResponse = await fetcher(projectUrl, { method: 'GET', headers });
+  if (!savedResponse.ok) throw new Error('Master graph was committed but the canonical project could not be re-read.');
+  const savedPayload = await savedResponse.json() as { project?: { updatedAt?: string } };
+  if (!savedPayload.project?.updatedAt) throw new Error('Master graph was committed but the project version token is missing.');
+  return { result, projectUpdatedAt: savedPayload.project.updatedAt };
+}
