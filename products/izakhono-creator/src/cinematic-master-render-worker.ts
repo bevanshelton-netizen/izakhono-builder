@@ -107,7 +107,14 @@ export async function executeProductionMasterRender(
     video: { ...FACEBOOK_REELS_1080X1920.video, width: plan.width, height: plan.height, frameRate: { numerator: plan.fps, denominator: 1 } },
   });
   const fastStart = validateMp4FastStart(output);
-  const machineChecks = [...profileQa.checks, fastStart];
+  const actualDuration = Number(probe.format?.duration);
+  const durationCheck = {
+    id: 'master-duration-match',
+    passed: Number.isFinite(actualDuration) && Math.abs(actualDuration - plan.durationSeconds) <= 0.1,
+    actual: Number.isFinite(actualDuration) ? String(actualDuration) : 'unreadable',
+    expected: 'within 0.1 seconds of ' + plan.durationSeconds,
+  };
+  const machineChecks = [...profileQa.checks, fastStart, durationCheck];
   if (!machineChecks.every(check => check.passed)) {
     throw new Error('Master MP4 failed machine QA: ' + machineChecks.filter(check => !check.passed).map(check => check.id).join(', '));
   }
