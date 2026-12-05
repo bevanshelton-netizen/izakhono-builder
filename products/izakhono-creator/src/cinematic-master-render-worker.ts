@@ -76,6 +76,7 @@ export async function executeProductionMasterRender(
   const outputPath = workspaceRoot + '/output/master.mp4';
   const manifestPath = workspaceRoot + '/video.concat.txt';
   await runtime.prepareWorkspace([
+    workspaceRoot,
     workspaceRoot + '/video', workspaceRoot + '/audio', workspaceRoot + '/output',
     ...shotAssets.map(item => item.path), ...audioAssets.map(item => item.path),
     manifestPath, outputPath,
