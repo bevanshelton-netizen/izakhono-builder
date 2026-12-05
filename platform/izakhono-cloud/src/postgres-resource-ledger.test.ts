@@ -11,6 +11,7 @@ async function main(): Promise<void> {
     capacity: { vcpu: 4, memoryMb: 8192, diskGb: 100 }, reserved: { vcpu: 0, memoryMb: 0, diskGb: 0 }, capabilities: ['container']
   };
   const reservations = new Map<string, any>();
+  const instanceReservations = [{ host_id: host.id, vcpu: 1, memory_mb: 1024, disk_gb: 10 }];
   const calls: string[] = [];
   const client: any = {
     query: async (sql: string, values: any[] = []) => {
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
         capabilities: host.capabilities
       }], rowCount: 1 };
       if (sql.includes('SELECT * FROM cloud_resource_reservations')) return { rows: [...reservations.values()], rowCount: reservations.size };
+      if (sql.includes('FROM cloud_capacity_reservations')) return { rows: instanceReservations, rowCount: instanceReservations.length };
       if (sql.startsWith('INSERT INTO cloud_resource_reservations')) {
         const [id, organization_id, project_id, workload_id, host_id, vcpu, memory_mb, disk_gb, state, created_at] = values;
         const row = { id, organization_id, project_id, workload_id, host_id, vcpu, memory_mb, disk_gb, state, created_at };
@@ -48,6 +50,7 @@ async function main(): Promise<void> {
   const [repeat] = await engine.reserve([workload]);
   assert.equal(repeat.id, first.id, 'same project/workload returns its existing active reservation');
   assert.equal(reservations.size, 1);
+  await assert.rejects(() => engine.reserve([{ ...workload, id: 'web-2' }]), (e: unknown) => e instanceof ResourceEngineError && e.code === 'no_capacity');
   await engine.transition(first.id, 'released');
   assert.equal(reservations.get(first.id).state, 'released');
   const [again] = await engine.reserve([workload]);
