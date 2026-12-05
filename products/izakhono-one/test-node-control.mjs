@@ -32,11 +32,11 @@ if (listReadyNodes(store).length !== 0) throw new Error('draining node remained 
 
 const unhealthyStore = createNodeStore([{ node_id:'node-b', state:'registered', health:'degraded', security_posture:'ready', health_evidence_verified:true, security_evidence_verified:true }]);
 result = authorizeWorkload(unhealthyStore, { principal:owner, node_id:'node-b', revision:'rev-3' });
-if (result.ok || result.reason !== 'node_not_healthy') throw new Error('unhealthy node accepted workload');
+if (result.ok || result.reason !== 'independent_health_attestation_required') throw new Error('unhealthy node accepted workload');
 
 const insecureStore = createNodeStore([{ node_id:'node-c', state:'registered', health:'healthy', security_posture:'unknown', health_evidence_verified:true, security_evidence_verified:false }]);
 result = authorizeWorkload(insecureStore, { principal:owner, node_id:'node-c', revision:'rev-4' });
-if (result.ok || result.reason !== 'node_security_posture_not_ready') throw new Error('insecure node accepted workload');
+if (result.ok || result.reason !== 'independent_security_attestation_required') throw new Error('insecure node accepted workload');
 
 console.log('IZAKHONO ONE node control test: PASS');
 
