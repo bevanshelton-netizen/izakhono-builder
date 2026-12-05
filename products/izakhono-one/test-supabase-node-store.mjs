@@ -7,7 +7,7 @@ assert.equal((await unavailable.read('node-a')).reason, 'supabase_node_store_not
 
 const calls = [];
 const fetchImpl = async (url, options = {}) => {
-  calls.push({ url, method: options.method || 'GET' });
+  calls.push({ url, method: options.method || 'GET', body: options.body || null });
   if (!options.method || options.method === 'GET') {
     return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
   }
@@ -34,11 +34,14 @@ assert.deepEqual(ready.nodes, []);
 
 
 const committed = await store.commitStateAndEvent(
-  { node_id:'node-a', environment:'production', state:'registered', health:'unknown', security_posture:'unknown' },
+  { node_id:'node-a', environment:'production', state:'ready', health:'healthy', security_posture:'ready', health_evidence_verified:true, security_evidence_verified:true },
   { node_id:'node-a', event_type:'node.registered', correlation_id:'atomic-1', payload:{ source:'test' } }
 );
 assert.equal(committed.ok, true);
 assert.equal(committed.sideEffects, true);
+const commitBody = JSON.parse(calls.at(-1).body);
+assert.equal(commitBody.p_node.health_evidence_verified, true);
+assert.equal(commitBody.p_node.security_evidence_verified, true);
 const rpcCall = calls.at(-1);
 assert.equal(rpcCall.url, 'https://example.supabase.co/rest/v1/rpc/commit_node_control_state');
 assert.equal(rpcCall.method, 'POST');
@@ -50,10 +53,14 @@ const upsert = await store.upsert({
   runtime_version: 'node-24',
   state: 'ready',
   health: 'healthy',
-  security_posture: 'ready'
+  security_posture: 'ready',
+  health_evidence_verified: true,
+  security_evidence_verified: true
 });
 assert.equal(upsert.ok, true);
 assert.equal(upsert.node.node_id, 'node-a');
+assert.equal(upsert.node.health_evidence_verified, true);
+assert.equal(upsert.node.security_evidence_verified, true);
 
 const event = await store.appendEvent({
   node_id: 'node-a',
