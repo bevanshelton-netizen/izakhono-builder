@@ -59,6 +59,21 @@ printf 'escape\n' > "$TMP/escape"
 tar -czf "$TMP/traversal.tar.gz" --warning=no-file-changed -C "$TMP/traversal" node-agent scheduler-engine -C "$TMP" escape
 expect_rejected "unexpected top-level entry" "$TMP/traversal.tar.gz"
 
+# Construct a genuine ../ traversal member; do not rely on tar CLI path sanitisation.
+python3 - "$TMP/path-traversal.tar.gz" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w:gz") as archive:
+    for name in ("node-agent/", "scheduler-engine/"):
+        item = tarfile.TarInfo(name)
+        item.type = tarfile.DIRTYPE
+        archive.addfile(item)
+    payload = b"escape"
+    item = tarfile.TarInfo("../escape")
+    item.size = len(payload)
+    archive.addfile(item, io.BytesIO(payload))
+PY
+expect_rejected "path traversal member" "$TMP/path-traversal.tar.gz"
+
 # A symlink in either state tree must be rejected.
 mkdir -p "$TMP/link/node-agent" "$TMP/link/scheduler-engine"
 printf 'x\n' > "$TMP/link/node-agent/state"
