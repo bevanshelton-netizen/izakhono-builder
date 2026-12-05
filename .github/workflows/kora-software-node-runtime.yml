@@ -58,11 +58,11 @@ jobs:
           set -euo pipefail
           vercel_status=$(curl -sS -o /tmp/kora-vercel-health.json -w '%{http_code}' https://kora-network.vercel.app/api/health)
           custom_status=$(curl -sS -o /tmp/kora-custom-health.json -w '%{http_code}' https://streamkoraafrica.com/api/health)
-          python - <<'PY'
-          import json
+          VERCEL_STATUS="$vercel_status" CUSTOM_STATUS="$custom_status" python - <<'PY'
+          import json, os
           checks = [
-              ('Vercel project alias', '${vercel_status}', '/tmp/kora-vercel-health.json'),
-              ('Custom KORA domain', '${custom_status}', '/tmp/kora-custom-health.json'),
+              ('Vercel project alias', os.environ['VERCEL_STATUS'], '/tmp/kora-vercel-health.json'),
+              ('Custom KORA domain', os.environ['CUSTOM_STATUS'], '/tmp/kora-custom-health.json'),
           ]
           for label, status, path in checks:
               try:
