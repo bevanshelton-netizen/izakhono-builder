@@ -83,3 +83,77 @@ export function createMasterAssetStoreAdapter(store: PrivateObjectStore): Reconc
     },
   };
 }
+
+export type MasterRenderHttpDependencies = {
+  authenticate(request: Request): Promise<boolean>;
+  runtime: MasterRenderRuntime;
+  store: ReconciliableMasterAssetStore;
+  workerIdentity: string;
+  now?: () => string;
+};
+
+const masterJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+
+/** Internal Node-hosted render endpoint. No filesystem path or object key is caller-controlled. */
+export async function handleProductionMasterRenderRequest(
+  request: Request,
+  env: CreatorStorageEnv,
+  dependencies: MasterRenderHttpDependencies,
+): Promise<Response | null> {
+  const match = new URL(request.url).pathname.match(/^\\/internal\\/creator\\/projects\\/([^/]+)\\/master-render$/);
+  if (!match) return null;
+  if (request.method !== 'POST') return masterJson({ error: 'POST is required.' }, 405);
+  let authenticated = false;
+  try { authenticated = await dependencies.authenticate(request); }
+  catch { return masterJson({ error: 'Worker authentication could not be verified.' }, 503); }
+  if (!authenticated) return masterJson({ error: 'Worker authentication required.' }, 401);
+  if (!dependencies.workerIdentity.trim()) return masterJson({ error: 'A configured worker identity is required.' }, 503);
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (!Number.isSafeInteger(declaredLength) || declaredLength < 1 || declaredLength > 16_384) {
+    return masterJson({ error: 'Master render request must be between 1 byte and 16 KB.' }, 413);
+  }
+  const body = await request.json().catch(() => null) as {
+    expectedUpdatedAt?: unknown; renderTaskId?: unknown; masterAssetId?: unknown; profile?: unknown;
+  } | null;
+  if (!body || typeof body.expectedUpdatedAt !== 'string' || typeof body.renderTaskId !== 'string'
+    || typeof body.masterAssetId !== 'string' || !body.profile || typeof body.profile !== 'object') {
+    return masterJson({ error: 'expectedUpdatedAt, renderTaskId, masterAssetId and profile are required.' }, 400);
+  }
+  let projectId: string;
+  try { projectId = decodeURIComponent(match[1]); }
+  catch { return masterJson({ error: 'Invalid project identifier encoding.' }, 400); }
+  if (!projectId.trim() || projectId.length > 160) return masterJson({ error: 'Invalid project identifier.' }, 400);
+  try {
+    const result = await executeAndPersistProductionMaster(
+      env,
+      projectId,
+      body.expectedUpdatedAt,
+      {
+        renderTaskId: body.renderTaskId,
+        masterAssetId: body.masterAssetId,
+        recordedBy: dependencies.workerIdentity,
+      },
+      body.profile as GraphMasterRenderProfile,
+      dependencies.runtime,
+      dependencies.store,
+      dependencies.now,
+    );
+    return masterJson({
+      status: 'completed',
+      projectId,
+      projectUpdatedAt: result.projectUpdatedAt,
+      asset: result.result.asset,
+      contentHash: result.result.contentHash,
+      byteLength: result.result.byteLength,
+      machineChecks: result.result.machineChecks,
+      plan: result.result.plan,
+    }, 201);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Master render failed.';
+    const status = /changed|conflict|reload/i.test(message) ? 409 : /D1 storage|not found|no canonical/i.test(message) ? 503 : 422;
+    return masterJson({ error: message }, status);
+  }
+}
