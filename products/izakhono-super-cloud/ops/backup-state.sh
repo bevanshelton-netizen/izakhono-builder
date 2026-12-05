@@ -54,7 +54,7 @@ docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
    cp -a /scheduler-state/. "$SNAPSHOT_DIR/scheduler-engine/" &&
    tar -czf "/backups/$BACKUP_NAME" -C "$SNAPSHOT_DIR" node-agent scheduler-engine'
 
-tar -tzf "$PLAIN" >/dev/null
+python3 "$SCRIPT_DIR/validate-state-archive.py" "$PLAIN"
 age -r "$AGE_RECIPIENT" -o "$ENCRYPTED" "$PLAIN"
 test -s "$ENCRYPTED"
 (cd "$BACKUP_DIR" && sha256sum "$(basename "$ENCRYPTED")" > "$(basename "$ENCRYPTED").sha256")
