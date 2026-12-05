@@ -19,3 +19,5 @@ jobs:
           node-version: 22
       - name: Self-test control room
         run: node products/izakhono-commerce-ops/cli.mjs self-test
+      - name: Self-test commission preview
+        run: node products/izakhono-commerce-ops/commission-preview.test.mjs
