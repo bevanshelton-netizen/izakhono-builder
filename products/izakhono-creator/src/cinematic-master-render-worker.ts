@@ -80,6 +80,7 @@ export async function executeProductionMasterRender(
     workspaceRoot,
     workspaceRoot + '/video', workspaceRoot + '/audio', workspaceRoot + '/output',
   ]);
+  try {
   for (const item of [...shotAssets, ...audioAssets]) {
     const bytes = await store.get(item.asset.storageKey!);
     if (!bytes || bytes.byteLength === 0) throw new Error('Stored media object is missing or empty: ' + item.asset.id);
@@ -150,4 +151,10 @@ export async function executeProductionMasterRender(
       : item),
   };
   return { production: updated, asset, plan, contentHash: contentHash.toLowerCase(), byteLength: output.byteLength, machineChecks };
+  } catch (error) {
+    if (runtime.cleanupWorkspace) {
+      try { await runtime.cleanupWorkspace(workspaceRoot); } catch { /* preserve the original render failure */ }
+    }
+    throw error;
+  }
 }
