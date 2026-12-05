@@ -23,7 +23,9 @@ async function main(): Promise<void> {
   assert.equal((await engine.transition(first.id, 'released')).state, 'released');
   await engine.transition(second.id, 'committed');
   await assert.rejects(() => engine.transition(second.id, 'released'), (e: unknown) => e instanceof ResourceEngineError && e.code === 'invalid_transition');
-  const oneLedger = new InMemoryResourceLedger([host('only', 'rack-x')]);
+  const onlyHost = host('only', 'rack-x');
+  onlyHost.capacity = { vcpu: 4, memoryMb: 8192, diskGb: 80 };
+  const oneLedger = new InMemoryResourceLedger([onlyHost]);
   const oneEngine = new UniversalResourceEngine(oneLedger, () => 'x');
   await assert.rejects(() => oneEngine.reserve([demand('x'), demand('y')]), (e: unknown) => e instanceof ResourceEngineError && e.code === 'no_capacity');
   console.log('IZAKHONO Universal Resource Engine tests passed');
