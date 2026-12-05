@@ -10,15 +10,13 @@ export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxO
   return {
     async prepareWorkspace(paths: string[]) {
       const workspaceRoot = paths[0];
-      if (!workspaceRoot || !/^\\/work\\/[a-zA-Z0-9_-]+$/.test(workspaceRoot)
-        || paths.some(path => !path.startsWith(workspaceRoot + '/') || path.includes('..'))) {
+      if (!workspaceRoot || !workspaceRoot.startsWith('/work/') || workspaceRoot.slice(6).includes('/') || workspaceRoot.includes('..')
+        || paths.slice(1).some(path => !path.startsWith(workspaceRoot + '/') || path.includes('..'))) {
         throw new Error('Media workspace paths must remain inside one isolated /work project directory.');
       }
       await rm(workspaceRoot, { recursive: true, force: true });
       await mkdir(workspaceRoot, { recursive: true });
-      for (const path of paths.slice(1)) await mkdir(path, { recursive: true }).catch(async error => {
-        if (!String(error).includes('EEXIST')) throw error;
-      });
+      for (const path of paths.slice(1)) await mkdir(path, { recursive: true });
     },
     run(command, args) {
       return new Promise((resolve, reject) => {
