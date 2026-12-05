@@ -47,3 +47,24 @@ Stop blind retry loops. Inspect the NODE eligibility decision and image-build pi
 - No launch, live, deployed, integrated, revenue, or customer claims without direct evidence.
 - No production secrets in source control.
 - No live payments, customer outreach, commitments, or contracts without the required owner approval.
+
+
+## Follow-up infrastructure diagnosis — 2026-12-05
+A live SentinelX inventory returned zero connected execution hosts. One execution environment remains enrolled but offline; it is not a NODE01 identity and cannot receive operations while disconnected. No connected eligible execution target is currently available through this host-management connection.
+
+The GitHub Actions runs triggered by the readiness-document commit completed successfully:
+- NODE01 Architecture Invariant: success.
+- IZAKHONO Continuous Execution: success, including static/native Builder checks, NODE registry freshness validation, failover validation and KORA workload/routing gate validation.
+
+These CI results verify repository checks only. They do not prove that a connected execution environment exists, that a container image was built, or that a workload was deployed and accepted.
+
+The workload manifest identifies the KORA source as `bevanshelton-netizen/Downloads`, path `kora-network`, container port 3000, health path `/api/health`. Its target adapter is `izakhono-software-node`; the current adapter is recorded as `vercel`. Preserve the manifest's owned-runtime target and do not switch production routing as a workaround.
+
+### Precise next action
+1. Restore an approved, separately managed execution environment to connected/operational status, or provision an approved owned execution environment through the IZAKHONO HOST process.
+2. Confirm the eligible-node heartbeat and runtime capabilities from the live control plane.
+3. Build `kora-network:portable` from the manifest's declared source and record the immutable image digest.
+4. Execute the workload and collect container-started, health-200, runtime-healthy and rollback-ready evidence.
+5. Only then continue public-route, DNS/TLS and end-to-end acceptance.
+
+Do not repeatedly rerun the continuous execution loop while the eligible-node prerequisite remains absent. Do not reinterpret a green CI run as a live deployment.
