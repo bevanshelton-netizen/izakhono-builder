@@ -49,6 +49,10 @@ async function main(): Promise<void> {
     const afterRelease = await engine.reserve([makeWorkload('parallel-c-' + suffix)]);
     assert.equal(afterRelease.length, 1, 'released capacity becomes available to a later transaction');
 
+    // Clear the remaining test reservations before checking cross-ledger capacity accounting.
+    await engine.transition(active[1].id, 'released');
+    await engine.transition(afterRelease[0].id, 'released');
+
     const foreignProject = 'foreign_' + suffix;
     await pool.query('INSERT INTO cloud_organizations(id,name) VALUES($1,$2)', [foreignProject, 'Foreign test org']);
     await pool.query('INSERT INTO cloud_projects(id,organization_id,name,region) VALUES($1,$2,$3,$4)', [foreignProject, foreignProject, 'Foreign project', 'za-jhb-1']);
@@ -56,10 +60,6 @@ async function main(): Promise<void> {
       () => engine.reserve([{ ...makeWorkload('foreign-workload-' + suffix), projectId: foreignProject, resources: { vcpu: 1, memoryMb: 512, diskGb: 5 } }]),
       /outside the organization scope/
     );
-
-    // Clear the remaining test reservations before checking cross-ledger capacity accounting.
-    await engine.transition(active[1].id, 'released');
-    await engine.transition(afterRelease[0].id, 'released');
 
     // Verify the legacy instance scheduler and universal ledger share one durable capacity pool.
     const instanceId = 'integration_vm_' + suffix;
