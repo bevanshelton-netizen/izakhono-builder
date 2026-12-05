@@ -55,17 +55,21 @@ async function main(): Promise<void> {
       /outside the organization scope/
     );
 
+    // Clear the remaining test reservations before checking cross-ledger capacity accounting.
+    await engine.transition(active[1].id, 'released');
+    await engine.transition(afterRelease[0].id, 'released');
+
     // Verify the legacy instance scheduler and universal ledger share one durable capacity pool.
     const instanceId = 'integration_vm_' + suffix;
     await pool.query(
       `INSERT INTO cloud_instances(id,organization_id,project_id,name,profile_id,vcpu,memory_mb,disk_gb,image,state,adapter)
-       VALUES($1,$2,$3,$4,'small',1,512,10,'test-image','requested','mock')`,
+       VALUES($1,$2,$3,$4,'small',3,3072,30,'test-image','requested','mock')`,
       [instanceId, organizationId, projectId, 'integration-vm-' + suffix]
     );
     const scheduler = new HostCapacityScheduler(pool);
     const scheduled = await scheduler.reserve({
       organizationId, instanceId, projectId,
-      request: { projectId, region: 'za-jhb-1', requiredCapabilities: ['kvm'], resources: { vcpu: 1, memoryMb: 1024, diskGb: 10 } }
+      request: { projectId, region: 'za-jhb-1', requiredCapabilities: ['kvm'], resources: { vcpu: 3, memoryMb: 3072, diskGb: 30 } }
     });
     assert.equal(scheduled.hostId, hostId);
     await assert.rejects(
