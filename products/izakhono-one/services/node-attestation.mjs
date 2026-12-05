@@ -38,7 +38,9 @@ function bindingMatches(statement, challenge) {
     && statement?.workload_id === challenge.workload_id
     && statement?.environment === challenge.environment
     && statement?.release_digest === challenge.release_digest
-    && statement?.expires_at === challenge.expires_at
+    && Number.isFinite(Date.parse(statement?.expires_at || ''))
+    && Number.isFinite(Date.parse(challenge?.expires_at || ''))
+    && Date.parse(statement.expires_at) === Date.parse(challenge.expires_at)
     && typeof statement?.key_id === 'string'
     && statement.key_id.length > 0;
 }
