@@ -71,6 +71,11 @@ function score(host: CloudHost, demand: ResourceDemand): number {
     (host.capacity.diskGb - host.reserved.diskGb - demand.diskGb) / Math.max(1, host.capacity.diskGb);
 }
 export function planPlacements(hosts: CloudHost[], workloads: DesiredWorkload[], now = Date.now()): PlacementPlan {
+  const workloadIds = new Set<string>();
+  for (const workload of workloads) {
+    if (!workload.id || workloadIds.has(workload.id)) throw new ResourceEngineError('invalid_demand', 'Every workload in a placement batch must have a unique non-empty ID');
+    workloadIds.add(workload.id);
+  }
   const remaining = hosts.map(cloneHost);
   const placements: PlannedPlacement[] = [];
   const unplaced: string[] = [];
