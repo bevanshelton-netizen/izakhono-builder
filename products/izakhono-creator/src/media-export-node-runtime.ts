@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { MediaExportRuntime } from './media-export-executor';
 
 /** Node/container implementation for the provider-neutral media export runtime. */
-export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxOutputBytes?: number } = {}): MediaExportRuntime {
+export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxOutputBytes?: number } = {}): MediaExportRuntime & { prepareWorkspace(paths: string[]): Promise<void> } {
   const timeoutMs = options.timeoutMs ?? 30 * 60 * 1000;
   const maxOutputBytes = options.maxOutputBytes ?? 8 * 1024 * 1024;
   return {
