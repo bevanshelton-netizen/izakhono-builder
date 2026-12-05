@@ -61,6 +61,8 @@ export async function executeProductionMasterRender(
     const blockers = plan.checks.filter(check => !check.passed).map(check => check.id).join(', ');
     throw new Error('Master render is blocked by production evidence: ' + blockers);
   }
+  const workspaceRoot = '/work/' + (project.id + '_' + request.masterAssetId).replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (workspaceRoot.includes('..')) throw new Error('Unsafe master workspace identity.');
   const shotAssets = plan.shots.map(shot => {
     const asset = project.assets.find(item => item.id === shot.assetId);
     if (!asset?.storageKey || !sha256(asset.contentHash)) throw new Error('Approved shot asset is missing its canonical storage key or SHA-256: ' + shot.shotId);
@@ -71,15 +73,11 @@ export async function executeProductionMasterRender(
     if (!asset?.storageKey || !sha256(asset.contentHash)) throw new Error('Approved audio asset is missing its canonical storage key or SHA-256: ' + track.trackId);
     return { asset, path: workspaceRoot + '/audio/' + asset.id };
   });
-  const workspaceRoot = '/work/' + (project.id + '_' + request.masterAssetId).replace(/[^a-zA-Z0-9_-]/g, '_');
-  if (workspaceRoot.includes('..')) throw new Error('Unsafe master workspace identity.');
   const outputPath = workspaceRoot + '/output/master.mp4';
   const manifestPath = workspaceRoot + '/video.concat.txt';
   await runtime.prepareWorkspace([
     workspaceRoot,
     workspaceRoot + '/video', workspaceRoot + '/audio', workspaceRoot + '/output',
-    ...shotAssets.map(item => item.path), ...audioAssets.map(item => item.path),
-    manifestPath, outputPath,
   ]);
   for (const item of [...shotAssets, ...audioAssets]) {
     const bytes = await store.get(item.asset.storageKey!);
