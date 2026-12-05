@@ -8,10 +8,10 @@ let result = registerNode(store, { principal:owner, node:{ node_id:'node-a', env
 if (!result.ok || result.node.state !== 'registered') throw new Error('node registration failed');
 
 result = heartbeatNode(store, { node_id:'node-a', health:'healthy', revision:'rev-1' });
-if (!result.ok || result.node.state !== 'registered') throw new Error('heartbeat incorrectly promoted an unattested node');
+if (!result.ok || result.node.state !== 'registered' || result.node.health !== 'unknown' || result.node.revision !== null) throw new Error('heartbeat accepted self-reported health or release identity');
 if (listReadyNodes(store).length !== 0) throw new Error('heartbeat exposed an unattested node as ready');
 // Simulate only a separately verified attestation store result; heartbeat itself does not set these flags.
-store.set('node-a', { ...store.get('node-a'), state:'ready', health_evidence_verified:true, security_evidence_verified:true });
+store.set('node-a', { ...store.get('node-a'), state:'ready', health:'healthy', security_posture:'ready', revision:'rev-2', health_evidence_verified:true, security_evidence_verified:true });
 
 result = authorizeWorkload(store, { principal:member, node_id:'node-a', revision:'rev-2' });
 if (result.ok || result.reason !== 'fortress_deny') throw new Error('member bypassed node execution gate');
