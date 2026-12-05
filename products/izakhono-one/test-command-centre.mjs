@@ -5,6 +5,8 @@ const root = new URL("./", import.meta.url);
 const html = await readFile(new URL("public/command.html", root), "utf8");
 const js = await readFile(new URL("public/command.js", root), "utf8");
 const css = await readFile(new URL("public/command.css", root), "utf8");
+const sw = await readFile(new URL("public/sw.js", root), "utf8");
+const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8"));
 for (const marker of ["owner-lock", "pillar-grid", "refresh-command", "command.js", "command.css"]) {
   if (!html.includes(marker)) throw new Error("command page missing " + marker);
 }
@@ -12,6 +14,8 @@ for (const marker of ["/health", "/api/contracts", "/api/runtime", "/api/builder
   if (!js.includes(marker)) throw new Error("command client missing " + marker);
 }
 if (!css.includes("@media(max-width:760px)")) throw new Error("mobile layout missing");
+if (!sw.includes("./command.html") || !sw.includes("./icon.svg")) throw new Error("offline app shell cache missing");
+if (!manifest.icons?.some(icon => icon.src === "./icon.svg")) throw new Error("install icon missing from manifest");
 const port = 8907;
 const child = spawn(process.execPath, ["server.mjs"], {
   cwd: root,
