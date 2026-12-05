@@ -48,6 +48,10 @@ jobs:
         run: npm run cloud:network-plane:test
       - name: Typecheck software-defined network plane
         run: npm run cloud:network-plane:typecheck
+      - name: Run software-defined storage tests
+        run: npm run cloud:storage-plane:test
+      - name: Typecheck software-defined storage plane
+        run: npm run cloud:storage-plane:typecheck
       - name: Run native HOST API tests
         run: npx --yes tsx@4.20.3 platform/izakhono-cloud/src/host-api.test.ts
       - name: Typecheck control plane
