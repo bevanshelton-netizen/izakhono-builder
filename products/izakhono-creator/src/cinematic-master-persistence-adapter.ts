@@ -103,8 +103,12 @@ export async function handleProductionMasterRenderRequest(
   env: CreatorStorageEnv,
   dependencies: MasterRenderHttpDependencies,
 ): Promise<Response | null> {
-  const match = new URL(request.url).pathname.match(/^\\/internal\\/creator\\/projects\\/([^/]+)\\/master-render$/);
-  if (!match) return null;
+  const pathname = new URL(request.url).pathname;
+  const routePrefix = '/internal/creator/projects/';
+  const routeSuffix = '/master-render';
+  if (!pathname.startsWith(routePrefix) || !pathname.endsWith(routeSuffix)) return null;
+  const rawProjectId = pathname.slice(routePrefix.length, -routeSuffix.length);
+  if (!rawProjectId || rawProjectId.includes('/')) return null;
   if (request.method !== 'POST') return masterJson({ error: 'POST is required.' }, 405);
   let authenticated = false;
   try { authenticated = await dependencies.authenticate(request); }
@@ -123,7 +127,7 @@ export async function handleProductionMasterRenderRequest(
     return masterJson({ error: 'expectedUpdatedAt, renderTaskId, masterAssetId and profile are required.' }, 400);
   }
   let projectId: string;
-  try { projectId = decodeURIComponent(match[1]); }
+  try { projectId = decodeURIComponent(rawProjectId); }
   catch { return masterJson({ error: 'Invalid project identifier encoding.' }, 400); }
   if (!projectId.trim() || projectId.length > 160) return masterJson({ error: 'Invalid project identifier.' }, 400);
   try {
