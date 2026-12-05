@@ -42,10 +42,20 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
   }
 
   async function persistAndAudit(node, eventType, payload = {}, correlationId = null) {
+    const eventRecord = { node_id: node.node_id, event_type: eventType, payload, correlation_id: correlationId };
+    if (typeof store.commitStateAndEvent === 'function') {
+      try {
+        const committed = await store.commitStateAndEvent(node, eventRecord);
+        if (!committed?.ok) return { ok: false, status: 503, reason: committed?.reason || 'node_state_and_audit_atomic_commit_failed', state_saved: false, audit_recorded: false };
+        return { ok: true, atomic: true };
+      } catch {
+        return { ok: false, status: 503, reason: 'node_state_and_audit_atomic_commit_failed', state_saved: false, audit_recorded: false };
+      }
+    }
     const saved = await store.upsert(node);
     if (!saved?.ok) return { ok: false, status: 503, reason: saved?.reason || 'node_state_persistence_failed' };
     if (!await event(node.node_id, eventType, payload, correlationId)) return { ok: false, status: 503, reason: 'node_state_saved_audit_write_failed', state_saved: true, audit_recorded: false };
-    return { ok: true };
+    return { ok: true, atomic: false };
   }
 
   async function register(headers, input = {}) {
