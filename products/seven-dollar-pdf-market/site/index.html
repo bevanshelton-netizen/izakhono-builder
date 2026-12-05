@@ -24,6 +24,40 @@ header{background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-bottom
 footer{background:#0c1423;color:#aebbd0;padding:45px 0 28px}.footer-top{display:flex;justify-content:space-between;gap:30px;padding-bottom:28px;border-bottom:1px solid #ffffff1a}.footer-brand{color:white;font:900 22px Manrope;letter-spacing:-.06em}.footer-copy{max-width:350px;font-size:12px;line-height:1.7;margin-top:10px}.footer-links{display:flex;gap:22px;flex-wrap:wrap;font-size:12px}.copyright{padding-top:20px;font-size:11px;color:#7f8da5;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
 @media(max-width:850px){.hero-grid{grid-template-columns:1fr;padding:62px 0}.hero-art{min-height:330px}.hero-photo{height:300px;width:86%}.catalog{grid-template-columns:repeat(2,1fr)}.value-grid{grid-template-columns:1fr;gap:32px}.value-photo{height:340px}.strip .wrap{grid-template-columns:repeat(2,1fr);row-gap:20px}.stat:nth-child(2){border:0}.steps{grid-template-columns:1fr}.navlinks{display:none}}
 @media(max-width:560px){.wrap{width:min(100% - 30px,1160px)}.topbar .wrap{font-size:9px}.nav{height:66px}.nav-cta{padding:10px 13px;font-size:12px}.brand{font-size:17px}.hero-grid{padding:50px 0}.hero-copy{font-size:16px}.hero-art{min-height:285px}.hero-photo{height:245px;width:90%}.mini-card{right:0}.floating-card{padding:13px 15px}.section{padding:64px 0}.section-head{display:block}.section-head p{margin-top:12px}.catalog{grid-template-columns:1fr}.product-image{height:205px}.benefits{grid-template-columns:1fr}.value-photo{height:290px}.strip .wrap{padding:20px 0}.stat{padding:4px 13px}.stat b{font-size:19px}.footer-top{display:block}.footer-links{margin-top:25px}}
+
+/* Cinematic flyovers + explainer player */
+.flyover-section{background:#0b1424;color:#fff;padding:86px 0 94px;overflow:hidden}
+.flyover-section .section-head p{color:#aebbd0}
+.flyover-stage{position:relative;perspective:1100px;min-height:340px;margin-top:34px;overflow:hidden;border-radius:26px;background:radial-gradient(circle at 50% 0,#274b8d,#101b31 70%)}
+.flyover-track{display:flex;gap:22px;position:absolute;inset:30px auto 30px 0;width:max-content;align-items:center;animation:flyover 34s linear infinite;transform-style:preserve-3d}
+.flyover-stage:hover .flyover-track{animation-play-state:paused}
+.fly-card{width:330px;height:260px;border-radius:22px;overflow:hidden;position:relative;flex:none;box-shadow:0 28px 60px #0008;transform:rotateY(-9deg) rotateX(2deg);border:1px solid #ffffff28}
+.fly-card img{width:100%;height:100%;object-fit:cover;filter:saturate(.85)}
+.fly-card:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#08111fe8,transparent 75%)}
+.fly-card-copy{position:absolute;z-index:1;left:22px;right:20px;bottom:20px}
+.fly-card-copy small{color:var(--lime);font-weight:800;letter-spacing:.15em;text-transform:uppercase;font-size:10px}
+.fly-card-copy b{display:block;font:900 24px/1.1 Manrope;letter-spacing:-.05em;margin-top:7px}
+.flyover-glow{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0b1424 0%,transparent 15%,transparent 85%,#0b1424 100%);z-index:2}
+@keyframes flyover{0%{transform:translateX(0) translateZ(0)}100%{transform:translateX(-50%) translateZ(0)}}
+.explainer-section{padding:88px 0;background:#eef2f8}
+.explainer-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:45px;align-items:center}
+.explainer-copy p{color:var(--muted);line-height:1.75}
+.explainer-points{display:grid;gap:13px;margin-top:24px}
+.explainer-point{display:flex;gap:12px;align-items:center;font-size:13px;font-weight:700;color:#344054}
+.explainer-point i{font-style:normal;width:28px;height:28px;border-radius:9px;background:#e0e9ff;color:var(--blue);display:grid;place-items:center}
+.video-shell{background:#08111f;padding:12px;border-radius:25px;box-shadow:0 28px 70px #0e1b3430}
+.video-screen{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#15294b,#0b1424);border-radius:16px;overflow:hidden}
+#marketTourCanvas{width:100%;height:100%;display:block}
+.video-caption{position:absolute;left:5%;right:5%;bottom:8%;text-align:center;color:white;font:800 clamp(12px,1.5vw,19px) Manrope;text-shadow:0 2px 12px #000;pointer-events:none}
+.video-controls{display:flex;align-items:center;gap:12px;padding:13px 5px 2px;color:#dce5f5}
+.video-controls button{border:1px solid #ffffff30;background:#ffffff12;color:#fff;border-radius:999px;padding:9px 14px;font:700 12px "DM Sans";cursor:pointer}
+.video-controls button:hover{background:#ffffff25}
+.video-progress{height:5px;border-radius:9px;background:#ffffff25;flex:1;overflow:hidden}
+.video-progress span{display:block;height:100%;width:0;background:var(--lime);border-radius:9px}
+.video-time{font-size:11px;color:#aebbd0;font-variant-numeric:tabular-nums}
+@media(max-width:850px){.explainer-layout{grid-template-columns:1fr;gap:30px}.flyover-stage{min-height:300px}.fly-card{width:285px;height:220px}}
+@media(max-width:560px){.flyover-section,.explainer-section{padding:64px 0}.flyover-stage{min-height:250px}.fly-card{width:245px;height:190px}.fly-card-copy b{font-size:20px}.video-shell{padding:8px}.video-controls{gap:7px}.video-controls button{padding:8px 10px;font-size:11px}}
+
 </style>
 </head>
 <body>
@@ -47,7 +81,74 @@ footer{background:#0c1423;color:#aebbd0;padding:45px 0 28px}.footer-top{display:
 </div></div></section>
 <section class="section value" id="why"><div class="wrap value-grid"><div class="value-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1000&q=85" alt="People working together around a table"><div class="photo-label">Less overwhelm. More forward motion.</div></div><div><div class="kicker">Designed to be useful</div><h2>Not just something to read. Something to work with.</h2><p style="color:#667085;line-height:1.75">A good workbook makes the next step easier to see. Our collection is built around practical use: guided thinking, useful structure and space to put your own plans into action.</p><div class="benefits"><div class="benefit"><div class="benefit-icon">✍️</div><b>Guided prompts</b><p>Know what to think about and what to write down.</p></div><div class="benefit"><div class="benefit-icon">🧭</div><b>Clear structure</b><p>Break a big task into smaller, manageable steps.</p></div><div class="benefit"><div class="benefit-icon">☑️</div><b>Practical tools</b><p>Use checklists, planners and working templates.</p></div><div class="benefit"><div class="benefit-icon">🚀</div><b>Action focused</b><p>Finish with a clearer plan for what comes next.</p></div></div></div></div></section>
 <section class="section how" id="how"><div class="wrap"><div class="section-head"><div><div class="kicker" style="color:var(--lime)">A simple experience</div><h2>Find your focus. Make your move.</h2></div><p>Our aim is to make useful resources easy to discover and straightforward to use.</p></div><div class="steps"><div class="step"><div class="step-num">01 / CHOOSE</div><h3>Find the right workbook</h3><p>Browse by business, career, education, money, marketing or personal growth.</p></div><div class="step"><div class="step-num">02 / WORK THROUGH</div><h3>Put the pages to work</h3><p>Use the prompts, planners and checklists to organise your ideas and priorities.</p></div><div class="step"><div class="step-num">03 / MOVE FORWARD</div><h3>Take your next step</h3><p>Turn what you have clarified into practical actions you can follow through on.</p></div></div></div></section>
+
+<section class="flyover-section" id="flyover"><div class="wrap">
+  <div class="section-head"><div><div class="kicker" style="color:var(--lime)">Take a closer look</div><h2>Fly through the world of practical progress.</h2></div><p>A moving showcase of the tools inside the marketplace — from business planning and money management to career, study and everyday goals.</p></div>
+  <div class="flyover-stage" aria-label="Animated flyover of workbook categories">
+    <div class="flyover-track">
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=800&q=80" alt="Business planning"><div class="fly-card-copy"><small>01 · BUSINESS</small><b>Build your idea into a plan.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=800&q=80" alt="Money planning"><div class="fly-card-copy"><small>02 · MONEY</small><b>Bring your numbers into focus.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1586281380349-632531db7ed4?auto=format&fit=crop&w=800&q=80" alt="Career preparation"><div class="fly-card-copy"><small>03 · CAREER</small><b>Prepare for your next opportunity.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=800&q=80" alt="Study planning"><div class="fly-card-copy"><small>04 · STUDY</small><b>Make learning more organised.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80" alt="Education planning"><div class="fly-card-copy"><small>05 · EDUCATION</small><b>Plan lessons with purpose.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=800&q=80" alt="Personal growth"><div class="fly-card-copy"><small>06 · PERSONAL GROWTH</small><b>Turn goals into daily habits.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80" alt="Marketing planning"><div class="fly-card-copy"><small>07 · MARKETING</small><b>Show up with a clear content plan.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=800&q=80" alt="Freelance work"><div class="fly-card-copy"><small>08 · FREELANCE</small><b>Work with clients more clearly.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=800&q=80" alt="Business planning"><div class="fly-card-copy"><small>01 · BUSINESS</small><b>Build your idea into a plan.</b></div></article>
+      <article class="fly-card"><img src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=800&q=80" alt="Money planning"><div class="fly-card-copy"><small>02 · MONEY</small><b>Bring your numbers into focus.</b></div></article>
+    </div><div class="flyover-glow"></div>
+  </div>
+</div></section>
+<section class="explainer-section" id="platform-tour"><div class="wrap explainer-layout">
+  <div class="explainer-copy"><div class="kicker">Platform video · 40 seconds</div><h2>See how $7 PDF MARKET works.</h2><p>Press play for a short visual tour. It introduces the collection, explains what makes the workbooks useful and shows the simple customer journey from choosing a resource to putting it into action.</p>
+    <div class="explainer-points"><div class="explainer-point"><i>✓</i> Ten practical digital workbooks</div><div class="explainer-point"><i>✓</i> Clear categories and one simple price</div><div class="explainer-point"><i>✓</i> Guided prompts, planners and checklists</div></div>
+  </div>
+  <div class="video-shell"><div class="video-screen"><canvas id="marketTourCanvas" width="1280" height="720" aria-label="Animated $7 PDF MARKET explainer video"></canvas><div class="video-caption" id="tourCaption">Welcome to $7 PDF MARKET</div></div>
+    <div class="video-controls"><button id="tourPlay" type="button">▶ Play tour</button><button id="tourVoice" type="button">🔊 Voice off</button><div class="video-progress"><span id="tourProgress"></span></div><span class="video-time" id="tourTime">00:00 / 00:40</span></div>
+  </div>
+</div></section>
+
 <section class="cta"><div class="wrap"><h2>Your next good decision could start with one page.</h2><p>Explore practical digital workbooks created to help you make progress — one focused step at a time.</p><a class="btn" href="#collection">Browse all 10 workbooks ↗</a></div></section>
 </main>
 <footer><div class="wrap"><div class="footer-top"><div><div class="footer-brand">$7 PDF MARKET</div><p class="footer-copy">Practical digital workbooks for business, career, study, money and personal progress. A trading name of IZAKHONO AFRICA (PTY) LTD.</p></div><div class="footer-links"><a href="#collection">Collection</a><a href="#why">Our approach</a><a href="#how">How it works</a></div></div><div class="copyright"><span>© 2026 $7 PDF MARKET. All rights reserved.</span><span>Built for clarity. Designed for action.</span></div></div></footer>
+
+<script>
+(()=> {
+ const canvas=document.getElementById('marketTourCanvas'); if(!canvas) return;
+ const ctx=canvas.getContext('2d'), play=document.getElementById('tourPlay'), voice=document.getElementById('tourVoice'), bar=document.getElementById('tourProgress'), time=document.getElementById('tourTime'), caption=document.getElementById('tourCaption');
+ const W=1280,H=720,duration=40; let playing=false,started=0,elapsed=0,voiceOn=false,spoken=-1,raf=0;
+ const scenes=[
+  {at:0,title:'PRACTICAL TOOLS.',sub:'REAL PROGRESS.',detail:'Digital workbooks for business, career, study and life.',cap:'Welcome to $7 PDF MARKET — practical tools for real-life progress.'},
+  {at:10,title:'TEN WORKBOOKS.',sub:'ONE MARKETPLACE.',detail:'Business · Money · Career · Study · Education · Personal growth',cap:'Explore ten practical workbooks across business, money, career, study, education and personal growth.'},
+  {at:20,title:'MADE TO BE USED.',sub:'NOT JUST READ.',detail:'Guided prompts · Clear structure · Practical checklists',cap:'Each workbook gives you guided prompts, useful structure, planners and checklists to help you take action.'},
+  {at:30,title:'CHOOSE YOUR NEXT STEP.',sub:'$7 USD PER WORKBOOK.',detail:'Browse the collection. Work through the pages. Move forward.',cap:'Choose the resource that fits your next step. Every featured workbook is seven US dollars.'}
+ ];
+ function round(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+ function draw(t){
+  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#142747');g.addColorStop(1,'#08111f');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(let i=0;i<32;i++){const x=(i*173+(t*18))%W,y=(i*97)%H;ctx.fillStyle='rgba(170,200,255,.12)';ctx.beginPath();ctx.arc(x,y,1.8,0,Math.PI*2);ctx.fill()}
+  const scene=scenes[Math.min(3,Math.floor(t/10))],p=(t-scene.at)/10;
+  ctx.fillStyle='#d7f36a';ctx.font='800 25px Manrope, sans-serif';ctx.fillText('$7 PDF MARKET',78,95);
+  ctx.fillStyle='#f8faff';ctx.font='900 66px Manrope, sans-serif';ctx.fillText(scene.title,78,255);
+  ctx.fillStyle='#d7f36a';ctx.fillText(scene.sub,78,340);
+  ctx.fillStyle='#c4d0e3';ctx.font='500 25px "DM Sans", sans-serif';ctx.fillText(scene.detail,82,410);
+  if(scene.at===0){
+   for(let i=0;i<3;i++){const x=760+i*120+Math.sin(t*1.4+i)*12,y=230-i*35;round(x,y,210,280,18,['#f8faff','#e4ebfa','#d7f36a'][i]);ctx.fillStyle='#142747';ctx.font='800 17px Manrope';ctx.fillText('WORKBOOK',x+22,y+42);ctx.font='900 34px Manrope';ctx.fillText(['PLAN','BUILD','GROW'][i],x+22,y+112);for(let j=0;j<3;j++)round(x+22,y+160+j*30,145-j*12,7,4,'#9baac2')}
+  } else if(scene.at===10){
+   for(let i=0;i<6;i++){const x=730+(i%2)*230,y=145+Math.floor(i/2)*135;round(x,y,205,105,15,'#f8faff');ctx.fillStyle='#315efb';ctx.font='800 15px Manrope';ctx.fillText(['BUSINESS','MONEY','CAREER','STUDY','EDUCATION','LIFE'][i],x+18,y+40);ctx.fillStyle='#142747';ctx.font='600 13px "DM Sans"';ctx.fillText('Practical workbook',x+18,y+70)}
+  } else if(scene.at===20){
+   for(let i=0;i<3;i++){const y=155+i*145;round(760,y,430,105,17,'#f8faff');ctx.fillStyle='#315efb';ctx.font='900 25px Manrope';ctx.fillText('0'+(i+1),790,y+62);ctx.fillStyle='#142747';ctx.font='800 21px Manrope';ctx.fillText(['GUIDED PROMPTS','CLEAR STRUCTURE','ACTION TOOLS'][i],860,y+48)}
+  } else {
+   round(760,210,385,230,22,'#f8faff');ctx.fillStyle='#315efb';ctx.font='900 70px Manrope';ctx.fillText('$7',815,320);ctx.fillStyle='#142747';ctx.font='800 22px Manrope';ctx.fillText('USD PER WORKBOOK',815,365);round(815,390,280,18,9,'#d7f36a');
+  }
+  const c=scenes.findIndex(s=>s.at===scene.at);caption.textContent=scene.cap;bar.style.width=(t/duration*100)+'%';time.textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:40';
+  if(voiceOn&&c!==spoken){spoken=c;if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(scene.cap);u.rate=.96;u.pitch=1; speechSynthesis.speak(u)}}
+ }
+ function tick(now){if(!playing)return;elapsed=Math.min(duration,(now-started)/1000);draw(elapsed);if(elapsed>=duration){playing=false;play.textContent='↻ Replay tour';return}raf=requestAnimationFrame(tick)}
+ play.addEventListener('click',()=>{if(playing){playing=false;cancelAnimationFrame(raf);play.textContent='▶ Resume tour';if('speechSynthesis'in window)speechSynthesis.pause();return}if(elapsed>=duration){elapsed=0;spoken=-1}if(voiceOn&&'speechSynthesis'in window)speechSynthesis.resume();started=performance.now()-elapsed*1000;playing=true;play.textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)});
+ voice.addEventListener('click',()=>{voiceOn=!voiceOn;voice.textContent=voiceOn?'🔊 Voice on':'🔊 Voice off';if(!voiceOn&&'speechSynthesis'in window)speechSynthesis.cancel();if(voiceOn&&playing){spoken=-1;draw(elapsed)}});
+ draw(0);
+})();
+</script>
+
 </body></html>
