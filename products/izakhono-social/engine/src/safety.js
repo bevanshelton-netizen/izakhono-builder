@@ -299,6 +299,118 @@ export async function createIdentityAlert({ suspectedAccountId, protectedAccount
   );
 }
 
+
+export async function listSafetyAppeals({ limit = 50, offset = 0 } = {}) {
+  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 100);
+  const safeOffset = Math.max(Number.parseInt(offset, 10) || 0, 0);
+  const result = await query(
+    `select ap.id,ap.moderation_case_id,ap.appellant_id,ap.statement,ap.state,
+            ap.reviewer_subject,ap.decision_note,ap.created_at,ap.decided_at,
+            mc.category,mc.severity,mc.target_type,mc.created_at as case_created_at,
+            pr.handle,pr.display_name
+       from appeals ap
+       join moderation_cases mc on mc.id=ap.moderation_case_id
+       join profiles pr on pr.account_id=ap.appellant_id
+      order by case when ap.state in ('open','reviewing') then 0 else 1 end,
+               ap.created_at asc
+      limit $1 offset $2`,
+    [safeLimit, safeOffset],
+  );
+  return result.rows;
+}
+
+export async function decideSafetyAppeal({ appealId, action, reviewer = 'owner', note = '' }) {
+  if (!['upheld', 'reversed'].includes(action)) {
+    return { error: 'Action must be upheld or reversed' };
+  }
+  const decisionNote = String(note || '').trim().slice(0, 2000);
+  if (!decisionNote) return { error: 'A decision note is required' };
+
+  return transaction(async (client) => {
+    const selected = await client.query(
+      `select ap.id,ap.state,ap.moderation_case_id,ap.appellant_id,
+              mc.target_type,mc.target_id,mc.category
+         from appeals ap
+         join moderation_cases mc on mc.id=ap.moderation_case_id
+        where ap.id=$1
+        for update of ap,mc`,
+      [appealId],
+    );
+    if (!selected.rowCount) return { error: 'Appeal not found' };
+    const appeal = selected.rows[0];
+    if (!['open', 'reviewing'].includes(appeal.state)) {
+      return { error: 'Appeal has already been decided', conflict: true, state: appeal.state };
+    }
+
+    await client.query(
+      `update appeals
+          set state=$1,reviewer_subject=$2,decision_note=$3,decided_at=now()
+        where id=$4`,
+      [action, reviewer, decisionNote, appealId],
+    );
+
+    if (action === 'reversed') {
+      await client.query(
+        `update account_enforcements
+            set state='reversed',ended_at=now()
+          where moderation_case_id=$1 and account_id=$2 and state='active'`,
+        [appeal.moderation_case_id, appeal.appellant_id],
+      );
+      const remaining = await client.query(
+        `select 1 from account_enforcements
+          where account_id=$1 and state='active'
+            and action in ('protective_lock','disabled')
+          limit 1`,
+        [appeal.appellant_id],
+      );
+      if (!remaining.rowCount) {
+        await client.query(
+          "update accounts set status='active',updated_at=now() where id=$1 and status='restricted'",
+          [appeal.appellant_id],
+        );
+      }
+      await client.query(
+        `update moderation_cases
+            set state='cleared',action='none',reviewer_subject=$1,
+                rationale=$2,updated_at=now()
+          where id=$3`,
+        [reviewer, decisionNote, appeal.moderation_case_id],
+      );
+      await client.query(
+        `update reports
+            set status='dismissed',resolved_at=now()
+          where id in (
+            select report_id
+              from account_enforcements
+             where moderation_case_id=$1
+               and account_id=$2
+               and report_id is not null
+          )
+            and status in ('open','triaged')`,
+        [appeal.moderation_case_id, appeal.appellant_id],
+      );
+      await insertNotice(client, appeal.appellant_id, appeal.moderation_case_id, 'restoration', {
+        title: 'CONNECTA APPEAL APPROVED',
+        body: 'Your safety appeal was approved. The restriction associated with this case has been reversed. Your account has been restored where no other active safety restriction applies. You may need to sign in again.',
+      });
+    } else {
+      await client.query(
+        `update moderation_cases
+            set state='actioned',action='disable',reviewer_subject=$1,
+                rationale=$2,updated_at=now()
+          where id=$3`,
+        [reviewer, decisionNote, appeal.moderation_case_id],
+      );
+      await insertNotice(client, appeal.appellant_id, appeal.moderation_case_id, 'appeal_decision', {
+        title: 'CONNECTA APPEAL REVIEW COMPLETED',
+        body: 'Your appeal was reviewed and the original safety restriction has been upheld. The decision and its rationale are recorded in your safety case. You may contact CONNECTA support if you believe important information was not considered.',
+      });
+    }
+
+    return { appealId, caseId: appeal.moderation_case_id, accountId: appeal.appellant_id, state: action };
+  });
+}
+
 export async function listSafetyNotices(accountId) {
   const result = await query(
     `select id,notice_type,title,body,delivered_at,acknowledged_at
