@@ -30,6 +30,16 @@ try {
   const deployment = await response.json();
   assert.equal(deployment.deployment_verified, false);
   assert.equal(deployment.error, 'independent_node_attestation_required');
+  response = await fetch(base + '/api/nodes/node-test-01/attestation-keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ public_key_pem: 'invalid' }) });
+  assert.equal(response.status, 401, 'attestation key enrollment requires owner authentication');
+  response = await fetch(base + '/api/nodes/node-test-01/attestation-keys', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test-control-token' }, body: JSON.stringify({ public_key_pem: 'invalid' }) });
+  assert.equal(response.status, 400, 'attestation key enrollment validates Ed25519 public keys');
+  response = await fetch(base + '/api/nodes/node-test-01/attestation-challenges', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workload_id: 'one', environment: 'staging', release_digest: 'sha256:' + 'a'.repeat(64) }) });
+  assert.equal(response.status, 401, 'attestation challenge issuance requires owner authentication');
+  response = await fetch(base + '/api/nodes/node-test-01/attestation-challenges', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test-control-token' }, body: JSON.stringify({ workload_id: 'one', environment: 'staging', release_digest: 'sha256:' + 'a'.repeat(64) }) });
+  assert.equal(response.status, 503, 'challenge issuance fails closed without durable attestation storage');
+  response = await fetch(base + '/api/nodes/node-test-01/attestations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ challenge_id: '00000000-0000-4000-8000-000000000001', statement: { node_id: 'different-node' }, signature: 'x' }) });
+  assert.equal(response.status, 400, 'attestation submission must match the node route');
   console.log('NODE_CONTROL_HTTP_INTEGRATION=PASS');
 } finally {
   child.kill('SIGTERM');
