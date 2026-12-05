@@ -14,7 +14,7 @@ import {
   type ProductionTask,
   type ProductionAsset,
 } from './cinematic-production-graph';
-import { findAssetByExternalId, getAsset, getProject, listProjects, saveAsset, saveProject, updateAsset, type CreatorStorageEnv } from './project-store';
+import { findAssetByExternalId, getAsset, getProject, listProjects, saveAsset, saveProject, saveProjectIfUnchanged, updateAsset, type CreatorStorageEnv } from './project-store';
 import { buildProductionReadinessReport } from './cinematic-production-readiness';
 import { resolveOriginalSourceImage } from './cinematic-source-media';
 import { chooseProvider, createAdapters, type GenerationRequest, type ProviderEnv } from './provider-router';
@@ -544,7 +544,14 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
     const checked = validate(candidate);
     if (!checked.valid) return response({ error: 'Production graph validation failed.', issues: checked.issues }, 422);
     const updated = { ...candidate, metadata: { ...candidate.metadata, updatedAt: new Date().toISOString(), version: graph.metadata.version + 1 } };
-    await saveProject(env, { id, brief: updated.brief, packageData: { ...(project.packageData as Record<string, unknown>), cinematicProduction: updated } });
+    const packageData = { ...(project.packageData as Record<string, unknown>), cinematicProduction: updated };
+    if (typeof body?.expectedUpdatedAt === 'string') {
+      if (project.updatedAt !== body.expectedUpdatedAt) return response({ error: 'Project version changed; reload the canonical graph and retry.' }, 409);
+      const committed = await saveProjectIfUnchanged(env, { id, brief: updated.brief, packageData }, body.expectedUpdatedAt);
+      if (!committed) return response({ error: 'Project version changed during graph persistence; reload and retry.' }, 409);
+    } else {
+      await saveProject(env, { id, brief: updated.brief, packageData });
+    }
     return response({ status: 'updated', production: updated, validation: validate(updated) });
   }
 
