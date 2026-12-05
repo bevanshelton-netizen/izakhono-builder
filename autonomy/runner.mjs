@@ -45,6 +45,7 @@ function transition(task, status, extra = {}) {
   const at = new Date().toISOString();
   state.tasks[task.id] = { ...previous, ...extra, status, updatedAt: at };
   state.history.push({ at, task: task.id, from: previous.status, to: status, ...extra });
+  if (state.history.length > 500) state.history = state.history.slice(-500);
 }
 function evidenceFor(task, status = 'pending') { return (task.evidence ?? []).map(name => ({ name, status })); }
 function selectNext() {
