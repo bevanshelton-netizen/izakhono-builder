@@ -13,7 +13,7 @@
     "dispatch": "node test-dispatch.mjs",
     "runtime": "node test-runtime.mjs",
     "database-security": "node test-database-security.mjs",
-    "node-control": "node test-node-control.mjs && node test-supabase-node-store.mjs && node test-persistent-node-control.mjs && node test-node-control-api.mjs && npm run node-attestation && npm run node-attestation-store",
+    "node-control": "node test-node-control.mjs && node test-supabase-node-store.mjs && node test-persistent-node-control.mjs && node test-node-control-api.mjs && npm run node-attestation && npm run node-attestation-store && npm run node-attestation-api",
     "adapter-routes": "node test-adapter-routes.mjs",
     "fortress": "node test-fortress.mjs",
     "fortress-routes": "node test-fortress-routes.mjs",
@@ -22,7 +22,8 @@
     "chat": "node test-chat.mjs",
     "node-control-http": "node test-node-control-http.mjs",
     "node-attestation": "node test-node-attestation.mjs",
-    "node-attestation-store": "node test-supabase-node-attestation-store.mjs"
+    "node-attestation-store": "node test-supabase-node-attestation-store.mjs",
+    "node-attestation-api": "node test-node-attestation-api.mjs"
   },
   "engines": {
     "node": ">=20"
