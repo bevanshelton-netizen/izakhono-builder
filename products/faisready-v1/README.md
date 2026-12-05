@@ -27,9 +27,9 @@ Expected owner preview:
 
 ## Data boundary
 
-This launch build stores quiz history and enquiries in the browser's localStorage on the device running the page. This is intentionally a bootstrap-first setup, not a production CRM.
+This launch build keeps quiz history and a local lead copy in the browser's localStorage. Learner and institutional enquiries are also sent through the existing IZAKHONO gateway-event function and stored in a FAISReady-specific, server-side table in the active IZAKHONO WebStart resilience database. Both forms require explicit contact consent. This is a resilient intake path, not yet the NODE01-authoritative production CRM.
 
-Before public launch, replace local lead storage with the approved owner-controlled persistence layer, add privacy/consent operations appropriate to the intended deployment, and test backup/export.
+Before public production, connect the approved owner-controlled persistence layer, verify the public route and data-retention controls, and test backup/restore and end-to-end lead delivery. The WebStart copy is an external resilience layer and must remain reversible.
 
 ## Payment boundary
 
