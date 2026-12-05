@@ -42,6 +42,8 @@ import {
   automaticViolation,
   clearSafetyCase,
   confirmViolation,
+  decideSafetyAppeal,
+  listSafetyAppeals,
   listIdentityAlerts,
   listSafetyNotices,
   protectIdentity,
@@ -885,6 +887,24 @@ async function route(req, res) {
     return send(res, 201, { ok: true, appeal: appeal.rows[0] });
   }
 
+
+  if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
+    if (!requireOwner(req, res)) return;
+    const limit = Math.min(Math.max(Number.parseInt(url.searchParams.get('limit') || '50', 10) || 50, 1), 100);
+    const offset = Math.max(Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
+    return send(res, 200, { ok: true, appeals: await listSafetyAppeals({ limit, offset }), limit, offset });
+  }
+  const appealDecisionMatch = url.pathname.match(/^\\/v1\\/admin\\/appeals\\/([0-9a-f-]+)$/i);
+  if (req.method === 'PATCH' && appealDecisionMatch) {
+    if (!requireOwner(req, res)) return;
+    const body = await readJson(req);
+    const action = typeof body.action === 'string' ? body.action.trim().toLowerCase() : '';
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 2000) : '';
+    const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: 'owner', note });
+    if (result.error) return send(res, result.conflict ? 409 : 400, { ok: false, ...result });
+    await audit('safety.appeal_decided', null, 'appeal', appealDecisionMatch[1], { caseId: result.caseId, accountId: result.accountId, state: result.state });
+    return send(res, 200, { ok: true, ...result });
+  }
   if (req.method === 'GET' && url.pathname === '/v1/admin/moderation') return moderationQueue(req, res);
   if (req.method === 'GET' && url.pathname === '/v1/admin/growth') {
     if (!requireOwner(req, res)) return;
