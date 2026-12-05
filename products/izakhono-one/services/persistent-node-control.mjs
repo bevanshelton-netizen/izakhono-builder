@@ -55,7 +55,9 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     if (!node.node_id) return { ok: false, status: 400, reason: 'node_id_required' };
     const gate = authorizeRequest({ principal, action: 'manage', resource: `service:node-control:${node.node_id}`, sensitive: true });
     if (gate.decision !== 'allow') return { ok: false, status: gate.decision === 'review' ? 202 : 403, reason: `fortress_${gate.decision}`, gate };
-    const existing = (await store.read(node.node_id)).node;
+    const existingResult = await store.read(node.node_id);
+    if (!existingResult?.ok) return { ok: false, status: 503, reason: existingResult?.reason || 'node_state_read_failed' };
+    const existing = existingResult.node;
     const registered = normalizeNode({ ...existing, ...node, health: 'unknown', security_posture: 'unknown', revision: null, state: 'registered', registered_at: existing?.registered_at || now(), last_seen_at: now() });
     const committed = await persistAndAudit(registered, 'node.registered', { state: registered.state, environment: registered.environment });
     if (!committed.ok) return committed;
