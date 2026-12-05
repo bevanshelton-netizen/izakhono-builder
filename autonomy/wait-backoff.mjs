@@ -1,5 +1,5 @@
 const BASE_DELAY_MS = 5 * 60 * 1000;
-const MAX_DELAY_MS = 6 * 60 * 60 * 1000;
+const MAX_DELAY_MS = 30 * 60 * 1000;
 
 export function nextRetryAt(attempts, now = Date.now()) {
   const count = Math.max(1, Math.floor(Number(attempts) || 1));
