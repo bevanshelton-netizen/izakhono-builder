@@ -23,8 +23,9 @@
     "node-control-http": "node test-node-control-http.mjs",
     "node-attestation": "node test-node-attestation.mjs",
     "node-attestation-store": "node test-supabase-node-attestation-store.mjs && npm run node-attestation-sql-proposal",
-    "node-attestation-api": "node test-node-attestation-api.mjs",
-    "node-attestation-sql-proposal": "node test-node-attestation-sql-proposal.mjs"
+    "node-attestation-api": "node test-node-attestation-api.mjs && npm run node-evidence-provider",
+    "node-attestation-sql-proposal": "node test-node-attestation-sql-proposal.mjs",
+    "node-evidence-provider": "node test-http-node-evidence-provider.mjs"
   },
   "engines": {
     "node": ">=20"
