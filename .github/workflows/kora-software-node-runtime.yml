@@ -3,7 +3,11 @@ name: KORA Software NODE Runtime Gate
 on:
   push:
     paths:
-      - 'autonomy/**'
+      - 'autonomy/kora-workload-executor.mjs'
+      - 'autonomy/software-node.mjs'
+      - 'autonomy/node-heartbeat.mjs'
+      - 'autonomy/node-control-plane.mjs'
+      - 'autonomy/kora-routing-acceptance.mjs'
       - 'products/izakhono-host/**'
       - '.github/workflows/kora-software-node-runtime.yml'
   workflow_dispatch:
