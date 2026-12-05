@@ -34,12 +34,15 @@ services:
     restart: unless-stopped
     environment:
       PORT: 8091
-      IZAKHONO_MAIL_API_TOKEN: ${IZAKHONO_MAIL_API_TOKEN:?set IZAKHONO_MAIL_API_TOKEN}
+      IZAKHONO_MAIL_TENANTS_JSON: ${IZAKHONO_MAIL_TENANTS_JSON:?set IZAKHONO_MAIL_TENANTS_JSON}
+      IZAKHONO_MAIL_IDEMPOTENCY_DIR: /var/lib/izakhono-mail-bridge/idempotency
       SMTP_HOST: ${SMTP_HOST:-mail.izakhono.africa}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
+    volumes:
+      - mail-bridge-idempotency:/var/lib/izakhono-mail-bridge
     networks: [izakhono, izakhono-mail]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -136,3 +139,4 @@ volumes:
   postgres-data:
   minio-data:
   valkey-data:
+  mail-bridge-idempotency:
