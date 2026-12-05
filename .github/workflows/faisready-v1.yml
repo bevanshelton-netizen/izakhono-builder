@@ -61,6 +61,9 @@ jobs:
           for item in required:
               assert item in html, item
           assert "localStorage" in js
+          assert html.count('name="consent_to_contact"') >= 2
+          assert 'if(!consent || !consent.checked)' in js
+          assert 'consent_to_contact: true' in js
           assert "text/csv" in js
           assert 'id="rainbowImage"' in html
           assert 'assets/approved-photo-' in js
