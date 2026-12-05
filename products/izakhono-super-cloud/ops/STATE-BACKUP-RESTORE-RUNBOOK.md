@@ -16,7 +16,7 @@ This runbook applies to the IZAKHONO Super Cloud node-agent and scheduler state 
 
 - A commissioned host with the intended Super Cloud Compose stack and persistent state volumes.
 - Docker Engine and the Docker Compose plugin.
-- `age` installed on the operator host.
+- `age` and Python 3 installed on the operator host.
 - An age public recipient for backup encryption and the matching private identity for restore.
 - A protected operator shell with the correct Compose environment and admin token.
 - Sufficient free disk space for a temporary plaintext archive and the encrypted backup.
@@ -31,7 +31,7 @@ export STATE_BACKUP_DIR='/protected/path/super-cloud-backups'
 bash products/izakhono-super-cloud/ops/backup-state.sh
 ```
 
-The script stops the node-agent and scheduler while taking a consistent snapshot, encrypts the archive, writes a SHA-256 checksum, removes the plaintext archive, and restores the original running/stopped state of those services on normal completion or handled failure.
+The script stops the node-agent and scheduler while taking a consistent snapshot. It stages the snapshot on the protected backup filesystem (not a size-limited memory filesystem), validates the archive member paths and file types, encrypts the archive, writes a SHA-256 checksum, removes the plaintext archive, and restores the original running/stopped state of those services on normal completion or handled failure.
 
 Verify that the resulting `.tar.gz.age` and matching `.sha256` files exist, are readable only by the intended operator, and have been copied to protected off-host storage. Record the backup filename and timestamp in the recovery log.
 
@@ -65,6 +65,6 @@ The restore verifies the checksum and archive structure before destructive chang
 
 ## Recovery limitations and evidence status
 
-CI tests use isolated temporary directories and fake `docker`/`age` commands. They exercise backup encryption/checksum handling, plaintext cleanup, service restart on backup success/failure, and rejection of invalid restore inputs before destructive service-stop operations. They do not exercise a real Docker daemon, real encrypted age keys, live persistent volumes, or a real host restore.
+CI tests use isolated temporary directories and fake `docker`/`age` commands. They include a crafted `../` traversal member, symlink, hard link, FIFO/special-file, unexpected-root, and checksum-corruption cases. They exercise backup encryption/checksum handling, plaintext cleanup, service restart on backup success/failure, and rejection of invalid restore inputs before destructive service-stop operations. They do not exercise a real Docker daemon, real encrypted age keys, live persistent volumes, or a real host restore.
 
 **No real NODE01 backup/restore drill has yet been completed.** Do not mark disaster recovery verified or production-ready until a commissioned host has completed and documented a real restore drill.
