@@ -52,7 +52,7 @@ export function compileMasterPlanFromProductionGraph(
 
   const shots = project.shots.map(shot => {
     const asset = project.assets.find(item => item.role === 'shot_video' && item.shotId === shot.id);
-    const producerEvidence = asset ? hasCompletedProducerEvidence(project, asset) : false;
+    const producerEvidence = asset?.kind === 'video' ? hasCompletedProducerEvidence(project, asset) : false;
     return {
       sequence: shot.sequence,
       shotId: shot.id,
