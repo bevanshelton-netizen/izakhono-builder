@@ -107,7 +107,7 @@
           <label class="field">Mobile number<input name="mobile" required></label>
           <label class="field">Email<input name="email" type="email"></label>
           <label class="field">Pathway<select name="offer"><option>RE1 Complete Preparation — R399</option><option>RE3 Preparation</option><option>RE4 Preparation</option><option>RE1 + RE5 Bundle — R549</option></select></label>
-          <label class="check"><input type="checkbox" required> I consent to being contacted about the selected FAISReady preparation pathway.</label>
+          <label class="check"><input type="checkbox" name="consent_to_contact" value="true" required> I consent to being contacted about the selected FAISReady preparation pathway. My details will only be used for this enquiry and related follow-up.</label>
           <button class="btn primary" type="submit">Request payment / enrolment follow-up</button>
         </form>
       </div>
@@ -119,6 +119,7 @@
           <label class="field">Email<input name="email" type="email" required></label>
           <label class="field">Enquiry type<select name="type"><option>Employer / Team Enquiry</option><option>Institutional Pilot</option></select></label>
           <label class="field">Estimated learners<input name="learners" type="number" min="1" value="10"></label>
+          <label class="check"><input type="checkbox" name="consent_to_contact" value="true" required> I consent to being contacted about this FAISReady team or institutional enquiry. My details will only be used for this enquiry and related follow-up.</label>
           <button class="btn secondary" type="submit">Send enquiry</button>
         </form>
         <button id="exportLeads" class="text-btn">Export saved leads as CSV</button>
