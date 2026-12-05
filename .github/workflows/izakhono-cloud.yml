@@ -42,6 +42,10 @@ jobs:
         run: npm run cloud:host-scheduler:test
       - name: Run Universal Resource Engine tests
         run: npm run cloud:resource-engine:test
+      - name: Run durable PostgreSQL resource ledger tests
+        run: npm run cloud:resource-ledger:test
+      - name: Typecheck PostgreSQL resource ledger
+        run: npm run cloud:resource-ledger:typecheck
       - name: Typecheck Universal Resource Engine
         run: npm run cloud:resource-engine:typecheck
       - name: Run software-defined network and IPAM tests
