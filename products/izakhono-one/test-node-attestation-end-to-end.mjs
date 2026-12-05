@@ -14,7 +14,7 @@ const challenges=new Map();
 const committed=[];
 const store={
  async createChallenge(challenge){challenges.set(challenge.challenge_id,{...challenge,used_at:null});return {ok:true};},
- async readChallenge(id){return {ok:true,challenge:challenges.get(id)||null};},
+ async readChallenge(id){const saved=challenges.get(id);return {ok:true,challenge:saved?{...saved,issued_at:new Date(saved.issued_at).toISOString().replace('Z','+00:00'),expires_at:new Date(saved.expires_at).toISOString().replace('Z','+00:00')}:null};},
  async getActiveNodeKey(nodeId,keyId){return {ok:true,key:nodeId==='NODE01'&&keyId===key.key_id?key:null};},
  async commitVerifiedAttestation(record){
   const challenge=challenges.get(record.challenge_id);
