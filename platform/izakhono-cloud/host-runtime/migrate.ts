@@ -16,7 +16,7 @@ async function main(){
  try{
   await client.query('SELECT pg_advisory_lock($1)',[74120261204]);
   await client.query('CREATE TABLE IF NOT EXISTS cloud_schema_migrations(version TEXT PRIMARY KEY,checksum CHAR(64) NOT NULL,applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
-  const files=(await readdir(migrationsDir)).filter(x=>/^\\d{4}_[a-z0-9_]+\\.sql$/.test(x)).sort();
+  const files=(await readdir(migrationsDir)).filter(x=>/^\d{4}_[a-z0-9_]+\.sql$/.test(x)).sort();
   for(const file of files){
    const sql=await readFile(join(migrationsDir,file),'utf8');
    const checksum=createHash('sha256').update(sql).digest('hex');
