@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="IZAKHONO ONE owner command centre — live operational overview.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#101714">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./command.css">
+  <title>Command Centre · IZAKHONO ONE</title>
+</head>
+<body class="command-body">
+  <main class="command-shell">
+    <header class="command-topbar">
+      <a class="command-brand" href="./index.html">IZAKHONO <span>ONE</span></a>
+      <div class="command-actions">
+        <span class="read-only-label">READ-ONLY OVERVIEW</span>
+        <button id="refresh-command" class="refresh-button" type="button">Refresh status</button>
+        <a class="back-link" href="./index.html">Open ONE AI</a>
+      </div>
+    </header>
+
+    <section class="command-heading">
+      <div class="command-eyebrow">OWNER WORKSPACE · SYSTEM OVERVIEW</div>
+      <h1>Command Centre</h1>
+      <p>One place to see the state of the IZAKHONO platform. Status is read from available service endpoints; unverified services remain clearly marked.</p>
+      <div class="owner-lock" role="status"><span aria-hidden="true">◈</span><div><strong>Owner controls are locked</strong><small>Secure owner sign-in and verified execution authority are not connected yet. This screen cannot change infrastructure, payments, DNS or production services.</small></div></div>
+    </section>
+
+    <section class="command-metrics" aria-label="Platform summary">
+      <article class="metric-card"><span class="metric-label">CORE API</span><strong id="core-status">Checking…</strong><small id="core-detail">Waiting for health response</small></article>
+      <article class="metric-card"><span class="metric-label">REGISTERED PILLARS</span><strong id="pillar-count">—</strong><small>Service contracts reported by ONE</small></article>
+      <article class="metric-card"><span class="metric-label">EXECUTABLE SERVICES</span><strong id="executable-count">—</strong><small>Requires verified and healthy runtime</small></article>
+      <article class="metric-card"><span class="metric-label">LAST CHECK</span><strong id="last-check">—</strong><small>Device-local check time</small></article>
+    </section>
+
+    <section class="command-section">
+      <div class="section-heading"><div><span class="section-kicker">PLATFORM FABRIC</span><h2>Seven core pillars</h2></div><span class="section-note">Runtime status, not marketing labels</span></div>
+      <div class="pillar-grid" id="pillar-grid" aria-live="polite"><p class="loading-state">Loading service state…</p></div>
+    </section>
+
+    <section class="command-section integration-section">
+      <div class="section-heading"><div><span class="section-kicker">CONNECTED ENGINES</span><h2>Platform integrations</h2></div><span class="section-note">Configuration is not proof of service availability</span></div>
+      <div class="integration-grid">
+        <article class="integration-card"><div class="integration-title"><span class="integration-mark">B</span><div><h3>IZAKHONO BUILDER</h3><small>Native application factory</small></div></div><p id="builder-state">Checking Builder descriptor…</p><span class="status-pill unknown" id="builder-badge">UNKNOWN</span></article>
+        <article class="integration-card"><div class="integration-title"><span class="integration-mark">F</span><div><h3>IZAKHONO FLOW</h3><small>Workflow orchestration</small></div></div><p id="flow-state">Checking FLOW descriptor…</p><span class="status-pill unknown" id="flow-badge">UNKNOWN</span></article>
+        <article class="integration-card"><div class="integration-title"><span class="integration-mark">◆</span><div><h3>FORTRESS</h3><small>Security and policy gate</small></div></div><p id="fortress-state">Checking FORTRESS posture…</p><span class="status-pill unknown" id="fortress-badge">UNKNOWN</span></article>
+      </div>
+    </section>
+
+    <section class="command-section">
+      <div class="section-heading"><div><span class="section-kicker">RELEASE GATES</span><h2>What is still required</h2></div></div>
+      <div class="gate-list">
+        <div class="gate-row"><span class="gate-number">01</span><div><strong>Owner identity and secure sessions</strong><small>Owner sign-in, recovery, device/session controls and FORTRESS-enforced roles.</small></div><span class="status-pill pending">PENDING</span></div>
+        <div class="gate-row"><span class="gate-number">02</span><div><strong>Authoritative runtime state</strong><small>Connect the canonical ONE runtime store through a secure backend-only path and verify its audit trail.</small></div><span class="status-pill pending">PENDING</span></div>
+        <div class="gate-row"><span class="gate-number">03</span><div><strong>Owned execution node</strong><small>Register an authorised execution environment, prove fresh heartbeat and verify real workload health.</small></div><span class="status-pill pending">PENDING</span></div>
+        <div class="gate-row"><span class="gate-number">04</span><div><strong>Anywhere access and recovery</strong><small>Public HTTPS, installable mobile/desktop experience, backups, restore and independent acceptance tests.</small></div><span class="status-pill pending">PENDING</span></div>
+      </div>
+    </section>
+
+    <footer class="command-footer"><span>IZAKHONO ONE · OWNED-FIRST · EXTERNALLY REVERSIBLE</span><span id="command-message">No production actions are available from this overview.</span></footer>
+  </main>
+  <script type="module" src="./command.js"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{})}</script>
+</body>
+</html>
