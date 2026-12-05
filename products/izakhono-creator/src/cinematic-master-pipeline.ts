@@ -76,10 +76,11 @@ export function compileCinematicMaster(input: CinematicMasterInput): CinematicMa
   };
 }
 /** Build worker-side FFmpeg argv. Worker writes the concat manifest and downloads approved assets. */
-export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan): string[] {
+export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan, workspaceRoot = '/work'): string[] {
   if (plan.status !== 'ready') throw new Error('Master render is blocked until all picture, audio, approval and rights checks pass.');
-  const args = ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', '/work/video.concat.txt'];
-  for (const track of plan.audioTracks) args.push('-i', '/work/audio/' + track.assetId);
+  if (!workspaceRoot.startsWith('/work/') || workspaceRoot.includes('..') || !/^[a-zA-Z0-9_/-]+$/.test(workspaceRoot)) throw new Error('Invalid isolated master workspace path.');
+  const args = ['-hide_banner', '-y', '-f', 'concat', '-safe', '0', '-i', workspaceRoot + '/video.concat.txt'];
+  for (const track of plan.audioTracks) args.push('-i', workspaceRoot + '/audio/' + track.assetId);
   const filters = ['[0:v]fps=' + plan.fps + ',scale=' + plan.width + ':' + plan.height + ':force_original_aspect_ratio=decrease,pad=' + plan.width + ':' + plan.height + ':(ow-iw)/2:(oh-ih)/2,setsar=1[vout]'];
   const labels: string[] = [];
   plan.audioTracks.forEach((track, index) => {
@@ -91,15 +92,16 @@ export function buildCinematicMasterFfmpegArgs(plan: CinematicMasterPlan): strin
   args.push('-filter_complex', filters.join(';'), '-map', '[vout]', '-map', '[aout]', '-t', String(plan.durationSeconds),
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(plan.fps),
     '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
-    '-movflags', '+faststart', '-f', 'mp4', '/work/output/master.mp4');
+    '-movflags', '+faststart', '-f', 'mp4', workspaceRoot + '/output/master.mp4');
   return args;
 }
 
 
-export function buildCinematicVideoConcatManifest(plan: CinematicMasterPlan): string {
+export function buildCinematicVideoConcatManifest(plan: CinematicMasterPlan, workspaceRoot = '/work'): string {
   if (plan.status !== 'ready') throw new Error('Cannot create a render manifest for a blocked master.');
+  if (!workspaceRoot.startsWith('/work/') || workspaceRoot.includes('..') || !/^[a-zA-Z0-9_/-]+$/.test(workspaceRoot)) throw new Error('Invalid isolated master workspace path.');
   return plan.shots.map(shot => [
-    "file '/work/video/" + shot.assetId + ".mp4'",
+    "file '" + workspaceRoot + '/video/' + shot.assetId + ".mp4'",
     'duration ' + round(shot.durationSeconds),
   ].join('\n')).join('\n') + '\n';
 }
