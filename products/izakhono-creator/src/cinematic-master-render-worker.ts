@@ -1,9 +1,5 @@
-import {
-  buildCinematicMasterFfmpegArgs,
-  buildCinematicVideoConcatManifest,
-  type GraphMasterRenderProfile,
-} from './cinematic-master-graph-adapter';
-import { compileMasterPlanFromProductionGraph } from './cinematic-master-graph-adapter';
+import { buildCinematicMasterFfmpegArgs, buildCinematicVideoConcatManifest } from './cinematic-master-pipeline';
+import { compileMasterPlanFromProductionGraph, type GraphMasterRenderProfile } from './cinematic-master-graph-adapter';
 import { FACEBOOK_REELS_1080X1920, validateMediaProbe, validateMp4FastStart, type ProbeDocument } from './media-export-profile';
 import { getRunnableTasks, updateTaskWithEvidence, type CinematicProduction, type ProductionAsset } from './cinematic-production-graph';
 
