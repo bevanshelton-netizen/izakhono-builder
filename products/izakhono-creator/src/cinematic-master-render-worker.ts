@@ -71,7 +71,7 @@ export async function executeProductionMasterRender(
     if (!asset?.storageKey || !sha256(asset.contentHash)) throw new Error('Approved audio asset is missing its canonical storage key or SHA-256: ' + track.trackId);
     return { asset, path: workspaceRoot + '/audio/' + asset.id };
   });
-  const workspaceRoot = '/work/' + project.id + '_' + request.masterAssetId;
+  const workspaceRoot = '/work/' + (project.id + '_' + request.masterAssetId).replace(/[^a-zA-Z0-9_-]/g, '_');
   if (workspaceRoot.includes('..')) throw new Error('Unsafe master workspace identity.');
   const outputPath = workspaceRoot + '/output/master.mp4';
   const manifestPath = workspaceRoot + '/video.concat.txt';
