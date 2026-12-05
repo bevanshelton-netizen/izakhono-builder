@@ -4,10 +4,14 @@ import { createHash } from 'node:crypto';
 import type { MediaExportRuntime } from './media-export-executor';
 
 /** Node/container implementation for the provider-neutral media export runtime. */
-export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxOutputBytes?: number } = {}): MediaExportRuntime & { prepareWorkspace(paths: string[]): Promise<void> } {
+export function createNodeMediaExportRuntime(options: { timeoutMs?: number; maxOutputBytes?: number } = {}): MediaExportRuntime & { prepareWorkspace(paths: string[]): Promise<void>; cleanupWorkspace(path: string): Promise<void> } {
   const timeoutMs = options.timeoutMs ?? 30 * 60 * 1000;
   const maxOutputBytes = options.maxOutputBytes ?? 8 * 1024 * 1024;
   return {
+    async cleanupWorkspace(workspaceRoot: string) {
+      if (!workspaceRoot.startsWith('/work/') || workspaceRoot.slice(6).includes('/') || workspaceRoot.includes('..')) throw new Error('Invalid media workspace cleanup path.');
+      await rm(workspaceRoot, { recursive: true, force: true });
+    },
     async prepareWorkspace(paths: string[]) {
       const workspaceRoot = paths[0];
       if (!workspaceRoot || !workspaceRoot.startsWith('/work/') || workspaceRoot.slice(6).includes('/') || workspaceRoot.includes('..')
