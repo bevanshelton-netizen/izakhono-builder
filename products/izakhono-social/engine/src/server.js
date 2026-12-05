@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
+import { parseAppealDecision, parseAppealPagination } from './appeal-utils.js';
 
 import { fingerprintImage, supportsPerceptualFingerprint } from './media-fingerprint.js';
 import { createNodeHealthChallenge } from './node-health.js';
@@ -890,15 +891,14 @@ async function route(req, res) {
 
   if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
     if (!requireOwner(req, res)) return;
-    const limit = Math.min(Math.max(Number.parseInt(url.searchParams.get('limit') || '50', 10) || 50, 1), 100);
-    const offset = Math.max(Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
+    const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
     return send(res, 200, { ok: true, appeals: await listSafetyAppeals({ limit, offset }), limit, offset });
   }
   const appealDecisionMatch = url.pathname.match(/^\\/v1\\/admin\\/appeals\\/([0-9a-f-]+)$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
     if (!requireOwner(req, res)) return;
     const body = await readJson(req);
-    const action = typeof body.action === 'string' ? body.action.trim().toLowerCase() : '';
+    const action = parseAppealDecision(body.action);
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 2000) : '';
     const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: 'owner', note });
     if (result.error) return send(res, result.conflict ? 409 : 400, { ok: false, ...result });
