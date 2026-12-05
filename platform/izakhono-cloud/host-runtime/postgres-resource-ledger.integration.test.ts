@@ -76,7 +76,7 @@ async function main(): Promise<void> {
     assert.equal(scheduled.hostId, hostId);
     await assert.rejects(
       () => engine.reserve([{ ...makeWorkload('cross-ledger-' + suffix), resources: { vcpu: 2, memoryMb: 1024, diskGb: 10 } }]),
-      (error: unknown) => error instanceof ResourceEngineError && error.code === 'no_capacity'
+      (error: unknown) => error instanceof ResourceEngineError && (error as { code?: string }).code === 'no_capacity'
     );
     assert.equal(await scheduler.release(instanceId), true);
     const crossLedgerAfterRelease = await engine.reserve([{ ...makeWorkload('cross-ledger-after-release-' + suffix), resources: { vcpu: 2, memoryMb: 1024, diskGb: 10 } }]);
