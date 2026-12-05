@@ -66,18 +66,20 @@ SERVICES_STOPPED=1
 
 docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
   -e "RESTORE_NAME=$RESTORE_NAME" state-ops \
-  'mkdir -p /tmp/restore &&
-   tar --no-same-owner --no-same-permissions -xzf "/backups/$RESTORE_NAME" -C /tmp/restore &&
-   test -d /tmp/restore/node-agent &&
-   test -d /tmp/restore/scheduler-engine &&
-   test "$(find /tmp/restore -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 2 &&
-   ! find /tmp/restore -type l -print -quit | grep -q . &&
-   ! find /tmp/restore -type f -links +1 -print -quit | grep -q . &&
-   ! find /tmp/restore -mindepth 1 ! -type d ! -type f -print -quit | grep -q . &&
+  'RESTORE_DIR="/backups/.restore-$RESTORE_NAME";
+   trap '\''rm -rf "$RESTORE_DIR"'\'' EXIT;
+   mkdir -p "$RESTORE_DIR" &&
+   tar --no-same-owner --no-same-permissions -xzf "/backups/$RESTORE_NAME" -C "$RESTORE_DIR" &&
+   test -d "$RESTORE_DIR/node-agent" &&
+   test -d "$RESTORE_DIR/scheduler-engine" &&
+   test "$(find "$RESTORE_DIR" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 2 &&
+   ! find "$RESTORE_DIR" -type l -print -quit | grep -q . &&
+   ! find "$RESTORE_DIR" -type f -links +1 -print -quit | grep -q . &&
+   ! find "$RESTORE_DIR" -mindepth 1 ! -type d ! -type f -print -quit | grep -q . &&
    find /node-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
    find /scheduler-state -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
-   cp -a /tmp/restore/node-agent/. /node-state/ &&
-   cp -a /tmp/restore/scheduler-engine/. /scheduler-state/ &&
+   cp -a "$RESTORE_DIR/node-agent/." /node-state/ &&
+   cp -a "$RESTORE_DIR/scheduler-engine/." /scheduler-state/ &&
    chown -R 10001:10001 /node-state /scheduler-state'
 
 RESTORE_OK=1
