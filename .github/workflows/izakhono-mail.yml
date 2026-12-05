@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'products/izakhono-host/mail/**'
+      - 'products/izakhono-host/runtime/mail-bridge/**'
       - 'products/izakhono-host/docker-compose.owned.yml'
       - 'products/izakhono-host/edge/Caddyfile'
       - 'products/izakhono-mail/runtime-v1/**'
@@ -25,7 +26,10 @@ jobs:
       - name: Validate owned HOST and Stalwart Compose files
         env:
           HOST_RUNTIME_TOKEN: ci-host-runtime-token
-          IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token
+          IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token-0123456789abcdef0123456789abcdef
+          IZAKHONO_MAIL_TENANTS_JSON: '{"izakhono":{"token":"ci-mail-api-token-0123456789abcdef0123456789abcdef","allowedFrom":["info@izakhono.africa"]}}'
+          SMTP_USER: ci-mailer
+          SMTP_PASS: ci-mailer-password
           TLS_EMAIL: ci@example.test
           POSTGRES_PASSWORD: ci-postgres-password-only
           MINIO_ROOT_USER: ci-minio-user
