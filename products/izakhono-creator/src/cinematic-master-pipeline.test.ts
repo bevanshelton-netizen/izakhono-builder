@@ -25,10 +25,10 @@ assert.equal(manifest.split('\n').filter(line => line.startsWith("file '")).leng
 assert.ok(!manifest.includes('\\n'));
 
 const args = buildCinematicMasterFfmpegArgs(plan);
-assert.ok(args.includes('/work/video.concat.txt'));
-assert.ok(args.includes('/work/audio/dialogue.wav'));
-assert.ok(args.includes('/work/audio/music.wav'));
-assert.ok(args.includes('/work/audio/ambience.wav'));
+assert.ok(args.includes('/work/default/video.concat.txt'));
+assert.ok(args.includes('/work/default/audio/dialogue.wav'));
+assert.ok(args.includes('/work/default/audio/music.wav'));
+assert.ok(args.includes('/work/default/audio/ambience.wav'));
 assert.ok(args.includes('+faststart'));
 assert.ok(args.includes('48000'));
 const filter = args[args.indexOf('-filter_complex') + 1];
