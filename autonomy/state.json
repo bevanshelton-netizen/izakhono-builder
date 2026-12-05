@@ -230,15 +230,6 @@
   },
   "history": [
     {
-      "at": "2026-12-03T01:06:49.479Z",
-      "task": "kora-workload-execution",
-      "from": "waiting",
-      "to": "running",
-      "attempts": 1436,
-      "action": "kora-workload-execute",
-      "adapter": "deploy"
-    },
-    {
       "at": "2026-12-03T01:06:49.514Z",
       "task": "kora-workload-execution",
       "from": "running",
