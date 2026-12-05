@@ -57,3 +57,28 @@ Synthetic fixtures verify planning and command construction only. They do not ce
 - No paid generation, production deployment, publication or merge is initiated.
 - A completed render still requires actual file inspection, hash-bound machine QA, human review and a separate distribution approval.
 - The final Facebook export remains governed by the reusable media-export profile and the actual rendered MP4 must pass its ffprobe and MP4 fast-start checks.
+
+## Executable master worker
+
+The reusable execution path is implemented in:
+
+- src/cinematic-master-graph-adapter.ts — maps the canonical graph to a provider-neutral plan and checks generation approval, stored assets, producer-task evidence, hashes, licence and audio rights evidence.
+- src/cinematic-master-render-worker.ts — retrieves canonical private objects, verifies source SHA-256, materialises an isolated Node workspace, writes the ordered concat manifest, runs FFmpeg, probes the actual output with FFprobe, validates profile/fast-start/duration, hashes the MP4 and stores it.
+- src/cinematic-master-persistence-adapter.ts — adapts the existing private object store and persists the master asset plus render-task evidence through Creator's D1 project store or authenticated Creator API compare-and-swap.
+- src/media-export-node-runtime.ts — supplies the Node/container process and filesystem adapter. It is intentionally kept out of the Cloudflare Worker entry bundle.
+
+The authenticated internal worker contract is POST /internal/creator/projects/:projectId/master-render. The host injects authentication, the Node runtime, private object store and worker identity. The request carries the expected project version, render-task ID, master-asset ID and explicit audio timeline/profile. It does not accept filesystem paths or object keys.
+
+A successful worker result creates a private master asset and completes the render task. It does not approve the master gate, create a Facebook export or publish anything. A human must review and approve the master before the existing distribution-export worker can run.
+
+## Runtime deployment requirements
+
+The host running the internal master-render endpoint must provide Node.js with FFmpeg and FFprobe installed, an isolated writable /work directory, a private-object-store adapter for the Creator project namespace, authenticated access to the Creator API or D1 project store, a stable worker identity, bounded process execution, and approved shot/audio assets with an editorial audio timeline.
+
+The handler is a deployable code contract, not evidence that a media host is installed, connected or running. No media runtime deployment is claimed.
+
+## Machine QA and human QA
+
+The master worker verifies the actual output container, stream counts, H.264/AAC codecs, dimensions, frame rate, pixel format, 48 kHz stereo audio, MP4 fast-start and timeline duration. It stores only after all machine checks pass. This does not replace full playback review, audio listening, captions/safe-area review, continuity/credits review or private-upload playback. Those remain human review gates before distribution approval.
+
+Focused tests are wired into Creator CI for blocked-production behavior, persistence configuration and internal endpoint authentication. They do not fabricate a successful film render.
