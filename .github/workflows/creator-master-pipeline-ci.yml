@@ -7,6 +7,8 @@ on:
       - 'products/izakhono-creator/src/cinematic-master-pipeline.test.ts'
       - 'products/izakhono-creator/src/cinematic-master-graph-adapter.ts'
       - 'products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts'
+      - 'products/izakhono-creator/src/cinematic-master-render-worker.test.ts'
+      - 'products/izakhono-creator/src/cinematic-master-render-worker.ts'
       - '.github/workflows/creator-master-pipeline-ci.yml'
   pull_request:
     paths:
@@ -25,6 +27,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts --no-audit --no-fund
-      - run: npx tsc --noEmit --skipLibCheck --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution bundler products/izakhono-creator/src/cinematic-master-pipeline.ts products/izakhono-creator/src/cinematic-master-pipeline.test.ts products/izakhono-creator/src/cinematic-master-graph-adapter.ts products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts
+      - run: npx tsc --noEmit --skipLibCheck --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution bundler products/izakhono-creator/src/cinematic-master-pipeline.ts products/izakhono-creator/src/cinematic-master-pipeline.test.ts products/izakhono-creator/src/cinematic-master-graph-adapter.ts products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts products/izakhono-creator/src/cinematic-master-render-worker.ts products/izakhono-creator/src/cinematic-master-render-worker.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-pipeline.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-render-worker.test.ts
