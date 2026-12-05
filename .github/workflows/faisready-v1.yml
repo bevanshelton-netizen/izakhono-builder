@@ -99,6 +99,23 @@ jobs:
           node --check products/faisready-v1/owner/owner.js
           bash -n products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
 
+      - name: Smoke test FAISReady shared lead-intake endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event"
+          curl -fsS "$URL" | python -c "import json,sys; d=json.load(sys.stdin); assert d.get('ok') is True and d.get('service') == 'izakhono-gateway-event'; print('FAISREADY_GATEWAY_HEALTH=PASS')"
+          curl -sS -o /dev/null -D /tmp/faisready-cors.headers -X OPTIONS "$URL" \
+            -H 'Origin: https://faisready.co.za' \
+            -H 'Access-Control-Request-Method: POST'
+          grep -qi '^access-control-allow-origin: https://faisready.co.za' /tmp/faisready-cors.headers
+          status=$(curl -sS -o /tmp/faisready-invalid.json -w '%{http_code}' -X POST "$URL" \
+            -H 'Origin: https://faisready.co.za' \
+            -H 'Content-Type: application/json' \
+            --data '{"platform_id":"faisready","event_type":"lead.created","subject_ref":"ci-no-write-check","contact":{"name":"CI Test","email":"ci@example.com"},"opportunity":{"title":"RE1 Complete Preparation"},"consent_to_contact":false}')
+          test "$status" = "400"
+          echo "FAISREADY_LEAD_CONSENT_GUARD=PASS"
+
       - name: Verify owner and merchandise security boundaries
         shell: python
         run: |
