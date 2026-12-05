@@ -9,6 +9,8 @@ if (!result.ok || result.node.state !== 'registered') throw new Error('node regi
 
 result = heartbeatNode(store, { node_id:'node-a', health:'healthy', revision:'rev-1' });
 if (!result.ok || result.node.state !== 'ready') throw new Error('healthy node did not become ready');
+// Simulate only a separately verified attestation store result; heartbeat itself does not set these flags.
+store.set('node-a', { ...store.get('node-a'), health_evidence_verified:true, security_evidence_verified:true });
 
 result = authorizeWorkload(store, { principal:member, node_id:'node-a', revision:'rev-2' });
 if (result.ok || result.reason !== 'fortress_deny') throw new Error('member bypassed node execution gate');
