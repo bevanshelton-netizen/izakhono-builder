@@ -17,6 +17,7 @@ async function main(): Promise<void> {
     query: async (sql: string, values: any[] = []) => {
       calls.push(sql.trim().split(/\\s+/).slice(0, 4).join(' '));
       if (['BEGIN','COMMIT','ROLLBACK'].includes(sql)) return { rows: [], rowCount: 0 };
+      if (sql.includes('SELECT id FROM cloud_projects')) return { rows: values[1].filter((id: string) => id === 'project-1').map((id: string) => ({ id })), rowCount: values[1].filter((id: string) => id === 'project-1').length };
       if (sql.includes('SELECT * FROM cloud_hosts')) return { rows: [{
         id: host.id, host_identity: host.identity, region: host.region, zone: host.zone, failure_domain: host.failureDomain,
         status: host.status, verified_at: host.verifiedAt, last_heartbeat_at: host.lastHeartbeatAt,
@@ -57,7 +58,8 @@ async function main(): Promise<void> {
   assert.notEqual(again.id, first.id, 'released workload can be reserved again');
   assert.equal(reservations.size, 2);
   await assert.rejects(() => engine.reserve([{ ...workload, resources: { vcpu: 5, memoryMb: 2048, diskGb: 20 } }]), (e: unknown) => e instanceof ResourceEngineError && e.code === 'no_capacity');
-  assert.ok(calls.filter(x => x === 'BEGIN').length >= 4);
+  await assert.rejects(() => engine.reserve([{ ...workload, id: 'foreign-workload', projectId: 'project-foreign' }]), /outside the organization scope/);
+  assert.ok(calls.filter(x => x === 'BEGIN').length >= 5);
   assert.ok(calls.includes('COMMIT'));
   console.log('IZAKHONO PostgreSQL resource ledger tests passed');
 }
