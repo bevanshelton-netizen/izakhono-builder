@@ -8,7 +8,7 @@ export function createSupabaseNodeAttestationStore({
   schema='one',
   fetchImpl=globalThis.fetch
 }={}) {
-  const base=String(url||'').trim().replace(/\\/+$/,'');
+  const base=String(url||'').trim().replace(/\/+$/,'');
   const secret=String(key||'').trim();
   const available=Boolean(base&&secret&&typeof fetchImpl==='function');
   async function rpc(name,args) {
