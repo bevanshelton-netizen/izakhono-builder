@@ -5,7 +5,7 @@ import {
 } from './cinematic-master-graph-adapter';
 import { compileMasterPlanFromProductionGraph } from './cinematic-master-graph-adapter';
 import { FACEBOOK_REELS_1080X1920, validateMediaProbe, validateMp4FastStart, type ProbeDocument } from './media-export-profile';
-import { updateTaskWithEvidence, type CinematicProduction, type ProductionAsset } from './cinematic-production-graph';
+import { getRunnableTasks, updateTaskWithEvidence, type CinematicProduction, type ProductionAsset } from './cinematic-production-graph';
 
 export type MasterRenderRuntime = {
   prepareWorkspace(paths: string[]): Promise<void>;
@@ -53,8 +53,8 @@ export async function executeProductionMasterRender(
   }
   if (project.assets.some(asset => asset.id === request.masterAssetId)) throw new Error('Master asset ID already exists.');
   const task = project.tasks.find(item => item.id === request.renderTaskId);
-  if (!task || task.kind !== 'render' || !['ready', 'approved'].includes(task.status)) {
-    throw new Error('A ready or approved canonical render task is required.');
+  if (!task || task.kind !== 'render' || !getRunnableTasks(project).some(item => item.id === task.id)) {
+    throw new Error('A runnable canonical render task with completed dependencies is required.');
   }
   const plan = compileMasterPlanFromProductionGraph(project, profile);
   if (plan.status !== 'ready') {
