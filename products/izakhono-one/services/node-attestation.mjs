@@ -151,7 +151,8 @@ export function createNodeAttestationService({
         health_verified: true,
         security_verified: true,
         evidence_reference: evidence.evidence_reference || null,
-        verifier: evidence.verifier || 'independent-evidence-verifier'
+        verifier: evidence.verifier || 'independent-evidence-verifier',
+        provider_evidence_digest: evidence.provider_evidence_digest || null
       },
       verified_at: verifiedAt
     };
