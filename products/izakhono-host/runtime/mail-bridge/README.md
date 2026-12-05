@@ -8,7 +8,7 @@ Internal application-to-SMTP adapter. It is not a public multi-tenant API and mu
 - `SMTP_HOST`, `SMTP_PORT` — private Stalwart endpoint (defaults: stalwart:587).
 - `SMTP_USER`, `SMTP_PASS` — dedicated least-privilege sender account. Never use the Stalwart recovery or System Administrator account.
 - `SMTP_TLS_MODE` — `starttls` (default) or `tls`.
-- `IZAKHONO_MAIL_TENANTS_JSON` — required tenant map, each with a unique token of at least 32 characters and an explicit `allowedFrom` list.
+- `IZAKHONO_MAIL_TENANTS_JSON` — required tenant map, each with a unique token of at least 32 characters and an explicit `allowedFrom` list. The matching tenant token must equal the token configured in any calling internal service (such as HOST contact-gateway).
 - `IZAKHONO_MAIL_IDEMPOTENCY_DIR` — persistent writable directory for idempotency records (default /var/lib/izakhono-mail-bridge/idempotency). Mount durable storage; ephemeral container storage is not acceptable.
 
 Example shape (use generated secrets; never commit real values):
