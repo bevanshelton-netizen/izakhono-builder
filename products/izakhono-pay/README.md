@@ -58,3 +58,7 @@ Settlement-fee reconciliation remains a separate step and requires the provider 
 - The obsolete `izakhono-pay-merchant` endpoint is retired; it called legacy RPC names that are not part of the current schema.
 - The non-executing provider bridge stub fails closed and must not be treated as a provider integration.
 - Benefits evaluation is an internal service operation only. It requires the Supabase service-role bearer, a verified succeeded iKhokha transaction, exact stored amount/currency, a customer UUID and transaction-derived idempotency. Client-supplied payment events cannot create benefits.
+
+## International card acceptance
+
+I-Pay remains iKhokha-only. Eligible international-issued cards may pay a South African merchant through iKhokha, while the current I-Pay integration charges in ZAR. Foreign-currency checkout and non-ZAR settlement are not implemented or verified. See [iKhokha international acceptance boundary](docs/IKHOKHA-INTERNATIONAL-ACCEPTANCE.md) before making international payment claims or enabling live processing.
