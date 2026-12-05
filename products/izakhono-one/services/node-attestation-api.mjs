@@ -81,8 +81,11 @@ export function createNodeAttestationApi(options = {}) {
 
   async function revokeKey(headers, nodeId, keyId) {
     if (!owner(headers)) return { ok:false, status:401, reason:'control_authentication_required' };
-    if (typeof store.revokeKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
+    if (typeof store.getActiveNodeKey !== 'function' || typeof store.revokeKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
     try {
+      const active = await store.getActiveNodeKey(nodeId, String(keyId || ''));
+      if (!active?.ok) return { ok:false, status:active?.status || 503, reason:active?.reason || 'node_key_lookup_failed' };
+      if (!active.key?.active) return { ok:false, status:404, reason:'active_node_key_not_found' };
       const result = await store.revokeKey(String(keyId || ''));
       return result?.ok
         ? { ok:true, node_id:nodeId, key_id:keyId }
