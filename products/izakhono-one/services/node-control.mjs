@@ -48,7 +48,8 @@ export function heartbeatNode(store, input = {}) {
   const existing = store.get(nodeId);
   if (!existing) return { ok:false, reason:'node_not_registered' };
   const updated = normalizeNode({ ...existing, health:text(input.health) || existing.health, revision:text(input.revision) || existing.revision, last_seen_at:now() });
-  // Heartbeats are identity/liveness signals only; readiness requires separately verified evidence.\n  if (updated.state === 'ready' && (updated.health_evidence_verified !== true || updated.security_evidence_verified !== true)) updated.state = 'registered';
+  // Heartbeats are identity/liveness signals only; readiness requires separately verified evidence.
+  if (updated.state === 'ready' && (updated.health_evidence_verified !== true || updated.security_evidence_verified !== true)) updated.state = 'registered';
   if (updated.state === 'ready' && updated.health !== 'healthy') updated.state = 'registered';
   store.set(nodeId, updated);
   return { ok:true, node:updated };
