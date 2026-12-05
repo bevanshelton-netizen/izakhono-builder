@@ -7,7 +7,7 @@ on:
       - 'products/izakhono-creator/src/cinematic-master-pipeline.test.ts'
       - 'products/izakhono-creator/src/cinematic-master-graph-adapter.ts'
       - 'products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts'
-      - 'products/izakhono-creator/src/cinematic-master-render-worker.test.ts'
+      - 'products/izakhono-creator/src/cinematic-master-render-worker.test.ts products/izakhono-creator/src/cinematic-master-persistence-adapter.ts products/izakhono-creator/src/cinematic-master-persistence-adapter.test.ts'
       - 'products/izakhono-creator/src/cinematic-master-render-worker.ts'
       - '.github/workflows/creator-master-pipeline-ci.yml'
   pull_request:
@@ -33,3 +33,4 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-pipeline.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-render-worker.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-master-persistence-adapter.test.ts
