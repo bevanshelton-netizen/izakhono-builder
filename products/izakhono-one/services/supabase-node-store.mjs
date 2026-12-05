@@ -5,7 +5,7 @@ function headersFor(schema, key, write = false) {
 }
 function parseResponseBody(value) { if (!value) return null; try { return JSON.parse(value); } catch { return null; } }
 function rowFromNode(node) {
-  return { node_id:node.node_id, environment:node.environment, capabilities:node.capabilities||[], runtime_version:node.runtime_version||'unknown', state:node.state||'discovered', health:node.health||'unknown', last_seen_at:node.last_seen_at||null, revision:node.revision||null, security_posture:node.security_posture||'unknown', registered_at:node.registered_at||null, desired_workload:node.desired_workload||null, metadata:node.metadata||{} };
+  return { node_id:node.node_id, environment:node.environment, capabilities:node.capabilities||[], runtime_version:node.runtime_version||'unknown', state:node.state||'discovered', health:node.health||'unknown', last_seen_at:node.last_seen_at||null, revision:node.revision||null, security_posture:node.security_posture||'unknown', health_evidence_verified:node.health_evidence_verified===true, security_evidence_verified:node.security_evidence_verified===true, registered_at:node.registered_at||null, desired_workload:node.desired_workload||null, metadata:node.metadata||{} };
 }
 function rowFromEvent(event={}) {
   return { node_id:String(event.node_id||'').trim(), event_type:String(event.event_type||'node.event').trim(), correlation_id:event.correlation_id||null, payload:event.payload||{} };
