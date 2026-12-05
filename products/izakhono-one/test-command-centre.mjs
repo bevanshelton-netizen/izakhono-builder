@@ -36,6 +36,10 @@ try {
   await wait;
   const page = await fetch("http://127.0.0.1:" + port + "/command.html");
   if (page.status !== 200 || !(await page.text()).includes("Command Centre")) throw new Error("command page route failed");
+  const manifestResponse = await fetch("http://127.0.0.1:" + port + "/manifest.webmanifest");
+  if (manifestResponse.headers.get("content-type")?.split(";")[0] !== "application/manifest+json") throw new Error("manifest content type failed");
+  const iconResponse = await fetch("http://127.0.0.1:" + port + "/icon.svg");
+  if (iconResponse.headers.get("content-type") !== "image/svg+xml") throw new Error("icon content type failed");
   for (const path of ["/api/contracts", "/api/runtime", "/api/builder", "/api/flow", "/api/fortress"]) {
     const response = await fetch("http://127.0.0.1:" + port + path);
     if (!response.ok) throw new Error(path + " endpoint failed");
