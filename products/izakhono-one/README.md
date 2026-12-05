@@ -87,3 +87,18 @@ The repository-root `RUN-IZAKHONO-ONE-NODE01.cmd` and `START-APP-FABRIC-NODE01.c
 `SOURCE VERIFIED -> CONTROL READY -> NODE READY -> DEPLOYMENT VERIFIED -> PUBLIC EDGE/TLS VERIFIED -> OWNED LIVE`
 
 External routes remain reversible fallbacks throughout. Vercel is not an architectural dependency.
+
+
+## Owner Command Centre
+
+The browser shell includes a responsive, installable-PWA-compatible Command Centre at `/command.html`. It reads the existing health, contracts, runtime, Builder, FLOW and FORTRESS endpoints and displays only the status they actually report. It does not elevate foundation services to ready or executable.
+
+The first Command Centre release is **read-only**. Owner sign-in, session/device management, persistent audit, authoritative runtime state, verified NODE execution, public HTTPS and recovery remain explicit release gates. The overview cannot change infrastructure, payment settings, DNS or production services.
+
+Run its focused acceptance test with:
+
+```sh
+node test-command-centre.mjs
+```
+
+The page is responsive and its shell is included in the service-worker cache. Installing it on a phone or computer becomes possible once the application is served from a verified HTTPS origin; this repository change alone does not publish a public URL.
