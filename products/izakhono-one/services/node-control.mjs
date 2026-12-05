@@ -20,6 +20,8 @@ export function normalizeNode(input = {}) {
     last_seen_at: input.last_seen_at || null,
     revision: text(input.revision) || null,
     security_posture: input.security_posture === 'ready' ? 'ready' : 'unknown',
+    health_evidence_verified: input.health_evidence_verified === true,
+    security_evidence_verified: input.security_evidence_verified === true,
     registered_at: input.registered_at || null,
     desired_workload: input.desired_workload || null
   };
@@ -61,8 +63,8 @@ export function authorizeWorkload(store, input = {}) {
   const gate = authorize(input.principal, 'execute', nodeId, true);
   if (gate.decision !== 'allow') return { ok:false, reason:`fortress_${gate.decision}`, gate };
   if (existing.state === 'draining' || existing.state === 'offline') return { ok:false, reason:'node_not_deployable', node:existing, gate };
-  if (existing.health !== 'healthy') return { ok:false, reason:'node_not_healthy', node:existing, gate };
-  if (existing.security_posture !== 'ready') return { ok:false, reason:'node_security_posture_not_ready', node:existing, gate };
+  if (existing.health !== 'healthy' || existing.health_evidence_verified !== true) return { ok:false, reason:'independent_health_attestation_required', node:existing, gate };
+  if (existing.security_posture !== 'ready' || existing.security_evidence_verified !== true) return { ok:false, reason:'independent_security_attestation_required', node:existing, gate };
   const desired = normalizeNode({ ...existing, desired_workload:{revision, authorized_at:now()} });
   store.set(nodeId, desired);
   return { ok:true, node:desired, gate };
