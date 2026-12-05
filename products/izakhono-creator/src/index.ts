@@ -29,6 +29,7 @@ export { buildProductionManifest, type ProductionManifest, type ManifestEntry, t
 export { buildProductionReadinessReport, type ProductionReadinessReport, type ReadinessAction } from './cinematic-production-readiness';
 
 export { executeMediaExport, exportAndStore, type MediaExportRuntime, type MediaExportRequest, type MediaExportResult } from './media-export-executor';
+export { createNodeMediaExportRuntime } from './media-export-node-runtime';
 
 export { recordMediaQaEvidence, type MediaQaEvidence } from './cinematic-production-graph';
 
