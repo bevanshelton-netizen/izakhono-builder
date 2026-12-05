@@ -41,7 +41,7 @@ Mailbox creation is blocked until the Stalwart-generated MX/SPF/DKIM/DMARC inten
 
 ## HOST SMTP bridge
 
-The HOST mail bridge connects to the Stalwart hostname on port 587 using STARTTLS by default. SMTP_USER and SMTP_PASS must be a dedicated sending mailbox credential; never use the System Administrator or recovery account. Configure sender identities explicitly and verify Stalwart authorizes each From address before enabling contact-form or application sending.
+The HOST mail bridge connects to the private Stalwart service name `stalwart` on port 465 using implicit TLS by default. SMTP_USER and SMTP_PASS must be a dedicated sending mailbox credential; never use the System Administrator or recovery account. Configure sender identities explicitly and verify Stalwart authorizes each From address before enabling contact-form or application sending.
 
 The bridge reports smtp_configured=false until credentials are present. A healthy HTTP process alone does not prove outbound mail delivery.
 
