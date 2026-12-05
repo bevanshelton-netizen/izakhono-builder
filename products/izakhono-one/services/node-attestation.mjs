@@ -131,7 +131,10 @@ export function createNodeAttestationService({
     try { evidence = await evidenceVerifier.verify({ statement, challenge, key }); } catch {
       return { ok: false, status: 503, reason: 'independent_evidence_verification_failed' };
     }
-    if (evidence?.ok !== true || evidence.health_verified !== true || evidence.security_verified !== true) {
+    if (evidence?.ok !== true) {
+      return { ok: false, status: 409, reason: evidence?.reason || 'independent_evidence_verification_failed' };
+    }
+    if (evidence.health_verified !== true || evidence.security_verified !== true) {
       return { ok: false, status: 409, reason: 'independent_health_and_security_evidence_required' };
     }
 
