@@ -8,10 +8,10 @@ assert.match(sql,/v_challenge\.node_id IS DISTINCT FROM v_node_id[\s\S]*v_challe
 assert.match(sql,/FOR UPDATE[\s\S]*UPDATE one\.node_attestation_challenges SET used_at=now\(\)[\s\S]*INSERT INTO one\.node_attestation_evidence[\s\S]*UPDATE one\.node_registry[\s\S]*INSERT INTO one\.node_events/);
 assert.match(sql,/REVOKE ALL ON FUNCTION one\.commit_verified_node_attestation\(jsonb\) FROM PUBLIC, anon, authenticated/);
 assert.match(sql,/GRANT EXECUTE ON FUNCTION one\.commit_verified_node_attestation\(jsonb\) TO service_role/);
-assert.match(sql,/node\\.attestation\\.key_enrolled/);
-assert.match(sql,/node\\.attestation\\.key_rotated/);
-assert.match(sql,/node\\.attestation\\.challenge_issued/);
+assert.match(sql,/node\.attestation\.key_enrolled/);
+assert.match(sql,/node\.attestation\.key_rotated/);
+assert.match(sql,/node\.attestation\.challenge_issued/);
 assert.match(sql,/provider_evidence_digest/);
 assert.match(sql,/statement'->>'expires_at'/);
-assert.match(sql,/node\\.attestation\\.verified/);
+assert.match(sql,/node\.attestation\.verified/);
 console.log('NODE01 attestation SQL proposal structure: PASS');
