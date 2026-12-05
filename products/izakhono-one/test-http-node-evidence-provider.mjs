@@ -23,6 +23,7 @@ function makeEnvelope(){
  if(mode==='expired')envelope.expires_at=new Date(now-1000).toISOString();
  if(mode==='old')envelope.issued_at=new Date(now-60_000).toISOString();
  if(mode==='unhealthy')envelope.health_verified=false;
+ if(mode==='insecure')envelope.security_verified=false;
  const signature=sign(null,Buffer.from(canonicalizeProviderEvidence(envelope),'utf8'),privateKey).toString('base64url');
  return {...envelope,signature};
 }
@@ -55,7 +56,7 @@ assert.equal(result.provider_evidence_digest.length,64);
 assert.equal(requestPayload.challenge_id,challenge.challenge_id);
 assert.equal(requestPayload.attested_statement_digest.length,64);
 
-for(const scenario of ['wrong-provider','wrong-node','expired','old','unhealthy']){
+for(const scenario of ['wrong-provider','wrong-node','expired','old','unhealthy','insecure']){
  mode=scenario;
  result=await provider.verify({statement,challenge});
  assert.equal(result.ok,false,scenario);
@@ -74,4 +75,18 @@ assert.equal(result.ok,false);
 assert.equal(result.reason,'evidence_provider_configuration_incomplete');
 const http=createHttpNodeEvidenceProvider({endpoint:'http://evidence.owned.example',token:'x',providerId:'x',publicKeyPem});
 assert.equal(http.contract.configured,false);
+const oversized=createHttpNodeEvidenceProvider({
+ endpoint:'https://evidence.owned.example/v1/verify',token:'test-token',providerId:'owned-evidence-agent',publicKeyPem,
+ fetchImpl:async()=>({ok:true,status:200,text:async()=>'x'.repeat(32769)})
+});
+result=await oversized.verify({statement,challenge});
+assert.equal(result.ok,false);
+assert.equal(result.reason,'independent_evidence_response_too_large');
+const unreachable=createHttpNodeEvidenceProvider({
+ endpoint:'https://evidence.owned.example/v1/verify',token:'test-token',providerId:'owned-evidence-agent',publicKeyPem,
+ fetchImpl:async()=>{throw new Error('network down');}
+});
+result=await unreachable.verify({statement,challenge});
+assert.equal(result.ok,false);
+assert.equal(result.reason,'independent_evidence_provider_unreachable');
 console.log('NODE01 signed independent evidence provider tests: PASS');
