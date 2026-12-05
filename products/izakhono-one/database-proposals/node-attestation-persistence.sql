@@ -164,6 +164,7 @@ BEGIN
      OR coalesce(p_attestation->'evidence'->>'security_verified','false') <> 'true'
      OR length(coalesce(p_attestation->>'statement_digest','')) <> 64
      OR translate(lower(coalesce(p_attestation->>'statement_digest','')), '0123456789abcdef', '') <> ''
+     OR v_challenge.node_id IS DISTINCT FROM v_node_id
      OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
      OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
      OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
