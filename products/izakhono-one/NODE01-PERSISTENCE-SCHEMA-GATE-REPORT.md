@@ -81,3 +81,23 @@ The proposal is not a deployed migration. It must be reviewed, created through t
 ## 6. Current conclusion
 
 The configured live project and current node tables are now identified and inspected. The immediate consistency gap is addressed in application code through an atomic RPC adapter plus a reviewable SQL proposal. Production database state remains unchanged. NODE01 workload readiness and deployment verification remain deliberately blocked until the RPC is reviewed/applied and independent attestation is implemented.
+
+
+## 7. Follow-up attestation source and live metadata review — 2026-12-06
+
+A fresh read-only `list_tables` inspection of the configured project `yfawrenhudjomhnglfhq`, schema `one`, reconfirmed:
+- `one.node_registry` primary key is `node_id`; current columns include environment, capabilities, runtime_version, state, health, last_seen_at, revision, security_posture, registered_at, desired_workload, metadata and updated_at.
+- `one.node_events` primary key is `id`; columns include node_id, event_type, correlation_id, payload and created_at.
+- No existing attestation key/challenge/evidence tables are present in the live schema inventory.
+- The source SQL proposal's target table names and referenced node-registry/event columns are consistent with this metadata snapshot. This does not validate every PL/pgSQL statement or role execution path.
+
+Since the initial inventory, the feature branch now contains source-level:
+- Ed25519 key enrollment, rotation and revocation API lifecycle;
+- one-time, <=60-second challenge generation and signed statement verification;
+- an HTTPS independent observer adapter with pinned Ed25519 provider key, provider identity, freshness/expiry and node/workload/environment/release/nonce binding;
+- signed provider evidence digest/reference persisted in the proposed atomic evidence receipt;
+- SQL event appends for key enrollment, key rotation, revocation, challenge issuance and successful attestation;
+- SQL checks binding the persisted challenge to both the top-level commit record and the signed statement, including timestamp-equivalent expiry;
+- unit, HTTP, provider and end-to-end signed-attestation tests.
+
+The live database remains unchanged. The SQL remains a proposal. Static SQL structural tests are not a PostgreSQL parser, and no disposable database has applied this migration. The external observer and real health/security probe implementation are not provisioned. Therefore NODE01 is still not production-ready.
