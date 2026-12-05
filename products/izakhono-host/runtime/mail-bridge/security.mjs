@@ -85,8 +85,8 @@ export async function reserveIdempotency(directory, tenantId, key, fingerprint) 
   }
 }
 
-export async function finishIdempotency(file, status, messageId = null) {
-  const record = { status, messageId, updatedAt: new Date().toISOString() };
+export async function finishIdempotency(file, status, messageId = null, fingerprint) {
+  const record = { fingerprint, status, messageId, updatedAt: new Date().toISOString() };
   const temp = file + '.' + crypto.randomUUID() + '.tmp';
   await fs.writeFile(temp, JSON.stringify(record), { mode: 0o600, flag: 'wx' });
   await fs.rename(temp, file);
