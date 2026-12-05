@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { Pool } from 'pg';
-import { PostgresResourceLedger } from '../src/postgres-resource-ledger.js';
-import { UniversalResourceEngine, ResourceEngineError } from '../src/resource-engine.js';
-import { HostCapacityScheduler } from '../src/host-scheduler.js';
+const require = createRequire(import.meta.url);
+const { PostgresResourceLedger } = require('../src/postgres-resource-ledger.ts');
+const { UniversalResourceEngine, ResourceEngineError } = require('../src/resource-engine.ts');
+const { HostCapacityScheduler } = require('../src/host-scheduler.ts');
 
 const connectionString = process.env.CLOUD_DATABASE_URL;
 if (!connectionString) throw new Error('CLOUD_DATABASE_URL is required for PostgreSQL integration tests');
