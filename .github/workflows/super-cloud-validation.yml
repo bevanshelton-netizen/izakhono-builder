@@ -25,6 +25,7 @@ jobs:
           done
       - name: Compile archive validator
         run: python3 -m py_compile products/izakhono-super-cloud/ops/validate-state-archive.py
+      - name: Test state backup and restore safety gates
         run: bash products/izakhono-super-cloud/ops/state-backup-restore.test.sh
       - name: Validate Compose stacks
         env:
