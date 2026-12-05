@@ -3,6 +3,7 @@ import path from 'node:path';
 import { runBuilderAdapter } from './builder-adapter.mjs';
 import { runNodeAdapter } from './node-adapter.mjs';
 import { resolveFailover } from './node-failover.mjs';
+import { nextRetryAt, shouldDeferWaitingTask } from './wait-backoff.mjs';
 
 const root = process.cwd();
 const manifestPath = path.join(root, 'autonomy', 'engine-manifest.json');
@@ -20,10 +21,22 @@ function persistentWaitFor(task) {
       ...current,
       status: 'queued',
       ownerGate: null,
+      retryAt: null,
       reason: 'legacy-builder-connection-cleared-native-builder-first',
       updatedAt: new Date().toISOString(),
     };
     return false;
+  }
+  const forceRetry = process.env.IZAKHONO_RETRY_WAITING === 'true';
+  if (shouldDeferWaitingTask(current, Date.now(), forceRetry)) {
+    if (!current.retryAt) {
+      state.tasks[task.id] = {
+        ...current,
+        retryAt: nextRetryAt(current.attempts || 1),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return true;
   }
   return false;
 }
@@ -102,7 +115,9 @@ while (progressed < manifest.queue.length) {
     });
   } else if (result.status === 'waiting') {
     const ownerGate = next.ownerGate ?? result.ownerGate ?? null;
+    const attempts = taskState(next.id).attempts;
     transition(next, ownerGate ? 'waiting_owner' : 'waiting', {
+      retryAt: nextRetryAt(attempts),
       ownerGate,
       reason: result.reason ?? 'capability-required',
       provider: result.provider ?? manifest.adapters?.[next.adapter]?.[0],
@@ -121,8 +136,9 @@ while (progressed < manifest.queue.length) {
 }
 
 const remaining = manifest.queue.filter(task => taskState(task.id).status !== 'completed');
-const status = externalGates.length ? 'waiting_external_capability' : remaining.length ? 'blocked_or_waiting' : 'complete';
-const nextGate = externalGates[0] || null;
+const deferred = manifest.queue.filter(task => shouldDeferWaitingTask(taskState(task.id), Date.now(), false));
+const status = externalGates.length ? 'waiting_external_capability' : deferred.length ? 'waiting_retry_window' : remaining.length ? 'blocked_or_waiting' : 'complete';
+const nextGate = externalGates[0] || deferred[0] || null;
 
 fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n');
 console.log(JSON.stringify({
@@ -132,6 +148,7 @@ console.log(JSON.stringify({
   next: nextGate?.id ?? null,
   gate: nextGate?.ownerGate ?? null,
   gates: externalGates.map(task => ({ id: task.id, gate: taskState(task.id).ownerGate, reason: taskState(task.id).reason })),
+  deferred: deferred.map(task => ({ id: task.id, reason: taskState(task.id).reason, retryAt: taskState(task.id).retryAt })),
   selectedNode: nextGate ? taskState(nextGate.id).selectedNode ?? null : null,
   remaining: remaining.map(task => ({ id: task.id, status: taskState(task.id).status }))
 }, null, 2));
