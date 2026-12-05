@@ -85,7 +85,7 @@ export async function runNodeAdapter(action, input = {}) {
 
   if (action === 'kora-workload-execute') {
     const result = await runProcess(koraExecutor, null, input.selectedNode ? { IZAKHONO_NODE_ID: input.selectedNode } : {});
-    if (result.status === 'execution-plan-ready') return { status: 'waiting', reason: 'kora-runtime-execution-requires-eligible-node', evidence: result.evidence, nodeId: result.nodeId, acceptance: 'not-verified' };
+    if (result.status === 'execution-plan-ready') return { status: 'waiting', reason: 'kora-runtime-executor-not-attached-to-selected-node', evidence: result.evidence, nodeId: result.nodeId, acceptance: 'not-verified' };
     if (result.status === 'running-awaiting-acceptance-evidence') return { status: 'waiting', reason: 'kora-runtime-awaiting-independent-acceptance', evidence: result.evidence, nodeId: result.nodeId, acceptance: 'pending' };
     return result;
   }
