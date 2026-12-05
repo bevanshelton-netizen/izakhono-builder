@@ -82,6 +82,8 @@ BEGIN
   END IF;
   INSERT INTO one.node_attestation_keys(key_id,node_id,algorithm,public_key_pem,fingerprint,metadata)
   VALUES(v_key_id,v_node_id,'Ed25519',p_key->>'public_key_pem',p_key->>'fingerprint',coalesce(p_key->'metadata','{}'::jsonb));
+  INSERT INTO one.node_events(node_id,event_type,payload)
+   VALUES(v_node_id,'node.attestation.key_enrolled',jsonb_build_object('key_id',v_key_id,'fingerprint',p_key->>'fingerprint'));
   RETURN jsonb_build_object('ok',true,'key_id',v_key_id,'node_id',v_node_id);
 END $$;
 
@@ -100,6 +102,8 @@ BEGIN
   UPDATE one.node_attestation_keys SET status='rotated',revoked_at=now() WHERE key_id=p_old_key_id;
   INSERT INTO one.node_attestation_keys(key_id,node_id,algorithm,public_key_pem,fingerprint,metadata)
   VALUES(v_new_id,v_old.node_id,'Ed25519',p_key->>'public_key_pem',p_key->>'fingerprint',coalesce(p_key->'metadata','{}'::jsonb));
+  INSERT INTO one.node_events(node_id,event_type,payload)
+   VALUES(v_old.node_id,'node.attestation.key_rotated',jsonb_build_object('old_key_id',p_old_key_id,'new_key_id',v_new_id,'fingerprint',p_key->>'fingerprint'));
   RETURN jsonb_build_object('ok',true,'old_key_id',p_old_key_id,'key_id',v_new_id,'node_id',v_old.node_id);
 END $$;
 
@@ -129,8 +133,10 @@ BEGIN
     p_challenge->>'workload_id',p_challenge->>'environment',p_challenge->>'release_digest',
     (p_challenge->>'issued_at')::timestamptz,(p_challenge->>'expires_at')::timestamptz)
   RETURNING * INTO v_row;
+  INSERT INTO one.node_events(node_id,event_type,payload)
+   VALUES(v_row.node_id,'node.attestation.challenge_issued',jsonb_build_object('challenge_id',v_row.challenge_id,'workload_id',v_row.workload_id,'environment',v_row.environment,'release_digest',v_row.release_digest,'expires_at',v_row.expires_at));
   RETURN to_jsonb(v_row);
-END $$;
+END $;
 
 CREATE OR REPLACE FUNCTION one.read_node_attestation_challenge(p_challenge_id uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER
@@ -162,13 +168,24 @@ BEGIN
   END IF;
   IF coalesce(p_attestation->'evidence'->>'health_verified','false') <> 'true'
      OR coalesce(p_attestation->'evidence'->>'security_verified','false') <> 'true'
+     OR length(coalesce(p_attestation->'evidence'->>'provider_evidence_digest','')) <> 64
+     OR translate(lower(coalesce(p_attestation->'evidence'->>'provider_evidence_digest','')), '0123456789abcdef', '') <> ''
+     OR nullif(p_attestation->'evidence'->>'evidence_reference','') IS NULL
+     OR nullif(p_attestation->'evidence'->>'verifier','') IS NULL
      OR length(coalesce(p_attestation->>'statement_digest','')) <> 64
      OR translate(lower(coalesce(p_attestation->>'statement_digest','')), '0123456789abcdef', '') <> ''
      OR v_challenge.node_id IS DISTINCT FROM v_node_id
      OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
      OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
      OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
+     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce'
+     OR (p_attestation->'statement'->>'challenge_id') IS DISTINCT FROM v_challenge.challenge_id::text
+     OR (p_attestation->'statement'->>'nonce') IS DISTINCT FROM v_challenge.nonce
+     OR (p_attestation->'statement'->>'node_id') IS DISTINCT FROM v_challenge.node_id
+     OR (p_attestation->'statement'->>'workload_id') IS DISTINCT FROM v_challenge.workload_id
+     OR (p_attestation->'statement'->>'environment') IS DISTINCT FROM v_challenge.environment
+     OR (p_attestation->'statement'->>'release_digest') IS DISTINCT FROM v_challenge.release_digest
+     OR (p_attestation->'statement'->>'key_id') IS DISTINCT FROM v_key_id THEN
     RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
   END IF;
   SELECT * INTO v_key FROM one.node_attestation_keys
