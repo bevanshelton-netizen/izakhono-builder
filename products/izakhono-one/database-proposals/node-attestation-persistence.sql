@@ -185,7 +185,8 @@ BEGIN
      OR (p_attestation->'statement'->>'workload_id') IS DISTINCT FROM v_challenge.workload_id
      OR (p_attestation->'statement'->>'environment') IS DISTINCT FROM v_challenge.environment
      OR (p_attestation->'statement'->>'release_digest') IS DISTINCT FROM v_challenge.release_digest
-     OR (p_attestation->'statement'->>'key_id') IS DISTINCT FROM v_key_id THEN
+     OR (p_attestation->'statement'->>'key_id') IS DISTINCT FROM v_key_id
+     OR (p_attestation->'statement'->>'expires_at')::timestamptz IS DISTINCT FROM v_challenge.expires_at THEN
     RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
   END IF;
   SELECT * INTO v_key FROM one.node_attestation_keys
