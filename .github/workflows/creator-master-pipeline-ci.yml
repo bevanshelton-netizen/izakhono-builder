@@ -16,6 +16,8 @@ on:
       - 'products/izakhono-creator/src/cinematic-master-pipeline.test.ts'
       - 'products/izakhono-creator/src/cinematic-master-graph-adapter.ts'
       - 'products/izakhono-creator/src/cinematic-master-graph-adapter.test.ts'
+      - 'products/izakhono-creator/src/cinematic-master-render-worker.ts'
+      - 'products/izakhono-creator/src/cinematic-master-render-worker.test.ts'
       - '.github/workflows/creator-master-pipeline-ci.yml'
 
 jobs:
