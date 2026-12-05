@@ -23,7 +23,8 @@ jobs:
             products/izakhono-super-cloud/ops/state-backup-restore.test.sh; do
             bash -n "$script"
           done
-      - name: Compile archive validator\n        run: python3 -m py_compile products/izakhono-super-cloud/ops/validate-state-archive.py\n      - name: Test state backup and restore safety gates
+      - name: Compile archive validator
+        run: python3 -m py_compile products/izakhono-super-cloud/ops/validate-state-archive.py
         run: bash products/izakhono-super-cloud/ops/state-backup-restore.test.sh
       - name: Validate Compose stacks
         env:
