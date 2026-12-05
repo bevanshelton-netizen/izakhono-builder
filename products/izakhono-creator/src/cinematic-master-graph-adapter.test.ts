@@ -80,4 +80,15 @@ const missingStoredShot = compileMasterPlanFromProductionGraph({
 }, profile);
 assert.equal(missingStoredShot.status, 'blocked');
 
+
+const ambiguousShotAssets = compileMasterPlanFromProductionGraph({
+  ...production,
+  assets: [...production.assets, {
+    ...production.assets[0],
+    id: 'video-1-alternate',
+    storageKey: 'projects/faith-storm/shots/video-1-alternate.mp4',
+  }],
+}, profile);
+assert.equal(ambiguousShotAssets.status, 'blocked', 'multiple unselected takes for one shot must not be guessed');
+
 console.log('IZAKHONO canonical graph to cinematic master adapter: PASS');
