@@ -32,7 +32,7 @@ if [[ "$ROUNDCUBE_DB_ROOT_PASSWORD" == CHANGE_ME* || "$ROUNDCUBE_DB_PASSWORD" ==
   echo "BLOCKED: replace all placeholder credentials in .env before bootstrap." >&2
   exit 1
 fi
-if [[ "$MAILBOX" != *@"$MAIL_DOMAIN" ]]; then
+if [[ "$MAILBOX" != *@ "$MAIL_DOMAIN" ]]; then
   echo "BLOCKED: MAILBOX must belong to MAIL_DOMAIN." >&2
   exit 1
 fi
@@ -110,7 +110,7 @@ docker compose --env-file .env ps
 echo
 echo "Stalwart bootstrap/admin: http://127.0.0.1:18081 (loopback only; use an SSH tunnel)"
 echo "Stalwart JMAP/API after setup: http://127.0.0.1:18081/jmap/"
-echo "Webmail: https://webmail.izakhono.africa"
+echo "Webmail: https://webmail.izakhonoafrica.co.za"
 echo "IMAPS: $MAIL_HOSTNAME:993"
 echo "SMTP submission: $MAIL_HOSTNAME:587"
 echo
