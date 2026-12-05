@@ -56,7 +56,7 @@ function readJson(req) {
 
 async function main(req, res) {
   if (req.method === 'GET' && req.url === '/health') {
-    return send(res, 200, { ok: true, service: 'IZAKHONO MAIL bridge', ready: Boolean(smtpUser && smtpPass && tenants.size) });
+    return send(res, 200, { ok: true, service: 'IZAKHONO MAIL bridge', configured: Boolean(smtpUser && smtpPass && tenants.size) });
   }
   if (req.method !== 'POST' || req.url !== '/v1/send') return send(res, 404, { error: 'not_found' });
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'application_json_required' });
