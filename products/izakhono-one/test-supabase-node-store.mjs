@@ -31,8 +31,8 @@ assert.equal(read.node, null);
 const ready = await store.listReady();
 assert.equal(ready.ok, true);
 assert.deepEqual(ready.nodes, []);
-assert.match(calls[1].url, /health_evidence_verified=eq\\.true/);
-assert.match(calls[1].url, /security_evidence_verified=eq\\.true/);
+assert.ok(calls[1].url.includes('health_evidence_verified=eq.true'));
+assert.ok(calls[1].url.includes('security_evidence_verified=eq.true'));
 
 
 const committed = await store.commitStateAndEvent(
