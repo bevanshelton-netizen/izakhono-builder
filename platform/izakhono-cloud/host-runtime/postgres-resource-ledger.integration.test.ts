@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     assert.equal(concurrent.flat().length, 2, 'row-locked host capacity permits exactly two 2-vCPU reservations');
     await assert.rejects(
       () => engine.reserve([makeWorkload('parallel-c-' + suffix)]),
-      (error: unknown) => error instanceof ResourceEngineError && error.code === 'no_capacity'
+      (error: unknown) => error instanceof ResourceEngineError && (error as { code?: string }).code === 'no_capacity'
     );
 
     const active = concurrent.flat();
