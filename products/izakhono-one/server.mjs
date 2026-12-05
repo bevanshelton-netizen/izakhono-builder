@@ -14,6 +14,7 @@ import { prepareSearchRequest, searchModes, searchProviders } from './services/s
 import { createSearchApi } from './services/search-api.mjs';
 import { createOneAIChat } from './services/chat.mjs';
 import { createNodeControlApi } from './services/node-control-api.mjs';
+import { createNodeAttestationApi } from './services/node-attestation-api.mjs';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const port = Number(process.env.PORT || 8781);
@@ -35,6 +36,7 @@ const searchApi = createSearchApi();
 const oneAIChat = createOneAIChat({env:process.env});
 const nodeControlApi = createNodeControlApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', controlToken:process.env.IZAKHONO_CONTROL_TOKEN, nodeTokens:process.env.IZAKHONO_NODE_TOKENS_JSON });
 const nodeControl = nodeControlApi.control;
+const nodeAttestationApi = createNodeAttestationApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', controlToken:process.env.IZAKHONO_CONTROL_TOKEN });
 const hasControlAuth = headers => Boolean(String(process.env.IZAKHONO_CONTROL_TOKEN || '').trim()) && String(headers.authorization || '') === `Bearer ${String(process.env.IZAKHONO_CONTROL_TOKEN).trim()}`;
 const builderInternalUrl = String(process.env.IZAKHONO_BUILDER_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const flowInternalUrl = String(process.env.IZAKHONO_FLOW_INTERNAL_URL || '').trim().replace(/\/+$/, '');
@@ -55,6 +57,36 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/api/nodes' && req.method==='POST'){
     const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
     const result=await nodeControl.register(req.headers,parsed.value);return json(res,result.ok?201:(result.status||503),result);
+  }
+  if(url.pathname.startsWith('/api/nodes/')){
+    const parts=url.pathname.split('/').filter(Boolean);
+    const nodeId=parts[2]?decodeURIComponent(parts[2]):'';
+    const action=parts[3]||'';
+    if(!nodeId)return json(res,404,{ok:false,error:'node_route_not_found'});
+    if(action==='attestation-keys'&&parts.length===4&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.enrollKey(req.headers,nodeId,parsed.value);
+      return json(res,result.ok?201:(result.status||503),result);
+    }
+    if(action==='attestation-keys'&&parts.length===6&&parts[5]==='rotate'&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.rotateKey(req.headers,nodeId,decodeURIComponent(parts[4]),parsed.value);
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+    if(action==='attestation-keys'&&parts.length===6&&parts[5]==='revoke'&&req.method==='POST'){
+      const result=await nodeAttestationApi.revokeKey(req.headers,nodeId,decodeURIComponent(parts[4]));
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+    if(action==='attestation-challenges'&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.createChallenge(req.headers,{...parsed.value,node_id:nodeId});
+      return json(res,result.ok?201:(result.status||503),result);
+    }
+    if(action==='attestations'&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.submitAttestation(nodeId,parsed.value);
+      return json(res,result.ok?200:(result.status||503),result);
+    }
   }
   if(url.pathname.startsWith('/api/nodes/')){
     const parts=url.pathname.split('/').filter(Boolean);const nodeId=parts[2]?decodeURIComponent(parts[2]):'';const action=parts[3]||'';
