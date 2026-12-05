@@ -34,7 +34,7 @@ jobs:
           test -f _site/seven-dollar-pdf-market/index.html
           grep -q 'id="flyover"' _site/seven-dollar-pdf-market/index.html
           grep -q 'id="platform-tour"' _site/seven-dollar-pdf-market/index.html
-          echo "FAISReady and $7 PDF MARKET Pages artifacts prepared."
+          echo 'FAISReady and $7 PDF MARKET Pages artifacts prepared.'
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
