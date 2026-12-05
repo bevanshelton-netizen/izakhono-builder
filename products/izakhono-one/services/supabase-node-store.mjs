@@ -35,7 +35,7 @@ export function createSupabaseNodeStore({ url=process.env.SUPABASE_URL, key=proc
       return {ok:true,node:result.body?.[0]||null,sideEffects:false};
     },
     async listReady() {
-      const result=await request(nodes + '?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&order=node_id.asc');
+      const result=await request(nodes + '?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&health_evidence_verified=eq.true&security_evidence_verified=eq.true&order=node_id.asc');
       if(!result.ok)return {ok:false,reason:result.reason,status:result.status,sideEffects:false};
       return {ok:true,nodes:Array.isArray(result.body)?result.body:[],sideEffects:false};
     },
