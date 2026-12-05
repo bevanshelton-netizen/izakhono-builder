@@ -14,7 +14,7 @@ export interface DesiredWorkload {
 }
 export interface PlannedPlacement { workloadId: string; hostId: string; failureDomain: string; resources: ResourceDemand; }
 export interface PlacementPlan { placements: PlannedPlacement[]; unplaced: string[]; }
-export interface Reservation { id: string; workloadId: string; hostId: string; resources: ResourceDemand; state: 'held' | 'committed' | 'released'; createdAt: string; }
+export interface Reservation { id: string; workloadId: string; projectId: string; hostId: string; resources: ResourceDemand; state: 'held' | 'committed' | 'released'; createdAt: string; }
 export interface ResourceLedger {
   transact<T>(work: (tx: ResourceLedgerTransaction) => T | Promise<T>): Promise<T>;
 }
@@ -106,17 +106,32 @@ export class UniversalResourceEngine {
   constructor(private readonly ledger: ResourceLedger, private readonly id: () => string = () => crypto.randomUUID(), private readonly now: () => Date = () => new Date()) {}
   async reserve(workloads: DesiredWorkload[]): Promise<Reservation[]> {
     return this.ledger.transact(tx => {
-      const plan = planPlacements(tx.hosts(), workloads, this.now().getTime());
+      const seen = new Set<string>();
+      const active = tx.reservations().filter(r => r.state !== 'released');
+      const existing: Reservation[] = [];
+      const pending: DesiredWorkload[] = [];
+      for (const workload of workloads) {
+        if (!workload.id || seen.has(workload.id)) throw new ResourceEngineError('invalid_demand', 'Every workload in a reservation batch must have a unique non-empty ID');
+        seen.add(workload.id);
+        const prior = active.find(r => r.projectId === workload.projectId && r.workloadId === workload.id);
+        if (!prior) { pending.push(workload); continue; }
+        if (prior.resources.vcpu !== workload.resources.vcpu || prior.resources.memoryMb !== workload.resources.memoryMb || prior.resources.diskGb !== workload.resources.diskGb) {
+          throw new ResourceEngineError('invalid_demand', 'An active workload reservation already exists with different resource requirements');
+        }
+        existing.push(prior);
+      }
+      const plan = planPlacements(tx.hosts(), pending, this.now().getTime());
       if (plan.unplaced.length) throw new ResourceEngineError('no_capacity', 'Atomic reservation rejected; no capacity for: ' + plan.unplaced.join(', '));
       const hosts = new Map(tx.hosts().map(h => [h.id, h]));
       const rows = plan.placements.map(p => {
         const host = hosts.get(p.hostId)!;
         host.reserved.vcpu += p.resources.vcpu; host.reserved.memoryMb += p.resources.memoryMb; host.reserved.diskGb += p.resources.diskGb;
         tx.updateHost(host);
-        const row: Reservation = { id: this.id(), workloadId: p.workloadId, hostId: p.hostId, resources: { ...p.resources }, state: 'held', createdAt: this.now().toISOString() };
+        const workload = pending.find(w => w.id === p.workloadId)!;
+        const row: Reservation = { id: this.id(), workloadId: p.workloadId, projectId: workload.projectId, hostId: p.hostId, resources: { ...p.resources }, state: 'held', createdAt: this.now().toISOString() };
         tx.putReservation(row); return row;
       });
-      return rows;
+      return [...existing, ...rows];
     });
   }
   async transition(reservationId: string, target: 'committed' | 'released'): Promise<Reservation> {
