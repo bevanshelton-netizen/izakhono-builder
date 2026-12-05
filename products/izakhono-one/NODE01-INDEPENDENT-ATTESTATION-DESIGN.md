@@ -119,3 +119,15 @@ A future implementation may be considered for production review only when:
 8. a separate owner-approved deployment review is completed.
 
 No production deployment or readiness claim is authorized by this design.
+
+## 9. Verification-core implementation status
+
+A fail-closed Ed25519 verification core now exists in `services/node-attestation.mjs`, with tests in `test-node-attestation.mjs`. It:
+- creates 256-bit one-time nonces with a maximum 60-second lifetime;
+- binds signed statements to challenge ID, nonce, node, workload, environment, immutable SHA-256 release digest and exact expiry;
+- canonicalizes JSON keys deterministically before signature verification;
+- rejects invalid key type, signature encoding, signature, timestamps, expired/consumed challenges and binding mismatches;
+- requires an injected independent evidence verifier to affirm both health and security;
+- requires a durable store with an atomic `commitVerifiedAttestation` operation, otherwise fails closed.
+
+This is a tested verification core only. It is not yet connected to HTTP routes or a durable Supabase attestation store. The live schema has no attestation key/challenge/evidence tables or corresponding RPCs. No node can become READY from this module until owner key enrollment, durable challenge persistence, independent evidence verification and the atomic database commit are implemented and deployed under separate review.
