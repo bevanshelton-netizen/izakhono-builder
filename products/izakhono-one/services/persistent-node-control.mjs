@@ -38,7 +38,14 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
   }
 
   async function event(nodeId, eventType, payload = {}, correlationId = null) {
-    return store.appendEvent({ node_id: nodeId, event_type: eventType, payload, correlation_id: correlationId });
+    try { const result = await store.appendEvent({ node_id: nodeId, event_type: eventType, payload, correlation_id: correlationId }); return result?.ok === true; } catch { return false; }
+  }
+
+  async function persistAndAudit(node, eventType, payload = {}, correlationId = null) {
+    const saved = await store.upsert(node);
+    if (!saved?.ok) return { ok: false, status: 503, reason: saved?.reason || 'node_state_persistence_failed' };
+    if (!await event(node.node_id, eventType, payload, correlationId)) return { ok: false, status: 503, reason: 'node_state_saved_audit_write_failed', state_saved: true, audit_recorded: false };
+    return { ok: true };
   }
 
   async function register(headers, input = {}) {
@@ -49,10 +56,9 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const gate = authorizeRequest({ principal, action: 'manage', resource: `service:node-control:${node.node_id}`, sensitive: true });
     if (gate.decision !== 'allow') return { ok: false, status: gate.decision === 'review' ? 202 : 403, reason: `fortress_${gate.decision}`, gate };
     const existing = (await store.read(node.node_id)).node;
-    const registered = normalizeNode({ ...existing, ...node, state: 'registered', registered_at: existing?.registered_at || now(), last_seen_at: now() });
-    const saved = await store.upsert(registered);
-    if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(node.node_id, 'node.registered', { state: registered.state, environment: registered.environment });
+    const registered = normalizeNode({ ...existing, ...node, health: 'unknown', security_posture: 'unknown', revision: null, state: 'registered', registered_at: existing?.registered_at || now(), last_seen_at: now() });
+    const committed = await persistAndAudit(registered, 'node.registered', { state: registered.state, environment: registered.environment });
+    if (!committed.ok) return committed;
     return { ok: true, node: registered, gate };
   }
 
@@ -64,13 +70,11 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const current = await store.read(nodeId);
     if (!current.ok) return { ok: false, status: 503, reason: current.reason };
     if (!current.node) return { ok: false, status: 404, reason: 'node_not_registered' };
-    const updated = normalizeNode({ ...current.node, health: text(input.health) || current.node.health, revision: text(input.revision) || current.node.revision, last_seen_at: now() });
-    if (updated.state === 'registered' && updated.health === 'healthy' && updated.security_posture === 'ready') updated.state = 'ready';
-    if (updated.state === 'ready' && updated.health !== 'healthy') updated.state = 'registered';
-    const saved = await store.upsert(updated);
-    if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'node.heartbeat', { health: updated.health, state: updated.state, revision: updated.revision });
-    return { ok: true, node: updated };
+    // Node bearer authentication proves identity only; it does not attest workload health or release identity.
+    const updated = normalizeNode({ ...current.node, health: 'unknown', security_posture: 'unknown', revision: null, state: current.node.state === 'draining' ? 'draining' : 'registered', last_seen_at: now() });
+    const committed = await persistAndAudit(updated, 'node.heartbeat', { state: updated.state, evidence: 'identity_only_no_health_attestation' });
+    if (!committed.ok) return committed;
+    return { ok: true, node: updated, health_attested: false, deployment_ready: false };
   }
 
   async function authorizeWorkload(headers, input = {}) {
@@ -86,32 +90,20 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     if (gate.decision !== 'allow') return { ok: false, status: gate.decision === 'review' ? 202 : 403, reason: `fortress_${gate.decision}`, gate };
     const existing = current.node;
     if (existing.state === 'draining' || existing.state === 'offline') return { ok: false, status: 409, reason: 'node_not_deployable', node: existing, gate };
-    if (existing.health !== 'healthy') return { ok: false, status: 409, reason: 'node_not_healthy', node: existing, gate };
-    if (existing.security_posture !== 'ready') return { ok: false, status: 409, reason: 'node_security_posture_not_ready', node: existing, gate };
+    if (existing.health !== 'healthy' || existing.health_evidence_verified !== true) return { ok: false, status: 409, reason: 'independent_health_attestation_required', node: existing, gate };
+    if (existing.security_posture !== 'ready' || existing.security_evidence_verified !== true) return { ok: false, status: 409, reason: 'independent_security_attestation_required', node: existing, gate };
+    const seenAt = Date.parse(existing.last_seen_at || '');
+    if (!Number.isFinite(seenAt) || Date.now() - seenAt > 90000 || seenAt > Date.now() + 5000) return { ok: false, status: 409, reason: 'node_heartbeat_stale', node: existing, gate };
     const desired = normalizeNode({ ...existing, desired_workload: { revision, authorized_at: now() } });
-    const saved = await store.upsert(desired);
-    if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'workload.authorized', { revision }, input.correlation_id || null);
+    const committed = await persistAndAudit(desired, 'workload.authorized', { revision }, input.correlation_id || null);
+    if (!committed.ok) return committed;
     return { ok: true, node: desired, gate };
   }
 
   async function recordDeployment(headers, input = {}) {
     const principal = controlPrincipal(headers);
     if (!principal) return { ok: false, status: 401, reason: 'control_authentication_required' };
-    const nodeId = text(input.node_id);
-    const revision = text(input.revision);
-    if (!nodeId || !revision) return { ok: false, status: 400, reason: 'node_and_revision_required' };
-    const current = await store.read(nodeId);
-    if (!current.ok) return { ok: false, status: 503, reason: current.reason };
-    if (!current.node) return { ok: false, status: 404, reason: 'node_not_registered' };
-    const existing = current.node;
-    if (!existing.desired_workload || existing.desired_workload.revision !== revision) return { ok: false, status: 409, reason: 'revision_not_authorized' };
-    if (existing.health !== 'healthy' || existing.security_posture !== 'ready') return { ok: false, status: 409, reason: 'node_not_ready' };
-    const deployed = normalizeNode({ ...existing, revision, state: 'ready', last_seen_at: now(), desired_workload: { ...existing.desired_workload, deployed_at: now() } });
-    const saved = await store.upsert(deployed);
-    if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'deployment.verified', { revision }, input.correlation_id || null);
-    return { ok: true, node: deployed, deployment_verified: true };
+    return { ok: false, status: 409, reason: 'independent_node_attestation_required', deployment_verified: false };
   }
 
   async function drain(headers, input = {}) {
@@ -125,9 +117,8 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const gate = authorizeRequest({ principal, action: 'manage', resource: `service:node-control:${nodeId}`, sensitive: true });
     if (gate.decision !== 'allow') return { ok: false, status: gate.decision === 'review' ? 202 : 403, reason: `fortress_${gate.decision}`, gate };
     const drained = normalizeNode({ ...current.node, state: 'draining' });
-    const saved = await store.upsert(drained);
-    if (!saved.ok) return { ok: false, status: 503, reason: saved.reason };
-    await event(nodeId, 'node.draining', {}, input.correlation_id || null);
+    const committed = await persistAndAudit(drained, 'node.draining', {}, input.correlation_id || null);
+    if (!committed.ok) return committed;
     return { ok: true, node: drained, gate };
   }
 
