@@ -39,7 +39,8 @@ assert.equal(result.reason, 'independent_health_attestation_required');
 
 result = await api.recordDeployment(controlHeaders, { node_id:'node-01', revision:'wrong' });
 assert.equal(result.ok, false);
-assert.equal(result.reason, 'revision_not_authorized');
+assert.equal(result.reason, 'independent_node_attestation_required');
+assert.equal(result.deployment_verified, false);
 
 result = await api.recordDeployment(controlHeaders, { node_id:'node-01', revision:'def456', correlation_id:'corr-2' });
 assert.equal(result.ok, false);
