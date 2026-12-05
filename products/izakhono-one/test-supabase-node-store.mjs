@@ -11,6 +11,7 @@ const fetchImpl = async (url, options = {}) => {
   if (!options.method || options.method === 'GET') {
     return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
   }
+  if (String(url).includes('/rpc/commit_node_control_state')) return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
   return new Response('', { status: 201 });
 };
 
@@ -31,6 +32,17 @@ const ready = await store.listReady();
 assert.equal(ready.ok, true);
 assert.deepEqual(ready.nodes, []);
 
+
+const committed = await store.commitStateAndEvent(
+  { node_id:'node-a', environment:'production', state:'registered', health:'unknown', security_posture:'unknown' },
+  { node_id:'node-a', event_type:'node.registered', correlation_id:'atomic-1', payload:{ source:'test' } }
+);
+assert.equal(committed.ok, true);
+assert.equal(committed.sideEffects, true);
+const rpcCall = calls.at(-1);
+assert.equal(rpcCall.url, 'https://example.supabase.co/rest/v1/rpc/commit_node_control_state');
+assert.equal(rpcCall.method, 'POST');
+
 const upsert = await store.upsert({
   node_id: 'node-a',
   environment: 'production',
@@ -50,6 +62,6 @@ const event = await store.appendEvent({
   payload: { revision: 'abc' }
 });
 assert.equal(event.ok, true);
-assert.deepEqual(calls.map(call => call.method), ['GET', 'GET', 'POST', 'POST']);
+assert.deepEqual(calls.map(call => call.method), ['GET', 'GET', 'POST', 'POST', 'POST', 'POST']);
 
 console.log('supabase node store adapter tests passed');
