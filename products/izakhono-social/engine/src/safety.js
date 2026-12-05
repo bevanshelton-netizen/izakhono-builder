@@ -377,9 +377,17 @@ export async function decideSafetyAppeal({ appealId, action, reviewer = 'owner',
         [reviewer, decisionNote, appeal.moderation_case_id],
       );
       await client.query(
-        `update reports set status='dismissed',resolved_at=now()
-          where target_type=$1 and target_id=$2 and status in ('open','triaged')`,
-        [appeal.target_type, appeal.target_id],
+        `update reports
+            set status='dismissed',resolved_at=now()
+          where id in (
+            select report_id
+              from account_enforcements
+             where moderation_case_id=$1
+               and account_id=$2
+               and report_id is not null
+          )
+            and status in ('open','triaged')`,
+        [appeal.moderation_case_id, appeal.appellant_id],
       );
       await insertNotice(client, appeal.appellant_id, appeal.moderation_case_id, 'restoration', {
         title: 'CONNECTA APPEAL APPROVED',
