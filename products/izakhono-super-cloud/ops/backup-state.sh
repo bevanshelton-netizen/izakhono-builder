@@ -47,10 +47,12 @@ STOP_ATTEMPTED=1
 docker compose -f "$COMPOSE_FILE" stop node-agent scheduler-engine
 docker compose -f "$COMPOSE_FILE" run --rm --no-deps \
   -e "BACKUP_NAME=$BACKUP_NAME" state-ops \
-  'mkdir -p /tmp/snapshot/node-agent /tmp/snapshot/scheduler-engine &&
-   cp -a /node-state/. /tmp/snapshot/node-agent/ &&
-   cp -a /scheduler-state/. /tmp/snapshot/scheduler-engine/ &&
-   tar -czf "/backups/$BACKUP_NAME" -C /tmp/snapshot node-agent scheduler-engine'
+  'SNAPSHOT_DIR="/backups/.snapshot-$BACKUP_NAME";
+   trap '\''rm -rf "$SNAPSHOT_DIR"'\'' EXIT;
+   mkdir -p "$SNAPSHOT_DIR/node-agent" "$SNAPSHOT_DIR/scheduler-engine" &&
+   cp -a /node-state/. "$SNAPSHOT_DIR/node-agent/" &&
+   cp -a /scheduler-state/. "$SNAPSHOT_DIR/scheduler-engine/" &&
+   tar -czf "/backups/$BACKUP_NAME" -C "$SNAPSHOT_DIR" node-agent scheduler-engine'
 
 tar -tzf "$PLAIN" >/dev/null
 age -r "$AGE_RECIPIENT" -o "$ENCRYPTED" "$PLAIN"
