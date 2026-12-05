@@ -53,6 +53,7 @@ function signedStatement(challenge) {
     workload_id:challenge.workload_id,
     environment:challenge.environment,
     release_digest:challenge.release_digest,
+    expires_at:challenge.expires_at,
     key_id:'key-01',
     runtime_version:'node-22',
     health_evidence:{ probe_id:'probe-01' },
