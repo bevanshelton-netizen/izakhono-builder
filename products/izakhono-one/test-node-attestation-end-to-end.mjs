@@ -32,6 +32,7 @@ const provider=createHttpNodeEvidenceProvider({
   const request=JSON.parse(options.body);
   const envelope={
    provider_id:'independent-observer-01',evidence_id:'observer-record-'+request.challenge_id,
+   attested_statement_digest:request.attested_statement_digest,
    challenge_id:request.challenge_id,nonce:request.nonce,node_id:request.node_id,
    workload_id:request.workload_id,environment:request.environment,release_digest:request.release_digest,
    issued_at:new Date(now).toISOString(),expires_at:new Date(now+20_000).toISOString(),
