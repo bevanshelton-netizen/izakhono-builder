@@ -73,6 +73,38 @@ BEGIN
     RAISE EXCEPTION 'verified_attestation_did_not_promote_node_atomically';
   END IF;
 
+  -- Force the final audit append to fail and prove the whole attestation transaction rolls back.
+  CREATE OR REPLACE FUNCTION one.test_reject_verified_event() RETURNS trigger
+  LANGUAGE plpgsql AS $trigger$
+  BEGIN
+    IF NEW.event_type='node.attestation.verified' THEN
+      RAISE EXCEPTION 'injected_audit_append_failure';
+    END IF;
+    RETURN NEW;
+  END
+  $trigger$;
+  CREATE TRIGGER test_reject_verified_event
+    BEFORE INSERT ON one.node_events
+    FOR EACH ROW EXECUTE FUNCTION one.test_reject_verified_event();
+  BEGIN
+    PERFORM one.commit_verified_node_attestation(v_attestation);
+    RAISE EXCEPTION 'audit_failure_did_not_abort_attestation';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM='audit_failure_did_not_abort_attestation' THEN RAISE; END IF;
+    IF SQLERRM<>'injected_audit_append_failure' THEN RAISE; END IF;
+  END;
+  DROP TRIGGER test_reject_verified_event ON one.node_events;
+  DROP FUNCTION one.test_reject_verified_event();
+  IF EXISTS (SELECT 1 FROM one.node_attestation_challenges WHERE challenge_id=v_challenge_id AND used_at IS NOT NULL)
+     OR EXISTS (SELECT 1 FROM one.node_attestation_evidence WHERE challenge_id=v_challenge_id) THEN
+    RAISE EXCEPTION 'audit_failure_did_not_roll_back_challenge_and_evidence';
+  END IF;
+  SELECT state,health_evidence_verified,security_evidence_verified
+    INTO v_state,v_health,v_security FROM one.node_registry WHERE node_id='NODE01';
+  IF v_state<>'registered' OR v_health OR v_security THEN
+    RAISE EXCEPTION 'audit_failure_did_not_roll_back_node_readiness';
+  END IF;
+
   -- The same challenge cannot be consumed twice.
   BEGIN
     PERFORM one.commit_verified_node_attestation(v_attestation);
