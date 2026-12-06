@@ -2,8 +2,9 @@
  * THOR Control Plane HTTP API.
  *
  * This API manages durable task state only. It never executes repository code.
- * API and worker credentials are supplied as SHA-256 hashes so raw tokens are
- * not stored in Worker variables. Coding execution remains a separate sandbox.
+ * API and worker bearer tokens are stored as SHA-256 hashes. The GitHub App
+ * private key is injected only as a protected Worker secret for independent
+ * read-only result verification. Coding execution remains a separate sandbox.
  */
 import { D1ThorStore } from "./d1-store.mjs";
 import { ThorError, ThorOrchestrator } from "./index.mjs";
