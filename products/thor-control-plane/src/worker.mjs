@@ -8,6 +8,7 @@
 import { D1ThorStore } from "./d1-store.mjs";
 import { ThorError, ThorOrchestrator } from "./index.mjs";
 import { validateWorkerEnvelope, validateWorkerResult } from "./worker-contract.mjs";
+import { createGitHubWorkerVerifier } from "./github-worker-verifier.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MIN_LEASE_MS = 1_000;
@@ -326,5 +327,9 @@ export function createThorWorker({
   };
 }
 
-const thorWorker = createThorWorker();
+const githubVerifier = createGitHubWorkerVerifier();
+const thorWorker = createThorWorker({
+  resultVerifier: input => githubVerifier.verify(input),
+  resultVerifierReady: env => githubVerifier.isConfigured(env),
+});
 export default { fetch: (request, env) => thorWorker.fetch(request, env) };
