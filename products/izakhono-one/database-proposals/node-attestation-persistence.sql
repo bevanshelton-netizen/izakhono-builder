@@ -136,7 +136,7 @@ BEGIN
   INSERT INTO one.node_events(node_id,event_type,payload)
    VALUES(v_row.node_id,'node.attestation.challenge_issued',jsonb_build_object('challenge_id',v_row.challenge_id,'workload_id',v_row.workload_id,'environment',v_row.environment,'release_digest',v_row.release_digest,'expires_at',v_row.expires_at));
   RETURN to_jsonb(v_row);
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION one.read_node_attestation_challenge(p_challenge_id uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER
