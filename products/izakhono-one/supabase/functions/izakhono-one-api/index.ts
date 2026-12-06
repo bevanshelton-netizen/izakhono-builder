@@ -11,7 +11,7 @@ async function db(path,method="GET",body){const r=await fetch(base+"/rest/v1/"+p
 const ownerAuth=createOwnerResolver({base,secret,db});
 function slugify(v){return txt(v,80).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"business"}
 async function centralByHash(h){const r=await db("vf_one_accounts?select=*&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");return r?.[0]||null}
-async function owner(token,req){const bearer=nodeBearer(req);if(bearer&&bearer.split(".").length===3)return ownerAuth.resolve(bearer);if(!token)throw new Error("Owner token or verified Supabase session required.");const h=await sha(token),a=await centralByHash(h);if(!a)throw new Error("Invalid IZAKHONO ONE token.");return{a,h,user:null}}
+async function owner(token,req,claimToken=""){const bearer=nodeBearer(req);if(bearer&&bearer.split(".").length===3)return ownerAuth.resolve(bearer,claimToken);if(!token)throw new Error("Owner token or verified Supabase session required.");const h=await sha(token),a=await centralByHash(h);if(!a)throw new Error("Invalid IZAKHONO ONE token.");return{a,h,user:null}}
 async function ensureModules(h,business,email,currency="ZAR"){
  const proof=await db("vf_proofforge_accounts?select=id&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");
  if(!proof?.[0])await db("vf_proofforge_accounts","POST",{public_slug:slugify(business)+"-"+rand(4),access_token_hash:h,business_name:business,owner_email:email,plan:"starter",status:"active"});
@@ -514,7 +514,7 @@ Deno.serve(async req=>{
  try{
    const b=await req.json(),action=txt(b.action,40);
     if(action==="node_control")return await nodeControl(req,b);
-   if(action==="owner_session"){const {a,user}=await owner("",req);if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
+   if(action==="owner_session"){const {a,user}=await owner("",req,txt(b.claim_token,512));if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
    if(action==="setup"){
      const business=txt(b.business_name,120),email=txt(b.owner_email,180).toLowerCase(),country=txt(b.country_code,8)||"ZA",currency=txt(b.base_currency,3)||"ZAR";
      if(!business||!email.includes("@"))return json({error:"Business name and valid email required."},400);
