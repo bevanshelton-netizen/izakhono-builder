@@ -365,7 +365,24 @@ async function marketingOauthStart(a,b){
 async function nodeDb(path,method="GET",body,prefer){
  if(!base||!secret)return{ok:false,status:503,data:null,reason:"node_control_database_not_configured"};
  try{
-  const r=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:secret,"Content-Type":"application/json","Accept":"application/json","Accept-Profile":"one",...(method==="GET"?{}:{"Content-Profile":"one"}),...(prefer?{Prefer:prefer}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+  const [resource,query=""]=String(path).split("?");
+  const params=new URLSearchParams(query);
+  let action="",nodeId=null,payload={};
+  if(resource==="node_control_credentials"&&method==="GET")action="control_credentials";
+  else if(resource==="node_agent_credentials"&&method==="GET"){
+   action="agent_credential_get";const filter=params.get("node_id")||"";nodeId=filter.startsWith("eq.")?filter.slice(3):null;
+  }else if(resource==="node_agent_credentials"&&method==="POST"){
+   action="agent_credential_insert";payload=body||{};
+  }else if(resource==="node_events"&&method==="POST"){
+   action="event_insert";payload=body||{};nodeId=payload.node_id||null;
+  }else if(resource==="node_registry"&&method==="GET"){
+   if(params.get("limit")==="0")action="health_probe";
+   else if(params.get("state")==="eq.ready")action="registry_list_ready";
+   else{action="registry_get";const filter=params.get("node_id")||"";nodeId=filter.startsWith("eq.")?filter.slice(3):null;}
+  }else if(resource==="node_registry"&&method==="POST"){
+   action="registry_upsert";payload=body||{};nodeId=payload.node_id||null;
+  }else return{ok:false,status:400,data:null,reason:"node_control_operation_not_supported"};
+  const r=await fetch(base+"/rest/v1/rpc/iz_one_node_control",{method:"POST",headers:{apikey:secret,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({p_action:action,p_node_id:nodeId,p_payload:payload})});
   const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}
   return{ok:r.ok,status:r.status,data:d,reason:r.ok?null:"node_control_database_request_failed"};
  }catch{return{ok:false,status:502,data:null,reason:"node_control_database_unreachable"}}
