@@ -14,10 +14,11 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
   const db = async (path, method = "GET", body) => {
     calls.push({ path, method, body });
     if (path.startsWith("iz_core_vf_one_links?")) return links;
-    if (path === "iz_core_vf_one_links" && method === "POST") {
+    if (path === "rpc/iz_one_owner_recover" && method === "POST") {
       if (insertError) throw insertError;
-      links.push(body);
-      return [body];
+      links.push({ user_id: body.p_user_id, one_account_id: body.p_one_account_id });
+      account.access_token_hash = body.p_new_hash;
+      return { ok: true, one_account_id: body.p_one_account_id, owner_token_rotated: true };
     }
     if (path.includes("access_token_hash=eq.")) return [account];
     if (path.includes("id=eq.")) return [account];
@@ -53,7 +54,12 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
   const h = harness();
   const result = await h.resolver.resolve(token, legacyToken);
   assert.equal(result.a.id, account.id);
+  assert.notEqual(result.h, legacyHash, "first link rotates the legacy token hash");
+  assert.equal(account.access_token_hash, result.h);
   assert.deepEqual(h.links, [{ user_id: identity.id, one_account_id: account.id }]);
+  const recovery = h.calls.find(x => x.path === "rpc/iz_one_owner_recover");
+  assert.equal(recovery.body.p_expected_hash, legacyHash);
+  assert.equal(recovery.body.p_new_hash, result.h);
 }
 {
   const h = harness({ authResponse: { ok: false, body: {} } });
@@ -69,7 +75,7 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
 }
 {
   const h = harness({ insertError: new Error("unique conflict") });
-  await assert.rejects(() => h.resolver.resolve(token, legacyToken), /owner_account_link_failed/);
+  await assert.rejects(() => h.resolver.resolve(token, legacyToken), /owner_account_recovery_failed/);
 }
 {
   const h = harness();
