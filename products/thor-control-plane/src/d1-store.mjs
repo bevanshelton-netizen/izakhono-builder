@@ -13,6 +13,15 @@ const parse = (value, fallback = null) => {
   try { return JSON.parse(value); } catch { return fallback; }
 };
 
+const validateLeaseRequest = (workerId, leaseMs) => {
+  if (typeof workerId !== "string" || !workerId.trim()) {
+    throw new ThorError("workerId is required", "INVALID_WORKER");
+  }
+  if (!Number.isInteger(leaseMs) || leaseMs < 1_000) {
+    throw new ThorError("leaseMs must be an integer of at least 1000", "INVALID_LEASE");
+  }
+};
+
 const mapRow = row => ({
   id: row.id,
   projectId: row.project_id,
