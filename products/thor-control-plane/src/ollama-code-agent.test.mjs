@@ -75,6 +75,7 @@ test("Ollama code agent stops generation when the task lease is aborted", async 
   const agent = createOllamaCodeAgent({
     fetchImpl: async (url, init) => {
       assert.ok(init.signal);
+      if (init.signal.aborted) throw new Error("aborted");
       return new Promise((resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true }));
     },
   });
