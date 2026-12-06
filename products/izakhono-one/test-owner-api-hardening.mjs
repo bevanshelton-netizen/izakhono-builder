@@ -7,7 +7,8 @@ const helper = await readFile(new URL("supabase/functions/izakhono-one-api/_shar
 assert.ok(source.includes('import { createOwnerResolver } from "./_shared/owner-auth.mjs"'));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
 assert.ok(source.includes('action==="owner_session"'));
-assert.ok(source.includes('ownerAuth.resolve(bearer)'));
+assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken)'));
+assert.ok(source.includes('ownerAuth.resolve(token)'));
 assert.ok(source.includes('nodeFortress("read","service:node-control:registry",false,principal)'));
 assert.ok(helper.includes('/auth/v1/user'));
 assert.ok(helper.includes('identity.email_confirmed_at'));
