@@ -16,7 +16,8 @@ This package is the provider-neutral task control plane for the IZAKHONO build s
 - Use the owned-first Ollama adapter with the Qwen 2.5 Coder 3B baseline, bounded source context, strict JSON patch output, path allow-list enforcement and no generated shell commands.
 - Obtain short-lived GitHub App installation tokens through a repository allow-list and host-only callback. Tokens are restricted to one repository and minimum contents/pull-request permissions; GitHub installation tokens are repository-scoped, not branch-scoped.
 - Independently verify the reported GitHub commit, open pull request, exact head/base refs and complete changed-file list before accepting completion.
-- Publish sandbox-produced files through the host-side GitHub REST adapter using a short-lived installation token. It creates a scoped branch, commit and reviewable pull request without exposing the token to the sandbox.
+- Check out the registered base branch through a host-side Git adapter using a read-only, repository-scoped installation token. Credentials are supplied via a temporary askpass environment, never embedded in the URL or persisted in the checkout.
+- Publish sandbox-produced files through the host-side GitHub REST adapter using a short-lived write token. It creates a scoped branch, commit and reviewable pull request without exposing the token to the sandbox.
 - Exercise the sandbox in CI, including a test that verifies public internet access is unavailable from the container.
 - Expose health, readiness and an authenticated portfolio snapshot.
 - Persist validated worker envelopes with tasks; tasks without an envelope are not claimable by the coding-worker API.
@@ -37,7 +38,7 @@ Still outstanding before live production use:
 
 - provision and migrate a real D1 database, then run concurrency and crash-recovery tests against it;
 - configure API-token hash, per-worker token hashes and project-policy map in the Cloudflare secret store;
-- implement the authenticated repository checkout adapter and concrete GitHub App installation client, then run a real end-to-end canary worker;
+- connect a concrete GitHub App installation client and run a real end-to-end canary worker;
 - provide a continuously supervised worker service and independent sandbox escape/security review;
 - implement and connect the model adapter;
 - deploy the Worker and verify its live health/readiness endpoints;
