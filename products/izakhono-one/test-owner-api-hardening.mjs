@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 const root = new URL("./", import.meta.url);
 const source = await readFile(new URL("supabase/functions/izakhono-one-api/index.ts", root), "utf8");
 const helper = await readFile(new URL("supabase/functions/izakhono-one-api/_shared/owner-auth.mjs", root), "utf8");
-const parseableSource = source.replace(/^import .*;\\n/, "");
+const parseableSource = source.replace(/^import .*;\n/, "");
 assert.doesNotThrow(() => new Function(parseableSource), "Edge Function source must parse as JavaScript");
 assert.ok(source.includes('import { createOwnerResolver } from "./_shared/owner-auth.mjs"'));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
