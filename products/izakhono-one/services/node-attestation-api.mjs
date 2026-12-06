@@ -92,7 +92,7 @@ export function createNodeAttestationApi(options = {}) {
   }
 
   async function createChallenge(headers, input = {}) {
-    const principal = owner(headers);
+    const principal = await owner(headers);
     if (!principal) return { ok:false, status:401, reason:'control_authentication_required' };
     return service.createChallenge({ ...input, principal });
   }
