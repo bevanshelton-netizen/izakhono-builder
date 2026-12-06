@@ -27,6 +27,44 @@
 @media(max-width:760px){.shell{width:min(100% - 34px,600px)}.site-header{height:72px}.brand{min-width:0}.brand-name{font-size:14px}.brand-sub{font-size:7px}.brand-logo{width:52px;height:52px}.nav-links{display:none;position:absolute;top:72px;left:0;right:0;padding:20px 24px;background:#080707;flex-direction:column;align-items:flex-start;border-top:1px solid rgba(255,255,255,.1)}.nav-links.open{display:flex}.nav-actions .button-outline{display:none}.menu-toggle{display:block}.hero{min-height:unset}.hero-inner{width:calc(100% - 34px);padding:75px 0 60px;grid-template-columns:1fr;gap:38px}.hero h1{font-size:clamp(44px,12vw,66px)}.hero-side{justify-self:stretch;width:100%}.section{padding:65px 0}.section-heading{display:block}.section-heading p{margin-top:14px}.watch-grid,.feature-grid,.creator-band,.institution-band{grid-template-columns:1fr}.screen{min-height:290px}.now-card{min-height:250px}.schedule-strip{grid-template-columns:1fr 1fr}.category-grid{gap:10px}.category{min-height:230px}.category-content{left:16px;right:16px;bottom:16px}.category h3{font-size:17px}.category p{font-size:10px}.feature{min-height:250px}.institution-band{padding:28px}.institution-list{grid-template-columns:1fr 1fr}.creator-art{min-height:260px}.cta-inner{display:block}.cta-inner .button{margin-top:20px}.footer-grid{grid-template-columns:1fr 1fr;gap:28px}.footer-bottom{display:block;line-height:1.8}.footer-bottom span{display:block}}
 @media(max-width:420px){.nav-actions .button-gold{padding:10px 12px;font-size:10px}.brand-sub{letter-spacing:.12em}.schedule-strip{grid-template-columns:1fr}.category-grid{grid-template-columns:1fr 1fr}.category{min-height:210px}.institution-list{grid-template-columns:1fr}.hero-actions .button{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Owner-approved YHVH visual identity: black, rich gold, white and burgundy. */
+:root{--navy:#080707;--navy2:#160f10;--blue:#32151d;--gold:#c9a44b;--gold2:#f1d98a;--ink:#f4eddd;--muted:#c1b7a6;--paper:#0b0909;--line:rgba(201,164,75,.24);--shadow:0 24px 70px rgba(0,0,0,.42)}
+body{background:#0b0909;color:#f4eddd}
+.announcement{background:#050505;color:#d9c9a0;border-bottom:1px solid rgba(201,164,75,.28)}
+.site-header{background:rgba(5,5,5,.97);border-bottom:1px solid rgba(201,164,75,.32)}
+.nav-links{color:#e5dccb}.brand-name{color:#fff}.brand-sub{color:var(--gold2)}
+.hero{background:#080707}
+.hero:before{background:linear-gradient(90deg,rgba(3,3,3,.97) 0%,rgba(8,7,7,.86) 42%,rgba(8,7,7,.38) 76%,rgba(8,7,7,.3) 100%),url("/media/worship-stage.svg") center 42%/cover no-repeat}
+.hero:after{background:linear-gradient(0deg,rgba(0,0,0,.76),transparent 38%),radial-gradient(circle at 78% 30%,rgba(201,164,75,.22),transparent 27%)}
+.hero-side{background:rgba(8,7,7,.82);border-color:rgba(201,164,75,.4)}
+.hero-side p,.side-top,.side-label{color:#d8cdbb}
+.section,.section-white{background:#0b0909;color:#f4eddd}
+.section-dark{background:#050505;color:#f4eddd;border-top:1px solid rgba(201,164,75,.22);border-bottom:1px solid rgba(201,164,75,.22)}
+.section-heading p,.creator-copy p,.now-card .muted{color:#c1b7a6}
+.section-kicker{color:var(--gold2)}
+.screen{background:linear-gradient(135deg,#1a1012,#050505);border:1px solid rgba(201,164,75,.3)}
+.screen:before{background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,.1)),url("/media/worship-stage.svg") center/cover;opacity:.82}
+.now-card{background:linear-gradient(145deg,#211719,#100d0d);border:1px solid rgba(201,164,75,.34);color:#fff;box-shadow:var(--shadow)}
+.now-row{border-color:rgba(201,164,75,.24)}.now-row small{color:var(--gold2)}.now-row strong{color:#fff}
+.schedule-item{background:#171112;border:1px solid rgba(201,164,75,.26);color:#fff}.schedule-item time{color:var(--gold2)}.schedule-item span{color:#c1b7a6}
+.category{background:#160f10;border:1px solid rgba(201,164,75,.2)}
+.feature{background:#160f10;border:1px solid rgba(201,164,75,.26)}
+.institution-band{background:linear-gradient(115deg,#080707,#28131a);border:1px solid rgba(201,164,75,.38)}
+.creator-art{border:1px solid rgba(201,164,75,.3)}
+.creator-points div{color:#eadfc9}
+.final-cta{background:linear-gradient(120deg,#171011,#080707);border-top:1px solid rgba(201,164,75,.32);border-bottom:1px solid rgba(201,164,75,.22);color:#fff}
+.cta-inner p{color:#c1b7a6}
+.footer{background:#030303;border-top:1px solid rgba(201,164,75,.32)}
+.footer p,.footer-links a{color:#c1b7a6}
+.footer h4{color:var(--gold2)}
+.footer-bottom{border-color:rgba(201,164,75,.22);color:#a99c88}
+.button-gold{background:linear-gradient(135deg,#f3dfa0,#c9a44b 58%,#987026);color:#120e0b;box-shadow:0 8px 28px rgba(201,164,75,.24)}
+.button-outline{border-color:rgba(241,217,138,.5);color:#fff;background:rgba(0,0,0,.24)}
+.button-dark{background:linear-gradient(135deg,#f3dfa0,#c9a44b);color:#120e0b}
+#playerOverlay{background:rgba(0,0,0,.95)}
+@media(max-width:760px){.nav-links{background:#050505;border-color:rgba(201,164,75,.28)}}
+
 </style>
 </head>
 <body>
@@ -34,7 +72,7 @@
 <header class="site-header">
   <div class="shell nav">
     <a class="brand" href="/" aria-label="YHVH Gospel TV home">
-      
+      <img class="brand-logo" src="/images/yhvh-gospel-tv-logo-dove.png" alt="YHVH Gospel TV dove, open Bible and broadcast globe emblem">
       <span><span class="brand-name">YHVH GOSPEL TV</span><span class="brand-sub">FAITH. WORSHIP. WORD. AFRICA TO THE WORLD.</span></span>
     </a>
     <nav class="nav-links" id="navLinks" aria-label="Main navigation">
