@@ -12,7 +12,8 @@ This package is the provider-neutral task control plane for the IZAKHONO build s
 - Support worker claim, heartbeat, completion, failure and task cancellation endpoints.
 - Require structured completion evidence: commit SHA, scoped branch, GitHub PR URL, changed-file list, artifact digest and passing evidence for every approved command. A configured independent verifier must confirm the actual GitHub commit/PR before a task can be marked successful; the default Worker fails closed without it.
 - Run approved commands in a disposable Docker sandbox with network disabled, read-only container root, dropped Linux capabilities, no-new-privileges, bounded CPU/memory/PIDs, bounded output/time, no Git metadata or host secrets, post-run changed-path enforcement, and abort-on-lease-loss support. Docker shares the host kernel, so this is not the final hostile-code boundary; production should use a hardened microVM or equivalent.
-- Join task claims, lease heartbeats, local Ollama code generation, sandbox execution, host-side publication and completion evidence through the coding-worker runner. Model inference runs on the trusted host and applies a bounded JSON patch to the disposable workspace before tests; repository credentials are not passed to the model or sandbox.
+- Join task claims, lease heartbeats, local Ollama code generation, sandbox execution, host-side publication and completion evidence through the coding-worker runner.
+- Run a continuously polling Node worker service that starts from environment-only configuration and stops cleanly on SIGINT/SIGTERM. Model inference runs on the trusted host and applies a bounded JSON patch to the disposable workspace before tests; repository credentials are not passed to the model or sandbox.
 - Use the owned-first Ollama adapter with the Qwen 2.5 Coder 3B baseline, bounded source context, strict JSON patch output, path allow-list enforcement and no generated shell commands.
 - Obtain short-lived GitHub App installation tokens through a repository allow-list and host-only callback. Tokens are restricted to one repository and minimum contents/pull-request permissions; GitHub installation tokens are repository-scoped, not branch-scoped.
 - Independently verify the reported GitHub commit, open pull request, exact head/base refs and complete changed-file list before accepting completion.
@@ -21,6 +22,10 @@ This package is the provider-neutral task control plane for the IZAKHONO build s
 - Exercise the sandbox in CI, including a test that verifies public internet access is unavailable from the container.
 - Expose health, readiness and an authenticated portfolio snapshot.
 - Persist validated worker envelopes with tasks; tasks without an envelope are not claimable by the coding-worker API.
+
+## Start a host worker
+
+The service entrypoint is `node products/thor-control-plane/src/thor-worker-service.mjs`. It requires the control-plane URL, worker identity/token, GitHub App ID/private key, explicit repository allow-list and a reachable local Ollama endpoint. See `WORKER-SERVICE.md` for the exact environment contract. Starting this process does not deploy the control plane or make it ready; the API, D1 schema and independent verifier must already be configured.
 
 ## Run tests
 
