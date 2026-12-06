@@ -46,6 +46,12 @@
         <button class="auth-submit" type="submit">Verify and open workspace</button>
       </form>
       <p id="owner-auth-message" class="auth-message" role="status" aria-live="polite">Your session is verified by Supabase Auth. No password or API secret is entered here.</p>
+      <form id="owner-claim-form" class="auth-form" hidden>
+        <label for="owner-claim-token">Existing ONE owner access token</label>
+        <input id="owner-claim-token" name="claim_token" type="password" autocomplete="off" maxlength="512" placeholder="Enter your existing owner token">
+        <small class="claim-help">Required only for the first link to an existing account. It is sent over HTTPS for verification and is not saved in this browser.</small>
+        <button class="auth-submit" type="submit">Verify existing account and link owner</button>
+      </form>
       <button id="owner-retry" class="auth-retry" type="button" hidden>Retry secure workspace access</button>
     </section>
     <div id="owner-content" hidden>
