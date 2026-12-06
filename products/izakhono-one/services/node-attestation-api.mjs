@@ -60,7 +60,7 @@ export function createNodeAttestationApi(options = {}) {
   }
 
   async function rotateKey(headers, nodeId, oldKeyId, input = {}) {
-    const principal = owner(headers);
+    const principal = await owner(headers);
     if (!principal) return { ok:false, status:401, reason:'control_authentication_required' };
     const prepared = preparePublicKey(input, nodeId);
     if (!prepared.ok) return prepared;
