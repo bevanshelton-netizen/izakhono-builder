@@ -76,7 +76,7 @@ async function hashTree(root) {
   return files;
 }
 
-function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes }) {
+function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes, signal }) {
   return new Promise((resolvePromise, rejectPromise) => {
     let child;
     let settled = false;
@@ -86,6 +86,7 @@ function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes })
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       try { child?.kill("SIGKILL"); } catch {}
       rejectPromise(error);
     };
@@ -99,6 +100,9 @@ function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes })
       return;
     }
     const timer = setTimeout(() => finishError(new ThorError("Sandbox command timed out", "SANDBOX_TIMEOUT")), timeoutMs);
+    const onAbort = () => finishError(new ThorError("Sandbox execution was aborted", "SANDBOX_ABORTED"));
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
     const collect = chunk => {
       if (settled) return;
       outputBytes += chunk.length;
@@ -115,6 +119,7 @@ function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes })
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       resolvePromise({ exitCode: Number.isInteger(code) ? code : 1, signal: signal || null, output });
     });
   });
@@ -137,6 +142,7 @@ export async function runDockerSandbox({
   spawnImpl = spawn,
   uid = process.getuid?.() ?? 1000,
   gid = process.getgid?.() ?? 1000,
+  signal,
 } = {}) {
   const envelope = validateWorkerEnvelope(workerEnvelope);
   if (typeof sourcePath !== "string" || !sourcePath.trim()) {
@@ -162,6 +168,7 @@ export async function runDockerSandbox({
     const tests = [];
 
     for (const command of envelope.commands) {
+      if (signal?.aborted) throw new ThorError("Sandbox execution was aborted", "SANDBOX_ABORTED");
       const remainingMs = deadline - Date.now();
       const remainingOutput = envelope.limits.maxOutputBytes - totalOutputBytes;
       if (remainingMs <= 0) throw new ThorError("Sandbox task timed out", "SANDBOX_TIMEOUT");
@@ -189,8 +196,9 @@ export async function runDockerSandbox({
 
       const started = Date.now();
       const result = await runDocker(args, {
-        dockerBinary, spawnImpl, timeoutMs: remainingMs, maxOutputBytes: remainingOutput,
+        dockerBinary, spawnImpl, timeoutMs: remainingMs, maxOutputBytes: remainingOutput, signal,
       });
+      if (signal?.aborted) throw new ThorError("Sandbox execution was aborted", "SANDBOX_ABORTED");
       const durationMs = Date.now() - started;
       totalOutputBytes += Buffer.byteLength(result.output);
       tests.push(Object.freeze({
