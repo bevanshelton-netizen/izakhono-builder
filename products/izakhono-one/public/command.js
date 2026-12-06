@@ -19,10 +19,28 @@ function displayState(state) {
   if (state === "failed" || state === "unhealthy" || state === "offline") return "failed";
   return "pending";
 }
-async function getJson(path) {
-  const response = await fetch(path, { cache: "no-store", headers: { accept: "application/json" } });
-  if (!response.ok) throw new Error(path + " returned " + response.status);
-  return response.json();
+async function getJson() {
+  const config = window.IZAKHONO_SUPABASE_CONFIG || {};
+  const sessionKey = "izakhono-one:owner-session:v1";
+  let session = null;
+  try { session = JSON.parse(sessionStorage.getItem(sessionKey) || "null"); } catch {}
+  if (!config.url || !config.publishableKey || !session?.access_token) {
+    throw new Error("A verified owner session and Supabase configuration are required.");
+  }
+  const response = await fetch(String(config.url).replace(/\\/+$/, "") + "/functions/v1/izakhono-one-api", {
+    method: "POST",
+    headers: {
+      apikey: config.publishableKey,
+      authorization: "Bearer " + session.access_token,
+      "content-type": "application/json",
+      accept: "application/json"
+    },
+    body: JSON.stringify({ action: "command_overview" }),
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) throw new Error(data.error || "Owner overview returned " + response.status);
+  return data;
 }
 function renderPillars(runtimeRows, contractRows) {
   const grid = $("#pillar-grid");
@@ -62,14 +80,8 @@ async function refresh() {
   $("#refresh-command").disabled = true;
   $("#command-message").textContent = "Checking available endpoints…";
   try {
-    const [health, contracts, runtime, builder, flow, fortress] = await Promise.all([
-      getJson("/health"),
-      getJson("/api/contracts"),
-      getJson("/api/runtime"),
-      getJson("/api/builder"),
-      getJson("/api/flow"),
-      getJson("/api/fortress")
-    ]);
+    const overview = await getJson();
+    const { health, contracts, runtime, builder, flow, fortress } = overview;
     $("#core-status").textContent = health.status === "ok" ? "REACHABLE" : "UNHEALTHY";
     $("#core-detail").textContent = health.status === "ok" ? "ONE health endpoint responded" : "Health response needs review";
     $("#pillar-count").textContent = String(contracts.contracts?.length ?? 0);
