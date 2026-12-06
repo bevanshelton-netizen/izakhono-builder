@@ -113,6 +113,24 @@ try {
   assert.equal(decisions.filter(item => item.state === 'upheld' || item.state === 'reversed').length, 1);
   assert.equal(decisions.filter(item => item.conflict === true).length, 1);
 
+  // Concurrent reversals across separate cases for one account must not leave a stale restriction.
+  const shared = await account('shared_concurrent');
+  const sharedCaseA = await safetyCase(shared, 'shared concurrent A');
+  const sharedCaseB = await safetyCase(shared, 'shared concurrent B');
+  const sharedReportA = await report(reporterA, shared, 'shared concurrent A');
+  const sharedReportB = await report(reporterB, shared, 'shared concurrent B');
+  await enforcement(shared, sharedCaseA, sharedReportA, 'protective_lock');
+  await enforcement(shared, sharedCaseB, sharedReportB, 'protective_lock');
+  const sharedAppealA = await appeal(shared, sharedCaseA, 'shared concurrent A');
+  const sharedAppealB = await appeal(shared, sharedCaseB, 'shared concurrent B');
+  const sharedDecisions = await Promise.all([
+    decideSafetyAppeal({ appealId: sharedAppealA, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversal A.' }),
+    decideSafetyAppeal({ appealId: sharedAppealB, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversal B.' }),
+  ]);
+  assert.ok(sharedDecisions.every(item => item.state === 'reversed'));
+  assert.equal((await scalar('select status from accounts where id=$1', [shared])).status, 'active');
+  assert.equal((await scalar("select count(*)::int as count from account_enforcements where account_id=$1 and state='active' and action in ('protective_lock','disabled')", [shared])).count, 0);
+
   // Owner-only API routes reject missing credentials and accept the configured owner key.
   const base = 'http://127.0.0.1:4100';
   const unauthorized = await fetch(`${base}/v1/admin/appeals`);
