@@ -2,15 +2,6 @@ import { createHash, createPublicKey, randomUUID, timingSafeEqual } from 'node:c
 import { createNodeAttestationService } from './node-attestation.mjs';
 import { createSupabaseNodeAttestationStore } from './supabase-node-attestation-store.mjs';
 
-function bearerMatches(headers, expected) {
-  const secret = String(expected || '');
-  const supplied = String(headers?.authorization || '').replace(/^Bearer\s+/i, '');
-  if (!secret || !supplied) return false;
-  const left = Buffer.from(secret);
-  const right = Buffer.from(supplied);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
 function preparePublicKey(input = {}, nodeId) {
   const pem = String(input.public_key_pem || '');
   if (!pem || pem.length > 8192) return { ok:false, status:400, reason:'ed25519_public_key_pem_required' };
@@ -36,19 +27,24 @@ function preparePublicKey(input = {}, nodeId) {
 
 export function createNodeAttestationApi(options = {}) {
   const store = options.store || createSupabaseNodeAttestationStore(options);
-  const controlToken = String(options.controlToken || '');
+  const authenticateOwner = options.authenticateOwner;
+  async function owner(headers) {
+    if (typeof authenticateOwner !== 'function') return null;
+    try {
+      const principal = await authenticateOwner(headers);
+      if (!principal || principal.authenticated !== true || principal.verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) return null;
+      return { id:String(principal.id), role:'owner', authenticated:true, verified:true };
+    } catch { return null; }
+  }
   const service = createNodeAttestationService({
     store,
     evidenceVerifier:options.evidenceVerifier,
     clock:options.clock,
     challengeTtlMs:options.challengeTtlMs
   });
-  const owner = headers => bearerMatches(headers, controlToken)
-    ? { id:'control-token-owner', role:'owner', authenticated:true, verified:true }
-    : null;
 
   async function enrollKey(headers, nodeId, input = {}) {
-    const principal = owner(headers);
+    const principal = await owner(headers);
     if (!principal) return { ok:false, status:401, reason:'control_authentication_required' };
     const prepared = preparePublicKey(input, nodeId);
     if (!prepared.ok) return prepared;
@@ -80,7 +76,7 @@ export function createNodeAttestationApi(options = {}) {
   }
 
   async function revokeKey(headers, nodeId, keyId) {
-    if (!owner(headers)) return { ok:false, status:401, reason:'control_authentication_required' };
+    if (!await owner(headers)) return { ok:false, status:401, reason:'control_authentication_required' };
     if (typeof store.getActiveNodeKey !== 'function' || typeof store.revokeKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
     try {
       const active = await store.getActiveNodeKey(nodeId, String(keyId || ''));
@@ -111,7 +107,7 @@ export function createNodeAttestationApi(options = {}) {
   return {
     store,
     service,
-    contract:{ owner_auth:'control_bearer_token', key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false },
+    contract:{ owner_auth:'verified_identity_callback_required', key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function' },
     enrollKey,
     rotateKey,
     revokeKey,
