@@ -44,10 +44,10 @@ Do not commit a populated environment file. Do not put the private key or raw wo
 Install the App only on the repositories that THOR is authorised to modify. Required permissions:
 
 - Contents: read and write
-- Pull requests: write
+- Pull requests: read and write
 - Metadata: read
 
-The token broker requests contents-read for checkout, and contents-write/pull-requests-write for publication. GitHub installation tokens are repository-scoped, not branch-scoped. The publisher enforces the task branch and changed-file allow-list; the independent verifier checks the exact commit, PR head/base refs and complete PR file list.
+The host token broker requests contents-read for checkout, and contents-write/pull-requests-write for publication. The Cloudflare control-plane Worker also needs the App ID and private key in its secret store so its built-in WebCrypto verifier can issue a read-only installation token and verify completion evidence. GitHub installation tokens are repository-scoped, not branch-scoped. The publisher enforces the task branch and changed-file allow-list; the independent verifier checks the exact commit, PR head/base refs and complete PR file list.
 
 ## Security boundary
 
