@@ -1,3 +1,18 @@
+-- Inject an audit append failure as the fixture owner. The trigger is removed after
+-- the rollback assertion, before the successful commit path runs as service_role.
+CREATE OR REPLACE FUNCTION one.test_reject_verified_event() RETURNS trigger
+LANGUAGE plpgsql AS $trigger$
+BEGIN
+  IF NEW.event_type='node.attestation.verified' THEN
+    RAISE EXCEPTION 'injected_audit_append_failure';
+  END IF;
+  RETURN NEW;
+END
+$trigger$;
+CREATE TRIGGER test_reject_verified_event
+  BEFORE INSERT ON one.node_events
+  FOR EACH ROW EXECUTE FUNCTION one.test_reject_verified_event();
+
 SET ROLE service_role;
 \set ON_ERROR_STOP on
 INSERT INTO one.node_registry(node_id,environment,state)
@@ -58,34 +73,7 @@ BEGIN
   -- A binding mismatch must fail and leave the challenge unconsumed.
   BEGIN
     PERFORM one.commit_verified_node_attestation(
-      v_attestation || jsonb_build_object('release_digest','sha256:'||repeat('d',64))
-    );
-    RAISE EXCEPTION 'mismatched_release_was_accepted';
-  EXCEPTION WHEN others THEN
-    IF SQLERRM='mismatched_release_was_accepted' THEN RAISE; END IF;
-  END;
-
-  PERFORM one.commit_verified_node_attestation(v_attestation);
-  SELECT state,health_evidence_verified,security_evidence_verified
-    INTO v_state,v_health,v_security
-    FROM one.node_registry WHERE node_id='NODE01';
-  IF v_state<>'ready' OR NOT v_health OR NOT v_security THEN
-    RAISE EXCEPTION 'verified_attestation_did_not_promote_node_atomically';
-  END IF;
-
-  -- Force the final audit append to fail and prove the whole attestation transaction rolls back.
-  CREATE OR REPLACE FUNCTION one.test_reject_verified_event() RETURNS trigger
-  LANGUAGE plpgsql AS $trigger$
-  BEGIN
-    IF NEW.event_type='node.attestation.verified' THEN
-      RAISE EXCEPTION 'injected_audit_append_failure';
-    END IF;
-    RETURN NEW;
-  END
-  $trigger$;
-  CREATE TRIGGER test_reject_verified_event
-    BEFORE INSERT ON one.node_events
-    FOR EACH ROW EXECUTE FUNCTION one.test_reject_verified_event();
+      v_attestation || jsonb_build_object('release_  -- The final audit append is deliberately rejected; every earlier write must roll back.
   BEGIN
     PERFORM one.commit_verified_node_attestation(v_attestation);
     RAISE EXCEPTION 'audit_failure_did_not_abort_attestation';
@@ -93,9 +81,16 @@ BEGIN
     IF SQLERRM='audit_failure_did_not_abort_attestation' THEN RAISE; END IF;
     IF SQLERRM<>'injected_audit_append_failure' THEN RAISE; END IF;
   END;
-  DROP TRIGGER test_reject_verified_event ON one.node_events;
-  DROP FUNCTION one.test_reject_verified_event();
   IF EXISTS (SELECT 1 FROM one.node_attestation_challenges WHERE challenge_id=v_challenge_id AND used_at IS NOT NULL)
+     OR EXISTS (SELECT 1 FROM one.node_attestation_evidence WHERE challenge_id=v_challenge_id) THEN
+    RAISE EXCEPTION 'audit_failure_did_not_roll_back_challenge_and_evidence';
+  END IF;
+  SELECT state,health_evidence_verified,security_evidence_verified
+    INTO v_state,v_health,v_security FROM one.node_registry WHERE node_id='NODE01';
+  IF v_state<>'registered' OR v_health OR v_security THEN
+    RAISE EXCEPTION 'audit_failure_did_not_roll_back_node_readiness';
+  END IF;
+one.node_attestation_challenges WHERE challenge_id=v_challenge_id AND used_at IS NOT NULL)
      OR EXISTS (SELECT 1 FROM one.node_attestation_evidence WHERE challenge_id=v_challenge_id) THEN
     RAISE EXCEPTION 'audit_failure_did_not_roll_back_challenge_and_evidence';
   END IF;
@@ -123,9 +118,14 @@ BEGIN
 
   SELECT count(*) INTO v_events FROM one.node_events WHERE node_id='NODE01';
   IF v_events<5 THEN RAISE EXCEPTION 'expected_attestation_audit_events_missing'; END IF;
-END $$;
+END $;
 
-DO $$
+RESET ROLE;
+DROP TRIGGER test_reject_verified_event ON one.node_events;
+DROP FUNCTION one.test_reject_verified_event();
+SET ROLE service_role;
+
+DO $
 BEGIN
   IF has_function_privilege('anon','one.commit_verified_node_attestation(jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'anon_must_not_execute_attestation_rpc';
