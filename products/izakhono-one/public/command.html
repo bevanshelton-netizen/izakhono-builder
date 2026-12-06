@@ -16,8 +16,9 @@
     <header class="command-topbar">
       <a class="command-brand" href="./index.html">IZAKHONO <span>ONE</span></a>
       <div class="command-actions">
-        <span class="read-only-label">READ-ONLY OVERVIEW</span>
-        <button id="refresh-command" class="refresh-button" type="button">Refresh status</button>
+        <span id="owner-email-label" class="read-only-label" hidden></span>
+        <button id="refresh-command" class="refresh-button" type="button" hidden>Refresh status</button>
+        <button id="owner-sign-out" class="refresh-button" type="button" hidden>Sign out</button>
         <a class="back-link" href="./index.html">Open ONE AI</a>
       </div>
     </header>
@@ -26,10 +27,28 @@
       <div class="command-eyebrow">OWNER WORKSPACE · SYSTEM OVERVIEW</div>
       <h1>Command Centre</h1>
       <p>One place to see the state of the IZAKHONO platform. Status is read from available service endpoints; unverified services remain clearly marked.</p>
-      <div class="owner-lock" role="status"><span aria-hidden="true">◈</span><div><strong>Owner controls are locked</strong><small>Secure owner sign-in and verified execution authority are not connected yet. This screen cannot change infrastructure, payments, DNS or production services.</small></div></div>
+      <div class="owner-lock" id="owner-lock" role="status"><span aria-hidden="true">◈</span><div><strong>Owner sign-in required</strong><small>This workspace is protected by verified email authentication. Infrastructure and payment controls remain separately gated.</small></div></div>
     </section>
 
-    <section class="command-metrics" aria-label="Platform summary">
+    
+    <section class="owner-auth" id="owner-auth" aria-labelledby="owner-auth-title">
+      <div class="auth-eyebrow">SECURE OWNER ACCESS</div>
+      <h2 id="owner-auth-title">Sign in to IZAKHONO ONE</h2>
+      <p>Use the confirmed email address attached to your existing IZAKHONO ONE account. New account creation is disabled in this owner sign-in flow.</p>
+      <form id="otp-request-form" class="auth-form">
+        <label for="owner-email">Owner email address</label>
+        <input id="owner-email" name="email" type="email" autocomplete="email" maxlength="180" placeholder="you@example.com" required>
+        <button class="auth-submit" type="submit">Send secure sign-in code</button>
+      </form>
+      <form id="otp-verify-form" class="auth-form" hidden>
+        <label for="owner-code">Six-digit email code</label>
+        <input id="owner-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+        <button class="auth-submit" type="submit">Verify and open workspace</button>
+      </form>
+      <p id="owner-auth-message" class="auth-message" role="status" aria-live="polite">Your session is verified by Supabase Auth. No password or API secret is entered here.</p>
+    </section>
+    <div id="owner-content" hidden>
+      <section class="command-metrics" aria-label="Platform summary">
       <article class="metric-card"><span class="metric-label">CORE API</span><strong id="core-status">Checking…</strong><small id="core-detail">Waiting for health response</small></article>
       <article class="metric-card"><span class="metric-label">REGISTERED PILLARS</span><strong id="pillar-count">—</strong><small>Service contracts reported by ONE</small></article>
       <article class="metric-card"><span class="metric-label">EXECUTABLE SERVICES</span><strong id="executable-count">—</strong><small>Requires verified and healthy runtime</small></article>
@@ -60,9 +79,12 @@
       </div>
     </section>
 
+    </div>
     <footer class="command-footer"><span>IZAKHONO ONE · OWNED-FIRST · EXTERNALLY REVERSIBLE</span><span id="command-message">No production actions are available from this overview.</span></footer>
   </main>
+  <script src="./supabase-config.js"></script>
   <script type="module" src="./command.js"></script>
+  <script type="module" src="./owner-auth-ui.js"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{})}</script>
 </body>
 </html>
