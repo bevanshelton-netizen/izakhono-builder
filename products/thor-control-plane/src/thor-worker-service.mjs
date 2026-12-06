@@ -103,6 +103,7 @@ export async function runThorWorkerService({
   runOnce = runCodingWorkerOnce,
   sleep = delay,
 } = {}) {
+  if (!signal || typeof signal.aborted !== "boolean") throw new Error("A shutdown AbortSignal is required");
   if (!runtime?.controlPlane || !runtime?.checkoutProvider || !runtime?.codeAgent || !runtime?.publisher) {
     throw new Error("A configured THOR worker runtime is required");
   }
