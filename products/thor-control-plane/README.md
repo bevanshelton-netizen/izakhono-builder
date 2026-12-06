@@ -11,7 +11,10 @@ This package is the provider-neutral task control plane for the IZAKHONO build s
 - Authenticate API clients and individual workers using SHA-256 token hashes; raw tokens are never stored in task records.
 - Support worker claim, heartbeat, completion, failure and task cancellation endpoints.
 - Require structured completion evidence: commit SHA, scoped branch, GitHub PR URL, changed-file list, artifact digest and passing evidence for every approved command. A configured independent verifier must confirm the actual GitHub commit/PR before a task can be marked successful; the default Worker fails closed without it.
-- Run approved commands in a disposable Docker sandbox with network disabled, read-only container root, dropped Linux capabilities, no-new-privileges, bounded CPU/memory/PIDs, bounded output/time, no Git metadata or host secrets, and post-run changed-path enforcement. Docker shares the host kernel, so this is not the final hostile-code boundary; production should use a hardened microVM or equivalent.
+- Run approved commands in a disposable Docker sandbox with network disabled, read-only container root, dropped Linux capabilities, no-new-privileges, bounded CPU/memory/PIDs, bounded output/time, no Git metadata or host secrets, post-run changed-path enforcement, and abort-on-lease-loss support. Docker shares the host kernel, so this is not the final hostile-code boundary; production should use a hardened microVM or equivalent.
+- Join task claims, lease heartbeats, sandbox execution, host-side publication and completion evidence through the coding-worker runner. Checkout and publication are injected host-side adapters; repository credentials are not passed to the sandbox.
+- Obtain short-lived GitHub App installation tokens through a repository allow-list and host-only callback. Tokens are restricted to one repository and minimum contents/pull-request permissions; GitHub installation tokens are repository-scoped, not branch-scoped.
+- Independently verify the reported GitHub commit, open pull request, exact head/base refs and complete changed-file list before accepting completion.
 - Exercise the sandbox in CI, including a test that verifies public internet access is unavailable from the container.
 - Expose health, readiness and an authenticated portfolio snapshot.
 - Persist validated worker envelopes with tasks; tasks without an envelope are not claimable by the coding-worker API.
@@ -32,8 +35,9 @@ Still outstanding before live production use:
 
 - provision and migrate a real D1 database, then run concurrency and crash-recovery tests against it;
 - configure API-token hash, per-worker token hashes and project-policy map in the Cloudflare secret store;
-- integrate the Docker sandbox into a continuously running worker and complete an independent sandbox escape/security review;
-- implement the repository-token broker and model adapter;
+- implement concrete Git checkout and publication adapters against the GitHub App token broker, then run a real end-to-end canary worker;
+- provide a continuously supervised worker service and independent sandbox escape/security review;
+- implement and connect the model adapter;
 - deploy the Worker and verify its live health/readiness endpoints;
 - connect an independently owned execution node and prove end-to-end task execution.
 
