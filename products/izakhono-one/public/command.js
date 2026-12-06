@@ -1,4 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 const pillarNames = {
   search: ["IZAKHONO SEARCH", "African-first discovery and search", "⌕"],
   connecta: ["CONNECTA", "Community, messaging and connections", "◉"],
