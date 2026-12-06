@@ -126,7 +126,7 @@ export async function runCodingWorkerOnce({
   }, heartbeatIntervalMs);
 
   try {
-    checkout = await checkoutProvider.prepare(task);
+    checkout = await checkoutProvider.prepare(task, { signal: abortController.signal });
     if (!checkout || typeof checkout.sourcePath !== "string" || !checkout.sourcePath) {
       throw new Error("Checkout adapter did not provide a sourcePath");
     }
@@ -168,6 +168,9 @@ export async function runCodingWorkerOnce({
       changedFiles: sandboxResult.changedFiles,
       tests: sandboxResult.tests,
     };
+    clearInterval(heartbeatTimer);
+    await heartbeatInFlight;
+    if (heartbeatFailure) throw heartbeatFailure;
     const completed = await controlPlane.complete(task.id, workerId, result);
     return { claimed: true, task: completed.task ?? completed, result };
   } catch (error) {
