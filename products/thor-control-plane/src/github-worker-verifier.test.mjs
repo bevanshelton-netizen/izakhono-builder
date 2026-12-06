@@ -41,15 +41,19 @@ test("Cloudflare GitHub verifier signs PKCS1 App key JWT and verifies exact PR e
     fetchImpl: async (url, init) => {
       const parsed = new URL(url);
       const authorization = init.headers.authorization;
-      const jwt = authorization.slice("Bearer ".length);
-      const [headerPart, payloadPart, signaturePart] = jwt.split(".");
-      const header = JSON.parse(Buffer.from(headerPart, "base64url").toString("utf8"));
-      const payload = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8"));
-      assert.deepEqual(header, { alg: "RS256", typ: "JWT" });
-      assert.equal(payload.iss, "123456");
-      assert.equal(payload.exp - payload.iat, 600);
-      assert.equal(verify("RSA-SHA256", Buffer.from(headerPart + "." + payloadPart), keys.publicKey, Buffer.from(signaturePart, "base64url")), true);
       const body = init.body ? JSON.parse(init.body) : null;
+      if (parsed.pathname.endsWith("/installation") || parsed.pathname.endsWith("/access_tokens")) {
+        const jwt = authorization.slice("Bearer ".length);
+        const [headerPart, payloadPart, signaturePart] = jwt.split(".");
+        const header = JSON.parse(Buffer.from(headerPart, "base64url").toString("utf8"));
+        const payload = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8"));
+        assert.deepEqual(header, { alg: "RS256", typ: "JWT" });
+        assert.equal(payload.iss, "123456");
+        assert.equal(payload.exp - payload.iat, 600);
+        assert.equal(verify("RSA-SHA256", Buffer.from(headerPart + "." + payloadPart), keys.publicKey, Buffer.from(signaturePart, "base64url")), true);
+      } else {
+        assert.match(authorization, /^Bearer ghs_/);
+      }
       requests.push({ path: parsed.pathname, method: init.method || "GET", body });
       if (parsed.pathname === "/repos/" + repository + "/installation") {
         return new Response(JSON.stringify({ id: 456, account: { login: "bevanshelton-netizen" } }), { status: 200 });
