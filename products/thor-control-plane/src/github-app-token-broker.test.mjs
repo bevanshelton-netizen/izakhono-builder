@@ -74,3 +74,28 @@ test("GitHub token broker requires an explicit allow-list and host callback", as
     error => error.code === "CALLBACK_REQUIRED",
   );
 });
+
+
+test("GitHub token broker issues read-only contents access for checkout adapters", async () => {
+  let requested;
+  const broker = createGitHubAppTokenBroker({
+    allowedRepositories: ["bevanshelton-netizen/izakhono-builder"],
+    appClient: {
+      async getInstallationId() { return 123; },
+      async createInstallationAccessToken(input) {
+        requested = input;
+        return { token: "r".repeat(32), expires_at: new Date(Date.now() + 60_000).toISOString() };
+      },
+    },
+  });
+  const output = await broker.withRepositoryToken({
+    repository: "bevanshelton-netizen/izakhono-builder",
+    access: "read",
+    async run(context) {
+      assert.deepEqual(context.permissions, { contents: "read", metadata: "read" });
+      return context.sandboxAccess;
+    },
+  });
+  assert.equal(output, false);
+  assert.deepEqual(requested.permissions, { contents: "read", metadata: "read" });
+});
