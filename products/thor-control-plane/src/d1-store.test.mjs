@@ -20,6 +20,7 @@ const db = {
   },
   prepare(sql) {
     const statement = {
+      sql,
       values: [],
       bind(...values) { this.values = values; return this; },
       async first() {
