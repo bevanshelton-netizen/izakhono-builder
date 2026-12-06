@@ -296,8 +296,9 @@ export function createThorWorker({
             const task = await store.getTask(taskId);
             if (!task) throw new ThorError("Task not found", "TASK_NOT_FOUND");
             if (!task.workerEnvelope) throw new ThorError("Task has no validated worker envelope", "INVALID_ENVELOPE");
+            const leaseUntilMs = Date.parse(task.leaseUntil || "");
             if (task.state !== "running" || task.workerId !== body.workerId
-              || !task.leaseUntil || Date.parse(task.leaseUntil) <= clock()) {
+              || !Number.isFinite(leaseUntilMs) || leaseUntilMs <= clock()) {
               throw new ThorError("Worker does not own an active lease for this task", "LEASE_NOT_OWNED");
             }
             const result = validateWorkerResult(body.result, task.workerEnvelope);
