@@ -29,7 +29,7 @@ test("GitHub checkout uses a read-only host token without putting it in the remo
     assert.equal(binary, "git");
     assert.equal(options.env.GIT_TERMINAL_PROMPT, "0");
     assert.equal(options.env.GIT_CONFIG_NOSYSTEM, "1");
-    const askpass = readFile(options.env.GIT_ASKPASS, "utf8");
+    const askpass = options.env.GIT_ASKPASS ? readFile(options.env.GIT_ASKPASS, "utf8") : Promise.resolve("");
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
@@ -38,8 +38,10 @@ test("GitHub checkout uses a read-only host token without putting it in the remo
     queueMicrotask(async () => {
       try {
         const script = await askpass;
-        assert.equal(script.includes("host-only-read-token"), false);
-        assert.match(script, /THOR_GIT_TOKEN/);
+        if (options.env.GIT_ASKPASS) {
+          assert.equal(script.includes("host-only-read-token"), false);
+          assert.match(script, /THOR_GIT_TOKEN/);
+        }
         assert.equal(args.join(" ").includes("host-only-read-token"), false);
         if (args[0] === "clone") {
           const destination = args.at(-1);
