@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { db, query } from '../src/db.js';
 import { decideSafetyAppeal } from '../src/safety.js';
 
@@ -108,6 +109,32 @@ try {
     appealId: restoreAppeal, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic restriction was not supported.',
   });
   assert.equal((await scalar('select status from accounts where id=$1', [restore])).status, 'active');
+
+  // The actual migration must stop with an actionable error if legacy duplicate pending appeals exist.
+  const migrationAccount = await account('migration_preflight');
+  const migrationCase = await safetyCase(migrationAccount, 'migration preflight');
+  const migrationClient = await db.connect();
+  try {
+    await migrationClient.query('begin');
+    await migrationClient.query('drop index appeals_one_pending_per_case_idx');
+    await migrationClient.query(
+      'insert into appeals(moderation_case_id,appellant_id,statement) values($1,$2,$3),($1,$2,$4)',
+      [migrationCase, migrationAccount, 'Synthetic pending appeal one', 'Synthetic pending appeal two'],
+    );
+    await migrationClient.query('savepoint appeal_migration_preflight');
+    let blockedByPreflight = false;
+    try {
+      const migrationSql = await readFile(new URL('../../db/0011_appeal_review.sql', import.meta.url), 'utf8');
+      await migrationClient.query(migrationSql);
+    } catch (error) {
+      blockedByPreflight = /duplicate pending appeals exist/.test(String(error?.message || ''));
+      await migrationClient.query('rollback to savepoint appeal_migration_preflight');
+    }
+    assert.equal(blockedByPreflight, true);
+    await migrationClient.query('rollback');
+  } finally {
+    migrationClient.release();
+  }
 
   // Concurrent decisions serialize on the appeal row: exactly one decision wins.
   const concurrent = await account('concurrent');
