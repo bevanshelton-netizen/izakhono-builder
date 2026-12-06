@@ -1,3 +1,4 @@
+SET ROLE service_role;
 \set ON_ERROR_STOP on
 INSERT INTO one.node_registry(node_id,environment,state)
 VALUES ('NODE01','staging','registered');
