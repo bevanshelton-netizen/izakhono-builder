@@ -132,7 +132,7 @@ jobs:
         env:
           CONNECTA_DB_PASSWORD: ci-only-password
           CONNECTA_OWNER_KEY: ci-only-owner-key
-        run: docker compose -f docker-compose.owned.yml exec -T engine node scripts/test-appeal-review-db.js
+        run: docker compose -f docker-compose.owned.yml exec -T engine node scripts/appeal-review-db-acceptance.js
       - name: Verify web-to-engine secure runtime
         working-directory: products/izakhono-social
         env:
