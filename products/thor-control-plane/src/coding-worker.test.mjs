@@ -18,6 +18,7 @@ test("coding worker joins claim, sandbox, scoped publication and completion", as
   const calls = [];
   let sandboxCleaned = false;
   let checkoutCleaned = false;
+  let generated = false;
   const controlPlane = {
     async claim(id) { calls.push(["claim", id]); return { claimed: true, task }; },
     async heartbeat() { calls.push(["heartbeat"]); return { heartbeat: "renewed" }; },
@@ -28,9 +29,11 @@ test("coding worker joins claim, sandbox, scoped publication and completion", as
     controlPlane,
     workerId: "worker-01",
     heartbeatIntervalMs: 300000,
+    codeAgent: { async generate(input) { generated = true; assert.equal(input.task.id, task.id); assert.equal(input.envelope.workRef, envelope.workRef); } },
     checkoutProvider: { async prepare() { return { sourcePath: "/tmp/checkout", async cleanup() { checkoutCleaned = true; } }; } },
     sandboxRunner: async input => {
       assert.equal(input.sourcePath, "/tmp/checkout");
+      await input.prepareWorkspace({ workspacePath: "/tmp/sandbox/workspace", workerEnvelope: input.workerEnvelope, signal: input.signal });
       assert.equal(input.workerEnvelope.taskId, envelope.taskId);
       assert.equal(input.workerEnvelope.workRef, envelope.workRef);
       return {
@@ -58,6 +61,7 @@ test("coding worker joins claim, sandbox, scoped publication and completion", as
   assert.equal(calls.at(-1)[0], "complete");
   assert.equal(sandboxCleaned, true);
   assert.equal(checkoutCleaned, true);
+  assert.equal(generated, true);
 });
 
 test("coding worker refuses to publish failed sandbox output and reports failure", async () => {
@@ -73,6 +77,7 @@ test("coding worker refuses to publish failed sandbox output and reports failure
     controlPlane,
     workerId: "worker-01",
     heartbeatIntervalMs: 300000,
+    codeAgent: { async generate() {} },
     checkoutProvider: { async prepare() { return { sourcePath: "/tmp/checkout" }; } },
     sandboxRunner: async () => ({ success: false, cleanup: async () => {} }),
     publisher: { async publish() { published = true; return {}; } },
@@ -94,6 +99,7 @@ test("coding worker does not publish after a lost lease", async () => {
     controlPlane,
     workerId: "worker-01",
     heartbeatIntervalMs: 250,
+    codeAgent: { async generate() {} },
     checkoutProvider: { async prepare() { return { sourcePath: "/tmp/checkout" }; } },
     sandboxRunner: async () => {
       await new Promise(resolve => setTimeout(resolve, 300));
