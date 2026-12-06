@@ -902,12 +902,12 @@ async function route(req, res) {
     const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
     return send(res, 200, { ok: true, appeals: await listSafetyAppeals({ limit, offset }), limit, offset });
   }
-  const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f-]+)$/i);
+  const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
     if (!requireOwner(req, res)) return;
     const body = await readJson(req);
-    const action = parseAppealDecision(body.action);
-    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 2000) : '';
+    const action = parseAppealDecision(body?.action);
+    const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 2000) : '';
     const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: 'owner', note });
     if (result.error) return send(res, result.conflict ? 409 : 400, { ok: false, ...result });
     await audit('safety.appeal_decided', 'owner', 'appeal', appealDecisionMatch[1], { caseId: result.caseId, accountId: result.accountId, state: result.state });
