@@ -16,5 +16,5 @@ assert.match(sql,/statement'->>'expires_at'/);
 assert.match(sql,/node\.attestation\.verified/);
 console.log('NODE01 attestation SQL proposal structure: PASS');
 
-assert.match(sql,/RETURN to_jsonb\\(v_row\\);\\s*END \\$\\$;\\s*CREATE OR REPLACE FUNCTION one\\.read_node_attestation_challenge/,'challenge RPC must have a valid dollar-quoted function terminator');
-assert.doesNotMatch(sql,/END \\$;/,'malformed single-dollar function terminator must never be introduced');
+assert.match(sql,/RETURN to_jsonb\(v_row\);\s*END \$\$;\s*CREATE OR REPLACE FUNCTION one\.read_node_attestation_challenge/,'challenge RPC must have a valid dollar-quoted function terminator');
+assert.doesNotMatch(sql,/END \$;/,'malformed single-dollar function terminator must never be introduced');
