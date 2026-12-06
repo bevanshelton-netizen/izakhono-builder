@@ -127,6 +127,12 @@ jobs:
           test "$APPLIED" = "$FILES"
           TABLES=$(docker compose -f docker-compose.owned.yml exec -T postgres psql -U connecta -d connecta -Atc "select count(*) from information_schema.tables where table_schema='public';" | tr -d '[:space:]')
           test "$TABLES" -ge 20
+      - name: Exercise database-backed appeal review acceptance
+        working-directory: products/izakhono-social
+        env:
+          CONNECTA_DB_PASSWORD: ci-only-password
+          CONNECTA_OWNER_KEY: ci-only-owner-key
+        run: docker compose -f docker-compose.owned.yml exec -T engine node scripts/test-appeal-review-db.js
       - name: Verify web-to-engine secure runtime
         working-directory: products/izakhono-social
         env:
