@@ -16,6 +16,12 @@ assert.ok(helper.includes('/auth/v1/user'));
 assert.ok(helper.includes('identity.email_confirmed_at'));
 assert.ok(helper.includes('iz_core_vf_one_links'));
 assert.ok(helper.includes('owner_account_link_requires_existing_owner_credential'));
+assert.ok(helper.includes('rpc/iz_one_owner_recover'), "first owner link must use atomic recovery/rotation RPC");
+assert.ok(helper.includes('p_expected_hash') && helper.includes('p_new_hash'));
+assert.ok(!helper.includes('db("iz_core_vf_one_links", "POST"'), "owner linking must not be a separate non-transactional write");
+assert.ok(source.includes('/rest/v1/rpc/iz_one_node_control'), "NODE access must use the backend-only public RPC bridge");
+assert.ok(!source.includes('"Accept-Profile":"one"'), "private one schema must not be exposed directly through PostgREST");
+
 assert.ok(!source.includes('owner(txt(b.access_token,120))'), "all owner-protected actions must receive request identity");
 
 const node = source.slice(source.indexOf("async function nodeControl(req,b)"), source.indexOf("Deno.serve("));
