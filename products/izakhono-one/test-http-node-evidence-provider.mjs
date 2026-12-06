@@ -9,6 +9,7 @@ let mode='valid';
 let requestPayload;
 const base={
   protocol_version:1,provider_id:'owned-evidence-agent',
+  attested_statement_digest:null,
   evidence_id:'evidence-record-0001',
   challenge_id:'challenge-0001',nonce:'nonce-0001',
   node_id:'NODE01',workload_id:'izakhono-one',environment:'staging',
@@ -17,9 +18,10 @@ const base={
   health_verified:true,security_verified:true
 };
 function makeEnvelope(){
- const envelope={...base};
+ const envelope={...base,attested_statement_digest:requestPayload?.attested_statement_digest};
  if(mode==='wrong-provider')envelope.provider_id='untrusted-provider';
  if(mode==='wrong-node')envelope.node_id='NODE02';
+ if(mode==='wrong-statement')envelope.attested_statement_digest='0'.repeat(64);
  if(mode==='expired')envelope.expires_at=new Date(now-1000).toISOString();
  if(mode==='old')envelope.issued_at=new Date(now-60_000).toISOString();
  if(mode==='unhealthy')envelope.health_verified=false;
@@ -33,6 +35,7 @@ const provider=createHttpNodeEvidenceProvider({
  fetchImpl:async(url,options)=>{
    assert.equal(url,'https://evidence.owned.example/v1/verify');
    assert.equal(options.method,'POST');
+   assert.equal(options.redirect,'error');
    assert.equal(options.headers.authorization,'Bearer test-token');
    requestPayload=JSON.parse(options.body);
    return {ok:true,status:200,text:async()=>JSON.stringify(makeEnvelope())};
@@ -56,7 +59,7 @@ assert.equal(result.provider_evidence_digest.length,64);
 assert.equal(requestPayload.challenge_id,challenge.challenge_id);
 assert.equal(requestPayload.attested_statement_digest.length,64);
 
-for(const scenario of ['wrong-provider','wrong-node','expired','old','unhealthy','insecure']){
+for(const scenario of ['wrong-provider','wrong-node','wrong-statement','expired','old','unhealthy','insecure']){
  mode=scenario;
  result=await provider.verify({statement,challenge});
  assert.equal(result.ok,false,scenario);
@@ -75,6 +78,8 @@ assert.equal(result.ok,false);
 assert.equal(result.reason,'evidence_provider_configuration_incomplete');
 const http=createHttpNodeEvidenceProvider({endpoint:'http://evidence.owned.example',token:'x',providerId:'x',publicKeyPem});
 assert.equal(http.contract.configured,false);
+const credentialUrl=createHttpNodeEvidenceProvider({endpoint:'https://user:pass@evidence.owned.example',token:'x',providerId:'x',publicKeyPem});
+assert.equal(credentialUrl.contract.configured,false);
 const oversized=createHttpNodeEvidenceProvider({
  endpoint:'https://evidence.owned.example/v1/verify',token:'test-token',providerId:'owned-evidence-agent',publicKeyPem,
  fetchImpl:async()=>({ok:true,status:200,text:async()=>'x'.repeat(32769)})
