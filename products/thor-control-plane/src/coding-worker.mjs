@@ -98,9 +98,19 @@ export async function runCodingWorkerOnce({
   const claim = await controlPlane.claim(workerId);
   if (!claim?.claimed || !claim.task) return { claimed: false };
   const task = claim.task;
-  const envelope = validateWorkerEnvelope(task.workerEnvelope);
-  if (task.id !== envelope.taskId || task.projectId !== envelope.projectId || task.workerId !== workerId) {
-    throw new Error("Claimed task identity does not match its worker envelope or worker");
+  let envelope;
+  try {
+    envelope = validateWorkerEnvelope(task.workerEnvelope);
+    if (task.id !== envelope.taskId || task.projectId !== envelope.projectId || task.workerId !== workerId) {
+      throw new Error("Claimed task identity does not match its worker envelope or worker");
+    }
+  } catch (error) {
+    try {
+      const failed = await controlPlane.fail(task.id, workerId, error);
+      return { claimed: true, failed: true, task: failed.task ?? failed, error: String(error?.message ?? error) };
+    } catch (failureError) {
+      return { claimed: true, failed: true, leaseLostOrUnreported: true, error: String(failureError?.message ?? error?.message ?? error) };
+    }
   }
 
   const abortController = new AbortController();
