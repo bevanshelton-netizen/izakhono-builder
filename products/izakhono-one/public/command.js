@@ -105,4 +105,5 @@ async function refresh() {
   }
 }
 $("#refresh-command").addEventListener("click", refresh);
-refresh();
+window.refreshCommandCentre = refresh;
+window.addEventListener("one-owner-authenticated", refresh);
