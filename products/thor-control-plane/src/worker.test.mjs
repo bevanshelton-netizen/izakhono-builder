@@ -181,3 +181,33 @@ const verifierMissingClaim = await verifierMissingWorker.fetch(request("/v1/work
 assert.equal(verifierMissingClaim.status, 503);
 
 console.log("THOR HTTP control plane: all tests passed.");
+
+
+const verifierNotReadyWorker = createThorWorker({
+  storeFactory: () => store,
+  schemaCheck: async () => true,
+  resultVerifier: async () => true,
+  resultVerifierReady: async () => false,
+  clock: () => now,
+});
+const verifierNotReadyResponse = await verifierNotReadyWorker.fetch(request("/ready"), env);
+assert.equal(verifierNotReadyResponse.status, 503);
+const verifierNotReadyClaim = await verifierNotReadyWorker.fetch(request("/v1/workers/claim", {
+  method: "POST", token: workerToken, body: { workerId: "worker-01", leaseMs: 5000 },
+}), env);
+assert.equal(verifierNotReadyClaim.status, 503);
+
+let replayVerifierCalls = 0;
+const leaseGuardWorker = createThorWorker({
+  storeFactory: () => store,
+  schemaCheck: async () => true,
+  resultVerifier: async () => { replayVerifierCalls += 1; return true; },
+  clock: () => now,
+});
+const replayCompletion = await leaseGuardWorker.fetch(request("/v1/tasks/task-01/complete", {
+  method: "POST",
+  token: workerToken,
+  body: { workerId: "worker-01", result: {} },
+}), env);
+assert.equal(replayCompletion.status, 409);
+assert.equal(replayVerifierCalls, 0);
