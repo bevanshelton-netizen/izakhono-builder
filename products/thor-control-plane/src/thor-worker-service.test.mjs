@@ -57,6 +57,7 @@ test("THOR worker service polls continuously and stops cleanly on shutdown", asy
     logger: { info() {}, warn() {}, error() {} },
     runOnce: async () => {
       cycles += 1;
+      controller.abort();
       return { claimed: true, task: { id: "task-" + cycles, state: "succeeded" } };
     },
     sleep: async () => controller.abort(),
