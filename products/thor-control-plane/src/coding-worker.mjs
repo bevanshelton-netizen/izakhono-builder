@@ -78,6 +78,7 @@ export async function runCodingWorkerOnce({
   controlPlane,
   workerId,
   checkoutProvider,
+  codeAgent,
   publisher,
   sandboxRunner = runDockerSandbox,
   heartbeatIntervalMs = 20_000,
@@ -88,8 +89,8 @@ export async function runCodingWorkerOnce({
   if (typeof workerId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(workerId)) {
     throw new Error("A valid workerId is required");
   }
-  if (typeof checkoutProvider?.prepare !== "function" || typeof publisher?.publish !== "function") {
-    throw new Error("Host-side checkout and publication adapters are required");
+  if (typeof checkoutProvider?.prepare !== "function" || typeof codeAgent?.generate !== "function" || typeof publisher?.publish !== "function") {
+    throw new Error("Host-side checkout, local code-agent and publication adapters are required");
   }
   if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 250 || heartbeatIntervalMs > 300_000) {
     throw new Error("heartbeatIntervalMs must be between 250 and 300000");
@@ -146,6 +147,12 @@ export async function runCodingWorkerOnce({
       sourcePath: checkout.sourcePath,
       workerEnvelope: envelope,
       signal: abortController.signal,
+      prepareWorkspace: ({ workspacePath, workerEnvelope, signal }) => codeAgent.generate({
+        task,
+        envelope: workerEnvelope,
+        workspacePath,
+        signal,
+      }),
     });
     await heartbeatInFlight;
     if (heartbeatFailure) throw heartbeatFailure;
