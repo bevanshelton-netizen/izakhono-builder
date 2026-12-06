@@ -117,7 +117,7 @@ try {
     decideSafetyAppeal({ appealId: concurrentAppeal, action: 'upheld', reviewer: 'integration-owner', note: 'Synthetic upheld decision.' }),
     decideSafetyAppeal({ appealId: concurrentAppeal, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversed decision.' }),
   ]);
-  assert.equal(decisions.filter(item => item.state === 'upheld' || item.state === 'reversed').length, 1);
+  assert.equal(decisions.filter(item => !item.error && !item.conflict && (item.state === 'upheld' || item.state === 'reversed')).length, 1);
   assert.equal(decisions.filter(item => item.conflict === true).length, 1);
 
   // Concurrent reversals across separate cases for one account must not leave a stale restriction.
