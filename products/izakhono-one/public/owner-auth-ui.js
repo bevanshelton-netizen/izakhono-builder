@@ -36,6 +36,7 @@ function clearSession() {
   $("#refresh-command").hidden = true;
   $("#owner-sign-out").hidden = true;
   $("#owner-email-label").hidden = true;
+  $("#owner-retry").hidden = true;
 }
 async function authRequest(path, body, accessToken = "") {
   if (!root || !key) throw new Error("Supabase owner sign-in is not configured.");
@@ -123,12 +124,14 @@ async function openOwnerWorkspace() {
     });
   } catch {
     message("Your email is verified, but the owner-link service could not be reached. Workspace access remains locked.", "error");
+    $("#owner-retry").hidden = false;
     return;
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok || !data.owner) {
     const reason = data.error || data.message || "owner_session_unavailable";
     message("Email verification succeeded, but the secure IZAKHONO owner-session API is not yet available (" + reason + "). Workspace access remains locked until the reviewed API update is released.", "error");
+    $("#owner-retry").hidden = false;
     return;
   }
   $("#owner-auth").hidden = true;
@@ -137,6 +140,7 @@ async function openOwnerWorkspace() {
   $("#owner-sign-out").hidden = false;
   $("#owner-email-label").hidden = false;
   $("#owner-email-label").textContent = data.owner.email;
+  $("#owner-retry").hidden = true;
   const lock = $("#owner-lock");
   lock.querySelector("strong").textContent = "Owner identity verified";
   lock.querySelector("small").textContent = "Signed in as " + data.owner.email + " · " + data.owner.business_name + ". Operational controls remain separately gated by FORTRESS and verified runtime evidence.";
