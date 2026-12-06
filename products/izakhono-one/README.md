@@ -102,3 +102,27 @@ node test-command-centre.mjs
 ```
 
 The page is responsive and its shell is included in the service-worker cache. Installing it on a phone or computer becomes possible once the application is served from a verified HTTPS origin; this repository change alone does not publish a public URL.
+
+
+## Verified owner access
+
+The Command Centre uses Supabase email OTP for existing owner identities. The browser sends a sign-in request with account creation disabled, verifies the six-digit email code, and holds the short-lived access/refresh session in the current browser session. No service-role key or NODE control credential is sent to the browser.
+
+The Edge Function source snapshot at `supabase/functions/izakhono-one-api/index.ts` adds a server-side owner-session action. It validates the bearer access token against Supabase Auth, requires a confirmed email, and resolves the owner through `public.iz_core_vf_one_links`. If no link exists, it permits a one-time link only when exactly one active ONE account matches the verified email. Ambiguous, unverified, inactive or conflicting accounts fail closed. New owner sign-up is disabled in this path.
+
+**Email configuration gate:** the Supabase Auth email template must contain `{{ .Token }}` for the six-digit OTP experience. If the project sends only a magic link, the OTP screen must not be used until the template is configured and tested. Requesting an OTP is a user-initiated action; no email is sent by CI or by this source change.
+
+The Edge Function source snapshot was taken from deployed function version 16 and hardened in this branch only. It has **not** been deployed. The active function remains unchanged until a reviewed release is explicitly approved.
+
+## NODE audit and deployment evidence
+
+The reviewed source records each control-plane event before its corresponding state mutation and refuses the mutation if event persistence fails. A node's own deployment report is recorded as a report only; it does not set `deployment_verified=true` or mark an independent deployment check as complete. Actual workload verification must come from separate health and revision evidence.
+
+Run the owner-path tests with:
+
+```sh
+npm run owner-auth:test
+npm run owner-api:test
+```
+
+The owner sign-in UI is not operational until the reviewed Edge Function update is released and the email OTP template is verified. The current branch does not alter live Auth settings, account rows, database grants, schema exposure, function deployments, DNS or production services.
