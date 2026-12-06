@@ -65,6 +65,25 @@ begin
         registered_at = excluded.registered_at, desired_workload = excluded.desired_workload,
         metadata = excluded.metadata, updated_at = now()
       returning to_jsonb(existing.*) into v_result;
+    when 'service_overview' then
+      select jsonb_build_object(
+        'contracts', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'service_slug', c.service_slug, 'api_version', c.api_version, 'enabled', c.enabled
+          ) order by c.service_slug)
+          from one.service_contracts as c
+          where c.service_slug in ('search','connecta','ai','cloud','commerce','nav','fortress')
+        ), '[]'::jsonb),
+        'runtime', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'service_slug', r.service_slug, 'state', r.state, 'health', r.health,
+            'version', r.version, 'last_check_at', r.last_check_at
+          ) order by r.service_slug)
+          from one.service_runtime_state as r
+          where r.service_slug in ('search','connecta','ai','cloud','commerce','nav','fortress')
+        ), '[]'::jsonb)
+      ) into v_result;
+
     when 'health_probe' then
       v_result := '[]'::jsonb;
     else
