@@ -45,7 +45,7 @@ export function createGitHubAppTokenBroker({ appClient, allowedRepositories = []
         ? { contents: "read", metadata: "read" }
         : { contents: "write", pull_requests: "write", metadata: "read" };
       const [owner, repoName] = repository.split("/");
-      const installationId = await appClient.getInstallationId({ owner });
+      const installationId = await appClient.getInstallationId({ owner, repository });
       if (!Number.isSafeInteger(installationId) || installationId < 1) {
         throw new GitHubTokenBrokerError("GitHub App installation was not found", "INSTALLATION_NOT_FOUND");
       }
