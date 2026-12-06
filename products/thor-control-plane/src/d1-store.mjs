@@ -105,6 +105,9 @@ export class D1ThorStore {
 
   async claimNext(workerId, leaseMs, options = {}) {
     validateLeaseRequest(workerId, leaseMs);
+    if (options === null || typeof options !== "object" || Array.isArray(options)) {
+      throw new ThorError("claim options must be an object", "INVALID_OPTIONS");
+    }
     await this.reapExhaustedLeases();
     const envelopeFilter = options.requireWorkerEnvelope ? " AND t.worker_envelope_json IS NOT NULL" : "";
     const updateEnvelopeFilter = options.requireWorkerEnvelope ? " AND worker_envelope_json IS NOT NULL" : "";
