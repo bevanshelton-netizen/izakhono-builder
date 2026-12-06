@@ -248,11 +248,11 @@ export function createThorWorker({
         }
 
         if (method === "POST" && pathname === "/v1/workers/claim") {
+          const body = await readJson(request);
+          if (!await workerAuthorized(request, env, body.workerId)) throw new ThorError("Worker authentication required", "UNAUTHORIZED");
           if (typeof resultVerifier !== "function" || await resultVerifierReady(env) !== true) {
             throw new ThorError("Independent GitHub result verification is not configured", "RESULT_VERIFIER_REQUIRED");
           }
-          const body = await readJson(request);
-          if (!await workerAuthorized(request, env, body.workerId)) throw new ThorError("Worker authentication required", "UNAUTHORIZED");
           const requestedLease = body.leaseMs == null ? leaseMs : Number(body.leaseMs);
           if (!Number.isInteger(requestedLease) || requestedLease < MIN_LEASE_MS || requestedLease > MAX_LEASE_MS) {
             throw new ThorError("Lease must be between 1 second and 15 minutes", "INVALID_LEASE");
