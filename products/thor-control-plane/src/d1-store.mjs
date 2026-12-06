@@ -145,6 +145,10 @@ export class D1ThorStore {
   }
 
   async heartbeat(taskId, workerId, leaseMs) {
+    if (typeof taskId !== "string" || !taskId.trim()) {
+      throw new ThorError("taskId is required", "INVALID_TASK");
+    }
+    validateLeaseRequest(workerId, leaseMs);
     const now = this.stamp();
     const leaseUntil = new Date(this.clock() + leaseMs).toISOString();
     const update = this.db.prepare(
