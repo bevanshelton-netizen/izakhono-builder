@@ -119,3 +119,43 @@ test("GitHub host publisher rejects changed paths outside the task envelope befo
   );
   assert.equal(tokenRequested, false);
 });
+
+
+test("GitHub host publisher stops before branch or PR writes after lease loss", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "thor-github-abort-"));
+  const sourceFile = "products/thor-control-plane/src/generated.mjs";
+  await mkdir(join(workspace, "products/thor-control-plane/src"), { recursive: true });
+  await writeFile(join(workspace, sourceFile), "export const generated = true;\n");
+  const controller = new AbortController();
+  const paths = [];
+  const adapter = createGitHubHostAdapter({
+    tokenBroker: {
+      async withRepositoryToken({ run }) {
+        return run({ token: "host-only-github-token-123456", sandboxAccess: false });
+      },
+    },
+    fetchImpl: async url => {
+      const path = new URL(url).pathname;
+      paths.push(path);
+      if (path.endsWith("/git/ref/heads/main")) return new Response(JSON.stringify({ object: { sha: "1".repeat(40) } }), { status: 200 });
+      if (path.endsWith("/git/commits/" + "1".repeat(40))) return new Response(JSON.stringify({ tree: { sha: "2".repeat(40) } }), { status: 200 });
+      if (path.includes("/git/ref/heads/thor%2Ftask-publish-01")) return new Response("{}", { status: 404 });
+      if (path.endsWith("/git/blobs")) {
+        controller.abort(new Error("lease lost"));
+        return new Response(JSON.stringify({ sha: "3".repeat(40) }), { status: 201 });
+      }
+      throw new Error("Unexpected API write after abort: " + path);
+    },
+  });
+  try {
+    await assert.rejects(adapter.publisher.publish({
+      task,
+      workspacePath: workspace,
+      changedFiles: [sourceFile],
+      signal: controller.signal,
+    }), /lease loss/);
+    assert.equal(paths.some(path => path.endsWith("/git/trees") || path.endsWith("/git/refs") || path.endsWith("/pulls")), false);
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
