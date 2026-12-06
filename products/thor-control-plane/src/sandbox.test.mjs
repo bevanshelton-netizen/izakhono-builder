@@ -116,3 +116,45 @@ test("Docker sandbox rejects changes outside the task allow-list", async t => {
     await rm(sourcePath, { recursive: true, force: true });
   }
 });
+
+
+test("Docker sandbox kills its container when the worker lease is aborted", async () => {
+  const { EventEmitter } = await import("node:events");
+  const sourcePath = await mkdtemp(join(tmpdir(), "thor-sandbox-abort-"));
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  let killed = false;
+  child.kill = () => {
+    killed = true;
+    child.emit("close", null, "SIGKILL");
+    return true;
+  };
+  const controller = new AbortController();
+  await writeFile(join(sourcePath, "abort-check.test.mjs"), "export const safe = true;");
+  const timer = setTimeout(() => controller.abort(new Error("lease lost")), 25);
+  try {
+    await assert.rejects(
+      runDockerSandbox({
+        sourcePath,
+        workerEnvelope: {
+          taskId: "sandbox-abort-01",
+          projectId: "thor",
+          repository: "bevanshelton-netizen/izakhono-builder",
+          baseRef: "main",
+          workRef: "thor/sandbox-abort-01",
+          allowedPaths: ["generated.txt"],
+          commands: ["node --test"],
+          limits: { timeoutMs: 120000, maxOutputBytes: 200000, maxChangedFiles: 5, memoryMb: 512, cpuCount: 1 },
+        },
+        spawnImpl: () => child,
+        signal: controller.signal,
+      }),
+      error => error.code === "SANDBOX_ABORTED",
+    );
+    assert.equal(killed, true);
+  } finally {
+    clearTimeout(timer);
+    await rm(sourcePath, { recursive: true, force: true });
+  }
+});
