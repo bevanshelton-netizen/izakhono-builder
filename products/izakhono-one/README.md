@@ -108,7 +108,7 @@ The page is responsive and its shell is included in the service-worker cache. In
 
 The Command Centre uses Supabase email OTP for existing owner identities. The browser sends a sign-in request with account creation disabled, verifies the six-digit email code, and holds the short-lived access/refresh session in the current browser session. No service-role key or NODE control credential is sent to the browser.
 
-The Edge Function source snapshot at `supabase/functions/izakhono-one-api/index.ts` adds a server-side owner-session action. It validates the bearer access token against Supabase Auth, requires a confirmed email, and resolves the owner through `public.iz_core_vf_one_links`. If no link exists, it permits a one-time link only when exactly one active ONE account matches the verified email. Ambiguous, unverified, inactive or conflicting accounts fail closed. New owner sign-up is disabled in this path.
+The Edge Function source snapshot at `supabase/functions/izakhono-one-api/index.ts` adds a server-side owner-session action. It validates the bearer access token against Supabase Auth, requires a confirmed email, and resolves the owner through `public.iz_core_vf_one_links`. If no link exists, the first link requires both the confirmed email and the existing ONE owner access token, whose hash must resolve to one active account with the same email. Email matching alone is never sufficient. Unverified, inactive, mismatched or conflicting accounts fail closed. New owner sign-up is disabled in this path.
 
 **Email configuration gate:** the Supabase Auth email template must contain `{{ .Token }}` for the six-digit OTP experience. If the project sends only a magic link, the OTP screen must not be used until the template is configured and tested. Requesting an OTP is a user-initiated action; no email is sent by CI or by this source change.
 
@@ -125,4 +125,4 @@ npm run owner-auth:test
 npm run owner-api:test
 ```
 
-The owner sign-in UI is not operational until the reviewed Edge Function update is released and the email OTP template is verified. The current branch does not alter live Auth settings, account rows, database grants, schema exposure, function deployments, DNS or production services.
+The owner sign-in UI is not operational until the reviewed Edge Function update is released and the email OTP template is verified. The first account link also requires the existing owner access token; if that credential is unavailable, a separately approved owner recovery procedure is required. Legacy owner tokens remain a transition credential and must be rotated/retired before the old token-based API is considered fully closed. The current branch does not alter live Auth settings, account rows, database grants, schema exposure, function deployments, DNS or production services.
