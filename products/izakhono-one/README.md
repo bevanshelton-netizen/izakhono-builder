@@ -68,6 +68,10 @@ The bridges never copy administrator secrets into IZAKHONO ONE and never convert
 
 `public/` is independently publishable on GitHub Pages or another static provider. The browser shell provides search, discovery, routing and health without telemetry or third-party runtime dependencies.
 
+## Persistent runtime state
+
+The runtime API contains a server-side, read-only adapter for the canonical `one.service_runtime_state` table. The service-role credential is never returned to clients. **Current integration blocker:** the active Supabase PostgREST configuration does not expose the `one` schema, so the live API read is not yet available. Until the owner approves a secure API-exposure change or an alternative backend-only database transport, the API explicitly reports `foundation-fallback` and keeps all services at the non-executable foundation state; a database read failure never upgrades a service's status. No Supabase API settings have been changed.
+
 ## Owned runtime architecture
 
 Production execution is **node-oriented**:

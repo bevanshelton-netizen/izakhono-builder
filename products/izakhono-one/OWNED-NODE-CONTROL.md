@@ -84,3 +84,8 @@ The following claims require corresponding evidence:
 - **DEPLOYMENT VERIFIED:** real workload health plus revision evidence on an authorized node.
 - **PUBLIC LIVE:** external HTTPS 200 plus verified experience.
 - **OWNED LIVE:** public-live evidence plus proof that the production route is controlled by IZAKHONO NODE/CONTROL rather than a mandatory third-party host.
+
+
+## Existing control API authority
+
+The active Supabase Edge Function `izakhono-one-api` already implements the `node_control` action, credential-hash checks against `one.node_control_credentials` and `one.node_agent_credentials`, and persistence through `one.node_registry` and `one.node_events`. It is the existing control API implementation to preserve; the ONE application server must not expose a second authoritative node-control API. The Edge Function's successful live database connectivity and end-to-end NODE operation are not yet independently verified. Its database health probe must pass, a node must register and heartbeat, and audit/event persistence must be made fail-closed before NODE READY can be claimed.
