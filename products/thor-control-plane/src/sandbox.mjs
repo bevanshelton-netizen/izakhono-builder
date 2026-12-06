@@ -115,12 +115,12 @@ function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes, s
     child.stdout?.on("data", collect);
     child.stderr?.on("data", collect);
     child.on("error", () => finishError(new ThorError("Docker sandbox runtime is unavailable", "SANDBOX_UNAVAILABLE")));
-    child.on("close", (code, signal) => {
+    child.on("close", (code, terminationSignal) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
-      resolvePromise({ exitCode: Number.isInteger(code) ? code : 1, signal: signal || null, output });
+      resolvePromise({ exitCode: Number.isInteger(code) ? code : 1, signal: terminationSignal || null, output });
     });
   });
 }
