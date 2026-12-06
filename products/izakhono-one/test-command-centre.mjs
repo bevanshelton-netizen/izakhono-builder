@@ -9,7 +9,7 @@ const sw = await readFile(new URL("public/sw.js", root), "utf8");
 const authUi = await readFile(new URL("public/owner-auth-ui.js", root), "utf8");
 const authConfig = await readFile(new URL("public/supabase-config.js", root), "utf8");
 const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8"));
-for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verify-form", "owner-content", "owner-auth-ui.js", "supabase-config.js", "pillar-grid", "refresh-command", "command.js", "command.css"]) {
+for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verify-form", "owner-content", "owner-auth-ui.js", "owner-claim-form", "supabase-config.js", "pillar-grid", "refresh-command", "command.js", "command.css"]) {
   if (!html.includes(marker)) throw new Error("command page missing " + marker);
 }
 for (const marker of ["/health", "/api/contracts", "/api/runtime", "/api/builder", "/api/flow", "/api/fortress", "No service has been marked ready"]) {
@@ -19,7 +19,7 @@ if (!css.includes("@media(max-width:760px)")) throw new Error("mobile layout mis
 if (!sw.includes("./command.html") || !sw.includes("./icon.svg")) throw new Error("offline app shell cache missing");
 if (!manifest.icons?.some(icon => icon.src === "./icon.svg")) throw new Error("install icon missing from manifest");
 if (!sw.includes("./owner-auth-ui.js") || !sw.includes("./supabase-config.js")) throw new Error("owner auth shell assets missing from cache");
-if (!authUi.includes("create_user: false") || !authUi.includes("owner_session")) throw new Error("owner auth must disable signup and verify owner session");
+if (!authUi.includes("create_user: false") || !authUi.includes("owner_session") || !authUi.includes("claim_token")) throw new Error("owner auth must disable signup and verify owner session");
 if (!authConfig.includes("sb_publishable_")) throw new Error("public Supabase publishable key missing");
 const port = 8907;
 const child = spawn(process.execPath, ["server.mjs"], {
