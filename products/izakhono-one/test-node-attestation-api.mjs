@@ -21,11 +21,14 @@ const store = {
   async getActiveNodeKey(nodeId,keyId) { const key=keys.get(keyId); return {ok:true,key:key&&key.node_id===nodeId&&key.status==='active'?{...key,active:true}:null}; },
   async commitVerifiedAttestation(input) { calls.push('commit'); return {ok:true}; }
 };
-const api=createNodeAttestationApi({store,controlToken:'owner-control-secret'});
-const ownerHeaders={authorization:'Bearer owner-control-secret'};
+const api=createNodeAttestationApi({store,authenticateOwner:async headers => headers?.['x-test-owner']==='owner-verified' ? {id:'test-owner-01',role:'owner',authenticated:true,verified:true} : null});
+const ownerHeaders={'x-test-owner':'owner-verified'};
 const noHeaders={};
+const spoofedHeaders={'x-test-owner':'spoofed'};
 
 let result=await api.enrollKey(noHeaders,'NODE01',{public_key_pem:publicKeyPem});
+assert.equal(result.status,401);
+result=await api.enrollKey(spoofedHeaders,'NODE01',{public_key_pem:publicKeyPem});
 assert.equal(result.status,401);
 result=await api.enrollKey(ownerHeaders,'NODE01',{public_key_pem:'not a public key'});
 assert.equal(result.status,400);
