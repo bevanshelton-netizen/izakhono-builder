@@ -342,6 +342,14 @@ export async function decideSafetyAppeal({ appealId, action, reviewer = 'owner',
       return { error: 'Appeal has already been decided', conflict: true, state: appeal.state };
     }
 
+    // Serialize decisions affecting the same account so simultaneous reversals cannot
+    // leave an account restricted after its final active enforcement is reversed.
+    const accountLock = await client.query(
+      'select id from accounts where id=$1 for update',
+      [appeal.appellant_id],
+    );
+    if (!accountLock.rowCount) return { error: 'Appeal account no longer exists' };
+
     await client.query(
       `update appeals
           set state=$1,reviewer_subject=$2,decision_note=$3,decided_at=now()
