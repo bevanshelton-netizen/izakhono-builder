@@ -91,7 +91,7 @@ External routes remain reversible fallbacks throughout. Vercel is not an archite
 
 ## Owner Command Centre
 
-The browser shell includes a responsive, installable-PWA-compatible Command Centre at `/command.html`. It reads the existing health, contracts, runtime, Builder, FLOW and FORTRESS endpoints and displays only the status they actually report. It does not elevate foundation services to ready or executable.
+The browser shell includes a responsive Command Centre at `/command.html`. It now requests its overview from the authenticated `izakhono-one-api` Edge Function using the current Supabase owner session; it no longer depends on local relative `/api/*` routes. The backend reads the seven core service contracts and runtime states through the service-role-only `public.iz_one_node_control` RPC proposal and displays only the status actually stored. It does not elevate foundation services to ready or executable. The standalone static publication bundle and HTTPS origin are still pending.
 
 The first Command Centre release is **read-only**. Owner sign-in, session/device management, persistent audit, authoritative runtime state, verified NODE execution, public HTTPS and recovery remain explicit release gates. The overview cannot change infrastructure, payment settings, DNS or production services.
 
