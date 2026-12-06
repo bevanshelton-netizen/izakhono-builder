@@ -45,6 +45,12 @@ await assert.rejects(() => store.claimNext("worker-1", 999), error => error.code
 await assert.rejects(() => store.claimNext("worker-1", 5_000, null), error => error.code === "INVALID_OPTIONS");
 await assert.rejects(() => store.heartbeat("task-1", "worker-1", 0), error => error.code === "INVALID_LEASE");
 await assert.rejects(() => store.heartbeat("", "worker-1", 5_000), error => error.code === "INVALID_TASK");
+await assert.rejects(() => store.claimNext("   ", 5_000), error => error.code === "INVALID_WORKER");
+await assert.rejects(() => store.claimNext("worker-1", Number.NaN), error => error.code === "INVALID_LEASE");
+await assert.rejects(() => store.claimNext("worker-1", 1_000.5), error => error.code === "INVALID_LEASE");
+await assert.rejects(() => store.claimNext("worker-1", 5_000, []), error => error.code === "INVALID_OPTIONS");
+assert.equal(calls.length, 0, "invalid requests must not issue SQL statements");
+assert.equal(batches.length, 0, "invalid requests must not start D1 batches");
 const envelope = { taskId: "task-1", projectId: "kora" };
 await store.createTask({
   id: "task-1", projectId: "kora", title: "Build", instruction: "Build it",
