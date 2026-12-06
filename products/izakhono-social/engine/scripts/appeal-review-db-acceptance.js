@@ -79,6 +79,13 @@ try {
   await enforcement(multi, caseA, reportA, 'protective_lock');
   await enforcement(multi, caseB, reportB, 'disabled');
   const appealA = await appeal(multi, caseA, 'scoped reversal');
+  await assert.rejects(
+    query(
+      'insert into appeals(moderation_case_id,appellant_id,statement) values($1,$2,$3)',
+      [caseA, multi, 'Synthetic duplicate pending appeal'],
+    ),
+    error => error?.code === '23505' && error?.constraint === 'appeals_one_pending_per_case_idx',
+  );
 
   const reversed = await decideSafetyAppeal({
     appealId: appealA, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic case A was reviewed and reversed.',
