@@ -7,7 +7,7 @@
  * envelope. No GitHub token, host secret or unrestricted command is supplied.
  */
 import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, relative, resolve, sep, basename, join } from "node:path";
+import { dirname, relative, resolve, sep, basename, join, extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { assertChangedPathsAllowed, validateWorkerEnvelope } from "./worker-contract.mjs";
 
@@ -32,7 +32,7 @@ async function collectContext(root, envelope) {
   const collected = [];
   let totalBytes = 0;
   async function addFile(path) {
-    if (collected.length >= MAX_CONTEXT_FILES || !TEXT_EXTENSIONS.has(resolve(path).slice(resolve(path).lastIndexOf(".")))) return;
+    if (collected.length >= MAX_CONTEXT_FILES || !TEXT_EXTENSIONS.has(extname(path).toLowerCase())) return;
     const stat = await lstat(path);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_CONTEXT_BYTES) return;
     const content = await readFile(path, "utf8");
