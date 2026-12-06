@@ -6,6 +6,7 @@
  * independently checks commit, PR head/base and the fully paginated file list.
  */
 import { validateWorkerResult } from "./worker-contract.mjs";
+import { createGitHubResultVerifier } from "./github-result-verifier.mjs";
 
 const API = "https://api.github.com";
 const VERSION = "2022-11-28";
@@ -140,7 +141,7 @@ export function createGitHubWorkerVerifier({ fetchImpl = fetch, clock = () => Da
       "POST",
       { repositories: [name], permissions: { contents: "read", pull_requests: "read", metadata: "read" } },
     );
-    if (typeof issued?.token !== "string" || !issued.token || Date.parse(issued.expires_at) <= clock()) {
+    if (typeof issued?.token !== "string" || !issued.token || !Number.isFinite(Date.parse(issued.expires_at)) || Date.parse(issued.expires_at) <= clock()) {
       throw new Error("GitHub App did not issue a valid read-only verifier token");
     }
 
@@ -181,8 +182,7 @@ export function createGitHubWorkerVerifier({ fetchImpl = fetch, clock = () => Da
         return await withRepositoryApi({
           env,
           repository,
-          callback: api => import("./github-result-verifier.mjs").then(({ createGitHubResultVerifier }) =>
-            createGitHubResultVerifier({ github: api })({ task, result: validated })),
+          callback: api => createGitHubResultVerifier({ github: api })({ task, result: validated }),
         });
       } catch {
         return false;
