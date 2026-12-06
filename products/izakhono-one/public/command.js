@@ -27,7 +27,9 @@ async function getJson() {
   if (!config.url || !config.publishableKey || !session?.access_token) {
     throw new Error("A verified owner session and Supabase configuration are required.");
   }
-  const response = await fetch(String(config.url).replace(/\\/+$/, "") + "/functions/v1/izakhono-one-api", {
+  let root = String(config.url || "");
+  while (root.endsWith("/")) root = root.slice(0, -1);
+  const response = await fetch(root + "/functions/v1/izakhono-one-api", {
     method: "POST",
     headers: {
       apikey: config.publishableKey,
