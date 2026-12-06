@@ -29,7 +29,7 @@ export function createGitHubAppTokenBroker({ appClient, allowedRepositories = []
   const allow = new Set(allowedRepositories.map(repo => repo.toLowerCase()));
 
   return Object.freeze({
-    async withRepositoryToken({ repository, run } = {}) {
+    async withRepositoryToken({ repository, run, access = "publish" } = {}) {
       if (typeof repository !== "string" || !REPOSITORY.test(repository)
         || !allow.has(repository.toLowerCase())) {
         throw new GitHubTokenBrokerError("Repository is not approved for THOR publication", "REPOSITORY_NOT_ALLOWED");
@@ -38,6 +38,12 @@ export function createGitHubAppTokenBroker({ appClient, allowedRepositories = []
         throw new GitHubTokenBrokerError("A host-side token callback is required", "CALLBACK_REQUIRED");
       }
 
+      if (access !== "read" && access !== "publish") {
+        throw new GitHubTokenBrokerError("Token access must be read or publish", "INVALID_TOKEN_ACCESS");
+      }
+      const permissions = access === "read"
+        ? { contents: "read", metadata: "read" }
+        : { contents: "write", pull_requests: "write", metadata: "read" };
       const [owner, repoName] = repository.split("/");
       const installationId = await appClient.getInstallationId({ owner });
       if (!Number.isSafeInteger(installationId) || installationId < 1) {
@@ -46,7 +52,7 @@ export function createGitHubAppTokenBroker({ appClient, allowedRepositories = []
       const issued = await appClient.createInstallationAccessToken({
         installationId,
         repositories: [repoName],
-        permissions: { contents: "write", pull_requests: "write", metadata: "read" },
+        permissions,
       });
       if (!issued || typeof issued.token !== "string" || issued.token.length < 20
         || typeof issued.expires_at !== "string" || !Number.isFinite(Date.parse(issued.expires_at))
@@ -60,7 +66,7 @@ export function createGitHubAppTokenBroker({ appClient, allowedRepositories = []
         token: issued.token,
         expiresAt: issued.expires_at,
         repository,
-        permissions: Object.freeze({ contents: "write", pull_requests: "write", metadata: "read" }),
+        permissions: Object.freeze({ ...permissions }),
         sandboxAccess: false,
         branchScoped: false,
       }));
