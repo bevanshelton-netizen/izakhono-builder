@@ -143,6 +143,7 @@ export async function runDockerSandbox({
   uid = process.getuid?.() ?? 1000,
   gid = process.getgid?.() ?? 1000,
   signal,
+  prepareWorkspace,
 } = {}) {
   const envelope = validateWorkerEnvelope(workerEnvelope);
   if (typeof sourcePath !== "string" || !sourcePath.trim()) {
@@ -162,6 +163,11 @@ export async function runDockerSandbox({
   try {
     await copyTree(source, workspacePath);
     const before = await hashTree(workspacePath);
+    if (prepareWorkspace !== undefined) {
+      if (typeof prepareWorkspace !== "function") throw new ThorError("prepareWorkspace must be a function", "INVALID_WORKSPACE_PREPARATION");
+      await prepareWorkspace({ workspacePath, workerEnvelope: envelope, signal });
+    }
+    if (signal?.aborted) throw new ThorError("Sandbox execution was aborted", "SANDBOX_ABORTED");
     const nodeModulesPath = await readonlyNodeModules(source);
     const deadline = Date.now() + envelope.limits.timeoutMs;
     let totalOutputBytes = 0;
