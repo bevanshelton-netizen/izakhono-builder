@@ -56,13 +56,18 @@ export function createOwnerResolver({ base, secret, db, fetchImpl = fetch, diges
       const replacementToken = [...crypto.getRandomValues(new Uint8Array(32))]
         .map(byte => byte.toString(16).padStart(2, "0")).join("");
       const replacementHash = await sha(replacementToken);
-      const recovery = await db("rpc/iz_one_owner_recover", "POST", {
-        p_user_id: user.id,
-        p_one_account_id: candidate.id,
-        p_email: user.email,
-        p_expected_hash: proofHash,
-        p_new_hash: replacementHash
-      });
+      let recovery;
+      try {
+        recovery = await db("rpc/iz_one_owner_recover", "POST", {
+          p_user_id: user.id,
+          p_one_account_id: candidate.id,
+          p_email: user.email,
+          p_expected_hash: proofHash,
+          p_new_hash: replacementHash
+        });
+      } catch {
+        throw new Error("owner_account_recovery_failed");
+      }
       if (recovery?.ok !== true || recovery?.one_account_id !== candidate.id) {
         throw new Error("owner_account_recovery_failed");
       }
