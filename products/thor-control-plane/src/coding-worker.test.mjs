@@ -52,7 +52,7 @@ test("coding worker joins claim, sandbox, scoped publication and completion", as
       };
     } },
   });
-  assert.equal(result.task.state, "succeeded");
+  assert.equal(result.task?.state, "succeeded", JSON.stringify(result));
   assert.equal(calls[0][0], "claim");
   assert.equal(calls.at(-1)[0], "complete");
   assert.equal(sandboxCleaned, true);
