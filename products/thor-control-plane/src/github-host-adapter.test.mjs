@@ -58,7 +58,7 @@ test("GitHub host adapter publishes only scoped sandbox files and verifies the r
       assert.equal(body.ref, "refs/heads/" + envelope.workRef);
       return response({ ref: body.ref });
     }
-    if (path.endsWith("/pulls") && !init.method) return response([]);
+    if (path.endsWith("/pulls") && (init.method || "GET") === "GET") return response([]);
     if (path.endsWith("/pulls") && init.method === "POST") {
       pullRequestBody = body;
       return response({
