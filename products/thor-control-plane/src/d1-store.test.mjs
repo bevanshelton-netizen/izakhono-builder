@@ -42,6 +42,7 @@ assert.throws(() => new D1ThorStore({ prepare() {} }), error => error.code === "
 const store = new D1ThorStore(db, () => Date.parse("2026-11-12T12:00:00.000Z"));
 await assert.rejects(() => store.claimNext("", 5_000), error => error.code === "INVALID_WORKER");
 await assert.rejects(() => store.claimNext("worker-1", 999), error => error.code === "INVALID_LEASE");
+await assert.rejects(() => store.claimNext("worker-1", 5_000, null), error => error.code === "INVALID_OPTIONS");
 await assert.rejects(() => store.heartbeat("task-1", "worker-1", 0), error => error.code === "INVALID_LEASE");
 await assert.rejects(() => store.heartbeat("", "worker-1", 5_000), error => error.code === "INVALID_TASK");
 const envelope = { taskId: "task-1", projectId: "kora" };
