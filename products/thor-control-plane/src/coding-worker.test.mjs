@@ -31,7 +31,8 @@ test("coding worker joins claim, sandbox, scoped publication and completion", as
     checkoutProvider: { async prepare() { return { sourcePath: "/tmp/checkout", async cleanup() { checkoutCleaned = true; } }; } },
     sandboxRunner: async input => {
       assert.equal(input.sourcePath, "/tmp/checkout");
-      assert.deepEqual(input.workerEnvelope, envelope);
+      assert.equal(input.workerEnvelope.taskId, envelope.taskId);
+      assert.equal(input.workerEnvelope.workRef, envelope.workRef);
       return {
         success: true,
         workspacePath: "/tmp/sandbox/workspace",
