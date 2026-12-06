@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const root = new URL("./", import.meta.url);
 const source = await readFile(new URL("supabase/functions/izakhono-one-api/index.ts", root), "utf8");
 const helper = await readFile(new URL("supabase/functions/izakhono-one-api/_shared/owner-auth.mjs", root), "utf8");
+const sql = await readFile(new URL("database/proposals/izakhono-one-backend-rpc.sql", root), "utf8");
 assert.ok(source.startsWith('import { createOwnerResolver } from "./_shared/owner-auth.mjs";'));
 assert.ok(source.includes("Deno.serve(async req=>"));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
@@ -21,6 +22,18 @@ assert.ok(helper.includes('p_expected_hash') && helper.includes('p_new_hash'));
 assert.ok(!helper.includes('db("iz_core_vf_one_links", "POST"'), "owner linking must not be a separate non-transactional write");
 assert.ok(source.includes('/rest/v1/rpc/iz_one_node_control'), "NODE access must use the backend-only public RPC bridge");
 assert.ok(!source.includes('"Accept-Profile":"one"'), "private one schema must not be exposed directly through PostgREST");
+assert.equal((sql.match(/create or replace function/g) || []).length, 2);
+assert.ok(sql.toLowerCase().includes("security invoker"));
+assert.ok(!sql.toLowerCase().includes("security definer"));
+assert.ok(sql.includes("revoke all on function public.iz_one_node_control"));
+assert.ok(sql.includes("revoke all on function public.iz_one_owner_recover"));
+assert.ok(sql.includes("grant execute on function public.iz_one_node_control(text, text, jsonb) to service_role"));
+assert.ok(sql.includes("grant execute on function public.iz_one_owner_recover(uuid, uuid, text, text, text) to service_role"));
+assert.ok(sql.includes("update public.vf_one_accounts set access_token_hash = p_new_hash"));
+assert.ok(sql.includes("update public.vf_cashforge_accounts set access_token_hash = p_new_hash"));
+assert.ok(sql.includes("update public.vf_marginforge_accounts set access_token_hash = p_new_hash"));
+assert.ok(sql.includes("update public.vf_proofforge_accounts set access_token_hash = p_new_hash"));
+
 
 assert.ok(!source.includes('owner(txt(b.access_token,120))'), "all owner-protected actions must receive request identity");
 
