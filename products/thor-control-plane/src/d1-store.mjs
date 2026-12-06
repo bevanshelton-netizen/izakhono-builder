@@ -104,6 +104,7 @@ export class D1ThorStore {
   }
 
   async claimNext(workerId, leaseMs, options = {}) {
+    validateLeaseRequest(workerId, leaseMs);
     await this.reapExhaustedLeases();
     const envelopeFilter = options.requireWorkerEnvelope ? " AND t.worker_envelope_json IS NOT NULL" : "";
     const updateEnvelopeFilter = options.requireWorkerEnvelope ? " AND worker_envelope_json IS NOT NULL" : "";
