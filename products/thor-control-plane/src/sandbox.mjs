@@ -76,6 +76,13 @@ async function hashTree(root) {
   return files;
 }
 
+function dockerEnvironment() {
+  const allowed = ["PATH", "HOME", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"];
+  return Object.fromEntries(allowed
+    .filter(key => typeof process.env[key] === "string" && process.env[key].length > 0)
+    .map(key => [key, process.env[key]]));
+}
+
 function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes, signal }) {
   return new Promise((resolvePromise, rejectPromise) => {
     let child;
@@ -93,7 +100,7 @@ function runDocker(args, { dockerBinary, spawnImpl, timeoutMs, maxOutputBytes, s
     try {
       child = spawnImpl(dockerBinary, args, {
         stdio: ["ignore", "pipe", "pipe"],
-        env: process.env,
+        env: dockerEnvironment(),
       });
     } catch {
       rejectPromise(new ThorError("Docker sandbox could not be started", "SANDBOX_UNAVAILABLE"));
