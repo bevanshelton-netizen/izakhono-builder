@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { db, query } from '../src/db.js';
+import { decideSafetyAppeal } from '../src/safety.js';
+
+const ownerKey = process.env.CONNECTA_OWNER_KEY;
+if (!ownerKey) throw new Error('CONNECTA_OWNER_KEY is required for appeal route acceptance tests');
+
+const accountIds = [];
+const caseIds = [];
+const appealIds = [];
+
+async function account(label, status = 'restricted') {
+  const id = randomUUID();
+  accountIds.push(id);
+  await query(
+    'insert into accounts(id,auth_subject,status) values($1,$2,$3)',
+    [id, `appeal-test:${label}:${id}`, status],
+  );
+  await query(
+    'insert into profiles(account_id,handle,display_name) values($1,$2,$3)',
+    [id, `appeal_${label}_${id.replaceAll('-', '').slice(0, 12)}`, `Appeal Test ${label}`],
+  );
+  return id;
+}
+
+async function safetyCase(accountId, label) {
+  const id = randomUUID();
+  caseIds.push(id);
+  await query(
+    `insert into moderation_cases(id,source,target_type,target_id,category,severity,state,rationale)
+     values($1,'staff','account',$2,'harassment',3,'reviewing',$3)`,
+    [id, accountId, `Synthetic appeal integration fixture ${label}`],
+  );
+  return id;
+}
+
+async function report(reporterId, targetId, label) {
+  const result = await query(
+    `insert into reports(reporter_id,target_type,target_id,reason,detail,status)
+     values($1,'account',$2,'harassment',$3,'triaged') returning id`,
+    [reporterId, targetId, `Synthetic report fixture ${label}`],
+  );
+  return result.rows[0].id;
+}
+
+async function enforcement(accountId, caseId, reportId, action) {
+  await query(
+    `insert into account_enforcements(account_id,moderation_case_id,report_id,category,action,state,rationale)
+     values($1,$2,$3,'harassment',$4,'active','Synthetic appeal integration fixture')`,
+    [accountId, caseId, reportId, action],
+  );
+}
+
+async function appeal(accountId, caseId, label) {
+  const id = randomUUID();
+  appealIds.push(id);
+  await query(
+    'insert into appeals(id,moderation_case_id,appellant_id,statement) values($1,$2,$3,$4)',
+    [id, caseId, accountId, `Synthetic appeal statement ${label}`],
+  );
+  return id;
+}
+
+async function scalar(sql, params = []) {
+  const result = await query(sql, params);
+  return result.rows[0];
+}
+
+try {
+  // Reversing one case must not clear another case's report or active restriction.
+  const multi = await account('multi');
+  const reporterA = await account('reporter_a', 'active');
+  const reporterB = await account('reporter_b', 'active');
+  const caseA = await safetyCase(multi, 'scoped reversal A');
+  const caseB = await safetyCase(multi, 'scoped reversal B');
+  const reportA = await report(reporterA, multi, 'case A');
+  const reportB = await report(reporterB, multi, 'case B');
+  await enforcement(multi, caseA, reportA, 'protective_lock');
+  await enforcement(multi, caseB, reportB, 'disabled');
+  const appealA = await appeal(multi, caseA, 'scoped reversal');
+
+  const reversed = await decideSafetyAppeal({
+    appealId: appealA, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic case A was reviewed and reversed.',
+  });
+  assert.equal(reversed.state, 'reversed');
+  assert.equal((await scalar('select status from accounts where id=$1', [multi])).status, 'restricted');
+  assert.equal((await scalar('select status from reports where id=$1', [reportA])).status, 'dismissed');
+  assert.equal((await scalar('select status from reports where id=$1', [reportB])).status, 'triaged');
+  assert.equal((await scalar('select state from account_enforcements where moderation_case_id=$1', [caseA])).state, 'reversed');
+  assert.equal((await scalar('select state from account_enforcements where moderation_case_id=$1', [caseB])).state, 'active');
+  assert.equal((await scalar('select state from moderation_cases where id=$1', [caseA])).state, 'cleared');
+
+  // A reversal restores a restricted account only when no other active disabling enforcement remains.
+  const restore = await account('restore');
+  const restoreCase = await safetyCase(restore, 'full restoration');
+  const restoreReport = await report(reporterA, restore, 'full restoration');
+  await enforcement(restore, restoreCase, restoreReport, 'protective_lock');
+  const restoreAppeal = await appeal(restore, restoreCase, 'full restoration');
+  await decideSafetyAppeal({
+    appealId: restoreAppeal, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic restriction was not supported.',
+  });
+  assert.equal((await scalar('select status from accounts where id=$1', [restore])).status, 'active');
+
+  // Concurrent decisions serialize on the appeal row: exactly one decision wins.
+  const concurrent = await account('concurrent');
+  const concurrentCase = await safetyCase(concurrent, 'concurrent decision');
+  const concurrentAppeal = await appeal(concurrent, concurrentCase, 'concurrent decision');
+  const decisions = await Promise.all([
+    decideSafetyAppeal({ appealId: concurrentAppeal, action: 'upheld', reviewer: 'integration-owner', note: 'Synthetic upheld decision.' }),
+    decideSafetyAppeal({ appealId: concurrentAppeal, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversed decision.' }),
+  ]);
+  assert.equal(decisions.filter(item => item.state === 'upheld' || item.state === 'reversed').length, 1);
+  assert.equal(decisions.filter(item => item.conflict === true).length, 1);
+
+  // Concurrent reversals across separate cases for one account must not leave a stale restriction.
+  const shared = await account('shared_concurrent');
+  const sharedCaseA = await safetyCase(shared, 'shared concurrent A');
+  const sharedCaseB = await safetyCase(shared, 'shared concurrent B');
+  const sharedReportA = await report(reporterA, shared, 'shared concurrent A');
+  const sharedReportB = await report(reporterB, shared, 'shared concurrent B');
+  await enforcement(shared, sharedCaseA, sharedReportA, 'protective_lock');
+  await enforcement(shared, sharedCaseB, sharedReportB, 'protective_lock');
+  const sharedAppealA = await appeal(shared, sharedCaseA, 'shared concurrent A');
+  const sharedAppealB = await appeal(shared, sharedCaseB, 'shared concurrent B');
+  const sharedDecisions = await Promise.all([
+    decideSafetyAppeal({ appealId: sharedAppealA, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversal A.' }),
+    decideSafetyAppeal({ appealId: sharedAppealB, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversal B.' }),
+  ]);
+  assert.ok(sharedDecisions.every(item => item.state === 'reversed'));
+  assert.equal((await scalar('select status from accounts where id=$1', [shared])).status, 'active');
+  assert.equal((await scalar("select count(*)::int as count from account_enforcements where account_id=$1 and state='active' and action in ('protective_lock','disabled')", [shared])).count, 0);
+
+  // Owner-only API routes reject missing credentials and accept the configured owner key.
+  const base = 'http://127.0.0.1:4100';
+  const unauthorized = await fetch(`${base}/v1/admin/appeals`);
+  assert.equal(unauthorized.status, 401);
+  const authorized = await fetch(`${base}/v1/admin/appeals?limit=10`, {
+    headers: { 'x-connecta-owner-key': ownerKey },
+  });
+  assert.equal(authorized.status, 200);
+  const queue = await authorized.json();
+  assert.equal(queue.ok, true);
+  assert.ok(Array.isArray(queue.appeals));
+
+  const routeAccount = await account('route');
+  const routeCase = await safetyCase(routeAccount, 'owner route decision');
+  const routeAppeal = await appeal(routeAccount, routeCase, 'owner route decision');
+  const deniedDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'upheld', note: 'Unauthorized synthetic decision.' }),
+  });
+  assert.equal(deniedDecision.status, 401);
+
+  const approvedDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', 'x-connecta-owner-key': ownerKey },
+    body: JSON.stringify({ action: 'upheld', note: 'Synthetic owner route acceptance decision.' }),
+  });
+  assert.equal(approvedDecision.status, 200);
+  assert.equal((await approvedDecision.json()).state, 'upheld');
+  assert.equal((await scalar(
+    "select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1",
+    [routeAppeal],
+  )).actor_subject, 'owner');
+
+  console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization and audit attribution.');
+} finally {
+  if (appealIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [appealIds]);
+  if (caseIds.length) await query('delete from moderation_cases where id = any($1::uuid[])', [caseIds]);
+  if (accountIds.length) await query('delete from accounts where id = any($1::uuid[])', [accountIds]);
+  await db.end();
+}
