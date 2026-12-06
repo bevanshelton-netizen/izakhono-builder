@@ -368,7 +368,8 @@ async function nodeDb(path,method="GET",body,prefer){
   const [resource,query=""]=String(path).split("?");
   const params=new URLSearchParams(query);
   let action="",nodeId=null,payload={};
-  if(resource==="node_control_credentials"&&method==="GET")action="control_credentials";
+  if(resource==="service_overview"&&method==="GET")action="service_overview";
+  else if(resource==="node_control_credentials"&&method==="GET")action="control_credentials";
   else if(resource==="node_agent_credentials"&&method==="GET"){
    action="agent_credential_get";const filter=params.get("node_id")||"";nodeId=filter.startsWith("eq.")?filter.slice(3):null;
   }else if(resource==="node_agent_credentials"&&method==="POST"){
@@ -532,6 +533,20 @@ Deno.serve(async req=>{
    const b=await req.json(),action=txt(b.action,40);
     if(action==="node_control")return await nodeControl(req,b);
    if(action==="owner_session"){const {a,user}=await owner("",req,txt(b.claim_token,512));if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
+   if(action==="command_overview"){
+     await owner("",req);
+     const snapshot=await nodeDb("service_overview");
+     if(!snapshot.ok||!snapshot.data)return json({ok:false,error:"command_overview_unavailable"},503);
+     return json({
+       ok:true,
+       health:{status:"ok"},
+       contracts:{contracts:Array.isArray(snapshot.data.contracts)?snapshot.data.contracts:[]},
+       runtime:{runtime:Array.isArray(snapshot.data.runtime)?snapshot.data.runtime:[]},
+       builder:{internalHealthConfigured:false},
+       flow:{internalHealthConfigured:false},
+       fortress:{mode:"prepare_only",audit:{persistent:false}}
+     });
+   }
    if(action==="setup"){
      const business=txt(b.business_name,120),email=txt(b.owner_email,180).toLowerCase(),country=txt(b.country_code,8)||"ZA",currency=txt(b.base_currency,3)||"ZAR";
      if(!business||!email.includes("@"))return json({error:"Business name and valid email required."},400);
