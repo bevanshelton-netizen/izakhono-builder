@@ -1,4 +1,4 @@
-import { createPublicKey, createHash, verify as verifySignature } from 'node:crypto';
+import { createPublicKey, createHash, timingSafeEqual, verify as verifySignature } from 'node:crypto';
 
 function canonical(value) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -23,7 +23,7 @@ function sha256(value) {
 }
 function timingSafeTextEqual(a,b) {
   const left=Buffer.from(String(a||'')); const right=Buffer.from(String(b||''));
-  return left.length===right.length && left.length>0 && left.equals(right);
+  return left.length===right.length && left.length>0 && timingSafeEqual(left,right);
 }
 
 export function createHttpNodeEvidenceProvider({
@@ -46,6 +46,7 @@ export function createHttpNodeEvidenceProvider({
     if(!url || !bearer || !id || !pem || typeof fetchImpl!=='function') throw new Error('evidence_provider_configuration_incomplete');
     const parsed=new URL(url);
     if(parsed.protocol!=='https:') throw new Error('evidence_provider_https_required');
+    if(parsed.username || parsed.password) throw new Error('evidence_provider_url_credentials_forbidden');
     publicKey=createPublicKey(pem);
     if(publicKey.asymmetricKeyType!=='ed25519') throw new Error('evidence_provider_key_must_be_ed25519');
   } catch(error) {
@@ -59,6 +60,7 @@ export function createHttpNodeEvidenceProvider({
       try {
         response=await fetchImpl(url,{
           method:'POST',
+          redirect:'error',
           headers:{authorization:'Bearer '+bearer,'content-type':'application/json',accept:'application/json'},
           body:JSON.stringify({
             protocol_version:1,
@@ -104,6 +106,10 @@ export function createHttpNodeEvidenceProvider({
       };
       for(const [field,value] of Object.entries(expected)) {
         if(!timingSafeTextEqual(envelope[field],value)) return {ok:false,reason:'independent_evidence_binding_mismatch'};
+      }
+      const statementDigest=sha256(JSON.stringify(canonical(statement)));
+      if(!timingSafeTextEqual(envelope.attested_statement_digest,statementDigest)) {
+        return {ok:false,reason:'independent_evidence_statement_digest_mismatch'};
       }
       if(typeof envelope.evidence_id!=='string'||envelope.evidence_id.length<8||envelope.evidence_id.length>200) {
         return {ok:false,reason:'independent_evidence_reference_invalid'};
