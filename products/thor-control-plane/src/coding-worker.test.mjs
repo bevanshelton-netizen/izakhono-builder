@@ -85,7 +85,7 @@ test("coding worker does not publish after a lost lease", async () => {
   let published = false;
   const controlPlane = {
     async claim() { return { claimed: true, task }; },
-    async heartbeat() { return { heartbeat: "renewed" }; },
+    async heartbeat() { return { heartbeat: "lost" }; },
     async complete() { assert.fail("lost lease must not complete"); },
     async fail() { assert.fail("lost lease must not be reported using an expired lease"); },
   };
