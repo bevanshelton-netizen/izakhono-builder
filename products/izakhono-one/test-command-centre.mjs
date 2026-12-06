@@ -9,6 +9,8 @@ const sw = await readFile(new URL("public/sw.js", root), "utf8");
 const authUi = await readFile(new URL("public/owner-auth-ui.js", root), "utf8");
 const authConfig = await readFile(new URL("public/supabase-config.js", root), "utf8");
 const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8"));
+if (!html.includes("Content-Security-Policy") || !html.includes("script-src 'self'")) throw new Error("strict owner workspace CSP missing");
+if (/<script>/.test(html)) throw new Error("inline scripts are not allowed in the owner workspace");
 for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verify-form", "owner-content", "owner-auth-ui.js", "owner-claim-form", "supabase-config.js", "pillar-grid", "refresh-command", "command.js", "command.css"]) {
   if (!html.includes(marker)) throw new Error("command page missing " + marker);
 }
