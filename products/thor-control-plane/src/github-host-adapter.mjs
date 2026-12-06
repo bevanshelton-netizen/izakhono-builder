@@ -17,7 +17,7 @@ function repositoryParts(repository) {
 }
 
 function createGitHubRestClient(token, fetchImpl) {
-  async function request(path, { method = "GET", body } = {}) {
+  async function request(path, { method = "GET", body, signal } = {}) {
     let response;
     try {
       response = await fetchImpl(API + path, {
@@ -31,6 +31,7 @@ function createGitHubRestClient(token, fetchImpl) {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: "error",
+        signal,
       });
     } catch {
       throw new Error("GitHub API request failed before a response was received");
@@ -45,10 +46,10 @@ function createGitHubRestClient(token, fetchImpl) {
     return payload;
   }
 
-  async function getRef(repository, ref) {
+  async function getRef(repository, ref, signal) {
     const [owner, name] = repositoryParts(repository);
     try {
-      return await request("/repos/" + owner + "/" + name + "/git/ref/heads/" + encodeURIComponent(ref));
+      return await request("/repos/" + owner + "/" + name + "/git/ref/heads/" + encodeURIComponent(ref), { signal });
     } catch (error) {
       if (error.status === 404) return null;
       throw error;
@@ -70,9 +71,9 @@ function createGitHubRestClient(token, fetchImpl) {
   return Object.freeze({
     request,
     getRef,
-    async getCommit({ repository, sha }) {
+    async getCommit({ repository, sha, signal }) {
       const [owner, name] = repositoryParts(repository);
-      return request("/repos/" + owner + "/" + name + "/git/commits/" + encodeURIComponent(sha));
+      return request("/repos/" + owner + "/" + name + "/git/commits/" + encodeURIComponent(sha), { signal });
     },
     async getPullRequest({ repository, number }) {
       const [owner, name] = repositoryParts(repository);
@@ -89,7 +90,8 @@ function safeWorkspaceFile(workspacePath, changedPath) {
   return absolute;
 }
 
-async function treeEntry(api, repository, workspacePath, changedPath) {
+async function treeEntry(api, repository, workspacePath, changedPath, signal) {
+  if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
   const absolute = safeWorkspaceFile(workspacePath, changedPath);
   let stat;
   try { stat = await lstat(absolute); } catch (error) {
@@ -102,7 +104,9 @@ async function treeEntry(api, repository, workspacePath, changedPath) {
   const blob = await api.request("/repos/" + owner + "/" + name + "/git/blobs", {
     method: "POST",
     body: { content: bytes.toString("base64"), encoding: "base64" },
+    signal,
   });
+  if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
   return {
     path: changedPath,
     mode: (stat.mode & 0o111) ? "100755" : "100644",
@@ -134,41 +138,49 @@ export function createGitHubHostAdapter({ tokenBroker, fetchImpl = fetch } = {})
 
       return withApi(envelope.repository, async api => {
         const [owner, repo] = repositoryParts(envelope.repository);
-        const base = await api.getRef(envelope.repository, envelope.baseRef);
+        const base = await api.getRef(envelope.repository, envelope.baseRef, signal);
         if (!base?.object?.sha) throw new Error("THOR base branch could not be resolved");
-        const baseCommit = await api.getCommit({ repository: envelope.repository, sha: base.object.sha });
+        if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
+        const baseCommit = await api.getCommit({ repository: envelope.repository, sha: base.object.sha, signal });
         if (!baseCommit?.tree?.sha) throw new Error("THOR base commit tree could not be resolved");
 
-        const existingWork = await api.getRef(envelope.repository, envelope.workRef);
+        if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
+        const existingWork = await api.getRef(envelope.repository, envelope.workRef, signal);
         const parentSha = existingWork?.object?.sha || base.object.sha;
         const entries = [];
         for (const path of changedFiles) {
           if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
-          entries.push(await treeEntry(api, envelope.repository, workspacePath, path));
+          entries.push(await treeEntry(api, envelope.repository, workspacePath, path, signal));
         }
 
         const tree = await api.request("/repos/" + owner + "/" + repo + "/git/trees", {
           method: "POST",
           body: { base_tree: baseCommit.tree.sha, tree: entries },
+          signal,
         });
         if (!tree?.sha) throw new Error("GitHub did not create the THOR commit tree");
 
+        if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
         const safeTitle = String(task.title || task.id).replace(/[\r\n]+/g, " ").slice(0, 120);
         const commit = await api.request("/repos/" + owner + "/" + repo + "/git/commits", {
           method: "POST",
           body: { message: "THOR " + task.id + ": " + safeTitle, tree: tree.sha, parents: [parentSha] },
+          signal,
         });
         if (!commit?.sha) throw new Error("GitHub did not create the THOR commit");
 
+        if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
         if (existingWork) {
           await api.request("/repos/" + owner + "/" + repo + "/git/refs/heads/" + encodeURIComponent(envelope.workRef), {
             method: "PATCH",
             body: { sha: commit.sha, force: false },
+            signal,
           });
         } else {
           await api.request("/repos/" + owner + "/" + repo + "/git/refs", {
             method: "POST",
             body: { ref: "refs/heads/" + envelope.workRef, sha: commit.sha },
+            signal,
           });
         }
 
@@ -179,11 +191,12 @@ export function createGitHubHostAdapter({ tokenBroker, fetchImpl = fetch } = {})
           state: "open",
           per_page: "100",
         });
-        const openPulls = await api.request("/repos/" + owner + "/" + repo + "/pulls?" + search);
+        const openPulls = await api.request("/repos/" + owner + "/" + repo + "/pulls?" + search, { signal });
         let pull = Array.isArray(openPulls)
           ? openPulls.find(item => item.head?.ref === envelope.workRef && item.base?.ref === envelope.baseRef)
           : null;
         if (!pull) {
+          if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
           pull = await api.request("/repos/" + owner + "/" + repo + "/pulls", {
             method: "POST",
             body: {
@@ -200,8 +213,10 @@ export function createGitHubHostAdapter({ tokenBroker, fetchImpl = fetch } = {})
                 "Approved commands and results are attached to the THOR task evidence.",
               ].join("\n"),
             },
+            signal,
           });
         }
+        if (signal?.aborted) throw new Error("Publication aborted after worker lease loss");
         if (!pull?.html_url || pull.head?.sha?.toLowerCase() !== commit.sha.toLowerCase()) {
           throw new Error("GitHub pull request does not point to the exact THOR commit");
         }
