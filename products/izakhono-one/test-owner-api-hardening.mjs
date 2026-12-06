@@ -21,6 +21,10 @@ assert.ok(helper.includes('rpc/iz_one_owner_recover'), "first owner link must us
 assert.ok(helper.includes('p_expected_hash') && helper.includes('p_new_hash'));
 assert.ok(!helper.includes('db("iz_core_vf_one_links", "POST"'), "owner linking must not be a separate non-transactional write");
 assert.ok(source.includes('/rest/v1/rpc/iz_one_node_control'), "NODE access must use the backend-only public RPC bridge");
+assert.ok(source.includes('action==="command_overview"'), "static owner shell must use the authenticated serverless overview");
+assert.ok(source.includes('nodeDb("service_overview")'));
+assert.ok(sql.includes("when 'service_overview' then"));
+
 assert.ok(!source.includes('"Accept-Profile":"one"'), "private one schema must not be exposed directly through PostgREST");
 assert.equal((sql.match(/create or replace function/g) || []).length, 2);
 assert.ok(sql.toLowerCase().includes("security invoker"));
