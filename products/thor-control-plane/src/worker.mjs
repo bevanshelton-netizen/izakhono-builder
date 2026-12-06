@@ -190,6 +190,7 @@ export function createThorWorker({
   storeFactory = env => new D1ThorStore(env.THOR_DB),
   schemaCheck = defaultSchemaCheck,
   resultVerifier = null,
+  resultVerifierReady = env => typeof resultVerifier === "function",
   clock = () => Date.now(),
 } = {}) {
   return {
@@ -208,7 +209,7 @@ export function createThorWorker({
           apiAuthConfigured: HASH.test(env.THOR_API_TOKEN_SHA256 || ""),
           workerAuthConfigured: Object.keys(workerTokenHashes(env)).length > 0,
           projectPoliciesConfigured: Object.keys(validatedProjectPolicies(env)).length > 0,
-          resultVerificationConfigured: typeof resultVerifier === "function",
+          resultVerificationConfigured: await resultVerifierReady(env) === true,
           schemaReady: false,
         };
         if (checks.databaseConfigured) {
@@ -246,7 +247,7 @@ export function createThorWorker({
         }
 
         if (method === "POST" && pathname === "/v1/workers/claim") {
-          if (typeof resultVerifier !== "function") {
+          if (typeof resultVerifier !== "function" || await resultVerifierReady(env) !== true) {
             throw new ThorError("Independent GitHub result verification is not configured", "RESULT_VERIFIER_REQUIRED");
           }
           const body = await readJson(request);
@@ -294,8 +295,12 @@ export function createThorWorker({
             const task = await store.getTask(taskId);
             if (!task) throw new ThorError("Task not found", "TASK_NOT_FOUND");
             if (!task.workerEnvelope) throw new ThorError("Task has no validated worker envelope", "INVALID_ENVELOPE");
+            if (task.state !== "running" || task.workerId !== body.workerId
+              || !task.leaseUntil || Date.parse(task.leaseUntil) <= clock()) {
+              throw new ThorError("Worker does not own an active lease for this task", "LEASE_NOT_OWNED");
+            }
             const result = validateWorkerResult(body.result, task.workerEnvelope);
-            if (typeof resultVerifier !== "function") {
+            if (typeof resultVerifier !== "function" || await resultVerifierReady(env) !== true) {
               throw new ThorError("Independent GitHub result verification is not configured", "RESULT_VERIFIER_REQUIRED");
             }
             const independentlyVerified = await resultVerifier({ task, result, env });
