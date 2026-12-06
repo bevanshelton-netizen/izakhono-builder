@@ -15,6 +15,9 @@ for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verif
 for (const marker of ["/health", "/api/contracts", "/api/runtime", "/api/builder", "/api/flow", "/api/fortress", "No service has been marked ready"]) {
   if (!js.includes(marker)) throw new Error("command client missing " + marker);
 }
+new Function(js);
+new Function(authUi);
+new Function(authConfig);
 if (!css.includes("@media(max-width:760px)")) throw new Error("mobile layout missing");
 if (!sw.includes("./command.html") || !sw.includes("./icon.svg")) throw new Error("offline app shell cache missing");
 if (!manifest.icons?.some(icon => icon.src === "./icon.svg")) throw new Error("install icon missing from manifest");
