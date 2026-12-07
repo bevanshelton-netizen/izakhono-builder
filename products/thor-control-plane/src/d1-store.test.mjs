@@ -77,3 +77,44 @@ assert.ok(claimBatch);
 assert.equal(claimBatch.length, 2);
 assert.ok(claimBatch[1].includes("WHERE changes() = 1"));
 console.log("THOR D1 adapter contract: all tests passed.");
+
+
+// A stale worker may still pass the preliminary read in fail(), but the
+// conditional UPDATE must reject it if its lease expires before the batch.
+// The audit INSERT must be gated by changes() and therefore record no event.
+const staleCalls = [];
+const staleRow = {
+  ...row,
+  state: "running",
+  worker_id: "worker-stale",
+  attempts: 1,
+  lease_until: "2026-11-12T12:00:01.000Z",
+};
+const staleDb = {
+  async batch(statements) {
+    staleCalls.push({ type: "batch", sql: statements.map(statement => statement.sql) });
+    return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
+  },
+  prepare(sql) {
+    return {
+      sql,
+      bind(...values) { this.values = values; return this; },
+      async first() {
+        staleCalls.push({ type: "first", sql, values: this.values });
+        return sql.includes("SELECT *") ? staleRow : null;
+      },
+      async all() { return { results: [] }; },
+      async run() { return { meta: { changes: 0 } }; },
+    };
+  },
+};
+const staleStore = new D1ThorStore(staleDb, () => Date.parse("2026-11-12T12:00:02.000Z"));
+await assert.rejects(
+  () => staleStore.fail("task-1", "worker-stale", new Error("late failure")),
+  error => error.code === "LEASE_NOT_OWNED",
+);
+const staleBatch = staleCalls.find(call => call.type === "batch");
+assert.ok(staleBatch);
+assert.match(staleBatch.sql[0], /lease_until > \\?3/);
+assert.match(staleBatch.sql[1], /WHERE changes\\(\\) = 1/);
+assert.equal(staleCalls.filter(call => call.type === "batch").length, 1);
