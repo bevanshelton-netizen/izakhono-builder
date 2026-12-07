@@ -415,6 +415,17 @@ export async function decideSafetyAppeal({ appealId, action, reviewer = 'owner',
       });
     }
 
+    // Keep the decision and its audit record in the same transaction. A committed
+    // enforcement reversal must never be left without its corresponding audit event.
+    await client.query(
+      'insert into audit_events(actor_subject,event_type,target_type,target_id,detail) values($1,$2,$3,$4,$5::jsonb)',
+      ['owner', 'safety.appeal_decided', 'appeal', appealId, JSON.stringify({
+        caseId: appeal.moderation_case_id,
+        accountId: appeal.appellant_id,
+        state: action,
+      })],
+    );
+
     return { appealId, caseId: appeal.moderation_case_id, accountId: appeal.appellant_id, state: action };
   });
 }
