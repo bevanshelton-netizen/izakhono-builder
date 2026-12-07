@@ -76,7 +76,8 @@ BEGIN
   IF v_key_id IS NULL OR v_node_id IS NULL OR p_key->>'algorithm' <> 'Ed25519'
      OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL
      OR nullif(p_key->'metadata'->>'actor_id','') IS NULL
-     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS' THEN
+     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS'
+     OR p_key->'metadata'->>'authorization_action' IS DISTINCT FROM 'manage' THEN
     RAISE EXCEPTION 'valid_ed25519_key_record_required' USING ERRCODE='22023';
   END IF;
   IF EXISTS (SELECT 1 FROM one.node_attestation_keys WHERE node_id=v_node_id AND status='active') THEN
@@ -100,7 +101,8 @@ BEGIN
   IF v_new_id IS NULL OR p_key->>'node_id' <> v_old.node_id OR p_key->>'algorithm' <> 'Ed25519'
      OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL
      OR nullif(p_key->'metadata'->>'actor_id','') IS NULL
-     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS' THEN
+     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS'
+     OR p_key->'metadata'->>'authorization_action' IS DISTINCT FROM 'manage' THEN
     RAISE EXCEPTION 'valid_replacement_key_for_same_node_required' USING ERRCODE='22023';
   END IF;
   UPDATE one.node_attestation_keys SET status='rotated',revoked_at=now() WHERE key_id=p_old_key_id;
