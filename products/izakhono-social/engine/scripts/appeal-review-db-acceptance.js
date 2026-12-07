@@ -10,6 +10,7 @@ if (!ownerKey) throw new Error('CONNECTA_OWNER_KEY is required for appeal route 
 const accountIds = [];
 const caseIds = [];
 const appealIds = [];
+const auditEventIds = [];
 
 async function account(label, status = 'restricted') {
   const id = randomUUID();
@@ -197,6 +198,15 @@ try {
   const queue = await authorized.json();
   assert.equal(queue.ok, true);
   assert.ok(Array.isArray(queue.appeals));
+  const queueAudit = await scalar(
+    `select id,actor_subject,detail from audit_events
+      where event_type='safety.appeal_queue_viewed' and target_type='appeal_queue'
+      order by id desc limit 1`,
+  );
+  assert.equal(queueAudit.actor_subject, 'owner');
+  assert.equal(queueAudit.detail.limit, 10);
+  assert.equal(queueAudit.detail.offset, 0);
+  auditEventIds.push(queueAudit.id);
 
   const routeAccount = await account('route');
   const routeCase = await safetyCase(routeAccount, 'owner route decision');
@@ -222,6 +232,7 @@ try {
 
   console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization and audit attribution.');
 } finally {
+  if (auditEventIds.length) await query('delete from audit_events where id = any($1::bigint[])', [auditEventIds]);
   if (appealIds.length || accountIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [[...appealIds, ...accountIds]]);
   if (caseIds.length) await query('delete from moderation_cases where id = any($1::uuid[])', [caseIds]);
   if (accountIds.length) await query('delete from accounts where id = any($1::uuid[])', [accountIds]);
