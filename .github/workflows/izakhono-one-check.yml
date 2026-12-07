@@ -30,6 +30,12 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base = "https://yfawrenhudjomhnglfhq.supabase.co";
+          const publishResponse = await fetch(base + "/functions/v1/izakhono-static-publish?site=one-command-centre", { signal: AbortSignal.timeout(30000) });
+          const published = await publishResponse.json().catch(() => ({}));
+          const expectedStorageUrl = base + "/storage/v1/object/public/izakhono-public/one/command-centre-v1.html";
+          if (!publishResponse.ok || published.ok !== true || published.public_url !== expectedStorageUrl) {
+            throw new Error("Owned bundle publication failed: HTTP " + publishResponse.status + " " + JSON.stringify(published));
+          }
           const expectedUrl = "https://izakhono-one.vercel.app/command.html";
           const page = await fetch(expectedUrl, { headers: { accept: "text/html", "cache-control": "no-cache" }, signal: AbortSignal.timeout(20000) });
           const html = await page.text();
