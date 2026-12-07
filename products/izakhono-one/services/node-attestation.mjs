@@ -70,6 +70,7 @@ export function createNodeAttestationService({
       challenge_id: randomUUID(),
       nonce: randomBytes(32).toString('base64url'),
       node_id: nodeId,
+      created_by: String(principal.id || '').trim(),
       workload_id: workloadId,
       environment: env,
       release_digest: releaseDigest,
