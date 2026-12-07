@@ -190,6 +190,21 @@ function requireOwner(req, res) {
   return true;
 }
 
+async function requireOwnerRateLimited(req, res, scope, limit) {
+  if (!OWNER_KEY || !safeEqualText(req.headers['x-connecta-owner-key'], OWNER_KEY)) {
+    const withinFailureLimit = await rateLimit(`owner-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
+    return send(res, withinFailureLimit ? 401 : 429, {
+      ok: false,
+      error: withinFailureLimit ? 'Owner authorization required' : 'Too many failed owner authorization attempts',
+    }) && false;
+  }
+  if (!(await rateLimit(`owner-${scope}:${remoteKey(req)}`, limit, 900))) {
+    send(res, 429, { ok: false, error: 'Owner appeal endpoint rate limit reached' });
+    return false;
+  }
+  return true;
+}
+
 async function audit(eventType, accountId = null, targetType = null, targetId = null, detail = {}) {
   await query(
     'insert into audit_events(actor_subject,event_type,target_type,target_id,detail) values($1,$2,$3,$4,$5::jsonb)',
@@ -890,10 +905,7 @@ async function route(req, res) {
 
 
   if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
-    if (!(await rateLimit(`owner-appeal-queue:${remoteKey(req)}`, 30, 900))) {
-      return send(res, 429, { ok: false, error: 'Owner appeal queue rate limit reached' });
-    }
-    if (!requireOwner(req, res)) return;
+    if (!(await requireOwnerRateLimited(req, res, 'appeal-queue', 30))) return;
     const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
     const appeals = await listSafetyAppeals({ limit, offset });
     await query(
@@ -905,10 +917,7 @@ async function route(req, res) {
   }
   const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
-    if (!(await rateLimit(`owner-appeal-decision:${remoteKey(req)}`, 20, 900))) {
-      return send(res, 429, { ok: false, error: 'Owner appeal decision rate limit reached' });
-    }
-    if (!requireOwner(req, res)) return;
+    if (!(await requireOwnerRateLimited(req, res, 'appeal-decision', 20))) return;
     const body = await readJson(req);
     const action = parseAppealDecision(body?.action);
     const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 2000) : '';
