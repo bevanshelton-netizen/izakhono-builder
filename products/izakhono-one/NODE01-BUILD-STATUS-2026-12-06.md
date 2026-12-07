@@ -132,3 +132,40 @@ The workflow was also updated to run on integration/** branch pushes, not only f
 8. Obtain explicit release authorization. No merge or production deployment is implied by CI green.
 
 No live Supabase migrations, grants, role settings, PostgREST exposure changes, data writes, DNS changes, secret rotations, billing changes, host provisioning or deployments were performed.
+
+
+## 11. Latest-mainline verification — 2026-12-07
+
+This section supersedes the earlier PR #921 and PR #949 status references above.
+
+**Active integration candidate:** [PR #954](https://github.com/bevanshelton-netizen/izakhono-builder/pull/954), branch `integration/node01-mainline-sync-2026-12-07-v3`, exact head `9b167ca0da1a34d03dfd7d58e3dbc17d3b446092`, based on current mainline `567313a0437ed8cd39379dcd0012734dd61ca9d2`. PR #954 is OPEN, DRAFT and UNMERGED. It was reconstructed from current mainline and preserves five intervening mainline commits. It ports all 37 NODE01 integration files. PR #949 is superseded and retained as the fully validated prior candidate; PR #921 and #942 are historical records only.
+
+### Exact-head CI — PR #954
+
+All 12 applicable workflows passed on exact head `9b167ca0da1a34d03dfd7d58e3dbc17d3b446092`:
+- [IZAKHONO ONE and NODE01 Control Plane](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957097) — PASS; full IZAKHONO ONE suite and disposable PostgreSQL 16 attestation integration both passed.
+- [IZAKHONO Builder CI](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957066) — PASS.
+- [IZAKHONO ONE Checks](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957417) — PASS.
+- [IZAKHONO ONE Validation](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957418) — PASS.
+- [NODE01 Architecture Invariant](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957111) — PASS.
+- [Application Manifest Validation](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957115) — PASS.
+- [OpenAI Independence CI](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957070) — PASS.
+- [Gateway Check](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957401) — PASS.
+- [External Hub Probe](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957414) — PASS.
+- [External Resilience](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957403) — PASS.
+- [FLOW CI](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957062) — PASS.
+- [Public Pages build](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47776957394) — PASS; deploy is correctly skipped on a pull request.
+
+CI proves source and disposable-database behavior only. It does not establish live Supabase compatibility, an active independent observer, an owned staging runtime or production readiness.
+
+### Separate Pages deployment gate
+
+[PR #955](https://github.com/bevanshelton-netizen/izakhono-builder/pull/955) restores the `ENABLE_GITHUB_PAGES == 'true'` opt-in gate on the external Pages deploy job. Its build, manifest and architecture checks passed; the deploy job was skipped as expected. PR #955 remains OPEN, DRAFT and UNMERGED. No Pages deployment was triggered.
+
+### Current live-infrastructure boundary
+
+The connected Supabase project remains unchanged. The `one` schema is not in the live PostgREST exposed-schema list; the session-validation, node-control atomic commit and attestation RPC proposals have not been applied. The owner-session validator remains fail-closed until its narrowly scoped proposal and PostgREST exposure are separately reviewed and approved. No direct `auth.sessions` access is granted to service_role.
+
+The latest owned-host inventory remains unavailable for real staging: zero connected SentinelX hosts and one previously enrolled host offline. The independent observer and real health/security/release probes therefore remain unverified. No provisioning or re-enrollment was performed.
+
+**Release posture remains NOT READY FOR STAGING OR PRODUCTION.** No merge, live database migration, schema exposure, grant, secret rotation, DNS, billing, host provisioning or deployment is authorized by green CI.
