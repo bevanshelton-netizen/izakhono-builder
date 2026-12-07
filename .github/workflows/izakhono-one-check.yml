@@ -30,8 +30,13 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base = "https://yfawrenhudjomhnglfhq.supabase.co";
-          const url = base + "/functions/v1/izakhono-one-api?command_centre=1";
-          const page = await fetch(url, { headers: { accept: "text/html" }, signal: AbortSignal.timeout(20000) });
+          const publishResponse = await fetch(base + "/functions/v1/izakhono-static-publish?site=one-command-centre", { signal: AbortSignal.timeout(30000) });
+          const published = await publishResponse.json().catch(() => ({}));
+          const expectedUrl = base + "/storage/v1/object/public/izakhono-public/one/command.html";
+          if (!publishResponse.ok || published.ok !== true || published.public_url !== expectedUrl) {
+            throw new Error("Owned Storage publication failed: HTTP " + publishResponse.status + " " + JSON.stringify(published));
+          }
+          const page = await fetch(expectedUrl, { headers: { accept: "text/html", "cache-control": "no-cache" }, signal: AbortSignal.timeout(20000) });
           const html = await page.text();
           const type = page.headers.get("content-type") || "";
           if (!page.ok || !type.toLowerCase().includes("text/html") ||
@@ -39,7 +44,7 @@ jobs:
               !html.includes("id=\"owner-claim-form\"") ||
               html.includes('src="./command.js"') ||
               html.includes('src="./owner-auth-ui.js"')) {
-            throw new Error("Public owner Command Centre endpoint failed HTTP/content verification: " + page.status + " " + type);
+            throw new Error("Owned Storage owner Command Centre failed HTTP/content verification: " + page.status + " " + type);
           }
           const denied = await fetch(base + "/functions/v1/izakhono-one-api", {
             method: "POST",
