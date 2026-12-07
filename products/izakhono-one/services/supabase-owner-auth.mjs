@@ -1,6 +1,6 @@
 function bearer(headers = {}) {
   const value = headers.authorization || headers.Authorization || '';
-  const match = String(value).match(/^Bearer\\s+(.+)$/i);
+  const match = String(value).match(/^Bearer\s+(.+)$/i);
   return match ? match[1].trim() : '';
 }
 
@@ -26,7 +26,7 @@ export function createSupabaseOwnerAuthenticator({
   allowedOwnerIds = process.env.IZAKHONO_OWNER_USER_IDS,
   fetchImpl = globalThis.fetch
 } = {}) {
-  const base = String(url || '').trim().replace(/\\/+$/, '');
+  const base = String(url || '').trim().replace(/\/+$/, '');
   const secret = String(serviceRoleKey || '').trim();
   const owners = ownerIds(allowedOwnerIds);
   let configurationError = null;
