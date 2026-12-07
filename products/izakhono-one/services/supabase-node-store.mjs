@@ -27,7 +27,7 @@ export function createSupabaseNodeStore({ url=process.env.SUPABASE_URL, key=proc
   async function request(target,options={}) {
     if(!available)return {ok:false,status:503,reason:'supabase_node_store_not_configured',body:null};
     try {
-      const response=await fetchImpl(target,{...options,headers:{...headersFor(schema,secret,Boolean(options.method&&options.method!=='GET')),...(options.headers||{})},signal:options.signal||AbortSignal.timeout(5000)});
+      const response=await fetchImpl(target,{...options,redirect:'error',headers:{...headersFor(schema,secret,Boolean(options.method&&options.method!=='GET')),...(options.headers||{})},signal:options.signal||AbortSignal.timeout(5000)});
       const responseText=await response.text();
       return {ok:response.ok,status:response.status,reason:response.ok?null:'supabase_request_failed',body:parseResponseBody(responseText)};
     } catch(error) { return {ok:false,status:502,reason:'supabase_unreachable',body:null,error:error?.message||String(error)}; }
