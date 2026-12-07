@@ -29,6 +29,7 @@ assert.equal((await store.rotateKey('key-1',{key_id:'key-2'})).ok,true);
 assert.equal((await store.revokeKey('key-2')).ok,true);
 assert.equal(calls.length,7);
 assert.ok(calls.every(call=>call.options.method==='POST'));
+assert.ok(calls.every(call=>call.options.redirect==='error'),'attestation RPC requests must reject redirects');
 assert.ok(calls.every(call=>call.options.headers['content-profile']==='one'));
 assert.ok(calls.every(call=>call.options.headers.authorization==='Bearer test-service-role-key'));
 
