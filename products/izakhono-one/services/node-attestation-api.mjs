@@ -2,7 +2,7 @@ import { createHash, createPublicKey, randomUUID } from 'node:crypto';
 import { createNodeAttestationService } from './node-attestation.mjs';
 import { createSupabaseNodeAttestationStore } from './supabase-node-attestation-store.mjs';
 
-function preparePublicKey(input = {}, nodeId) {
+function preparePublicKey(input = {}, nodeId, actorId) {
   const pem = String(input.public_key_pem || '');
   if (!pem || pem.length > 8192) return { ok:false, status:400, reason:'ed25519_public_key_pem_required' };
   try {
@@ -17,7 +17,7 @@ function preparePublicKey(input = {}, nodeId) {
         algorithm:'Ed25519',
         public_key_pem:key.export({ type:'spki', format:'pem' }),
         fingerprint:createHash('sha256').update(der).digest('hex'),
-        metadata:{ enrollment_source:'owner_authenticated_api' }
+        metadata:{ enrollment_source:'owner_authenticated_api', actor_id:String(actorId||'').trim(), authorization_policy:'FORTRESS', authorization_action:'manage' }
       }
     };
   } catch {
@@ -73,7 +73,7 @@ export function createNodeAttestationApi(options = {}) {
   async function enrollKey(headers, nodeId, input = {}) {
     const authorization = await owner(headers, 'manage');
     if (!authorization.ok) return authorization;
-    const prepared = preparePublicKey(input, nodeId);
+    const prepared = preparePublicKey(input, nodeId, authorization.principal.id);
     if (!prepared.ok) return prepared;
     if (typeof store.enrollKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
     try {
@@ -110,7 +110,7 @@ export function createNodeAttestationApi(options = {}) {
       const active = await store.getActiveNodeKey(nodeId, String(keyId || ''));
       if (!active?.ok) return { ok:false, status:active?.status || 503, reason:active?.reason || 'node_key_lookup_failed' };
       if (!active.key?.active) return { ok:false, status:404, reason:'active_node_key_not_found' };
-      const result = await store.revokeKey(String(keyId || ''));
+      const result = await store.revokeKey(String(keyId || ''), authorization.principal.id);
       return result?.ok
         ? { ok:true, node_id:nodeId, key_id:keyId }
         : { ok:false, status:result?.status || 503, reason:result?.reason || 'key_revocation_failed' };
