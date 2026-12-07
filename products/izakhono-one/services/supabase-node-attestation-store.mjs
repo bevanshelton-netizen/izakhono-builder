@@ -23,6 +23,7 @@ export function createSupabaseNodeAttestationStore({
     try {
       const response=await fetchImpl(base+'/rest/v1/rpc/'+name,{
         method:'POST',
+        redirect:'error',
         headers:headersFor(schema,secret),
         body:JSON.stringify(args),
         signal:AbortSignal.timeout(5000)
