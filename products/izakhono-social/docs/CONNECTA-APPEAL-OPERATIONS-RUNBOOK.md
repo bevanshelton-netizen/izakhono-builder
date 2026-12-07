@@ -25,30 +25,31 @@ Before testing, record:
 
 Confirm the intended runtime and data boundary. Prefer the IZAKHONO-owned CONNECTA environment first. Any external runtime must have a documented purpose, data-flow boundary, access controls, and reversible migration/rollback path. Do not infer production status from a CI run, branch preview, or a URL containing an environment label.
 
-## 1. Owner identity and secret custody
+## 1. Trusted reviewer identity boundary
 
-1. Identify the approved runtime secret manager and its accountable custodians.
-2. Generate a unique, high-entropy owner key inside the approved secret-management process. Do not paste it into ChatGPT, tickets, source control, shell history, screenshots, or evidence.
-3. Provision the key only to the trusted server-side operator runtime. Use separate values for development, staging, and production.
-4. Verify that no browser bundle, public configuration endpoint, source map, client-side request, or public UI contains the key.
-5. Record the secret reference/version identifier, custodian, approval, creation date, rotation interval, and emergency revocation owner—not the secret value.
-6. Demonstrate rotation and revocation in a non-production environment. Confirm the old key is rejected and the replacement works.
-7. Verify that missing, invalid, and revoked keys cannot read the queue or decide appeals.
+1. Record the approved operator identity provider and the server-side verification contract before enabling reviewer access. The current branch uses CONNECTA's local account/password and bearer-session system; it is not evidence of an approved external operator identity provider.
+2. Define the required human identity assurance, including MFA or equivalent controls, reviewer eligibility, account recovery, session expiry, session revocation and emergency disable.
+3. Establish a restricted reviewer-account provisioning process. Public CONNECTA self-registration must never be sufficient to obtain reviewer privileges.
+4. Provision the reviewer only after identity approval. Issue a separate server-managed `appeal_reviewers` grant with only the necessary `can_read_queue` and/or `can_decide` permissions.
+5. Record the named grantor and a meaningful reason. Grant/revoke changes currently require restricted database administration; this procedure is not a substitute for an approved, audited access-management workflow.
+6. Revoke access by revoking the reviewer grant and the person's CONNECTA sessions. Preserve grant history and verify immediate denial. A regrant must create a new history row with an explicit reason and permissions.
+7. Verify queue-read audit events, appeal `reviewer_subject`, moderation-case `reviewer_subject`, and decision audit events use the server-derived account subject. Confirm caller-supplied identity headers/body fields cannot change attribution.
+8. Verify shared `CONNECTA_OWNER_KEY` possession alone is rejected for the appeal routes. Do not provision or distribute this shared key as an appeal-review identity credential.
 
-**Pass evidence:** sanitized secret-manager policy/reference, access-control review, client-bundle inspection result, and redacted positive/negative authorization test results.
+**Pass evidence:** approved identity-provider decision and trust-boundary documentation, reviewer eligibility/provisioning record, session-assurance evidence, grant/revocation records, access review, and sanitized tests proving distinct approved reviewers produce distinct audit identities.
 
 ## 2. Trusted operator access
 
 1. Identify each person authorized to review appeals and the business reason for access.
-2. Provision each reviewer as an individual active CONNECTA account. Appeal review requires that account's normal bearer session plus a server-side, non-revoked row in `appeal_reviewers`. A shared owner key alone does not authorize appeal queue reads or decisions.
+2. Confirm the identity-provider boundary in Section 1 is approved and operational before granting production access. An ordinary self-registered CONNECTA account is not sufficient proof of reviewer identity.
 3. Grant only the required appeal-review permissions: `can_read_queue` and/or `can_decide`. Each permission must be explicitly selected. The grant is account-scoped and does not confer unrelated owner or platform-administrator permissions.
-4. Record the named grantor and a meaningful grant reason in `appeal_reviewers`. Grant/revoke changes must be performed through the approved restricted database-administration process; never expose a public grant endpoint.
+4. Record the named grantor and a meaningful grant reason. Until a dedicated access-management workflow is independently reviewed, use only the approved restricted database-administration process; never expose a public grant endpoint.
 5. Revoke a reviewer by setting `revoked_at`, `revoked_by`, and a non-empty `revocation_reason` on the active grant row. Preserve the row as an access-history record. A later regrant must create a new row with a new grant reason and explicitly selected permissions. Also revoke the person's CONNECTA sessions when their account access ends.
-6. Confirm queue-read audit events, appeal reviewer_subject, moderation-case reviewer_subject, and decision audit events identify the authenticated account UUID. Verify read-only reviewers cannot decide appeals. Client-supplied identity headers or request-body fields must have no effect.
+6. Confirm queue-read audit events, appeal reviewer_subject, moderation-case reviewer_subject, and decision audit events identify the server-authenticated account subject. Verify read-only reviewers cannot decide appeals. Client-supplied identity headers or request-body fields must have no effect.
 7. Restrict access to the administrative routes at the network/identity layer where supported. Verify exact CORS allow-list entries and ensure the public web client cannot access reviewer credentials.
-8. Test joiner, mover, leaver, access-review, and emergency-disable procedures, including immediate rejection after reviewer-grant revocation.
+8. Test joiner, mover, leaver, access-review, and emergency-disable procedures, including immediate rejection after reviewer-grant and session revocation.
 
-**Pass evidence:** approved reviewer roster, grant/revocation records, access review, and sanitized tests proving distinct reviewers produce distinct audit identities.
+**Pass evidence:** approved reviewer roster, trusted identity verification, grant/revocation records, access review, and sanitized tests proving distinct approved reviewers produce distinct audit identities.
 
 ## 3. TLS, proxy identity, and log hygiene
 
