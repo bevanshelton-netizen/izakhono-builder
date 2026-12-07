@@ -46,7 +46,7 @@ const provider=createHttpNodeEvidenceProvider({
  }
 });
 const service=createNodeAttestationService({store,evidenceVerifier:provider,clock});
-const principal={authenticated:true,verified:true,role:'owner'};
+const principal={id:'owner-test-01',authenticated:true,verified:true,session_verified:true,role:'owner'};
 const created=await service.createChallenge({principal,node_id:'NODE01',workload_id:'izakhono-one',environment:'staging',release_digest:'sha256:'+'a'.repeat(64)});
 assert.equal(created.ok,true);
 const statement={
