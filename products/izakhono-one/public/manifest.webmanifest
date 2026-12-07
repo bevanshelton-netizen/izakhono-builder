@@ -1,1 +1,17 @@
-{"name":"IZAKHONO ONE","short_name":"IZAKHONO ONE","description":"African-first unified digital operating layer.","start_url":"/","display":"standalone","background_color":"#06100b","theme_color":"#06100b","icons":[]}
+{
+  "name": "IZAKHONO ONE",
+  "short_name": "IZAKHONO ONE",
+  "description": "African-first unified digital operating layer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06100b",
+  "theme_color": "#06100b",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
