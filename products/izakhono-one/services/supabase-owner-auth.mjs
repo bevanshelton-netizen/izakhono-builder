@@ -46,13 +46,14 @@ export function createSupabaseOwnerAuthenticator({
   let configurationError = null;
   try {
     if (!base || !secret || owners.size === 0 || typeof fetchImpl !== 'function'
+      || schemaName !== 'one'
       || !Number.isInteger(maxTokenAgeSeconds) || maxTokenAgeSeconds < 60 || maxTokenAgeSeconds > 86400
       || sessionIdleTimeoutSeconds === null || !Number.isInteger(sessionIdleTimeoutSeconds) || sessionIdleTimeoutSeconds < 0 || sessionIdleTimeoutSeconds > 31536000
       || typeof clock !== 'function') {
       throw new Error('supabase_owner_auth_configuration_incomplete');
     }
     const parsed = new URL(base);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || (parsed.pathname && parsed.pathname !== '/')) {
       throw new Error('supabase_owner_auth_https_required');
     }
   } catch (error) {
@@ -109,8 +110,8 @@ export function createSupabaseOwnerAuthenticator({
             authorization: 'Bearer ' + secret,
             accept: 'application/json',
             'content-type': 'application/json',
-            'accept-profile': schema,
-            'content-profile': schema
+            'accept-profile': schemaName,
+            'content-profile': schemaName
           },
           body: JSON.stringify({
             p_session_id: claims.session_id,
