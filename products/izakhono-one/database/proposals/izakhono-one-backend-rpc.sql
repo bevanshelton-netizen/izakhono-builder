@@ -38,6 +38,24 @@ begin
       insert into one.node_events(node_id, event_type, correlation_id, payload)
       values (p_payload->>'node_id', p_payload->>'event_type', p_payload->>'correlation_id', coalesce(p_payload->'payload', '{}'::jsonb));
       v_result := jsonb_build_object('ok', true);
+    when 'audit_event_insert' then
+      insert into one.audit_events(event_type, actor_user_id, service_slug, correlation_id, outcome, metadata)
+      values (
+        p_payload->>'event_type',
+        nullif(p_payload->>'actor_user_id', '')::uuid,
+        nullif(p_payload->>'service_slug', ''),
+        nullif(p_payload->>'correlation_id', ''),
+        coalesce(nullif(p_payload->>'outcome', ''), 'recorded'),
+        coalesce(p_payload->'metadata', '{}'::jsonb)
+      );
+      v_result := jsonb_build_object('ok', true);
+    when 'audit_status' then
+      select jsonb_build_object(
+        'persistent', true,
+        'event_count', count(*),
+        'last_event_at', max(created_at)
+      ) into v_result
+      from one.audit_events;
     when 'registry_get' then
       select coalesce(jsonb_agg(to_jsonb(n)), '[]'::jsonb)
         into v_result from one.node_registry as n where n.node_id = p_node_id;
