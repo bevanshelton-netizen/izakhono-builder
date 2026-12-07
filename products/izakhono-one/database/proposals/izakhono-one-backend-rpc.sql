@@ -40,10 +40,13 @@ begin
       values (p_payload->>'node_id', p_payload->>'event_type', p_payload->>'correlation_id', coalesce(p_payload->'payload', '{}'::jsonb));
       insert into one.audit_events(event_type, actor_user_id, service_slug, correlation_id, outcome, metadata)
       values (
-        p_payload->>'event_type', null, 'fortress',
+        p_payload->>'event_type',
+        nullif(p_payload->>'actor_user_id', '')::uuid,
+        'fortress',
         nullif(p_payload->>'correlation_id', ''), 'recorded',
         jsonb_build_object(
           'component', 'node-control',
+          'actor_type', coalesce(nullif(p_payload->>'actor_type', ''), 'node_agent'),
           'node_id', p_payload->>'node_id',
           'payload', coalesce(p_payload->'payload', '{}'::jsonb)
         )
