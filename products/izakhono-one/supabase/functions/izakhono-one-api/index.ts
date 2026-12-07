@@ -369,6 +369,8 @@ async function nodeDb(path,method="GET",body,prefer){
   const params=new URLSearchParams(query);
   let action="",nodeId=null,payload={};
   if(resource==="service_overview"&&method==="GET")action="service_overview";
+  else if(resource==="audit_events"&&method==="GET")action="audit_status";
+  else if(resource==="audit_events"&&method==="POST"){action="audit_event_insert";payload=body||{};}
   else if(resource==="node_control_credentials"&&method==="GET")action="control_credentials";
   else if(resource==="node_agent_credentials"&&method==="GET"){
    action="agent_credential_get";const filter=params.get("node_id")||"";nodeId=filter.startsWith("eq.")?filter.slice(3):null;
@@ -422,8 +424,13 @@ function nodeFortress(action,resource,sensitive=true,principal){
  return{decision:allowed?"allow":"deny",reason:allowed?"authorization_granted":"permission_denied",gate:"FORTRESS",principal:{id:p.id,role:p.role}};
 }
 async function nodeControlEvent(nodeId,eventType,payload={},correlationId=null){
- const r=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,payload},"return=minimal");
- return r.ok;
+ const event=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,payload},"return=minimal");
+ if(!event.ok)return false;
+ const audit=await nodeDb("audit_events","POST",{
+  event_type:eventType,service_slug:"fortress",correlation_id:correlationId,
+  outcome:"recorded",metadata:{component:"node-control",node_id:nodeId,payload}
+ },"return=minimal");
+ return audit.ok;
 }
 async function nodeControlNode(nodeId){
  const r=await nodeDb("node_registry?select=*&node_id=eq."+encodeURIComponent(nodeId)+"&limit=1");
@@ -536,8 +543,12 @@ Deno.serve(async req=>{
    if(action==="owner_session"){const {a,user}=await owner("",req,txt(b.claim_token,512));if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
    if(action==="command_overview"){
      await owner("",req);
-     const snapshot=await nodeDb("service_overview");
+     const [snapshot,auditSnapshot]=await Promise.all([
+       nodeDb("service_overview"),
+       nodeDb("audit_events")
+     ]);
      if(!snapshot.ok||!snapshot.data)return json({ok:false,error:"command_overview_unavailable"},503);
+     const auditAvailable=auditSnapshot.ok&&auditSnapshot.data?.persistent===true;
      return json({
        ok:true,
        health:{status:"ok"},
@@ -545,7 +556,11 @@ Deno.serve(async req=>{
        runtime:{runtime:Array.isArray(snapshot.data.runtime)?snapshot.data.runtime:[]},
        builder:{internalHealthConfigured:false},
        flow:{internalHealthConfigured:false},
-       fortress:{mode:"prepare_only",audit:{persistent:false}}
+       fortress:{mode:"prepare_only",audit:{
+         persistent:auditAvailable,
+         event_count:auditAvailable?Number(auditSnapshot.data.event_count)||0:null,
+         last_event_at:auditAvailable?auditSnapshot.data.last_event_at||null:null
+       }}
      });
    }
    if(action==="setup"){
