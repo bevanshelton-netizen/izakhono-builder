@@ -27,7 +27,7 @@ SELECT one.enroll_node_attestation_key(jsonb_build_object(
   'algorithm', 'Ed25519',
   'public_key_pem', '-----BEGIN PUBLIC KEY----- test fixture -----END PUBLIC KEY-----',
   'fingerprint', repeat('1', 64),
-  'metadata', jsonb_build_object('test', true)
+  'metadata', jsonb_build_object('test', true, 'actor_id', 'fixture-owner', 'authorization_policy', 'FORTRESS', 'authorization_action', 'manage')
 ));
 
 SELECT one.rotate_node_attestation_key('node-key-old', jsonb_build_object(
@@ -36,7 +36,7 @@ SELECT one.rotate_node_attestation_key('node-key-old', jsonb_build_object(
   'algorithm', 'Ed25519',
   'public_key_pem', '-----BEGIN PUBLIC KEY----- replacement fixture -----END PUBLIC KEY-----',
   'fingerprint', repeat('2', 64),
-  'metadata', jsonb_build_object('test', true)
+  'metadata', jsonb_build_object('test', true, 'actor_id', 'fixture-owner', 'authorization_policy', 'FORTRESS', 'authorization_action', 'manage')
 ));
 
 -- First prove mismatch rejection and full rollback when the final audit append fails.
@@ -56,6 +56,7 @@ BEGIN
 
   PERFORM one.create_node_attestation_challenge(jsonb_build_object(
     'challenge_id', v_challenge_id,
+    'created_by', 'fixture-owner',
     'nonce', v_nonce,
     'node_id', 'NODE01',
     'workload_id', 'izakhono-one',
@@ -216,7 +217,7 @@ BEGIN
     IF SQLERRM = 'challenge_replay_was_accepted' THEN RAISE; END IF;
   END;
 
-  PERFORM one.revoke_node_attestation_key('node-key-active');
+  PERFORM one.revoke_node_attestation_key('node-key-active','fixture-owner');
 
   SELECT state, health_evidence_verified, security_evidence_verified
     INTO v_state, v_health, v_security
