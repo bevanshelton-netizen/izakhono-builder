@@ -18,7 +18,6 @@ test("invalid and missing owner credentials return 401", () => {
 test("unverified or mismatched owner identity returns 403", () => {
   for (const message of [
     "owner_email_verification_required",
-    "owner_account_link_requires_existing_owner_credential",
     "owner_credential_email_mismatch",
     "owner_account_inactive",
     "owner_account_identity_mismatch"
@@ -28,6 +27,14 @@ test("unverified or mismatched owner identity returns 403", () => {
       error: "owner_access_denied"
     });
   }
+});
+
+
+test("first owner account link preserves the claim-form code and returns 409", () => {
+  assert.deepEqual(classifyOneApiError(new Error("owner_account_link_requires_existing_owner_credential")), {
+    status: 409,
+    error: "owner_account_link_requires_existing_owner_credential"
+  });
 });
 
 test("database and network failures return a generic 503", () => {
