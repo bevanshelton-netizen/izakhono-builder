@@ -7,7 +7,7 @@ assert.equal((await unavailable.read('node-a')).reason, 'supabase_node_store_not
 
 const calls = [];
 const fetchImpl = async (url, options = {}) => {
-  calls.push({ url, method: options.method || 'GET', body: options.body || null });
+  calls.push({ url, method: options.method || 'GET', body: options.body || null, redirect:options.redirect });
   if (!options.method || options.method === 'GET') {
     return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
   }
@@ -72,6 +72,7 @@ const event = await store.appendEvent({
 });
 assert.equal(event.ok, true);
 assert.deepEqual(calls.map(call => call.method), ['GET', 'GET', 'POST', 'POST', 'POST']);
+assert.ok(calls.every(call=>call.redirect==='error'),'Supabase requests must reject redirects');
 
 
 const beforeRejectedConfigs=calls.length;
