@@ -9,14 +9,16 @@ const publicKeyPem = publicKey.export({ type:'spki', format:'pem' });
 const challenges = new Map();
 const keys = new Map();
 const calls = [];
+const auditActors = [];
 const store = {
-  async enrollKey(record) { keys.set(record.key_id, { ...record, status:'active' }); calls.push('enroll'); return { ok:true }; },
+  async enrollKey(record) { keys.set(record.key_id, { ...record, status:'active' }); auditActors.push({action:'enroll',actor_id:record.metadata?.actor_id,policy:record.metadata?.authorization_policy}); calls.push('enroll'); return { ok:true }; },
   async rotateKey(oldId, record) {
+    auditActors.push({action:'rotate',actor_id:record.metadata?.actor_id,policy:record.metadata?.authorization_policy});
     const old=keys.get(oldId);
     if (!old || old.status!=='active') return { ok:false, status:404, reason:'active_key_not_found' };
     old.status='rotated'; keys.set(record.key_id,{...record,status:'active'}); calls.push('rotate'); return { ok:true };
   },
-  async revokeKey(id) { const key=keys.get(id); if(!key||key.status!=='active')return {ok:false,status:404,reason:'active_key_not_found'};key.status='revoked';calls.push('revoke');return {ok:true}; },
+  async revokeKey(id, actorId) { auditActors.push({action:'revoke',actor_id:actorId,policy:'FORTRESS'}); const key=keys.get(id); if(!key||key.status!=='active')return {ok:false,status:404,reason:'active_key_not_found'};key.status='revoked';calls.push('revoke');return {ok:true}; },
   async createChallenge(challenge) { challenges.set(challenge.challenge_id,{...challenge,used_at:null}); return {ok:true}; },
   async readChallenge(id) { return {ok:true,challenge:challenges.get(id)||null}; },
   async getActiveNodeKey(nodeId,keyId) { const key=keys.get(keyId); return {ok:true,key:key&&key.node_id===nodeId&&key.status==='active'?{...key,active:true}:null}; },
@@ -53,6 +55,8 @@ const firstKey=result.key;
 assert.equal(firstKey.algorithm,'Ed25519');
 assert.equal(firstKey.fingerprint.length,64);
 assert.equal(keys.get(firstKey.key_id).public_key_pem,publicKeyPem);
+assert.equal(keys.get(firstKey.key_id).metadata.actor_id,'test-owner-01');
+assert.equal(keys.get(firstKey.key_id).metadata.authorization_policy,'FORTRESS');
 
 result=await api.createChallenge(noHeaders,{node_id:'NODE01',workload_id:'izakhono-one',environment:'staging',release_digest:'sha256:'+'a'.repeat(64)});
 assert.equal(result.status,401);
@@ -78,9 +82,15 @@ assert.equal(calls.includes('commit'),false);
 const rotated=await api.rotateKey(ownerHeaders,'NODE01',firstKey.key_id,{public_key_pem:publicKeyPem});
 assert.equal(rotated.ok,true);
 assert.equal(keys.get(firstKey.key_id).status,'rotated');
+assert.equal(keys.get(rotated.key.key_id).metadata.actor_id,'test-owner-01','rotation audit metadata must bind the FORTRESS owner');
 const revoked=await api.revokeKey(ownerHeaders,'NODE01',rotated.key.key_id);
 assert.equal(revoked.ok,true);
 assert.equal(keys.get(rotated.key.key_id).status,'revoked');
 assert.deepEqual(calls,['enroll','rotate','revoke']);
+assert.deepEqual(auditActors,[
+  {action:'enroll',actor_id:'test-owner-01',policy:'FORTRESS'},
+  {action:'rotate',actor_id:'test-owner-01',policy:'FORTRESS'},
+  {action:'revoke',actor_id:'test-owner-01',policy:'FORTRESS'}
+]);
 
 console.log('NODE01 attestation API tests: PASS');
