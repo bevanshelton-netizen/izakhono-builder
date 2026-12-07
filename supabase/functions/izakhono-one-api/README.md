@@ -15,3 +15,15 @@ This directory is a source-control mirror of the active Supabase Edge Function r
 - Runtime configuration is supplied through Supabase environment variables; no secret values are stored in this repository.
 - Review and test this snapshot before any future deployment. Compare the provider source hash after every live change to detect drift.
 - Deployment reporting is not independent workload proof. A successful workload must be verified through a separate runtime observation.
+
+
+## Unreleased source-branch changes
+
+The tracked source branch now contains a proposed API error-classification improvement that is **not deployed** to Supabase:
+- invalid/missing owner authentication maps to HTTP 401;
+- unverified or mismatched owner identity maps to HTTP 403;
+- database/network failures map to a generic HTTP 503;
+- malformed JSON maps to HTTP 400;
+- unexpected failures map to a generic HTTP 500.
+
+Database error details are no longer returned to callers. Authentication requirements are unchanged. Regression tests and a dedicated GitHub Actions workflow accompany the change. Treat the provider fingerprint above as provenance for the original deployed v21 snapshot only; it is not a fingerprint of the modified branch contents.
