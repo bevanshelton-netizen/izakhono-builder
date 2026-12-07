@@ -190,20 +190,31 @@ function requireOwner(req, res) {
   return true;
 }
 
-async function requireOwnerRateLimited(req, res, scope, limit) {
-  if (!OWNER_KEY || !safeEqualText(req.headers['x-connecta-owner-key'], OWNER_KEY)) {
-    const withinFailureLimit = await rateLimit(`owner-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
+async function requireAppealReviewerRateLimited(req, res, scope, limit) {
+  const account = await accountFromRequest(req);
+  if (!account) {
+    const withinFailureLimit = await rateLimit(`appeal-review-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
     send(res, withinFailureLimit ? 401 : 429, {
       ok: false,
-      error: withinFailureLimit ? 'Owner authorization required' : 'Too many failed owner authorization attempts',
+      error: withinFailureLimit ? 'Reviewer authentication required' : 'Too many failed reviewer authentication attempts',
     });
-    return false;
+    return null;
   }
-  if (!(await rateLimit(`owner-${scope}:${remoteKey(req)}`, limit, 900))) {
-    send(res, 429, { ok: false, error: 'Owner appeal endpoint rate limit reached' });
-    return false;
+
+  const grant = await query(
+    'select 1 from appeal_reviewers where account_id=$1 and revoked_at is null limit 1',
+    [account.id],
+  );
+  if (!grant.rowCount) {
+    await rateLimit(`appeal-review-access-denied:${scope}:${account.id}`, 20, 900);
+    send(res, 403, { ok: false, error: 'Appeal reviewer access is not granted' });
+    return null;
   }
-  return true;
+  if (!(await rateLimit(`appeal-review:${scope}:${account.id}`, limit, 900))) {
+    send(res, 429, { ok: false, error: 'Appeal reviewer endpoint rate limit reached' });
+    return null;
+  }
+  return account;
 }
 
 async function audit(eventType, accountId = null, targetType = null, targetId = null, detail = {}) {
@@ -906,23 +917,25 @@ async function route(req, res) {
 
 
   if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
-    if (!(await requireOwnerRateLimited(req, res, 'appeal-queue', 30))) return;
+    const reviewer = await requireAppealReviewerRateLimited(req, res, 'appeal-queue', 30);
+    if (!reviewer) return;
     const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
     const appeals = await listSafetyAppeals({ limit, offset });
     await query(
       `insert into audit_events(actor_subject,event_type,target_type,detail)
-       values('owner','safety.appeal_queue_viewed','appeal_queue',$1::jsonb)`,
-      [JSON.stringify({ limit, offset })],
+       values($1,'safety.appeal_queue_viewed','appeal_queue',$2::jsonb)`,
+      [reviewer.id, JSON.stringify({ limit, offset })],
     );
     return send(res, 200, { ok: true, appeals, limit, offset });
   }
   const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
-    if (!(await requireOwnerRateLimited(req, res, 'appeal-decision', 20))) return;
+    const reviewer = await requireAppealReviewerRateLimited(req, res, 'appeal-decision', 20);
+    if (!reviewer) return;
     const body = await readJson(req);
     const action = parseAppealDecision(body?.action);
     const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 2000) : '';
-    const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: 'owner', note });
+    const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: reviewer.id, note });
     if (result.error) return send(res, result.conflict ? 409 : 400, { ok: false, ...result });
     return send(res, 200, { ok: true, ...result });
   }
