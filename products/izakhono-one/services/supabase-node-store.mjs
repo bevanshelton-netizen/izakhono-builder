@@ -6,8 +6,7 @@ function headersFor(schema, key, write = false) {
 function parseResponseBody(value) { if (!value) return null; try { return JSON.parse(value); } catch { return null; } }
 function trustedSupabaseBase(value) {
   try {
-    const raw=String(value||'').trim().replace(/\\/+$/,'');
-    const parsed=new URL(raw);
+    const parsed=new URL(String(value||'').trim());
     if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||(parsed.pathname&&parsed.pathname!=='/'))return null;
     return parsed.origin;
   } catch { return null; }
