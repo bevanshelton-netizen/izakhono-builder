@@ -18,14 +18,17 @@ concurrency:
 
 jobs:
   prepare-and-publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     defaults:
       run:
         working-directory: products/izakhono-one
     steps:
-      - name: Checkout approved source
+      - name: Checkout protected main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
