@@ -39,7 +39,7 @@ SELECT one.enroll_node_attestation_key(jsonb_build_object(
   'algorithm', 'Ed25519',
   'public_key_pem', '-----BEGIN PUBLIC KEY----- race fixture -----END PUBLIC KEY-----',
   'fingerprint', repeat('3', 64),
-  'metadata', jsonb_build_object('test', true)
+  'metadata', jsonb_build_object('test', true, 'actor_id', 'fixture-owner', 'authorization_policy', 'FORTRESS', 'authorization_action', 'manage')
 ));
 
 DO $$
@@ -54,6 +54,7 @@ BEGIN
   v_expires := v_issued + interval '55 seconds';
   PERFORM one.create_node_attestation_challenge(jsonb_build_object(
     'challenge_id', v_challenge,
+    'created_by', 'fixture-owner',
     'nonce', v_nonce,
     'node_id', 'NODE01-RACE',
     'workload_id', 'izakhono-one',
