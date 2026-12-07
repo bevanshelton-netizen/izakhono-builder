@@ -237,6 +237,10 @@ try {
   }
   const queueLimited = await fetch(`${base}/v1/admin/appeals`);
   assert.equal(queueLimited.status, 429);
+  const ownerQueueAfterFailures = await fetch(`${base}/v1/admin/appeals?limit=10`, {
+    headers: { 'x-connecta-owner-key': ownerKey },
+  });
+  assert.equal(ownerQueueAfterFailures.status, 200);
 
   for (let attempt = 0; attempt < 29; attempt += 1) {
     const response = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
@@ -252,6 +256,12 @@ try {
     body: JSON.stringify({ action: 'upheld', note: 'Synthetic rate-limit probe.' }),
   });
   assert.equal(decisionLimited.status, 429);
+  const ownerDecisionAfterFailures = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', 'x-connecta-owner-key': ownerKey },
+    body: JSON.stringify({ action: 'upheld', note: 'Authenticated owner remains available after failed-key throttling.' }),
+  });
+  assert.equal(ownerDecisionAfterFailures.status, 409);
 
   console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization, audit attribution and privileged-route rate limits.');
 } finally {
