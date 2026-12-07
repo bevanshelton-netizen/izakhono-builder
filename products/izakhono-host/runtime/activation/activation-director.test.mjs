@@ -25,10 +25,12 @@ function completeInput() {
   };
 }
 
-test('complete independent evidence can pass the web-hosting production gate', () => {
+test('complete evidence packet becomes eligible for trusted final review, never self-declares LIVE', () => {
   const result = evaluateActivation(completeInput(), { now });
-  assert.equal(result.decision, 'LIVE_ACCEPTANCE_EVIDENCE_COMPLETE');
-  assert.equal(result.public_live, true);
+  assert.equal(result.decision, 'READY_FOR_TRUSTED_FINALIZATION');
+  assert.equal(result.ready_for_final_review, true);
+  assert.equal(result.public_live, false);
+  assert.equal(result.promotion_authorized, false);
   assert.equal(result.blockers.length, 0);
 });
 
@@ -43,7 +45,7 @@ test('NODE01 cannot be represented as a physical host', () => {
 test('missing owner approval blocks all production acceptance', () => {
   const input = completeInput();
   delete input.approvals.owner;
-  assert.equal(evaluateActivation(input, { now }).public_live, false);
+  assert.equal(evaluateActivation(input, { now }).ready_for_final_review, false);
 });
 
 test('external compute requires FORTRESS approval and explicit ZAR cost approval', () => {
@@ -51,16 +53,16 @@ test('external compute requires FORTRESS approval and explicit ZAR cost approval
   input.execution_host.ownership = 'approved-external';
   input.execution_host.cost = { approved: true, monthly_minor: 250000, currency: 'ZAR' };
   input.approvals.external_capacity = approval(`external-capacity:${hostId}`);
-  assert.equal(evaluateActivation(input, { now }).public_live, true);
+  assert.equal(evaluateActivation(input, { now }).ready_for_final_review, true);
   delete input.approvals.external_capacity;
-  assert.equal(evaluateActivation(input, { now }).public_live, false);
+  assert.equal(evaluateActivation(input, { now }).ready_for_final_review, false);
 });
 
-test('stale evidence cannot make hosting live', () => {
+test('stale evidence cannot pass final review', () => {
   const input = completeInput();
   input.evidence.tls.observed_at = '2026-12-05T00:00:00.000Z';
   const result = evaluateActivation(input, { now });
-  assert.equal(result.public_live, false);
+  assert.equal(result.ready_for_final_review, false);
   assert.ok(result.blockers.some(item => item.gate === 'tls' && item.reason === 'evidence_missing_or_stale'));
 });
 
@@ -68,7 +70,7 @@ test('evidence for another host or release cannot be replayed', () => {
   const input = completeInput();
   input.evidence.runtime_health.subject.execution_host_id = 'other-host';
   const result = evaluateActivation(input, { now });
-  assert.equal(result.public_live, false);
+  assert.equal(result.ready_for_final_review, false);
   assert.ok(result.blockers.some(item => item.gate === 'runtime_health' && item.reason === 'evidence_subject_mismatch'));
 });
 
@@ -76,7 +78,7 @@ test('operator self-report is not independent acceptance evidence', () => {
   const input = completeInput();
   input.evidence.public_dns.source = 'operator-self-report';
   const result = evaluateActivation(input, { now });
-  assert.equal(result.public_live, false);
+  assert.equal(result.ready_for_final_review, false);
   assert.ok(result.blockers.some(item => item.gate === 'public_dns'));
 });
 
@@ -84,7 +86,7 @@ test('undersized host cannot pass production capacity', () => {
   const input = completeInput();
   input.execution_host.capacity.ram_gib = 8;
   const result = evaluateActivation(input, { now });
-  assert.equal(result.public_live, false);
+  assert.equal(result.ready_for_final_review, false);
   assert.ok(result.blockers.some(item => item.gate === 'capacity'));
 });
 
@@ -94,7 +96,7 @@ test('external fallback without cost approval is blocked', () => {
   input.approvals.external_capacity = approval(`external-capacity:${hostId}`);
   input.execution_host.cost = { approved: false, monthly_minor: 0, currency: 'ZAR' };
   const result = evaluateActivation(input, { now });
-  assert.equal(result.public_live, false);
+  assert.equal(result.ready_for_final_review, false);
   assert.ok(result.blockers.some(item => item.gate === 'cost_approval'));
 });
 
