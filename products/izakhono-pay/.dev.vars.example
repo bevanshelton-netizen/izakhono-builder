@@ -1,15 +1,15 @@
-# Never commit real values. Copy to .dev.vars for local use only.
+# Local development template only. Never commit real credentials.
+# The default mode is isolated mock mode; no external payment provider is called.
 ADMIN_SECRET=replace-me
 IZAKHONO_INTERNAL_API_KEY=replace-me
 PAY_FLOW_TOKEN=replace-me-with-a-separate-flow-adapter-token
 
-# iKhokha iK Pay API: production use requires verified live keys and live-mode acceptance.\nIKHOKHA_APP_ID=\nIKHOKHA_APP_SECRET=\nIKHOKHA_MODE=live\nIKHOKHA_ENABLED=true\n\n# Paystack: use your own test or live secret key.
-PAYSTACK_SECRET_KEY=
+# I-Pay provider policy: iKhokha is the sole external provider.
+# Keep live checkout disabled until all launch evidence and activation gates are verified.
+IKHOKHA_APP_ID=
+IKHOKHA_APP_SECRET=
+IKHOKHA_MODE=live
+IKHOKHA_ENABLED=false
 
-# PayFast: use your own merchant credentials in production.
-PAYFAST_MERCHANT_ID=
-PAYFAST_MERCHANT_KEY=
-PAYFAST_PASSPHRASE=
-
-# mock | sandbox | live
+# mock | live (live requires the independently verified production gate)
 PAYMENT_MODE=mock
