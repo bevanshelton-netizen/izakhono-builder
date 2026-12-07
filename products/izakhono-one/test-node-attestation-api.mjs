@@ -29,6 +29,7 @@ const ownerHeaders={'x-test-owner':'owner-verified'};
 const noHeaders={};
 const spoofedHeaders={'x-test-owner':'spoofed'};
 const ownerWithoutSessionHeaders={'x-test-owner':'owner-without-session-check'};
+let result;
 assert.equal(api.contract.fortress_authorization_configured,true);
 assert.equal(api.contract.fortress_authorization,'required_for_owner_admin_actions');
 result=await blockedApi.enrollKey(ownerHeaders,'NODE01',{public_key_pem:publicKeyPem});
@@ -38,7 +39,7 @@ result=await noFortressApi.enrollKey(ownerHeaders,'NODE01',{public_key_pem:publi
 assert.equal(result.status,503);
 assert.equal(result.reason,'fortress_authorization_unavailable');
 
-let result=await api.enrollKey(noHeaders,'NODE01',{public_key_pem:publicKeyPem});
+result=await api.enrollKey(noHeaders,'NODE01',{public_key_pem:publicKeyPem});
 assert.equal(result.status,401);
 result=await api.enrollKey(ownerWithoutSessionHeaders,'NODE01',{public_key_pem:publicKeyPem});
 assert.equal(result.status,401,'verified owner identity without session verification must be denied');
