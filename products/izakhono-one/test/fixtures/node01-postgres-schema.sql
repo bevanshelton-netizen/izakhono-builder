@@ -5,10 +5,15 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticator') THEN CREATE ROLE authenticator NOLOGIN; END IF;
 END $$;
 
 CREATE SCHEMA one;
 GRANT USAGE ON SCHEMA one TO service_role;
+
+CREATE SCHEMA auth;
+CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid NOT NULL);
+REVOKE ALL ON TABLE auth.sessions FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE one.node_registry (
   node_id text PRIMARY KEY,
