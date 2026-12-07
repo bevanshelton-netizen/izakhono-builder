@@ -66,8 +66,8 @@ export function createSupabaseNodeAttestationStore({
       const result=await rpc('rotate_node_attestation_key',{p_old_key_id:oldKeyId,p_key:keyRecord});
       return result.ok?{ok:result.body?.ok===true,body:result.body}:{ok:false,status:result.status,reason:result.reason};
     },
-    async revokeKey(keyId) {
-      const result=await rpc('revoke_node_attestation_key',{p_key_id:keyId});
+    async revokeKey(keyId, actorId) {
+      const result=await rpc('revoke_node_attestation_key',{p_key_id:keyId,p_actor_id:actorId});
       return result.ok?{ok:result.body?.ok===true,body:result.body}:{ok:false,status:result.status,reason:result.reason};
     }
   };
