@@ -193,10 +193,11 @@ function requireOwner(req, res) {
 async function requireOwnerRateLimited(req, res, scope, limit) {
   if (!OWNER_KEY || !safeEqualText(req.headers['x-connecta-owner-key'], OWNER_KEY)) {
     const withinFailureLimit = await rateLimit(`owner-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
-    return send(res, withinFailureLimit ? 401 : 429, {
+    send(res, withinFailureLimit ? 401 : 429, {
       ok: false,
       error: withinFailureLimit ? 'Owner authorization required' : 'Too many failed owner authorization attempts',
-    }) && false;
+    });
+    return false;
   }
   if (!(await rateLimit(`owner-${scope}:${remoteKey(req)}`, limit, 900))) {
     send(res, 429, { ok: false, error: 'Owner appeal endpoint rate limit reached' });
