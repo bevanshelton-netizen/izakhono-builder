@@ -18,6 +18,7 @@ assert.match(sql,/node\.attestation\.verified/);
 assert.match(sql,/CREATE OR REPLACE FUNCTION one\\.is_auth_session_active\\(p_session_id uuid, p_user_id uuid\\)[\\s\\S]*RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER[\\s\\S]*FROM auth\\.sessions AS s[\\s\\S]*s\\.id = p_session_id[\\s\\S]*s\\.user_id = p_user_id[\\s\\S]*s\\.not_after/);
 assert.match(sql,/REVOKE ALL ON FUNCTION one\\.is_auth_session_active\\(uuid,uuid\\) FROM PUBLIC, anon, authenticated/);
 assert.match(sql,/GRANT EXECUTE ON FUNCTION one\\.is_auth_session_active\\(uuid,uuid\\) TO service_role/);
+assert.match(sql,/migration_role_must_have_auth_sessions_select_for_session_check/);
 console.log('NODE01 attestation SQL proposal structure: PASS');
 
 assert.match(sql,/RETURN to_jsonb\(v_row\);\s*END \$\$;\s*CREATE OR REPLACE FUNCTION one\.read_node_attestation_challenge/,'challenge RPC must have a valid dollar-quoted function terminator');
