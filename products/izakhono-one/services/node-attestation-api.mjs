@@ -32,8 +32,8 @@ export function createNodeAttestationApi(options = {}) {
     if (typeof authenticateOwner !== 'function') return null;
     try {
       const principal = await authenticateOwner(headers);
-      if (!principal || principal.authenticated !== true || principal.verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) return null;
-      return { id:String(principal.id), role:'owner', authenticated:true, verified:true };
+      if (!principal || principal.authenticated !== true || principal.verified !== true || principal.session_verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) return null;
+      return { id:String(principal.id), role:'owner', authenticated:true, verified:true, session_verified:true };
     } catch { return null; }
   }
   const service = createNodeAttestationService({
@@ -107,7 +107,7 @@ export function createNodeAttestationApi(options = {}) {
   return {
     store,
     service,
-    contract:{ owner_auth:'verified_identity_callback_required', key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function' },
+    contract:{ owner_auth:'verified_identity_and_active_session_callback_required', session_verification_required:true, key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function' },
     enrollKey,
     rotateKey,
     revokeKey,
