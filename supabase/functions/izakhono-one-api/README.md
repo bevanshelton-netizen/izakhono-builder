@@ -1,0 +1,17 @@
+# izakhono-one-api source snapshot
+
+This directory is a source-control mirror of the active Supabase Edge Function retrieved from project `yfawrenhudjomhnglfhq` on 2026-12-07.
+
+- Deployed function version: `21`
+- Deployed function ID: `973dab36-c67f-4e74-b10d-b7b380394b55`
+- Entrypoint: `index.ts`
+- Shared helper: `_shared/owner-auth.mjs`
+- Deployed source SHA-256 (provider metadata): `878c0d50849e4082fa9bcd123809705ea0abaec5fe0389b31cc65534a609c3b5`
+
+## Important controls
+
+- This is a source snapshot only. It does not deploy or modify the live function.
+- The live function has platform JWT verification disabled because it performs its own owner/NODE authentication. The matching Supabase config entry records that behaviour. Do not remove or weaken the internal authentication checks.
+- Runtime configuration is supplied through Supabase environment variables; no secret values are stored in this repository.
+- Review and test this snapshot before any future deployment. Compare the provider source hash after every live change to detect drift.
+- Deployment reporting is not independent workload proof. A successful workload must be verified through a separate runtime observation.
