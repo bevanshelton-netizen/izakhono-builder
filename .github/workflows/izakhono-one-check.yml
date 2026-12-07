@@ -24,3 +24,31 @@ jobs:
       - run: node --check server.mjs
       - run: npm run preflight
       - run: npm test
+
+      - name: Verify deployed owner Command Centre endpoint
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const base = "https://yfawrenhudjomhnglfhq.supabase.co";
+          const url = base + "/functions/v1/izakhono-one-api?command_centre=1";
+          const page = await fetch(url, { headers: { accept: "text/html" }, signal: AbortSignal.timeout(20000) });
+          const html = await page.text();
+          const type = page.headers.get("content-type") || "";
+          if (!page.ok || !type.toLowerCase().includes("text/html") ||
+              !html.includes("id=\"owner-auth\"") ||
+              !html.includes("id=\"owner-claim-form\"") ||
+              html.includes('src="./command.js"') ||
+              html.includes('src="./owner-auth-ui.js"')) {
+            throw new Error("Public owner Command Centre endpoint failed HTTP/content verification: " + page.status + " " + type);
+          }
+          const denied = await fetch(base + "/functions/v1/izakhono-one-api", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "command_overview" }),
+            signal: AbortSignal.timeout(15000)
+          });
+          const result = await denied.json().catch(() => ({}));
+          if (denied.ok || result.ok === true) throw new Error("Unauthenticated owner overview unexpectedly succeeded");
+          console.log("IZAKHONO_ONE_COMMAND_CENTRE_HTTPS=VERIFIED");
+          console.log("IZAKHONO_ONE_OWNER_OVERVIEW_AUTH_GATE=VERIFIED");
+          NODE
