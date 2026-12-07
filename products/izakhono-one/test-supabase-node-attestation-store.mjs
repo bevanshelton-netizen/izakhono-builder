@@ -26,12 +26,13 @@ assert.equal(key.key.active,true);
 assert.equal((await store.commitVerifiedAttestation({challenge_id:'c'})).ok,true);
 assert.equal((await store.enrollKey({key_id:'key-1'})).ok,true);
 assert.equal((await store.rotateKey('key-1',{key_id:'key-2'})).ok,true);
-assert.equal((await store.revokeKey('key-2')).ok,true);
+assert.equal((await store.revokeKey('key-2','owner-uuid')).ok,true);
 assert.equal(calls.length,7);
 assert.ok(calls.every(call=>call.options.method==='POST'));
 assert.ok(calls.every(call=>call.options.redirect==='error'),'attestation RPC requests must reject redirects');
 assert.ok(calls.every(call=>call.options.headers['content-profile']==='one'));
 assert.ok(calls.every(call=>call.options.headers.authorization==='Bearer test-service-role-key'));
+assert.equal(JSON.parse(calls.at(-1).options.body).p_actor_id,'owner-uuid');
 
 const badId=await store.readChallenge('not-a-uuid');
 assert.equal(badId.ok,false);
