@@ -264,7 +264,7 @@ BEGIN
 END $$;
 
 
-DO $
+DO $$
 BEGIN
   IF NOT one.is_auth_session_active(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -321,6 +321,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'session_check_must_be_security_definer';
   END IF;
-END $;
+END $$;
 
 SELECT 'NODE01_POSTGRES_ATTESTATION_INTEGRATION=PASS' AS result;
