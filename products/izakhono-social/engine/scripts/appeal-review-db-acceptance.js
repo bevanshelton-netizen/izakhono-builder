@@ -222,7 +222,7 @@ try {
 
   console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization and audit attribution.');
 } finally {
-  if (appealIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [appealIds]);
+  if (appealIds.length || accountIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [[...appealIds, ...accountIds]]);
   if (caseIds.length) await query('delete from moderation_cases where id = any($1::uuid[])', [caseIds]);
   if (accountIds.length) await query('delete from accounts where id = any($1::uuid[])', [accountIds]);
   await db.end();
