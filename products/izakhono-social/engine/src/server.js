@@ -890,6 +890,9 @@ async function route(req, res) {
 
 
   if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
+    if (!(await rateLimit(`owner-appeal-queue:${remoteKey(req)}`, 30, 900))) {
+      return send(res, 429, { ok: false, error: 'Owner appeal queue rate limit reached' });
+    }
     if (!requireOwner(req, res)) return;
     const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
     const appeals = await listSafetyAppeals({ limit, offset });
@@ -902,6 +905,9 @@ async function route(req, res) {
   }
   const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
+    if (!(await rateLimit(`owner-appeal-decision:${remoteKey(req)}`, 20, 900))) {
+      return send(res, 429, { ok: false, error: 'Owner appeal decision rate limit reached' });
+    }
     if (!requireOwner(req, res)) return;
     const body = await readJson(req);
     const action = parseAppealDecision(body?.action);
