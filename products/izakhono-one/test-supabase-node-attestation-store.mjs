@@ -47,4 +47,19 @@ const failing=createSupabaseNodeAttestationStore({
 const failure=await failing.commitVerifiedAttestation({});
 assert.equal(failure.ok,false);
 assert.equal(failure.status,500);
+
+const beforeRejectedConfigs=calls.length;
+for (const config of [
+  {url:'http://example.supabase.co',key:'secret'},
+  {url:'https://user:password@example.supabase.co',key:'secret'},
+  {url:'https://example.supabase.co/untrusted-path',key:'secret'},
+  {url:'https://example.supabase.co?next=https://attacker.example',key:'secret'},
+  {url:'https://example.supabase.co',key:'secret',schema:'public'}
+]) {
+  const rejected=createSupabaseNodeAttestationStore({...config,fetchImpl});
+  assert.equal(rejected.contract.available,false);
+  assert.equal((await rejected.createChallenge({})).ok,false);
+}
+assert.equal(calls.length,beforeRejectedConfigs,'invalid Supabase origins/schemas must never receive the service-role key');
+
 console.log('supabase-node-attestation-store: all tests passed');
