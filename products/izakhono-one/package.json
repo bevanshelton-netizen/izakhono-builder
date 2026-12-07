@@ -31,7 +31,8 @@
     "node-attestation-sql-proposal": "node test-node-attestation-sql-proposal.mjs",
     "node-evidence-provider": "node test-http-node-evidence-provider.mjs && npm run node-attestation-e2e",
     "node-attestation-e2e": "node test-node-attestation-end-to-end.mjs",
-    "owner-session-sql": "node test-owner-session-validation-sql-proposal.mjs"
+    "owner-session-sql": "node test-owner-session-validation-sql-proposal.mjs && npm run postgrest-schema-sql",
+    "postgrest-schema-sql": "node test-postgrest-one-schema-exposure-proposal.mjs"
   },
   "engines": {
     "node": ">=20"
