@@ -50,7 +50,7 @@ export function createNodeAttestationService({
   evidenceVerifier,
   clock = () => Date.now(),
   challengeTtlMs = 60_000,
-  authorizeOwner = principal => Boolean(principal?.authenticated && principal?.verified && ['owner', 'admin'].includes(principal?.role))
+  authorizeOwner = principal => Boolean(principal?.authenticated === true && principal?.verified === true && principal?.session_verified === true && principal?.role === 'owner' && String(principal?.id || '').trim())
 } = {}) {
   if (!store) throw new TypeError('attestation_store_required');
   const ttl = Math.min(Math.max(Number(challengeTtlMs) || 60_000, 1_000), 60_000);
