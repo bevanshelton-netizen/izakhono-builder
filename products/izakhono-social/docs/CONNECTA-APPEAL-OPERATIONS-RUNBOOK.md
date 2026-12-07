@@ -41,10 +41,10 @@ Confirm the intended runtime and data boundary. Prefer the IZAKHONO-owned CONNEC
 
 1. Identify each person authorized to review appeals and the business reason for access.
 2. Provision each reviewer as an individual active CONNECTA account. Appeal review requires that account's normal bearer session plus a server-side, non-revoked row in `appeal_reviewers`. A shared owner key alone does not authorize appeal queue reads or decisions.
-3. Grant only the appeal-review capability. The grant is account-scoped and does not confer unrelated owner or platform-administrator permissions.
+3. Grant only the required appeal-review permissions: `can_read_queue` and/or `can_decide`. Each permission must be explicitly selected. The grant is account-scoped and does not confer unrelated owner or platform-administrator permissions.
 4. Record the named grantor and a meaningful grant reason in `appeal_reviewers`. Grant/revoke changes must be performed through the approved restricted database-administration process; never expose a public grant endpoint.
-5. Revoke a reviewer by setting `revoked_at`, `revoked_by`, and a non-empty `revocation_reason`. Preserve the row as an access-history record. Also revoke the person's CONNECTA sessions when their account access ends.
-6. Confirm queue-read audit events, appeal reviewer_subject, moderation-case reviewer_subject, and decision audit events identify the authenticated account UUID. Client-supplied identity headers or request-body fields must have no effect.
+5. Revoke a reviewer by setting `revoked_at`, `revoked_by`, and a non-empty `revocation_reason` on the active grant row. Preserve the row as an access-history record. A later regrant must create a new row with a new grant reason and explicitly selected permissions. Also revoke the person's CONNECTA sessions when their account access ends.
+6. Confirm queue-read audit events, appeal reviewer_subject, moderation-case reviewer_subject, and decision audit events identify the authenticated account UUID. Verify read-only reviewers cannot decide appeals. Client-supplied identity headers or request-body fields must have no effect.
 7. Restrict access to the administrative routes at the network/identity layer where supported. Verify exact CORS allow-list entries and ensure the public web client cannot access reviewer credentials.
 8. Test joiner, mover, leaver, access-review, and emergency-disable procedures, including immediate rejection after reviewer-grant revocation.
 
