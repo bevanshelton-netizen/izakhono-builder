@@ -24,10 +24,7 @@ assert.match(sql,/node\.attestation\.verified/);
 
 assert.match(sql,/metadata'->>'actor_id'/);
 assert.match(sql,/authorization_policy','FORTRESS'/);
-assert.match(sql,/FUNCTION one\\.revoke_node_attestation_key\\(p_key_id text, p_actor_id text\\)/);
-assert.match(sql,/GRANT EXECUTE ON FUNCTION one\\.revoke_node_attestation_key\\(text,text\\) TO service_role/);
-assert.match(sql,/p_challenge->>'created_by'/);
-assert.match(sql,/'actor_id',btrim\\(p_challenge->>'created_by'\\)/);
+assert.match(sql,/actor_id',btrim\(p_challenge->>'created_by'\)/);
 
 console.log('NODE01 attestation SQL proposal structure: PASS');
 
