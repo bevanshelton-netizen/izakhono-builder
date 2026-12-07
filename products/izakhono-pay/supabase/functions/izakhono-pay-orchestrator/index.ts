@@ -26,9 +26,12 @@ Deno.serve(async(req)=>{
     }
     if(action==="status") return json({ok:false,error:"direct_status_mutation_disabled",reason:"Payment status may only change after provider-specific authoritative reconciliation."},403);
     if(action==="request_refund"){
-      const {data,error}=await sb.rpc("pay_request_refund",{p_external_reference:String(b.external_reference),p_amount:Number(b.amount),p_currency:String(b.currency),p_idempotency_key:String(b.idempotency_key||`${b.external_reference}:refund:${b.amount}`),p_provider:String(b.provider||"ikhokha"),p_reason:b.reason??null});
-      if(error) throw error;
-      return json({ok:true,refund:data,mode:"controlled_pilot",money_movement:false});
+      return json({
+        ok:false,
+        error:"refund_request_not_available",
+        reason:"Refund requests require a merchant-scoped workflow and operator approval. The general authenticated orchestrator cannot create refund records.",
+        money_movement:false
+      },403);
     }
     if(action==="reconciliation_summary"){
       const {data,error}=await sb.rpc("pay_reconciliation_summary",{p_provider:b.provider?String(b.provider):null});
