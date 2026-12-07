@@ -163,6 +163,26 @@ jobs:
           PY
           node --check /tmp/izakhono-owner-ui.js
 
+      - name: Validate IZAKHONO HOST runtime and Control Centre API
+        run: |
+          node --check products/izakhono-host/runtime/control-plane/server.mjs
+          npm --prefix products/izakhono-host/runtime/control-plane run smoke
+
+      - name: Validate IZAKHONO Control Centre dashboard
+        run: npm run control-centre:validate
+
+      - name: Validate IZAKHONO Control Centre operation contract
+        run: npm run control-centre:operations:test
+
+      - name: Validate IZAKHONO Control Centre durable operation store
+        run: npm run control-centre:store:test
+
+      - name: Validate IZAKHONO Control Centre owner BFF security boundary
+        run: npm run control-centre:owner-bff:test
+
+      - name: Validate IZAKHONO Control Centre policy-gated operation service
+        run: npm run control-centre:operation-service:test
+
       - name: Validate generated release-channel pack
         shell: bash
         run: |

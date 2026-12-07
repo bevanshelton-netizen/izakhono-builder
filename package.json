@@ -78,7 +78,12 @@
     "code-agent:typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler products/izakhono-code-agent/src/index.ts products/izakhono-code-agent/src/worker.ts",
     "code-agent:runner-check": "node --check products/izakhono-code-agent/runner/server.mjs",
     "code-agent:runner-test": "node products/izakhono-code-agent/runner/server.test.mjs",
-    "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc"
+    "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc",
+    "control-centre:validate": "node products/izakhono-control-centre/console/validate.mjs",
+    "control-centre:operations:test": "node products/izakhono-control-centre/operations.test.mjs",
+    "control-centre:store:test": "node products/izakhono-control-centre/operation-store.test.mjs",
+    "control-centre:owner-bff:test": "node products/izakhono-control-centre/owner-bff.test.mjs",
+    "control-centre:operation-service:test": "node products/izakhono-control-centre/operation-service.test.mjs"
   },
   "dependencies": {
     "wrangler": "4.127.1"

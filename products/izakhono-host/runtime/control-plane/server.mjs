@@ -108,6 +108,45 @@ const server = http.createServer(async (req, res) => {
   if (!url.pathname.startsWith('/api/')) return serveSite(req, res);
   if (!authorized(req)) return json(res, 401, {ok:false,error:'Unauthorized'});
 
+  if (req.method === 'GET' && url.pathname === '/api/control-centre/v1/overview') {
+    // Server-to-server endpoint: the authenticated owner portal/BFF must inject
+    // the runtime bearer token. Never expose HOST_RUNTIME_TOKEN to browser code.
+    const state = await loadState();
+    const now = new Date().toISOString();
+    const applications = Array.isArray(state.sites) ? state.sites : [];
+    const deployments = Array.isArray(state.deployments) ? state.deployments : [];
+    const recentOperations = deployments.slice(-20).reverse().map(item => ({
+      id: String(item.id || ''),
+      title: String(item.action || 'runtime operation').slice(0, 120),
+      detail: String(item.site_id || 'runtime').slice(0, 160),
+      status: String(item.status || 'recorded').toUpperCase() === 'VERIFIED' ? 'SUCCEEDED' : String(item.status || 'RECORDED').toUpperCase(),
+      completedAt: item.created_at || null,
+      evidenceId: null
+    }));
+    const overview = {
+      schemaVersion: '1.0',
+      evidenceState: 'PARTIAL',
+      generatedAt: now,
+      summary: {
+        applications: applications.length,
+        executionHosts: null,
+        healthyNodes: null,
+        openIncidents: null
+      },
+      inventory: [],
+      approvals: [],
+      recentOperations,
+      sources: {
+        applications: { status: 'VERIFIED', observedAt: now, reasonCode: 'PERSISTED_HOST_SITE_REGISTRY' },
+        runtimeAgentInventory: { status: 'UNAVAILABLE', reasonCode: 'NO_AUTHENTICATED_NODE_AGENT_FEED' },
+        approvals: { status: 'UNAVAILABLE', reasonCode: 'APPROVAL_SERVICE_NOT_CONNECTED' },
+        operations: { status: 'VERIFIED', observedAt: now, reasonCode: 'PERSISTED_HOST_DEPLOYMENT_HISTORY' },
+        incidents: { status: 'UNAVAILABLE', reasonCode: 'INCIDENT_SERVICE_NOT_CONNECTED' }
+      }
+    };
+    return json(res, 200, overview);
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/sites') {
     const state=await loadState();
     return json(res, 200, {ok:true,sites:state.sites});
