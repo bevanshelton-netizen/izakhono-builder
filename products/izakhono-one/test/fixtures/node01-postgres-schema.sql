@@ -12,7 +12,13 @@ CREATE SCHEMA one;
 GRANT USAGE ON SCHEMA one TO service_role;
 
 CREATE SCHEMA auth;
-CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid NOT NULL);
+CREATE TABLE auth.sessions (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  not_after timestamptz,
+  refreshed_at timestamp
+);
 REVOKE ALL ON TABLE auth.sessions FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE one.node_registry (
