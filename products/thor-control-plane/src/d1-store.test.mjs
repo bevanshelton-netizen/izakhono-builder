@@ -150,6 +150,6 @@ await assert.rejects(
 assert.equal(rejectedTransitions.length, 2);
 for (const transition of rejectedTransitions) {
   assert.equal(transition.length, 2);
-  assert.match(transition[1], /WHERE changes\\(\\) = 1/);
+  assert.match(transition[1], /WHERE changes\(\) = 1/);
 }
 console.log("THOR D1 rejected-transition audit guards: all tests passed.");
