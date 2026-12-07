@@ -234,6 +234,14 @@ GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service
 -- Supabase removes affected session rows on sign-out; access JWTs otherwise remain valid
 -- until exp. This RPC returns only a boolean and never exposes session or refresh-token data.
 -- It must be created by a privileged schema owner so its definer can read auth.sessions.
+DO $
+BEGIN
+  IF NOT has_schema_privilege(current_user, 'auth', 'USAGE')
+     OR NOT has_table_privilege(current_user, 'auth.sessions', 'SELECT') THEN
+    RAISE EXCEPTION 'migration_role_must_have_auth_sessions_select_for_session_check';
+  END IF;
+END $;
+
 CREATE OR REPLACE FUNCTION one.is_auth_session_active(p_session_id uuid, p_user_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog AS $
