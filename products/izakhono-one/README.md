@@ -87,3 +87,41 @@ The repository-root `RUN-IZAKHONO-ONE-NODE01.cmd` and `START-APP-FABRIC-NODE01.c
 `SOURCE VERIFIED -> CONTROL READY -> NODE READY -> DEPLOYMENT VERIFIED -> PUBLIC EDGE/TLS VERIFIED -> OWNED LIVE`
 
 External routes remain reversible fallbacks throughout. Vercel is not an architectural dependency.
+
+## Owner Command Centre
+
+The browser shell includes a responsive Command Centre at `/command.html`. It now requests its overview from the authenticated `izakhono-one-api` Edge Function using the current Supabase owner session; it no longer depends on local relative `/api/*` routes. The backend reads the seven core service contracts and runtime states through the service-role-only `public.iz_one_node_control` RPC proposal and displays only the status actually stored. It does not elevate foundation services to ready or executable. The standalone bundle is generated as a single HTML file with CSP hashes for its inline scripts and stylesheet. The existing owned `izakhono-public` Storage bucket accepts HTML up to 1 MiB; the publisher targets `one/command.html` and is dry-run by default. It requires the explicit environment gate `IZAKHONO_ONE_PUBLISH_APPROVED=true` plus the matching server-only service key before changing the public bucket. The static publication bundle and HTTPS origin are still pending.
+
+The first Command Centre release is **read-only**. Owner sign-in, session/device management, persistent audit, authoritative runtime state, verified NODE execution, public HTTPS and recovery remain explicit release gates. The overview cannot change infrastructure, payment settings, DNS or production services.
+
+Run its focused acceptance test with:
+
+```sh
+node test-command-centre.mjs
+```
+
+The page is responsive and its shell is included in the service-worker cache. Installing it on a phone or computer becomes possible once the application is served from a verified HTTPS origin; this repository change alone does not publish a public URL.
+
+
+## Verified owner access
+
+The Command Centre uses Supabase email OTP for existing owner identities. The browser sends a sign-in request with account creation disabled, verifies the six-digit email code, and holds the short-lived access/refresh session in the current browser session. No service-role key or NODE control credential is sent to the browser.
+
+The Edge Function source snapshot at `supabase/functions/izakhono-one-api/index.ts` adds a server-side owner-session action. It validates the bearer access token against Supabase Auth, requires a confirmed email, and resolves the owner through `public.iz_core_vf_one_links`. If no link exists, the first link requires both the confirmed email and the existing ONE owner access token, whose hash must resolve to one active account with the same email. Email matching alone is never sufficient. The first successful link now uses the atomic `public.iz_one_owner_recover` transaction to bind the verified Supabase user and rotate the legacy owner token hash across the ONE, CashForge, MarginForge and ProofForge account records. This invalidates the presented legacy token rather than leaving it as a parallel credential. The SQL contract is documented in `database/proposals/izakhono-one-backend-rpc.sql`; it is a proposal only and has not been applied to the live database. Unverified, inactive, mismatched or conflicting accounts fail closed. New owner sign-up is disabled in this path.
+
+**Email configuration gate:** the Supabase Auth email template must contain `{{ .Token }}` for the six-digit OTP experience. If the project sends only a magic link, the OTP screen must not be used until the template is configured and tested. Requesting an OTP is a user-initiated action; no email is sent by CI or by this source change.
+
+The Edge Function source snapshot was taken from deployed function version 16 and hardened in this branch only. It has **not** been deployed. The active function remains unchanged until a reviewed release is explicitly approved.
+
+## NODE audit and deployment evidence
+
+The reviewed source records each control-plane event before its corresponding state mutation and refuses the mutation if event persistence fails. A node's own deployment report is recorded as a report only; it does not set `deployment_verified=true` or mark an independent deployment check as complete. Actual workload verification must come from separate health and revision evidence.
+
+Run the owner-path tests with:
+
+```sh
+npm run owner-auth:test
+npm run owner-api:test
+```
+
+The owner sign-in UI is not operational until the reviewed Edge Function update is released and the email OTP template is verified. The first account link also requires the existing owner access token; if that credential is unavailable, a separately approved owner recovery procedure is required. Legacy owner tokens remain a transition credential and must be rotated/retired before the old token-based API is considered fully closed. The current branch does not alter live Auth settings, account rows, database grants, schema exposure, function deployments, DNS or production services.

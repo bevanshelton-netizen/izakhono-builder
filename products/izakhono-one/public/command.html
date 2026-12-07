@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="IZAKHONO ONE owner command centre — live operational overview.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://yfawrenhudjomhnglfhq.supabase.co; form-action 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; worker-src 'self'; upgrade-insecure-requests">
+  <meta name="theme-color" content="#101714">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./command.css">
+  <title>Command Centre · IZAKHONO ONE</title>
+</head>
+<body class="command-body">
+  <main class="command-shell">
+    <header class="command-topbar">
+      <a class="command-brand" href="./index.html">IZAKHONO <span>ONE</span></a>
+      <div class="command-actions">
+        <span id="owner-email-label" class="read-only-label" hidden></span>
+        <button id="refresh-command" class="refresh-button" type="button" hidden>Refresh status</button>
+        <button id="owner-sign-out" class="refresh-button" type="button" hidden>Sign out</button>
+        <a class="back-link" href="./index.html">Open ONE AI</a>
+      </div>
+    </header>
+
+    <section class="command-heading">
+      <div class="command-eyebrow">OWNER WORKSPACE · SYSTEM OVERVIEW</div>
+      <h1>Command Centre</h1>
+      <p>One place to see the state of the IZAKHONO platform. Status is read from available service endpoints; unverified services remain clearly marked.</p>
+      <div class="owner-lock" id="owner-lock" role="status"><span aria-hidden="true">◈</span><div><strong>Owner sign-in required</strong><small>This workspace is protected by verified email authentication. Infrastructure and payment controls remain separately gated.</small></div></div>
+    </section>
+
+    
+    <section class="owner-auth" id="owner-auth" aria-labelledby="owner-auth-title">
+      <div class="auth-eyebrow">SECURE OWNER ACCESS</div>
+      <h2 id="owner-auth-title">Sign in to IZAKHONO ONE</h2>
+      <p>Use the confirmed email address attached to your existing IZAKHONO ONE account. New account creation is disabled in this owner sign-in flow.</p>
+      <form id="otp-request-form" class="auth-form">
+        <label for="owner-email">Owner email address</label>
+        <input id="owner-email" name="email" type="email" autocomplete="email" maxlength="180" placeholder="you@example.com" required>
+        <button class="auth-submit" type="submit">Send secure sign-in code</button>
+      </form>
+      <form id="otp-verify-form" class="auth-form" hidden>
+        <label for="owner-code">Six-digit email code</label>
+        <input id="owner-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+        <button class="auth-submit" type="submit">Verify and open workspace</button>
+      </form>
+      <p id="owner-auth-message" class="auth-message" role="status" aria-live="polite">Your session is verified by Supabase Auth. No password or API secret is entered here.</p>
+      <form id="owner-claim-form" class="auth-form" hidden>
+        <label for="owner-claim-token">Existing ONE owner access token</label>
+        <input id="owner-claim-token" name="claim_token" type="password" autocomplete="off" maxlength="512" placeholder="Enter your existing owner token">
+        <small class="claim-help">Required only for the first link to an existing account. It is sent over HTTPS for verification and is not saved in this browser.</small>
+        <button class="auth-submit" type="submit">Verify existing account and link owner</button>
+      </form>
+      <button id="owner-retry" class="auth-retry" type="button" hidden>Retry secure workspace access</button>
+    </section>
+    <div id="owner-content" hidden>
+      <section class="command-metrics" aria-label="Platform summary">
+      <article class="metric-card"><span class="metric-label">CORE API</span><strong id="core-status">Checking…</strong><small id="core-detail">Waiting for health response</small></article>
+      <article class="metric-card"><span class="metric-label">REGISTERED PILLARS</span><strong id="pillar-count">—</strong><small>Service contracts reported by ONE</small></article>
+      <article class="metric-card"><span class="metric-label">EXECUTABLE SERVICES</span><strong id="executable-count">—</strong><small>Requires verified and healthy runtime</small></article>
+      <article class="metric-card"><span class="metric-label">LAST CHECK</span><strong id="last-check">—</strong><small>Device-local check time</small></article>
+    </section>
+
+    <section class="command-section">
+      <div class="section-heading"><div><span class="section-kicker">PLATFORM FABRIC</span><h2>Seven core pillars</h2></div><span class="section-note">Runtime status, not marketing labels</span></div>
+      <div class="pillar-grid" id="pillar-grid" aria-live="polite"><p class="loading-state">Loading service state…</p></div>
+    </section>
+
+    <section class="command-section integration-section">
+      <div class="section-heading"><div><span class="section-kicker">CONNECTED ENGINES</span><h2>Platform integrations</h2></div><span class="section-note">Configuration is not proof of service availability</span></div>
+      <div class="integration-grid">
+        <article class="integration-card"><div class="integration-title"><span class="integration-mark">B</span><div><h3>IZAKHONO BUILDER</h3><small>Native application factory</small></div></div><p id="builder-state">Checking Builder descriptor…</p><span class="status-pill unknown" id="builder-badge">UNKNOWN</span></article>
+        <article class="integration-card"><div class="integration-title"><span class="integration-mark">F</span><div><h3>IZAKHONO FLOW</h3><small>Workflow orchestration</small></div></div><p id="flow-state">Checking FLOW descriptor…</p><span class="status-pill unknown" id="flow-badge">UNKNOWN</span></article>
+        <article class="integration-card"><div class="integration-title"><span class="integration-mark">◆</span><div><h3>FORTRESS</h3><small>Security and policy gate</small></div></div><p id="fortress-state">Checking FORTRESS posture…</p><span class="status-pill unknown" id="fortress-badge">UNKNOWN</span></article>
+      </div>
+    </section>
+
+    <section class="command-section">
+      <div class="section-heading"><div><span class="section-kicker">RELEASE GATES</span><h2>What is still required</h2></div></div>
+      <div class="gate-list">
+        <div class="gate-row"><span class="gate-number">01</span><div><strong>Owner identity and secure sessions</strong><small>Owner sign-in, recovery, device/session controls and FORTRESS-enforced roles.</small></div><span class="status-pill pending">PENDING</span></div>
+        <div class="gate-row"><span class="gate-number">02</span><div><strong>Authoritative runtime state</strong><small>Connect the canonical ONE runtime store through a secure backend-only path and verify its audit trail.</small></div><span class="status-pill pending">PENDING</span></div>
+        <div class="gate-row"><span class="gate-number">03</span><div><strong>Owned execution node</strong><small>Register an authorised execution environment, prove fresh heartbeat and verify real workload health.</small></div><span class="status-pill pending">PENDING</span></div>
+        <div class="gate-row"><span class="gate-number">04</span><div><strong>Anywhere access and recovery</strong><small>Public HTTPS, installable mobile/desktop experience, backups, restore and independent acceptance tests.</small></div><span class="status-pill pending">PENDING</span></div>
+      </div>
+    </section>
+
+    </div>
+    <footer class="command-footer"><span>IZAKHONO ONE · OWNED-FIRST · EXTERNALLY REVERSIBLE</span><span id="command-message">No production actions are available from this overview.</span></footer>
+  </main>
+  <script src="./supabase-config.js"></script>
+  <script type="module" src="./command.js"></script>
+  <script type="module" src="./owner-auth-ui.js"></script>
+</body>
+</html>
