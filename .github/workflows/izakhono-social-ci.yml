@@ -100,6 +100,7 @@ jobs:
         env:
           CONNECTA_DB_PASSWORD: ci-only-password
           CONNECTA_OWNER_KEY: ci-only-owner-key
+          CONNECTA_ALLOWED_ORIGINS: http://localhost:3000
           CONNECTA_PORT: '3080'
         run: docker compose -f docker-compose.owned.yml up -d --build postgres engine web
       - name: Verify CONNECTA ENGINE health
