@@ -49,3 +49,22 @@ The appeal lifecycle CI suite proves transactional and database behavior. It doe
 For each completed item, record the verifier, date, release SHA, environment and sanitized evidence location. Never attach secrets, live appeal statements, personal credentials or unredacted personal data to the repository.
 
 **Release rule:** this checklist remains OPEN until the operational controls above are verified for the intended runtime, an independent security review is completed, privacy/legal review is accepted, and the CONNECTA production-readiness evidence contract is satisfied. Passing CI alone does not close this gate.
+
+## 6. Individual reviewer identity — explicit blocker
+
+**Status: OPEN — implementation required before production activation.**
+
+The current privileged appeal routes use the shared `CONNECTA_OWNER_KEY`. Queue-read and decision audit events use the fixed actor value `owner`. This authenticates possession of a shared secret but does not identify the individual reviewer.
+
+Track implementation and independent acceptance in [Issue #961](https://github.com/bevanshelton-netizen/izakhono-builder/issues/961).
+
+- [ ] Select and document the approved trusted operator identity provider and server-side trust boundary.
+- [ ] Authenticate reviewers individually; do not use a shared key as the reviewer identity.
+- [ ] Enforce least-privilege queue-read and decision permissions.
+- [ ] Derive immutable reviewer identity from a verified server-side principal; never trust caller-supplied identity headers or request-body fields.
+- [ ] Record the verified subject on queue reads, appeal decisions, and the appeal's `reviewer_subject`.
+- [ ] Verify per-reviewer revocation, access review, and fail-closed behavior.
+- [ ] Test distinct reviewer attribution, impersonation resistance, expired/revoked principals, and insufficient permissions.
+- [ ] Obtain independent security review and retain sanitized runtime evidence.
+
+A generic `owner` actor value is not acceptable evidence of individual reviewer accountability. This item must remain OPEN until implemented and independently verified.
