@@ -74,7 +74,9 @@ BEGIN
   v_key_id := nullif(btrim(p_key->>'key_id'), '');
   v_node_id := nullif(btrim(p_key->>'node_id'), '');
   IF v_key_id IS NULL OR v_node_id IS NULL OR p_key->>'algorithm' <> 'Ed25519'
-     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL THEN
+     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL
+     OR nullif(p_key->'metadata'->>'actor_id','') IS NULL
+     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS' THEN
     RAISE EXCEPTION 'valid_ed25519_key_record_required' USING ERRCODE='22023';
   END IF;
   IF EXISTS (SELECT 1 FROM one.node_attestation_keys WHERE node_id=v_node_id AND status='active') THEN
@@ -83,7 +85,7 @@ BEGIN
   INSERT INTO one.node_attestation_keys(key_id,node_id,algorithm,public_key_pem,fingerprint,metadata)
   VALUES(v_key_id,v_node_id,'Ed25519',p_key->>'public_key_pem',p_key->>'fingerprint',coalesce(p_key->'metadata','{}'::jsonb));
   INSERT INTO one.node_events(node_id,event_type,payload)
-   VALUES(v_node_id,'node.attestation.key_enrolled',jsonb_build_object('key_id',v_key_id,'fingerprint',p_key->>'fingerprint'));
+   VALUES(v_node_id,'node.attestation.key_enrolled',jsonb_build_object('key_id',v_key_id,'fingerprint',p_key->>'fingerprint','actor_id',p_key->'metadata'->>'actor_id','authorization_policy','FORTRESS','authorization_action','manage'));
   RETURN jsonb_build_object('ok',true,'key_id',v_key_id,'node_id',v_node_id);
 END $$;
 
@@ -96,22 +98,25 @@ BEGIN
   IF NOT FOUND OR v_old.status <> 'active' THEN RAISE EXCEPTION 'active_old_key_required' USING ERRCODE='22023'; END IF;
   v_new_id := nullif(btrim(p_key->>'key_id'),'');
   IF v_new_id IS NULL OR p_key->>'node_id' <> v_old.node_id OR p_key->>'algorithm' <> 'Ed25519'
-     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL THEN
+     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL
+     OR nullif(p_key->'metadata'->>'actor_id','') IS NULL
+     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS' THEN
     RAISE EXCEPTION 'valid_replacement_key_for_same_node_required' USING ERRCODE='22023';
   END IF;
   UPDATE one.node_attestation_keys SET status='rotated',revoked_at=now() WHERE key_id=p_old_key_id;
   INSERT INTO one.node_attestation_keys(key_id,node_id,algorithm,public_key_pem,fingerprint,metadata)
   VALUES(v_new_id,v_old.node_id,'Ed25519',p_key->>'public_key_pem',p_key->>'fingerprint',coalesce(p_key->'metadata','{}'::jsonb));
   INSERT INTO one.node_events(node_id,event_type,payload)
-   VALUES(v_old.node_id,'node.attestation.key_rotated',jsonb_build_object('old_key_id',p_old_key_id,'new_key_id',v_new_id,'fingerprint',p_key->>'fingerprint'));
+   VALUES(v_old.node_id,'node.attestation.key_rotated',jsonb_build_object('old_key_id',p_old_key_id,'new_key_id',v_new_id,'fingerprint',p_key->>'fingerprint','actor_id',p_key->'metadata'->>'actor_id','authorization_policy','FORTRESS','authorization_action','manage'));
   RETURN jsonb_build_object('ok',true,'old_key_id',p_old_key_id,'key_id',v_new_id,'node_id',v_old.node_id);
 END $$;
 
-CREATE OR REPLACE FUNCTION one.revoke_node_attestation_key(p_key_id text)
+CREATE OR REPLACE FUNCTION one.revoke_node_attestation_key(p_key_id text, p_actor_id text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
 SET search_path = pg_catalog, one AS $$
 DECLARE v_node_id text;
 BEGIN
+  IF nullif(btrim(p_actor_id),'') IS NULL THEN RAISE EXCEPTION 'fortress_actor_id_required' USING ERRCODE='22023'; END IF;
   UPDATE one.node_attestation_keys SET status='revoked',revoked_at=now()
    WHERE key_id=p_key_id AND status='active' RETURNING node_id INTO v_node_id;
   IF v_node_id IS NULL THEN RAISE EXCEPTION 'active_key_not_found' USING ERRCODE='P0002'; END IF;
@@ -119,7 +124,7 @@ BEGIN
     health_evidence_verified=false,security_evidence_verified=false,revision=NULL,updated_at=now()
    WHERE node_id=v_node_id;
   INSERT INTO one.node_events(node_id,event_type,payload)
-   VALUES(v_node_id,'node.attestation.key_revoked',jsonb_build_object('key_id',p_key_id));
+   VALUES(v_node_id,'node.attestation.key_revoked',jsonb_build_object('key_id',p_key_id,'actor_id',btrim(p_actor_id),'authorization_policy','FORTRESS','authorization_action','manage'));
   RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'key_id',p_key_id);
 END $$;
 
@@ -129,12 +134,13 @@ SET search_path = pg_catalog, one AS $$
 DECLARE v_row one.node_attestation_challenges%ROWTYPE;
 BEGIN
   INSERT INTO one.node_attestation_challenges(challenge_id,nonce,node_id,workload_id,environment,release_digest,issued_at,expires_at)
+  IF nullif(btrim(p_challenge->>'created_by'),'') IS NULL THEN RAISE EXCEPTION 'fortress_actor_id_required' USING ERRCODE='22023'; END IF;
   VALUES((p_challenge->>'challenge_id')::uuid,p_challenge->>'nonce',p_challenge->>'node_id',
     p_challenge->>'workload_id',p_challenge->>'environment',p_challenge->>'release_digest',
     (p_challenge->>'issued_at')::timestamptz,(p_challenge->>'expires_at')::timestamptz)
   RETURNING * INTO v_row;
   INSERT INTO one.node_events(node_id,event_type,payload)
-   VALUES(v_row.node_id,'node.attestation.challenge_issued',jsonb_build_object('challenge_id',v_row.challenge_id,'workload_id',v_row.workload_id,'environment',v_row.environment,'release_digest',v_row.release_digest,'expires_at',v_row.expires_at));
+   VALUES(v_row.node_id,'node.attestation.challenge_issued',jsonb_build_object('challenge_id',v_row.challenge_id,'workload_id',v_row.workload_id,'environment',v_row.environment,'release_digest',v_row.release_digest,'expires_at',v_row.expires_at,'actor_id',btrim(p_challenge->>'created_by'),'authorization_policy','FORTRESS','authorization_action','execute'));
   RETURN to_jsonb(v_row);
 END $$;
 
