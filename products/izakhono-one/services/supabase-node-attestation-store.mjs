@@ -15,9 +15,9 @@ export function createSupabaseNodeAttestationStore({
   schema='one',
   fetchImpl=globalThis.fetch
 }={}) {
-  const base=String(url||'').trim().replace(/\/+$/,'');
+  const base=trustedSupabaseBase(url);
   const secret=String(key||'').trim();
-  const available=Boolean(base&&secret&&typeof fetchImpl==='function');
+  const available=Boolean(base&&secret&&schema==='one'&&typeof fetchImpl==='function');
   async function rpc(name,args) {
     if(!available)return {ok:false,status:503,reason:'supabase_attestation_store_not_configured'};
     try {
