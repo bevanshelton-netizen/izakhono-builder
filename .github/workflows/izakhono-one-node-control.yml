@@ -66,3 +66,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql "postgresql://postgres:postgres@localhost:5432/node01_test" -v ON_ERROR_STOP=1 -f products/izakhono-one/test/postgres-node-attestation.integration.sql
+      - name: Verify concurrent challenge consumption across PostgreSQL sessions
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/node01_test
+        run: bash products/izakhono-one/test/run-postgres-attestation-concurrency.sh
