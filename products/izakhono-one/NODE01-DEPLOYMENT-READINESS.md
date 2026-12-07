@@ -9,8 +9,10 @@ NODE01 is software-defined infrastructure. Physical hosts, VMs, containers and c
 - Node control API routes and fail-closed deployment checks.
 - Liveness-only heartbeat; node-reported health/release cannot promote readiness.
 - Ed25519 node-key enrollment, rotation and revocation.
-- Owner-authorized short-lived challenge issuance.
+- Owner-authorized short-lived challenge issuance, with Supabase Auth identity, active-session proof and FORTRESS authorization.
 - Node-signed attestation statement verification.
+- FORTRESS actor identity recorded in key lifecycle and challenge audit events.
+- Supabase service adapters pinned to HTTPS origin, redirect rejection and private schema `one`.
 - HTTPS independent evidence-provider client with pinned Ed25519 public key, signed envelope, freshness, expiry and complete challenge/workload/release binding checks.
 - Atomic persistence adapter contract and SQL proposal.
 - Unit, HTTP integration, provider and end-to-end signed-attestation tests.
@@ -26,7 +28,10 @@ Set in the trusted secret/configuration manager only. Never commit values to Git
 | `IZAKHONO_CONTROL_TOKEN` | Existing owner/control API bearer secret; rotate before production and replace with verified owner/operator identity integration |
 | `SUPABASE_URL` | Approved database API URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only service credential; never expose to browser/client |
-| `SUPABASE_SCHEMA` | Expected schema, normally `one` |
+| `SUPABASE_SCHEMA` | Expected private schema; NODE01 adapters require exactly `one` |
+| `IZAKHONO_OWNER_USER_IDS` | Explicit allow-list of approved Supabase Auth owner UUIDs |
+| `IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS` | Maximum permitted access-token lifetime; default 3600 seconds |
+| `IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS` | Mandatory exact match for the Supabase Auth inactivity timeout; set 0 only if disabled |
 | `NODE01_EVIDENCE_PROVIDER_URL` | HTTPS endpoint of independently operated observer |
 | `NODE01_EVIDENCE_PROVIDER_TOKEN` | Server-to-server observer credential |
 | `NODE01_EVIDENCE_PROVIDER_ID` | Pinned provider identity |
@@ -99,12 +104,13 @@ Required artifacts:
 - Preserve append-only evidence and audit records.
 - Verify readiness remains false until fresh evidence passes.
 
-## Current blockers
+## Current blockers — updated 2026-12-07
 
-- Real observer service and independent health/security probe adapters have not been provisioned or independently verified.
-- Database SQL remains unapplied; disposable PostgreSQL integration suite remains outstanding.
-- Owner/operator identity needs a stronger production identity mapping than the current shared control bearer.
-- No owned staging node, production deployment or public edge has been verified by this work.
+- The independent observer service and its real health/security/immutable-release probes have not been provisioned or independently verified.
+- Attestation persistence, owner-session validation and PostgREST schema-exposure SQL remain proposals. All three apply and pass in disposable PostgreSQL 16 CI, but no live migration or configuration change has been approved or performed.
+- The owner identity adapter is implemented, including Auth /auth/v1/user, exact owner allow-list, active-session RPC check and FORTRESS gate. Actual owned-runtime secret/configuration values and the project's inactivity-timeout setting have not been independently verified; missing configuration keeps owner administration disabled.
+- Live PostgREST metadata shows schema one is not yet exposed. The proposal adds it without granting anon or authenticated schema/table access; do not apply it without explicit owner approval.
+- No owned staging NODE01 runtime is available for real health/security, restart/recovery, drain/failover or TLS verification. The enrolled SentinelX execution host was last reported OFFLINE.
 
 **No deployment is authorized by this document.**
 
