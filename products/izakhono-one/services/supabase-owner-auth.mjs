@@ -38,6 +38,7 @@ export function createSupabaseOwnerAuthenticator({
   allowedOwnerIds = process.env.IZAKHONO_OWNER_USER_IDS,
   maxTokenAgeSeconds = Number(process.env.IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS || 3600),
   schema = process.env.SUPABASE_SCHEMA || 'one',
+  sessionIdleTimeoutSeconds = Number(process.env.IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS || 0),
   clock = () => Date.now(),
   fetchImpl = globalThis.fetch
 } = {}) {
@@ -48,6 +49,7 @@ export function createSupabaseOwnerAuthenticator({
   try {
     if (!base || !secret || owners.size === 0 || typeof fetchImpl !== 'function'
       || !Number.isInteger(maxTokenAgeSeconds) || maxTokenAgeSeconds < 60 || maxTokenAgeSeconds > 86400
+      || !Number.isInteger(sessionIdleTimeoutSeconds) || sessionIdleTimeoutSeconds < 0 || sessionIdleTimeoutSeconds > 31536000
       || typeof clock !== 'function') {
       throw new Error('supabase_owner_auth_configuration_incomplete');
     }
@@ -67,6 +69,7 @@ export function createSupabaseOwnerAuthenticator({
       token_issuer: base ? base + '/auth/v1' : null,
       token_audience: 'authenticated',
       max_token_age_seconds: maxTokenAgeSeconds,
+      session_idle_timeout_seconds: sessionIdleTimeoutSeconds,
       uses_user_metadata: false,
       cryptographic_validation: 'supabase-auth-user-endpoint',
       session_revocation: 'session_id-checked-against-auth.sessions-by-privileged-boolean-rpc'
@@ -112,7 +115,7 @@ export function createSupabaseOwnerAuthenticator({
             'accept-profile': schema,
             'content-profile': schema
           },
-          body: JSON.stringify({ p_session_id: claims.session_id, p_user_id: id }),
+          body: JSON.stringify({ p_session_id: claims.session_id, p_user_id: id, p_idle_timeout_seconds: sessionIdleTimeoutSeconds }),
           signal: AbortSignal.timeout(5000)
         });
         if (!sessionResponse.ok) return null;
