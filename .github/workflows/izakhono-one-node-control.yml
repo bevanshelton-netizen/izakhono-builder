@@ -62,6 +62,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql "postgresql://postgres:postgres@localhost:5432/node01_test" -v ON_ERROR_STOP=1 -f products/izakhono-one/database-proposals/node-attestation-persistence.sql
+      - name: Apply owner session validation proposal to disposable PostgreSQL only
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres:postgres@localhost:5432/node01_test" -v ON_ERROR_STOP=1 -f products/izakhono-one/database-proposals/owner-session-validation.sql
+      - name: Apply PostgREST schema exposure proposal to disposable PostgreSQL only
+        env:
+          PGPASSWORD: postgres
+        run: psql "postgresql://postgres:postgres@localhost:5432/node01_test" -v ON_ERROR_STOP=1 -f products/izakhono-one/database-proposals/postgrest-one-schema-exposure.sql
       - name: Verify atomic attestation, replay protection, key lifecycle and grants
         env:
           PGPASSWORD: postgres
