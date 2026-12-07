@@ -99,6 +99,10 @@ const insecure=createSupabaseOwnerAuthenticator({
   url:'http://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId
 });
 assert.equal(insecure.contract.configured,false);
+const missingIdleTimeout=createSupabaseOwnerAuthenticator({url:'https://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId});
+assert.equal(missingIdleTimeout.contract.configured,false);
+const explicitNoIdleTimeout=createSupabaseOwnerAuthenticator({url:'https://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId,sessionIdleTimeoutSeconds:0});
+assert.equal(explicitNoIdleTimeout.contract.configured,true);
 const invalidIdleTimeout=createSupabaseOwnerAuthenticator({url:'https://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId,sessionIdleTimeoutSeconds:-1});
 assert.equal(invalidIdleTimeout.contract.configured,false);
 console.log('NODE01 Supabase-verified owner identity and session revocation tests: PASS');
