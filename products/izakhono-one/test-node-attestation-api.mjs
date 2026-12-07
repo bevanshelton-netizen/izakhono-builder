@@ -21,13 +21,16 @@ const store = {
   async getActiveNodeKey(nodeId,keyId) { const key=keys.get(keyId); return {ok:true,key:key&&key.node_id===nodeId&&key.status==='active'?{...key,active:true}:null}; },
   async commitVerifiedAttestation(input) { calls.push('commit'); return {ok:true}; }
 };
-const api=createNodeAttestationApi({store,authenticateOwner:async headers => headers?.['x-test-owner']==='owner-verified' ? {id:'test-owner-01',role:'owner',authenticated:true,verified:true} : null});
+const api=createNodeAttestationApi({store,authenticateOwner:async headers => headers?.['x-test-owner']==='owner-verified' ? {id:'test-owner-01',role:'owner',authenticated:true,verified:true,session_verified:true} : headers?.['x-test-owner']==='owner-without-session-check' ? {id:'test-owner-01',role:'owner',authenticated:true,verified:true} : null});
 const ownerHeaders={'x-test-owner':'owner-verified'};
 const noHeaders={};
 const spoofedHeaders={'x-test-owner':'spoofed'};
+const ownerWithoutSessionHeaders={'x-test-owner':'owner-without-session-check'};
 
 let result=await api.enrollKey(noHeaders,'NODE01',{public_key_pem:publicKeyPem});
 assert.equal(result.status,401);
+result=await api.enrollKey(ownerWithoutSessionHeaders,'NODE01',{public_key_pem:publicKeyPem});
+assert.equal(result.status,401,'verified owner identity without session verification must be denied');
 result=await api.enrollKey(spoofedHeaders,'NODE01',{public_key_pem:publicKeyPem});
 assert.equal(result.status,401);
 result=await api.enrollKey(ownerHeaders,'NODE01',{public_key_pem:'not a public key'});
