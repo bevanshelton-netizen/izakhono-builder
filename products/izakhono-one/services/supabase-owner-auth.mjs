@@ -38,7 +38,7 @@ export function createSupabaseOwnerAuthenticator({
   allowedOwnerIds = process.env.IZAKHONO_OWNER_USER_IDS,
   maxTokenAgeSeconds = Number(process.env.IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS || 3600),
   schema = process.env.SUPABASE_SCHEMA || 'one',
-  sessionIdleTimeoutSeconds = Number(process.env.IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS || 0),
+  sessionIdleTimeoutSeconds = process.env.IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS === undefined ? null : Number(process.env.IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS),
   clock = () => Date.now(),
   fetchImpl = globalThis.fetch
 } = {}) {
@@ -49,7 +49,7 @@ export function createSupabaseOwnerAuthenticator({
   try {
     if (!base || !secret || owners.size === 0 || typeof fetchImpl !== 'function'
       || !Number.isInteger(maxTokenAgeSeconds) || maxTokenAgeSeconds < 60 || maxTokenAgeSeconds > 86400
-      || !Number.isInteger(sessionIdleTimeoutSeconds) || sessionIdleTimeoutSeconds < 0 || sessionIdleTimeoutSeconds > 31536000
+      || sessionIdleTimeoutSeconds === null || !Number.isInteger(sessionIdleTimeoutSeconds) || sessionIdleTimeoutSeconds < 0 || sessionIdleTimeoutSeconds > 31536000
       || typeof clock !== 'function') {
       throw new Error('supabase_owner_auth_configuration_incomplete');
     }
