@@ -22,7 +22,7 @@
     "chat": "node test-chat.mjs",
     "command-centre:test": "node build-command-centre.mjs && node test-command-centre.mjs && node test-command-centre-bundle.mjs",
     "owner-auth:test": "node test-owner-auth.mjs",
-    "owner-api:test": "node test-owner-api-hardening.mjs",
+    "owner-api:test": "node test-owner-api-hardening.mjs && node test-node-control-rpc-contract.mjs",
     "command-centre:publish": "node build-command-centre.mjs && node publish-command-centre.mjs"
   },
   "engines": {
