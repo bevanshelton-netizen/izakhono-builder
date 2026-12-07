@@ -1,7 +1,8 @@
 -- PROPOSAL ONLY — reviewed schema/RPC design; DO NOT APPLY without explicit approval.
 -- Extends the existing one.node_registry / one.node_events schema confirmed by metadata-only inspection.
--- All functions are SECURITY INVOKER. The application must perform owner authorization before
--- calling key-enrollment/rotation/revocation RPCs. Only service_role receives execute/table grants.
+-- Attestation functions are SECURITY INVOKER. One narrowly scoped SECURITY DEFINER function
+-- checks only auth.sessions row existence/not_after for immediate sign-out detection; its owner
+-- must be a privileged schema owner. Only service_role receives execute/table grants.
 
 ALTER TABLE one.node_registry
   ADD COLUMN IF NOT EXISTS health_evidence_verified boolean NOT NULL DEFAULT false,
@@ -227,6 +228,26 @@ GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO servic
 GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
+
+
+-- Sensitive owner routes also validate the Supabase session_id against auth.sessions.
+-- Supabase removes affected session rows on sign-out; access JWTs otherwise remain valid
+-- until exp. This RPC returns only a boolean and never exposes session or refresh-token data.
+-- It must be created by a privileged schema owner so its definer can read auth.sessions.
+CREATE OR REPLACE FUNCTION one.is_auth_session_active(p_session_id uuid, p_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog AS $
+  SELECT EXISTS (
+    SELECT 1
+      FROM auth.sessions AS s
+     WHERE s.id = p_session_id
+       AND s.user_id = p_user_id
+       AND (s.not_after IS NULL OR s.not_after > now())
+  )
+$;
+
+REVOKE ALL ON FUNCTION one.is_auth_session_active(uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION one.is_auth_session_active(uuid,uuid) TO service_role;
 
 -- Production promotion gate:
 -- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
