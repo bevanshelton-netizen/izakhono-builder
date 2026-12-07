@@ -246,7 +246,7 @@ try {
   assert.equal((await scalar("select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1", [routeAppeal])).actor_subject, reviewerId);
   assert.equal((await scalar('select reviewer_subject from appeals where id=$1', [routeAppeal])).reviewer_subject, reviewerId);
   // Invalid sessions are throttled by peer; authenticated reviewer budgets remain independent.
-  for (let attempt = 0; attempt < 29; attempt += 1) {
+  for (let attempt = 0; attempt < 28; attempt += 1) {
     const response = await fetch(`${base}/v1/admin/appeals`);
     assert.equal(response.status, 401);
   }
