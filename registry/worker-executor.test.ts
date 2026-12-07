@@ -65,6 +65,16 @@ async function main() {
     "build-worker": async () => { throw new Error("processor crash"); }
   });
   assert.equal(thrown.outcome,"failed");
-  console.log("worker executor tests: ok (verified evidence, failed checks, missing handler, handler exception)");
+  const cancellationDb = new FakeDb();
+  const cancellation = await executeLeasedSupervisorJob(cancellationDb, lease, {
+    "build-worker": async (_job, context) => {
+      cancellationDb.job.status = "cancel_requested";
+      assert.equal(await context.isCancellationRequested(), true);
+      return { summary: "Stopped at safe checkpoint", checks: [] };
+    }
+  });
+  assert.equal(cancellation.outcome, "cancelled");
+  assert.equal(cancellationDb.job.status, "cancelled");
+  console.log("worker executor tests: ok (verified evidence, failed checks, missing handler, handler exception, cooperative cancellation)");
 }
 void main();

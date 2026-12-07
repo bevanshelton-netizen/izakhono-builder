@@ -2,7 +2,7 @@ import {WORKERS,WORKER_INDEX} from './workers';
 import {executeLeasedSupervisorJob, type SupervisorWorkerHandlers} from './worker-executor';
 import {D1Database} from './d1-store';
 import {discoverBuilderQueue,classifyBuilderIssue,shouldIngest} from './builder-queue';
-import {ensureSupervisorSchema,upsertSupervisorJob,listSupervisorJobs,supervisorCounts,transitionSupervisorJob,recordEvidence,SupervisorJob,claimSupervisorLease,heartbeatSupervisorLease,finishSupervisorLease,recoverExpiredSupervisorLeases,SupervisorLease} from './supervisor-store';
+import {ensureSupervisorSchema,upsertSupervisorJob,listSupervisorJobs,supervisorCounts,transitionSupervisorJob,recordEvidence,SupervisorJob,claimSupervisorLease,heartbeatSupervisorLease,finishSupervisorLease,recoverExpiredSupervisorLeases,SupervisorLease,cancelSupervisorJob} from './supervisor-store';
 
 const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const now=()=>new Date().toISOString();
@@ -76,6 +76,18 @@ export async function workerControl(request:Request,authorized:boolean,db:D1Data
   const status=url.searchParams.get('status') as SupervisorJob['status']|null;
   return json({ok:true,counts:await supervisorCounts(db),jobs:await listSupervisorJobs(db,status||undefined)});
  }
+
+ if(url.pathname==='/workers/cancel'&&request.method==='POST'){
+  let body:{jobId?:string;reason?:string};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
+  if(!body.jobId)return json({ok:false,error:'jobId required'},400);
+  try{
+   const cancelled=await cancelSupervisorJob(db,body.jobId,'authorized-operator',body.reason||'cancelled by operator');
+   return json({ok:true,...cancelled},200);
+  }catch(error){
+   const message=error instanceof Error?error.message:String(error);
+   return json({ok:false,error:message},message.startsWith('Unknown supervisor job:')?404:409);
+  }
+ }
  if(url.pathname==='/workers/claim'&&request.method==='POST'){
   let body:{jobId?:string;workerId?:string;idempotencyKey?:string;leaseSeconds?:number};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
   if(!body.jobId||!body.workerId||!body.idempotencyKey)return json({ok:false,error:'jobId, workerId and idempotencyKey required'},400);
@@ -87,9 +99,9 @@ export async function workerControl(request:Request,authorized:boolean,db:D1Data
   try{const renewed=await heartbeatSupervisorLease(db,body.lease,body.leaseSeconds);return json({ok:renewed,renewed},renewed?200:409);}catch(error){return json({ok:false,error:String(error)},400);}
  }
  if(url.pathname==='/workers/finish'&&request.method==='POST'){
-  let body:{lease?:SupervisorLease;outcome?:'verified'|'failed'|'blocked';detail?:unknown};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
+  let body:{lease?:SupervisorLease;outcome?:'verified'|'failed'|'blocked'|'cancelled';detail?:unknown};try{body=await request.json();}catch{return json({ok:false,error:'invalid json'},400);}
   if(!body.lease||!body.outcome)return json({ok:false,error:'lease and outcome required'},400);
-  if(!['verified','failed','blocked'].includes(body.outcome))return json({ok:false,error:'invalid outcome'},400);
+  if(!['verified','failed','blocked','cancelled'].includes(body.outcome))return json({ok:false,error:'invalid outcome'},400);
   try{const finished=await finishSupervisorLease(db,body.lease,body.outcome,body.detail??{});return json({ok:finished,finished},finished?200:409);}catch(error){return json({ok:false,error:String(error)},400);}
  }
  if(url.pathname==='/workers/dispatch'&&request.method==='POST'){
