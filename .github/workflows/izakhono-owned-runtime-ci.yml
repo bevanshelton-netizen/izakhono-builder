@@ -16,6 +16,20 @@ permissions:
 jobs:
   runtime:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: izakhono_test
+          POSTGRES_USER: izakhono_test
+          POSTGRES_PASSWORD: izakhono_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U izakhono_test -d izakhono_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: products/izakhono-host/runtime/control-plane
@@ -24,17 +38,79 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install runtime dependencies
+        run: npm install --no-audit --no-fund
       - name: Syntax check
-        run: node --check server.mjs
+        run: node --check server.mjs && node --check migrate.mjs && node --check postgres-store.mjs && node --check fortress-authz.mjs
+      - name: FORTRESS authorization client tests
+        run: npm run test:fortress-authz
+      - name: PostgreSQL migration integration tests
+        env:
+          DATABASE_URL: postgresql://izakhono_test:izakhono_test@127.0.0.1:5432/izakhono_test
+        run: npm run test:migrations && npm run test:store
+      - name: Apply schema to disposable CI database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: izakhono_test
+          PGUSER: izakhono_test
+          PGPASSWORD: izakhono_test
+          HOST_MIGRATIONS_CONFIRM: APPLY_TO_CONFIGURED_DATABASE
+          DATABASE_URL: postgresql://izakhono_test:izakhono_test@127.0.0.1:5432/izakhono_test
+        run: npm run migrate
+      - name: PostgreSQL-backed runtime HTTP smoke test
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: izakhono_test
+          PGUSER: izakhono_test
+          PGPASSWORD: izakhono_test
+          HOST_STORAGE_DRIVER: postgres
+          HOST_RUNTIME_TOKEN: ci-token
+          PORT: 18081
+          DATA_DIR: /tmp/izakhono-host-ci-data
+        run: |
+          set -euo pipefail
+          test "${HOST_RUNTIME_TOKEN}" = "ci-token"
+          mkdir -p "$DATA_DIR"
+          node server.mjs >/tmp/izakhono-host-ci.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18081/health >/tmp/izakhono-host-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"storage":"postgres"' /tmp/izakhono-host-health.json
+          curl -fsS -X POST http://127.0.0.1:18081/api/sites/provision -H "Authorization: Bearer ${HOST_RUNTIME_TOKEN}" -H 'Content-Type: application/json' -d '{"domain":"ci-owned-runtime.example"}' >/tmp/izakhono-host-provision.json
+          grep -q 'ci-owned-runtime.example' /tmp/izakhono-host-provision.json
+          curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-owned-runtime.example'
+          site_id=$(curl -fsS http://127.0.0.1:18081/api/sites -H 'Authorization: Bearer ci-token' | jq -r '.sites[0].id')
+          acceptance_status=$(curl -sS -o /tmp/izakhono-host-acceptance.json -w '%{http_code}' -X POST "http://127.0.0.1:18081/api/sites/$site_id/accept" -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"evidence":{"https":{"verified":true,"evidence_id":"forged-ci","observed_at":"2026-11-28T00:00:00Z"},"dns":{"verified":true,"evidence_id":"forged-ci","observed_at":"2026-11-28T00:00:00Z"},"content":{"verified":true,"evidence_id":"forged-ci","observed_at":"2026-11-28T00:00:00Z"}}}')
+          test "$acceptance_status" = "503"
+          grep -q 'trusted_evidence_verifier_not_configured' /tmp/izakhono-host-acceptance.json
+          curl -fsS http://127.0.0.1:18081/api/health | grep -q '"ok":true'
+          curl -fsS http://127.0.0.1:18081/api/dashboard -H 'Authorization: Bearer ci-token' | grep -q '"metrics"'
+          curl -fsS http://127.0.0.1:18081/api/customers -H "x-host-admin-secret: ${HOST_RUNTIME_TOKEN}" | grep -q '"customers"'
+          curl -fsS http://127.0.0.1:18081/api/domains -H 'Authorization: Bearer ci-token' | grep -q '"domains"'
+          curl -fsS -X POST http://127.0.0.1:18081/api/onboard -H 'Authorization: Bearer ci-token' -H 'Idempotency-Key: ci-onboard-key-001' -H 'Content-Type: application/json' -d '{"legal_name":"CI Onboarding Ltd","domain":"ci-onboard.example"}' >/tmp/izakhono-host-onboard.json
+          grep -q '"customer_id"' /tmp/izakhono-host-onboard.json
+          curl -fsS -X POST http://127.0.0.1:18081/api/onboard -H 'Authorization: Bearer ci-token' -H 'Idempotency-Key: ci-onboard-key-001' -H 'Content-Type: application/json' -d '{"legal_name":"CI Onboarding Ltd","domain":"ci-onboard.example"}' | grep -q '"replayed":true'
+          job_id=$(curl -fsS http://127.0.0.1:18081/api/jobs -H 'Authorization: Bearer ci-token' | jq -r '.jobs[0].id')
+          curl -fsS -X PATCH "http://127.0.0.1:18081/api/jobs/$job_id/status" -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"status":"verified","result":{"ci":true}}' | grep -q '"status":"verified"'
+          curl -fsS http://127.0.0.1:18081/api/jobs -H 'Authorization: Bearer ci-token' | grep -q '"jobs"'
+          curl -fsS http://127.0.0.1:18081/api/provisioning-plan -H 'Authorization: Bearer ci-token' | grep -q '"owned_first":true'
+          curl -fsS http://127.0.0.1:18081/ -H 'Host: ci-owned-runtime.example' | grep -q 'IZAKHONO HOST'
       - name: Container build
         run: docker build -t izakhono-host-runtime:ci .
       - name: Smoke start
         run: |
           docker run -d --name izakhono-host-runtime-ci -e HOST_RUNTIME_TOKEN=ci-token -p 18080:8080 izakhono-host-runtime:ci
           trap 'docker rm -f izakhono-host-runtime-ci >/dev/null 2>&1 || true' EXIT
+          ready=0
           for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:18080/health; then exit 0; fi
+            if curl -fsS http://127.0.0.1:18080/health; then ready=1; break; fi
             sleep 1
           done
-          docker logs izakhono-host-runtime-ci
-          exit 1
+          if [ "$ready" -ne 1 ]; then docker logs izakhono-host-runtime-ci; exit 1; fi
+          curl -fsS -X POST http://127.0.0.1:18080/api/sites/provision -H 'Authorization: Bearer ci-token' -H 'Content-Type: application/json' -d '{"domain":"ci-filesystem-runtime.example"}' | grep -q 'ci-filesystem-runtime.example'
+          curl -fsS http://127.0.0.1:18080/api/sites -H 'Authorization: Bearer ci-token' | grep -q 'ci-filesystem-runtime.example'
