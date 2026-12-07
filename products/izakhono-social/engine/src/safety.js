@@ -300,6 +300,28 @@ export async function createIdentityAlert({ suspectedAccountId, protectedAccount
 }
 
 
+export async function submitSafetyAppeal({ accountId, caseId, statement }) {
+  const cleanStatement = String(statement || '').trim().slice(0, 4000);
+  if (!cleanStatement) return { error: 'Appeal statement is required' };
+  return transaction(async (client) => {
+    const enforcement = await client.query(
+      'select 1 from account_enforcements where account_id=$1 and moderation_case_id=$2 limit 1 for update',
+      [accountId, caseId],
+    );
+    if (!enforcement.rowCount) return { error: 'Safety case not found for this account' };
+    const appeal = await client.query(
+      `insert into appeals(moderation_case_id,appellant_id,statement)
+       values($1,$2,$3) returning id,state,created_at`,
+      [caseId, accountId, cleanStatement],
+    );
+    await client.query(
+      'insert into audit_events(actor_subject,event_type,target_type,target_id,detail) values($1,$2,$3,$4,$5::jsonb)',
+      [accountId, 'safety.appeal_submitted', 'account', accountId, JSON.stringify({ caseId, appealId: appeal.rows[0].id })],
+    );
+    return { appeal: appeal.rows[0] };
+  });
+}
+
 export async function listSafetyAppeals({ limit = 50, offset = 0 } = {}) {
   const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 100);
   const safeOffset = Math.max(Number.parseInt(offset, 10) || 0, 0);
