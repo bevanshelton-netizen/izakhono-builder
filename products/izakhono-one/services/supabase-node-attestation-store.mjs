@@ -2,6 +2,13 @@ function headersFor(schema,key) {
   return {accept:'application/json',apikey:key,authorization:'Bearer '+key,'content-type':'application/json','accept-profile':schema,'content-profile':schema};
 }
 function parse(value) { if(!value)return null; try{return JSON.parse(value);}catch{return null;} }
+function trustedSupabaseBase(value) {
+  try {
+    const parsed=new URL(String(value||'').trim());
+    if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||(parsed.pathname&&parsed.pathname!=='/'))return null;
+    return parsed.origin;
+  } catch { return null; }
+}
 export function createSupabaseNodeAttestationStore({
   url=process.env.SUPABASE_URL,
   key=process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -28,7 +35,7 @@ export function createSupabaseNodeAttestationStore({
     }
   }
   return {
-    contract:{available,persistence:'supabase',schema,attestationDurable:true,challengeConsumption:'atomic',secretConfigured:Boolean(secret)},
+    contract:{available,persistence:'supabase',schema,transport:'https-origin-only',attestationDurable:true,challengeConsumption:'atomic',secretConfigured:Boolean(secret)},
     async createChallenge(challenge) {
       const result=await rpc('create_node_attestation_challenge',{p_challenge:challenge});
       return result.ok?{ok:true,challenge:result.body}:{ok:false,status:result.status,reason:result.reason};
