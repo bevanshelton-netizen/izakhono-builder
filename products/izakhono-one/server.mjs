@@ -13,6 +13,10 @@ import { authorizeRequest, evaluateAuthorization, fortressPermissions, fortressR
 import { prepareSearchRequest, searchModes, searchProviders } from './services/search.mjs';
 import { createSearchApi } from './services/search-api.mjs';
 import { createOneAIChat } from './services/chat.mjs';
+import { createNodeControlApi } from './services/node-control-api.mjs';
+import { createNodeAttestationApi } from './services/node-attestation-api.mjs';
+import { createHttpNodeEvidenceProvider } from './services/http-node-evidence-provider.mjs';
+import { createSupabaseOwnerAuthenticator } from './services/supabase-owner-auth.mjs';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const port = Number(process.env.PORT || 8781);
@@ -32,6 +36,12 @@ const bySlug = new Map(services.map(service => [service.slug, service]));
 const runtime = new Map(parallel.map(service => [service.slug, {service_slug:service.slug,state:'foundation',health:'unknown',version:'v1',last_check_at:null}]));
 const searchApi = createSearchApi();
 const oneAIChat = createOneAIChat({env:process.env});
+const nodeControlApi = createNodeControlApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', controlToken:process.env.IZAKHONO_CONTROL_TOKEN, nodeTokens:process.env.IZAKHONO_NODE_TOKENS_JSON });
+const nodeControl = nodeControlApi.control;
+const nodeEvidenceProvider = createHttpNodeEvidenceProvider();
+const nodeOwnerAuthenticator = createSupabaseOwnerAuthenticator({ url:process.env.SUPABASE_URL, serviceRoleKey:process.env.SUPABASE_SERVICE_ROLE_KEY, allowedOwnerIds:process.env.IZAKHONO_OWNER_USER_IDS });
+const nodeAttestationApi = createNodeAttestationApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', evidenceVerifier:nodeEvidenceProvider, authenticateOwner:nodeOwnerAuthenticator.contract.configured ? headers => nodeOwnerAuthenticator.authenticate(headers) : undefined });
+const hasControlAuth = headers => Boolean(String(process.env.IZAKHONO_CONTROL_TOKEN || '').trim()) && String(headers.authorization || '') === `Bearer ${String(process.env.IZAKHONO_CONTROL_TOKEN).trim()}`;
 const builderInternalUrl = String(process.env.IZAKHONO_BUILDER_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const flowInternalUrl = String(process.env.IZAKHONO_FLOW_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const json = (res, status, body) => { res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); res.end(JSON.stringify(body)); };
@@ -44,6 +54,58 @@ async function proxyHealth(res,baseUrl,path,descriptor,errorPrefix){ if(!baseUrl
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url||'/','http://localhost');
   if(url.pathname==='/health')return json(res,200,{status:'ok',platform:'IZAKHONO ONE',engine:registry.engine,services:services.length,parallelPillars:parallel.length,serviceContracts:Object.keys(contracts).length,pillarAdapters:7,adapterRegistry:adapterRegistry().length,noTracking:true,policyGate:true,actionGate:true,fortressGate:true,notificationChannels:supportedNotificationChannels(),runtimeState:true,dispatcher:true,searchAdapter:true,searchStore:searchApi.contract(),builderIntegration:{integrated:true,configured:Boolean(builderInternalUrl),engineIndependent:true},flowIntegration:{integrated:true,configured:Boolean(flowInternalUrl),engineIndependent:true}});
+  if(url.pathname==='/api/nodes' && req.method==='GET'){
+    if(!hasControlAuth(req.headers))return json(res,401,{ok:false,error:'control_authentication_required'});
+    const result=await nodeControl.listReady();return json(res,result.ok?200:503,result);
+  }
+  if(url.pathname==='/api/nodes' && req.method==='POST'){
+    const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+    const result=await nodeControl.register(req.headers,parsed.value);return json(res,result.ok?201:(result.status||503),result);
+  }
+  if(url.pathname.startsWith('/api/nodes/')){
+    const parts=url.pathname.split('/').filter(Boolean);
+    const nodeId=parts[2]?decodeURIComponent(parts[2]):'';
+    const action=parts[3]||'';
+    if(!nodeId)return json(res,404,{ok:false,error:'node_route_not_found'});
+    if(action==='attestation-keys'&&parts.length===4&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.enrollKey(req.headers,nodeId,parsed.value);
+      return json(res,result.ok?201:(result.status||503),result);
+    }
+    if(action==='attestation-keys'&&parts.length===6&&parts[5]==='rotate'&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.rotateKey(req.headers,nodeId,decodeURIComponent(parts[4]),parsed.value);
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+    if(action==='attestation-keys'&&parts.length===6&&parts[5]==='revoke'&&req.method==='POST'){
+      const result=await nodeAttestationApi.revokeKey(req.headers,nodeId,decodeURIComponent(parts[4]));
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+    if(action==='attestation-challenges'&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.createChallenge(req.headers,{...parsed.value,node_id:nodeId});
+      return json(res,result.ok?201:(result.status||503),result);
+    }
+    if(action==='attestations'&&req.method==='POST'){
+      const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+      const result=await nodeAttestationApi.submitAttestation(nodeId,parsed.value);
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+  }
+  if(url.pathname.startsWith('/api/nodes/')){
+    const parts=url.pathname.split('/').filter(Boolean);const nodeId=parts[2]?decodeURIComponent(parts[2]):'';const action=parts[3]||'';
+    if(!nodeId||!action)return json(res,404,{ok:false,error:'node_route_not_found'});
+    const parsed=await readJsonRequest(req);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});
+    const input={...parsed.value,node_id:nodeId};let result;
+    if(action==='heartbeat'&&req.method==='POST')result=await nodeControl.heartbeat(req.headers,input);
+    else if(action==='workload'&&req.method==='POST')result=await nodeControl.authorizeWorkload(req.headers,input);
+    else if(action==='drain'&&req.method==='POST')result=await nodeControl.drain(req.headers,input);
+    else if(action==='deploy'&&req.method==='POST'){
+      if(!hasControlAuth(req.headers))return json(res,401,{ok:false,error:'control_authentication_required'});
+      return json(res,409,{ok:false,error:'independent_node_attestation_required',deployment_verified:false});
+    } else return json(res,404,{ok:false,error:'node_route_not_found'});
+    return json(res,result.ok?200:(result.status||503),result);
+  }
   if(url.pathname==='/api/chat/health'&&req.method==='GET'){const health=await oneAIChat.health();return json(res,health.ok?200:503,health);}
   if(url.pathname==='/api/chat'&&req.method==='POST'){const parsed=await readJsonRequest(req,32768);if(!parsed.ok)return json(res,parsed.status,{ok:false,error:parsed.error});try{return json(res,200,await oneAIChat.chat(parsed.value.messages));}catch(error){const status=Number.isInteger(error.statusCode)?error.statusCode:503;return json(res,status,{ok:false,error:error.code||'one_ai_unavailable',message:error.publicMessage||'ONE AI is not available right now.'});}}
   if(url.pathname==='/api/fortress'&&req.method==='GET')return json(res,200,{ok:true,version:'v1',mode:'prepare_only',gate:'FORTRESS',decisions:['allow','deny','review'],roles:fortressRoles(),permissions:fortressPermissions(),resourceScopes:fortressResourceScopes(),audit:{enabled:true,persistent:false,mode:'foundation'},sideEffects:false});
