@@ -67,7 +67,7 @@ function onboardCalc(row){
 }
 async function requireGrowthAdmin(a){
  const p=(await db("vf_internal_owner_permissions?select=permission&account_id=eq."+a.id+"&permission=eq.growth_admin&limit=1"))?.[0];
- if(!p)throw new Error("Growth admin permission required.");
+ if(!p)throw new ApiError("forbidden");
 }
 async function growthDashboard(a){
  await requireGrowthAdmin(a);
@@ -234,15 +234,15 @@ async function metricsImport(a,sourceKey,rows){
   await requireGrowthAdmin(a);
   sourceKey=txt(sourceKey,80);
   const source=(await db("iz_metrics_sources?select=source_key&source_key=eq."+encodeURIComponent(sourceKey)+"&limit=1"))?.[0];
-  if(!source)throw new Error("Unknown metrics source.");
-  if(!Array.isArray(rows)||rows.length===0)throw new Error("rows array required.");
-  if(rows.length>500)throw new Error("Maximum 500 rows per import.");
+  if(!source)throw new ApiError("not_found");
+  if(!Array.isArray(rows)||rows.length===0)throw new ApiError("invalid_input");
+  if(rows.length>500)throw new ApiError("invalid_input");
   const run=(await db("iz_metrics_sync_runs","POST",{source_key:sourceKey,run_kind:"import",status:"running",rows_received:rows.length}))[0];
   let up=0;
   try{
     for(const r of rows){
       const clean={metric_date:txt(r.metric_date,10),source_key:sourceKey,platform_slug:txt(r.platform_slug,80)||null,channel:txt(r.channel,60)||"unknown",account_external_id:txt(r.account_external_id,180)||null,campaign_external_id:txt(r.campaign_external_id,180)||null,campaign_name:txt(r.campaign_name,240)||null,country_code:txt(r.country_code,8)||null,currency:(txt(r.currency,3)||"ZAR").toUpperCase(),spend_cents:metricNum(r.spend_cents),impressions:metricNum(r.impressions),reach:metricNum(r.reach),clicks:metricNum(r.clicks),engagements:metricNum(r.engagements),video_views:metricNum(r.video_views),leads:metricNum(r.leads),conversions:metricNum(r.conversions),revenue_cents:metricNum(r.revenue_cents),raw:(r.raw&&typeof r.raw==="object")?r.raw:{}};
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(clean.metric_date))throw new Error("Each row needs metric_date YYYY-MM-DD.");
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(clean.metric_date))throw new ApiError("invalid_input");
       const filter=[metricQ("metric_date",clean.metric_date),metricQ("source_key",sourceKey),metricQ("platform_slug",clean.platform_slug),metricQ("channel",clean.channel),metricQ("account_external_id",clean.account_external_id),metricQ("campaign_external_id",clean.campaign_external_id),metricQ("country_code",clean.country_code)].join("&");
       const ex=(await db("iz_metrics_daily?select=id&"+filter+"&limit=1"))?.[0];
       if(ex)await db("iz_metrics_daily?id=eq."+ex.id,"PATCH",{...clean,imported_at:new Date().toISOString()});
@@ -263,7 +263,7 @@ async function metricsImport(a,sourceKey,rows){
 function marketingScopes(provider){
  if(provider==="meta")return ["pages_show_list","pages_read_engagement","pages_manage_posts","instagram_basic","instagram_content_publish","instagram_manage_insights","ads_read"];
  if(provider==="google")return ["openid","email","profile","https://www.googleapis.com/auth/analytics.readonly","https://www.googleapis.com/auth/webmasters.readonly","https://www.googleapis.com/auth/youtube.readonly","https://www.googleapis.com/auth/business.manage","https://www.googleapis.com/auth/adwords"];
- throw new Error("Unsupported marketing provider.");
+ throw new ApiError("invalid_input");
 }
 async function marketingRpc(name,body){return db("rpc/"+name,"POST",body)}
 async function marketingApp(a,provider){return (await marketingRpc("iz_marketing_get_provider_app",{p_account_id:a.id,p_provider:provider}))?.[0]||null}
@@ -279,7 +279,7 @@ function marketingAuthUrl(provider,cfg,state){
    u.search=new URLSearchParams({client_id:cfg.client_id,response_type:"code",redirect_uri:cfg.redirect_uri,state,scope:scopes,access_type:"offline",include_granted_scopes:"true",prompt:"consent"}).toString();
    return u.toString();
  }
- throw new Error("Unsupported marketing provider.");
+ throw new ApiError("invalid_input");
 }
 function marketingPage(ok,title,msg){
  const back=base+"/functions/v1/izakhono-one-control?marketing=1";
@@ -298,8 +298,8 @@ async function marketingOauthCallback(req){
  }
  try{
    const a=(await db("vf_one_accounts?select=id& id=eq."+encodeURIComponent(o.account_id)+"&limit=1".replace(" ","")))?.[0];
-   if(!a)throw new Error("Owner account missing.");
-   const cfg=await marketingApp(a,o.provider);if(!cfg)throw new Error("Provider app configuration missing.");
+   if(!a)throw new ApiError("not_found");
+   const cfg=await marketingApp(a,o.provider);if(!cfg)throw new ApiError("provider_configuration_missing");
    let tokenRes,token:any={};
    if(o.provider==="meta"){
      const tu=new URL("https://graph.facebook.com/oauth/access_token");
@@ -310,7 +310,7 @@ async function marketingOauthCallback(req){
      tokenRes=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body});
      token=await tokenRes.json().catch(()=>({}));
    }
-   if(!tokenRes.ok||!token.access_token)throw new Error(token.error_description||token.error?.message||token.error||("Token exchange failed ("+tokenRes.status+")"));
+   if(!tokenRes.ok||!token.access_token)throw new ApiError("provider_unavailable");
    let providerUserId=null,accountName=null;
    try{
      if(o.provider==="meta"){
