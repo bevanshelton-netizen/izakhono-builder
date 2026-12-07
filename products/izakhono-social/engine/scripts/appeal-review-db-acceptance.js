@@ -214,10 +214,13 @@ try {
   const revokedSessionId = await account('revoked_session', 'active');
   const revokedSessionToken = await reviewerSession(revokedSessionId, { revokedAt: new Date() });
 
+  const corsControl = await fetch(`${base}/health`, { headers: { origin: 'http://localhost:3000' } });
+  assert.equal(corsControl.headers.get('access-control-allow-origin'), 'http://localhost:3000');
   const sharedOwnerKeyOnly = await fetch(`${base}/v1/admin/appeals`, {
-    headers: { 'x-connecta-owner-key': process.env.CONNECTA_OWNER_KEY || 'legacy-shared-key-probe' },
+    headers: { origin: 'http://localhost:3000', 'x-connecta-owner-key': process.env.CONNECTA_OWNER_KEY || 'legacy-shared-key-probe' },
   });
   assert.equal(sharedOwnerKeyOnly.status, 401);
+  assert.equal(sharedOwnerKeyOnly.headers.get('access-control-allow-origin'), null);
   const deniedOrdinaryUser = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${ordinaryUserToken}` } });
   assert.equal(deniedOrdinaryUser.status, 403);
   const deniedRevokedGrant = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${revokedReviewerToken}` } });
