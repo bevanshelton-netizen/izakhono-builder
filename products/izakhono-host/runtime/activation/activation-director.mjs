@@ -109,16 +109,24 @@ export function evaluateActivation(input, options = {}) {
 
   const missingGates = new Set(blockers.map(b => b.gate));
   const nextActions = ACTIONS.filter(action => missingGates.has(action.gate)).map(({ id, label, destructive }) => ({ id, label, destructive }));
-  const ready = blockers.length === 0;
+  const evidencePacketComplete = blockers.length === 0;
+  if (evidencePacketComplete) {
+    nextActions.push({
+      id: 'FINALIZE_ACCEPTANCE_WITH_FORTRESS',
+      label: 'Cryptographically verify evidence and authorize release in the trusted FORTRESS authority',
+      destructive: false
+    });
+  }
   return {
     schema: 'izakhono.host-activation-decision/v1',
     evaluated_at: new Date(now).toISOString(),
     node: { id: nodeId || null, identity_type: 'software' },
     execution_host: { id: hostId || null, kind: host?.kind || null, ownership: host?.ownership || null },
     release_digest: validDigest(digest) ? digest : null,
-    decision: ready ? 'LIVE_ACCEPTANCE_EVIDENCE_COMPLETE' : 'BLOCKED',
-    ready_for_production: ready,
-    public_live: ready,
+    decision: evidencePacketComplete ? 'READY_FOR_TRUSTED_FINALIZATION' : 'BLOCKED',
+    ready_for_final_review: evidencePacketComplete,
+    public_live: false,
+    promotion_authorized: false,
     blockers,
     evidence,
     next_actions: nextActions,
@@ -127,7 +135,8 @@ export function evaluateActivation(input, options = {}) {
       no_dns_or_traffic_was_changed: true,
       no_secrets_were_read_or_emitted: true,
       external_capacity_requires_explicit_approval: true,
-      logical_node_is_not_a_physical_host: true
+      logical_node_is_not_a_physical_host: true,
+      final_live_decision_requires_trusted_fortress_verification: true
     }
   };
 }
@@ -163,7 +172,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const input = await readInput(file);
     const result = command === 'plan' ? buildActivationPlan(input) : evaluateActivation(input);
     process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-    if (command === 'evaluate' && !result.ready_for_production) process.exitCode = 1;
+    if (command === 'evaluate' && !result.ready_for_final_review) process.exitCode = 1;
   } catch (error) {
     process.stderr.write(`Activation Director error: ${error.message}\n`);
     process.exit(2);
