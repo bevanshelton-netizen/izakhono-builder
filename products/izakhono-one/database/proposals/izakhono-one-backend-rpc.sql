@@ -1,5 +1,5 @@
 -- IZAKHONO ONE backend-only database RPC contract.
--- Draft proposal only. Not applied to the live Supabase project.
+-- Historical design copy. The authoritative migration was applied to the connected Supabase project as version 20261207064752.
 -- SECURITY INVOKER + service_role-only EXECUTE; no anon/authenticated grants.
 
 create or replace function public.iz_one_node_control(
