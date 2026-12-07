@@ -118,3 +118,38 @@ assert.ok(staleBatch);
 assert.match(staleBatch.sql[0], /lease_until > \?3/);
 assert.match(staleBatch.sql[1], /WHERE changes\(\) = 1/);
 assert.equal(staleCalls.filter(call => call.type === "batch").length, 1);
+
+
+// Rejected D1 transitions must not emit audit events. Exercise both a stale
+// completion and a cancellation of a task that is no longer queued.
+const rejectedTransitions = [];
+const rejectedDb = {
+  async batch(statements) {
+    rejectedTransitions.push(statements.map(statement => statement.sql));
+    return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
+  },
+  prepare(sql) {
+    return {
+      sql,
+      bind(...values) { this.values = values; return this; },
+      async first() { return null; },
+      async all() { return { results: [] }; },
+      async run() { return { meta: { changes: 0 } }; },
+    };
+  },
+};
+const rejectedStore = new D1ThorStore(rejectedDb, () => Date.parse("2026-11-12T12:00:02.000Z"));
+await assert.rejects(
+  () => rejectedStore.finish("task-1", "worker-stale", { artifactDigest: "sha256:test" }),
+  error => error.code === "LEASE_NOT_OWNED",
+);
+await assert.rejects(
+  () => rejectedStore.cancel("task-1"),
+  error => error.code === "INVALID_CANCEL",
+);
+assert.equal(rejectedTransitions.length, 2);
+for (const transition of rejectedTransitions) {
+  assert.equal(transition.length, 2);
+  assert.match(transition[1], /WHERE changes\\(\\) = 1/);
+}
+console.log("THOR D1 rejected-transition audit guards: all tests passed.");
