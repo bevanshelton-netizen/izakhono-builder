@@ -20,6 +20,7 @@ This is a source proposal only. It does not apply SQL, alter Supabase settings, 
 
 - No direct PostgREST exposure of schema `one`.
 - No public or authenticated execution grant for the backend RPC.
+- NODE and FORTRESS audit rows are inserted by one RPC transaction; both commit or both roll back.
 - Audit write failure is fail-closed: NODE state mutation does not proceed.
 - A node-reported deployment is not independently verified deployment.
 - Do not expose tokens, token hashes, secrets, or private node metadata in audit metadata.
