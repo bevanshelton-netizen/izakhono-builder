@@ -16,6 +16,7 @@ import { createOneAIChat } from './services/chat.mjs';
 import { createNodeControlApi } from './services/node-control-api.mjs';
 import { createNodeAttestationApi } from './services/node-attestation-api.mjs';
 import { createHttpNodeEvidenceProvider } from './services/http-node-evidence-provider.mjs';
+import { createSupabaseOwnerAuthenticator } from './services/supabase-owner-auth.mjs';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const port = Number(process.env.PORT || 8781);
@@ -38,7 +39,8 @@ const oneAIChat = createOneAIChat({env:process.env});
 const nodeControlApi = createNodeControlApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', controlToken:process.env.IZAKHONO_CONTROL_TOKEN, nodeTokens:process.env.IZAKHONO_NODE_TOKENS_JSON });
 const nodeControl = nodeControlApi.control;
 const nodeEvidenceProvider = createHttpNodeEvidenceProvider();
-const nodeAttestationApi = createNodeAttestationApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', controlToken:process.env.IZAKHONO_CONTROL_TOKEN, evidenceVerifier:nodeEvidenceProvider });
+const nodeOwnerAuthenticator = createSupabaseOwnerAuthenticator({ url:process.env.SUPABASE_URL, serviceRoleKey:process.env.SUPABASE_SERVICE_ROLE_KEY, allowedOwnerIds:process.env.IZAKHONO_OWNER_USER_IDS });
+const nodeAttestationApi = createNodeAttestationApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', evidenceVerifier:nodeEvidenceProvider, authenticateOwner:nodeOwnerAuthenticator.contract.configured ? headers => nodeOwnerAuthenticator.authenticate(headers) : undefined });
 const hasControlAuth = headers => Boolean(String(process.env.IZAKHONO_CONTROL_TOKEN || '').trim()) && String(headers.authorization || '') === `Bearer ${String(process.env.IZAKHONO_CONTROL_TOKEN).trim()}`;
 const builderInternalUrl = String(process.env.IZAKHONO_BUILDER_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const flowInternalUrl = String(process.env.IZAKHONO_FLOW_INTERNAL_URL || '').trim().replace(/\/+$/, '');
