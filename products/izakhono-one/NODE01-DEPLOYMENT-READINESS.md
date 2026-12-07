@@ -107,3 +107,24 @@ Required artifacts:
 - No owned staging node, production deployment or public edge has been verified by this work.
 
 **No deployment is authorized by this document.**
+
+
+## Owner identity and session gate — 2026-12-07
+
+Sensitive NODE01 attestation administration is disabled unless all of the following are satisfied:
+- Supabase Auth validates the bearer token at /auth/v1/user.
+- The signed JWT issuer, audience, role, subject, expiry, issued-at, optional not-before, session_id and maximum lifetime pass prechecks.
+- The subject matches the Auth response and the explicit IZAKHONO_OWNER_USER_IDS allow-list.
+- The service-role-only one.validate_owner_session RPC confirms that the exact session_id belongs to the user, still exists, has not passed not_after, and is within the configured inactivity window.
+- The callback returns session_verified=true; the attestation API rejects a verified identity without this flag.
+
+Required server-only configuration:
+- IZAKHONO_OWNER_USER_IDS — exact approved Supabase Auth user UUIDs; never infer owner from user-editable metadata.
+- IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS — maximum permitted JWT lifetime; defaults to 3600 seconds and must not exceed the approved project policy.
+- IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS — mandatory explicit value matching the Supabase Auth inactivity-timeout setting. Use 0 only if inactivity timeout is disabled. Missing/invalid value disables owner authentication.
+
+The owner-session SQL is a proposal only. Its narrow SECURITY DEFINER RPC reads auth.sessions and returns only true/false. The runtime service_role is not granted direct SELECT or UPDATE on auth.sessions. The proposal must be applied by a privileged schema owner with SELECT on auth.sessions, after separate owner approval.
+
+## PostgREST schema exposure gate
+
+The live metadata review recorded schema one as absent from the current PostgREST exposed-schema list. All one-schema RPC calls therefore fail closed until schema one is exposed through the reviewed proposal at database-proposals/postgrest-one-schema-exposure.sql. That proposal checks RLS and public-role privileges and adds no GRANT statements. Do not apply the exposed-schema change or any migration to live Supabase without explicit owner approval. CI applies both proposals only to disposable PostgreSQL.
