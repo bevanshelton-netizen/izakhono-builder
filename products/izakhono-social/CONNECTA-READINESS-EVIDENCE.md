@@ -59,6 +59,12 @@ A passing state-machine result is **permission to perform the final promotion pr
 
 The appeal-review lifecycle has a separate operational acceptance checklist: [`docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md`](docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md). It remains OPEN until owner-secret custody, trusted admin access, TLS/log redaction, abuse monitoring, privacy/retention, fair-review operations and independent security/privacy acceptance are evidenced for the intended runtime. CI success alone does not satisfy this gate.
 
+## Repository CI evidence — appeal lifecycle
+
+The appeal-review implementation and its database-backed acceptance suite passed repository CI on branch `feat/connecta-safety-appeal-review-v1`, commit `68f5d07ee61d9709ba140854dd8455df6d918575` (2026-12-07).
+
+Verified checks include CONNECTA database-backed acceptance, engine and web verification, application manifest validation, repository validation, OpenAI-independence audit and the NODE01 software-identity invariant. This evidence applies only to that immutable source revision and CI environment. It is not runtime, security, privacy, edge/TLS, external HTTPS or production-readiness evidence and does not close the separate appeal security/privacy checklist.
+
 ## Current boundary
 
 The canonical product route is provider-neutral:
