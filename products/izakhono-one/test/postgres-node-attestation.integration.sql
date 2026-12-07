@@ -300,18 +300,18 @@ BEGIN
   END IF;
 
   IF has_function_privilege('anon', 'one.is_auth_session_active(uuid,uuid,integer)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'one.is_auth_session_active(uuid,uuid)', 'EXECUTE') THEN
+     OR has_function_privilege('authenticated', 'one.is_auth_session_active(uuid,uuid,integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'public_roles_must_not_execute_session_check';
   END IF;
 
-  IF NOT has_function_privilege('service_role', 'one.is_auth_session_active(uuid,uuid)', 'EXECUTE') THEN
+  IF NOT has_function_privilege('service_role', 'one.is_auth_session_active(uuid,uuid,integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role_must_execute_session_check';
   END IF;
 
   IF NOT (
     SELECT p.prosecdef
       FROM pg_proc p
-     WHERE p.oid = 'one.is_auth_session_active(uuid,uuid)'::regprocedure
+     WHERE p.oid = 'one.is_auth_session_active(uuid,uuid,integer)'::regprocedure
   ) THEN
     RAISE EXCEPTION 'session_check_must_be_security_definer';
   END IF;
