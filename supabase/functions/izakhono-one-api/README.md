@@ -28,3 +28,10 @@ The tracked source branch now contains a proposed API error-classification impro
 - unexpected failures map to a generic HTTP 500.
 
 Database error details are no longer returned to callers. Authentication requirements are unchanged. Regression tests and a dedicated GitHub Actions workflow accompany the change. Treat the provider fingerprint above as provenance for the original deployed v21 snapshot only; it is not a fingerprint of the modified branch contents.
+
+
+## Type-check finding — release blocker
+
+A Deno 2 `deno check` was run against the complete tracked v21 Edge Function. It failed with 199 TypeScript diagnostics distributed through the large deployed snapshot, including implicit-any parameters and existing helper call/signature mismatches. This is broader than the focused error-classification patch and has not been mass-corrected here.
+
+The dedicated CI gate therefore runs the focused Node regression tests only. Full Edge Function type-checking remains an explicit engineering task before any production release; a passing focused test suite must not be interpreted as full Deno type safety.
