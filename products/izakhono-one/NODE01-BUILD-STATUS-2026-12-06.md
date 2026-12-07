@@ -72,3 +72,63 @@ These results prove code and disposable PostgreSQL behavior on the exact head. T
 ## Safety and release posture
 
 No production database writes or migrations, DNS changes, secret rotations, billing changes, infrastructure provisioning or deployments have been performed. PR #921 remains draft and unmerged. No live, launched, deployed or production-ready claim is authorized.
+
+
+## 10. Mainline integration and owner-session hardening — 2026-12-07
+
+**Current integration candidate:** [PR #949](https://github.com/bevanshelton-netizen/izakhono-builder/pull/949), branch integration/node01-mainline-sync-2026-12-07-v2. It is OPEN, DRAFT and UNMERGED. This is the current mainline-based candidate; earlier PR #921 is retained as a superseded draft/audit record.
+
+### Owner identity and active-session gate
+
+The mainline integration now requires:
+- exact Supabase JWT issuer and authenticated audience/role;
+- allow-listed owner subject, signed subject matching the Auth /auth/v1/user response;
+- expiry, issued-at, optional not-before, session UUID and maximum token lifetime checks;
+- a required explicit IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS setting;
+- a service-role call to one.validate_owner_session(session_id,user_id,idle_timeout) before the owner callback returns a principal;
+- session_verified === true at the attestation API boundary.
+
+The session RPC is SECURITY DEFINER, pinned to pg_catalog, returns only a boolean, and is executable only by service_role. It checks the session ID/user binding, session row existence, not_after, and the configured inactivity window using refreshed_at. The migration proposal requires the migration role to have SELECT on auth.sessions; it does not grant direct session-table access to runtime service_role.
+
+### PostgREST schema exposure gate
+
+Read-only live configuration review recorded that one is not in the current PostgREST exposed-schema list (public,graphql_public,storage,identity). The adapter calls RPCs in schema one; they will fail closed until that schema is exposed. A separate proposal, database-proposals/postgrest-one-schema-exposure.sql, preflights RLS and public-role schema/table privileges, adds one to the authenticator role's exposed-schema setting, and reloads PostgREST. It contains no GRANT statements. This is a live configuration change and remains proposal-only; do not apply without explicit owner approval.
+
+### PostgreSQL integration evidence
+
+The disposable PostgreSQL 16 workflow on code head 210d0c1aa853c8dae2250a5f9b04d67acd5c7486 passed:
+- full IZAKHONO ONE test suite;
+- attestation and owner-session SQL proposal application;
+- PostgREST schema-exposure proposal application in the fixture;
+- active, missing/revoked, mismatched-user, expired and idle-expired session cases;
+- service-role denial of direct Auth session table access;
+- RPC execution grants and definer-owner privilege checks;
+- attestation audit rollback, key lifecycle, replay denial and two-session concurrent challenge-consumption race.
+
+Key workflow evidence:
+- [Control Plane / PostgreSQL 16 integration — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216347)
+- [ONE Checks — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216422)
+- [ONE Validation — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216344)
+- [NODE01 Architecture — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216358)
+- [Gateway Check — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216307)
+- [Builder CI — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216367)
+- [FLOW CI — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216380)
+- [Public Pages build — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216384)
+- [OpenAI Independence — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216309)
+- [External Hub Probe — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216440)
+- [External Resilience — PASS](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47774216370)
+
+The workflow was also updated to run on integration/** branch pushes, not only feature/**; this ensures the current mainline integration branch receives the dedicated control-plane CI.
+
+### Remaining release gates
+
+1. Verify the actual owned runtime values for SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, IZAKHONO_OWNER_USER_IDS, IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS and IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS without exposing secrets.
+2. Confirm the project's actual Supabase Auth inactivity-timeout setting and mirror it exactly; explicitly use zero only if disabled.
+3. Obtain explicit owner approval before applying the owner-session SQL proposal or PostgREST exposed-schema configuration change to live Supabase.
+4. Provision and independently verify the real observer and health/security/release probes.
+5. Validate Supabase adapters/RPCs in isolated owned staging after the approved schema exposure and migration steps.
+6. Enroll an owned staging NODE01 runtime and verify health, security, immutable release digest, restart/recovery, drain and failover.
+7. Verify owned HTTPS/TLS edge, end-to-end smoke, security review and rollback evidence.
+8. Obtain explicit release authorization. No merge or production deployment is implied by CI green.
+
+No live Supabase migrations, grants, role settings, PostgREST exposure changes, data writes, DNS changes, secret rotations, billing changes, host provisioning or deployments were performed.
