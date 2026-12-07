@@ -131,7 +131,7 @@ test("D1 adapter SQLite integration: exhausted leases fail once and queued tasks
   let now = Date.parse("2026-12-07T10:00:00.000Z");
   const db = createSqliteD1(() => now);
   try {
-    await db.store.createTask(task("exhausted", { maxAttempts: 1 }, now));
+    await db.store.createTask(task("exhausted", { maxAttempts: 1, priority: 1 }, now));
     await db.store.createTask(task("cancel-me", {}, now));
     await db.store.claimNext("worker-a", 1_000, { requireWorkerEnvelope: true });
     now += 1_001;
