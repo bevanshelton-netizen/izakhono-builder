@@ -1,5 +1,7 @@
 # NODE01 Build Status — 2026-12-07
 
+> Historical checkpoint. The current integration status and release gates are maintained in [NODE01-BUILD-STATUS-2026-12-07.md](./NODE01-BUILD-STATUS-2026-12-07.md). Earlier PR/branch/head references below are retained as historical evidence and are not the active integration target.
+
 **Release posture: SOURCE AND DISPOSABLE-DATABASE VALIDATION PASS; NOT READY FOR STAGING OR PRODUCTION.**
 
 ## Canonical identity
