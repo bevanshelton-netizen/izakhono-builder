@@ -17,10 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  prepare-and-publish:
+  validate-and-dry-run:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: production
     defaults:
       run:
         working-directory: products/izakhono-one
@@ -38,17 +37,37 @@ jobs:
       - name: Build and validate standalone owner shell
         run: npm run command-centre:test
       - name: Dry-run publication (no write)
-        if: ${{ inputs.confirm_publish != true }}
         run: npm run command-centre:publish
+      - name: Confirm no publish was requested
+        if: ${{ inputs.confirm_publish != true }}
+        run: echo 'Dry run completed. No public object was changed.'
+
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_publish == true
+    needs: validate-and-dry-run
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: products/izakhono-one
+    steps:
+      - name: Checkout protected main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install no-script dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Publish to existing IZAKHONO-owned Storage object
-        if: ${{ inputs.confirm_publish == true }}
         env:
           IZAKHONO_ONE_PUBLISH_APPROVED: 'true'
           SUPABASE_URL: ${{ secrets.IZAKHONO_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.IZAKHONO_SUPABASE_SERVICE_ROLE_KEY }}
         run: npm run command-centre:publish
       - name: Verify owner-authentication markers over public HTTPS
-        if: ${{ inputs.confirm_publish == true }}
         env:
           PUBLIC_URL: https://yfawrenhudjomhnglfhq.supabase.co/storage/v1/object/public/izakhono-public/one/command.html
         run: |
@@ -64,6 +83,3 @@ jobs:
           console.log('OWNED_COMMAND_CENTRE_HTTPS=VERIFIED');
           console.log('OWNER_AUTHENTICATION_MARKERS=VERIFIED');
           NODE
-      - name: Confirm no publish was requested
-        if: ${{ inputs.confirm_publish != true }}
-        run: echo 'Dry run completed. No public object was changed.'
