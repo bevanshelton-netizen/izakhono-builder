@@ -46,5 +46,6 @@ CREATE TABLE auth.sessions (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL,
   created_at timestamptz,
-  not_after timestamptz
+  not_after timestamptz,
+  refreshed_at timestamp
 );
