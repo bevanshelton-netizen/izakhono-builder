@@ -21,3 +21,8 @@ jobs:
           node-version: 22
       - name: Run API error classification tests
         run: node --test supabase/functions/izakhono-one-api/tests/error-mapping.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the Supabase Edge Function
+        run: deno check --no-lock supabase/functions/izakhono-one-api/index.ts
