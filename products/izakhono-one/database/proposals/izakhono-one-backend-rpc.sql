@@ -35,9 +35,20 @@ begin
       values (p_payload->>'node_id', p_payload->>'token_hash', coalesce((p_payload->>'active')::boolean, true));
       v_result := jsonb_build_object('ok', true);
     when 'event_insert' then
+      -- Both records commit or roll back together in this single RPC transaction.
       insert into one.node_events(node_id, event_type, correlation_id, payload)
       values (p_payload->>'node_id', p_payload->>'event_type', p_payload->>'correlation_id', coalesce(p_payload->'payload', '{}'::jsonb));
-      v_result := jsonb_build_object('ok', true);
+      insert into one.audit_events(event_type, actor_user_id, service_slug, correlation_id, outcome, metadata)
+      values (
+        p_payload->>'event_type', null, 'fortress',
+        nullif(p_payload->>'correlation_id', ''), 'recorded',
+        jsonb_build_object(
+          'component', 'node-control',
+          'node_id', p_payload->>'node_id',
+          'payload', coalesce(p_payload->'payload', '{}'::jsonb)
+        )
+      );
+      v_result := jsonb_build_object('ok', true, 'audit_event_recorded', true);
     when 'audit_event_insert' then
       insert into one.audit_events(event_type, actor_user_id, service_slug, correlation_id, outcome, metadata)
       values (
