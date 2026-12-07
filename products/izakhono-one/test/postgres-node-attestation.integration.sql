@@ -15,6 +15,12 @@ CREATE TRIGGER test_reject_verified_event
   BEFORE INSERT ON one.node_events
   FOR EACH ROW EXECUTE FUNCTION one.test_reject_verified_event();
 
+INSERT INTO auth.sessions(id,user_id,created_at,not_after,refreshed_at)
+VALUES
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',now(),now()+interval '1 hour',now() AT TIME ZONE 'UTC'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',now(),now()-interval '1 second',now() AT TIME ZONE 'UTC'),
+ ('ffffffff-ffff-4fff-8fff-ffffffffffff','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',now(),NULL,(now()-interval '1 hour') AT TIME ZONE 'UTC');
+
 SET ROLE service_role;
 \set ON_ERROR_STOP on
 
