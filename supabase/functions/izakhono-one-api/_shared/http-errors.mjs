@@ -1,5 +1,10 @@
 const DEFINITIONS = Object.freeze({
   owner_authentication_required: { status: 401 },
+  forbidden: { status: 403 },
+  not_found: { status: 404 },
+  invalid_input: { status: 400 },
+  provider_configuration_missing: { status: 409 },
+  provider_unavailable: { status: 502 },
   owner_email_verification_required: { status: 403 },
   owner_account_link_requires_existing_owner_credential: { status: 409 },
   owner_credential_email_mismatch: { status: 403 },
