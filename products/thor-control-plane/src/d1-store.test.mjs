@@ -115,6 +115,6 @@ await assert.rejects(
 );
 const staleBatch = staleCalls.find(call => call.type === "batch");
 assert.ok(staleBatch);
-assert.match(staleBatch.sql[0], /lease_until > \\?3/);
+assert.match(staleBatch.sql[0], /lease_until > \?3/);
 assert.match(staleBatch.sql[1], /WHERE changes\\(\\) = 1/);
 assert.equal(staleCalls.filter(call => call.type === "batch").length, 1);
