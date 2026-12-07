@@ -50,6 +50,7 @@ import {
   protectIdentity,
   safetyReport,
   scanIdentityClone,
+  submitSafetyAppeal,
 } from './safety.js';
 import {
   addBusinessEvidence,
@@ -874,26 +875,17 @@ async function route(req, res) {
     const row = auth.rows[0];
     const verified = row && await verifyPassword(b.password || '', row.password_salt, row.password_hash);
     if (!verified) return send(res, 401, { ok: false, error: 'Invalid credentials' });
-    const enforcement = await query(
-      'select 1 from account_enforcements where account_id=$1 and moderation_case_id=$2 limit 1',
-      [row.id, caseId],
-    );
-    if (!enforcement.rowCount) return send(res, 404, { ok: false, error: 'Safety case not found for this account' });
-    let appeal;
+    let result;
     try {
-      appeal = await query(
-        `insert into appeals(moderation_case_id,appellant_id,statement)
-         values($1,$2,$3) returning id,state,created_at`,
-        [caseId, row.id, statement],
-      );
+      result = await submitSafetyAppeal({ accountId: row.id, caseId, statement });
     } catch (error) {
       if (String(error?.code) === '23505' && error?.constraint === 'appeals_one_pending_per_case_idx') {
         return send(res, 409, { ok: false, error: 'An appeal for this safety case is already awaiting review' });
       }
       throw error;
     }
-    await audit('safety.appeal_submitted', row.id, 'account', row.id, { caseId, appealId: appeal.rows[0].id });
-    return send(res, 201, { ok: true, appeal: appeal.rows[0] });
+    if (result.error) return send(res, 404, { ok: false, error: result.error });
+    return send(res, 201, { ok: true, appeal: result.appeal });
   }
 
 
