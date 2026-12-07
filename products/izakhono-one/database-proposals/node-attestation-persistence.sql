@@ -242,7 +242,7 @@ BEGIN
   END IF;
 END $$;
 
-CREATE OR REPLACE FUNCTION one.is_auth_session_active(p_session_id uuid, p_user_id uuid)
+CREATE OR REPLACE FUNCTION one.is_auth_session_active(p_session_id uuid, p_user_id uuid, p_idle_timeout_seconds integer DEFAULT 0)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog AS $$
   SELECT EXISTS (
@@ -251,11 +251,13 @@ SET search_path = pg_catalog AS $$
      WHERE s.id = p_session_id
        AND s.user_id = p_user_id
        AND (s.not_after IS NULL OR s.not_after > now())
+       AND (coalesce(p_idle_timeout_seconds, 0) <= 0 OR
+            coalesce(s.refreshed_at AT TIME ZONE 'UTC', s.created_at) + make_interval(secs => p_idle_timeout_seconds) > now())
   )
 $$;
 
-REVOKE ALL ON FUNCTION one.is_auth_session_active(uuid,uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.is_auth_session_active(uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION one.is_auth_session_active(uuid,uuid,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION one.is_auth_session_active(uuid,uuid,integer) TO service_role;
 
 -- Production promotion gate:
 -- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
