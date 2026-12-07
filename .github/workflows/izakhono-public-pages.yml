@@ -116,9 +116,9 @@ jobs:
           path: _site
 
   deploy:
-    # GitHub Pages is an optional secondary resilience route. The verified Supabase route
-    # remains available when Pages cannot be enabled by the repository integration.
-    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && vars.ENABLE_GITHUB_PAGES == 'true'
+    # GitHub Pages is activated as a reversible public delivery fallback while the
+    # owned Supabase object is retained as a source artifact and primary cutover target.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     needs: build
     environment:
       name: github-pages
