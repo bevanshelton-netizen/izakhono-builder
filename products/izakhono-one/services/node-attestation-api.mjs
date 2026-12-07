@@ -28,13 +28,40 @@ function preparePublicKey(input = {}, nodeId) {
 export function createNodeAttestationApi(options = {}) {
   const store = options.store || createSupabaseNodeAttestationStore(options);
   const authenticateOwner = options.authenticateOwner;
-  async function owner(headers) {
-    if (typeof authenticateOwner !== 'function') return null;
+  const authorizeOwner = options.authorizeOwner;
+  async function owner(headers, action) {
+    if (typeof authenticateOwner !== 'function') {
+      return { ok:false, status:401, reason:'control_authentication_required' };
+    }
+    let principal;
     try {
-      const principal = await authenticateOwner(headers);
-      if (!principal || principal.authenticated !== true || principal.verified !== true || principal.session_verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) return null;
-      return { id:String(principal.id), role:'owner', authenticated:true, verified:true, session_verified:true };
-    } catch { return null; }
+      principal = await authenticateOwner(headers);
+    } catch {
+      return { ok:false, status:401, reason:'control_authentication_required' };
+    }
+    if (!principal || principal.authenticated !== true || principal.verified !== true
+      || principal.session_verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) {
+      return { ok:false, status:401, reason:'control_authentication_required' };
+    }
+    if (typeof authorizeOwner !== 'function') {
+      return { ok:false, status:503, reason:'fortress_authorization_unavailable' };
+    }
+    const normalized = {
+      id:String(principal.id),
+      role:'owner',
+      authenticated:true,
+      verified:true,
+      session_verified:true
+    };
+    try {
+      const decision = await authorizeOwner(normalized, action);
+      if (decision?.decision !== 'allow') {
+        return { ok:false, status:403, reason:'fortress_authorization_denied' };
+      }
+    } catch {
+      return { ok:false, status:503, reason:'fortress_authorization_unavailable' };
+    }
+    return { ok:true, principal:normalized };
   }
   const service = createNodeAttestationService({
     store,
@@ -44,8 +71,8 @@ export function createNodeAttestationApi(options = {}) {
   });
 
   async function enrollKey(headers, nodeId, input = {}) {
-    const principal = await owner(headers);
-    if (!principal) return { ok:false, status:401, reason:'control_authentication_required' };
+    const authorization = await owner(headers, 'manage');
+    if (!authorization.ok) return authorization;
     const prepared = preparePublicKey(input, nodeId);
     if (!prepared.ok) return prepared;
     if (typeof store.enrollKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
@@ -60,8 +87,8 @@ export function createNodeAttestationApi(options = {}) {
   }
 
   async function rotateKey(headers, nodeId, oldKeyId, input = {}) {
-    const principal = await owner(headers);
-    if (!principal) return { ok:false, status:401, reason:'control_authentication_required' };
+    const authorization = await owner(headers, 'manage');
+    if (!authorization.ok) return authorization;
     const prepared = preparePublicKey(input, nodeId);
     if (!prepared.ok) return prepared;
     if (typeof store.rotateKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
@@ -76,7 +103,8 @@ export function createNodeAttestationApi(options = {}) {
   }
 
   async function revokeKey(headers, nodeId, keyId) {
-    if (!await owner(headers)) return { ok:false, status:401, reason:'control_authentication_required' };
+    const authorization = await owner(headers, 'manage');
+    if (!authorization.ok) return authorization;
     if (typeof store.getActiveNodeKey !== 'function' || typeof store.revokeKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
     try {
       const active = await store.getActiveNodeKey(nodeId, String(keyId || ''));
@@ -92,9 +120,9 @@ export function createNodeAttestationApi(options = {}) {
   }
 
   async function createChallenge(headers, input = {}) {
-    const principal = await owner(headers);
-    if (!principal) return { ok:false, status:401, reason:'control_authentication_required' };
-    return service.createChallenge({ ...input, principal });
+    const authorization = await owner(headers, 'execute');
+    if (!authorization.ok) return authorization;
+    return service.createChallenge({ ...input, principal:authorization.principal });
   }
 
   async function submitAttestation(nodeId, input = {}) {
@@ -107,7 +135,7 @@ export function createNodeAttestationApi(options = {}) {
   return {
     store,
     service,
-    contract:{ owner_auth:'verified_identity_and_active_session_callback_required', session_verification_required:true, key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function' },
+    contract:{ owner_auth:'verified_identity_and_active_session_callback_required', fortress_authorization:'required_for_owner_admin_actions', session_verification_required:true, key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function', fortress_authorization_configured:typeof authorizeOwner==='function' },
     enrollKey,
     rotateKey,
     revokeKey,
