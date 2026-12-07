@@ -31,5 +31,22 @@ jobs:
         run: PYTHONPATH=src python -m pytest -q
       - name: CLI health
         run: PYTHONPATH=src python -m node01 --health
-      - name: Integrated objective smoke test
-        run: PYTHONPATH=src python -m node01 --objective "validate control plane" --integrated
+      - name: Supported control-plane adapter smoke test
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import asyncio
+          from node01.integration import ControlPlaneExecutor
+          from node01.models import Task, TaskStatus
+          from node01.registry import REGISTRY
+
+          async def main():
+              agent = REGISTRY["ai.gateway"]
+              task = Task("ci-gateway", "AI Gateway", "Validate the explicit adapter", "ai.gateway")
+              result = await ControlPlaneExecutor().execute(agent, task, {"source": "ci"})
+              assert result.status is TaskStatus.COMPLETED, result.error
+              assert result.output["kind"] == "ai.complete"
+              assert result.output["result"]["mode"] == "deterministic"
+
+          asyncio.run(main())
+          print("[PASS] Explicit AI gateway adapter contract; deterministic local mode only.")
+          PY
