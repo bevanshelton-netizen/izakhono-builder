@@ -129,3 +129,17 @@ A repository comparison reported the NODE01 feature branch 122 commits ahead and
 ### Current gate conclusion
 
 The SQL proposal is metadata-compatible at the inspected column/type level, but full live compatibility is not established. PostgREST schema exposure, exact runtime owner configuration, session freshness/revocation, full SQL behavior on the live schema, real observer provisioning, and owned staging validation remain open. No live writes, migrations, grants, Dashboard settings, deployments or billing changes were made.
+
+
+## 9. CI regression and correction — 2026-12-07
+
+GitHub Actions run set for source commit `38ede5d253bc052abec31d48f35d6f3dea95ebea` identified a fixture regression introduced when the observer protocol-version requirement was hardened:
+- Owner authentication tests: PASS.
+- Provider signature and freshness tests: PASS.
+- Node Ed25519 attestation tests: PASS.
+- End-to-end signed node + independent provider test: FAILED because its signed observer envelope omitted required `protocol_version: 1`.
+- The same end-to-end test failure caused the IZAKHONO ONE Checks and Validation workflows to fail.
+- Architecture invariant and Continuous Execution passed.
+- Control Plane workflow was still running when first inspected; its final result must be read separately.
+
+Correction committed as `8bf9e0c4ec43e12f06a15ab10fc848b93d45da1e`: the end-to-end observer fixture now includes `protocol_version: 1`, matching the production verifier contract. A new CI result for this corrected commit has not yet been returned at the time of this report update. Do not treat the correction as verified until the workflows complete successfully.
