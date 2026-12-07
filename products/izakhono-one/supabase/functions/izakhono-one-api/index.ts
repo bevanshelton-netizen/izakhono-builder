@@ -424,13 +424,9 @@ function nodeFortress(action,resource,sensitive=true,principal){
  return{decision:allowed?"allow":"deny",reason:allowed?"authorization_granted":"permission_denied",gate:"FORTRESS",principal:{id:p.id,role:p.role}};
 }
 async function nodeControlEvent(nodeId,eventType,payload={},correlationId=null){
+ // The RPC writes node_events and audit_events atomically; either both commit or neither does.
  const event=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,payload},"return=minimal");
- if(!event.ok)return false;
- const audit=await nodeDb("audit_events","POST",{
-  event_type:eventType,service_slug:"fortress",correlation_id:correlationId,
-  outcome:"recorded",metadata:{component:"node-control",node_id:nodeId,payload}
- },"return=minimal");
- return audit.ok;
+ return event.ok&&event.data?.audit_event_recorded===true;
 }
 async function nodeControlNode(nodeId){
  const r=await nodeDb("node_registry?select=*&node_id=eq."+encodeURIComponent(nodeId)+"&limit=1");
