@@ -30,7 +30,7 @@ function makeStore() {
   };
 }
 
-const owner={ id:'owner-1', role:'owner', authenticated:true, verified:true };
+const owner={ id:'owner-1', role:'owner', authenticated:true, verified:true, session_verified:true };
 const releaseDigest='sha256:'+'a'.repeat(64);
 const store=makeStore();
 const evidenceVerifier={ async verify() { return { ok:true, health_verified:true, security_verified:true, evidence_reference:'probe-bundle-01', verifier:'trusted-evidence-service' }; } };
