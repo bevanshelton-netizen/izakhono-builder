@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { db, query } from '../src/db.js';
-import { decideSafetyAppeal } from '../src/safety.js';
+import { decideSafetyAppeal, submitSafetyAppeal } from '../src/safety.js';
 
 const ownerKey = process.env.CONNECTA_OWNER_KEY;
 if (!ownerKey) throw new Error('CONNECTA_OWNER_KEY is required for appeal route acceptance tests');
@@ -164,6 +164,27 @@ try {
   assert.ok(sharedDecisions.every(item => item.state === 'reversed'));
   assert.equal((await scalar('select status from accounts where id=$1', [shared])).status, 'active');
   assert.equal((await scalar("select count(*)::int as count from account_enforcements where account_id=$1 and state='active' and action in ('protective_lock','disabled')", [shared])).count, 0);
+
+  // Appeal submission and its audit event are committed atomically.
+  const submitter = await account('submitter');
+  const submitCase = await safetyCase(submitter, 'atomic appeal submission');
+  await enforcement(submitter, submitCase, null, 'protective_lock');
+  const submitted = await submitSafetyAppeal({
+    accountId: submitter,
+    caseId: submitCase,
+    statement: 'Synthetic appeal submission audit transaction test.',
+  });
+  assert.ok(submitted.appeal?.id);
+  assert.equal((await scalar(
+    "select count(*)::int as count from audit_events where event_type='safety.appeal_submitted' and target_id=$1 and detail->>'appealId'=$2",
+    [submitter, submitted.appeal.id],
+  )).count, 1);
+  const deniedSubmit = await submitSafetyAppeal({
+    accountId: submitter,
+    caseId: randomUUID(),
+    statement: 'This case is not owned by the account.',
+  });
+  assert.equal(deniedSubmit.error, 'Safety case not found for this account');
 
   // Owner-only API routes reject missing credentials and accept the configured owner key.
   const base = 'http://127.0.0.1:4100';
