@@ -30,7 +30,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base = "https://yfawrenhudjomhnglfhq.supabase.co";
-          const expectedUrl = "https://one.izakhono.africa/command.html";
+          const expectedUrl = "https://izakhono-one.vercel.app/command.html";
           const page = await fetch(expectedUrl, { headers: { accept: "text/html", "cache-control": "no-cache" }, signal: AbortSignal.timeout(20000) });
           const html = await page.text();
           const type = page.headers.get("content-type") || "";
