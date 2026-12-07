@@ -21,7 +21,7 @@ function makeEnvelope(){
  const envelope={...base,attested_statement_digest:requestPayload?.attested_statement_digest};
  if(mode==='wrong-provider')envelope.provider_id='untrusted-provider';
  if(mode==='wrong-version')envelope.protocol_version=2;
- if(mode==='inverted-window')envelope.expires_at=new Date(now-1000).toISOString();
+ if(mode==='inverted-window'){envelope.issued_at=new Date(now+2000).toISOString();envelope.expires_at=new Date(now+1000).toISOString();}
  if(mode==='wrong-node')envelope.node_id='NODE02';
  if(mode==='wrong-statement')envelope.attested_statement_digest='0'.repeat(64);
  if(mode==='expired')envelope.expires_at=new Date(now-1000).toISOString();
