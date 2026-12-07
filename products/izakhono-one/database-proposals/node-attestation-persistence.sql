@@ -223,14 +223,14 @@ END $$;
 
 REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
