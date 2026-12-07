@@ -37,6 +37,8 @@ const evidenceVerifier={ async verify() { return { ok:true, health_verified:true
 const service=createNodeAttestationService({ store, evidenceVerifier, clock:()=>now });
 let denied=await service.createChallenge({ principal:{role:'member',authenticated:true,verified:true}, node_id:'NODE01', workload_id:'izakhono-one', environment:'production', release_digest:releaseDigest });
 assert.equal(denied.reason,'owner_authorization_required');
+const sessionless=await service.createChallenge({principal:{id:'owner-1',role:'owner',authenticated:true,verified:true},node_id:'NODE01',workload_id:'izakhono-one',environment:'production',release_digest:releaseDigest});
+assert.equal(sessionless.reason,'owner_authorization_required','owner without active-session proof must be denied');
 
 const created=await service.createChallenge({ principal:owner, node_id:'NODE01', workload_id:'izakhono-one', environment:'production', release_digest:releaseDigest });
 assert.equal(created.ok,true);
