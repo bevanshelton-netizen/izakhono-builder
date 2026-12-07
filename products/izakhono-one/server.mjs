@@ -40,7 +40,7 @@ const nodeControlApi = createNodeControlApi({ url:process.env.SUPABASE_URL, key:
 const nodeControl = nodeControlApi.control;
 const nodeEvidenceProvider = createHttpNodeEvidenceProvider();
 const nodeOwnerAuthenticator = createSupabaseOwnerAuthenticator({ url:process.env.SUPABASE_URL, serviceRoleKey:process.env.SUPABASE_SERVICE_ROLE_KEY, allowedOwnerIds:process.env.IZAKHONO_OWNER_USER_IDS });
-const nodeAttestationApi = createNodeAttestationApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', evidenceVerifier:nodeEvidenceProvider, authenticateOwner:nodeOwnerAuthenticator.contract.configured ? headers => nodeOwnerAuthenticator.authenticate(headers) : undefined });
+const nodeAttestationApi = createNodeAttestationApi({ url:process.env.SUPABASE_URL, key:process.env.SUPABASE_SERVICE_ROLE_KEY, schema:process.env.SUPABASE_SCHEMA || 'one', evidenceVerifier:nodeEvidenceProvider, authenticateOwner:nodeOwnerAuthenticator.contract.configured ? headers => nodeOwnerAuthenticator.authenticate(headers) : undefined, authorizeOwner:(principal,action) => evaluateAuthorization({ principal, action, resource:'security:node01', sensitive:true }) });
 const hasControlAuth = headers => Boolean(String(process.env.IZAKHONO_CONTROL_TOKEN || '').trim()) && String(headers.authorization || '') === `Bearer ${String(process.env.IZAKHONO_CONTROL_TOKEN).trim()}`;
 const builderInternalUrl = String(process.env.IZAKHONO_BUILDER_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const flowInternalUrl = String(process.env.IZAKHONO_FLOW_INTERNAL_URL || '').trim().replace(/\/+$/, '');
