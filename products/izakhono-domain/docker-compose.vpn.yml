@@ -20,7 +20,13 @@ services:
       - ./vpn-data:/config
       - /lib/modules:/lib/modules:ro
     ports:
-      - "${WG_LISTEN_PORT:-51820}:51820/udp"
+      - "${WG_LISTEN_PORT:-51820}:${WG_LISTEN_PORT:-51820}/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "ip -4 -o addr show dev wg0 | grep -q '10.77.0.1/24'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
 
   unbound:
     build: ./unbound
@@ -29,11 +35,17 @@ services:
     network_mode: service:wireguard
     depends_on:
       wireguard:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - ./unbound/unbound.conf:/etc/unbound/unbound.conf:ro
       - ./unbound/root.hints:/etc/unbound/root.hints:ro
       - unbound-state:/var/lib/unbound
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z -w 2 127.0.0.1 5335"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
 
   coredns:
     image: coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
@@ -42,9 +54,9 @@ services:
     network_mode: service:wireguard
     depends_on:
       wireguard:
-        condition: service_started
+        condition: service_healthy
       unbound:
-        condition: service_started
+        condition: service_healthy
     command: ["-conf", "/etc/coredns/Corefile"]
     volumes:
       - ./coredns/Corefile.vpn:/etc/coredns/Corefile:ro
