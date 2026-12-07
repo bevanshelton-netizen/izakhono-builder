@@ -84,3 +84,32 @@ The following claims require corresponding evidence:
 - **DEPLOYMENT VERIFIED:** real workload health plus revision evidence on an authorized node.
 - **PUBLIC LIVE:** external HTTPS 200 plus verified experience.
 - **OWNED LIVE:** public-live evidence plus proof that the production route is controlled by IZAKHONO NODE/CONTROL rather than a mandatory third-party host.
+
+
+## Signed independent evidence provider (NODE01)
+
+The attestation API can call a separately operated evidence service over HTTPS. The service is not the NODE01 being measured and must independently inspect the target workload/runtime. The NODE01 signature proves node-key possession; it does not prove workload health or security.
+
+The provider receives a bounded request containing the challenge ID/nonce, node ID, workload, environment, release digest and digest of the node-signed statement. It must return a JSON envelope containing:
+
+- `provider_id` — exact configured provider identity;
+- `evidence_id` — stable provider-side evidence record reference;
+- `challenge_id`, `nonce`, `node_id`, `workload_id`, `environment`, `release_digest` — exact challenge bindings;
+- `issued_at`, `expires_at` — UTC timestamps; evidence is accepted only when fresh (default maximum age 30 seconds) and expiry is no more than 60 seconds after issue;
+- `health_verified: true` and `security_verified: true` — only after actual independent checks;
+- `signature` — base64url Ed25519 signature over canonical JSON of every envelope field except `signature`.
+
+The configured Ed25519 public key verifies the provider envelope. Mismatched provider identity, challenge binding, node/workload/release, stale evidence, invalid signature, non-HTTPS endpoint, provider errors, or absent configuration all fail closed. Evidence ID, verifier identity and SHA-256 envelope digest are retained in the attestation receipt.
+
+### Runtime configuration
+
+Set these only in the trusted runtime secret/configuration manager (never in Git):
+
+- `NODE01_EVIDENCE_PROVIDER_URL` — HTTPS endpoint of the independent evidence service.
+- `NODE01_EVIDENCE_PROVIDER_TOKEN` — server-to-server bearer credential.
+- `NODE01_EVIDENCE_PROVIDER_ID` — expected provider identity.
+- `NODE01_EVIDENCE_PROVIDER_PUBLIC_KEY_PEM` — pinned Ed25519 public key used to verify provider signatures.
+
+The provider must authenticate the service caller, perform independent live checks against the authorized node/workload, sign the exact challenge-bound evidence envelope, and retain its own auditable evidence record. A provider that merely echoes node-supplied health booleans is not independent and must not be approved.
+
+Configuration presence alone is not provider verification. Before production, validate the real provider implementation, trust-key custody/rotation, network allowlisting, timeout behavior, freshness, clock synchronization, audit retention and outage/replay handling in an isolated staging environment.
