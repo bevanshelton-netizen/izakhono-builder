@@ -1,83 +1,81 @@
 # NODE01 Build Status — 2026-12-07
 
-**Release posture: SOURCE AND DISPOSABLE-DATABASE VALIDATION PASS; NOT READY FOR STAGING OR PRODUCTION.**
+**Release posture: CODE AND DISPOSABLE-POSTGRES VALIDATION PASS; LIVE STAGING AND PRODUCTION GATES REMAIN CLOSED.**
 
 ## Canonical identity
 
 - NODE01 is IZAKHONO's software-defined infrastructure/control-plane platform and IP.
 - NODE01 is software, not physical hardware.
-- Physical hosts, VMs and cloud environments are replaceable execution environments.
-- Repository source of truth: `bevanshelton-netizen/izakhono-builder`.
+- Physical hosts, VMs and clouds are replaceable execution environments.
+- Repository: bevanshelton-netizen/izakhono-builder.
 - Active PR: [#921 — Integrate NODE01 node-control routes into IZAKHONO ONE](https://github.com/bevanshelton-netizen/izakhono-builder/pull/921).
 - PR state: OPEN, DRAFT, UNMERGED.
-- Branch: `feature/node01-control-api-integration-2026-12-05`.
-- Latest verified source head for this report: `85a1e4ba7431fbb8450227488de6100913bf2ea0`.
+- Branch: feature/node01-control-api-integration-2026-12-05.
+- Latest fully tested code head: 0d1671f9d0580455ae597cefad7ad295215f1628.
 
 ## Implemented controls
 
 - IZAKHONO ONE node-control API routes are integrated.
 - Heartbeats prove liveness only; they cannot self-certify health, security posture or release revision.
 - Workload authorization and readiness require independently corroborated health and security evidence.
-- Ed25519 node-key enrollment, rotation, revocation, short-lived challenges and signed attestation verification are implemented.
+- Ed25519 node-key enrollment, rotation, revocation, short-lived one-time challenges and signed attestation verification are implemented.
 - The HTTPS observer adapter verifies signed provider evidence, provider identity, freshness/expiry and exact challenge, nonce, node, workload, environment, release and statement-digest bindings.
 - Attestation persistence is designed as an atomic transaction: consume challenge, record evidence, update readiness and append audit event.
 - Missing identity, missing observer, stale/mismatched evidence, invalid signature, replay, wrong release, or audit/persistence failure remain fail-closed.
-- Added a real PostgreSQL multi-session race test: two independent database sessions attempt to consume the same challenge; exactly one commits and the other is rejected. The database is checked for one evidence row and one readiness transition.
-- Added strict owner JWT claim prechecks: exact Supabase issuer, authenticated audience and role, owner subject allow-list, expiry, issued-at, optional not-before and maximum token lifetime. Claims are not treated as cryptographically verified by this precheck; the token is then sent to the Supabase Auth `/auth/v1/user` endpoint, which performs the authoritative authentication check. Returned user ID must match the signed token subject.
-- Owner authorization uses an explicit configured user-ID allow-list, not user-editable metadata.
-- The shared control bearer is not accepted as owner identity.
-- Session revocation caveat is explicit: an access JWT may remain valid until expiry; immediate revocation is not guaranteed by the current Auth user-endpoint check. Do not represent this as instant session invalidation.
-- Owner authentication fails closed when required runtime configuration is missing. The source implementation is present, but actual owned-runtime environment configuration has not been independently verified.
-- FORTRESS remains the authorization policy/RBAC layer; Supabase Auth is the identity-validation layer.
-- Added atomic Supabase persistence RPC proposal and adapter. The proposal remains unapplied to the connected Supabase project.
+- A true PostgreSQL multi-session race test proves that two independent sessions cannot consume the same challenge: exactly one commits, the other is rejected, and one evidence receipt/readiness transition remains.
+- Owner JWT prechecks enforce exact Supabase issuer, authenticated audience/role, explicit owner subject allow-list, expiry, issued-at, optional not-before, session UUID and configurable maximum token lifetime.
+- Supabase Auth GET /auth/v1/user performs authoritative token/user validation; returned user ID must match the signed token subject.
+- Owner administration additionally requires a live Supabase session check. The signed session_id is checked against auth.sessions through a narrow boolean RPC. It verifies matching user ID, row existence, not_after, and optional inactivity timeout.
+- Supabase documents that session rows are removed on sign-out, while access JWTs otherwise remain valid until expiry. This additional check closes that gap specifically for NODE01 owner-admin requests. [Session documentation](https://supabase.com/docs/guides/auth/sessions) [Sign-out documentation](https://supabase.com/docs/guides/auth/signout)
+- The session RPC is SECURITY DEFINER, pinned to pg_catalog, returns only a boolean, and is executable only by service_role. Runtime service_role receives no direct SELECT grant on auth.sessions.
+- The migration proposal requires a privileged schema owner/admin with SELECT on auth.sessions; it does not grant schema CREATE or direct Auth-table access to runtime service_role.
+- IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS is mandatory and must be explicitly set to the actual Supabase Auth inactivity-timeout setting (use 0 only if inactivity timeout is disabled). Missing or invalid value fails closed.
+- Owner callback requires session_verified === true; a verified identity without active-session verification is rejected.
+- FORTRESS remains the authorization policy/RBAC layer; Supabase Auth validates identity and the active session.
+- No user-editable metadata is trusted for owner privileges.
 
-## Latest verified CI on source head `85a1e4ba7431fbb8450227488de6100913bf2ea0`
+## Latest exact-head CI — all six PASS
 
-- [IZAKHONO ONE and NODE01 Control Plane](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47772249233) — PASS.
-  - Full IZAKHONO ONE test suite — PASS.
-  - PostgreSQL 16 disposable integration — PASS.
-  - Concurrent challenge consumption across two independent PostgreSQL sessions — PASS.
-- [NODE01 Architecture Invariant](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47772249307) — PASS.
-- [IZAKHONO ONE Checks](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47772249376) — PASS.
-- [IZAKHONO ONE Validation](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47772249351) — PASS.
-- [IZAKHONO ONE Gateway Check](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47772249245) — PASS.
-- Continuous Execution workflow was cancelled by a newer branch update while work was continuing; this is not a passing result and must be rerun on the final head.
+All six applicable workflows passed on 0d1671f9d0580455ae597cefad7ad295215f1628:
+
+- [IZAKHONO ONE and NODE01 Control Plane](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47773594575) — PASS.
+  - Full IZAKHONO ONE suite — PASS.
+  - PostgreSQL 16 disposable fixture and migration proposal apply — PASS.
+  - Active, signed-out/missing, mismatched-user, expired and idle-expired session cases — PASS.
+  - No direct service_role access to auth.sessions; narrowly scoped RPC permissions and definer-owner privilege checks — PASS.
+  - Audit rollback, key lifecycle, replay denial and concurrent two-session challenge consumption — PASS.
+- [NODE01 Architecture Invariant](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47773594557) — PASS.
+- [IZAKHONO ONE Checks](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47773594516) — PASS.
+- [IZAKHONO ONE Validation](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47773594554) — PASS.
+- [IZAKHONO ONE Gateway Check](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47773594589) — PASS.
+- [IZAKHONO Continuous Execution](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47773594489) — PASS.
+
+These results prove source and disposable PostgreSQL behavior. They do not prove that the proposed SQL has been applied to live Supabase or that a real NODE01 runtime/observer is deployed.
 
 ## Read-only live schema review
 
-The connected Supabase project `IZAKHONO WebStart` (`yfawrenhudjomhnglfhq`) is ACTIVE_HEALTHY. Metadata-only review of `one.node_registry` and `one.node_events` confirmed:
+Connected Supabase project IZAKHONO WebStart (yfawrenhudjomhnglfhq) is ACTIVE_HEALTHY. Metadata-only review confirmed:
 
-- RLS is enabled on both tables.
-- The current metadata inventory shows primary-key constraints/indexes only; no non-internal triggers or explicit RLS policies were found in the reviewed inventory.
-- `node_registry` columns include node identity, environment, capabilities, runtime version, state, health, heartbeat, revision, security posture, registration, desired workload, metadata and updated timestamp.
-- `node_events` has UUID primary key with `gen_random_uuid()`, node ID, event type, optional correlation ID, JSONB payload and timestamp.
-- `service_role` has SELECT/INSERT/UPDATE on `node_registry`, and INSERT only on `node_events`.
-- The proposed attestation tables/RPCs are not present in the live schema. No production changes were made.
-- Supabase Auth session metadata exists, but `service_role` does not have SELECT on `auth.sessions`. Do not broaden that grant. Immediate session revocation needs a separately reviewed, narrowly scoped design.
-- No application rows, user records, student records, credentials, tokens or secrets were queried.
+- auth.sessions has UUID id and user_id, not_after, and refreshed_at columns.
+- postgres can read auth.sessions; runtime service_role cannot SELECT it directly.
+- service_role has schema USAGE but not CREATE on one; anon and authenticated have no schema USAGE on one.
+- RLS is enabled on one.node_registry and one.node_events; neither is FORCE RLS.
+- Only primary-key constraints/indexes in the inspected node-table inventory; no non-internal triggers or explicit policies found.
+- service_role has SELECT/INSERT/UPDATE on node_registry and INSERT only on node_events.
+- No schema-specific default privileges or function-name/signature collisions for the proposed attestation RPCs were found.
+- No application/user/student rows, credentials, tokens or secrets were queried. No DDL, grants, data writes or migrations were performed.
 
+## Remaining gates
 
-
-### Additional live-schema metadata checks completed 2026-12-07
-
-- Confirmed `service_role` has schema USAGE on `one` but does not have schema CREATE; `anon` and `authenticated` have no schema USAGE.
-- Confirmed RLS is enabled but not FORCE-enabled on the two existing node tables.
-- Confirmed none of the seven proposed attestation RPC names currently exist in schema `one`; there are no function-signature collisions to replace.
-- Confirmed no schema-specific default privileges are configured for `one`.
-- The migration therefore must be applied by an appropriately privileged schema owner/admin, not by the runtime `service_role`. The proposal explicitly grants only RPC EXECUTE to `service_role` after creation; do not grant schema CREATE to the runtime role.
-- These were catalog/metadata-only queries. No DDL, grants, data access or migrations were performed.
-
-## Remaining gates before staging / production
-
-1. Verify the actual owned runtime has the required Supabase URL, service-role secret and exact owner-ID allow-list configured without exposing secrets; confirm the owner routes fail closed when configuration is absent.
-2. Decide and implement a separately reviewed immediate-revocation mechanism or formally accept the bounded access-token lifetime risk.
-3. Complete full live-schema SQL/RPC compatibility review; prepare a controlled migration only after review and separate approval.
+1. Verify the owned runtime has SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, IZAKHONO_OWNER_USER_IDS, IZAKHONO_OWNER_SESSION_IDLE_TIMEOUT_SECONDS and any selected maximum-token-age setting configured correctly without exposing secrets.
+2. Verify the actual Supabase Auth inactivity-timeout setting and mirror it exactly in the required runtime setting.
+3. Complete final live-schema migration review; obtain separate approval before any schema-owner migration.
 4. Provision an independent observer with real health/security/release probes. It must inspect the actual node and must not echo node-supplied booleans.
-5. Validate adapter-to-RPC payloads and persistence in an isolated owned staging database.
+5. Validate adapter/RPC persistence in isolated owned staging.
 6. Enroll an owned staging NODE01 runtime and verify real health, security, immutable release digest, restart/recovery, drain and failover.
-7. Verify the owned HTTPS/TLS edge and end-to-end smoke journey.
+7. Verify the owned HTTPS/TLS edge and end-to-end smoke.
 8. Complete security review and obtain explicit release authorization.
 
 ## Safety and release posture
 
-No production database writes or migrations, DNS changes, secret rotations, billing changes, infrastructure provisioning or deployments have been performed. PR #921 remains draft and unmerged. The source and disposable CI tests do not establish live runtime configuration, staging verification or production readiness.
+No production database writes or migrations, DNS changes, secret rotations, billing changes, infrastructure provisioning or deployments have been performed. PR #921 remains draft and unmerged. NODE01 is not declared live, launched, deployed or production-ready.
