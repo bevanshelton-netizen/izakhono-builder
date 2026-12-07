@@ -1,6 +1,6 @@
--- Retire the legacy Stripe-era refund RPC. I-Pay refund handling is
--- iKhokha-only and must use the guarded pay_request_refund workflow.
--- This legacy function must never create refund records.
+-- Retire the legacy Stripe-era refund RPC. Keep the historical function
+-- signature for compatibility, but permit only iKhokha and delegate all checks
+-- to the guarded pay_request_refund implementation.
 create or replace function public.pay_create_refund(
   p_external_reference text,
   p_amount numeric,
@@ -14,7 +14,18 @@ security definer
 set search_path to 'public'
 as $function$
 begin
-  raise exception 'legacy_refund_path_disabled_ikhokha_only';
+  if lower(coalesce(trim(p_provider),'')) <> 'ikhokha' then
+    raise exception 'legacy_refund_provider_disabled_ikhokha_only';
+  end if;
+
+  return public.pay_request_refund(
+    p_external_reference,
+    p_amount,
+    p_currency,
+    p_idempotency_key,
+    'ikhokha',
+    p_reason
+  );
 end;
 $function$;
 
