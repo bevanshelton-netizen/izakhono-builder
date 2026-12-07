@@ -202,14 +202,18 @@ async function requireAppealReviewerRateLimited(req, res, scope, limit) {
   }
 
   const grant = await query(
-    'select 1 from appeal_reviewers where account_id=$1 and revoked_at is null limit 1',
+    'select can_read_queue,can_decide from appeal_reviewers where account_id=$1 and revoked_at is null limit 1',
     [account.id],
   );
-  if (!grant.rowCount) {
+  const permissionGranted = grant.rowCount && (
+    (scope === 'appeal-queue' && grant.rows[0].can_read_queue)
+    || (scope === 'appeal-decision' && grant.rows[0].can_decide)
+  );
+  if (!permissionGranted) {
     const withinDeniedLimit = await rateLimit(`appeal-review-access-denied:${scope}:${account.id}`, 20, 900);
     send(res, withinDeniedLimit ? 403 : 429, {
       ok: false,
-      error: withinDeniedLimit ? 'Appeal reviewer access is not granted' : 'Too many denied appeal reviewer access attempts',
+      error: withinDeniedLimit ? 'Appeal reviewer permission is not granted' : 'Too many denied appeal reviewer access attempts',
     });
     return null;
   }
