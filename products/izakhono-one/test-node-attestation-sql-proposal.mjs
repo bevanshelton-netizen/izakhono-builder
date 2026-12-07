@@ -15,9 +15,9 @@ assert.match(sql,/provider_evidence_digest/);
 assert.match(sql,/statement'->>'expires_at'/);
 assert.match(sql,/node\.attestation\.verified/);
 
-assert.match(sql,/CREATE OR REPLACE FUNCTION one\\.is_auth_session_active\\(p_session_id uuid, p_user_id uuid, p_idle_timeout_seconds integer DEFAULT 0\\)[\\s\\S]*RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER[\\s\\S]*FROM auth\\.sessions AS s[\\s\\S]*s\\.id = p_session_id[\\s\\S]*s\\.user_id = p_user_id[\\s\\S]*s\\.not_after/);
-assert.match(sql,/REVOKE ALL ON FUNCTION one\\.is_auth_session_active\\(uuid,uuid,integer\\) FROM PUBLIC, anon, authenticated/);
-assert.match(sql,/GRANT EXECUTE ON FUNCTION one\\.is_auth_session_active\\(uuid,uuid,integer\\) TO service_role/);
+assert.match(sql,/CREATE OR REPLACE FUNCTION one\.is_auth_session_active\(p_session_id uuid, p_user_id uuid, p_idle_timeout_seconds integer DEFAULT 0\)[\s\S]*RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER[\s\S]*FROM auth\.sessions AS s[\s\S]*s\.id = p_session_id[\s\S]*s\.user_id = p_user_id[\s\S]*s\.not_after[\s\S]*s\.refreshed_at/);
+assert.match(sql,/REVOKE ALL ON FUNCTION one\.is_auth_session_active\(uuid,uuid,integer\) FROM PUBLIC, anon, authenticated/);
+assert.match(sql,/GRANT EXECUTE ON FUNCTION one\.is_auth_session_active\(uuid,uuid,integer\) TO service_role/);
 assert.match(sql,/migration_role_must_have_auth_sessions_select_for_session_check/);
 console.log('NODE01 attestation SQL proposal structure: PASS');
 
