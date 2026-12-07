@@ -45,6 +45,8 @@ Required evidence keys: `source_ci`, `host_ownership`, `host_preflight`, `securi
 
 The Director validates evidence shape and binding. It does not manufacture evidence or replace the independent observer that collected it. FORTRESS must provide cryptographically verified approval metadata to the trusted caller; a JSON field supplied by an untrusted client is not a signature.
 
+**Important:** even a complete evidence packet only becomes eligible for trusted final review. This module always returns `public_live: false` and `promotion_authorized: false`. A separate trusted FORTRESS verifier and release authority must cryptographically validate the underlying receipts and authorize promotion. This evaluator cannot declare a service LIVE.
+
 ## CLI
 
 From the repository root:
@@ -69,7 +71,7 @@ The input packet may contain identifiers and evidence metadata only. Never put p
 5. If no owned execution resource can meet the profile, compare reversible external capacity; require a separate FORTRESS approval and written monthly ZAR cost approval before provisioning.
 6. Run host hardening, runtime deployment, backup/restore and service-health checks in staging.
 7. Verify DNS, HTTPS and expected content from independent external observers.
-8. Promote only the exact immutable release and record the acceptance evidence.
+8. Have the trusted FORTRESS verifier validate receipts and authorize promotion of the exact immutable release.
 
 ## Current environment boundary
 
