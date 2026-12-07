@@ -343,8 +343,8 @@ async function marketingConnectionStatus(a){
 }
 async function marketingProviderSave(a,b){
  await requireGrowthAdmin(a);
- const provider=txt(b.provider,20).toLowerCase();if(!["meta","google"].includes(provider))throw new Error("Unsupported provider.");
- const clientId=txt(b.client_id,500),clientSecret=txt(b.client_secret,2000);if(clientId.length<3||clientSecret.length<3)throw new Error("Client ID and Client Secret are required.");
+ const provider=txt(b.provider,20).toLowerCase();if(!["meta","google"].includes(provider))throw new ApiError("invalid_input");
+ const clientId=txt(b.client_id,500),clientSecret=txt(b.client_secret,2000);if(clientId.length<3||clientSecret.length<3)throw new ApiError("invalid_input");
  const redirectUri=base+"/functions/v1/izakhono-one-api?marketing_oauth_callback=1";
  const scopes=Array.isArray(b.scopes)&&b.scopes.length?b.scopes.map(x=>txt(x,300)).filter(Boolean):marketingScopes(provider);
  await marketingRpc("iz_marketing_store_provider_app",{p_account_id:a.id,p_provider:provider,p_client_id:clientId,p_client_secret:clientSecret,p_redirect_uri:redirectUri,p_scopes:scopes,p_metadata:{configured_from:"izakhono-one-control",updated_at:new Date().toISOString()}});
@@ -352,7 +352,7 @@ async function marketingProviderSave(a,b){
 }
 async function marketingOauthStart(a,b){
  await requireGrowthAdmin(a);
- const provider=txt(b.provider,20).toLowerCase();if(!["meta","google"].includes(provider))throw new Error("Unsupported provider.");
+ const provider=txt(b.provider,20).toLowerCase();if(!["meta","google"].includes(provider))throw new ApiError("invalid_input");
  const cfg=await marketingApp(a,provider);if(!cfg)return {setup_required:true,provider};
  let con=(await db("iz_marketing_connections?select=*&account_id=eq."+a.id+"&provider=eq."+provider+"&limit=1"))?.[0];
  if(!con)con=(await db("iz_marketing_connections","POST",{account_id:a.id,provider,connector_status:"pending",metadata:{created_from:"izakhono-one-control"}}))[0];
