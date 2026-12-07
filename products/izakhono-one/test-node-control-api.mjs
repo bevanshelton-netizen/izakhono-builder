@@ -17,5 +17,10 @@ const r=await api.control.register({authorization:'Bearer control-secret'},{node
 assert.equal(r.ok,true);
 const h=await api.control.heartbeat({authorization:'Bearer node-secret'},{node_id:'node-01',health:'healthy'});
 assert.equal(h.ok,true);
-assert.equal(h.node.state,'ready');
+assert.equal(h.node.state,'registered');
+assert.equal(h.health_attested,false);
+assert.equal(h.deployment_ready,false);
+const denied=await api.control.authorizeWorkload({authorization:'Bearer control-secret'},{node_id:'node-01',revision:'release-1'});
+assert.equal(denied.ok,false);
+assert.equal(denied.reason,'independent_health_attestation_required');
 console.log('NODE_CONTROL_API_TEST=PASS');
