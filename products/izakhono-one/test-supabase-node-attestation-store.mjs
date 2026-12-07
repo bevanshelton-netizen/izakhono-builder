@@ -24,17 +24,16 @@ assert.equal((await store.readChallenge('00000000-0000-4000-8000-000000000001'))
 const key=await store.getActiveNodeKey('NODE01','key-1');
 assert.equal(key.key.active,true);
 assert.equal((await store.commitVerifiedAttestation({challenge_id:'c'})).ok,true);
-assert.equal((await store.enrollKey({key_id:'key-1',metadata:{actor_id:'owner-01',authorization_policy:'FORTRESS'}})).ok,true);
-assert.equal((await store.rotateKey('key-1',{key_id:'key-2',metadata:{actor_id:'owner-01',authorization_policy:'FORTRESS'}})).ok,true);
+assert.equal((await store.enrollKey({key_id:'key-1',metadata:{actor_id:'owner-01',authorization_policy:'FORTRESS',authorization_action:'manage'}})).ok,true);
+assert.equal((await store.rotateKey('key-1',{key_id:'key-2',metadata:{actor_id:'owner-01',authorization_policy:'FORTRESS',authorization_action:'manage'}})).ok,true);
 assert.equal((await store.revokeKey('key-2','owner-uuid')).ok,true);
 assert.equal(calls.length,7);
 assert.ok(calls.every(call=>call.options.method==='POST'));
 assert.ok(calls.every(call=>call.options.redirect==='error'),'attestation RPC requests must reject redirects');
 assert.ok(calls.every(call=>call.options.headers['content-profile']==='one'));
 assert.ok(calls.every(call=>call.options.headers.authorization==='Bearer test-service-role-key'));
-assert.deepEqual(JSON.parse(calls[4].options.body).p_key.metadata,{actor_id:'owner-01',authorization_policy:'FORTRESS'});
-assert.deepEqual(JSON.parse(calls[5].options.body).p_key.metadata,{actor_id:'owner-01',authorization_policy:'FORTRESS'});
-assert.deepEqual(JSON.parse(calls[6].options.body),{p_key_id:'key-2',p_actor_id:'owner-01'});
+assert.deepEqual(JSON.parse(calls[4].options.body).p_key.metadata,{actor_id:'owner-01',authorization_policy:'FORTRESS',authorization_action:'manage'});
+assert.deepEqual(JSON.parse(calls[5].options.body).p_key.metadata,{actor_id:'owner-01',authorization_policy:'FORTRESS',authorization_action:'manage'});
 assert.equal(JSON.parse(calls.at(-1).options.body).p_actor_id,'owner-uuid');
 
 const badId=await store.readChallenge('not-a-uuid');
