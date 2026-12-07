@@ -1,49 +1,74 @@
-# NODE01 Build Status — 2026-12-06
+# NODE01 Build Status — 2026-12-07
 
-**Release posture: SOURCE VALIDATION PASSING; NOT READY FOR PRODUCTION DEPLOYMENT.**
+**Release posture: SOURCE AND DISPOSABLE-DATABASE VALIDATION PASS; NOT READY FOR STAGING OR PRODUCTION.**
 
-## Current implementation
+## Canonical identity
 
-- NODE01 remains a software-defined control/runtime platform, not physical hardware.
-- IZAKHONO ONE node-control API is wired into the application server.
-- Heartbeat is liveness-only and cannot assert health or release revision.
-- Workload authorization and deployment verification require separately verified health and security evidence.
-- Ed25519 node-key enrollment, rotation, revocation, short-lived challenge issuance and node-signed attestation verification are implemented.
-- An HTTPS observer adapter verifies independently signed Ed25519 evidence, provider identity, freshness/expiry, challenge/nonce/node/workload/environment/release binding, health/security results and evidence reference/digest.
-- Attestation commit is designed as one atomic database transaction that consumes the challenge, stores evidence, updates readiness and appends an audit event.
-- Provider outage, missing trust configuration, stale/mismatched evidence, bad signature, replay, wrong release or unhealthy/insecure results fail closed.
+- NODE01 is IZAKHONO's software-defined infrastructure/control-plane platform and IP.
+- NODE01 is software, not physical hardware.
+- Physical hosts, VMs and cloud environments are replaceable execution environments.
+- Repository source of truth: `bevanshelton-netizen/izakhono-builder`.
+- Active PR: [#921 — Integrate NODE01 node-control routes into IZAKHONO ONE](https://github.com/bevanshelton-netizen/izakhono-builder/pull/921).
+- PR state: OPEN, DRAFT, UNMERGED.
+- Branch: `feature/node01-control-api-integration-2026-12-05`.
+- Latest verified source head: `eb347d65b7b3789680f97230c6621fefbf8eb365`.
 
-## Exact source verification
+## Implemented controls
 
-Reviewed code commit: `484c3b86d3567ec45f76c9d92ad931fdd96544bb`.
+- IZAKHONO ONE node-control API routes are integrated.
+- Heartbeats prove liveness only; they cannot self-certify health, security posture or release revision.
+- Workload authorization and readiness require independently corroborated health and security evidence.
+- Ed25519 node-key enrollment, rotation, revocation, short-lived challenges and signed attestation verification are implemented.
+- The HTTPS observer adapter verifies signed provider evidence, provider identity, freshness/expiry and exact challenge, nonce, node, workload, environment, release and statement-digest bindings.
+- Attestation persistence is designed as an atomic transaction: consume challenge, record evidence, update readiness and append audit event.
+- Missing identity, missing observer, stale/mismatched evidence, invalid signature, replay, wrong release, or audit/persistence failure remain fail-closed.
+- The shared control bearer is not accepted as owner identity for key lifecycle or challenge administration.
 
-- IZAKHONO ONE Validation: PASS — run 47576603437.
-  - Ed25519 attestation core: PASS.
-  - Supabase attestation adapter tests: PASS.
-  - SQL proposal structural checks: PASS.
-  - Owner-authenticated attestation API tests: PASS.
-  - Signed independent provider tests: PASS.
-  - End-to-end signed node + independent provider attestation: PASS.
-  - HTTP integration: PASS.
-- IZAKHONO ONE Checks: PASS — run 47576603429.
-- NODE01 Architecture Invariant: PASS — run 47576603446.
-- Continuous Execution run 47576603431 was cancelled by later branch pushes; it must be rerun on the stable final commit if required by release policy.
+## Latest exact-head CI — all PASS
 
-CI verifies source and tests only. It does not prove the database migration is valid/applied, that an independent observer is operating, or that any NODE01 workload is live.
+All five applicable GitHub Actions workflows passed on `eb347d65b7b3789680f97230c6621fefbf8eb365`:
 
-## Live schema inspection
+- [IZAKHONO ONE and NODE01 Control Plane](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47761965202) — PASS.
+  - Full IZAKHONO ONE test suite — PASS.
+  - PostgreSQL 16 disposable integration — PASS.
+  - Concurrent replay test using two independent PostgreSQL sessions — PASS. Exactly one transaction consumed the challenge; the other was denied; one evidence receipt and one readiness transition remained.
+  - Audit-write failure rollback, wrong-release rejection, replay denial, key rotation/revocation and RPC permission tests — PASS.
+- [NODE01 Architecture Invariant](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47761965064) — PASS.
+- [IZAKHONO ONE Checks](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47761965094) — PASS.
+- [IZAKHONO ONE Validation](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47761965109) — PASS.
+- [IZAKHONO Continuous Execution](https://github.com/bevanshelton-netizen/izakhono-builder/actions/runs/47761965072) — PASS.
 
-A fresh read-only metadata inspection of Supabase project `yfawrenhudjomhnglfhq`, schema `one`, confirmed `one.node_registry` and `one.node_events` columns used by the proposal. Attestation key/challenge/evidence tables do not exist in the live schema. No rows, secrets, or customer/student records were read.
+These results prove code and disposable PostgreSQL behavior on the exact head. They do not prove a live Supabase migration, independent observer, owned staging runtime or production deployment.
 
-## Not yet complete
+## Identity and FORTRESS boundary
 
-1. The independent observer service and its real health/security probe adapters must be provisioned and tested against an owned staging node.
-2. The SQL remains a proposal. It requires a disposable PostgreSQL/Supabase parse/apply test, concurrency/replay tests, audit-failure rollback test, key lifecycle tests and restart persistence verification.
-3. The shared control bearer must be augmented/replaced by verified owner/operator identity and audited authorization before production.
-4. A staging NODE01 must be enrolled and prove real health, security and release digest; test restart, drain, recovery and failover.
-5. Public owned HTTPS/TLS edge and end-to-end smoke tests must pass.
-6. Final security review and explicit production release authorization remain mandatory.
+- The existing FORTRESS module supplies authorization policy/RBAC. It does not authenticate users or verify identity-provider tokens.
+- No trusted owner identity provider is currently configured in the IZAKHONO ONE runtime.
+- The owner identity callback therefore remains unconfigured and attestation administration intentionally fails closed.
+- Do not invent an owner identity, trust user-editable metadata, or treat a control bearer as owner proof.
+- The provider must be selected/configured and must verify token signature, issuer, audience, expiry, session revocation and the explicit owner allow-list before key lifecycle/challenge operations can be enabled.
 
-## Safety
+## Database and live-infrastructure boundary
 
-No migration, database write, schema/grant/policy/function change, production deployment, DNS change, credential rotation, billing change or infrastructure provisioning has been performed. The PR remains draft/unmerged. No public-live/deployed claim is authorized.
+- The SQL files remain proposals; no production migration or RPC deployment has been applied.
+- The proposal applies successfully to the disposable PostgreSQL 16 CI fixture.
+- The connected Supabase project remains unchanged. Metadata-only inspection identified the existing `one.node_registry` and `one.node_events` tables and confirmed no attestation key/challenge/evidence tables or RPCs were present in the inspected live schema.
+- Full proposal compatibility with every live constraint, trigger, index, grant, policy and RPC convention remains a review gate.
+- No application rows, student records, credentials, tokens or secrets were read for this work.
+- The independent observer service and its actual health/security probes are not provisioned.
+- SentinelX enrolled host was last reported OFFLINE; no owned staging runtime verification is available.
+- No owned staging database adapter-to-RPC validation, real node enrollment, HTTPS/TLS edge test or restart/drain/failover test has been completed.
+
+## Remaining gates
+
+1. Select/configure a trusted owner identity provider and verify its signed claims, session revocation and owner authorization.
+2. Complete full live-schema SQL review; only then prepare a controlled migration for separate approval.
+3. Provision the independent observer and real health/security/release measurement probes.
+4. Validate the Supabase adapter and RPC payloads in isolated owned staging.
+5. Enroll an owned staging NODE01 runtime and verify immutable release digest, health, security, restart/recovery, drain and failover.
+6. Verify owned HTTPS/TLS and end-to-end smoke behavior.
+7. Complete security review and obtain explicit release authorization.
+
+## Safety and release posture
+
+No production database writes or migrations, DNS changes, secret rotations, billing changes, infrastructure provisioning or deployments have been performed. PR #921 remains draft and unmerged. No live, launched, deployed or production-ready claim is authorized.
