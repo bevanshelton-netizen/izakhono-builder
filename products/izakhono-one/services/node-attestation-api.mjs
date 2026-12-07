@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createPublicKey, randomUUID } from 'node:crypto';
 import { createNodeAttestationService } from './node-attestation.mjs';
 import { createSupabaseNodeAttestationStore } from './supabase-node-attestation-store.mjs';
 
