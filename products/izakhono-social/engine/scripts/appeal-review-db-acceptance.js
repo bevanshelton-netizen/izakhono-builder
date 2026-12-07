@@ -3,9 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { db, query } from '../src/db.js';
 import { decideSafetyAppeal, submitSafetyAppeal } from '../src/safety.js';
+import { newSessionToken } from '../src/security.js';
 
-const ownerKey = process.env.CONNECTA_OWNER_KEY;
-if (!ownerKey) throw new Error('CONNECTA_OWNER_KEY is required for appeal route acceptance tests');
 
 const accountIds = [];
 const caseIds = [];
@@ -26,6 +25,12 @@ async function account(label, status = 'restricted') {
   return id;
 }
 
+async function reviewerSession(accountId) {
+  const { token, tokenHash } = newSessionToken();
+  await query("insert into sessions(account_id,token_hash,expires_at) values($1,$2,now()+interval '1 day')", [accountId, tokenHash]);
+  await query(`insert into appeal_reviewers(account_id,granted_by,grant_reason) values($1,'acceptance-test','Synthetic CI reviewer grant')`, [accountId]);
+  return token;
+}
 async function safetyCase(accountId, label) {
   const id = randomUUID();
   caseIds.push(id);
@@ -187,50 +192,60 @@ try {
   });
   assert.equal(deniedSubmit.error, 'Safety case not found for this account');
 
-  // Owner-only API routes reject missing credentials and accept the configured owner key.
+  // Appeal routes require an active individual CONNECTA session plus a server-side reviewer grant.
   const base = 'http://127.0.0.1:4100';
-  const unauthorized = await fetch(`${base}/v1/admin/appeals`);
-  assert.equal(unauthorized.status, 401);
+  const unauthenticated = await fetch(`${base}/v1/admin/appeals`);
+  assert.equal(unauthenticated.status, 401);
+
+  const reviewerId = await account('reviewer', 'active');
+  const reviewerToken = await reviewerSession(reviewerId);
+  const ordinaryUserId = await account('ordinary_user', 'active');
+  const ordinaryUserToken = await reviewerSession(ordinaryUserId);
+  await query('update appeal_reviewers set revoked_at=now(),revoked_by=$2,revocation_reason=$3 where account_id=$1',
+    [ordinaryUserId, 'acceptance-test', 'No review duties assigned']);
+
+  const sharedOwnerKeyOnly = await fetch(`${base}/v1/admin/appeals`, {
+    headers: { 'x-connecta-owner-key': process.env.CONNECTA_OWNER_KEY || 'legacy-shared-key-probe' },
+  });
+  assert.equal(sharedOwnerKeyOnly.status, 401);
+  const deniedOrdinaryUser = await fetch(`${base}/v1/admin/appeals`, {
+    headers: { authorization: `Bearer ${ordinaryUserToken}` },
+  });
+  assert.equal(deniedOrdinaryUser.status, 403);
+
   const authorized = await fetch(`${base}/v1/admin/appeals?limit=10`, {
-    headers: { 'x-connecta-owner-key': ownerKey },
+    headers: { authorization: `Bearer ${reviewerToken}` },
   });
   assert.equal(authorized.status, 200);
   const queue = await authorized.json();
   assert.equal(queue.ok, true);
   assert.ok(Array.isArray(queue.appeals));
   const queueAudit = await scalar(
-    `select id,actor_subject,detail from audit_events
-      where event_type='safety.appeal_queue_viewed' and target_type='appeal_queue'
-      order by id desc limit 1`,
+    `select id,actor_subject,detail from audit_events where event_type='safety.appeal_queue_viewed' and target_type='appeal_queue' order by id desc limit 1`,
   );
-  assert.equal(queueAudit.actor_subject, 'owner');
+  assert.equal(queueAudit.actor_subject, reviewerId);
   assert.equal(queueAudit.detail.limit, 10);
   assert.equal(queueAudit.detail.offset, 0);
   auditEventIds.push(queueAudit.id);
 
   const routeAccount = await account('route');
-  const routeCase = await safetyCase(routeAccount, 'owner route decision');
-  const routeAppeal = await appeal(routeAccount, routeCase, 'owner route decision');
+  const routeCase = await safetyCase(routeAccount, 'reviewer route decision');
+  const routeAppeal = await appeal(routeAccount, routeCase, 'reviewer route decision');
   const deniedDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
-    method: 'PATCH',
-    headers: { 'content-type': 'application/json' },
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ action: 'upheld', note: 'Unauthorized synthetic decision.' }),
   });
   assert.equal(deniedDecision.status, 401);
-
-  const approvedDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+  const reviewerDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
     method: 'PATCH',
-    headers: { 'content-type': 'application/json', 'x-connecta-owner-key': ownerKey },
-    body: JSON.stringify({ action: 'upheld', note: 'Synthetic owner route acceptance decision.' }),
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${reviewerToken}`, 'x-connecta-reviewer-id': ordinaryUserId },
+    body: JSON.stringify({ action: 'upheld', note: 'Synthetic individually authenticated reviewer decision.' }),
   });
-  assert.equal(approvedDecision.status, 200);
-  assert.equal((await approvedDecision.json()).state, 'upheld');
-  assert.equal((await scalar(
-    "select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1",
-    [routeAppeal],
-  )).actor_subject, 'owner');
-
-  // Privileged appeal endpoints must rate-limit repeated requests by the direct peer address.
+  assert.equal(reviewerDecision.status, 200);
+  assert.equal((await reviewerDecision.json()).state, 'upheld');
+  assert.equal((await scalar("select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1", [routeAppeal])).actor_subject, reviewerId);
+  assert.equal((await scalar('select reviewer_subject from appeals where id=$1', [routeAppeal])).reviewer_subject, reviewerId);
+  // Invalid sessions are throttled by peer; authenticated reviewer budgets remain independent.
   for (let attempt = 0; attempt < 29; attempt += 1) {
     const response = await fetch(`${base}/v1/admin/appeals`);
     assert.equal(response.status, 401);
@@ -238,7 +253,7 @@ try {
   const queueLimited = await fetch(`${base}/v1/admin/appeals`);
   assert.equal(queueLimited.status, 429);
   const ownerQueueAfterFailures = await fetch(`${base}/v1/admin/appeals?limit=10`, {
-    headers: { 'x-connecta-owner-key': ownerKey },
+    headers: { authorization: `Bearer ${reviewerToken}` },
   });
   assert.equal(ownerQueueAfterFailures.status, 200);
 
@@ -258,14 +273,14 @@ try {
   assert.equal(decisionLimited.status, 429);
   const ownerDecisionAfterFailures = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
     method: 'PATCH',
-    headers: { 'content-type': 'application/json', 'x-connecta-owner-key': ownerKey },
-    body: JSON.stringify({ action: 'upheld', note: 'Authenticated owner remains available after failed-key throttling.' }),
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${reviewerToken}` },
+    body: JSON.stringify({ action: 'upheld', note: 'Authenticated reviewer remains available after invalid-session throttling.' }),
   });
   assert.equal(ownerDecisionAfterFailures.status, 409);
 
-  console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization, audit attribution and privileged-route rate limits.');
+  console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, individual reviewer authorization/revocation, identity-bound audit attribution and reviewer rate limits.');
 } finally {
-  await query("delete from rate_limit_buckets where bucket_key like 'owner-appeal-queue:%' or bucket_key like 'owner-appeal-decision:%' or bucket_key like 'owner-auth-failure:appeal-queue:%' or bucket_key like 'owner-auth-failure:appeal-decision:%'");
+  await query("delete from rate_limit_buckets where bucket_key like 'appeal-review:appeal-queue:%' or bucket_key like 'appeal-review:appeal-decision:%' or bucket_key like 'appeal-review-auth-failure:appeal-queue:%' or bucket_key like 'appeal-review-auth-failure:appeal-decision:%'");
   if (auditEventIds.length) await query('delete from audit_events where id = any($1::bigint[])', [auditEventIds]);
   if (appealIds.length || accountIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [[...appealIds, ...accountIds]]);
   if (caseIds.length) await query('delete from moderation_cases where id = any($1::uuid[])', [caseIds]);
