@@ -257,4 +257,81 @@ BEGIN
   END IF;
 END $$;
 
+
+-- Verify the proposed live-session gate using a disposable auth.sessions table.
+RESET ROLE;
+INSERT INTO auth.sessions (id, user_id)
+VALUES ('22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333');
+
+SET ROLE service_role;
+DO $
+BEGIN
+  IF one.validate_owner_session(
+    '22222222-2222-4222-8222-222222222222',
+    '33333333-3333-4333-8333-333333333333'
+  ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'active_owner_session_not_validated';
+  END IF;
+
+  IF one.validate_owner_session(
+    '22222222-2222-4222-8222-222222222222',
+    '44444444-4444-4444-8444-444444444444'
+  ) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'session_user_binding_not_enforced';
+  END IF;
+END $;
+RESET ROLE;
+
+DELETE FROM auth.sessions
+WHERE id = '22222222-2222-4222-8222-222222222222';
+
+SET ROLE service_role;
+DO $
+BEGIN
+  IF one.validate_owner_session(
+    '22222222-2222-4222-8222-222222222222',
+    '33333333-3333-4333-8333-333333333333'
+  ) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'revoked_owner_session_still_valid';
+  END IF;
+END $;
+RESET ROLE;
+
+DO $
+DECLARE
+  v_exposed text;
+BEGIN
+  IF has_function_privilege('anon', 'one.validate_owner_session(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'one.validate_owner_session(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'public_roles_must_not_execute_owner_session_rpc';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'one.validate_owner_session(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role_must_execute_owner_session_rpc';
+  END IF;
+
+  IF has_table_privilege('service_role', 'auth.sessions', 'SELECT')
+     OR has_table_privilege('service_role', 'auth.sessions', 'UPDATE') THEN
+    RAISE EXCEPTION 'service_role_must_not_read_or_update_auth_sessions_directly';
+  END IF;
+
+  IF has_schema_privilege('anon', 'one', 'USAGE')
+     OR has_schema_privilege('authenticated', 'one', 'USAGE')
+     OR NOT has_schema_privilege('service_role', 'one', 'USAGE') THEN
+    RAISE EXCEPTION 'one_schema_usage_privileges_not_least_privilege';
+  END IF;
+
+  SELECT setting INTO v_exposed
+  FROM pg_db_role_setting s
+  JOIN pg_roles r ON r.oid = s.setrole
+  CROSS JOIN LATERAL unnest(s.setconfig) AS setting
+  WHERE r.rolname = 'authenticator'
+    AND setting LIKE 'pgrst.db_schemas=%'
+  LIMIT 1;
+
+  IF v_exposed IS DISTINCT FROM 'pgrst.db_schemas=public,graphql_public,storage,identity,one' THEN
+    RAISE EXCEPTION 'postgrest_one_schema_exposure_not_applied_in_fixture';
+  END IF;
+END $;
+
 SELECT 'NODE01_POSTGRES_ATTESTATION_INTEGRATION=PASS' AS result;
