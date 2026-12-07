@@ -6,6 +6,11 @@ const apiSource = await readText(new URL("../../supabase/functions/izakhono-one-
 
 const cases = [
   ["owner_authentication_required", 401],
+  ["forbidden", 403],
+  ["not_found", 404],
+  ["invalid_input", 400],
+  ["provider_configuration_missing", 409],
+  ["provider_unavailable", 502],
   ["owner_email_verification_required", 403],
   ["owner_account_link_requires_existing_owner_credential", 409],
   ["owner_credential_email_mismatch", 403],
