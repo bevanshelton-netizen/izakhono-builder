@@ -25,10 +25,12 @@ async function account(label, status = 'restricted') {
   return id;
 }
 
-async function reviewerSession(accountId) {
+async function reviewerSession(accountId, { grant = true, canReadQueue = true, canDecide = true, expiresAt = new Date(Date.now() + 86400000), revokedAt = null } = {}) {
   const { token, tokenHash } = newSessionToken();
-  await query("insert into sessions(account_id,token_hash,expires_at) values($1,$2,now()+interval '1 day')", [accountId, tokenHash]);
-  await query(`insert into appeal_reviewers(account_id,granted_by,grant_reason) values($1,'acceptance-test','Synthetic CI reviewer grant')`, [accountId]);
+  await query('insert into sessions(account_id,token_hash,expires_at,revoked_at) values($1,$2,$3,$4)', [accountId, tokenHash, expiresAt, revokedAt]);
+  if (grant) {
+    await query(`insert into appeal_reviewers(account_id,granted_by,grant_reason,can_read_queue,can_decide) values($1,'acceptance-test','Synthetic CI reviewer grant',$2,$3)`, [accountId, canReadQueue, canDecide]);
+  }
   return token;
 }
 async function safetyCase(accountId, label) {
@@ -197,21 +199,33 @@ try {
   const unauthenticated = await fetch(`${base}/v1/admin/appeals`);
   assert.equal(unauthenticated.status, 401);
 
-  const reviewerId = await account('reviewer', 'active');
+  const reviewerId = await account('reviewer_a', 'active');
   const reviewerToken = await reviewerSession(reviewerId);
+  const reviewerBId = await account('reviewer_b', 'active');
+  const reviewerBToken = await reviewerSession(reviewerBId);
   const ordinaryUserId = await account('ordinary_user', 'active');
-  const ordinaryUserToken = await reviewerSession(ordinaryUserId);
+  const ordinaryUserToken = await reviewerSession(ordinaryUserId, { grant: false });
+  const revokedReviewerId = await account('revoked_reviewer', 'active');
+  const revokedReviewerToken = await reviewerSession(revokedReviewerId);
   await query('update appeal_reviewers set revoked_at=now(),revoked_by=$2,revocation_reason=$3 where account_id=$1',
-    [ordinaryUserId, 'acceptance-test', 'No review duties assigned']);
+    [revokedReviewerId, 'acceptance-test', 'Reviewer access revoked']);
+  const expiredReviewerId = await account('expired_reviewer', 'active');
+  const expiredReviewerToken = await reviewerSession(expiredReviewerId, { expiresAt: new Date(Date.now() - 60000) });
+  const revokedSessionId = await account('revoked_session', 'active');
+  const revokedSessionToken = await reviewerSession(revokedSessionId, { revokedAt: new Date() });
 
   const sharedOwnerKeyOnly = await fetch(`${base}/v1/admin/appeals`, {
     headers: { 'x-connecta-owner-key': process.env.CONNECTA_OWNER_KEY || 'legacy-shared-key-probe' },
   });
   assert.equal(sharedOwnerKeyOnly.status, 401);
-  const deniedOrdinaryUser = await fetch(`${base}/v1/admin/appeals`, {
-    headers: { authorization: `Bearer ${ordinaryUserToken}` },
-  });
+  const deniedOrdinaryUser = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${ordinaryUserToken}` } });
   assert.equal(deniedOrdinaryUser.status, 403);
+  const deniedRevokedGrant = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${revokedReviewerToken}` } });
+  assert.equal(deniedRevokedGrant.status, 403);
+  const deniedExpiredSession = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${expiredReviewerToken}` } });
+  assert.equal(deniedExpiredSession.status, 401);
+  const deniedRevokedSession = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${revokedSessionToken}` } });
+  assert.equal(deniedRevokedSession.status, 401);
 
   const authorized = await fetch(`${base}/v1/admin/appeals?limit=10`, {
     headers: { authorization: `Bearer ${reviewerToken}` },
@@ -227,6 +241,12 @@ try {
   assert.equal(queueAudit.detail.limit, 10);
   assert.equal(queueAudit.detail.offset, 0);
   auditEventIds.push(queueAudit.id);
+  const reviewerBQueue = await fetch(`${base}/v1/admin/appeals?limit=10`, { headers: { authorization: `Bearer ${reviewerBToken}` } });
+  assert.equal(reviewerBQueue.status, 200);
+  const reviewerBQueueAudit = await scalar(`select id,actor_subject from audit_events where event_type='safety.appeal_queue_viewed' and target_type='appeal_queue' order by id desc limit 1`);
+  assert.equal(reviewerBQueueAudit.actor_subject, reviewerBId);
+  assert.notEqual(reviewerBQueueAudit.actor_subject, queueAudit.actor_subject);
+  auditEventIds.push(reviewerBQueueAudit.id);
 
   const routeAccount = await account('route');
   const routeCase = await safetyCase(routeAccount, 'reviewer route decision');
@@ -245,8 +265,18 @@ try {
   assert.equal((await reviewerDecision.json()).state, 'upheld');
   assert.equal((await scalar("select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1", [routeAppeal])).actor_subject, reviewerId);
   assert.equal((await scalar('select reviewer_subject from appeals where id=$1', [routeAppeal])).reviewer_subject, reviewerId);
+  const readOnlyReviewerId = await account('read_only_reviewer', 'active');
+  const readOnlyReviewerToken = await reviewerSession(readOnlyReviewerId, { canReadQueue: true, canDecide: false });
+  const readOnlyQueue = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${readOnlyReviewerToken}` } });
+  assert.equal(readOnlyQueue.status, 200);
+  const readOnlyDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json', authorization: `Bearer ${readOnlyReviewerToken}` },
+    body: JSON.stringify({ action: 'upheld', note: 'Read-only reviewer must not decide.' }),
+  });
+  assert.equal(readOnlyDecision.status, 403);
   // Invalid sessions are throttled by peer; authenticated reviewer budgets remain independent.
-  for (let attempt = 0; attempt < 28; attempt += 1) {
+  await query("delete from rate_limit_buckets where bucket_key like 'appeal-review-auth-failure:appeal-queue:%'");
+  for (let attempt = 0; attempt < 30; attempt += 1) {
     const response = await fetch(`${base}/v1/admin/appeals`);
     assert.equal(response.status, 401);
   }
@@ -257,7 +287,8 @@ try {
   });
   assert.equal(ownerQueueAfterFailures.status, 200);
 
-  for (let attempt = 0; attempt < 29; attempt += 1) {
+  await query("delete from rate_limit_buckets where bucket_key like 'appeal-review-auth-failure:appeal-decision:%'");
+  for (let attempt = 0; attempt < 30; attempt += 1) {
     const response = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
