@@ -910,7 +910,6 @@ async function route(req, res) {
     const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 2000) : '';
     const result = await decideSafetyAppeal({ appealId: appealDecisionMatch[1], action, reviewer: 'owner', note });
     if (result.error) return send(res, result.conflict ? 409 : 400, { ok: false, ...result });
-    await audit('safety.appeal_decided', 'owner', 'appeal', appealDecisionMatch[1], { caseId: result.caseId, accountId: result.accountId, state: result.state });
     return send(res, 200, { ok: true, ...result });
   }
   if (req.method === 'GET' && url.pathname === '/v1/admin/moderation') return moderationQueue(req, res);
