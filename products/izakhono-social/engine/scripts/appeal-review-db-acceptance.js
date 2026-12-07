@@ -230,8 +230,32 @@ try {
     [routeAppeal],
   )).actor_subject, 'owner');
 
-  console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization and audit attribution.');
+  // Privileged appeal endpoints must rate-limit repeated requests by the direct peer address.
+  for (let attempt = 0; attempt < 28; attempt += 1) {
+    const response = await fetch(`${base}/v1/admin/appeals`);
+    assert.equal(response.status, 401);
+  }
+  const queueLimited = await fetch(`${base}/v1/admin/appeals`);
+  assert.equal(queueLimited.status, 429);
+
+  for (let attempt = 0; attempt < 18; attempt += 1) {
+    const response = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'upheld', note: 'Synthetic rate-limit probe.' }),
+    });
+    assert.equal(response.status, 401);
+  }
+  const decisionLimited = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'upheld', note: 'Synthetic rate-limit probe.' }),
+  });
+  assert.equal(decisionLimited.status, 429);
+
+  console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, owner API authorization, audit attribution and privileged-route rate limits.');
 } finally {
+  await query("delete from rate_limit_buckets where bucket_key like 'owner-appeal-queue:%' or bucket_key like 'owner-appeal-decision:%'");
   if (auditEventIds.length) await query('delete from audit_events where id = any($1::bigint[])', [auditEventIds]);
   if (appealIds.length || accountIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [[...appealIds, ...accountIds]]);
   if (caseIds.length) await query('delete from moderation_cases where id = any($1::uuid[])', [caseIds]);
