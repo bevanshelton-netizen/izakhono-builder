@@ -6,6 +6,12 @@ const sql = await readFile(new URL("database/proposals/izakhono-one-backend-rpc.
 const api = await readFile(new URL("supabase/functions/izakhono-one-api/index.ts", root), "utf8");
 
 const rpc = sql.slice(sql.indexOf("create or replace function public.iz_one_node_control"), sql.indexOf("create or replace function public.iz_one_owner_recover"));
+const eventInsertStart = rpc.indexOf("when 'event_insert' then");
+const eventInsertEnd = rpc.indexOf("when 'audit_event_insert' then", eventInsertStart);
+const eventInsert = rpc.slice(eventInsertStart, eventInsertEnd);
+assert.ok(eventInsert.includes("insert into one.node_events"));
+assert.ok(eventInsert.includes("insert into one.audit_events"));
+assert.ok(eventInsert.includes("'audit_event_recorded', true"));
 assert.ok(rpc.includes("when 'audit_event_insert' then"));
 assert.ok(rpc.includes("insert into one.audit_events"));
 assert.ok(rpc.includes("when 'audit_status' then"));
@@ -17,15 +23,13 @@ assert.ok(sql.includes("revoke all on function public.iz_one_node_control(text, 
 assert.ok(sql.includes("grant execute on function public.iz_one_node_control(text, text, jsonb) to service_role"));
 
 assert.ok(api.includes('resource==="audit_events"&&method==="GET")action="audit_status"'));
-assert.ok(api.includes('resource==="audit_events"&&method==="POST"){action="audit_event_insert"'));
 const eventStart = api.indexOf("async function nodeControlEvent(");
 const eventEnd = api.indexOf("async function nodeControlNode(", eventStart);
 assert.ok(eventStart >= 0 && eventEnd > eventStart);
 const eventHelper = api.slice(eventStart, eventEnd);
-assert.ok(eventHelper.indexOf('nodeDb("node_events","POST"') >= 0);
-assert.ok(eventHelper.indexOf('nodeDb("audit_events","POST"') > eventHelper.indexOf('nodeDb("node_events","POST"'));
-assert.ok(eventHelper.includes("if(!event.ok)return false"));
-assert.ok(eventHelper.includes("return audit.ok"));
+assert.ok(eventHelper.includes('nodeDb("node_events","POST"'));
+assert.ok(!eventHelper.includes('nodeDb("audit_events","POST"'));
+assert.ok(eventHelper.includes("event.data?.audit_event_recorded===true"));
 
 const overviewStart = api.indexOf('if(action==="command_overview")');
 const overviewEnd = api.indexOf('if(action==="setup")', overviewStart);
