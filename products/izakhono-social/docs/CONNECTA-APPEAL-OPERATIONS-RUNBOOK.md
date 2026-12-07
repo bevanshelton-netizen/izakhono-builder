@@ -40,13 +40,15 @@ Confirm the intended runtime and data boundary. Prefer the IZAKHONO-owned CONNEC
 ## 2. Trusted operator access
 
 1. Identify each person authorized to review appeals and the business reason for access.
-2. Use a server-side operator client with individual identity and least privilege. Do not distribute a shared owner key to reviewers or place it in a browser.
-3. Restrict access to the administrative routes at the network/identity layer where supported.
-4. Verify exact CORS allow-list entries. Untrusted origins must not be able to use an operator credential.
-5. Confirm queue reads and decisions are attributable to the actual reviewer identity under the approved audit policy. The current implementation's fixed reviewer label must not be mistaken for individual identity proof.
-6. Test joiner, mover, leaver, access-review, and emergency-disable procedures.
+2. Provision each reviewer as an individual active CONNECTA account. Appeal review requires that account's normal bearer session plus a server-side, non-revoked row in `appeal_reviewers`. A shared owner key alone does not authorize appeal queue reads or decisions.
+3. Grant only the appeal-review capability. The grant is account-scoped and does not confer unrelated owner or platform-administrator permissions.
+4. Record the named grantor and a meaningful grant reason in `appeal_reviewers`. Grant/revoke changes must be performed through the approved restricted database-administration process; never expose a public grant endpoint.
+5. Revoke a reviewer by setting `revoked_at`, `revoked_by`, and a non-empty `revocation_reason`. Preserve the row as an access-history record. Also revoke the person's CONNECTA sessions when their account access ends.
+6. Confirm queue-read audit events, appeal reviewer_subject, moderation-case reviewer_subject, and decision audit events identify the authenticated account UUID. Client-supplied identity headers or request-body fields must have no effect.
+7. Restrict access to the administrative routes at the network/identity layer where supported. Verify exact CORS allow-list entries and ensure the public web client cannot access reviewer credentials.
+8. Test joiner, mover, leaver, access-review, and emergency-disable procedures, including immediate rejection after reviewer-grant revocation.
 
-**Pass evidence:** approved reviewer roster, access review, operator-client architecture, and sanitized access tests.
+**Pass evidence:** approved reviewer roster, grant/revocation records, access review, and sanitized tests proving distinct reviewers produce distinct audit identities.
 
 ## 3. TLS, proxy identity, and log hygiene
 
