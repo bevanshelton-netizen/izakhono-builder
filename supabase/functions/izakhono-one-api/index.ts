@@ -1,4 +1,5 @@
 import { createOwnerResolver } from "./_shared/owner-auth.mjs";
+import { ApiError, toHttpError } from "./_shared/http-errors.mjs";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, apikey, authorization","Access-Control-Allow-Methods":"POST,GET,OPTIONS"};
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -7,11 +8,11 @@ const secret=(()=>{try{const x=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||
 const txt=(v,n=1200)=>String(v??"").trim().slice(0,n);
 const rand=(n=24)=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,"0")).join("")};
 async function sha(v){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-async function db(path,method="GET",body){const r=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:secret,"Content-Type":"application/json",Prefer:"return=representation"},body:body?JSON.stringify(body):undefined});const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}if(!r.ok)throw new Error(typeof d==="object"?(d.message||d.hint||JSON.stringify(d)):String(d));return d}
+async function db(path,method="GET",body){let r;try{r=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:secret,"Content-Type":"application/json",Prefer:"return=representation"},body:body?JSON.stringify(body):undefined})}catch{throw new ApiError("backend_unavailable")}if(!r.ok)throw new ApiError("backend_unavailable");const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}return d}
 const ownerAuth=createOwnerResolver({base,secret,db});
 function slugify(v){return txt(v,80).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"business"}
 async function centralByHash(h){const r=await db("vf_one_accounts?select=*&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");return r?.[0]||null}
-async function owner(token,req,claimToken=""){const bearer=nodeBearer(req);if(bearer&&bearer.split(".").length===3)return ownerAuth.resolve(bearer,claimToken);if(!token)throw new Error("Owner token or verified Supabase session required.");const h=await sha(token),a=await centralByHash(h);if(!a)throw new Error("Invalid IZAKHONO ONE token.");return{a,h,user:null}}
+async function owner(token,req,claimToken=""){const bearer=nodeBearer(req);if(bearer&&bearer.split(".").length===3)return ownerAuth.resolve(bearer,claimToken);if(!token)throw new ApiError("owner_authentication_required");const h=await sha(token),a=await centralByHash(h);if(!a)throw new ApiError("owner_authentication_required");return{a,h,user:null}}
 async function ensureModules(h,business,email,currency="ZAR"){
  const proof=await db("vf_proofforge_accounts?select=id&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");
  if(!proof?.[0])await db("vf_proofforge_accounts","POST",{public_slug:slugify(business)+"-"+rand(4),access_token_hash:h,business_name:business,owner_email:email,plan:"starter",status:"active"});
@@ -624,5 +625,5 @@ Deno.serve(async req=>{
    if(action==="metrics_dashboard"){const {a}=await owner(txt(b.access_token,120),req);return json({ok:true,metrics:await metricsDashboard(a,b.days)});}
    if(action==="metrics_import"){const {a}=await owner(txt(b.access_token,120),req);return json({ok:true,...await metricsImport(a,b.source_key,b.rows)});}
    return json({error:"Unknown action."},400);
- }catch(e){return json({error:e?.message||"Request failed."},400)}
+ }catch(e){const mapped=toHttpError(e);return json(mapped.body,mapped.status)}
 });
