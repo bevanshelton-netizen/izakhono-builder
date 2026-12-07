@@ -1,0 +1,66 @@
+name: IZAKHONO ONE — Owned Command Centre Publication
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: 'Explicitly approve replacing the existing owned public object one/command.html'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: izakhono-one-command-centre-publication
+  cancel-in-progress: false
+
+jobs:
+  prepare-and-publish:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: products/izakhono-one
+    steps:
+      - name: Checkout approved source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install no-script dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Build and validate standalone owner shell
+        run: npm run command-centre:test
+      - name: Dry-run publication (no write)
+        if: ${{ inputs.confirm_publish != true }}
+        run: npm run command-centre:publish
+      - name: Publish to existing IZAKHONO-owned Storage object
+        if: ${{ inputs.confirm_publish == true }}
+        env:
+          IZAKHONO_ONE_PUBLISH_APPROVED: 'true'
+          SUPABASE_URL: ${{ secrets.IZAKHONO_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.IZAKHONO_SUPABASE_SERVICE_ROLE_KEY }}
+        run: npm run command-centre:publish
+      - name: Verify owner-authentication markers over public HTTPS
+        if: ${{ inputs.confirm_publish == true }}
+        env:
+          PUBLIC_URL: https://yfawrenhudjomhnglfhq.supabase.co/storage/v1/object/public/izakhono-public/one/command.html
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch(process.env.PUBLIC_URL, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(20000) });
+          const html = await response.text();
+          const type = response.headers.get('content-type') || '';
+          const required = ['IZAKHONO ONE', 'Command Centre', 'id="owner-auth"', 'id="owner-claim-form"', 'command_overview', 'owner_session', 'Content-Security-Policy'];
+          const missing = required.filter(marker => !html.includes(marker));
+          if (!response.ok || !type.toLowerCase().includes('text/html') || missing.length) {
+            throw new Error('Public owner shell verification failed: HTTP ' + response.status + ', type=' + type + ', missing=' + missing.join('|'));
+          }
+          console.log('OWNED_COMMAND_CENTRE_HTTPS=VERIFIED');
+          console.log('OWNER_AUTHENTICATION_MARKERS=VERIFIED');
+          NODE
+      - name: Confirm no publish was requested
+        if: ${{ inputs.confirm_publish != true }}
+        run: echo 'Dry run completed. No public object was changed.'
