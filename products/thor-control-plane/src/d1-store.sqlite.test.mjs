@@ -17,6 +17,7 @@ function createSqliteD1(clock) {
     sqlite.exec(readFileSync(fileURLToPath(migration), "utf8"));
   }
 
+  let batchTail = Promise.resolve();
   const db = {
     prepare(sql) {
       let values = [];
@@ -31,17 +32,21 @@ function createSqliteD1(clock) {
         },
       };
     },
-    async batch(statements) {
-      sqlite.exec("BEGIN IMMEDIATE");
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.run());
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (error) {
-        sqlite.exec("ROLLBACK");
-        throw error;
-      }
+    batch(statements) {
+      const runBatch = batchTail.then(async () => {
+        sqlite.exec("BEGIN IMMEDIATE");
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          sqlite.exec("COMMIT");
+          return results;
+        } catch (error) {
+          sqlite.exec("ROLLBACK");
+          throw error;
+        }
+      });
+      batchTail = runBatch.catch(() => {});
+      return runBatch;
     },
   };
 
@@ -132,12 +137,12 @@ test("D1 adapter SQLite integration: exhausted leases fail once and queued tasks
   const db = createSqliteD1(() => now);
   try {
     await db.store.createTask(task("exhausted", { maxAttempts: 1, priority: 1 }, now));
-    await db.store.createTask(task("cancel-me", {}, now));
     await db.store.claimNext("worker-a", 1_000, { requireWorkerEnvelope: true });
     now += 1_001;
     assert.equal(await db.store.claimNext("worker-b", 1_000, { requireWorkerEnvelope: true }), null);
     assert.equal((await db.store.getTask("exhausted")).state, "failed");
     assert.equal(db.query("SELECT COUNT(*) AS count FROM thor_task_events WHERE task_id = 'exhausted' AND event_type = 'failed'")[0].count, 1);
+    await db.store.createTask(task("cancel-me", {}, now));
     assert.equal((await db.store.cancel("cancel-me")).state, "cancelled");
     assert.equal(db.query("SELECT COUNT(*) AS count FROM thor_task_events WHERE task_id = 'cancel-me' AND event_type = 'cancelled'")[0].count, 1);
   } finally {
