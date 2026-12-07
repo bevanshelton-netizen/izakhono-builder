@@ -32,7 +32,7 @@ jobs:
           const base = "https://yfawrenhudjomhnglfhq.supabase.co";
           const publishResponse = await fetch(base + "/functions/v1/izakhono-static-publish?site=one-command-centre", { signal: AbortSignal.timeout(30000) });
           const published = await publishResponse.json().catch(() => ({}));
-          const expectedUrl = base + "/storage/v1/object/public/izakhono-public/one/command.html";
+          const expectedUrl = base + "/storage/v1/object/public/izakhono-public/one/command-centre-v1.html";
           if (!publishResponse.ok || published.ok !== true || published.public_url !== expectedUrl) {
             throw new Error("Owned Storage publication failed: HTTP " + publishResponse.status + " " + JSON.stringify(published));
           }
