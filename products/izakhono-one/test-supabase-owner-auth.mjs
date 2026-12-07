@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createSupabaseOwnerAuthenticator } from './services/supabase-owner-auth.mjs';
 
 const ownerId='4c9f53a0-6c0b-4d2a-a3b4-7f9d7a123456';
+const sessionId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const nowSeconds=2_000_000_000;
 const now=()=>nowSeconds*1000;
 const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -12,6 +13,7 @@ const makeToken=(overrides={})=>{
     aud:'authenticated',
     role:'authenticated',
     sub:ownerId,
+    session_id:sessionId,
     iat:nowSeconds-60,
     exp:nowSeconds+3540,
     ...overrides
@@ -28,29 +30,42 @@ const auth=createSupabaseOwnerAuthenticator({
   clock:now,
   fetchImpl:async(url,options)=>{
     calls++;
-    assert.equal(url,'https://yfawrenhudjomhnglfhq.supabase.co/auth/v1/user');
-    assert.equal(options.method,'GET');
     assert.equal(options.redirect,'error');
+    if(url==='https://yfawrenhudjomhnglfhq.supabase.co/auth/v1/user') {
+      assert.equal(options.method,'GET');
+      assert.equal(options.headers.apikey,'test-service-role-key');
+      assert.equal(options.headers.authorization,'Bearer '+validToken);
+      const user=mode==='owner'||mode==='session-inactive'||mode==='session-http-error'
+        ?{id:ownerId,is_anonymous:false}
+        :mode==='other'?{id:'not-allowlisted',is_anonymous:false}
+        :mode==='anonymous'?{id:ownerId,is_anonymous:true}
+        :mode==='mismatched-sub'?{id:'another-owner-id',is_anonymous:false}
+        :null;
+      return {ok:mode!=='http-error',text:async()=>JSON.stringify(user)};
+    }
+    assert.equal(url,'https://yfawrenhudjomhnglfhq.supabase.co/rest/v1/rpc/is_auth_session_active');
+    assert.equal(options.method,'POST');
     assert.equal(options.headers.apikey,'test-service-role-key');
-    assert.equal(options.headers.authorization,'Bearer '+validToken);
-    const user=mode==='owner'?{id:ownerId,is_anonymous:false}:mode==='other'?{id:'not-allowlisted',is_anonymous:false}:mode==='anonymous'?{id:ownerId,is_anonymous:true}:mode==='mismatched-sub'?{id:'another-owner-id',is_anonymous:false}:null;
-    return {ok:mode!=='http-error',text:async()=>JSON.stringify(user)};
+    assert.equal(options.headers.authorization,'Bearer test-service-role-key');
+    assert.equal(options.headers['accept-profile'],'one');
+    assert.equal(options.headers['content-profile'],'one');
+    assert.deepEqual(JSON.parse(options.body),{p_session_id:sessionId,p_user_id:ownerId});
+    if(mode==='session-http-error') return {ok:false,text:async()=>'false'};
+    return {ok:true,text:async()=>mode==='session-inactive'?'false':'true'};
   }
 });
 assert.equal(auth.contract.configured,true);
 assert.equal(auth.contract.token_issuer,'https://yfawrenhudjomhnglfhq.supabase.co/auth/v1');
 assert.equal(auth.contract.token_audience,'authenticated');
 assert.equal(auth.contract.max_token_age_seconds,3600);
+assert.equal(auth.contract.session_revocation,'session_id-checked-against-auth.sessions-by-privileged-boolean-rpc');
 let principal=await auth.authenticate({authorization:'Bearer '+validToken});
-assert.deepEqual(principal,{id:ownerId,role:'owner',authenticated:true,verified:true,identity_provider:'supabase-auth'});
-mode='other';
-assert.equal(await auth.authenticate({authorization:'Bearer '+validToken}),null);
-mode='anonymous';
-assert.equal(await auth.authenticate({authorization:'Bearer '+validToken}),null);
-mode='mismatched-sub';
-assert.equal(await auth.authenticate({authorization:'Bearer '+validToken}),null);
-mode='http-error';
-assert.equal(await auth.authenticate({authorization:'Bearer '+validToken}),null);
+assert.deepEqual(principal,{id:ownerId,role:'owner',authenticated:true,verified:true,identity_provider:'supabase-auth',session_verified:true});
+
+for(const invalidMode of ['other','anonymous','mismatched-sub','http-error','session-inactive','session-http-error']) {
+  mode=invalidMode;
+  assert.equal(await auth.authenticate({authorization:'Bearer '+validToken}),null);
+}
 
 const callsBefore=calls;
 assert.equal(await auth.authenticate({authorization:'Basic invalid'}),null);
@@ -65,7 +80,8 @@ for(const invalidClaims of [
   {exp:nowSeconds-1},
   {iat:nowSeconds+31},
   {exp:nowSeconds+7200},
-  {sub:'not-an-owner'}
+  {sub:'not-an-owner'},
+  {session_id:'not-a-session-uuid'}
 ]) {
   assert.equal(await auth.authenticate({authorization:'Bearer '+makeToken(invalidClaims)}),null);
 }
@@ -81,4 +97,4 @@ const insecure=createSupabaseOwnerAuthenticator({
   url:'http://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId
 });
 assert.equal(insecure.contract.configured,false);
-console.log('NODE01 Supabase-verified owner identity tests: PASS');
+console.log('NODE01 Supabase-verified owner identity and session revocation tests: PASS');
