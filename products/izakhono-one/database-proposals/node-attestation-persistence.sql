@@ -133,8 +133,8 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
 SET search_path = pg_catalog, one AS $$
 DECLARE v_row one.node_attestation_challenges%ROWTYPE;
 BEGIN
-  INSERT INTO one.node_attestation_challenges(challenge_id,nonce,node_id,workload_id,environment,release_digest,issued_at,expires_at)
   IF nullif(btrim(p_challenge->>'created_by'),'') IS NULL THEN RAISE EXCEPTION 'fortress_actor_id_required' USING ERRCODE='22023'; END IF;
+  INSERT INTO one.node_attestation_challenges(challenge_id,nonce,node_id,workload_id,environment,release_digest,issued_at,expires_at)
   VALUES((p_challenge->>'challenge_id')::uuid,p_challenge->>'nonce',p_challenge->>'node_id',
     p_challenge->>'workload_id',p_challenge->>'environment',p_challenge->>'release_digest',
     (p_challenge->>'issued_at')::timestamptz,(p_challenge->>'expires_at')::timestamptz)
