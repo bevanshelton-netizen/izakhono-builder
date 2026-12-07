@@ -12,7 +12,7 @@ The appeal lifecycle CI suite proves transactional and database behavior. It doe
 
 ## 1. Reviewer authentication and session security
 
-- [ ] Select and document the approved trusted operator identity provider and server-side trust boundary. The current CONNECTA local-account bearer-session system is not yet an approved external operator identity provider.
+- [x] Select the IZAKHONO-owned FORTRESS Identity service as the intended trusted operator identity authority. Its production trust boundary is NOT YET ACCEPTED: FORTRESS does not currently provide the required OIDC, asymmetric JWKS signing, privileged MFA, or complete reviewer provisioning/lifecycle controls. Track delivery in [FORTRESS OIDC issue #967](https://github.com/bevanshelton-netizen/izakhono-builder/issues/967).
 - [ ] Verify that reviewer access requires an individually authenticated session and a server-managed, non-revoked `appeal_reviewers` grant. Shared `CONNECTA_OWNER_KEY` possession alone must not authorize appeal queue reads or decisions.
 - [ ] Establish the assurance standard for reviewer identity (including MFA or equivalent controls where required), account recovery, session expiry, session revocation and emergency disable.
 - [ ] Ensure reviewer accounts are provisioned only through an approved, restricted process; public self-registration must never confer reviewer privileges.
@@ -61,9 +61,11 @@ At this revision, the appeal routes no longer authorize access with `CONNECTA_OW
 
 This is meaningful progress, but it does **not** complete the required trusted operator identity boundary. CONNECTA currently has its own local account/password and session system, including public registration; no approved external operator identity provider, reviewer-only account-provisioning boundary, MFA/identity-assurance standard, or independently verified runtime configuration is evidenced in this repository. Reviewer grants are currently provisioned through restricted database administration rather than a reviewed operator access-management workflow. A CONNECTA account UUID proves which local account session was used; by itself it does not prove the named human reviewer has been vetted or strongly authenticated.
 
-Track implementation and independent acceptance in [Issue #961](https://github.com/bevanshelton-netizen/izakhono-builder/issues/961).
+Track the CONNECTA application-layer reviewer controls in [Issue #961](https://github.com/bevanshelton-netizen/izakhono-builder/issues/961). The selected identity authority is the IZAKHONO-owned FORTRESS Identity service; its OIDC/MFA delivery and independent acceptance are tracked in [Issue #967](https://github.com/bevanshelton-netizen/izakhono-builder/issues/967). FORTRESS is the selected provider, not a currently verified production OIDC provider.
 
-- [ ] Select and document the approved trusted operator identity provider and server-side trust boundary.
+- [x] Select FORTRESS Identity as the intended IZAKHONO-owned operator identity authority.
+- [ ] Implement and independently accept FORTRESS OIDC discovery, Authorization Code + PKCE, asymmetric signing/JWKS, MFA and restricted reviewer lifecycle controls (Issue #967).
+- [ ] Register CONNECTA with its own OIDC audience and least-privilege reviewer scopes/roles; validate issuer, audience, signature, active subject and MFA assurance server-side.
 - [x] Require an individual CONNECTA account session and a server-managed reviewer grant; shared owner-key-only access is rejected in branch acceptance tests.
 - [x] Enforce separate least-privilege queue-read and decision permissions in the route guard.
 - [x] Derive the audit actor and stored reviewer subject from the authenticated server-side account, not caller-supplied headers or body fields.
