@@ -89,7 +89,7 @@ export function createNodeAttestationApi(options = {}) {
   async function rotateKey(headers, nodeId, oldKeyId, input = {}) {
     const authorization = await owner(headers, 'manage');
     if (!authorization.ok) return authorization;
-    const prepared = preparePublicKey(input, nodeId);
+    const prepared = preparePublicKey(input, nodeId, authorization.principal.id);
     if (!prepared.ok) return prepared;
     if (typeof store.rotateKey !== 'function') return { ok:false, status:503, reason:'durable_key_store_unavailable' };
     try {
