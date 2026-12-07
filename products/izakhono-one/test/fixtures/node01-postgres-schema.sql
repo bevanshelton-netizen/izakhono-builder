@@ -38,3 +38,13 @@ CREATE TABLE one.node_events (
 );
 ALTER TABLE one.node_events ENABLE ROW LEVEL SECURITY;
 GRANT INSERT, SELECT ON one.node_events TO service_role;
+
+-- Minimal Auth session shape for the SECURITY DEFINER session-presence RPC.
+-- service_role deliberately receives no schema USAGE or table SELECT on auth.
+CREATE SCHEMA auth;
+CREATE TABLE auth.sessions (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  created_at timestamptz,
+  not_after timestamptz
+);
