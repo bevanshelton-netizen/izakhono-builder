@@ -264,7 +264,7 @@ INSERT INTO auth.sessions (id, user_id)
 VALUES ('22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333');
 
 SET ROLE service_role;
-DO $
+DO $$
 BEGIN
   IF one.validate_owner_session(
     '22222222-2222-4222-8222-222222222222',
@@ -279,14 +279,14 @@ BEGIN
   ) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'session_user_binding_not_enforced';
   END IF;
-END $;
+END $$;
 RESET ROLE;
 
 DELETE FROM auth.sessions
 WHERE id = '22222222-2222-4222-8222-222222222222';
 
 SET ROLE service_role;
-DO $
+DO $$
 BEGIN
   IF one.validate_owner_session(
     '22222222-2222-4222-8222-222222222222',
@@ -294,10 +294,10 @@ BEGIN
   ) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'revoked_owner_session_still_valid';
   END IF;
-END $;
+END $$;
 RESET ROLE;
 
-DO $
+DO $$
 DECLARE
   v_exposed text;
 BEGIN
@@ -332,6 +332,6 @@ BEGIN
   IF v_exposed IS DISTINCT FROM 'pgrst.db_schemas=public,graphql_public,storage,identity,one' THEN
     RAISE EXCEPTION 'postgrest_one_schema_exposure_not_applied_in_fixture';
   END IF;
-END $;
+END $$;
 
 SELECT 'NODE01_POSTGRES_ATTESTATION_INTEGRATION=PASS' AS result;
