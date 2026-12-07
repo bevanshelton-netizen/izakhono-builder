@@ -118,7 +118,7 @@ jobs:
   deploy:
     # GitHub Pages is activated as a reversible public delivery fallback while the
     # owned Supabase object is retained as a source artifact and primary cutover target.
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && vars.ENABLE_GITHUB_PAGES == 'true'
     needs: build
     environment:
       name: github-pages
