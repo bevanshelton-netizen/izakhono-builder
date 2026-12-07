@@ -119,7 +119,7 @@ function applyCors(req, res) {
   const origin = req.headers.origin;
   const pathname = new URL(req.url, 'http://connecta.local').pathname;
   const appealReviewRoute = pathname === '/v1/admin/appeals'
-    || /^\\/v1\\/admin\\/appeals\\/[0-9a-f-]+$/i.test(pathname);
+    || /^\/v1\/admin\/appeals\/[0-9a-f-]+$/i.test(pathname);
   // Appeal review is a server-to-server operator surface, never a browser CORS API.
   if (appealReviewRoute) return;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
