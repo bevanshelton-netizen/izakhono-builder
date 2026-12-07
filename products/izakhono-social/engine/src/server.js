@@ -892,7 +892,13 @@ async function route(req, res) {
   if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
     if (!requireOwner(req, res)) return;
     const { limit, offset } = parseAppealPagination(url.searchParams.get('limit'), url.searchParams.get('offset'));
-    return send(res, 200, { ok: true, appeals: await listSafetyAppeals({ limit, offset }), limit, offset });
+    const appeals = await listSafetyAppeals({ limit, offset });
+    await query(
+      `insert into audit_events(actor_subject,event_type,target_type,detail)
+       values('owner','safety.appeal_queue_viewed','appeal_queue',$1::jsonb)`,
+      [JSON.stringify({ limit, offset })],
+    );
+    return send(res, 200, { ok: true, appeals, limit, offset });
   }
   const appealDecisionMatch = url.pathname.match(/^\/v1\/admin\/appeals\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   if (req.method === 'PATCH' && appealDecisionMatch) {
