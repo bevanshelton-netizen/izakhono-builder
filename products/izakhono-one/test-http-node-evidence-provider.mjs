@@ -20,6 +20,8 @@ const base={
 function makeEnvelope(){
  const envelope={...base,attested_statement_digest:requestPayload?.attested_statement_digest};
  if(mode==='wrong-provider')envelope.provider_id='untrusted-provider';
+ if(mode==='wrong-version')envelope.protocol_version=2;
+ if(mode==='inverted-window')envelope.expires_at=new Date(now-1000).toISOString();
  if(mode==='wrong-node')envelope.node_id='NODE02';
  if(mode==='wrong-statement')envelope.attested_statement_digest='0'.repeat(64);
  if(mode==='expired')envelope.expires_at=new Date(now-1000).toISOString();
@@ -59,7 +61,7 @@ assert.equal(result.provider_evidence_digest.length,64);
 assert.equal(requestPayload.challenge_id,challenge.challenge_id);
 assert.equal(requestPayload.attested_statement_digest.length,64);
 
-for(const scenario of ['wrong-provider','wrong-node','wrong-statement','expired','old','unhealthy','insecure']){
+for(const scenario of ['wrong-provider','wrong-version','wrong-node','wrong-statement','expired','old','inverted-window','unhealthy','insecure']){
  mode=scenario;
  result=await provider.verify({statement,challenge});
  assert.equal(result.ok,false,scenario);
