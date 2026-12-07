@@ -25,7 +25,7 @@ Set in the trusted secret/configuration manager only. Never commit values to Git
 
 | Variable | Purpose |
 |---|---|
-| `IZAKHONO_CONTROL_TOKEN` | Existing owner/control API bearer secret; rotate before production and replace with verified owner/operator identity integration |
+| `IZAKHONO_CONTROL_TOKEN` | Machine-to-machine control-plane bearer for node registration/workload/drain only; never owner identity proof for key lifecycle or challenge administration |
 | `SUPABASE_URL` | Approved database API URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only service credential; never expose to browser/client |
 | `SUPABASE_SCHEMA` | Expected private schema; NODE01 adapters require exactly `one` |
