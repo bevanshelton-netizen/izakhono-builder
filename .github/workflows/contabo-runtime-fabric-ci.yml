@@ -37,10 +37,13 @@ jobs:
 
       - name: Validate shell scripts
         run: |
-          bash -n infra/contabo/provision.sh
-          bash -n infra/contabo/inventory.sh
-          bash -n infra/contabo/healthcheck.sh
-          bash -n infra/contabo/deploy-stack.sh
+          for script in infra/contabo/*.sh; do
+            echo "Checking $script"
+            bash -n "$script"
+          done
+          ! grep -q 'deploy-nav-node01.sh' infra/contabo/deploy-nav.sh
+          grep -q 'IZAKHONO_NAV_DEPLOY_CONFIRM' infra/contabo/deploy-nav.sh
+          grep -q 'IZAKHONO_NAV_EDGE_CONFIRM' infra/contabo/enable-nav-edge.sh
 
       - name: Validate Compose graph
         run: |
@@ -50,4 +53,5 @@ jobs:
           docker compose --env-file /tmp/izakhono-stack.env -f infra/contabo/compose.yml config >/tmp/izakhono-compose.yml
           grep -q 'pgvector/pgvector' /tmp/izakhono-compose.yml
           grep -q 'qdrant/qdrant' /tmp/izakhono-compose.yml
+          docker compose -f infra/contabo/nav-compose.yml config --quiet
           echo 'Compose: PASS'

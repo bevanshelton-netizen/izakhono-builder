@@ -139,3 +139,35 @@ Every workload deployed to the host must expose:
 - owned/external route classification
 
 The host is disposable. Rebuilding the host must not change the authoritative application source, logical node identity, or customer data.
+
+## NAV deployment adapter
+
+The NAV adapter in this directory runs on a separately approved execution host. It does not treat NODE01 as a server and does not call the legacy `infra/node01/deploy-nav-node01.sh` host-bound workflow.
+
+1. Confirm that the actual runtime host already exists, is owned/approved, and has Docker Engine, Compose v2, curl, Node.js and the required disk/RAM capacity.
+2. Prepare `products/izakhono-nav/stack/.env` through the NAV stack's documented first-run process. Keep secrets and runtime data off Git.
+3. From the repository root, authorize and run the private stack deployment:
+
+```bash
+IZAKHONO_NAV_DEPLOY_CONFIRM=DEPLOY \
+  NAV_RUNTIME_ID=NAV-OWNED-01 \
+  ./infra/contabo/deploy-nav.sh
+```
+
+This starts and verifies the private owned services only. It does **not** enable public ingress or change DNS.
+
+4. Public edge activation is a separate operation. Only after the hostname, DNS target, inbound ports 80/443 and TLS exposure are approved:
+
+```bash
+IZAKHONO_NAV_EDGE_CONFIRM=ENABLE \
+  NAV_DOMAIN=nav.izakhono.africa \
+  ./infra/contabo/enable-nav-edge.sh
+```
+
+5. After DNS has propagated, verify the public HTTPS endpoint:
+
+```bash
+NAV_PUBLIC_URL=https://nav.izakhono.africa ./infra/contabo/verify-nav.sh
+```
+
+The two confirmation values are deliberate safety gates. Do not set them in CI or automation by default. A running container, successful local check or Caddy startup is not proof of public-live status.

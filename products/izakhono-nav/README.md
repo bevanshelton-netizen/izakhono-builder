@@ -3,7 +3,7 @@
 **Product:** IZAKHONO NAV  
 **Operator:** IZAKHONO AFRICA (PTY) LTD  
 **Current package:** v1.0  
-**Status:** SOURCE UPDATED / CI AND OWNED-RUNTIME VERIFICATION PENDING  
+**Status:** SOURCE AND CI VERIFIED / OWNED-RUNTIME ACTIVATION PENDING  
 **Runtime policy:** IZAKHONO Runtime Fabric — no single node is a launch gate
 
 ## Completion acceptance
@@ -67,6 +67,15 @@ The v1 owned stack lives under `products/izakhono-nav/stack` and combines NAV's 
 
 The web client and engine compatibility contracts are aligned. The stack is node-agnostic, external-host-independent by default, privacy-preserving, and includes first-run activation, OSM checksum verification, restart policies, an optional scheduled map-data refresh installer, and a full local verification script. External routing/search/tile fallbacks are disabled by default and require explicit owner activation.
 
-The NODE01 promotion pipeline now targets this owned stack rather than the earlier lightweight app container. It waits for Valhalla, Nominatim and Martin to become ready, then verifies search, routing, tiles, PWA assets and public HTTPS. Backup and isolated restore procedures cover the owned database, map and routing data.
+The NAV release workflow now packages and tests the engine without assuming a physical NODE01 host. It builds an OCI image archive and checksum on GitHub-hosted CI; it does not deploy or provision infrastructure.
 
-Public-live status remains evidence-based: a real IZAKHONO-controlled runtime must complete the South Africa imports/builds and pass `stack/scripts/verify.sh` plus `infra/contabo/production-verify-nav.js`. The deployment workflow requires an online self-hosted runner labelled `node01`; no production activation or public DNS cutover is claimed from this chat.
+NODE01 is a logical software/control-plane identity. Production activation requires a separately approved Runtime Fabric execution target and deployment adapter. A real IZAKHONO-controlled runtime must complete the South Africa imports/builds and pass `stack/scripts/verify.sh` plus `infra/contabo/production-verify-nav.js`. Public-live status and DNS cutover remain unclaimed until current runtime and HTTPS evidence passes.
+
+
+## Runtime target boundary — current release
+
+The Contabo VPS manifest is classified `external-resilience` and `PROVISIONABLE`; it is not evidence of a provisioned host, an IZAKHONO-owned canonical runtime, or a live NAV deployment. It must not be selected as NAV's primary execution target by implication.
+
+The canonical production path remains an IZAKHONO-controlled Runtime Fabric target selected and approved by the owner. Any external-resilience target requires a separate explicit approval and must remain replaceable. No host, provider, region, capacity, cost, credentials, public ingress or DNS cutover is inferred from the presence of a repository manifest.
+
+The current NAV CI checks validate source, tests and container build. The runtime-neutral release workflow's packaging stage is a separately confirmed manual operation; neither CI success nor a generated package constitutes production deployment. Production remains blocked until an approved execution target is bound, the owned NAV data services are activated, and real health/API/device/recovery evidence passes.

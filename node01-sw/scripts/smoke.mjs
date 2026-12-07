@@ -14,6 +14,13 @@ async function request(path, options = {}) {
 const health = await request('/health');
 if (!health.ok || health.service !== 'NODE01-SW') throw new Error('invalid health response');
 
+const serviceCatalog = await request('/v1/services');
+const nav = serviceCatalog.services?.find((service) => service.id === 'izakhono-nav');
+if (!nav || nav.logical_node_id !== 'NODE01' || nav.required_node01 !== false) {
+  throw new Error('NAV service registration is missing or incorrectly coupled to NODE01 compute');
+}
+
+
 const workspaceName = `smoke-${Date.now()}`;
 const workspace = await request('/v1/workspaces', {
   method: 'POST',

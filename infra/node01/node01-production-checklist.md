@@ -1,26 +1,31 @@
-# IZAKHONO NAV — NODE01 Production Verification
+# IZAKHONO NAV — Runtime-Neutral Release Verification
 
 ## Purpose
 
-This is the final operational checklist for promoting an exact GitHub `main` release to NODE01.
+This checklist separates software identity, release packaging, runtime execution and production acceptance. NODE01 is a logical software/control-plane identity; it is not a required physical host or GitHub runner.
 
-## Required sequence
+## Release package
 
-1. Confirm NODE01 runner is online with labels `self-hosted,node01`.
-2. Start the `IZAKHONO NAV NODE01 Production Promotion` workflow manually.
-3. Supply the exact `main` release SHA.
-4. Enter `DEPLOY` as the explicit authorization string.
-5. Verify the workflow checks out the exact SHA.
-6. Verify the NODE01 deployment executes with `NODE01_ALLOW_DEPLOY=1`.
-7. Verify `/health`, `/ready`, and `/version`.
-8. Run the production verifier.
-9. Generate the NODE01 release receipt.
-10. Retain the receipt as deployment evidence.
+1. Select an exact commit already present on `main`.
+2. Dispatch `IZAKHONO NAV Runtime-Neutral Release Package` with that SHA.
+3. Enter `PACKAGE` to authorize packaging only.
+4. Confirm NAV engine tests pass and the OCI image builds.
+5. Retain the image archive and SHA-256 checksum as immutable release evidence.
+
+## Runtime binding — still required
+
+1. Select an approved IZAKHONO Runtime Fabric execution target.
+2. Record its owner, region, service identity, network boundary and operational responsibility.
+3. Deploy the exact image digest using that target's approved deployment adapter.
+4. Bind the engine's real router, search and tile dependencies.
+5. Verify engine identity, release ID, readiness and end-to-end route/search/tile behavior.
+6. Verify public HTTPS and data/privacy controls.
+7. If a second target is configured, test controlled failover and recovery.
 
 ## Completion rule
 
-NODE01 production is **not** considered LIVE merely because the workflow exists. It becomes LIVE only after the NODE01 runner has executed the promotion and the health/readiness/runtime checks and release receipt have succeeded.
+A successful package build is **PACKAGE VERIFIED**, not LIVE. NAV becomes OWNED LIVE VERIFIED or FABRIC LIVE VERIFIED only after the selected runtime reports the expected release and all required health, routing, search, tile and public-edge checks pass.
 
 ## Safety boundary
 
-The promotion workflow intentionally requires explicit human authorization (`DEPLOY`). This is an infrastructure authorization boundary, not a request for routine product-development permission. The autonomous build loop may prepare, validate, harden, and document the release, but it must not invent production authorization or credentials.
+The packaging workflow runs on a temporary GitHub-hosted CI runner and does not deploy. No physical NODE01 runner is required. Production deployment, DNS changes, paid infrastructure, external resilience providers and credentials remain outside this workflow and require an explicitly approved runtime binding and authorization.

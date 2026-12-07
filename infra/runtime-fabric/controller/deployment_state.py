@@ -34,11 +34,17 @@ class MemoryDeploymentStore:
     """Deterministic store used by unit tests and local orchestration."""
     def __init__(self) -> None:
         self.records: MutableMapping[str, DeploymentRecord] = {}
+
     def get(self, deployment_id: str) -> Optional[DeploymentRecord]:
         return self.records.get(deployment_id)
+
     def put(self, record: DeploymentRecord) -> DeploymentRecord:
         self.records[record.deployment_id] = record
         return record
+
+    def list_active(self) -> list[DeploymentRecord]:
+        """Return non-terminal deployments eligible for recovery reconciliation."""
+        return [record for record in self.records.values() if record.state not in TERMINAL]
 
 def transition(record: DeploymentRecord, target: str, event_sink=None) -> DeploymentRecord:
     if record.state == target:

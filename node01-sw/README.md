@@ -120,3 +120,16 @@ docker compose up --build -d
 ```
 
 Persistent state is stored in `/data`.
+
+
+## NAV service integration
+
+NODE01-SW exposes NAV as a registered application service without treating NAV as a physical machine or making NAV dependent on NODE01 compute.
+
+- `GET /v1/services` lists the NAV service registration.
+- `GET /v1/services/izakhono-nav/health` probes the configured NAV engine and returns `ready`, `degraded`, `unavailable`, or `not_configured`.
+- Set `NODE01_NAV_ENGINE_URL` to the private base URL of the NAV engine (for example, `http://nav-engine:8788`) to enable the health probe.
+- The probe accepts only the IZAKHONO NAV ENGINE identity and requires routing, search, and tiles to be ready. It does not launch NAV, provision compute, change routing, or claim public availability.
+- NAV remains an independent service: its own runtime may be hosted on any approved execution provider. NODE01 is the stable software/control-plane identity, not the compute machine.
+
+All service endpoints are under `/v1/*` and therefore use the existing `NODE01_TOKEN` bearer-authentication boundary when a token is configured.

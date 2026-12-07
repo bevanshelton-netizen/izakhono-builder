@@ -2,7 +2,7 @@
 
 ## Product release position
 
-The owned NAV engine, web client, Android wrapper and NODE01 deployment pipeline are in source control. They are not yet a verified public production release. No public-live claim is authorized until the acceptance gates below pass against the actual owned runtime.
+The owned NAV engine, web client, Android wrapper and runtime-neutral release pipeline are in source control. They are not yet a verified public production release. NODE01 is a logical software/control-plane identity, not a physical machine or mandatory GitHub runner. No public-live claim is authorized until the acceptance gates below pass against an approved execution runtime.
 
 ## Capability matrix
 
@@ -28,10 +28,10 @@ The owned NAV engine, web client, Android wrapper and NODE01 deployment pipeline
 ## Owned production release gates
 
 1. **CI verification:** engine unit tests, owned-stack integration tests, Android APK build, shell syntax, Compose validation, backup verifier tests and production verifier syntax must pass on the current release commit.
-2. **Runtime access:** the self-hosted GitHub runner labelled `node01` must be online and able to execute the approved deployment workflow. NODE01 is an IZAKHONO software runtime target; proprietary physical navigation hardware is not required.
-3. **Capacity:** pass the owned-stack preflight. Current guidance is at least 8 GB RAM and 30 GB free disk, with 16 GB RAM and 60 GB free disk recommended for South Africa imports and tile generation.
+2. **Runtime access:** select and authorize a separately provisioned IZAKHONO Runtime Fabric execution target. Record its provider/ownership, region, runtime identity, network boundary, capacity, operator and rollback path. The target may be a VM, container platform or other approved runtime; it is not NODE01 hardware.
+3. **Capacity:** run the owned-stack preflight on the selected execution target. Confirm sufficient RAM, disk, CPU and network capacity for the South Africa routing, search and tile imports/builds; record measured capacity and headroom rather than assuming a fixed NODE01 machine specification.
 4. **Data activation:** verify the South Africa OSM extract, Nominatim database, Valhalla graph and PMTiles archive are present and healthy.
-5. **Network and DNS:** confirm public ingress on ports 80/443 and point `nav.izakhono.africa` to the owned edge. The domain is currently verified/assigned in the Vercel project; DNS cutover and rollback must be controlled and evidenced.
+5. **Network and DNS:** verify domain control and DNS authority, design the owned-edge ingress and rollback, and obtain separate approval before any DNS change or public exposure. Do not treat a third-party project association as proof of DNS ownership or an approved runtime.
 6. **TLS:** verify Caddy certificate issuance, HTTPS, HSTS and renewal behavior on the owned edge.
 7. **Public API acceptance:** verify `/api/health`, `/v1/runtime`, `/api/search`, `/api/route` and `/tiles` using real requests.
 8. **Device acceptance:** test current Android devices, GPS permissions, speech, voice guidance, screen-awake behavior, offline tile retrieval, app resume and signal-loss recovery.
@@ -40,11 +40,13 @@ The owned NAV engine, web client, Android wrapper and NODE01 deployment pipeline
 
 ## Current blockers and evidence
 
-- Current source has been updated on `main`; the latest CI result has not been retrieved/verified in this session.
-- Vercel deployment API requests are currently rate-limited. The latest attempted deployment failed earlier at build time because the deployment commit had an empty root `package.json`; the production alias still references an older READY deployment.
-- The owned NODE01 promotion workflow requires an online self-hosted runner labelled `node01`. Runner availability has not been verified here.
-- The owned South Africa imports, public DNS cutover, TLS issuance, public endpoint tests, Android device tests and backup/restore execution have not been evidenced here.
-- The Cloudflare production environment previously reported missing API credentials for its optional external-resilience deployment. External resilience is not required for the owned-first launch and remains disabled by default.
+- The previously verified PR head `7e2170249f70847b1e53e043da82d5195708c6f9` had 19 successful GitHub Actions workflow runs. This is historical evidence for that commit, not a claim about the current head.
+- The current PR head at this review is `5b8b8a9a092c0f377ace9a37304c333f78c10662`. Its latest check set contains 19 check runs; several are still queued or in progress. The completed NAV runtime, Runtime Fabric, Provisioner, NODE01-SW and Builder CI checks are successful. Recheck the live PR before treating validation as complete.
+- Earlier commits showed Vercel deployment rate-limit failures on connected projects. The current head's commit-status endpoint returned no legacy status entries at this review; do not carry forward earlier Vercel failures as a confirmed current-head result. Vercel deployments are not accepted as proof of owned-runtime readiness.
+- The NAV execution-target decision record remains **OPEN — no execution target approved**. No production deployment adapter has been bound to an approved target.
+- The GitHub-hosted CI runner validates source and packages artifacts only; it is not the production runtime.
+- The owned South Africa imports, public DNS cutover, TLS issuance, public endpoint tests, Android device tests and backup/restore execution have not been evidenced as completed.
+- No infrastructure provisioning, purchase, DNS change, public-edge activation or production deployment is authorized by this checklist.
 
 ## Release rule
 
