@@ -21,6 +21,7 @@ This directory is a source-control mirror of the active Supabase Edge Function r
 
 The tracked source branch now contains a proposed API error-classification improvement that is **not deployed** to Supabase:
 - invalid/missing owner authentication maps to HTTP 401;
+- a verified owner who still needs to link an existing account receives HTTP 409 with the exact claim-form error code expected by the owner UI;
 - unverified or mismatched owner identity maps to HTTP 403;
 - database/network failures map to a generic HTTP 503;
 - malformed JSON maps to HTTP 400;
