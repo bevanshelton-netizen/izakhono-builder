@@ -56,6 +56,17 @@ The connected Supabase project `IZAKHONO WebStart` (`yfawrenhudjomhnglfhq`) is A
 - Supabase Auth session metadata exists, but `service_role` does not have SELECT on `auth.sessions`. Do not broaden that grant. Immediate session revocation needs a separately reviewed, narrowly scoped design.
 - No application rows, user records, student records, credentials, tokens or secrets were queried.
 
+
+
+### Additional live-schema metadata checks completed 2026-12-07
+
+- Confirmed `service_role` has schema USAGE on `one` but does not have schema CREATE; `anon` and `authenticated` have no schema USAGE.
+- Confirmed RLS is enabled but not FORCE-enabled on the two existing node tables.
+- Confirmed none of the seven proposed attestation RPC names currently exist in schema `one`; there are no function-signature collisions to replace.
+- Confirmed no schema-specific default privileges are configured for `one`.
+- The migration therefore must be applied by an appropriately privileged schema owner/admin, not by the runtime `service_role`. The proposal explicitly grants only RPC EXECUTE to `service_role` after creation; do not grant schema CREATE to the runtime role.
+- These were catalog/metadata-only queries. No DDL, grants, data access or migrations were performed.
+
 ## Remaining gates before staging / production
 
 1. Verify the actual owned runtime has the required Supabase URL, service-role secret and exact owner-ID allow-list configured without exposing secrets; confirm the owner routes fail closed when configuration is absent.
