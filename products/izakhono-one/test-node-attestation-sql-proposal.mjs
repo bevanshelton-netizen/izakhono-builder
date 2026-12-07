@@ -12,6 +12,7 @@ assert.match(sql,/node\.attestation\.key_enrolled/);
 assert.match(sql,/node\.attestation\.key_rotated/);
 assert.match(sql,/nullif\(p_key->'metadata'->>'actor_id',''\) IS NULL/,'key rotation must require an attributed FORTRESS actor');
 assert.match(sql,/p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS'/,'key rotation must bind its FORTRESS authorization');
+assert.match(sql,/p_key->'metadata'->>'authorization_action' IS DISTINCT FROM 'manage'/,'key lifecycle must record the approved FORTRESS manage action');
 assert.match(sql,/CREATE OR REPLACE FUNCTION one\.revoke_node_attestation_key\(p_key_id text, p_actor_id text\)/,'key revocation must accept an explicit actor identity');
 assert.match(sql,/fortress_actor_id_required/,'key revocation must fail without an actor identity');
 assert.match(sql,/REVOKE ALL ON FUNCTION one\.revoke_node_attestation_key\(text, text\) FROM PUBLIC, anon, authenticated/);
