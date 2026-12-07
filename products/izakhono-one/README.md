@@ -131,7 +131,7 @@ The owner sign-in UI is not operational until the reviewed Edge Function update 
 
 The owner Command Centre is served by the existing IZAKHONO ONE API Edge Function:
 
-- Entry URL: `https://one.izakhono.africa/command.html`
+- Entry URL: `https://izakhono-one.vercel.app/command.html`
 - API backend: `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api`
 - Authentication: confirmed Supabase email OTP; new account creation is disabled in the owner sign-in flow.
 - First-time account linking requires the existing ONE owner access token and a matching confirmed owner email. Email-only account claiming is rejected.
