@@ -32,8 +32,8 @@ export function createNodeAttestationApi(options = {}) {
     if (typeof authenticateOwner !== 'function') return null;
     try {
       const principal = await authenticateOwner(headers);
-      if (!principal || principal.authenticated !== true || principal.verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) return null;
-      return { id:String(principal.id), role:'owner', authenticated:true, verified:true };
+      if (!principal || principal.authenticated !== true || principal.verified !== true || principal.session_verified !== true || principal.role !== 'owner' || !String(principal.id || '').trim()) return null;
+      return { id:String(principal.id), role:'owner', authenticated:true, verified:true, session_verified:true };
     } catch { return null; }
   }
   const service = createNodeAttestationService({
