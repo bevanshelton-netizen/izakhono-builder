@@ -1,4 +1,4 @@
-import { createOwnerResolver } from "./_shared/owner-auth.mjs";
+import { createOwnerResolver, classifyOneApiError } from "./_shared/owner-auth.mjs";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, apikey, authorization","Access-Control-Allow-Methods":"POST,GET,OPTIONS"};
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -7,7 +7,7 @@ const secret=(()=>{try{const x=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||
 const txt=(v,n=1200)=>String(v??"").trim().slice(0,n);
 const rand=(n=24)=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,"0")).join("")};
 async function sha(v){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-async function db(path,method="GET",body){const r=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:secret,"Content-Type":"application/json",Prefer:"return=representation"},body:body?JSON.stringify(body):undefined});const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}if(!r.ok)throw new Error(typeof d==="object"?(d.message||d.hint||JSON.stringify(d)):String(d));return d}
+async function db(path,method="GET",body){const r=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:secret,"Content-Type":"application/json",Prefer:"return=representation"},body:body?JSON.stringify(body):undefined});const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}if(!r.ok){const error=new Error("database_request_failed");error.code="database_request_failed";error.status=r.status;throw error}return d}
 const ownerAuth=createOwnerResolver({base,secret,db});
 function slugify(v){return txt(v,80).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"business"}
 async function centralByHash(h){const r=await db("vf_one_accounts?select=*&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");return r?.[0]||null}
@@ -624,5 +624,5 @@ Deno.serve(async req=>{
    if(action==="metrics_dashboard"){const {a}=await owner(txt(b.access_token,120),req);return json({ok:true,metrics:await metricsDashboard(a,b.days)});}
    if(action==="metrics_import"){const {a}=await owner(txt(b.access_token,120),req);return json({ok:true,...await metricsImport(a,b.source_key,b.rows)});}
    return json({error:"Unknown action."},400);
- }catch(e){return json({error:e?.message||"Request failed."},400)}
+ }catch(e){const failure=classifyOneApiError(e);return json({error:failure.error},failure.status)}
 });
