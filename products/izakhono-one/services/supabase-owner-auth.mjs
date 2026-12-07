@@ -1,6 +1,6 @@
 function bearer(headers = {}) {
   const value = headers.authorization || headers.Authorization || '';
-  const match = String(value).match(/^Bearer\s+(.+)$/i);
+  const match = String(value).match(/^Bearer\\s+(.+)$/i);
   return match ? match[1].trim() : '';
 }
 
@@ -8,18 +8,45 @@ function ownerIds(value) {
   return new Set(String(value || '').split(',').map(item => item.trim()).filter(Boolean));
 }
 
+// This is an untrusted-claims precheck only. The Supabase Auth /user endpoint
+// remains responsible for cryptographic token validation and user authentication.
+function readVerifiedTokenClaims(token, { issuer, maxTokenAgeSeconds, nowSeconds }) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3 || parts.some(part => !part)) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!header || typeof header.alg !== 'string' || !header.alg || header.alg.toLowerCase() === 'none') return null;
+    if (claims.iss !== issuer) return null;
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (!audiences.includes('authenticated') || claims.role !== 'authenticated') return null;
+    if (typeof claims.sub !== 'string' || !claims.sub.trim()) return null;
+    if (!Number.isInteger(claims.exp) || !Number.isInteger(claims.iat)) return null;
+    if (claims.exp <= nowSeconds || claims.iat > nowSeconds + 30) return null;
+    if (claims.exp <= claims.iat || claims.exp - claims.iat > maxTokenAgeSeconds) return null;
+    if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + 30)) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
 export function createSupabaseOwnerAuthenticator({
   url = process.env.SUPABASE_URL,
   serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
   allowedOwnerIds = process.env.IZAKHONO_OWNER_USER_IDS,
+  maxTokenAgeSeconds = Number(process.env.IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS || 3600),
+  clock = () => Date.now(),
   fetchImpl = globalThis.fetch
 } = {}) {
-  const base = String(url || '').trim().replace(/\/+$/, '');
+  const base = String(url || '').trim().replace(/\\/+$/, '');
   const secret = String(serviceRoleKey || '').trim();
   const owners = ownerIds(allowedOwnerIds);
   let configurationError = null;
   try {
-    if (!base || !secret || owners.size === 0 || typeof fetchImpl !== 'function') {
+    if (!base || !secret || owners.size === 0 || typeof fetchImpl !== 'function'
+      || !Number.isInteger(maxTokenAgeSeconds) || maxTokenAgeSeconds < 60 || maxTokenAgeSeconds > 86400
+      || typeof clock !== 'function') {
       throw new Error('supabase_owner_auth_configuration_incomplete');
     }
     const parsed = new URL(base);
@@ -35,12 +62,23 @@ export function createSupabaseOwnerAuthenticator({
       configured: !configurationError,
       identity_source: 'supabase-auth-user-endpoint',
       owner_authorization: 'explicit-user-id-allowlist',
-      uses_user_metadata: false
+      token_issuer: base ? base + '/auth/v1' : null,
+      token_audience: 'authenticated',
+      max_token_age_seconds: maxTokenAgeSeconds,
+      uses_user_metadata: false,
+      cryptographic_validation: 'supabase-auth-user-endpoint',
+      session_revocation: 'auth-user-endpoint-validation; access-token-revocation-is-not-guaranteed-immediate'
     },
     async authenticate(headers = {}) {
       if (configurationError) return null;
       const token = bearer(headers);
       if (!token || token.length > 8192) return null;
+      const claims = readVerifiedTokenClaims(token, {
+        issuer: base + '/auth/v1',
+        maxTokenAgeSeconds,
+        nowSeconds: Math.floor(clock() / 1000)
+      });
+      if (!claims || !owners.has(claims.sub)) return null;
       try {
         const response = await fetchImpl(base + '/auth/v1/user', {
           method: 'GET',
@@ -57,7 +95,7 @@ export function createSupabaseOwnerAuthenticator({
         if (raw.length > 16_384) return null;
         const user = JSON.parse(raw);
         const id = String(user?.id || '').trim();
-        if (!id || !owners.has(id) || user?.is_anonymous === true) return null;
+        if (!id || id !== claims.sub || !owners.has(id) || user?.is_anonymous === true) return null;
         return {
           id,
           role: 'owner',
