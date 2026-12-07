@@ -21,6 +21,14 @@ assert.match(sql,/node\.attestation\.challenge_issued/);
 assert.match(sql,/provider_evidence_digest/);
 assert.match(sql,/statement'->>'expires_at'/);
 assert.match(sql,/node\.attestation\.verified/);
+
+assert.match(sql,/metadata'->>'actor_id'/);
+assert.match(sql,/authorization_policy','FORTRESS'/);
+assert.match(sql,/FUNCTION one\\.revoke_node_attestation_key\\(p_key_id text, p_actor_id text\\)/);
+assert.match(sql,/GRANT EXECUTE ON FUNCTION one\\.revoke_node_attestation_key\\(text,text\\) TO service_role/);
+assert.match(sql,/p_challenge->>'created_by'/);
+assert.match(sql,/'actor_id',btrim\\(p_challenge->>'created_by'\\)/);
+
 console.log('NODE01 attestation SQL proposal structure: PASS');
 
 assert.match(sql,/RETURN to_jsonb\(v_row\);\s*END \$\$;\s*CREATE OR REPLACE FUNCTION one\.read_node_attestation_challenge/,'challenge RPC must have a valid dollar-quoted function terminator');
