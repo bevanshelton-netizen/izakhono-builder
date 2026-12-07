@@ -21,6 +21,7 @@ function readVerifiedTokenClaims(token, { issuer, maxTokenAgeSeconds, nowSeconds
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
     if (!audiences.includes('authenticated') || claims.role !== 'authenticated') return null;
     if (typeof claims.sub !== 'string' || !claims.sub.trim()) return null;
+    if (typeof claims.session_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.session_id)) return null;
     if (!Number.isInteger(claims.exp) || !Number.isInteger(claims.iat)) return null;
     if (claims.exp <= nowSeconds || claims.iat > nowSeconds + 30) return null;
     if (claims.exp <= claims.iat || claims.exp - claims.iat > maxTokenAgeSeconds) return null;
@@ -36,6 +37,7 @@ export function createSupabaseOwnerAuthenticator({
   serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
   allowedOwnerIds = process.env.IZAKHONO_OWNER_USER_IDS,
   maxTokenAgeSeconds = Number(process.env.IZAKHONO_OWNER_MAX_TOKEN_AGE_SECONDS || 3600),
+  schema = process.env.SUPABASE_SCHEMA || 'one',
   clock = () => Date.now(),
   fetchImpl = globalThis.fetch
 } = {}) {
@@ -67,7 +69,7 @@ export function createSupabaseOwnerAuthenticator({
       max_token_age_seconds: maxTokenAgeSeconds,
       uses_user_metadata: false,
       cryptographic_validation: 'supabase-auth-user-endpoint',
-      session_revocation: 'auth-user-endpoint-validation; access-token-revocation-is-not-guaranteed-immediate'
+      session_revocation: 'session_id-checked-against-auth.sessions-by-privileged-boolean-rpc'
     },
     async authenticate(headers = {}) {
       if (configurationError) return null;
@@ -96,12 +98,34 @@ export function createSupabaseOwnerAuthenticator({
         const user = JSON.parse(raw);
         const id = String(user?.id || '').trim();
         if (!id || id !== claims.sub || !owners.has(id) || user?.is_anonymous === true) return null;
+
+        // The Auth endpoint validates the JWT; this narrow RPC then checks that
+        // its session row still exists. Runtime service_role never reads auth.sessions.
+        const sessionResponse = await fetchImpl(base + '/rest/v1/rpc/is_auth_session_active', {
+          method: 'POST',
+          redirect: 'error',
+          headers: {
+            apikey: secret,
+            authorization: 'Bearer ' + secret,
+            accept: 'application/json',
+            'content-type': 'application/json',
+            'accept-profile': schema,
+            'content-profile': schema
+          },
+          body: JSON.stringify({ p_session_id: claims.session_id, p_user_id: id }),
+          signal: AbortSignal.timeout(5000)
+        });
+        if (!sessionResponse.ok) return null;
+        const sessionRaw = await sessionResponse.text();
+        if (sessionRaw.length > 32 || JSON.parse(sessionRaw) !== true) return null;
+
         return {
           id,
           role: 'owner',
           authenticated: true,
           verified: true,
-          identity_provider: 'supabase-auth'
+          identity_provider: 'supabase-auth',
+          session_verified: true
         };
       } catch {
         return null;
