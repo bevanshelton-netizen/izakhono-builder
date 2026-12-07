@@ -89,3 +89,35 @@ export function createOwnerResolver({ base, secret, db, fetchImpl = fetch, diges
 
   return Object.freeze({ resolve, verifiedIdentity });
 }
+
+
+const OWNER_AUTH_STATUS = new Map([
+  ["owner_authentication_required", 401],
+  ["Owner token or verified Supabase session required.", 401],
+  ["Invalid IZAKHONO ONE token.", 401],
+  ["owner_email_verification_required", 403],
+  ["owner_account_link_requires_existing_owner_credential", 403],
+  ["owner_credential_email_mismatch", 403],
+  ["owner_account_inactive", 403],
+  ["owner_account_identity_mismatch", 403],
+  ["owner_account_recovery_failed", 503]
+]);
+
+export function classifyOneApiError(error) {
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (OWNER_AUTH_STATUS.has(message)) {
+    const status = OWNER_AUTH_STATUS.get(message);
+    return {
+      status,
+      error: status === 401 ? "authentication_required" :
+        status === 403 ? "owner_access_denied" : "owner_recovery_unavailable"
+    };
+  }
+  if (error?.code === "database_request_failed" || error instanceof TypeError) {
+    return { status: 503, error: "service_temporarily_unavailable" };
+  }
+  if (error instanceof SyntaxError) {
+    return { status: 400, error: "invalid_json" };
+  }
+  return { status: 500, error: "internal_server_error" };
+}
