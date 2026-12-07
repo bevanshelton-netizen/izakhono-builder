@@ -6,7 +6,7 @@ This directory is a source-control mirror of the active Supabase Edge Function r
 - Deployed function ID: `973dab36-c67f-4e74-b10d-b7b380394b55`
 - Entrypoint: `index.ts`
 - Shared helper: `_shared/owner-auth.mjs`
-- Deployed source SHA-256 (provider metadata): `878c0d50849e4082fa9bcd123809705ea0abaec5fe0389b31cc65534a609c3b5`
+- Provider-reported deployment fingerprint (`ezbr_sha256` metadata): `878c0d50849e4082fa9bcd123809705ea0abaec5fe0389b31cc65534a609c3b5`
 
 ## Important controls
 
