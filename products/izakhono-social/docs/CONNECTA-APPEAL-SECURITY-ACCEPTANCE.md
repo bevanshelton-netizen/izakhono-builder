@@ -31,7 +31,8 @@ The appeal lifecycle CI suite proves transactional and database behavior. It doe
 
 - [ ] Publish a clear notice explaining why appeal statements and review records are collected, who can access them, how they are used, and how users can raise a privacy concern.
 - [ ] Define and approve retention periods for appeal statements, reviewer notes, decision metadata and audit events. Document lawful holds and deletion/erasure exceptions.
-- [ ] Restrict queue access to named, authorized reviewers; record reviewer identity and every read/decision where required by the approved audit policy.
+- [ ] Provision each named reviewer with an active CONNECTA account and an individual, non-revoked `appeal_reviewers` grant; verify least privilege and controlled grant/revocation procedures.
+- [ ] Verify reviewer bearer sessions are required, shared owner keys alone are rejected, revoked grants are immediately denied, and queue-read/decision audit records use the authenticated account UUID rather than caller-supplied identity.
 - [ ] Confirm appeal statements and reviewer notes are excluded from advertising, behavioural profiling, engagement ranking, model training and unrelated product analytics.
 - [ ] Verify database backups, exports, support tooling and logs preserve the same access controls and retention policy. Avoid copying appeal text into logs.
 - [ ] Review applicable South African privacy obligations, including POPIA, and any additional jurisdictions before public launch.
