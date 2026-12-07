@@ -14,7 +14,7 @@ CREATE TABLE one.test_node_attestation_race_payload (
   id integer PRIMARY KEY,
   payload jsonb NOT NULL
 );
-GRANT SELECT ON one.test_node_attestation_race_payload TO service_role;
+GRANT SELECT, INSERT ON one.test_node_attestation_race_payload TO service_role;
 
 CREATE OR REPLACE FUNCTION one.test_delay_race_evidence_insert()
 RETURNS trigger LANGUAGE plpgsql AS $$
