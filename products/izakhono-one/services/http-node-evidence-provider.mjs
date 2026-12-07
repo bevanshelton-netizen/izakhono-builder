@@ -95,9 +95,10 @@ export function createHttpNodeEvidenceProvider({
         return {ok:false,reason:'independent_evidence_signature_invalid'};
       }
       if(!signatureValid) return {ok:false,reason:'independent_evidence_signature_invalid'};
+      if(envelope.protocol_version!==1) return {ok:false,reason:'independent_evidence_protocol_version_unsupported'};
       if(!timingSafeTextEqual(envelope.provider_id,id)) return {ok:false,reason:'independent_evidence_provider_identity_mismatch'};
       const now=clock(), issued=Date.parse(envelope.issued_at||''), expires=Date.parse(envelope.expires_at||'');
-      if(!Number.isFinite(issued)||!Number.isFinite(expires)||issued>now+3000||issued<now-maxEvidenceAgeMs||expires<=now||expires>issued+60_000) {
+      if(!Number.isFinite(issued)||!Number.isFinite(expires)||issued>now+3000||issued<now-maxEvidenceAgeMs||expires<=now||expires<=issued||expires>issued+60_000) {
         return {ok:false,reason:'independent_evidence_freshness_invalid'};
       }
       const expected={
