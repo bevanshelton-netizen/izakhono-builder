@@ -31,6 +31,7 @@ const provider=createHttpNodeEvidenceProvider({
  fetchImpl:async(url,options)=>{
   const request=JSON.parse(options.body);
   const envelope={
+   protocol_version:1,
    provider_id:'independent-observer-01',evidence_id:'observer-record-'+request.challenge_id,
    attested_statement_digest:request.attested_statement_digest,
    challenge_id:request.challenge_id,nonce:request.nonce,node_id:request.node_id,
