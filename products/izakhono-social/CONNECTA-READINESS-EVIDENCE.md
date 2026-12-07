@@ -55,6 +55,10 @@ Anything missing, malformed, inconsistent, stale, or failed produces `NOT_READY`
 
 A passing state-machine result is **permission to perform the final promotion procedure**, not evidence that promotion already occurred.
 
+## Appeal security and privacy gate
+
+The appeal-review lifecycle has a separate operational acceptance checklist: [`docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md`](docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md). It remains OPEN until owner-secret custody, trusted admin access, TLS/log redaction, abuse monitoring, privacy/retention, fair-review operations and independent security/privacy acceptance are evidenced for the intended runtime. CI success alone does not satisfy this gate.
+
 ## Current boundary
 
 The canonical product route is provider-neutral:
