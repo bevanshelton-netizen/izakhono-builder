@@ -107,7 +107,7 @@ export function createNodeAttestationApi(options = {}) {
   return {
     store,
     service,
-    contract:{ owner_auth:'verified_identity_callback_required', key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function' },
+    contract:{ owner_auth:'verified_identity_and_active_session_callback_required', session_verification_required:true, key_algorithm:'Ed25519', challenge_ttl_max_ms:60_000, independent_evidence_required:true, production_ready:false, owner_auth_configured:typeof authenticateOwner==='function' },
     enrollKey,
     rotateKey,
     revokeKey,
