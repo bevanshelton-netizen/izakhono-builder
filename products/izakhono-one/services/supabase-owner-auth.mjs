@@ -43,6 +43,7 @@ export function createSupabaseOwnerAuthenticator({
   const base = String(url || '').trim().replace(/\/+$/, '');
   const secret = String(serviceRoleKey || '').trim();
   const owners = ownerIds(allowedOwnerIds);
+  const schemaName = String(schema || '').trim();
   let configurationError = null;
   try {
     if (!base || !secret || owners.size === 0 || typeof fetchImpl !== 'function'
