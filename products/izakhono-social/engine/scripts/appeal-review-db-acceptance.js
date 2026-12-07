@@ -280,7 +280,7 @@ try {
 
   console.log('[PASS] appeal DB integration: scoped reversal, retained restrictions, restoration, concurrent decisions, individual reviewer authorization/revocation, identity-bound audit attribution and reviewer rate limits.');
 } finally {
-  await query("delete from rate_limit_buckets where bucket_key like 'appeal-review:appeal-queue:%' or bucket_key like 'appeal-review:appeal-decision:%' or bucket_key like 'appeal-review-auth-failure:appeal-queue:%' or bucket_key like 'appeal-review-auth-failure:appeal-decision:%'");
+  await query("delete from rate_limit_buckets where bucket_key like 'appeal-review:%' or bucket_key like 'appeal-review-auth-failure:%' or bucket_key like 'appeal-review-access-denied:%'");
   if (auditEventIds.length) await query('delete from audit_events where id = any($1::bigint[])', [auditEventIds]);
   if (appealIds.length || accountIds.length) await query('delete from audit_events where target_id = any($1::uuid[])', [[...appealIds, ...accountIds]]);
   if (caseIds.length) await query('delete from moderation_cases where id = any($1::uuid[])', [caseIds]);
