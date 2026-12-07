@@ -27,6 +27,7 @@ const auth=createSupabaseOwnerAuthenticator({
   url:'https://yfawrenhudjomhnglfhq.supabase.co',
   serviceRoleKey:'test-service-role-key',
   allowedOwnerIds:ownerId+',another-owner-id',
+  sessionIdleTimeoutSeconds:300,
   clock:now,
   fetchImpl:async(url,options)=>{
     calls++;
@@ -49,20 +50,21 @@ const auth=createSupabaseOwnerAuthenticator({
     assert.equal(options.headers.authorization,'Bearer test-service-role-key');
     assert.equal(options.headers['accept-profile'],'one');
     assert.equal(options.headers['content-profile'],'one');
-    assert.deepEqual(JSON.parse(options.body),{p_session_id:sessionId,p_user_id:ownerId});
+    assert.deepEqual(JSON.parse(options.body),{p_session_id:sessionId,p_user_id:ownerId,p_idle_timeout_seconds:300});
     if(mode==='session-http-error') return {ok:false,text:async()=>'false'};
-    return {ok:true,text:async()=>mode==='session-inactive'?'false':'true'};
+    return {ok:true,text:async()=>['session-inactive','session-idle-expired'].includes(mode)?'false':'true'};
   }
 });
 assert.equal(auth.contract.configured,true);
 assert.equal(auth.contract.token_issuer,'https://yfawrenhudjomhnglfhq.supabase.co/auth/v1');
 assert.equal(auth.contract.token_audience,'authenticated');
 assert.equal(auth.contract.max_token_age_seconds,3600);
+assert.equal(auth.contract.session_idle_timeout_seconds,300);
 assert.equal(auth.contract.session_revocation,'session_id-checked-against-auth.sessions-by-privileged-boolean-rpc');
 let principal=await auth.authenticate({authorization:'Bearer '+validToken});
 assert.deepEqual(principal,{id:ownerId,role:'owner',authenticated:true,verified:true,identity_provider:'supabase-auth',session_verified:true});
 
-for(const invalidMode of ['other','anonymous','mismatched-sub','http-error','session-inactive','session-http-error']) {
+for(const invalidMode of ['other','anonymous','mismatched-sub','http-error','session-inactive','session-idle-expired','session-http-error']) {
   mode=invalidMode;
   assert.equal(await auth.authenticate({authorization:'Bearer '+validToken}),null);
 }
@@ -97,4 +99,6 @@ const insecure=createSupabaseOwnerAuthenticator({
   url:'http://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId
 });
 assert.equal(insecure.contract.configured,false);
+const invalidIdleTimeout=createSupabaseOwnerAuthenticator({url:'https://example.supabase.co',serviceRoleKey:'key',allowedOwnerIds:ownerId,sessionIdleTimeoutSeconds:-1});
+assert.equal(invalidIdleTimeout.contract.configured,false);
 console.log('NODE01 Supabase-verified owner identity and session revocation tests: PASS');
