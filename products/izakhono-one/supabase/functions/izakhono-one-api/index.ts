@@ -423,9 +423,9 @@ function nodeFortress(action,resource,sensitive=true,principal){
  const grants=perms[p.role]||[],allowed=grants.includes("*")||grants.includes(action);
  return{decision:allowed?"allow":"deny",reason:allowed?"authorization_granted":"permission_denied",gate:"FORTRESS",principal:{id:p.id,role:p.role}};
 }
-async function nodeControlEvent(nodeId,eventType,payload={},correlationId=null){
+async function nodeControlEvent(nodeId,eventType,payload={},correlationId=null,actorUserId=null,actorType="node_agent"){
  // The RPC writes node_events and audit_events atomically; either both commit or neither does.
- const event=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,payload},"return=minimal");
+ const event=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,actor_user_id:actorUserId,actor_type:actorType,payload},"return=minimal");
  return event.ok&&event.data?.audit_event_recorded===true;
 }
 async function nodeControlNode(nodeId){
@@ -460,7 +460,7 @@ async function nodeControl(req,b){
   if(existing.node)return json({ok:false,reason:"node_already_registered"},409);
   const now=new Date().toISOString(),nodeToken=rand(32);
   const node={node_id:nodeId,environment:["production","staging","development"].includes(String(payload.environment))?String(payload.environment):"production",capabilities:Array.isArray(payload.capabilities)?payload.capabilities.map(x=>txt(x,80)).filter(Boolean).slice(0,40):[],runtime_version:txt(payload.runtime_version,80)||"unknown",state:"registered",health:"unknown",security_posture:"unknown",last_seen_at:null,revision:null,registered_at:now,desired_workload:null,metadata:{registered_by:"izakhono-one-control"}};
-  const audit_event_recorded=await nodeControlEvent(nodeId,"node.register.requested",{environment:node.environment,capabilities:node.capabilities});
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.register.requested",{environment:node.environment,capabilities:node.capabilities},null,principal.id,"owner");
   if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
   const saved=await nodeControlSave(node);
   if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
@@ -494,7 +494,7 @@ async function nodeControl(req,b){
   if(["draining","offline"].includes(String(current.node.state)))return json({ok:false,reason:"node_not_deployable"},409);
   if(current.node.health!=="healthy")return json({ok:false,reason:"node_not_healthy"},409);
   if(current.node.security_posture!=="ready")return json({ok:false,reason:"node_security_posture_not_ready"},409);
-  const audit_event_recorded=await nodeControlEvent(nodeId,"workload.authorization.requested",{revision,gate:gate.gate},typeof payload.correlation_id==="string"?payload.correlation_id:null);
+  const audit_event_recorded=await nodeControlEvent(nodeId,"workload.authorization.requested",{revision,gate:gate.gate},typeof payload.correlation_id==="string"?payload.correlation_id:null,principal.id,"owner");
   if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
   const saved=await nodeControlSave({...current.node,desired_workload:{revision,authorized_at:new Date().toISOString()}});
   if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
@@ -518,7 +518,7 @@ async function nodeControl(req,b){
   const gate=nodeFortress("manage","service:node-control:"+nodeId,true,principal);
   if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
   const current=await nodeControlNode(nodeId);if(!current.ok)return json({ok:false,reason:current.reason},current.status);if(!current.node)return json({ok:false,reason:"node_not_registered"},404);
-  const audit_event_recorded=await nodeControlEvent(nodeId,"node.drain.requested",{},typeof payload.correlation_id==="string"?payload.correlation_id:null);
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.drain.requested",{},typeof payload.correlation_id==="string"?payload.correlation_id:null,principal.id,"owner");
   if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
   const saved=await nodeControlSave({...current.node,state:"draining"});
   if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
