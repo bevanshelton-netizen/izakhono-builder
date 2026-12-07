@@ -105,6 +105,10 @@ const OWNER_AUTH_STATUS = new Map([
 
 export function classifyOneApiError(error) {
   const message = typeof error?.message === "string" ? error.message : "";
+  // The owner UI relies on this exact code to reveal the existing-credential claim form.
+  if (message === "owner_account_link_requires_existing_owner_credential") {
+    return { status: 409, error: "owner_account_link_requires_existing_owner_credential" };
+  }
   if (OWNER_AUTH_STATUS.has(message)) {
     const status = OWNER_AUTH_STATUS.get(message);
     return {
