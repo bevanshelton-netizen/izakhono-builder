@@ -18,9 +18,9 @@ function rowFromEvent(event={}) {
   return { node_id:String(event.node_id||'').trim(), event_type:String(event.event_type||'node.event').trim(), correlation_id:event.correlation_id||null, payload:event.payload||{} };
 }
 export function createSupabaseNodeStore({ url=process.env.SUPABASE_URL, key=process.env.SUPABASE_SERVICE_ROLE_KEY, schema='one', fetchImpl=globalThis.fetch }={}) {
-  const base=String(url||'').trim().replace(/\/+$/,'');
+  const base=trustedSupabaseBase(url);
   const secret=String(key||'').trim();
-  const available=Boolean(base&&secret&&typeof fetchImpl==='function');
+  const available=Boolean(base&&secret&&schema==='one'&&typeof fetchImpl==='function');
   const nodes=base + '/rest/v1/node_registry';
   const events=base + '/rest/v1/node_events';
   const atomicCommit=base + '/rest/v1/rpc/commit_node_control_state';
