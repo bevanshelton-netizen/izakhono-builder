@@ -155,6 +155,7 @@ DECLARE
   v_health boolean;
   v_security boolean;
   v_events integer;
+  v_actor_events integer;
 BEGIN
   SELECT * INTO v_challenge
     FROM one.node_attestation_challenges
@@ -232,6 +233,13 @@ BEGIN
 
   IF v_events < 5 THEN
     RAISE EXCEPTION 'expected_attestation_audit_events_missing';
+  END IF;
+
+  SELECT count(*) INTO v_actor_events FROM one.node_events
+   WHERE node_id='NODE01' AND payload->>'actor_id'='fixture-owner'
+     AND payload->>'authorization_policy'='FORTRESS';
+  IF v_actor_events < 4 THEN
+    RAISE EXCEPTION 'fortress_actor_attribution_missing_from_key_and_challenge_audit';
   END IF;
 END $$;
 
