@@ -301,6 +301,19 @@ BEGIN
     RAISE EXCEPTION 'idle_expired_session_was_accepted';
   END IF;
 
+  -- The runtime role must not be able to read Auth session rows directly.
+  BEGIN
+    PERFORM 1 FROM auth.sessions LIMIT 1;
+    RAISE EXCEPTION 'service_role_direct_session_read_was_accepted';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END $$;
+
+RESET ROLE;
+
+DO $$
+BEGIN
   IF has_table_privilege('service_role', 'auth.sessions', 'SELECT') THEN
     RAISE EXCEPTION 'service_role_must_not_read_auth_sessions_directly';
   END IF;
@@ -320,6 +333,16 @@ BEGIN
      WHERE p.oid = 'one.is_auth_session_active(uuid,uuid,integer)'::regprocedure
   ) THEN
     RAISE EXCEPTION 'session_check_must_be_security_definer';
+  END IF;
+
+  IF NOT has_table_privilege(
+    (SELECT pg_get_userbyid(p.proowner)
+       FROM pg_proc p
+      WHERE p.oid = 'one.is_auth_session_active(uuid,uuid,integer)'::regprocedure),
+    'auth.sessions',
+    'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'session_check_owner_must_read_auth_sessions';
   END IF;
 END $$;
 
