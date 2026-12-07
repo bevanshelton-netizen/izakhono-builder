@@ -259,12 +259,23 @@ try {
   const reviewerDecision = await fetch(`${base}/v1/admin/appeals/${routeAppeal}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${reviewerToken}`, 'x-connecta-reviewer-id': ordinaryUserId },
-    body: JSON.stringify({ action: 'upheld', note: 'Synthetic individually authenticated reviewer decision.' }),
+    body: JSON.stringify({ action: 'upheld', note: 'Synthetic individually authenticated reviewer decision.', reviewer: ordinaryUserId }),
   });
   assert.equal(reviewerDecision.status, 200);
   assert.equal((await reviewerDecision.json()).state, 'upheld');
   assert.equal((await scalar("select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1", [routeAppeal])).actor_subject, reviewerId);
   assert.equal((await scalar('select reviewer_subject from appeals where id=$1', [routeAppeal])).reviewer_subject, reviewerId);
+  assert.equal((await scalar('select reviewer_subject from moderation_cases where id=$1', [routeCase])).reviewer_subject, reviewerId);
+  const routeAccountB = await account('route_reviewer_b');
+  const routeCaseB = await safetyCase(routeAccountB, 'reviewer B route decision');
+  const routeAppealB = await appeal(routeAccountB, routeCaseB, 'reviewer B route decision');
+  const reviewerBDecision = await fetch(`${base}/v1/admin/appeals/${routeAppealB}`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json', authorization: `Bearer ${reviewerBToken}` },
+    body: JSON.stringify({ action: 'upheld', note: 'Synthetic reviewer B decision.' }),
+  });
+  assert.equal(reviewerBDecision.status, 200);
+  assert.equal((await scalar("select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1", [routeAppealB])).actor_subject, reviewerBId);
+  assert.notEqual((await scalar("select actor_subject from audit_events where event_type='safety.appeal_decided' and target_id=$1 order by created_at desc limit 1", [routeAppealB])).actor_subject, reviewerId);
   const readOnlyReviewerId = await account('read_only_reviewer', 'active');
   const readOnlyReviewerToken = await reviewerSession(readOnlyReviewerId, { canReadQueue: true, canDecide: false });
   const readOnlyQueue = await fetch(`${base}/v1/admin/appeals`, { headers: { authorization: `Bearer ${readOnlyReviewerToken}` } });
