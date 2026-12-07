@@ -101,3 +101,31 @@ Since the initial inventory, the feature branch now contains source-level:
 - unit, HTTP, provider and end-to-end signed-attestation tests.
 
 The live database remains unchanged. The SQL remains a proposal. Static SQL structural tests are not a PostgreSQL parser, and no disposable database has applied this migration. The external observer and real health/security probe implementation are not provisioned. Therefore NODE01 is still not production-ready.
+
+
+## 8. Follow-up live compatibility and Data API exposure gate — 2026-12-07
+
+A further metadata-only read confirmed the exact current columns and types used by the proposed attestation migration:
+- `one.node_registry.node_id` is non-null text; `state`, `health`, and `security_posture` are non-null text; `revision` is nullable text; `last_seen_at` and `updated_at` are timestamptz.
+- `one.node_events.id` is non-null UUID with `gen_random_uuid()`; `node_id` and `event_type` are non-null text; `payload` is non-null JSONB; `created_at` is timestamptz.
+- The migration's referenced node/event columns are type-compatible with this metadata snapshot. No application rows were read.
+
+### F-06 — PostgREST custom-schema exposure is not verified
+
+The adapter calls `/rest/v1/rpc/<function>` with `Content-Profile: one` and `Accept-Profile: one`. Supabase's current custom-schema guidance requires the schema to be explicitly listed under Dashboard → API Settings → Exposed schemas before Data API requests can target it. The database metadata tool cannot inspect that Dashboard setting. A read-only `current_setting('pgrst.db_schemas', true)` query returned NULL; that is not sufficient evidence that schema `one` is exposed or unexposed.
+
+The live database confirms `service_role` has USAGE on schema `one`; `anon` and `authenticated` do not. This report does not recommend granting table access or function EXECUTE to either public role. Before staging adapter calls, an authorized operator must verify that `one` is in the Data API Exposed schemas setting and that the service-role-only RPC grants remain intact. If exposure is required, use the narrowest configuration that preserves the current role boundary; do not apply Supabase's broad example grants indiscriminately.
+
+Reference: https://supabase.com/docs/guides/api/using-custom-schemas
+
+### F-07 — Runtime owner authentication is not configured
+
+Source now contains a Supabase Auth `/auth/v1/user` bearer-verification adapter and explicit `IZAKHONO_OWNER_USER_IDS` allowlist support. The runtime has not been independently verified to contain these settings or the correct owner UUID. Until configured and tested, owner administration must remain disabled. Supabase Auth user lookup is not claimed to provide immediate session-revocation semantics; a separately reviewed session freshness/revocation mechanism remains required.
+
+### F-08 — Feature branch is materially behind main
+
+A repository comparison reported the NODE01 feature branch 122 commits ahead and 54 commits behind `main` at the time of inspection. This is a significant integration/review risk. No rebase, merge, branch reset or force-push was attempted. Review the intervening mainline changes and resolve conflicts on an isolated integration branch before any promotion.
+
+### Current gate conclusion
+
+The SQL proposal is metadata-compatible at the inspected column/type level, but full live compatibility is not established. PostgREST schema exposure, exact runtime owner configuration, session freshness/revocation, full SQL behavior on the live schema, real observer provisioning, and owned staging validation remain open. No live writes, migrations, grants, Dashboard settings, deployments or billing changes were made.
