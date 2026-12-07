@@ -257,4 +257,57 @@ BEGIN
   END IF;
 END $$;
 
+
+DO $
+BEGIN
+  IF NOT one.is_auth_session_active(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  ) THEN
+    RAISE EXCEPTION 'active_supabase_auth_session_was_rejected';
+  END IF;
+
+  IF one.is_auth_session_active(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+  ) THEN
+    RAISE EXCEPTION 'session_user_mismatch_was_accepted';
+  END IF;
+
+  IF one.is_auth_session_active(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  ) THEN
+    RAISE EXCEPTION 'expired_session_was_accepted';
+  END IF;
+
+  IF one.is_auth_session_active(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  ) THEN
+    RAISE EXCEPTION 'signed_out_or_missing_session_was_accepted';
+  END IF;
+
+  IF has_table_privilege('service_role', 'auth.sessions', 'SELECT') THEN
+    RAISE EXCEPTION 'service_role_must_not_read_auth_sessions_directly';
+  END IF;
+
+  IF has_function_privilege('anon', 'one.is_auth_session_active(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'one.is_auth_session_active(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'public_roles_must_not_execute_session_check';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'one.is_auth_session_active(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role_must_execute_session_check';
+  END IF;
+
+  IF NOT (
+    SELECT p.prosecdef
+      FROM pg_proc p
+     WHERE p.oid = 'one.is_auth_session_active(uuid,uuid)'::regprocedure
+  ) THEN
+    RAISE EXCEPTION 'session_check_must_be_security_definer';
+  END IF;
+END $;
+
 SELECT 'NODE01_POSTGRES_ATTESTATION_INTEGRATION=PASS' AS result;
