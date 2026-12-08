@@ -13,6 +13,8 @@
 - Supplier lifecycle, order lifecycle and fulfilment audit policy documented.
 - Storefront test suite and GitHub Actions workflow added to the development branch.
 - Existing I-Pay iKhokha adapter selected for reuse; no second payment integration created.
+- CJdropshipping server-side adapter added for product search, warehouse discovery, variant/stock queries, idempotent order creation, supplier-balance checks, guarded supplier payment and tracking lookup.
+- CJ adapter tests added for the customer-payment gate, supplier-balance gate, product/stock synchronisation and supplier-order sequence.
 
 ## Not live / release blockers
 
@@ -22,7 +24,8 @@
 4. **Suppliers:** CJdropshipping remains a candidate, not a verified supplier. Local direct-ship suppliers remain to be qualified. No supplier API credentials, commercial terms or sample orders have been verified.
 5. **Products:** no sellable products are loaded. This is intentional; publishing products without supplier, stock, landed-cost, shipping and returns evidence would be unsafe.
 6. **Domains:** five subdomains are proposed in the registry but DNS ownership, delegation and TLS are not verified.
-7. **Operational acceptance:** no real payment, supplier order, shipment, refund, tracking or customer-notification test has passed.
+7. **External preview:** a separate Vercel project was created as a reversible preview fallback. The preview deployment was blocked by the team's Vercel API deployment quota (more than 100 deployments in the daily window). The new project has SSO protection enabled by default, has no custom domains and has no deployment. No public preview URL is available.
+8. **Operational acceptance:** no real payment, supplier order, shipment, refund, tracking or customer-notification test has passed.
 
 ## Safety posture
 
@@ -36,7 +39,7 @@
 ## Next execution sequence
 
 1. Reconnect and inspect owner infrastructure; deploy the storefront to IZAKHONO HOST first.
-2. Resolve Edge Function capacity without deleting or replacing any active production function; deploy and test the commerce API.
+2. Resolve Edge Function capacity without deleting or replacing any active production function; deploy and test the commerce API. Resolve the Vercel daily deployment quota or use the owner-hosted static deployment path; do not disable team SSO protection to force a preview.
 3. Qualify at least one supplier for each store, beginning with a controlled CJdropshipping evaluation for international products and verified local direct-ship suppliers for South Africa.
 4. Import approved products with real landed costs, stock checks, shipping and return terms.
 5. Configure each store's I-Pay merchant mapping and iKhokha server-side credentials using secure secret management.
