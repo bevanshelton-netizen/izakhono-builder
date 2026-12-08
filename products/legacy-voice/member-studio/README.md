@@ -58,6 +58,8 @@ See `../ADULT-PILOT-API-CONTRACT-AND-PERMISSION-MATRIX.md` for the proposed adul
 
 See `../ADULT-PILOT-DATA-MODEL-AND-RLS-DESIGN.md` for the proposed tenant data model, row-level security rules, private media controls and adversarial policy tests. This is a design only; no database or RLS policies are deployed.
 
+See `../ADULT-PILOT-PRIVACY-DATA-INVENTORY-AND-RETENTION-REGISTER.md` for the proposed data inventory, minimisation rules, retention decisions, deletion lifecycle and privacy-impact-assessment questions. This is a decision register, not a completed DPIA or approved retention schedule.
+
 Both documents are implementation standards, not evidence that the services are live.
 
 ## Private access boundary
