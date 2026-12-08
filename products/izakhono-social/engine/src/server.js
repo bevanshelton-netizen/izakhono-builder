@@ -1,7 +1,7 @@
 import http from 'node:http';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { parseAppealDecision, parseAppealPagination } from './appeal-utils.js';
-import { FortressOidcError, verifyFortressReviewerToken } from './fortress-oidc.js';
+import { FortressOidcError, verifyFortressIdToken, verifyFortressReviewerToken } from './fortress-oidc.js';
 
 import { fingerprintImage, supportsPerceptualFingerprint } from './media-fingerprint.js';
 import { createNodeHealthChallenge } from './node-health.js';
@@ -99,6 +99,13 @@ const FORTRESS_OIDC_AUDIENCE = process.env.FORTRESS_OIDC_AUDIENCE || '';
 const FORTRESS_OIDC_CLIENT_ID = process.env.FORTRESS_OIDC_CLIENT_ID || '';
 const FORTRESS_OIDC_JWKS_URL = process.env.FORTRESS_OIDC_JWKS_URL || '';
 const FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS = Math.min(Math.max(Number(process.env.FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS || 600), 60), 1800);
+const FORTRESS_OIDC_REDIRECT_URI = process.env.FORTRESS_OIDC_REDIRECT_URI || '';
+const FORTRESS_OIDC_CLIENT_SECRET = process.env.FORTRESS_OIDC_CLIENT_SECRET || '';
+const CONNECTA_OIDC_STATE_SECRET = process.env.CONNECTA_OIDC_STATE_SECRET || '';
+const CONNECTA_OIDC_SUCCESS_REDIRECT = process.env.CONNECTA_OIDC_SUCCESS_REDIRECT || '/admin/appeals';
+const REVIEWER_ACCESS_COOKIE = '__Host-connecta_reviewer_access';
+const REVIEWER_STATE_COOKIE = '__Host-connecta_oidc_state';
+const REVIEWER_CSRF_COOKIE = '__Host-connecta_reviewer_csrf';
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS || '')
     .split(',')
