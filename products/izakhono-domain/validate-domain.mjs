@@ -2,40 +2,31 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderZone, validateInventory } from './build-private-zone.mjs';
 
-const root = path.resolve(new URL('.', import.meta.url).pathname);
+const root = path.dirname(fileURLToPath(import.meta.url));
+const inventory = JSON.parse(fs.readFileSync(path.join(root, 'service-endpoints.json'), 'utf8'));
 const zonePath = path.join(root, 'coredns', 'izakhono.db');
 const corefilePath = path.join(root, 'coredns', 'Corefile');
-const requiredNames = [
-  'ns1', 'mail', 'webmail', 'smtp', 'imap', 'identity',
-  'cloud', 'pay', 'nav', 'voice'
-];
+const zone = fs.readFileSync(zonePath, 'utf8');
+const corefile = fs.readFileSync(corefilePath, 'utf8');
+const failures = [...validateInventory(inventory)];
 
-const failures = [];
+if (zone !== renderZone(inventory)) failures.push('zone: generated zone does not match the HOST service allocation inventory');
+if (!corefile.includes('izakhono:53')) failures.push('CoreDNS Corefile: missing private izakhono authoritative zone');
+if (!corefile.includes('file /etc/coredns/izakhono.db')) failures.push('CoreDNS Corefile: missing private zone file source');
 
-function requireText(file, text, label) {
-  const value = fs.readFileSync(file, 'utf8');
-  if (!value.includes(text)) failures.push(`${label}: missing ${text}`);
-  return value;
-}
-
-const zone = requireText(zonePath, '$ORIGIN izakhono.', 'zone');
-requireText(corefilePath, 'izakhono:53', 'CoreDNS Corefile');
-requireText(corefilePath, 'file /etc/coredns/izakhono.db', 'CoreDNS Corefile');
-
-for (const name of requiredNames) {
-  const pattern = new RegExp(`^${name}\\s+IN\\s+A\\s+`, 'm');
-  if (!pattern.test(zone)) failures.push(`zone: missing A record for ${name}.izakhono`);
-}
-
-if (!zone.includes('@ IN NS ns1.izakhono.')) failures.push('zone: missing authoritative NS record');
-if (!zone.includes('SOA ns1.izakhono.')) failures.push('zone: missing SOA record');
-
+const allocated = inventory.services.filter(service => service.allocationStatus === 'verified');
+const pending = inventory.services.filter(service => service.allocationStatus === 'unallocated');
 const report = {
-  namespace: 'izakhono',
-  public: false,
-  authoritative: failures.length === 0,
-  required_services: requiredNames.map((name) => `${name}.izakhono`),
+  namespace: inventory.zone,
+  private_namespace: true,
+  public_delegation_verified: false,
+  authoritative_configuration_valid: failures.length === 0,
+  service_endpoint_allocations_verified: allocated.length,
+  service_endpoint_allocations_pending: pending.map(service => service.name),
+  service_resolution_ready: failures.length === 0 && pending.length === 0,
   failures
 };
 
