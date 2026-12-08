@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { parseAppealDecision, parseAppealPagination } from './appeal-utils.js';
+import { FortressOidcError, verifyFortressAccessToken } from './fortress-oidc.js';
 
 import { fingerprintImage, supportsPerceptualFingerprint } from './media-fingerprint.js';
 import { createNodeHealthChallenge } from './node-health.js';
@@ -93,6 +94,11 @@ const MAX_MEDIA_BYTES = Number(process.env.MAX_MEDIA_BYTES || 25 * 1024 * 1024);
 const SESSION_DAYS = Math.min(Math.max(Number(process.env.SESSION_DAYS || 30), 1), 90);
 const REGISTER_RATE_LIMIT = Math.min(Math.max(Number(process.env.REGISTER_RATE_LIMIT || 8), 1), 200);
 const OWNER_KEY = process.env.CONNECTA_OWNER_KEY || '';
+const FORTRESS_OIDC_ISSUER = process.env.FORTRESS_OIDC_ISSUER || '';
+const FORTRESS_OIDC_AUDIENCE = process.env.FORTRESS_OIDC_AUDIENCE || '';
+const FORTRESS_OIDC_CLIENT_ID = process.env.FORTRESS_OIDC_CLIENT_ID || '';
+const FORTRESS_OIDC_JWKS_URL = process.env.FORTRESS_OIDC_JWKS_URL || '';
+const FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS = Math.min(Math.max(Number(process.env.FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS || 600), 60), 1800);
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS || '')
     .split(',')
@@ -196,37 +202,53 @@ function requireOwner(req, res) {
 }
 
 async function requireAppealReviewerRateLimited(req, res, scope, limit) {
-  const account = await accountFromRequest(req);
-  if (!account) {
+  const token = bearerToken(req);
+  if (!token) {
     const withinFailureLimit = await rateLimit(`appeal-review-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
     send(res, withinFailureLimit ? 401 : 429, {
       ok: false,
-      error: withinFailureLimit ? 'Reviewer authentication required' : 'Too many failed reviewer authentication attempts',
+      error: withinFailureLimit ? 'FORTRESS reviewer authentication required' : 'Too many failed reviewer authentication attempts',
     });
     return null;
   }
 
-  const grant = await query(
-    'select can_read_queue,can_decide from appeal_reviewers where account_id=$1 and revoked_at is null limit 1',
-    [account.id],
-  );
-  const permissionGranted = grant.rowCount && (
-    (scope === 'appeal-queue' && grant.rows[0].can_read_queue)
-    || (scope === 'appeal-decision' && grant.rows[0].can_decide)
-  );
-  if (!permissionGranted) {
-    const withinDeniedLimit = await rateLimit(`appeal-review-access-denied:${scope}:${account.id}`, 20, 900);
-    send(res, withinDeniedLimit ? 403 : 429, {
+  let identity;
+  try {
+    identity = await verifyFortressAccessToken(token, {
+      issuer: FORTRESS_OIDC_ISSUER,
+      audience: FORTRESS_OIDC_AUDIENCE,
+      clientId: FORTRESS_OIDC_CLIENT_ID,
+      jwksUrl: FORTRESS_OIDC_JWKS_URL || undefined,
+      maxAuthAgeSeconds: FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS,
+    });
+  } catch (error) {
+    if (error instanceof FortressOidcError && error.status === 503) {
+      send(res, 503, { ok: false, error: 'Trusted FORTRESS reviewer identity verification is unavailable' });
+      return null;
+    }
+    const withinFailureLimit = await rateLimit(`appeal-review-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
+    send(res, withinFailureLimit ? 401 : 429, {
       ok: false,
-      error: withinDeniedLimit ? 'Appeal reviewer permission is not granted' : 'Too many denied appeal reviewer access attempts',
+      error: withinFailureLimit ? 'FORTRESS reviewer token is invalid or lacks fresh OTP assurance' : 'Too many failed reviewer authentication attempts',
     });
     return null;
   }
-  if (!(await rateLimit(`appeal-review:${scope}:${account.id}`, limit, 900))) {
+
+  const requiredScope = scope === 'appeal-queue' ? 'connecta.appeals.read' : 'connecta.appeals.decide';
+  const identityKey = createHash('sha256').update(identity.principal).digest('hex').slice(0, 32);
+  if (!identity.scopes.includes(requiredScope)) {
+    const withinDeniedLimit = await rateLimit(`appeal-review-access-denied:${scope}:${identityKey}`, 20, 900);
+    send(res, withinDeniedLimit ? 403 : 429, {
+      ok: false,
+      error: withinDeniedLimit ? 'FORTRESS reviewer scope is not granted' : 'Too many denied appeal reviewer access attempts',
+    });
+    return null;
+  }
+  if (!(await rateLimit(`appeal-review:${scope}:${identityKey}`, limit, 900))) {
     send(res, 429, { ok: false, error: 'Appeal reviewer endpoint rate limit reached' });
     return null;
   }
-  return account;
+  return { id: identity.principal, issuer: identity.issuer, subject: identity.subject, scopes: identity.scopes };
 }
 
 async function audit(eventType, accountId = null, targetType = null, targetId = null, detail = {}) {
