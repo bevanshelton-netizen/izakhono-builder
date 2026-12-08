@@ -25,14 +25,14 @@ function verifiedNs1(overrides = {}) {
 
 test('unallocated HOST services do not receive fabricated A records', () => {
   const zone = renderZone(baseline);
-  assert.match(zone, /@ IN NS ns1\\.izakhono\\./);
-  assert.doesNotMatch(zone, /^\\s*(?:ns1|mail|webmail|smtp|imap|identity|cloud|pay|nav|voice)\\s+IN\\s+A\\s+/m);
+  assert.match(zone, /@ IN NS ns1\.izakhono\./);
+  assert.doesNotMatch(zone, /^\s*(?:ns1|mail|webmail|smtp|imap|identity|cloud|pay|nav|voice)\s+IN\s+A\s+/m);
 });
 
 test('verified RFC1918 allocation emits an A record with complete evidence metadata', () => {
   const inventory = verifiedNs1();
   assert.deepEqual(validateInventory(inventory), []);
-  assert.match(renderZone(inventory), /^ns1 IN A 10\\.77\\.0\\.10$/m);
+  assert.match(renderZone(inventory), /^ns1 IN A 10\.77\.0\.10$/m);
 });
 
 test('rejects incomplete verified allocations', () => {
