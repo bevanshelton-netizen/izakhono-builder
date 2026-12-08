@@ -7,6 +7,7 @@ import {
   verifyFortressAccessToken,
   verifyFortressReviewerToken,
   verifyFortressIdToken,
+  verifyFortressLiveSession,
 } from '../src/fortress-oidc.js';
 
 const issuer='https://fortress.example.test';
@@ -122,6 +123,26 @@ test('validates FORTRESS ID-token audience, nonce and OTP assurance',async()=>{
   assert.equal(identity.subject,'immutable-subject-123');
   await assert.rejects(()=>verifyFortressIdToken(idToken,{issuer,clientId,nonce:'wrong-nonce',jwksUrl,fetchImpl,now}),e=>e instanceof FortressOidcError&&e.status===401);
   await assert.rejects(()=>verifyFortressIdToken(idToken,{issuer,clientId:'wrong-client',nonce,jwksUrl,fetchImpl,now}),e=>e instanceof FortressOidcError&&e.status===401);
+});
+
+
+test('requires live FORTRESS userinfo to confirm active subject and scope grants',async()=>{
+  const identity={subject:'immutable-subject-123'};
+  const live=await verifyFortressLiveSession('signed-access-token',identity,{
+    issuer,userInfoUrl:issuer+'/oauth/userinfo',fetchImpl:async(url,init)=>({
+      ok:true,status:200,json:async()=>({sub:'immutable-subject-123'}),
+    }),
+  });
+  assert.equal(live.sub,identity.subject);
+  await assert.rejects(()=>verifyFortressLiveSession('signed-access-token',identity,{
+    issuer,userInfoUrl:issuer+'/oauth/userinfo',fetchImpl:async()=>({ok:false,status:401,json:async()=>({})}),
+  }),e=>e instanceof FortressOidcError&&e.status===401);
+  await assert.rejects(()=>verifyFortressLiveSession('signed-access-token',identity,{
+    issuer,userInfoUrl:issuer+'/oauth/userinfo',fetchImpl:async()=>({ok:true,status:200,json:async()=>({sub:'different-subject'})}),
+  }),e=>e instanceof FortressOidcError&&e.status===401);
+  await assert.rejects(()=>verifyFortressLiveSession('signed-access-token',identity,{
+    issuer,userInfoUrl:issuer+'/oauth/userinfo',fetchImpl:async()=>({ok:false,status:503,json:async()=>({})}),
+  }),e=>e instanceof FortressOidcError&&e.status===503);
 });
 
 test('requires explicit issuer, audience and client configuration',async()=>{
