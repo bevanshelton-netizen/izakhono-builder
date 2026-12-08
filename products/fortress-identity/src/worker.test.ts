@@ -50,6 +50,22 @@ async function run(){
   const noAdmin=await handleFortressIdentity(new Request('https://creator.example/api/fortress/admin/clients',{method:'POST',headers:{origin:'https://creator.example','content-type':'application/json'},body:JSON.stringify({clientName:'CONNECTA',audience:'connecta-appeals',redirectUris:['https://connecta.example/callback'],allowedScopes:['openid','connecta.appeals.read'],reason:'Reviewer client registration'})}),{...env,FORTRESS_ALLOWED_ORIGINS:'https://creator.example'});
   assert.equal(noAdmin.status,403,'client registration requires a fresh MFA-authenticated owner/admin session and CSRF validation');
 
+
+  const now=Math.floor(Date.now()/1000);
+  const b64url=(bytes:Uint8Array)=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+  const jwtHead=b64url(new TextEncoder().encode(JSON.stringify({alg:'HS256',typ:'JWT'})));
+  const jwtBody=b64url(new TextEncoder().encode(JSON.stringify({iss:'https://fortress.izakhono.internal',aud:'izakhono-creator',sub:'owner-1',jti:'session-jti-1',iat:now,exp:now+600})));
+  const signingKey=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.FORTRESS_SESSION_HMAC_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const jwtSig=b64url(new Uint8Array(await crypto.subtle.sign('HMAC',signingKey,new TextEncoder().encode(jwtHead+'.'+jwtBody))));
+  const sessionToken=jwtHead+'.'+jwtBody+'.'+jwtSig;
+  let sessionRow:any={id:'owner-1',tenant_id:'tenant-1',email:'owner@example.com',display_name:'Owner',role:'OWNER',active:1,mfa_verified_at:null,mfa_amr_json:'["pwd"]',has_protected_scope:0};
+  const sessionDb={prepare(){return {bind(){return this;},async first(){return sessionRow;}};}};
+  const passwordOnlySession=await handleFortressIdentity(new Request('https://creator.example/api/fortress/session',{headers:{authorization:'Bearer '+sessionToken}}),{...env,DB:sessionDb as any});
+  assert.equal(passwordOnlySession.status,401,'legacy password-only owner sessions are rejected by live introspection');
+  sessionRow={...sessionRow,mfa_verified_at:now,mfa_amr_json:'["pwd","otp"]'};
+  const mfaSession=await handleFortressIdentity(new Request('https://creator.example/api/fortress/session',{headers:{authorization:'Bearer '+sessionToken}}),{...env,DB:sessionDb as any});
+  assert.equal(mfaSession.status,200,'an MFA-authenticated owner session remains valid');
+
   console.log('FORTRESS Identity boundary tests: PASS');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
