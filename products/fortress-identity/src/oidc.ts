@@ -24,7 +24,7 @@ type Client = {
 type Principal = { id: string; tenant_id: string; email: string; display_name: string; role: string; active: number };
 type Session = { principal: Principal; mfa_verified_at: number | null; mfa_amr_json: string };
 const te = new TextEncoder();
-const b64u = (b: Uint8Array) => btoa(Array.from(b, x => String.fromCharCode(x)).join('')).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+const b64u = (b: Uint8Array) => btoa(Array.from(b, x => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 const sha256 = async (s: string) => b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(s))));
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', pragma: 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
@@ -41,7 +41,7 @@ function issuer(env: OidcEnv): string {
   const value = env.FORTRESS_OIDC_ISSUER || '';
   const u = new URL(value);
   if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || u.pathname !== '/') throw new Error('FORTRESS_OIDC_ISSUER must be a canonical HTTPS origin');
-  return value.replace(/\\/$/, '');
+  return value.replace(/\/$/, '');
 }
 function keySet(env: OidcEnv): KeySet {
   if (!env.FORTRESS_OIDC_KEYSET_JSON) throw new Error('OIDC signing keyset is not configured');
@@ -123,7 +123,7 @@ function clientScopes(c: Client): string[] {
 }
 function basicClient(req: Request): { id: string; secret: string } | null {
   const value = req.headers.get('authorization') || '';
-  const m = value.match(/^Basic\\s+([A-Za-z0-9+/=]+)$/);
+  const m = value.match(/^Basic\s+([A-Za-z0-9+/=]+)$/);
   if (!m) return null;
   try {
     const decoded = atob(m[1]), i = decoded.indexOf(':');
@@ -179,7 +179,7 @@ async function authorize(req: Request, env: OidcEnv): Promise<Response> {
   const client = await getClient(env, clientId);
   if (!client) return formError('unauthorized_client', 401);
   if (!clientRedirects(client).includes(redirectUri)) return formError('invalid_redirect_uri', 400);
-  const scopes = [...new Set(scopeText.split(/\\s+/).filter(Boolean))], allowed = clientScopes(client);
+  const scopes = [...new Set(scopeText.split(/\s+/).filter(Boolean))], allowed = clientScopes(client);
   if (!scopes.includes('openid') || scopes.some(s => !allowed.includes(s))) return formError('invalid_scope');
   const auth = await sessionForAuthorize(req, env, client);
   if (!auth) return formError(client.require_mfa === 1 ? 'login_or_privileged_mfa_required' : 'login_required', 401);
@@ -222,7 +222,7 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
 }
 async function userinfo(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'GET' && req.method !== 'POST') return formError('method_not_allowed', 405);
-  const token = req.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return formError('invalid_token', 401);
   let untrusted: Record<string, any>;
   try { const parts = token.split('.'); if (parts.length !== 3) return formError('invalid_token', 401); untrusted = JSON.parse(new TextDecoder().decode(unb64u(parts[1]))); } catch { return formError('invalid_token', 401); }
