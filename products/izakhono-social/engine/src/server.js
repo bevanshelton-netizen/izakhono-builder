@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { parseAppealDecision, parseAppealPagination } from './appeal-utils.js';
-import { FortressOidcError, verifyFortressAccessToken } from './fortress-oidc.js';
+import { FortressOidcError, verifyFortressReviewerToken } from './fortress-oidc.js';
 
 import { fingerprintImage, supportsPerceptualFingerprint } from './media-fingerprint.js';
 import { createNodeHealthChallenge } from './node-health.js';
@@ -214,7 +214,7 @@ async function requireAppealReviewerRateLimited(req, res, scope, limit) {
 
   let identity;
   try {
-    identity = await verifyFortressAccessToken(token, {
+    identity = await verifyFortressReviewerToken(token, scope, {
       issuer: FORTRESS_OIDC_ISSUER,
       audience: FORTRESS_OIDC_AUDIENCE,
       clientId: FORTRESS_OIDC_CLIENT_ID,
@@ -226,6 +226,14 @@ async function requireAppealReviewerRateLimited(req, res, scope, limit) {
       send(res, 503, { ok: false, error: 'Trusted FORTRESS reviewer identity verification is unavailable' });
       return null;
     }
+    if (error instanceof FortressOidcError && error.status === 403) {
+      const withinDeniedLimit = await rateLimit(`appeal-review-access-denied:${scope}:${remoteKey(req)}`, 20, 900);
+      send(res, withinDeniedLimit ? 403 : 429, {
+        ok: false,
+        error: withinDeniedLimit ? 'FORTRESS reviewer scope is not granted' : 'Too many denied appeal reviewer access attempts',
+      });
+      return null;
+    }
     const withinFailureLimit = await rateLimit(`appeal-review-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
     send(res, withinFailureLimit ? 401 : 429, {
       ok: false,
@@ -234,16 +242,7 @@ async function requireAppealReviewerRateLimited(req, res, scope, limit) {
     return null;
   }
 
-  const requiredScope = scope === 'appeal-queue' ? 'connecta.appeals.read' : 'connecta.appeals.decide';
   const identityKey = createHash('sha256').update(identity.principal).digest('hex').slice(0, 32);
-  if (!identity.scopes.includes(requiredScope)) {
-    const withinDeniedLimit = await rateLimit(`appeal-review-access-denied:${scope}:${identityKey}`, 20, 900);
-    send(res, withinDeniedLimit ? 403 : 429, {
-      ok: false,
-      error: withinDeniedLimit ? 'FORTRESS reviewer scope is not granted' : 'Too many denied appeal reviewer access attempts',
-    });
-    return null;
-  }
   if (!(await rateLimit(`appeal-review:${scope}:${identityKey}`, limit, 900))) {
     send(res, 429, { ok: false, error: 'Appeal reviewer endpoint rate limit reached' });
     return null;
