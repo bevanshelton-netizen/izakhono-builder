@@ -20,10 +20,23 @@ The model covers:
 - stories and source provenance;
 - private media metadata;
 - family invitations and granular access grants;
+- family groups, family people profiles, flexible family-defined relationship labels, contributor-to-story links and family timeline events;
 - scheduled milestone messages;
 - guardianship instructions and verification state;
 - AI conversations and response provenance;
 - audit events.
+
+### Multi-generational data safeguards
+
+The schema draft now includes family groups, family people profiles, family group membership, flexible relationship records, family timeline events and links between stories and people. These are family-history records, not legal proof of parentage, identity, inheritance or beneficiary status.
+
+Before implementing these tables, enforce the following in server-side authorization and validation:
+- Verify that both people in a relationship belong to the same family group, and that the actor may edit that group.
+- Verify that a story, person, timeline event and family group belong to the same authorised family context before linking or sharing them.
+- Do not let a family-group administrator override a contributor's private-story or media permissions.
+- Treat child profiles as guardian-managed records; do not create direct child accounts, open messaging or AI conversations until a separate child-safety, age-assurance and privacy review is approved.
+- Keep relationship labels family-defined and visibly distinguish unverified, member-confirmed and disputed relationships.
+- Do not infer legal next-of-kin, estate beneficiary, executor or inheritance rights from family-tree relationships.
 
 ## Mandatory security boundaries
 1. No public storage bucket. The proposed `legacy-voice-private` bucket is private.
@@ -42,6 +55,8 @@ The model covers:
 ## Required acceptance tests
 - User A cannot read, update, enumerate or download User B's stories/media.
 - Family member can access only specifically granted resources and actions.
+- A family-tree relationship never grants account, story or media access by itself.
+- Child-profile records cannot authenticate, message other users or access content outside guardian-approved collections.
 - Revocation invalidates future access and previously issued signed URLs are short-lived.
 - Invite tokens are stored hashed and expire; invitation email/contact is encrypted at rest.
 - A user cannot grant themselves guardian authority.
