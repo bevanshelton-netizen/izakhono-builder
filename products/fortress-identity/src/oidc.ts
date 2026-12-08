@@ -191,6 +191,7 @@ async function authorize(req: Request, env: OidcEnv): Promise<Response> {
   if (!clientRedirects(client).includes(redirectUri)) return formError('invalid_redirect_uri', 400);
   const scopes = [...new Set(scopeText.split(/\s+/).filter(Boolean))], allowed = clientScopes(client);
   if (!scopes.includes('openid') || scopes.some(s => !allowed.includes(s))) return formError('invalid_scope');
+  if (scopes.some(s => !['openid','profile','email'].includes(s)) && client.require_mfa !== 1) return formError('unauthorized_client', 403);
   const auth = await sessionForAuthorize(req, env, client);
   if (!auth) return formError(client.require_mfa === 1 ? 'login_or_privileged_mfa_required' : 'login_required', 401);
   if (!await hasScopeGrants(env, client.client_id, auth.session.principal.id, scopes)) return formError('insufficient_scope', 403);
@@ -223,6 +224,7 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
     .bind(row.principal_id).first<Principal>();
   if (!p || p.active !== 1) return formError('invalid_grant');
   const scopes = JSON.parse(row.scopes_json) as string[], amr = JSON.parse(row.amr_json) as string[];
+  if (scopes.some(s => !['openid','profile','email'].includes(s)) && client.require_mfa !== 1) return formError('invalid_grant');
   if (!await hasScopeGrants(env, client.client_id, p.id, scopes)) return formError('invalid_grant');
   if (client.require_mfa === 1 && (row.acr !== 'urn:fortress:loa:2' || !amr.includes('otp') || row.auth_time < nowSeconds() - 600)) return formError('invalid_grant');
   const now = nowSeconds(), accessJti = crypto.randomUUID(), idJti = crypto.randomUUID(), base = issuer(env);
@@ -247,6 +249,7 @@ async function userinfo(req: Request, env: OidcEnv): Promise<Response> {
     .bind(claims.jti, claims.client_id, claims.sub, nowSeconds()).first<any>();
   if (!live || live.active !== 1) return formError('invalid_token', 401);
   const scopes = JSON.parse(live.scopes_json) as string[];
+  if (scopes.some(s => !['openid','profile','email'].includes(s)) && client.require_mfa !== 1) return formError('invalid_token', 401);
   if (!await hasScopeGrants(env, claims.client_id, live.id, scopes)) return formError('invalid_token', 401);
   const result: Record<string, unknown> = { sub: live.id };
   if (scopes.includes('profile')) result.name = live.display_name;
