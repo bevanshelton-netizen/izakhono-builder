@@ -26,5 +26,7 @@ jobs:
         run: npx --yes tsx@4.20.3 products/fortress-identity/src/worker.test.ts
       - name: Test OIDC protocol and cryptographic boundary
         run: npx --yes tsx@4.20.3 products/fortress-identity/src/oidc.test.ts
-      - name: Test privileged MFA TOTP and encryption\n        run: npx --yes tsx@4.20.3 products/fortress-identity/src/mfa.test.ts\n      - name: Typecheck identity provider
+      - name: Test privileged MFA TOTP and encryption
+        run: npx --yes tsx@4.20.3 products/fortress-identity/src/mfa.test.ts
+      - name: Typecheck identity provider
         run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler products/fortress-identity/src/worker.ts products/fortress-identity/src/oidc.ts
