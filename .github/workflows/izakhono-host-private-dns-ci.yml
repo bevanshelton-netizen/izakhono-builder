@@ -1,0 +1,34 @@
+name: IZAKHONO HOST Private DNS Allocation CI
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-domain/**"
+      - "products/izakhono-host/CLUSTER-NODE-ROLES.md"
+      - "products/izakhono-host/OWNED-RUNTIME-V1.md"
+      - ".github/workflows/izakhono-host-private-dns-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/izakhono-domain/**"
+      - "products/izakhono-host/CLUSTER-NODE-ROLES.md"
+      - "products/izakhono-host/OWNED-RUNTIME-V1.md"
+      - ".github/workflows/izakhono-host-private-dns-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  allocation-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify generated private zone is current
+        run: node products/izakhono-domain/build-private-zone.mjs --check
+      - name: Validate private namespace configuration
+        run: node products/izakhono-domain/validate-domain.mjs
+      - name: Test allocation and endpoint rejection rules
+        run: node --test products/izakhono-domain/validate-domain.test.mjs
