@@ -215,7 +215,7 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
   if (client.require_mfa === 1 && (row.acr !== 'urn:fortress:loa:2' || !amr.includes('otp') || row.auth_time < nowSeconds() - 600)) return formError('invalid_grant');
   const now = nowSeconds(), accessJti = crypto.randomUUID(), idJti = crypto.randomUUID(), base = issuer(env);
   const idToken = await signJwt(env, { iss: base, sub: p.id, aud: client.client_id, iat: now, exp: now + 300, jti: idJti, auth_time: row.auth_time, nonce: row.nonce, acr: row.acr, amr });
-  const accessToken = await signJwt(env, { iss: base, sub: p.id, aud: client.audience, iat: now, exp: now + 300, jti: accessJti, client_id: client.client_id, scope: scopes.join(' '), auth_time: row.auth_time, acr: row.acr, amr });
+  const accessToken = await signJwt(env, { iss: base, sub: p.id, aud: client.audience, iat: now, exp: now + 300, jti: accessJti, client_id: client.client_id, token_use: 'access', scope: scopes.join(' '), auth_time: row.auth_time, acr: row.acr, amr });
   await env.DB.prepare('INSERT INTO oauth_access_sessions(jti,client_id,principal_id,scopes_json,expires_at,created_at) VALUES(?,?,?,?,?,?)')
     .bind(accessJti, client.client_id, p.id, JSON.stringify(scopes), now + 300, now).run();
   return json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, id_token: idToken, scope: scopes.join(' ') });
@@ -224,9 +224,13 @@ async function userinfo(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'GET' && req.method !== 'POST') return formError('method_not_allowed', 405);
   const token = req.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1];
   if (!token) return formError('invalid_token', 401);
-  const claims = await verifyJwt(env, token, (await env.DB.prepare('SELECT audience FROM oauth_clients WHERE client_id=? AND enabled=1 LIMIT 1')
-    .bind((JSON.parse(new TextDecoder().decode(unb64u(token.split('.')[1]))) as any).client_id).first<{audience:string}>())?.audience || '');
-  if (!claims) return formError('invalid_token', 401);
+  let untrusted: Record<string, any>;
+  try { const parts = token.split('.'); if (parts.length !== 3) return formError('invalid_token', 401); untrusted = JSON.parse(new TextDecoder().decode(unb64u(parts[1]))); } catch { return formError('invalid_token', 401); }
+  if (typeof untrusted.client_id !== 'string' || typeof untrusted.jti !== 'string' || untrusted.token_use !== 'access') return formError('invalid_token', 401);
+  const client = await getClient(env, untrusted.client_id);
+  if (!client) return formError('invalid_token', 401);
+  const claims = await verifyJwt(env, token, client.audience);
+  if (!claims || claims.client_id !== client.client_id || claims.token_use !== 'access') return formError('invalid_token', 401);
   const live = await env.DB.prepare('SELECT s.scopes_json,p.id,p.email,p.display_name,p.active FROM oauth_access_sessions s JOIN principals p ON p.id=s.principal_id WHERE s.jti=? AND s.client_id=? AND s.principal_id=? AND s.revoked_at IS NULL AND s.expires_at>? LIMIT 1')
     .bind(claims.jti, claims.client_id, claims.sub, nowSeconds()).first<any>();
   if (!live || live.active !== 1) return formError('invalid_token', 401);
@@ -244,7 +248,7 @@ async function revoke(req: Request, env: OidcEnv): Promise<Response> {
   const body = new URLSearchParams(rawBody), token = body.get('token') || '';
   if (!token) return json({});
   const claims = await verifyJwt(env, token, client.audience);
-  if (claims && claims.client_id === client.client_id) {
+  if (claims && claims.client_id === client.client_id && claims.token_use === 'access') {
     await env.DB.prepare('UPDATE oauth_access_sessions SET revoked_at=? WHERE jti=? AND client_id=? AND revoked_at IS NULL')
       .bind(nowSeconds(), claims.jti, client.client_id).run();
   }
