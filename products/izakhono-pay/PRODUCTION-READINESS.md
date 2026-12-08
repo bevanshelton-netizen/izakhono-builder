@@ -8,6 +8,8 @@ The controlled iKhokha-labeled lifecycle acceptance suite passed 6/6 checks. Thi
 
 **Live money movement remains OFF.**
 
+The legacy Cloudflare D1 Worker is not a production provider runtime. Its production configuration is disabled, and payment-intent creation/webhook mutation fail closed. Only the guarded Supabase Edge Functions are approved for provider execution.
+
 ## Provider boundary
 
 I-Pay owns merchant experience, payment intent lifecycle, idempotency, transaction state, provider-event records, reconciliation, reporting and replaceable provider adapters. An authorised provider remains responsible for regulated payment processing, acquiring, clearing, settlement and custody unless and until IZAKHONO obtains all required authorisations.
