@@ -208,6 +208,172 @@ function requireOwner(req, res) {
   return true;
 }
 
+function requestCookie(req, name) {
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0 || part.slice(0, index).trim() !== name) continue;
+    try { return decodeURIComponent(part.slice(index + 1).trim()); } catch { return null; }
+  }
+  return null;
+}
+
+function cookieHeader(name, value, maxAge, options = {}) {
+  const parts = [name + '=' + encodeURIComponent(value), 'Path=/', 'Max-Age=' + maxAge, 'Secure', 'SameSite=' + (options.sameSite || 'Strict')];
+  if (options.httpOnly !== false) parts.push('HttpOnly');
+  return parts.join('; ');
+}
+
+function safeTextEqual(a, b) {
+  const left = Buffer.from(String(a || ''));
+  const right = Buffer.from(String(b || ''));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function signedOidcState(payload) {
+  if (CONNECTA_OIDC_STATE_SECRET.length < 32) throw new Error('CONNECTA OIDC state signing secret is not configured');
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = createHmac('sha256', CONNECTA_OIDC_STATE_SECRET).update(encoded).digest('base64url');
+  return encoded + '.' + signature;
+}
+
+function readSignedOidcState(req) {
+  const value = requestCookie(req, REVIEWER_STATE_COOKIE);
+  if (!value || CONNECTA_OIDC_STATE_SECRET.length < 32) return null;
+  const parts = value.split('.');
+  if (parts.length !== 2) return null;
+  const expected = createHmac('sha256', CONNECTA_OIDC_STATE_SECRET).update(parts[0]).digest();
+  let supplied;
+  try { supplied = Buffer.from(parts[1], 'base64url'); } catch { return null; }
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    if (!payload || typeof payload.state !== 'string' || typeof payload.nonce !== 'string' || typeof payload.verifier !== 'string'
+      || !['read', 'decision'].includes(payload.permission) || !Number.isInteger(payload.exp) || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch { return null; }
+}
+
+function redirectResponse(res, location, cookies = []) {
+  res.writeHead(302, { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'set-cookie': cookies });
+  res.end();
+}
+
+function fortressOidcClientReady() {
+  return Boolean(FORTRESS_OIDC_ISSUER && FORTRESS_OIDC_AUDIENCE && FORTRESS_OIDC_CLIENT_ID
+    && FORTRESS_OIDC_CLIENT_SECRET.length >= 32 && FORTRESS_OIDC_REDIRECT_URI.startsWith('https://')
+    && CONNECTA_OIDC_STATE_SECRET.length >= 32);
+}
+
+function safeAppealSuccessRedirect() {
+  const value = CONNECTA_OIDC_SUCCESS_REDIRECT;
+  return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\\\') ? value : '/admin/appeals';
+}
+
+async function startFortressReviewerLogin(req, res, url) {
+  if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'Method not allowed' });
+  if (req.headers.origin && !ALLOWED_ORIGINS.has(req.headers.origin)) return send(res, 403, { ok: false, error: 'Origin not allowed' });
+  if (!fortressOidcClientReady()) return send(res, 503, { ok: false, error: 'FORTRESS OIDC client configuration is incomplete' });
+  const permission = url.searchParams.get('permission') === 'decision' ? 'decision' : 'read';
+  const scopes = permission === 'decision'
+    ? ['openid', 'profile', 'email', 'connecta.appeals.read', 'connecta.appeals.decide']
+    : ['openid', 'profile', 'email', 'connecta.appeals.read'];
+  const state = randomBytes(32).toString('base64url');
+  const nonce = randomBytes(32).toString('base64url');
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const cookie = signedOidcState({ state, nonce, verifier, permission, exp: now + 600 });
+  const authorize = new URL(FORTRESS_OIDC_ISSUER.replace(/\\/$/, '') + '/oauth/authorize');
+  authorize.searchParams.set('client_id', FORTRESS_OIDC_CLIENT_ID);
+  authorize.searchParams.set('redirect_uri', FORTRESS_OIDC_REDIRECT_URI);
+  authorize.searchParams.set('response_type', 'code');
+  authorize.searchParams.set('scope', scopes.join(' '));
+  authorize.searchParams.set('state', state);
+  authorize.searchParams.set('nonce', nonce);
+  authorize.searchParams.set('code_challenge', challenge);
+  authorize.searchParams.set('code_challenge_method', 'S256');
+  return redirectResponse(res, authorize.toString(), [cookieHeader(REVIEWER_STATE_COOKIE, cookie, 600, { sameSite: 'Lax' })]);
+}
+
+async function completeFortressReviewerLogin(req, res, url) {
+  if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'Method not allowed' });
+  if (!fortressOidcClientReady()) return send(res, 503, { ok: false, error: 'FORTRESS OIDC client configuration is incomplete' });
+  const state = readSignedOidcState(req);
+  const clearState = cookieHeader(REVIEWER_STATE_COOKIE, '', 0, { sameSite: 'Lax' });
+  if (!state || !safeTextEqual(state.state, url.searchParams.get('state') || '')) return send(res, 401, { ok: false, error: 'OIDC state validation failed' }, { 'set-cookie': clearState });
+  if (url.searchParams.get('error')) return redirectResponse(res, safeAppealSuccessRedirect() + '?fortress_auth=denied', [clearState]);
+  const code = url.searchParams.get('code') || '';
+  if (!code || code.length > 2048) return send(res, 400, { ok: false, error: 'Authorization code is missing or invalid' }, { 'set-cookie': clearState });
+  let tokenResponse;
+  try {
+    tokenResponse = await fetch(FORTRESS_OIDC_ISSUER.replace(/\\/$/, '') + '/oauth/token', {
+      method: 'POST',
+      headers: {
+        authorization: 'Basic ' + Buffer.from(FORTRESS_OIDC_CLIENT_ID + ':' + FORTRESS_OIDC_CLIENT_SECRET).toString('base64'),
+        'content-type': 'application/x-www-form-urlencoded',
+        accept: 'application/json',
+      },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: FORTRESS_OIDC_REDIRECT_URI, code_verifier: state.verifier }).toString(),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch { return send(res, 503, { ok: false, error: 'FORTRESS token endpoint is unavailable' }, { 'set-cookie': clearState }); }
+  if (!tokenResponse.ok) return send(res, 401, { ok: false, error: 'FORTRESS authorization code exchange failed' }, { 'set-cookie': clearState });
+  let tokens;
+  try { tokens = await tokenResponse.json(); } catch { return send(res, 502, { ok: false, error: 'FORTRESS token response is invalid' }, { 'set-cookie': clearState }); }
+  try {
+    const idIdentity = await verifyFortressIdToken(tokens.id_token, {
+      issuer: FORTRESS_OIDC_ISSUER, clientId: FORTRESS_OIDC_CLIENT_ID, nonce: state.nonce,
+      jwksUrl: FORTRESS_OIDC_JWKS_URL || undefined, maxAuthAgeSeconds: FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS,
+    });
+    const permission = state.permission === 'decision' ? 'appeal-decision' : 'appeal-queue';
+    const accessIdentity = await verifyFortressReviewerToken(tokens.access_token, permission, {
+      issuer: FORTRESS_OIDC_ISSUER, audience: FORTRESS_OIDC_AUDIENCE, clientId: FORTRESS_OIDC_CLIENT_ID,
+      jwksUrl: FORTRESS_OIDC_JWKS_URL || undefined, maxAuthAgeSeconds: FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS,
+    });
+    if (!safeTextEqual(idIdentity.subject, accessIdentity.subject) || !Number.isInteger(tokens.expires_in) || tokens.expires_in < 1) {
+      return send(res, 401, { ok: false, error: 'FORTRESS ID/access token subject or lifetime mismatch' }, { 'set-cookie': clearState });
+    }
+    const age = Math.min(tokens.expires_in, 300);
+    const csrf = randomBytes(32).toString('base64url');
+    return redirectResponse(res, safeAppealSuccessRedirect(), [
+      clearState,
+      cookieHeader(REVIEWER_ACCESS_COOKIE, tokens.access_token, age),
+      cookieHeader(REVIEWER_CSRF_COOKIE, csrf, age, { httpOnly: false }),
+    ]);
+  } catch (error) {
+    const status = error instanceof FortressOidcError ? error.status : 401;
+    return send(res, status === 503 ? 503 : 401, { ok: false, error: status === 503 ? 'FORTRESS identity verification is unavailable' : 'FORTRESS ID/access token validation failed' }, { 'set-cookie': clearState });
+  }
+}
+
+async function logoutFortressReviewer(req, res) {
+  if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Method not allowed' });
+  const origin = req.headers.origin || '';
+  const csrfCookie = requestCookie(req, REVIEWER_CSRF_COOKIE) || '';
+  const csrfHeader = req.headers['x-connecta-csrf'] || '';
+  if (!ALLOWED_ORIGINS.has(origin) || !csrfCookie || !safeTextEqual(csrfCookie, csrfHeader)) return send(res, 403, { ok: false, error: 'Origin or CSRF validation failed' });
+  const token = requestCookie(req, REVIEWER_ACCESS_COOKIE);
+  let revoked = false;
+  if (token && fortressOidcClientReady()) {
+    try {
+      const response = await fetch(FORTRESS_OIDC_ISSUER.replace(/\\/$/, '') + '/oauth/revoke', {
+        method: 'POST',
+        headers: {
+          authorization: 'Basic ' + Buffer.from(FORTRESS_OIDC_CLIENT_ID + ':' + FORTRESS_OIDC_CLIENT_SECRET).toString('base64'),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ token }).toString(),
+        signal: AbortSignal.timeout(5000),
+      });
+      revoked = response.ok;
+    } catch { /* Local cookies are still cleared; the access token expires within five minutes. */ }
+  }
+  return send(res, 200, { ok: true, revoked }, { 'set-cookie': [
+    cookieHeader(REVIEWER_ACCESS_COOKIE, '', 0),
+    cookieHeader(REVIEWER_CSRF_COOKIE, '', 0, { httpOnly: false }),
+    cookieHeader(REVIEWER_STATE_COOKIE, '', 0, { sameSite: 'Lax' }),
+  ] });
+}
 async function requireAppealReviewerRateLimited(req, res, scope, limit) {
   const token = bearerToken(req);
   if (!token) {
