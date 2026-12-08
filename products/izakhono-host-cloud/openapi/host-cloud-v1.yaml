@@ -1,0 +1,165 @@
+openapi: 3.1.0
+info:
+  title: IZAKHONO HOST CLOUD API
+  version: 1.0.0-draft
+  description: Provider-neutral cloud control-plane contract. Draft; not deployed.
+servers:
+  - url: https://api.host.izakhono.africa/v1
+    description: Reserved target only; DNS and deployment are not verified.
+security:
+  - bearerAuth: []
+paths:
+  /compute/regions:
+    get:
+      operationId: listComputeRegions
+      responses:
+        '200':
+          description: Available regions
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegionList'}
+  /compute/sizes:
+    get:
+      operationId: listComputeSizes
+      responses:
+        '200':
+          description: Available compute sizes and price estimates
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SizeList'}
+  /compute/images:
+    get:
+      operationId: listComputeImages
+      responses:
+        '200':
+          description: Available operating system images
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImageList'}
+  /instances:
+    get:
+      operationId: listInstances
+      parameters:
+        - {$ref: '#/components/parameters/ProjectId'}
+      responses:
+        '200':
+          description: Tenant-scoped instance inventory
+    post:
+      operationId: createInstance
+      parameters:
+        - {$ref: '#/components/parameters/ProjectId'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateInstance'}
+      responses:
+        '202':
+          description: Provisioning job accepted after cost approval
+        '409':
+          description: Cost approval missing, expired or conflicting idempotency key
+  /instances/{instanceId}:
+    get:
+      operationId: getInstance
+      parameters:
+        - {$ref: '#/components/parameters/InstanceId'}
+      responses:
+        '200': {description: Instance details}
+        '404': {description: Not found in caller scope}
+  /instances/{instanceId}/actions:
+    post:
+      operationId: performInstanceAction
+      parameters:
+        - {$ref: '#/components/parameters/InstanceId'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [power-on, power-off, reboot]}
+      responses:
+        '202': {description: Action job accepted}
+  /dns/zones:
+    get:
+      operationId: listDnsZones
+      responses:
+        '200': {description: Tenant-owned DNS zones}
+    post:
+      operationId: createDnsZone
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domain]
+              properties:
+                domain: {type: string, format: hostname}
+      responses:
+        '202': {description: Zone creation job accepted after domain-control verification}
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Job state and scrubbed result}
+  /usage/summary:
+    get:
+      operationId: getUsageSummary
+      responses:
+        '200': {description: Tenant-scoped usage summary}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProjectId:
+      name: project_id
+      in: query
+      required: true
+      schema: {type: string, format: uuid}
+    InstanceId:
+      name: instanceId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 12, maxLength: 128}
+  schemas:
+    RegionList:
+      type: object
+      properties:
+        data: {type: array, items: {type: object}}
+    SizeList:
+      type: object
+      properties:
+        data: {type: array, items: {type: object}}
+    ImageList:
+      type: object
+      properties:
+        data: {type: array, items: {type: object}}
+    CreateInstance:
+      type: object
+      required: [name, region_id, size_id, image_id, cost_approval_id]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 63, pattern: '^[a-zA-Z0-9][a-zA-Z0-9-]+$'}
+        region_id: {type: string}
+        size_id: {type: string}
+        image_id: {type: string}
+        cost_approval_id: {type: string, format: uuid}
