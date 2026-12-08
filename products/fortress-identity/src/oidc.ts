@@ -214,9 +214,10 @@ async function authorize(req: Request, env: OidcEnv): Promise<Response> {
 }
 async function token(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'POST') return formError('method_not_allowed', 405);
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  if (!await oidcRateLimit(env, 'oidc-token-ip:' + await sha256(ip), 60)) return formError('slow_down', 429);
   const client = await authenticateClient(req, env);
   if (!client) return formError('invalid_client', 401);
-  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
   if (!await oidcRateLimit(env, 'oidc-token:' + client.client_id + ':' + await sha256(ip), 30)) return formError('slow_down', 429);
   if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/x-www-form-urlencoded')) return formError('invalid_request');
   const rawBody = await req.text();
@@ -269,9 +270,10 @@ async function userinfo(req: Request, env: OidcEnv): Promise<Response> {
 }
 async function revoke(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'POST') return formError('method_not_allowed', 405);
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  if (!await oidcRateLimit(env, 'oidc-revoke-ip:' + await sha256(ip), 60)) return formError('slow_down', 429);
   const client = await authenticateClient(req, env);
   if (!client) return formError('invalid_client', 401);
-  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
   if (!await oidcRateLimit(env, 'oidc-revoke:' + client.client_id + ':' + await sha256(ip), 30)) return formError('slow_down', 429);
   if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/x-www-form-urlencoded')) return formError('invalid_request');
   const rawBody = await req.text();
