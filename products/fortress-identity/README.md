@@ -60,6 +60,7 @@ All administrative endpoints require an active OWNER/SECURITY_ADMIN session with
 ## Mandatory release blockers — not complete
 
 - Owner break-glass recovery and a reviewed MFA encryption-key rotation/re-encryption process.
+- This service branch does not include a dedicated interactive login/consent UI. The OIDC authorization endpoint requires an existing authenticated FORTRESS session; verify the approved Creator/FORTRESS sign-in surface or implement a reviewed login UX before onboarding reviewers.
 - Independent validation of the external human identity-proofing reference and secure invitation delivery.
 - CONNECTA OIDC relying-party integration, dedicated client registration/configuration and immutable `iss` + `sub` audit attribution.
 - Independent security review, operational monitoring/privacy acceptance and sanitized owned-runtime/D1/TLS evidence.
