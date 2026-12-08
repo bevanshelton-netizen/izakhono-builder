@@ -113,7 +113,7 @@ function responseCookies(response: Response): string[] {
   const headers = response.headers as Headers & { getSetCookie?: () => string[] };
   if (typeof headers.getSetCookie === 'function') return headers.getSetCookie();
   const combined = response.headers.get('set-cookie');
-  return combined ? [combined] : [];
+  return combined ? combined.split(/, (?=__Host-[^=]+=)/) : [];
 }
 function redirectWithCookies(location: string, cookies: string[] = []): Response {
   const headers = new Headers({ location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
