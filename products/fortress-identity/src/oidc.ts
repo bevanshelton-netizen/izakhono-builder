@@ -200,10 +200,22 @@ async function authorize(req: Request, env: OidcEnv): Promise<Response> {
   if (!await oidcRateLimit(env, 'oidc-authorize:' + client.client_id + ':' + await sha256(ip), 60)) return formError('slow_down', 429);
   const scopes = [...new Set(scopeText.split(/\s+/).filter(Boolean))], allowed = clientScopes(client);
   if (!scopes.includes('openid') || scopes.some(s => !allowed.includes(s))) return formError('invalid_scope');
-  if (scopes.some(s => !['openid','profile','email'].includes(s)) && client.require_mfa !== 1) return formError('unauthorized_client', 403);
+  const protectedScopes = scopes.some(s => !['openid','profile','email'].includes(s));
+  if (protectedScopes && client.require_mfa !== 1) return formError('unauthorized_client', 403);
+  if (client.require_mfa === 1 && !protectedScopes) return formError('invalid_scope', 400);
+  const currentSession = await authenticatedSession(req, env);
+  if (!currentSession) {
+    const login = new URL('/fortress/login', req.url);
+    login.searchParams.set('return_to', u.pathname + u.search);
+    return new Response(null, { status: 302, headers: { location: login.toString(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  }
+  if (!await hasScopeGrants(env, client.client_id, currentSession.principal.id, scopes)) return formError('insufficient_scope', 403);
   const auth = await sessionForAuthorize(req, env, client);
-  if (!auth) return formError(client.require_mfa === 1 ? 'login_or_privileged_mfa_required' : 'login_required', 401);
-  if (!await hasScopeGrants(env, client.client_id, auth.session.principal.id, scopes)) return formError('insufficient_scope', 403);
+  if (!auth) {
+    const login = new URL('/fortress/login', req.url);
+    login.searchParams.set('return_to', u.pathname + u.search);
+    return new Response(null, { status: 302, headers: { location: login.toString(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  }
   const code = b64u(crypto.getRandomValues(new Uint8Array(32))), now = nowSeconds();
   await env.DB.prepare(`INSERT INTO oauth_authorization_codes
     (id,code_hash,client_id,principal_id,redirect_uri,nonce,code_challenge,scopes_json,auth_time,acr,amr_json,expires_at,created_at)
