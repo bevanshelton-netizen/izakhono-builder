@@ -1,0 +1,152 @@
+{
+  "schema": "izakhono.commerce.store-registry.v1",
+  "owner": "IZAKHONO Africa (Pty) Ltd",
+  "status": "foundation-not-live",
+  "policy": {
+    "ownedInfrastructureFirst": true,
+    "externalFallbackRequiresApproval": true,
+    "paymentProvider": "ikhokha",
+    "allowedPaymentProviders": [
+      "ikhokha"
+    ],
+    "defaultCurrency": "ZAR",
+    "supplierAutoFulfilmentDefault": "disabled",
+    "supplierLifecycle": [
+      "planned",
+      "identity_verified",
+      "commercially_approved",
+      "api_verified",
+      "test_order_passed",
+      "active",
+      "suspended"
+    ],
+    "orderReleaseRequiresVerifiedPayment": true,
+    "secretsBrowserAccessible": false,
+    "publicLaunchRequiresOwnerApproval": true
+  },
+  "stores": [
+    {
+      "id": "style",
+      "name": "IZAKHONO STYLE",
+      "status": "planned",
+      "market": [
+        "ZA",
+        "international"
+      ],
+      "categories": [
+        "apparel",
+        "footwear",
+        "accessories"
+      ],
+      "domainStatus": "not-checked",
+      "paymentStatus": "not-configured",
+      "supplierStatus": "not-qualified",
+      "catalogueStatus": "empty"
+    },
+    {
+      "id": "home",
+      "name": "IZAKHONO HOME",
+      "status": "planned",
+      "market": [
+        "ZA",
+        "international"
+      ],
+      "categories": [
+        "home",
+        "kitchen",
+        "living"
+      ],
+      "domainStatus": "not-checked",
+      "paymentStatus": "not-configured",
+      "supplierStatus": "not-qualified",
+      "catalogueStatus": "empty"
+    },
+    {
+      "id": "beauty",
+      "name": "IZAKHONO BEAUTY",
+      "status": "planned",
+      "market": [
+        "ZA",
+        "international"
+      ],
+      "categories": [
+        "beauty-accessories",
+        "personal-care-accessories"
+      ],
+      "domainStatus": "not-checked",
+      "paymentStatus": "not-configured",
+      "supplierStatus": "not-qualified",
+      "catalogueStatus": "empty"
+    },
+    {
+      "id": "tech",
+      "name": "IZAKHONO TECH",
+      "status": "planned",
+      "market": [
+        "ZA",
+        "international"
+      ],
+      "categories": [
+        "consumer-electronics",
+        "gadgets",
+        "accessories"
+      ],
+      "domainStatus": "not-checked",
+      "paymentStatus": "not-configured",
+      "supplierStatus": "not-qualified",
+      "catalogueStatus": "empty"
+    },
+    {
+      "id": "lifestyle",
+      "name": "IZAKHONO LIFESTYLE",
+      "status": "planned",
+      "market": [
+        "ZA",
+        "international"
+      ],
+      "categories": [
+        "gifts",
+        "travel",
+        "everyday-products"
+      ],
+      "domainStatus": "not-checked",
+      "paymentStatus": "not-configured",
+      "supplierStatus": "not-qualified",
+      "catalogueStatus": "empty"
+    }
+  ],
+  "suppliers": [
+    {
+      "id": "cj-dropshipping",
+      "name": "CJdropshipping",
+      "market": "international",
+      "status": "candidate-not-verified",
+      "capabilities": [
+        "catalogue",
+        "product-connection",
+        "order-import",
+        "fulfilment",
+        "tracking"
+      ],
+      "paymentProviderCompatibility": "supplier-payment-method-to-be-verified",
+      "notes": "Evaluate WooCommerce integration and test shipment to South Africa and target international markets."
+    },
+    {
+      "id": "south-african-local-supplier-network",
+      "name": "South African direct-ship suppliers",
+      "market": "ZA",
+      "status": "discovery-required",
+      "capabilities": [],
+      "paymentProviderCompatibility": "not-applicable-to-customer-checkout",
+      "notes": "Supplier identity, direct shipping, API, stock accuracy, returns and settlement terms must be individually verified."
+    }
+  ],
+  "integrations": {
+    "storefront": "WooCommerce candidate",
+    "payment": "iKhokha official WooCommerce plugin",
+    "fulfilment": "adapter-based; manual until verified",
+    "courier": "provider adapters; no provider activated yet",
+    "monitoring": "IZAKHONO CONTROL / OBSERVE target",
+    "security": "SHELTON FORTRESS target"
+  }
+}
