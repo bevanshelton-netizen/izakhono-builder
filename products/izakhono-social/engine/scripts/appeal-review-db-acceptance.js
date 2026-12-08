@@ -190,6 +190,21 @@ try {
   const base = 'http://127.0.0.1:4100';
   const unauthenticated = await fetch(`${base}/v1/admin/appeals`);
   assert.equal(unauthenticated.status, 401);
+  const loginStart = await fetch(`${base}/v1/admin/appeals/auth/start?permission=read`, { redirect: 'manual' });
+  if (!process.env.FORTRESS_OIDC_ISSUER || !process.env.FORTRESS_OIDC_CLIENT_ID || !process.env.FORTRESS_OIDC_CLIENT_SECRET) {
+    assert.equal(loginStart.status, 503, 'OIDC login fails closed until the trusted provider/client are configured');
+  }
+  assert.equal(loginStart.headers.get('access-control-allow-origin'), null);
+  const callbackWithoutState = await fetch(`${base}/v1/admin/appeals/auth/callback?code=synthetic&state=missing`, { redirect: 'manual' });
+  if (!process.env.FORTRESS_OIDC_ISSUER || !process.env.FORTRESS_OIDC_CLIENT_ID || !process.env.FORTRESS_OIDC_CLIENT_SECRET) {
+    assert.equal(callbackWithoutState.status, 503);
+  }
+  const logoutWithoutCsrf = await fetch(`${base}/v1/admin/appeals/auth/logout`, {
+    method: 'POST',
+    headers: { origin: 'http://localhost:3000' },
+  });
+  assert.equal(logoutWithoutCsrf.status, 403);
+
 
   const corsControl = await fetch(`${base}/health`, { headers: { origin: 'http://localhost:3000' } });
   assert.equal(corsControl.headers.get('access-control-allow-origin'), 'http://localhost:3000');
