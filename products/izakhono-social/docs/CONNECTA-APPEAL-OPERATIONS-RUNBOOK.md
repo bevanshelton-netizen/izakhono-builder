@@ -27,30 +27,32 @@ Confirm the intended runtime and data boundary. Prefer the IZAKHONO-owned CONNEC
 
 ## 1. Trusted reviewer identity boundary
 
-1. Record the approved operator identity provider and the server-side verification contract before enabling reviewer access. The current branch uses CONNECTA's local account/password and bearer-session system; it is not evidence of an approved external operator identity provider.
-2. Define the required human identity assurance, including MFA or equivalent controls, reviewer eligibility, account recovery, session expiry, session revocation and emergency disable.
-3. Establish a restricted reviewer-account provisioning process. Public CONNECTA self-registration must never be sufficient to obtain reviewer privileges.
-4. Provision the reviewer only after identity approval. Issue a separate server-managed `appeal_reviewers` grant with only the necessary `can_read_queue` and/or `can_decide` permissions.
-5. Record the named grantor and a meaningful reason. Grant/revoke changes currently require restricted database administration; this procedure is not a substitute for an approved, audited access-management workflow.
-6. Revoke access by revoking the reviewer grant and the person's CONNECTA sessions. Preserve grant history and verify immediate denial. A regrant must create a new history row with an explicit reason and permissions.
-7. Verify queue-read audit events, appeal `reviewer_subject`, moderation-case `reviewer_subject`, and decision audit events use the server-derived account subject. Confirm caller-supplied identity headers/body fields cannot change attribution.
-8. Verify shared `CONNECTA_OWNER_KEY` possession alone is rejected for the appeal routes. Do not provision or distribute this shared key as an appeal-review identity credential.
+1. Use IZAKHONO-owned FORTRESS as the operator identity authority. The provider implementation is tracked in [PR #968](https://github.com/bevanshelton-netizen/izakhono-builder/pull/968); CONNECTA's relying-party integration is tracked in [PR #932](https://github.com/bevanshelton-netizen/izakhono-builder/pull/932). Both must be merged and independently accepted before production use.
+2. Configure the exact canonical FORTRESS issuer, HTTPS JWKS endpoint, dedicated CONNECTA audience and confidential client ID in the approved CONNECTA runtime. Do not use placeholder values or an external provider fallback.
+3. Register the CONNECTA client in FORTRESS with exact HTTPS redirect URIs, mandatory MFA, and only the required queue-read/decision scopes. Store its client secret in the approved secret manager; never place it in source, tickets or logs.
+4. Verify the reviewer token contract: RS256 signature/key ID, exact issuer, audience and client ID, access-token type, expiry/issued-at, active subject, fresh `auth_time`, `urn:fortress:loa:2`, `otp`, and the scope required by the specific route.
+5. Grant each named reviewer only `connecta.appeals.read` and/or `connecta.appeals.decide` through FORTRESS's owner/admin API. FORTRESS records the grantor and reason. Any principal with a protected scope must complete TOTP before receiving a full session.
+6. Verify CONNECTA derives the audit actor from immutable `iss|sub`. Do not accept local CONNECTA account IDs, request headers, request-body identity fields or the shared owner key as reviewer credentials.
+7. Revoke scope grants through FORTRESS and verify CONNECTA denies access immediately. Revoke the principal's FORTRESS sessions when their account access ends. Preserve grant/revocation audit history.
+8. Test wrong issuer/audience/client, invalid signature, unknown/retired `kid`, expired token, stale/missing OTP, insufficient/revoked scope, FORTRESS outage and rate-limit dependency failure. All privileged routes must fail closed.
+9. Invitation tokens are issued by FORTRESS after the inviter records an external identity-verification reference. The reference is not independently validated by FORTRESS in this milestone; deliver tokens only through an approved trusted channel. Do not assume email delivery is implemented.
 
-**Pass evidence:** approved identity-provider decision and trust-boundary documentation, reviewer eligibility/provisioning record, session-assurance evidence, grant/revocation records, access review, and sanitized tests proving distinct approved reviewers produce distinct audit identities.
+**Pass evidence:** approved identity-provider decision, merged/reviewed provider and relying-party SHAs, verified issuer/JWKS/client configuration, reviewer identity-proofing and scope-grant records, MFA assurance, revocation tests, and sanitized audit records showing distinct `iss|sub` identities.
 
 ## 2. Trusted operator access
 
-1. Identify each person authorized to review appeals and the business reason for access.
-2. Confirm the identity-provider boundary in Section 1 is approved and operational before granting production access. An ordinary self-registered CONNECTA account is not sufficient proof of reviewer identity.
-3. Grant only the required appeal-review permissions: `can_read_queue` and/or `can_decide`. Each permission must be explicitly selected. The grant is account-scoped and does not confer unrelated owner or platform-administrator permissions.
-4. Record the named grantor and a meaningful grant reason. Until a dedicated access-management workflow is independently reviewed, use only the approved restricted database-administration process; never expose a public grant endpoint.
-5. Revoke a reviewer by setting `revoked_at`, `revoked_by`, and a non-empty `revocation_reason` on the active grant row. Preserve the row as an access-history record. A later regrant must create a new row with a new grant reason and explicitly selected permissions. Also revoke the person's CONNECTA sessions when their account access ends.
-6. Confirm queue-read audit events, appeal reviewer_subject, moderation-case reviewer_subject, and decision audit events identify the server-authenticated account subject. Verify read-only reviewers cannot decide appeals. Client-supplied identity headers or request-body fields must have no effect.
-7. Restrict access to the administrative routes at the network/identity layer where supported. Verify exact CORS allow-list entries and ensure the public web client cannot access reviewer credentials.
-8. Test joiner, mover, leaver, access-review, and emergency-disable procedures, including immediate rejection after reviewer-grant and session revocation.
+1. Confirm the reviewer has been identity-verified under the organization's approved human-proofing procedure. Record the verification reference and approving person.
+2. Ensure the principal is provisioned in FORTRESS through a one-time invitation. The inviter records the proofing reference and reason; deliver the invitation token through a trusted channel.
+3. Register CONNECTA as a dedicated confidential client with a dedicated audience. Do not reuse Creator's audience or any unrelated client secret.
+4. Grant only the scope needed for the person's work. Queue readers receive `connecta.appeals.read`; decision-makers receive `connecta.appeals.decide`. Do not grant both by default.
+5. Confirm first login requires TOTP enrollment for any principal with a protected reviewer scope. Password-only sessions must fail live introspection and refresh.
+6. Verify a reviewer with read scope cannot decide appeals. Verify a principal with no active grant cannot read the queue or decide, even if they have a valid FORTRESS session.
+7. Revoke a reviewer scope through the FORTRESS administrative endpoint with a reason. Confirm CONNECTA authorization and userinfo checks reject the revoked scope. Regranting must create an auditable grant event.
+8. For a mover, use the FORTRESS role-change workflow; it revokes existing sessions and protected scope grants. Reassess and regrant only the scopes still required.
+9. For a leaver, disable the FORTRESS principal; this revokes sessions and protected scope grants. Confirm CONNECTA denies the next request.
+10. For a lost authenticator on a non-owner principal, use the identity-proofed FORTRESS MFA-reset workflow. The principal must enroll a new authenticator. Owner recovery is a separate break-glass process and is not available through ordinary admin routes.
 
-**Pass evidence:** approved reviewer roster, trusted identity verification, grant/revocation records, access review, and sanitized tests proving distinct approved reviewers produce distinct audit identities.
-
+**Pass evidence:** reviewer roster, identity-proofing reference, FORTRESS invitation and lifecycle audit, per-person scope-grant/revocation records, MFA enrollment/challenge evidence, and sanitized CONNECTA authorization tests.
 ## 3. TLS, proxy identity, and log hygiene
 
 1. Verify TLS from the public edge to every network hop carrying owner credentials or appeal data. Document any trusted internal termination boundary.
@@ -103,7 +105,7 @@ The release owner must confirm all of the following before production promotion:
 
 - [ ] All applicable CI checks pass on the exact release SHA.
 - [ ] Independent code review is complete and all review threads are resolved.
-- [ ] Owner-secret custody and trusted operator access are verified.
+- [ ] Owner-secret custody, FORTRESS OIDC provider and CONNECTA relying-party trust boundary are verified.
 - [ ] TLS, proxy trust, header redaction, and rate-limit behavior are verified.
 - [ ] Monitoring, alerting, incident response, and rollback are ready.
 - [ ] Privacy notice, lawful basis, retention, and jurisdictional review are accepted.
