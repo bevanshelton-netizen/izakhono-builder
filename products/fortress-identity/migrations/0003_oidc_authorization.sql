@@ -43,3 +43,28 @@ CREATE TABLE oauth_access_sessions (
 );
 CREATE INDEX oauth_access_sessions_principal ON oauth_access_sessions(principal_id,expires_at);
 CREATE INDEX oauth_access_sessions_client ON oauth_access_sessions(client_id,expires_at);
+
+CREATE TABLE oauth_principal_scopes (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES oauth_clients(client_id),
+  principal_id TEXT NOT NULL REFERENCES principals(id),
+  scope TEXT NOT NULL,
+  granted_by TEXT NOT NULL REFERENCES principals(id),
+  granted_at INTEGER NOT NULL,
+  revoked_at INTEGER,
+  revoked_by TEXT REFERENCES principals(id),
+  UNIQUE(client_id,principal_id,scope)
+);
+CREATE INDEX oauth_principal_scopes_active ON oauth_principal_scopes(client_id,principal_id,revoked_at);
+
+CREATE TABLE oauth_scope_audit (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES oauth_clients(client_id),
+  principal_id TEXT NOT NULL REFERENCES principals(id),
+  scope TEXT NOT NULL,
+  action TEXT NOT NULL CHECK(action IN ('grant','revoke')),
+  actor_principal_id TEXT NOT NULL REFERENCES principals(id),
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX oauth_scope_audit_time ON oauth_scope_audit(created_at);
