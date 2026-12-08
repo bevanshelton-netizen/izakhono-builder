@@ -2,61 +2,60 @@
 
 ## Status
 
-Infrastructure specification and repository-controlled CoreDNS configuration. Runtime activation is evidence-gated and requires an actual IZAKHONO node.
+Repository-controlled CoreDNS configuration and allocation-gated private zone generation. Runtime activation is evidence-gated and requires an approved IZAKHONO execution host. NODE01 remains the software-defined platform role, not the physical execution host.
 
 ## Resolver role
 
-CoreDNS is the authoritative resolver for the private `izakhono` namespace. The resolver owns service discovery for the IZAKHONO internal universe and does not depend on Vercel or a paid DNS provider.
+CoreDNS serves the private `izakhono` service-discovery zone. HOST service allocations are the only permitted source of service endpoint addresses. The resolver is not a public DNS authority and does not create public delegation.
 
 ## Resolution model
 
 ```text
-Client / IZAKHONO service
+Authorised IZAKHONO private client
         |
         v
-IZAKHONO Resolver
+Private overlay resolver (integration pending)
         |
-        +-- izakhono authoritative zone
-        |      +-- mail
-        |      +-- webmail
-        |      +-- smtp
-        |      +-- imap
-        |      +-- identity
-        |      +-- cloud
-        |      +-- pay
-        |      +-- nav
-        |      +-- voice
+        +-- izakhono private zone
+        |      +-- mail / webmail / smtp / imap
+        |      +-- identity / cloud / pay
+        |      +-- nav / voice
         |
-        +-- public DNS forwarding for names outside izakhono
+        +-- controlled public recursion for external names
 ```
 
-## Runtime contract
+## Allocation contract
 
-1. CoreDNS loads `coredns/Corefile`.
-2. The authoritative zone is loaded from `coredns/izakhono.db`.
-3. Internal service names resolve without public DNS.
-4. Names outside `izakhono` may use configured upstream forwarding.
-5. Resolver configuration remains reproducible from Git-controlled files.
-6. Resolver health must be observable before the namespace is declared runtime-ready.
+1. `service-endpoints.json` records each service's allocation state.
+2. A service begins `unallocated` and has no address.
+3. A service A record is generated only from a verified allocation containing IPv4, execution-host ID, HOST service ID, evidence reference and timestamp.
+4. `coredns/izakhono.db` is generated output; do not edit it manually.
+5. A recorded allocation is not proof of live reachability. Runtime DNS and service connectivity tests remain mandatory.
+6. No guessed, sample or placeholder address may be used as a production endpoint.
 
 ## Validation
 
-Run:
+From the repository root:
 
 ```bash
-node validate-domain.mjs
+node products/izakhono-domain/build-private-zone.mjs --check
+node products/izakhono-domain/validate-domain.mjs
+node --test products/izakhono-domain/validate-domain.test.mjs
 ```
 
-A successful validation proves repository configuration is structurally complete. It does **not** prove that a live node is running or reachable.
+A successful result proves inventory/zone consistency and configuration structure only. It does not prove a live resolver, WireGuard handshake, DNSSEC validation, public delegation or service reachability.
 
 ## Runtime acceptance
 
-The namespace becomes runtime-ready only after an IZAKHONO node demonstrates successful DNS queries against the running CoreDNS instance for `mail.izakhono`, `webmail.izakhono`, `identity.izakhono`, `smtp.izakhono`, and `imap.izakhono`, plus resolver restart persistence.
-
-## Security boundary
-
-The private resolver must not be exposed as an unrestricted public recursive resolver. Authoritative `izakhono` resolution is separated from controlled forwarding for external names.
+Before runtime-ready status:
+- integrate CoreDNS into the authorised private overlay without publishing public DNS port 53;
+- verify WireGuard peer handshake and client DNS configuration;
+- query allocated private service names through the tunnel;
+- confirm each returned address is reachable and maps to the intended HOST service;
+- test TCP and UDP DNS, resolver restart and persistent state;
+- verify public recursion is controlled and not exposed as an open resolver;
+- retain test output and execution-host identity as acceptance evidence.
 
 ## Public interoperability
 
-`izakhono` remains a private namespace. Public Internet interoperability requires a separate bridge and actual public delegation evidence. The canonical internal identity remains `bevan@izakhono`.
+The private `izakhono` namespace (and the separate private `.iz` overlay design) is not publicly delegated. HOST public authoritative DNS, DNSSEC signing, independent secondary capacity and registrar delegation are separate workstreams. The canonical internal identity remains `bevan@izakhono`.
