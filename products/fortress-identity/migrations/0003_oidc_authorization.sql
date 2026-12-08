@@ -68,3 +68,13 @@ CREATE TABLE oauth_scope_audit (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX oauth_scope_audit_time ON oauth_scope_audit(created_at);
+
+CREATE TABLE oauth_client_audit (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES oauth_clients(client_id),
+  action TEXT NOT NULL CHECK(action IN ('create','disable','rotate_secret')),
+  actor_principal_id TEXT NOT NULL REFERENCES principals(id),
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX oauth_client_audit_time ON oauth_client_audit(created_at);
