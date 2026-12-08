@@ -32,6 +32,7 @@ async function run(){
     async first(){
       if(this.sql.includes('RETURNING attempts'))return {attempts:1};
       if(this.sql.includes('FROM principals p JOIN credentials'))return ownerRow;
+      if(this.sql.includes('SELECT p.role,EXISTS'))return {role:'OWNER',has_protected_scope:0};
       if(this.sql.includes('FROM mfa_credentials'))return null;
       return null;
     }
