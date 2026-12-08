@@ -1,5 +1,5 @@
 {
-  // Production config. Merchant applications remain staged until separately activated.
+  // Disabled legacy D1 Worker configuration. Production provider execution belongs only to the guarded Supabase Edge Functions.
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "izakhono-pay",
   "main": "src/index.js",
@@ -18,7 +18,7 @@
   ],
   "vars": {
     "APP_ENV": "production",
-    "PAYMENT_MODE": "live",
+    "PAYMENT_MODE": "disabled",
     "IKHOKHA_ENABLED": "false",
     "PAYSTACK_ENABLED": "false",
     "PAYFAST_ENABLED": "false",
