@@ -19,14 +19,18 @@ if (!corefile.includes('file /etc/coredns/izakhono.db')) failures.push('CoreDNS 
 
 const allocated = inventory.services.filter(service => service.allocationStatus === 'verified');
 const pending = inventory.services.filter(service => service.allocationStatus === 'unallocated');
+const nameserver = inventory.services.find(service => service.name === 'ns1');
+const nameserverEndpointReady = nameserver?.allocationStatus === 'verified';
 const report = {
   namespace: inventory.zone,
   private_namespace: true,
   public_delegation_verified: false,
   authoritative_configuration_valid: failures.length === 0,
+  private_authority_endpoint_ready: nameserverEndpointReady,
+  private_authority_endpoint_pending: !nameserverEndpointReady,
   service_endpoint_allocations_verified: allocated.length,
   service_endpoint_allocations_pending: pending.map(service => service.name),
-  service_resolution_ready: failures.length === 0 && pending.length === 0,
+  service_resolution_ready: failures.length === 0 && nameserverEndpointReady && pending.length === 0,
   failures
 };
 
