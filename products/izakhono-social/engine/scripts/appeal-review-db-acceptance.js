@@ -105,7 +105,7 @@ try {
   await enforcement(restore, restoreCase, restoreReport, 'protective_lock');
   const restoreAppeal = await appeal(restore, restoreCase, 'full restoration');
   await decideSafetyAppeal({
-    appealId: restoreAppeal, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic restriction was not supported.',
+    appealId: restoreAppeal, action: 'reversed', reviewer: 'https://fortress.izakhono.internal|integration-subject-123', note: 'Synthetic restriction was not supported.',
   });
   assert.equal((await scalar('select status from accounts where id=$1', [restore])).status, 'active');
 
@@ -140,8 +140,8 @@ try {
   const concurrentCase = await safetyCase(concurrent, 'concurrent decision');
   const concurrentAppeal = await appeal(concurrent, concurrentCase, 'concurrent decision');
   const decisions = await Promise.all([
-    decideSafetyAppeal({ appealId: concurrentAppeal, action: 'upheld', reviewer: 'integration-owner', note: 'Synthetic upheld decision.' }),
-    decideSafetyAppeal({ appealId: concurrentAppeal, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversed decision.' }),
+    decideSafetyAppeal({ appealId: concurrentAppeal, action: 'upheld', reviewer: 'https://fortress.izakhono.internal|integration-subject-123', note: 'Synthetic upheld decision.' }),
+    decideSafetyAppeal({ appealId: concurrentAppeal, action: 'reversed', reviewer: 'https://fortress.izakhono.internal|integration-subject-123', note: 'Synthetic reversed decision.' }),
   ]);
   assert.equal(decisions.filter(item => !item.error && !item.conflict && (item.state === 'upheld' || item.state === 'reversed')).length, 1);
   assert.equal(decisions.filter(item => item.conflict === true).length, 1);
@@ -157,8 +157,8 @@ try {
   const sharedAppealA = await appeal(shared, sharedCaseA, 'shared concurrent A');
   const sharedAppealB = await appeal(shared, sharedCaseB, 'shared concurrent B');
   const sharedDecisions = await Promise.all([
-    decideSafetyAppeal({ appealId: sharedAppealA, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversal A.' }),
-    decideSafetyAppeal({ appealId: sharedAppealB, action: 'reversed', reviewer: 'integration-owner', note: 'Synthetic reversal B.' }),
+    decideSafetyAppeal({ appealId: sharedAppealA, action: 'reversed', reviewer: 'https://fortress.izakhono.internal|integration-subject-123', note: 'Synthetic reversal A.' }),
+    decideSafetyAppeal({ appealId: sharedAppealB, action: 'reversed', reviewer: 'https://fortress.izakhono.internal|integration-subject-123', note: 'Synthetic reversal B.' }),
   ]);
   assert.ok(sharedDecisions.every(item => item.state === 'reversed'));
   assert.equal((await scalar('select status from accounts where id=$1', [shared])).status, 'active');
