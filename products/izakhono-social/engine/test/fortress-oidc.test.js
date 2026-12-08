@@ -5,6 +5,7 @@ import {
   clearFortressJwksCacheForTests,
   FortressOidcError,
   verifyFortressAccessToken,
+  verifyFortressReviewerToken,
 } from '../src/fortress-oidc.js';
 
 const issuer='https://fortress.example.test';
@@ -91,6 +92,20 @@ test('fails closed when JWKS is unavailable or contains private key material',as
   await assert.rejects(()=>verifyFortressAccessToken(makeToken(),{...options,fetchImpl:async()=>{throw new Error('offline');}}),e=>e instanceof FortressOidcError&&e.status===503);
   clearFortressJwksCacheForTests();
   await assert.rejects(()=>verifyFortressAccessToken(makeToken(),{...options,fetchImpl:async()=>({ok:true,json:async()=>({keys:[{...jwk,d:'private'}]})})}),e=>e instanceof FortressOidcError&&e.status===503);
+});
+
+
+test('enforces separate FORTRESS queue-read and appeal-decision scopes',async()=>{
+  clearFortressJwksCacheForTests();
+  const readOnly=makeToken({scope:'openid connecta.appeals.read'});
+  const readIdentity=await verifyFortressReviewerToken(readOnly,'appeal-queue',options);
+  assert.ok(readIdentity.scopes.includes('connecta.appeals.read'));
+  await assert.rejects(()=>verifyFortressReviewerToken(readOnly,'appeal-decision',options),e=>e instanceof FortressOidcError&&e.status===403);
+  clearFortressJwksCacheForTests();
+  const decisionOnly=makeToken({scope:'openid connecta.appeals.decide'});
+  const decisionIdentity=await verifyFortressReviewerToken(decisionOnly,'appeal-decision',options);
+  assert.ok(decisionIdentity.scopes.includes('connecta.appeals.decide'));
+  await assert.rejects(()=>verifyFortressReviewerToken(decisionOnly,'appeal-queue',options),e=>e instanceof FortressOidcError&&e.status===403);
 });
 
 test('requires explicit issuer, audience and client configuration',async()=>{
