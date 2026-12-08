@@ -1139,6 +1139,10 @@ async function route(req, res) {
   }
 
 
+  if (req.method === 'GET' && url.pathname === '/v1/admin/appeals/auth/start') return startFortressReviewerLogin(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/v1/admin/appeals/auth/callback') return completeFortressReviewerLogin(req, res, url);
+  if (req.method === 'POST' && url.pathname === '/v1/admin/appeals/auth/logout') return logoutFortressReviewer(req, res);
+
   if (req.method === 'GET' && url.pathname === '/v1/admin/appeals') {
     const reviewer = await requireAppealReviewerRateLimited(req, res, 'appeal-queue', 30);
     if (!reviewer) return;
