@@ -59,24 +59,20 @@ A passing state-machine result is **permission to perform the final promotion pr
 
 The appeal-review lifecycle has a separate operational acceptance checklist: [`docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md`](docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md). It remains OPEN until owner-secret custody, trusted admin access, TLS/log redaction, abuse monitoring, privacy/retention, fair-review operations and independent security/privacy acceptance are evidenced for the intended runtime. CI success alone does not satisfy this gate.
 
-## Repository CI evidence — appeal lifecycle and reviewer identity
+## Repository CI evidence — FORTRESS OIDC appeal reviewer integration
 
-The appeal lifecycle, individual reviewer authorization, database-backed acceptance suite and browser-CORS isolation passed all six applicable pull-request workflow runs on branch `feat/connecta-safety-appeal-review-v1`, exact source commit `d801d8efad1d291f90e3c46a061de7d5baffe1f5` (2026-12-07).
+The appeal lifecycle and FORTRESS OIDC relying-party integration passed all six applicable pull-request workflows on branch `feat/connecta-safety-appeal-review-v1`, exact source commit `b6628183f65b6ba15e607699fe61c834dab24399` (2026-12-08).
 
 Verified checks on this exact SHA:
-- CONNECTA CI — engine/web verification and owned-stack database acceptance (`47869358249`).
-- CONNECTA CI — runtime and readiness contract (`47869358000`).
-- IZAKHONO Builder CI — repository validation (`47869358043`).
-- OpenAI Independence CI (`47869358429`).
-- NODE01 Architecture Invariant (`47869358040`).
-- IZAKHONO Application Manifest Validation (`47869358050`).
+- CONNECTA CI — engine build, single-container bundle, owned-stack boot, schema bootstrap, database-backed appeal acceptance, web-to-engine runtime, recovery and backup/restore (`48060806799`).
+- CONNECTA CI — web typecheck/build, engine syntax/unit tests, compose topology, readiness gates and runtime manifest checks (`48060806950`).
+- IZAKHONO Builder CI — repository validation (`48060806930`).
+- OpenAI Independence CI (`48060806690`).
+- NODE01 Architecture Invariant (`48060806910`).
+- IZAKHONO Application Manifest Validation (`48060806738`).
 
-The database-backed acceptance covers distinct reviewer identities and audit subjects, individual queue/decision permissions, expired and revoked sessions, absent and revoked grants, forged caller identity, browser-CORS exclusion, reviewer-specific rate limits, transactional appeal decisions and existing scoped-restoration/concurrency behavior. This is repository CI evidence only. It is not runtime, independent security, privacy, edge/TLS, external HTTPS or production-readiness evidence and does not close the separate appeal security/privacy checklist.
+CONNECTA reviewer routes now accept only FORTRESS RS256 access tokens with exact issuer, dedicated audience and client ID, access-token type, bounded lifetime, fresh `auth_time`, `urn:fortress:loa:2`, `otp`, and the permission-specific scope. Queue read requires `connecta.appeals.read`; decisions require `connecta.appeals.decide`. Reviewer attribution is the immutable `iss|sub` pair. CONNECTA local-account sessions and shared owner-key possession are rejected as reviewer credentials.
 
-## Current boundary
+FORTRESS verifier unit tests cover signature/issuer/audience/client/lifetime/MFA/scope validation, unknown/retired key refresh, private-JWK rejection and fail-closed provider unavailability. Database-backed acceptance covers transactional appeal decisions, scoped restoration/concurrency, FORTRESS subject audit attribution, local-session rejection, shared-key-only rejection and invalid-credential throttling.
 
-The canonical product route is provider-neutral:
-
-`IZAKHONO CODE -> APPROVED IZAKHONO SOFTWARE RUNTIME -> PostgreSQL + CONNECTA ENGINE + CONNECTA Web -> FORTRESS -> EDGE/TLS -> IZAKHONO DNS`
-
-Owned compute is preferred; an approved external runtime may be used as a reversible fallback. No physical NODE01 prerequisite exists. Public status remains **NOT YET VERIFIED** until actual runtime, recovery, security, DNS/TLS and independent HTTPS evidence is present.
+This is repository CI evidence only. It does not prove that FORTRESS has been deployed, that issuer/JWKS/client configuration or secrets are provisioned, or that runtime TLS, independent identity proofing, privacy, independent security review, external HTTPS or production readiness have passed. No production deployment, remote migration, DNS/routing change, key provisioning or traffic cutover has occurred.
