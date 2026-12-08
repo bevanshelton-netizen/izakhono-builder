@@ -6,8 +6,6 @@ on:
       - 'products/fortress-identity/**'
       - '.github/workflows/fortress-identity-ci.yml'
   push:
-    branches:
-      - main
     paths:
       - 'products/fortress-identity/**'
       - '.github/workflows/fortress-identity-ci.yml'
