@@ -133,8 +133,9 @@ function applyCors(req, res) {
   const pathname = new URL(req.url, 'http://connecta.local').pathname;
   const appealReviewRoute = pathname === '/v1/admin/appeals'
     || /^\/v1\/admin\/appeals\/[0-9a-f-]+$/i.test(pathname);
-  // Appeal review is a server-to-server operator surface, never a browser CORS API.
-  if (appealReviewRoute) return;
+  const appealAuthRoute = ['/v1/admin/appeals/auth/start', '/v1/admin/appeals/auth/callback', '/v1/admin/appeals/auth/logout'].includes(pathname);
+  // Appeal review and OIDC callback are same-origin operator surfaces, never browser CORS APIs.
+  if (appealReviewRoute || appealAuthRoute) return;
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.setHeader('access-control-allow-origin', origin);
     res.setHeader('vary', 'Origin');
