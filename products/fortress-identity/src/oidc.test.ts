@@ -78,7 +78,7 @@ async function run(){
   } async run(){
     if(this.sql.includes('INSERT INTO oauth_authorization_codes')){const a=this.args;codeRow={id:a[0],code_hash:a[1],client_id:a[2],principal_id:a[3],redirect_uri:a[4],nonce:a[5],code_challenge:a[6],scopes_json:a[7],auth_time:a[8],acr:a[9],amr_json:a[10],expires_at:a[11],created_at:a[12],consumed_at:null};return {success:true,meta:{changes:1}};}
     if(this.sql.includes('UPDATE oauth_authorization_codes')){if(codeRow&&codeRow.id===this.args[1]&&!codeRow.consumed_at&&codeRow.expires_at>this.args[2]){codeRow.consumed_at=this.args[0];return {success:true,meta:{changes:1}};}return {success:true,meta:{changes:0}};}
-    if(this.sql.includes('INSERT INTO oauth_access_sessions')){const a=this.args;accessRow={jti:a[0],client_id:a[1],id:a[2],scopes_json:a[3],expires_at:a[4],created_at:a[5],revoked_at:null};return {success:true,meta:{changes:1}};}
+    if(this.sql.includes('INSERT INTO oauth_access_sessions')){const a=this.args;accessRow={jti:a[0],client_id:a[1],id:a[2],email:principal.email,display_name:principal.display_name,active:1,scopes_json:a[3],expires_at:a[4],created_at:a[5],revoked_at:null};return {success:true,meta:{changes:1}};}
     if(this.sql.includes('UPDATE oauth_access_sessions SET revoked_at')){if(accessRow&&accessRow.jti===this.args[1]&&accessRow.client_id===this.args[2]&&!accessRow.revoked_at){accessRow.revoked_at=this.args[0];return {success:true,meta:{changes:1}};}return {success:true,meta:{changes:0}};}
     return {success:true,meta:{changes:1}};
   }}
