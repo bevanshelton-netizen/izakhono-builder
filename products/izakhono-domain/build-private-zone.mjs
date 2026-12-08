@@ -8,6 +8,24 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const inventoryPath = path.join(root, 'service-endpoints.json');
 const zonePath = path.join(root, 'coredns', 'izakhono.db');
+const REQUIRED_SERVICES = ['ns1', 'mail', 'webmail', 'smtp', 'imap', 'identity', 'cloud', 'pay', 'nav', 'voice'];
+const RFC3339 = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/;
+
+function isPrivateIPv4(address) {
+  if (net.isIP(address) !== 4) return false;
+  const octets = address.split('.').map(Number);
+  const [a, b] = octets;
+  return a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168);
+}
+
+function isValidEvidenceRef(value) {
+  return typeof value === 'string' &&
+    value.trim() === value &&
+    !/\\s/.test(value) &&
+    (/^https:\\/\\/[^/\\s]+\\/.+/.test(value) || /^acceptance:\\/\\/[a-zA-Z0-9._:-]+$/.test(value));
+}
 
 export function validateInventory(inventory) {
   const failures = [];
@@ -38,16 +56,23 @@ export function validateInventory(inventory) {
       failures.push(`service ${name}: allocationStatus must be unallocated or verified`);
       continue;
     }
-    if (typeof service.ipv4 !== 'string' || net.isIP(service.ipv4) !== 4) failures.push(`service ${name}: verified allocation requires a valid IPv4 address`);
-    for (const field of ['executionHostId', 'serviceId', 'evidenceRef']) {
-      if (typeof service[field] !== 'string' || !service[field].trim()) failures.push(`service ${name}: verified allocation requires ${field}`);
+    if (typeof service.ipv4 !== 'string' || !isPrivateIPv4(service.ipv4)) {
+      failures.push(`service ${name}: verified allocation requires an RFC1918 private IPv4 address`);
     }
-    if (typeof service.verifiedAt !== 'string' || !Number.isFinite(Date.parse(service.verifiedAt))) {
-      failures.push(`service ${name}: verified allocation requires an ISO-compatible verifiedAt timestamp`);
+    for (const field of ['executionHostId', 'serviceId']) {
+      if (typeof service[field] !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{2,127}$/.test(service[field])) {
+        failures.push(`service ${name}: verified allocation requires a valid ${field}`);
+      }
+    }
+    if (!isValidEvidenceRef(service.evidenceRef)) {
+      failures.push(`service ${name}: verified allocation requires an https or acceptance evidence reference`);
+    }
+    if (typeof service.verifiedAt !== 'string' || !RFC3339.test(service.verifiedAt) || !Number.isFinite(Date.parse(service.verifiedAt))) {
+      failures.push(`service ${name}: verified allocation requires an RFC3339 timestamp with timezone`);
     }
   }
 
-  for (const required of ['ns1', 'mail', 'webmail', 'smtp', 'imap', 'identity', 'cloud', 'pay', 'nav', 'voice']) {
+  for (const required of REQUIRED_SERVICES) {
     if (!seen.has(required)) failures.push(`inventory: missing required service ${required}`);
   }
   return failures;
@@ -55,7 +80,7 @@ export function validateInventory(inventory) {
 
 export function renderZone(inventory) {
   const failures = validateInventory(inventory);
-  if (failures.length) throw new Error(failures.join('\n'));
+  if (failures.length) throw new Error(failures.join('\\n'));
 
   const lines = [
     '; Generated from service-endpoints.json. Do not edit by hand.',
@@ -73,7 +98,7 @@ export function renderZone(inventory) {
   for (const service of inventory.services) {
     if (service.allocationStatus === 'verified') lines.push(`${service.name} IN A ${service.ipv4}`);
   }
-  return lines.join('\n') + '\n';
+  return lines.join('\\n') + '\\n';
 }
 
 function main() {
