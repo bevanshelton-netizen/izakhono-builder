@@ -265,7 +265,7 @@ function fortressOidcClientReady() {
   try {
     const issuer = new URL(FORTRESS_OIDC_ISSUER);
     const redirect = new URL(FORTRESS_OIDC_REDIRECT_URI);
-    return issuer.protocol === 'https:' && !issuer.search && !issuer.hash
+    return issuer.protocol === 'https:' && !issuer.username && !issuer.password && !issuer.search && !issuer.hash
       && redirect.protocol === 'https:' && redirect.pathname === '/v1/admin/appeals/auth/callback'
       && !redirect.search && !redirect.hash && !redirect.username && !redirect.password;
   } catch { return false; }
@@ -337,11 +337,13 @@ async function completeFortressReviewerLogin(req, res, url) {
       issuer: FORTRESS_OIDC_ISSUER, audience: FORTRESS_OIDC_AUDIENCE, clientId: FORTRESS_OIDC_CLIENT_ID,
       jwksUrl: FORTRESS_OIDC_JWKS_URL || undefined, maxAuthAgeSeconds: FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS,
     });
-    if (!safeTextEqual(idIdentity.subject, accessIdentity.subject) || !Number.isInteger(tokens.expires_in) || tokens.expires_in < 1) {
+    if (!safeTextEqual(idIdentity.subject, accessIdentity.subject) || idIdentity.authTime !== accessIdentity.authTime
+      || idIdentity.assurance !== accessIdentity.assurance || !Number.isInteger(tokens.expires_in) || tokens.expires_in < 1) {
       return send(res, 401, { ok: false, error: 'FORTRESS ID/access token subject or lifetime mismatch' }, { 'set-cookie': clearState });
     }
     const age = Math.min(tokens.expires_in, 300);
     const csrf = randomBytes(32).toString('base64url');
+    await query("insert into audit_events(actor_subject,event_type,target_type,detail) values($1,'safety.appeal_reviewer_authenticated','appeal_reviewer',$2::jsonb)", [accessIdentity.principal, JSON.stringify({ permission: state.permission, scopes: accessIdentity.scopes })]);
     return redirectResponse(res, safeAppealSuccessRedirect(), [
       clearState,
       cookieHeader(REVIEWER_ACCESS_COOKIE, tokens.access_token, age),
