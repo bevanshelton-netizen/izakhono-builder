@@ -56,6 +56,8 @@ See `../PRIVATE-FAMILY-PLATFORM-ARCHITECTURE-AND-SECURITY-DESIGN.md` for the pro
 
 See `../ADULT-PILOT-API-CONTRACT-AND-PERMISSION-MATRIX.md` for the proposed adult-pilot API surface, action-level permission matrix, error behaviour and adversarial acceptance tests. No API routes are deployed.
 
+See `../ADULT-PILOT-DATA-MODEL-AND-RLS-DESIGN.md` for the proposed tenant data model, row-level security rules, private media controls and adversarial policy tests. This is a design only; no database or RLS policies are deployed.
+
 Both documents are implementation standards, not evidence that the services are live.
 
 ## Private access boundary
