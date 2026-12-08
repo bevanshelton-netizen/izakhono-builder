@@ -122,14 +122,17 @@
       "market": "international",
       "status": "candidate-not-verified",
       "capabilities": [
-        "catalogue",
-        "product-connection",
-        "order-import",
-        "fulfilment",
-        "tracking"
+        "catalogue-search",
+        "variant-query",
+        "stock-query",
+        "warehouse-query",
+        "order-create",
+        "supplier-balance-payment",
+        "tracking",
+        "webhooks"
       ],
-      "paymentProviderCompatibility": "supplier-payment-method-to-be-verified",
-      "notes": "Evaluate WooCommerce integration and test shipment to South Africa and target international markets."
+      "paymentProviderCompatibility": "supplier-payment-uses-CJ-account-balance; separate from iKhokha customer checkout",
+      "notes": "API adapter committed. Needs CJ API key, account/warehouse verification, supplier balance float, destination-specific logistics and sandbox/live sample orders. Not approved or active."
     },
     {
       "id": "south-african-local-supplier-network",
@@ -139,6 +142,59 @@
       "capabilities": [],
       "paymentProviderCompatibility": "not-applicable-to-customer-checkout",
       "notes": "Supplier identity, direct shipping, API, stock accuracy, returns and settlement terms must be individually verified."
+    },
+    {
+      "id": "minglai-wholesalers",
+      "name": "Minglai Wholesalers",
+      "market": "ZA",
+      "status": "candidate-not-verified",
+      "capabilities": [
+        "product-level-dropshipping",
+        "direct-to-customer-shipping"
+      ],
+      "paymentProviderCompatibility": "supplier-payment-method-to-be-verified",
+      "notes": "Public site states R50 standard order service fee and South Africa-only shipping at time of research. Confirm API, stock, product eligibility, returns and terms."
+    },
+    {
+      "id": "threeni",
+      "name": "Threeni Retail Partners",
+      "market": "both",
+      "status": "candidate-not-verified",
+      "capabilities": [
+        "single-unit-orders",
+        "direct-to-customer-shipping",
+        "retail-api",
+        "tracking"
+      ],
+      "paymentProviderCompatibility": "supplier-payment-method-to-be-verified",
+      "notes": "Public page advertises retail API and no MOQ. Verify country coverage, API auth, settlement, returns and end-to-end workflow."
+    },
+    {
+      "id": "dropside",
+      "name": "Dropside Supplier Marketplace",
+      "market": "ZA",
+      "status": "candidate-not-verified",
+      "capabilities": [
+        "supplier-catalogue",
+        "direct-to-customer-shipping"
+      ],
+      "paymentProviderCompatibility": "direct-reseller-to-supplier-payment; confirm supported methods",
+      "notes": "Public supplier page advertises no monthly supplier fee and supplier dispatch, but no automated reseller API was verified."
+    },
+    {
+      "id": "jlog",
+      "name": "JLog",
+      "market": "ZA",
+      "status": "candidate-not-verified",
+      "capabilities": [
+        "woocommerce-api",
+        "warehousing",
+        "pick-pack",
+        "tracking",
+        "returns"
+      ],
+      "paymentProviderCompatibility": "supplier-payment-method-to-be-verified",
+      "notes": "3PL/fulfilment model, not pure zero-stock dropshipping. May require stock at warehouse or inbound supplier stock."
     }
   ],
   "integrations": {
