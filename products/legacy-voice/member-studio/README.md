@@ -54,6 +54,8 @@ See `../INTERNATIONAL-QUALITY-TRUST-AND-PRODUCT-STANDARD.md` for the internation
 
 See `../PRIVATE-FAMILY-PLATFORM-ARCHITECTURE-AND-SECURITY-DESIGN.md` for the proposed tenant model, identity and invitation flows, permission precedence, private media lifecycle, audit design, threat model and release gates. This is a design document only; no backend or database has been provisioned.
 
+See `../ADULT-PILOT-API-CONTRACT-AND-PERMISSION-MATRIX.md` for the proposed adult-pilot API surface, action-level permission matrix, error behaviour and adversarial acceptance tests. No API routes are deployed.
+
 Both documents are implementation standards, not evidence that the services are live.
 
 ## Private access boundary
