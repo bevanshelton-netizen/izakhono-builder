@@ -153,6 +153,21 @@ export async function verifyFortressAccessToken(token, options = {}) {
   };
 }
 
+
+export async function verifyFortressReviewerToken(token, permission, options = {}) {
+  const identity = await verifyFortressAccessToken(token, options);
+  const requiredScope = permission === 'appeal-queue'
+    ? 'connecta.appeals.read'
+    : permission === 'appeal-decision'
+      ? 'connecta.appeals.decide'
+      : null;
+  if (!requiredScope) throw new FortressOidcError('invalid_permission', 500, 'Unknown CONNECTA appeal reviewer permission');
+  if (!identity.scopes.includes(requiredScope)) {
+    throw new FortressOidcError('insufficient_scope', 403, 'FORTRESS reviewer scope is not granted');
+  }
+  return identity;
+}
+
 export function clearFortressJwksCacheForTests() {
   jwksCache.clear();
 }
