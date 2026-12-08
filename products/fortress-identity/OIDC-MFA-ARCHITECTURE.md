@@ -116,10 +116,13 @@ The current implementation adds the following source-level components:
 - D1 schema for fixed client registrations, authorization codes and access-token sessions.
 - Active/retiring/revoked signing-key metadata handling. Public JWKS output is restricted to RSA public modulus and exponent.
 - A mandatory MFA freshness gate: clients marked `require_mfa=1` cannot authorize unless the current session has a fresh MFA timestamp and an `otp` authentication method.
-- Dedicated protocol/crypto tests and a FORTRESS-specific CI workflow.
+- Privileged password login routes `OWNER` and `SECURITY_ADMIN` through TOTP enrollment or challenge before issuing a full session; legacy password-only privileged sessions fail live introspection and refresh.
+- TOTP uses AES-256-GCM encrypted seeds, RFC 6238 HMAC-SHA-1 six-digit codes, time-step replay protection, rate-limited verification and ten single-use recovery codes stored as salted hashes.
+- Recovery-code authentication is attributed as `recovery`, not `otp`, and cannot satisfy CONNECTA's privileged OIDC assurance gate.
+- Dedicated protocol/crypto/MFA tests and a FORTRESS-specific CI workflow.
 
-The checkpoint is intentionally incomplete:
-- The existing password login does not yet issue an MFA-authenticated session. Therefore the `require_mfa=1` gate blocks privileged OIDC authorization until MFA enrollment/challenge/recovery are implemented.
+The checkpoint remains incomplete:
+- Identity-proofed factor reset, recovery-code regeneration, encryption-key rotation and a complete lost-device recovery process are still missing.
 - Invitation, provisioning, role lifecycle and audited client registration workflows are still missing.
 - No production client, OIDC keyset, issuer routing, DNS, secret or remote D1 migration has been configured.
 - CONNECTA has not yet been changed to validate FORTRESS OIDC tokens and bind immutable `iss` + `sub` identities.
