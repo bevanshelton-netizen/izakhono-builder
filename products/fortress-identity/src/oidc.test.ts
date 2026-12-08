@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { handleOidc, oidcInternals } from './oidc';
 
-const unusedDb = { prepare(){ return { bind(){ return this; }, async first(){ return null; }, async run(){ return { success:true, meta:{changes:0} }; } }; }, async batch(){ return []; } } as any;
+const unusedDb = { prepare(sql:string){ return { bind(){ return this; }, async first(){ return sql.includes('RETURNING attempts')?{attempts:1}:null; }, async run(){ return { success:true, meta:{changes:0} }; } }; }, async batch(){ return []; } } as any;
 
 async function run(){
   const pair = await crypto.subtle.generateKey({ name:'RSASSA-PKCS1-v1_5', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:'SHA-256' }, true, ['sign','verify']);
