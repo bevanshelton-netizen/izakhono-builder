@@ -249,6 +249,8 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
 }
 async function userinfo(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'GET' && req.method !== 'POST') return formError('method_not_allowed', 405);
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  if (!await oidcRateLimit(env, 'oidc-userinfo-ip:' + await sha256(ip), 600)) return formError('slow_down', 429);
   const token = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return formError('invalid_token', 401);
   let untrusted: Record<string, any>;
