@@ -78,7 +78,8 @@ async function verifyJwt(env: OidcEnv, token: string, expectedAudience: string):
     if (header.alg !== 'RS256' || header.typ !== 'JWT' || !header.kid) return null;
     const set = keySet(env), key = set.keys.find(k => k.kid === header.kid && k.status !== 'revoked');
     if (!key || (key.status === 'retiring' && (!key.publishUntil || key.publishUntil < nowSeconds()))) return null;
-    const pub = await crypto.subtle.importKey('jwk', key.publicJwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const publicOnly = { kty: 'RSA', n: key.publicJwk.n, e: key.publicJwk.e, ext: true };
+    const pub = await crypto.subtle.importKey('jwk', publicOnly, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pub, unb64u(parts[2]), te.encode(parts[0] + '.' + parts[1]))) return null;
     const now = nowSeconds();
     if (claims.iss !== issuer(env) || claims.aud !== expectedAudience || typeof claims.sub !== 'string' || typeof claims.jti !== 'string' ||
