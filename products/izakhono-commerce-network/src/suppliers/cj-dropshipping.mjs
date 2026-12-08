@@ -94,6 +94,37 @@ export class CJDropshippingClient {
     return this.accessToken;
   }
 
+  async searchProducts({ keyword, page = 1, size = 20, countryCode, verifiedWarehouse = 1, minimumInventory = 1 } = {}) {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (keyword) params.set("keyWord", keyword);
+    if (countryCode) params.set("countryCode", countryCode);
+    if (verifiedWarehouse !== null && verifiedWarehouse !== undefined) params.set("verifiedWarehouse", String(verifiedWarehouse));
+    if (minimumInventory !== null && minimumInventory !== undefined) params.set("startWarehouseInventory", String(minimumInventory));
+    params.set("features", "enable_description,enable_category");
+    const payload = await this.rawRequest("/product/listV2?" + params.toString());
+    return payload.data || { content: [] };
+  }
+
+  async getGlobalWarehouses() {
+    const payload = await this.rawRequest("/product/globalWarehouseList");
+    return payload.data || [];
+  }
+
+  async getVariant(vid, includeInventory = true) {
+    if (!vid) throw new CJDropshippingError("CJ variant ID is required", "CJ_VARIANT_ID_REQUIRED");
+    const params = new URLSearchParams({ vid });
+    if (includeInventory) params.set("features", "enable_inventory");
+    const payload = await this.rawRequest("/product/variant/queryByVid?" + params.toString());
+    if (!payload.data) throw new CJDropshippingError("CJ variant was not found", "CJ_VARIANT_NOT_FOUND");
+    return payload.data;
+  }
+
+  async getVariantStock(vid) {
+    if (!vid) throw new CJDropshippingError("CJ variant ID is required", "CJ_VARIANT_ID_REQUIRED");
+    const payload = await this.rawRequest("/product/stock/queryByVid?vid=" + encodeURIComponent(vid));
+    return payload.data || [];
+  }
+
   async getBalance() {
     const payload = await this.rawRequest("/shopping/pay/getBalance");
     const amount = Number(payload.data?.amount);
