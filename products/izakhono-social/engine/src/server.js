@@ -273,7 +273,7 @@ function fortressOidcClientReady() {
 
 function safeAppealSuccessRedirect() {
   const value = CONNECTA_OIDC_SUCCESS_REDIRECT;
-  return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\\\') ? value : '/admin/appeals';
+  return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/admin/appeals';
 }
 
 async function startFortressReviewerLogin(req, res, url) {
