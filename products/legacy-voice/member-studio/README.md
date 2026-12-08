@@ -28,6 +28,7 @@ Prices and feature limits are proposals pending customer validation, provider qu
 ## Scope in this release
 - Responsive member dashboard shell with premium ivory / botanical green / champagne palette and metallic-silver accents.
 - Navigation concept for overview, recording studio, stories, photo memories, scheduled messages, family circle, guardianship, permissions and profile.
+- Multi-generational heritage preview covering a family heritage tree, family timeline, voices of elders, traditions and knowledge, letters to future generations, Heritage Books and an age-appropriate descendant journey.
 - Sample content only; all sample records and counts are illustrative.
 - Explicit preview disclosures wherever a member-facing function is not connected.
 
@@ -46,6 +47,8 @@ This is a static, interactive UI preview. It does **not** create accounts, captu
 
 ## Next engineering gates
 1. IZAKHONO-owned runtime and source-of-truth provisioning.
+2. Implement the family heritage data model: flexible relationship labels, family branches, contributor attribution, story-to-person links, timeline events and per-collection permissions.
+3. Design guardian-managed descendant access with age-appropriate controls, child safeguarding, no open contact with unknown adults and privacy review.
 2. Threat model, privacy architecture, encryption, backup/restore and access-control review.
 3. Member authentication and verified account recovery.
 4. Private media storage with direct secure uploads and retention/export/deletion workflows.
