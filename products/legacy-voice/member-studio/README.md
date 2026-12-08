@@ -1,20 +1,13 @@
-# LEGACY VOICE — Member Studio Preview
+# LEGACY VOICE — Private Family Studio Preview
 
-This is the member-experience UI prototype for LEGACY VOICE.
+This is an internal member-experience UI prototype for a **private, invitation-only family heritage platform**. It is not a public consumer product. This static prototype has no real authentication or access control and must never be used with real family information.
 
 ## Product promise
 LEGACY VOICE is designed to be a useful family heritage service throughout life—not a death-care product and not a paywall around a person's own memories. Members should receive practical value from their first session, and the archive should become more meaningful as they add stories and invite family.
 
-## Proposed membership structure
-Commercial proposals are documented in `../COMMERCIAL-OFFER-AND-UNIT-ECONOMICS.md`. The customer-facing comparison preview is `../pricing/index.html`.
+## Private family engagement model
 
-- Discover — free, meaningful starter experience.
-- Personal — proposed R99/month or R990/year.
-- Family — proposed R199/month or R1,990/year; intended flagship.
-- Premium — proposed R349/month or R3,490/year.
-- Heritage Books and Legacy Concierge — optional, separately priced services.
-
-Prices and feature limits are proposals pending customer validation, provider quotations, storage/transcription cost modelling and legal review. No payment or debit-order collection is currently active.
+The confidential commercial framework is documented in `../PRIVATE-FAMILY-SERVICE-AND-PRESERVATION-SCHEDULE.md`. There is no public pricing page, public plan comparison, open registration or self-service checkout. Family engagements are privately scoped, quoted and governed by a written agreement.
 
 ## Customer value principles
 - Every paid tier includes original-file retrieval and a usable export path; cancellation must not trap family memories.
@@ -57,12 +50,16 @@ These are static experience previews with illustrative content. They do not save
 
 See `../GENERATIONS-EXPERIENCE-EXCELLENCE-BUILD-BLUEPRINT.md` for the end-to-end experience standard, data model, permissions, descendant experience, release sequence, security requirements and acceptance tests. It is an implementation blueprint, not evidence that those services are live.
 
+## Private access boundary
+
+The prototype is not authentication. The Vercel project has deployment-level SSO protection enabled for all deployment targets. Before real family onboarding, implement application-level authentication, family-level tenant isolation, verified invitations, role-based access and audit logging. A Vercel team login is only a developer/owner deployment gate; it is not the final family-member sign-in system.
+
 ## Safety boundary
 This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, collect payments or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
 
-## Customer-facing pricing preview
+## Confidential family service schedule
 
-`../pricing/index.html` presents the proposed Discover, Personal, Family and Premium plans, optional Heritage Books and Concierge services, and customer protections. It is a concept page only: prices are hypotheses, and there is no checkout, registration or payment collection.
+`../PRIVATE-FAMILY-SERVICE-AND-PRESERVATION-SCHEDULE.md` is an internal-only framework for private family engagements, confidential quotations, preservation terms, family authority, billing and release gates. Do not publish it or expose it through a public site.
 
 ## Next engineering gates
 1. IZAKHONO-owned runtime and source-of-truth provisioning.
