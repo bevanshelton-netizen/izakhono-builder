@@ -14,13 +14,15 @@ The appeal lifecycle CI suite proves transactional and database behavior. It doe
 
 - [x] Select the IZAKHONO-owned FORTRESS Identity service as the trusted operator identity authority.
 - [x] CONNECTA reviewer routes validate FORTRESS RS256 access tokens against configured issuer, dedicated audience, client ID and HTTPS JWKS.
+- [x] Add server-side Authorization Code + PKCE start/callback/logout routes; validate signed state, ID-token nonce and access-token subject/assurance, and keep access tokens in short-lived HttpOnly cookies with CSRF protection for cookie-authenticated decisions.
 - [x] Require access-token type, expiry/issued-at, subject, token ID, fresh authentication time, `urn:fortress:loa:2` assurance and `otp` authentication method.
 - [x] Enforce distinct `connecta.appeals.read` and `connecta.appeals.decide` scopes. FORTRESS grants scopes per principal; CONNECTA checks them on each request.
 - [x] Reject local CONNECTA sessions and shared `CONNECTA_OWNER_KEY` possession as reviewer credentials. There is no local-account fallback.
 - [x] Derive stored reviewer/audit attribution from immutable FORTRESS `iss` + `sub` after signature and claim validation; never accept caller-supplied identity.
 - [x] Keep privileged appeal routes outside browser CORS.
 - [ ] Merge and independently accept FORTRESS OIDC/MFA provider implementation in [PR #968](https://github.com/bevanshelton-netizen/izakhono-builder/pull/968).
-- [ ] Configure and verify the real FORTRESS issuer, JWKS URL, dedicated CONNECTA audience/client ID, TLS and signing-key rotation in the approved runtime.
+- [ ] Configure and verify the real FORTRESS issuer, JWKS URL, dedicated CONNECTA audience/client ID, confidential client secret, exact callback URI, state secret, TLS and signing-key rotation in the approved runtime.
+- [ ] Verify the existing FORTRESS/Creator interactive sign-in surface is available before the authorization request; the provider authorize endpoint requires an authenticated FORTRESS session.
 - [ ] Provision the CONNECTA client and per-reviewer scopes through FORTRESS's audited owner/admin workflows; validate external identity-proofing records and secure invitation delivery.
 - [ ] Verify invalid signature, wrong issuer/audience/client, unknown/retired key, expiry, stale/missing OTP, insufficient/revoked scope, provider outage and rate-limit failure all fail closed in the approved runtime.
 - [ ] Verify TLS is enforced at every hop and bearer credentials are redacted from proxy, application, tracing, error and support logs.
@@ -65,18 +67,18 @@ For each completed item, record the verifier, date, release SHA, environment and
 
 [PR #968](https://github.com/bevanshelton-netizen/izakhono-builder/pull/968) implements the FORTRESS OIDC provider, RS256/JWKS, Authorization Code + PKCE, privileged TOTP, single-use recovery codes, client/scope administration and principal lifecycle workflows. Its six applicable CI workflows pass on the recorded branch head, but the PR is not merged or independently security-accepted.
 
-[PR #932](https://github.com/bevanshelton-netizen/izakhono-builder/pull/932) integrates CONNECTA as a FORTRESS relying party. The reviewer guard validates RS256 signature, exact issuer, dedicated audience and client ID, access-token type, token lifetime, immutable subject, fresh authentication time, `urn:fortress:loa:2`, `otp` and the permission-specific scope. Queue read requires `connecta.appeals.read`; decisions require `connecta.appeals.decide`. Reviewer attribution is stored as the immutable `iss|sub` pair. CONNECTA local account sessions and shared owner-key possession are not accepted as fallback reviewer credentials.
+[PR #932](https://github.com/bevanshelton-netizen/izakhono-builder/pull/932) integrates CONNECTA as a FORTRESS relying party. CONNECTA now has server-side OIDC start/callback/logout routes using state, nonce and PKCE S256; it validates the ID-token nonce and access-token RS256 signature, exact issuer, dedicated audience and client ID, access-token type, token lifetime, immutable subject, fresh authentication time, `urn:fortress:loa:2`, `otp` and the permission-specific scope. Access tokens remain in short-lived HttpOnly cookies; cookie-authenticated decisions require same-origin CSRF validation. Queue read requires `connecta.appeals.read`; decisions require `connecta.appeals.decide`. Reviewer attribution is stored as the immutable `iss|sub` pair. CONNECTA local account sessions and shared owner-key possession are not accepted as fallback reviewer credentials.
 
 This is source implementation and CI evidence, not production identity assurance. The runtime has not been configured with the verified FORTRESS issuer, JWKS URL, dedicated client ID/audience or TLS. The FORTRESS provider has not been deployed or independently accepted. Invitation records require an external identity-verification reference, but FORTRESS does not independently validate the proofing record; invitation delivery is manual. Owner break-glass recovery and MFA encryption-key rotation also remain open.
 
 - [x] Select FORTRESS as the IZAKHONO-owned operator identity authority.
 - [x] Implement FORTRESS OIDC Authorization Code + PKCE, RS256/JWKS, privileged TOTP and audited client/scope/principal administration in PR #968.
-- [x] Integrate CONNECTA RS256 token validation, dedicated audience/client checks, fresh OTP assurance and separate queue/decision scopes in PR #932.
+- [x] Integrate CONNECTA server-side Authorization Code + PKCE, state/nonce validation, RS256 token validation, dedicated audience/client checks, fresh OTP assurance and separate queue/decision scopes in PR #932.
 - [x] Reject CONNECTA local sessions and shared owner-key-only access for privileged appeal routes.
 - [x] Derive audit attribution from verified FORTRESS `iss` + `sub`, not caller-supplied fields.
 - [x] Add unit coverage for FORTRESS signature/issuer/audience/client/lifetime/MFA/scope/JWKS rotation and fail-closed behavior.
 - [ ] Merge and independently accept both provider and relying-party code after human review.
-- [ ] Provision the FORTRESS runtime, signing keys, MFA encryption key and dedicated CONNECTA client on verified IZAKHONO-owned infrastructure first.
+- [ ] Provision the FORTRESS runtime, signing keys, MFA encryption key and dedicated CONNECTA client on verified IZAKHONO-owned infrastructure first, including the existing FORTRESS/Creator sign-in flow needed before `/oauth/authorize` can complete.
 - [ ] Complete owner break-glass recovery, MFA key rotation/re-encryption, independent identity-proofing validation and secure invitation delivery.
 - [ ] Run full runtime integration tests for valid/revoked reviewers, scope revocation, key rotation, provider outage, TLS and log redaction.
 - [ ] Obtain independent security/privacy review and retain sanitized runtime evidence.
