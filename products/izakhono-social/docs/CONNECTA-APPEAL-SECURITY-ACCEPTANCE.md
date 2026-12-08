@@ -12,13 +12,19 @@ The appeal lifecycle CI suite proves transactional and database behavior. It doe
 
 ## 1. Reviewer authentication and session security
 
-- [x] Select the IZAKHONO-owned FORTRESS Identity service as the intended trusted operator identity authority. Its production trust boundary is NOT YET ACCEPTED: FORTRESS does not currently provide the required OIDC, asymmetric JWKS signing, privileged MFA, or complete reviewer provisioning/lifecycle controls. Track delivery in [FORTRESS OIDC issue #967](https://github.com/bevanshelton-netizen/izakhono-builder/issues/967).
-- [ ] Verify that reviewer access requires an individually authenticated session and a server-managed, non-revoked `appeal_reviewers` grant. Shared `CONNECTA_OWNER_KEY` possession alone must not authorize appeal queue reads or decisions.
-- [ ] Establish the assurance standard for reviewer identity (including MFA or equivalent controls where required), account recovery, session expiry, session revocation and emergency disable.
-- [ ] Ensure reviewer accounts are provisioned only through an approved, restricted process; public self-registration must never confer reviewer privileges.
-- [ ] Verify TLS is enforced at every hop and that bearer credentials are redacted from proxy, application, tracing, error and support logs.
-- [ ] Confirm privileged routes are not exposed through public UI routes or unrestricted cross-origin clients. CORS allow-list entries must be exact trusted origins.
-- [ ] Verify unauthenticated, invalid, expired, revoked-session, revoked-grant and insufficient-permission requests cannot read the queue or decide appeals. Capture sanitized evidence only.
+- [x] Select the IZAKHONO-owned FORTRESS Identity service as the trusted operator identity authority.
+- [x] CONNECTA reviewer routes validate FORTRESS RS256 access tokens against configured issuer, dedicated audience, client ID and HTTPS JWKS.
+- [x] Require access-token type, expiry/issued-at, subject, token ID, fresh authentication time, `urn:fortress:loa:2` assurance and `otp` authentication method.
+- [x] Enforce distinct `connecta.appeals.read` and `connecta.appeals.decide` scopes. FORTRESS grants scopes per principal; CONNECTA checks them on each request.
+- [x] Reject local CONNECTA sessions and shared `CONNECTA_OWNER_KEY` possession as reviewer credentials. There is no local-account fallback.
+- [x] Derive stored reviewer/audit attribution from immutable FORTRESS `iss` + `sub` after signature and claim validation; never accept caller-supplied identity.
+- [x] Keep privileged appeal routes outside browser CORS.
+- [ ] Merge and independently accept FORTRESS OIDC/MFA provider implementation in [PR #968](https://github.com/bevanshelton-netizen/izakhono-builder/pull/968).
+- [ ] Configure and verify the real FORTRESS issuer, JWKS URL, dedicated CONNECTA audience/client ID, TLS and signing-key rotation in the approved runtime.
+- [ ] Provision the CONNECTA client and per-reviewer scopes through FORTRESS's audited owner/admin workflows; validate external identity-proofing records and secure invitation delivery.
+- [ ] Verify invalid signature, wrong issuer/audience/client, unknown/retired key, expiry, stale/missing OTP, insufficient/revoked scope, provider outage and rate-limit failure all fail closed in the approved runtime.
+- [ ] Verify TLS is enforced at every hop and bearer credentials are redacted from proxy, application, tracing, error and support logs.
+- [ ] Confirm no public UI route or unrestricted cross-origin client can reach privileged review endpoints.
 
 ## 2. Abuse resistance and availability
 
@@ -32,8 +38,8 @@ The appeal lifecycle CI suite proves transactional and database behavior. It doe
 
 - [ ] Publish a clear notice explaining why appeal statements and review records are collected, who can access them, how they are used, and how users can raise a privacy concern.
 - [ ] Define and approve retention periods for appeal statements, reviewer notes, decision metadata and audit events. Document lawful holds and deletion/erasure exceptions.
-- [ ] Provision each named reviewer through the approved identity and account-provisioning boundary, then issue an individual, non-revoked `appeal_reviewers` grant through a restricted, audited administrative process. Explicitly grant only `can_read_queue` and/or `can_decide` as required.
-- [ ] Verify read-only reviewers cannot decide appeals, revocation preserves grant history, and regranting creates a new auditable grant row.
+- [ ] Provision each named reviewer through FORTRESS after the approved identity-proofing process, then issue only the individual `connecta.appeals.read` and/or `connecta.appeals.decide` scope through its restricted, audited owner/admin workflow.
+- [ ] Verify queue-read-only principals cannot decide appeals, scope revocation is immediately enforced by CONNECTA authorization/userinfo checks, and regranting creates a new auditable grant event.
 - [ ] Verify individually authenticated reviewer sessions are required, shared owner keys alone are rejected, revoked grants are immediately denied, and queue-read/decision audit records use the verified server-side reviewer subject rather than caller-supplied identity.
 - [ ] Confirm appeal statements and reviewer notes are excluded from advertising, behavioural profiling, engagement ranking, model training and unrelated product analytics.
 - [ ] Verify database backups, exports, support tooling and logs preserve the same access controls and retention policy. Avoid copying appeal text into logs.
@@ -55,23 +61,24 @@ For each completed item, record the verifier, date, release SHA, environment and
 
 ## 6. Individual reviewer identity — explicit release blocker
 
-**Status: OPEN — partial code implementation exists; trusted identity acceptance is not complete.**
+**Status: OPEN — the relying-party and provider implementations are in separate unmerged PRs; no production identity boundary is configured.**
 
-At this revision, the appeal routes no longer authorize access with `CONNECTA_OWNER_KEY`. They require a CONNECTA local-account bearer session plus a server-managed `appeal_reviewers` grant. Queue-read and decision records derive the actor from the authenticated account UUID, and queue-read/decision permissions are separate. The branch acceptance script exercises distinct reviewer attribution, expired/revoked sessions, revoked grants, read-only permissions and spoofed identity fields.
+[PR #968](https://github.com/bevanshelton-netizen/izakhono-builder/pull/968) implements the FORTRESS OIDC provider, RS256/JWKS, Authorization Code + PKCE, privileged TOTP, single-use recovery codes, client/scope administration and principal lifecycle workflows. Its six applicable CI workflows pass on the recorded branch head, but the PR is not merged or independently security-accepted.
 
-This is meaningful progress, but it does **not** complete the required trusted operator identity boundary. CONNECTA currently has its own local account/password and session system, including public registration; no approved external operator identity provider, reviewer-only account-provisioning boundary, MFA/identity-assurance standard, or independently verified runtime configuration is evidenced in this repository. Reviewer grants are currently provisioned through restricted database administration rather than a reviewed operator access-management workflow. A CONNECTA account UUID proves which local account session was used; by itself it does not prove the named human reviewer has been vetted or strongly authenticated.
+[PR #932](https://github.com/bevanshelton-netizen/izakhono-builder/pull/932) integrates CONNECTA as a FORTRESS relying party. The reviewer guard validates RS256 signature, exact issuer, dedicated audience and client ID, access-token type, token lifetime, immutable subject, fresh authentication time, `urn:fortress:loa:2`, `otp` and the permission-specific scope. Queue read requires `connecta.appeals.read`; decisions require `connecta.appeals.decide`. Reviewer attribution is stored as the immutable `iss|sub` pair. CONNECTA local account sessions and shared owner-key possession are not accepted as fallback reviewer credentials.
 
-Track the CONNECTA application-layer reviewer controls in [Issue #961](https://github.com/bevanshelton-netizen/izakhono-builder/issues/961). The selected identity authority is the IZAKHONO-owned FORTRESS Identity service; its OIDC/MFA delivery and independent acceptance are tracked in [Issue #967](https://github.com/bevanshelton-netizen/izakhono-builder/issues/967). FORTRESS is the selected provider, not a currently verified production OIDC provider.
+This is source implementation and CI evidence, not production identity assurance. The runtime has not been configured with the verified FORTRESS issuer, JWKS URL, dedicated client ID/audience or TLS. The FORTRESS provider has not been deployed or independently accepted. Invitation records require an external identity-verification reference, but FORTRESS does not independently validate the proofing record; invitation delivery is manual. Owner break-glass recovery and MFA encryption-key rotation also remain open.
 
-- [x] Select FORTRESS Identity as the intended IZAKHONO-owned operator identity authority.
-- [ ] Implement and independently accept FORTRESS OIDC discovery, Authorization Code + PKCE, asymmetric signing/JWKS, MFA and restricted reviewer lifecycle controls (Issue #967).
-- [ ] Register CONNECTA with its own OIDC audience and least-privilege reviewer scopes/roles; validate issuer, audience, signature, active subject and MFA assurance server-side.
-- [x] Require an individual CONNECTA account session and a server-managed reviewer grant; shared owner-key-only access is rejected in branch acceptance tests.
-- [x] Enforce separate least-privilege queue-read and decision permissions in the route guard.
-- [x] Derive the audit actor and stored reviewer subject from the authenticated server-side account, not caller-supplied headers or body fields.
-- [x] Add branch acceptance coverage for distinct reviewer identities, expired/revoked sessions, revoked grants, insufficient permissions and identity-spoofing attempts.
-- [ ] Establish trusted reviewer identity proofing, restricted provisioning, MFA or equivalent assurance, and session/account lifecycle controls.
-- [ ] Verify per-reviewer revocation, periodic access review, and fail-closed behavior in the approved identity boundary.
-- [ ] Obtain independent security review and retain sanitized runtime evidence.
+- [x] Select FORTRESS as the IZAKHONO-owned operator identity authority.
+- [x] Implement FORTRESS OIDC Authorization Code + PKCE, RS256/JWKS, privileged TOTP and audited client/scope/principal administration in PR #968.
+- [x] Integrate CONNECTA RS256 token validation, dedicated audience/client checks, fresh OTP assurance and separate queue/decision scopes in PR #932.
+- [x] Reject CONNECTA local sessions and shared owner-key-only access for privileged appeal routes.
+- [x] Derive audit attribution from verified FORTRESS `iss` + `sub`, not caller-supplied fields.
+- [x] Add unit coverage for FORTRESS signature/issuer/audience/client/lifetime/MFA/scope/JWKS rotation and fail-closed behavior.
+- [ ] Merge and independently accept both provider and relying-party code after human review.
+- [ ] Provision the FORTRESS runtime, signing keys, MFA encryption key and dedicated CONNECTA client on verified IZAKHONO-owned infrastructure first.
+- [ ] Complete owner break-glass recovery, MFA key rotation/re-encryption, independent identity-proofing validation and secure invitation delivery.
+- [ ] Run full runtime integration tests for valid/revoked reviewers, scope revocation, key rotation, provider outage, TLS and log redaction.
+- [ ] Obtain independent security/privacy review and retain sanitized runtime evidence.
 
-Do not describe this as a complete identity-provider integration. The identity blocker remains OPEN until the approved trust boundary and human reviewer assurance are implemented and independently verified.
+Do not describe reviewer identity integration as production-ready. Keep this gate OPEN until the FORTRESS provider and CONNECTA relying party are merged, independently reviewed, configured and verified in the approved runtime.
