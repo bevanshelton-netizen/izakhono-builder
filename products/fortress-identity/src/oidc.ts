@@ -285,4 +285,4 @@ export async function handleOidc(req: Request, env: OidcEnv): Promise<Response> 
     return formError('temporarily_unavailable', 503);
   }
 }
-export const oidcInternals = { b64u, unb64u, sha256, keySet, signJwt, verifyJwt };
+export const oidcInternals = { b64u, unb64u, sha256, keySet, signJwt, verifyJwt, hasScopeGrants };
