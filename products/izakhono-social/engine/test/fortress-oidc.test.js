@@ -6,6 +6,7 @@ import {
   FortressOidcError,
   verifyFortressAccessToken,
   verifyFortressReviewerToken,
+  verifyFortressIdToken,
 } from '../src/fortress-oidc.js';
 
 const issuer='https://fortress.example.test';
@@ -106,6 +107,21 @@ test('enforces separate FORTRESS queue-read and appeal-decision scopes',async()=
   const decisionIdentity=await verifyFortressReviewerToken(decisionOnly,'appeal-decision',options);
   assert.ok(decisionIdentity.scopes.includes('connecta.appeals.decide'));
   await assert.rejects(()=>verifyFortressReviewerToken(decisionOnly,'appeal-queue',options),e=>e instanceof FortressOidcError&&e.status===403);
+});
+
+
+test('validates FORTRESS ID-token audience, nonce and OTP assurance',async()=>{
+  clearFortressJwksCacheForTests();
+  const nonce='connecta-login-nonce-123';
+  const header=Buffer.from(JSON.stringify({alg:'RS256',typ:'JWT',kid:jwk.kid})).toString('base64url');
+  const claims={iss:issuer,aud:clientId,sub:'immutable-subject-123',jti:'id-jti-123',iat:now,exp:now+300,auth_time:now,nonce,acr:'urn:fortress:loa:2',amr:['pwd','otp']};
+  const payload=Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const input=header+'.'+payload;
+  const idToken=input+'.'+sign('RSA-SHA256',Buffer.from(input),privateKey).toString('base64url');
+  const identity=await verifyFortressIdToken(idToken,{issuer,clientId,nonce,jwksUrl,fetchImpl,now});
+  assert.equal(identity.subject,'immutable-subject-123');
+  await assert.rejects(()=>verifyFortressIdToken(idToken,{issuer,clientId,nonce:'wrong-nonce',jwksUrl,fetchImpl,now}),e=>e instanceof FortressOidcError&&e.status===401);
+  await assert.rejects(()=>verifyFortressIdToken(idToken,{issuer,clientId:'wrong-client',nonce,jwksUrl,fetchImpl,now}),e=>e instanceof FortressOidcError&&e.status===401);
 });
 
 test('requires explicit issuer, audience and client configuration',async()=>{
