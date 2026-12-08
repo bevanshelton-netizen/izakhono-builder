@@ -62,7 +62,7 @@ async function run(){
 
   // End-to-end Authorization Code + PKCE, token, userinfo, revocation and replay test using a stateful D1 test double.
   const clientSecret=oidcInternals.b64u(crypto.getRandomValues(new Uint8Array(32)));
-  const client={client_id:'connecta-test',client_name:'CONNECTA test',client_secret_hash:await oidcInternals.sha256(clientSecret),audience:'connecta-appeals-test',redirect_uris_json:JSON.stringify(['https://connecta.example/callback']),allowed_scopes_json:JSON.stringify(['openid','profile','email']),require_mfa:1,enabled:1};
+  const client={client_id:'connecta-test',client_name:'CONNECTA test',client_secret_hash:await oidcInternals.sha256(clientSecret),audience:'connecta-appeals-test',redirect_uris_json:JSON.stringify(['https://connecta.example/callback']),allowed_scopes_json:JSON.stringify(['openid','profile','email','connecta.appeals.read']),require_mfa:1,enabled:1};
   const verifier=oidcInternals.b64u(crypto.getRandomValues(new Uint8Array(32))),challenge=await oidcInternals.sha256(verifier),flowNow=Math.floor(Date.now()/1000);
   const principal={id:'principal-flow',tenant_id:'tenant-flow',email:'reviewer@example.test',display_name:'Reviewer',role:'ANALYST',active:1};
   let codeRow:any=null,accessRow:any=null;
@@ -70,6 +70,7 @@ async function run(){
   class FlowStatement { sql:string; args:unknown[]=[]; constructor(sql:string){this.sql=sql;} bind(...args:unknown[]){this.args=args;return this;} async first(){
     if(this.sql.includes('RETURNING attempts'))return {attempts:1};
     if(this.sql.includes('FROM oauth_clients'))return this.args[0]===client.client_id?client:null;
+    if(this.sql.includes('FROM oauth_principal_scopes'))return {id:'scope-grant-read'};
     if(this.sql.includes('FROM refresh_sessions s JOIN principals p'))return sessionRow;
     if(this.sql.includes('FROM oauth_authorization_codes'))return codeRow&&codeRow.code_hash===this.args[0]&&codeRow.client_id===this.args[1]&&!codeRow.consumed_at&&codeRow.expires_at>Number(this.args[2])?codeRow:null;
     if(this.sql.includes('FROM principals WHERE id'))return this.args[0]===principal.id?principal:null;
@@ -90,7 +91,7 @@ async function run(){
   const sessionSignature=oidcInternals.b64u(new Uint8Array(await crypto.subtle.sign('HMAC',sessionHmac,new TextEncoder().encode(sessionHead+'.'+sessionBody))));
   const flowSession=sessionHead+'.'+sessionBody+'.'+sessionSignature;
   const authorizeUrl=new URL('https://fortress.example.test/oauth/authorize');
-  for(const [k,v] of Object.entries({client_id:client.client_id,redirect_uri:'https://connecta.example/callback',response_type:'code',scope:'openid profile email',state:'state-flow-1',nonce:'nonce-flow-1',code_challenge:challenge,code_challenge_method:'S256'}))authorizeUrl.searchParams.set(k,v);
+  for(const [k,v] of Object.entries({client_id:client.client_id,redirect_uri:'https://connecta.example/callback',response_type:'code',scope:'openid profile email connecta.appeals.read',state:'state-flow-1',nonce:'nonce-flow-1',code_challenge:challenge,code_challenge_method:'S256'}))authorizeUrl.searchParams.set(k,v);
   const authorization=await handleOidc(new Request(authorizeUrl.toString(),{headers:{cookie:'__Host-izakhono_session='+flowSession}}),flowEnv as any);
   assert.equal(authorization.status,302,'valid authenticated MFA session receives an authorization code');
   const callback=new URL(authorization.headers.get('location')!);
