@@ -84,7 +84,149 @@ async function adminChangePrincipalRole(r:Request,e:Env){if(r.method!=='POST')re
 async function adminDisablePrincipal(r:Request,e:Env){if(r.method!=='POST')return json({error:'Method not allowed'},405);const actor=await adminActor(r,e);if(!actor)return json({error:'Fresh owner/admin MFA session and CSRF validation required'},403);const b=await r.json().catch(()=>null) as any,principalId=typeof b?.principalId==='string'?b.principalId:'',identityRef=typeof b?.identityVerificationReference==='string'?b.identityVerificationReference.trim():'',reason=typeof b?.reason==='string'?b.reason.trim():'';if(!principalId||identityRef.length<5||identityRef.length>256||reason.length<5||reason.length>500)return json({error:'principalId, identityVerificationReference and reason are required'},400);const target=await e.DB.prepare('SELECT id,role,active FROM principals WHERE id=? LIMIT 1').bind(principalId).first<any>();if(!target||target.active!==1)return json({error:'Active principal not found'},404);if(target.role==='OWNER')return json({error:'The sole owner cannot be disabled through ordinary lifecycle administration'},403);const now=Math.floor(Date.now()/1000),scopes=await e.DB.prepare('SELECT client_id,scope FROM oauth_principal_scopes WHERE principal_id=? AND revoked_at IS NULL').bind(principalId).all<any>();const statements:any[]=[e.DB.prepare('UPDATE principals SET active=0,updated_at=? WHERE id=? AND active=1').bind(now,principalId),e.DB.prepare('UPDATE refresh_sessions SET revoked_at=? WHERE principal_id=? AND revoked_at IS NULL').bind(now,principalId),e.DB.prepare('UPDATE oauth_principal_scopes SET revoked_at=?,revoked_by=? WHERE principal_id=? AND revoked_at IS NULL').bind(now,actor.id,principalId)];for(const s of scopes.results||[])statements.push(e.DB.prepare('INSERT INTO oauth_scope_audit(id,client_id,principal_id,scope,action,actor_principal_id,reason,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),s.client_id,principalId,s.scope,'revoke',actor.id,'Principal disabled: '+reason,now));statements.push(e.DB.prepare('INSERT INTO principal_lifecycle_audit(id,action,principal_id,invitation_id,actor_principal_id,old_role,new_role,identity_verification_reference,reason,created_at) VALUES(?,\'disable\',?,NULL,?,?,NULL,?,?,?)').bind(crypto.randomUUID(),principalId,actor.id,target.role,identityRef,reason,now));const results=await e.DB.batch(statements);if((results[0]?.meta?.changes||0)!==1)return json({error:'Principal status changed concurrently; reload and retry'},409);await audit(e,'principal.disabled',actor);return json({disabled:true,principal_id:principalId,sessions_revoked:true,protected_scope_grants_revoked:true});}
 async function adminResetMfa(r:Request,e:Env){if(r.method!=='POST')return json({error:'Method not allowed'},405);const actor=await adminActor(r,e);if(!actor)return json({error:'Fresh owner/admin MFA session and CSRF validation required'},403);const b=await r.json().catch(()=>null) as any,principalId=typeof b?.principalId==='string'?b.principalId:'',identityRef=typeof b?.identityVerificationReference==='string'?b.identityVerificationReference.trim():'',reason=typeof b?.reason==='string'?b.reason.trim():'';if(!principalId||identityRef.length<5||identityRef.length>256||reason.length<5||reason.length>500)return json({error:'principalId, identityVerificationReference and reason are required'},400);const target=await e.DB.prepare('SELECT id,role,active FROM principals WHERE id=? LIMIT 1').bind(principalId).first<any>();if(!target||target.active!==1)return json({error:'Active principal not found'},404);if(target.role==='OWNER')return json({error:'Owner MFA reset requires the separate break-glass recovery procedure'},403);const now=Math.floor(Date.now()/1000);await e.DB.batch([e.DB.prepare('DELETE FROM mfa_recovery_codes WHERE principal_id=?').bind(principalId),e.DB.prepare('DELETE FROM mfa_recovery_batches WHERE principal_id=?').bind(principalId),e.DB.prepare('DELETE FROM mfa_challenges WHERE principal_id=?').bind(principalId),e.DB.prepare('DELETE FROM mfa_credentials WHERE principal_id=?').bind(principalId),e.DB.prepare('UPDATE refresh_sessions SET revoked_at=? WHERE principal_id=? AND revoked_at IS NULL').bind(now,principalId),e.DB.prepare('INSERT INTO principal_lifecycle_audit(id,action,principal_id,invitation_id,actor_principal_id,old_role,new_role,identity_verification_reference,reason,created_at) VALUES(?,\'mfa_reset\',?,NULL,?,?,NULL,?,?,?)').bind(crypto.randomUUID(),principalId,actor.id,target.role,identityRef,reason,now)]);await audit(e,'principal.mfa.reset',actor);return json({mfa_reset:true,principal_id:principalId,next_step:'The principal must sign in and enroll a new authenticator. Existing sessions were revoked.'});}
 async function adminRotateClientSecret(r:Request,e:Env){if(r.method!=='POST')return json({error:'Method not allowed'},405);const actor=await adminActor(r,e);if(!actor)return json({error:'Fresh owner/admin MFA session and CSRF validation required'},403);const b=await r.json().catch(()=>null) as any,clientId=typeof b?.clientId==='string'?b.clientId:'',reason=typeof b?.reason==='string'?b.reason.trim():'';if(!clientId||reason.length<5||reason.length>500)return json({error:'clientId and a 5–500 character reason are required'},400);const secret=rand(32),now=Math.floor(Date.now()/1000),changed=await e.DB.prepare('UPDATE oauth_clients SET client_secret_hash=?,updated_at=? WHERE client_id=? AND enabled=1').bind(await hash(secret),now,clientId).run();if((changed.meta?.changes||0)!==1)return json({error:'Active OAuth client not found'},404);await e.DB.prepare('UPDATE oauth_access_sessions SET revoked_at=? WHERE client_id=? AND revoked_at IS NULL').bind(now,clientId).run();await e.DB.prepare('INSERT INTO oauth_client_audit(id,client_id,action,actor_principal_id,reason,created_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),clientId,'rotate_secret',actor.id,reason,now).run();await audit(e,'oauth.client.secret.rotated',actor);return json({client_id:clientId,client_secret:secret,secret_notice:'New client secret is shown once. Replace the client secret in its secret manager now.'});}
-export async function handleFortressIdentity(r:Request,e:Env){const p=new URL(r.url).pathname;try{if(p.startsWith('/oauth/')||p.startsWith('/.well-known/'))return await handleOidc(r,e);if(p==='/api/fortress/session'&&r.method==='GET')return await introspect(r,e);if(p==='/api/fortress/bootstrap')return await bootstrap(r,e);if(p==='/api/fortress/login')return await login(r,e);if(p==='/api/fortress/refresh')return await refresh(r,e);if(p==='/api/fortress/logout')return await logout(r,e);if(p==='/api/fortress/mfa/enroll')return await mfaEnroll(r,e);if(p==='/api/fortress/mfa/verify')return await mfaVerify(r,e);if(p==='/api/fortress/mfa/challenge')return await mfaChallenge(r,e);if(p==='/api/fortress/admin/clients')return await adminCreateClient(r,e);if(p==='/api/fortress/admin/clients/disable')return await adminDisableClient(r,e);if(p==='/api/fortress/admin/clients/rotate-secret')return await adminRotateClientSecret(r,e);if(p==='/api/fortress/admin/invitations')return await adminInvitePrincipal(r,e);if(p==='/api/fortress/invitations/accept')return await acceptInvitation(r,e);if(p==='/api/fortress/admin/invitations/revoke')return await adminRevokeInvitation(r,e);if(p==='/api/fortress/admin/principals/role')return await adminChangePrincipalRole(r,e);if(p==='/api/fortress/admin/principals/disable')return await adminDisablePrincipal(r,e);if(p==='/api/fortress/admin/principals/mfa-reset')return await adminResetMfa(r,e);if(p==='/api/fortress/admin/scopes/grant')return await adminGrantScope(r,e);if(p==='/api/fortress/admin/scopes/revoke')return await adminRevokeScope(r,e);if(p==='/api/fortress/health')return json({service:'FORTRESS Identity',status:'ready'});return json({error:'Not found'},404)}catch{return json({error:'FORTRESS identity service unavailable'},503)}}
+
+function htmlEscape(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] as string));
+}
+function htmlPage(content: string, status = 200, cookies: string[] = []): Response {
+  const headers = new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  });
+  for (const cookie of cookies) headers.append('set-cookie', cookie);
+  return new Response(content, { status, headers });
+}
+function safeAuthorizeReturnTo(r: Request, value: string | null): string | null {
+  if (!value || value.length > 4096) return null;
+  try {
+    const target = new URL(value, r.url), current = new URL(r.url);
+    if (target.origin !== current.origin || target.pathname !== '/oauth/authorize' || target.hash
+      || !target.searchParams.get('client_id') || !target.searchParams.get('redirect_uri')
+      || target.searchParams.get('response_type') !== 'code' || !target.searchParams.get('state')) return null;
+    return target.pathname + target.search;
+  } catch { return null; }
+}
+function responseCookies(response: Response): string[] {
+  const headers = response.headers as Headers & { getSetCookie?: () => string[] };
+  if (typeof headers.getSetCookie === 'function') return headers.getSetCookie();
+  const combined = response.headers.get('set-cookie');
+  return combined ? [combined] : [];
+}
+function redirectWithCookies(location: string, cookies: string[] = []): Response {
+  const headers = new Headers({ location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+  for (const cookie of cookies) headers.append('set-cookie', cookie);
+  return new Response(null, { status: 303, headers });
+}
+function internalApiRequest(r: Request, path: string, body?: unknown): Request {
+  const headers = new Headers({
+    origin: r.headers.get('origin') || new URL(r.url).origin,
+    cookie: r.headers.get('cookie') || '',
+  });
+  const ip = r.headers.get('cf-connecting-ip');
+  if (ip) headers.set('cf-connecting-ip', ip);
+  if (body !== undefined) headers.set('content-type', 'application/json');
+  return new Request(new URL(path, r.url), {
+    method: 'POST',
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+async function readForm(r: Request): Promise<URLSearchParams | null> {
+  const raw = await r.text();
+  if (raw.length > 8192) return null;
+  return new URLSearchParams(raw);
+}
+function loginHtml(returnTo: string, error = ''): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORTRESS Sign in</title><style>
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#eef3ff;font:16px system-ui,sans-serif;padding:24px}.panel{width:min(100%,440px);padding:32px;border:1px solid #334155;border-radius:18px;background:#111c2e;box-shadow:0 20px 70px #0008}h1{margin:0 0 8px;font-size:28px}p{color:#b8c4d8;line-height:1.5}.brand{color:#8bd4cb;letter-spacing:.18em;font-size:12px;font-weight:700;margin-bottom:18px}label{display:block;margin:18px 0 6px;color:#dce6f5}input{width:100%;padding:13px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:white;font-size:16px}button{width:100%;margin-top:24px;padding:14px;border:0;border-radius:9px;background:#8bd4cb;color:#10202b;font-weight:700;font-size:16px;cursor:pointer}.error{padding:10px;border-radius:8px;background:#512c35;color:#ffdce1}.fine{font-size:13px;color:#9caec5;margin-top:20px}
+  </style></head><body><main class="panel"><div class="brand">IZAKHONO · FORTRESS</div><h1>Secure sign in</h1><p>Sign in to continue to the protected CONNECTA reviewer service.</p>${error ? '<p class="error">'+htmlEscape(error)+'</p>' : ''}<form method="post" action="/fortress/login"><input type="hidden" name="return_to" value="${htmlEscape(returnTo)}"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required><button type="submit">Continue securely</button></form><p class="fine">Privileged reviewer access requires an authenticator challenge. Your credentials are sent only to this FORTRESS origin.</p></main></body></html>`;
+}
+function mfaChallengeHtml(returnTo: string, error = ''): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORTRESS Authenticator</title><style>
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#eef3ff;font:16px system-ui,sans-serif;padding:24px}.panel{width:min(100%,440px);padding:32px;border:1px solid #334155;border-radius:18px;background:#111c2e}h1{margin:0 0 8px;font-size:26px}.brand{color:#8bd4cb;letter-spacing:.18em;font-size:12px;font-weight:700;margin-bottom:18px}p{color:#b8c4d8;line-height:1.5}label{display:block;margin:18px 0 6px}input{width:100%;padding:13px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:white;font-size:22px;letter-spacing:.25em;text-align:center}button{width:100%;margin-top:24px;padding:14px;border:0;border-radius:9px;background:#8bd4cb;color:#10202b;font-weight:700;font-size:16px}.error{padding:10px;border-radius:8px;background:#512c35;color:#ffdce1}
+  </style></head><body><main class="panel"><div class="brand">IZAKHONO · FORTRESS</div><h1>Authenticator check</h1><p>Enter the current six-digit code from your authenticator app. Recovery codes are not accepted for privileged OIDC reviewer sign-in.</p>${error ? '<p class="error">'+htmlEscape(error)+'</p>' : ''}<form method="post" action="/fortress/mfa/challenge"><input type="hidden" name="return_to" value="${htmlEscape(returnTo)}"><label for="code">Six-digit code</label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required><button type="submit">Verify authenticator</button></form></main></body></html>`;
+}
+function mfaEnrollmentHtml(returnTo: string, secret: string, uri: string, error = ''): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORTRESS MFA setup</title><style>
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#eef3ff;font:16px system-ui,sans-serif;padding:24px}.panel{width:min(100%,560px);padding:32px;border:1px solid #334155;border-radius:18px;background:#111c2e}h1{margin:0 0 8px;font-size:26px}.brand{color:#8bd4cb;letter-spacing:.18em;font-size:12px;font-weight:700;margin-bottom:18px}p{color:#b8c4d8;line-height:1.5}.secret{padding:14px;border-radius:9px;background:#07101d;color:#9fe8d8;font:700 20px ui-monospace,monospace;letter-spacing:.12em;overflow-wrap:anywhere}textarea{width:100%;height:76px;padding:10px;border:1px solid #475569;border-radius:8px;background:#0b1220;color:#dce6f5;font-size:12px}label{display:block;margin:18px 0 6px}input{width:100%;padding:13px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:white;font-size:22px;letter-spacing:.25em;text-align:center}button{width:100%;margin-top:24px;padding:14px;border:0;border-radius:9px;background:#8bd4cb;color:#10202b;font-weight:700;font-size:16px}.error{padding:10px;border-radius:8px;background:#512c35;color:#ffdce1}
+  </style></head><body><main class="panel"><div class="brand">IZAKHONO · FORTRESS</div><h1>Set up your authenticator</h1><p>Add a new authenticator entry manually using the secret below, or paste the provisioning URI into an authenticator app. Keep this secret private.</p>${error ? '<p class="error">'+htmlEscape(error)+'</p>' : ''}<div class="secret">${htmlEscape(secret)}</div><p>Provisioning URI</p><textarea readonly>${htmlEscape(uri)}</textarea><form method="post" action="/fortress/mfa/verify"><input type="hidden" name="return_to" value="${htmlEscape(returnTo)}"><label for="code">Enter the six-digit code shown by your authenticator</label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required><button type="submit">Verify and secure account</button></form></main></body></html>`;
+}
+function recoveryCodesHtml(returnTo: string, codes: string[]): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORTRESS Recovery codes</title><style>
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#eef3ff;font:16px system-ui,sans-serif;padding:24px}.panel{width:min(100%,560px);padding:32px;border:1px solid #334155;border-radius:18px;background:#111c2e}h1{margin:0 0 8px;font-size:26px}.brand{color:#8bd4cb;letter-spacing:.18em;font-size:12px;font-weight:700;margin-bottom:18px}p{color:#b8c4d8;line-height:1.5}.codes{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px;border-radius:9px;background:#07101d;color:#9fe8d8;font:700 14px ui-monospace,monospace}.codes span{padding:4px}a{display:block;margin-top:24px;padding:14px;border-radius:9px;background:#8bd4cb;color:#10202b;text-align:center;text-decoration:none;font-weight:700}
+  </style></head><body><main class="panel"><div class="brand">IZAKHONO · FORTRESS</div><h1>Save your recovery codes</h1><p>Each code can be used once. Store these codes somewhere secure. They will not be shown again. Recovery codes cannot satisfy privileged OIDC reviewer OTP assurance.</p><div class="codes">${codes.map(code=>'<span>'+htmlEscape(code)+'</span>').join('')}</div><a href="${htmlEscape(returnTo)}">Continue to CONNECTA</a></main></body></html>`;
+}
+async function fortressLoginPage(r: Request): Promise<Response> {
+  if (r.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  const u = new URL(r.url), returnTo = safeAuthorizeReturnTo(r, u.searchParams.get('return_to'));
+  if (!returnTo) return htmlPage('<h1>Invalid sign-in request</h1><p>The authorization return address is invalid.</p>', 400);
+  return htmlPage(loginHtml(returnTo));
+}
+async function fortressLoginSubmit(r: Request, e: Env): Promise<Response> {
+  if (r.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!originOk(r, e)) return htmlPage('<h1>Origin validation failed</h1>', 403);
+  const form = await readForm(r);
+  if (!form) return htmlPage('<h1>Sign-in request too large</h1>', 413);
+  const returnTo = safeAuthorizeReturnTo(r, form.get('return_to'));
+  const email = form.get('email') || '', password = form.get('password') || '';
+  if (!returnTo || email.length > 254 || password.length > 256 || !email || !password) return htmlPage(loginHtml(returnTo || '', 'Enter a valid email and password.'), 400);
+  const response = await login(internalApiRequest(r, '/api/fortress/login', { email, password }), e);
+  const data = await response.json().catch(() => ({})) as any;
+  const cookies = responseCookies(response);
+  if (response.status !== 200) return htmlPage(loginHtml(returnTo, 'Sign-in failed. Check your credentials or try again later.'), response.status);
+  if (data.authenticated) return redirectWithCookies(returnTo, cookies);
+  const purpose = data.mfa_enrollment_required ? 'enroll' : data.mfa_required ? 'challenge' : '';
+  if (!purpose) return htmlPage(loginHtml(returnTo, 'Additional authentication is required.'), 401);
+  const target = '/fortress/mfa?purpose=' + purpose + '&return_to=' + encodeURIComponent(returnTo);
+  return redirectWithCookies(target, cookies);
+}
+async function fortressMfaPage(r: Request, e: Env): Promise<Response> {
+  if (r.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  const u = new URL(r.url), returnTo = safeAuthorizeReturnTo(r, u.searchParams.get('return_to'));
+  const purpose = u.searchParams.get('purpose');
+  if (!returnTo || !['enroll', 'challenge'].includes(purpose || '')) return htmlPage('<h1>Invalid MFA request</h1>', 400);
+  if (purpose === 'challenge') return htmlPage(mfaChallengeHtml(returnTo));
+  const response = await mfaEnroll(internalApiRequest(r, '/api/fortress/mfa/enroll', {}), e);
+  const data = await response.json().catch(() => ({})) as any;
+  if (!response.ok || typeof data.secret !== 'string' || typeof data.otpauth_uri !== 'string') return htmlPage('<h1>Authenticator setup unavailable</h1><p>Sign in again and retry MFA enrollment.</p>', response.status);
+  return htmlPage(mfaEnrollmentHtml(returnTo, data.secret, data.otpauth_uri));
+}
+async function fortressMfaVerifySubmit(r: Request, e: Env): Promise<Response> {
+  if (r.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!originOk(r, e)) return htmlPage('<h1>Origin validation failed</h1>', 403);
+  const form = await readForm(r);
+  if (!form) return htmlPage('<h1>MFA request too large</h1>', 413);
+  const returnTo = safeAuthorizeReturnTo(r, form.get('return_to')), code = form.get('code') || '';
+  if (!returnTo || !/^\d{6}$/.test(code)) return htmlPage('<h1>Invalid authenticator code</h1>', 400);
+  const response = await mfaVerify(internalApiRequest(r, '/api/fortress/mfa/verify', { code }), e);
+  const data = await response.json().catch(() => ({})) as any;
+  const cookies = responseCookies(response);
+  if (!response.ok) {
+    const enroll = await mfaEnroll(internalApiRequest(r, '/api/fortress/mfa/enroll', {}), e);
+    const setup = await enroll.json().catch(() => ({})) as any;
+    if (enroll.ok && typeof setup.secret === 'string' && typeof setup.otpauth_uri === 'string') return htmlPage(mfaEnrollmentHtml(returnTo, setup.secret, setup.otpauth_uri, 'The code was invalid or already used. Check your device clock and try the new setup secret.'), response.status);
+    return htmlPage('<h1>MFA verification failed</h1><p>Restart sign-in and authenticator setup.</p>', response.status);
+  }
+  const recovery = Array.isArray(data.recovery_codes) ? data.recovery_codes.filter((x: unknown) => typeof x === 'string') : [];
+  return htmlPage(recoveryCodesHtml(returnTo, recovery), 200, cookies);
+}
+async function fortressMfaChallengeSubmit(r: Request, e: Env): Promise<Response> {
+  if (r.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  if (!originOk(r, e)) return htmlPage('<h1>Origin validation failed</h1>', 403);
+  const form = await readForm(r);
+  if (!form) return htmlPage('<h1>MFA request too large</h1>', 413);
+  const returnTo = safeAuthorizeReturnTo(r, form.get('return_to')), code = form.get('code') || '';
+  if (!returnTo || !/^\d{6}$/.test(code)) return htmlPage(mfaChallengeHtml(returnTo || '', 'Enter the current six-digit authenticator code.'), 400);
+  const response = await mfaChallenge(internalApiRequest(r, '/api/fortress/mfa/challenge', { code }), e);
+  const data = await response.json().catch(() => ({})) as any;
+  if (!response.ok || !data.authenticated) return htmlPage(mfaChallengeHtml(returnTo, 'The authenticator code was invalid or already used. Try the current code.'), response.status);
+  return redirectWithCookies(returnTo, responseCookies(response));
+}
+
+export async function handleFortressIdentity(r:Request,e:Env){const p=new URL(r.url).pathname;try{if(p==='/fortress/login'&&r.method==='GET')return await fortressLoginPage(r);if(p==='/fortress/login'&&r.method==='POST')return await fortressLoginSubmit(r,e);if(p==='/fortress/mfa'&&r.method==='GET')return await fortressMfaPage(r,e);if(p==='/fortress/mfa/verify'&&r.method==='POST')return await fortressMfaVerifySubmit(r,e);if(p==='/fortress/mfa/challenge'&&r.method==='POST')return await fortressMfaChallengeSubmit(r,e);if(p.startsWith('/oauth/')||p.startsWith('/.well-known/'))return await handleOidc(r,e);if(p==='/api/fortress/session'&&r.method==='GET')return await introspect(r,e);if(p==='/api/fortress/bootstrap')return await bootstrap(r,e);if(p==='/api/fortress/login')return await login(r,e);if(p==='/api/fortress/refresh')return await refresh(r,e);if(p==='/api/fortress/logout')return await logout(r,e);if(p==='/api/fortress/mfa/enroll')return await mfaEnroll(r,e);if(p==='/api/fortress/mfa/verify')return await mfaVerify(r,e);if(p==='/api/fortress/mfa/challenge')return await mfaChallenge(r,e);if(p==='/api/fortress/admin/clients')return await adminCreateClient(r,e);if(p==='/api/fortress/admin/clients/disable')return await adminDisableClient(r,e);if(p==='/api/fortress/admin/clients/rotate-secret')return await adminRotateClientSecret(r,e);if(p==='/api/fortress/admin/invitations')return await adminInvitePrincipal(r,e);if(p==='/api/fortress/invitations/accept')return await acceptInvitation(r,e);if(p==='/api/fortress/admin/invitations/revoke')return await adminRevokeInvitation(r,e);if(p==='/api/fortress/admin/principals/role')return await adminChangePrincipalRole(r,e);if(p==='/api/fortress/admin/principals/disable')return await adminDisablePrincipal(r,e);if(p==='/api/fortress/admin/principals/mfa-reset')return await adminResetMfa(r,e);if(p==='/api/fortress/admin/scopes/grant')return await adminGrantScope(r,e);if(p==='/api/fortress/admin/scopes/revoke')return await adminRevokeScope(r,e);if(p==='/api/fortress/health')return json({service:'FORTRESS Identity',status:'ready'});return json({error:'Not found'},404)}catch{return json({error:'FORTRESS identity service unavailable'},503)}}
 export default {fetch(r:Request,e:Env){return handleFortressIdentity(r,e)}};
 
 export const mfaInternals={base32Encode,base32Decode,totpAt,verifyTotp,encryptMfaSecret,decryptMfaSecret};
