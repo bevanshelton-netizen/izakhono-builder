@@ -1,15 +1,38 @@
 # LEGACY VOICE — Member Studio Preview
 
-This is the first member-experience UI prototype for LEGACY VOICE.
+This is the member-experience UI prototype for LEGACY VOICE.
+
+## Product promise
+LEGACY VOICE is designed to be a useful family heritage service throughout life—not a death-care product and not a paywall around a person's own memories. Members should receive practical value from their first session, and the archive should become more meaningful as they add stories and invite family.
+
+## Proposed membership structure
+Commercial proposals are documented in `../COMMERCIAL-OFFER-AND-UNIT-ECONOMICS.md`.
+
+- Discover — free, meaningful starter experience.
+- Personal — proposed R99/month or R990/year.
+- Family — proposed R199/month or R1,990/year; intended flagship.
+- Premium — proposed R349/month or R3,490/year.
+- Heritage Books and Legacy Concierge — optional, separately priced services.
+
+Prices and feature limits are proposals pending customer validation, provider quotations, storage/transcription cost modelling and legal review. No payment or debit-order collection is currently active.
+
+## Customer value principles
+- Every paid tier includes original-file retrieval and a usable export path; cancellation must not trap family memories.
+- No surprise fees for basic access, downloading originals or exercising privacy rights.
+- Clear storage and member limits before checkout; no unlimited AI or media promises until unit economics support them.
+- AI voice/likeness features are optional, separately consented and introduced only after safety and security gates.
+- Family access is granular and revocable; a family subscription never means automatic access to every member's private content.
+- Annual plans must state the total annual amount and collection date clearly.
+- Sponsored insurer/employer memberships must state exactly what is included and who pays.
 
 ## Scope in this release
-- Responsive member dashboard shell with premium ivory / botanical green / champagne palette.
+- Responsive member dashboard shell with premium ivory / botanical green / champagne palette and metallic-silver accents.
 - Navigation concept for overview, recording studio, stories, photo memories, scheduled messages, family circle, guardianship, permissions and profile.
 - Sample content only; all sample records and counts are illustrative.
 - Explicit preview disclosures wherever a member-facing function is not connected.
 
 ## Safety boundary
-This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
+This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, collect payments or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
 
 ## Next engineering gates
 1. IZAKHONO-owned runtime and source-of-truth provisioning.
@@ -19,6 +42,7 @@ This is a static, interactive UI preview. It does **not** create accounts, captu
 5. Explicit, revocable voice/likeness consent records.
 6. AI provenance controls: distinguish source recordings from generated responses; no unsupported answer generation.
 7. Family invitations, role-based permissions, guardian verification and member-defined release instructions.
-8. End-to-end testing and independent security acceptance before any public member launch.
+8. I-Pay billing integration, including a verified authorised debit-order collection partner before recurring debit orders are activated.
+9. End-to-end testing and independent security acceptance before any public member launch.
 
 External hosting, if used for a preview, remains a reversible fallback and not the system of record.
