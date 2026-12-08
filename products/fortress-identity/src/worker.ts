@@ -55,3 +55,5 @@ async function introspect(r:Request,e:Env){
 }
 export async function handleFortressIdentity(r:Request,e:Env){const p=new URL(r.url).pathname;try{if(p.startsWith('/oauth/')||p.startsWith('/.well-known/'))return await handleOidc(r,e);if(p==='/api/fortress/session'&&r.method==='GET')return await introspect(r,e);if(p==='/api/fortress/bootstrap')return await bootstrap(r,e);if(p==='/api/fortress/login')return await login(r,e);if(p==='/api/fortress/refresh')return await refresh(r,e);if(p==='/api/fortress/logout')return await logout(r,e);if(p==='/api/fortress/mfa/enroll')return await mfaEnroll(r,e);if(p==='/api/fortress/mfa/verify')return await mfaVerify(r,e);if(p==='/api/fortress/mfa/challenge')return await mfaChallenge(r,e);if(p==='/api/fortress/health')return json({service:'FORTRESS Identity',status:'ready'});return json({error:'Not found'},404)}catch{return json({error:'FORTRESS identity service unavailable'},503)}}
 export default {fetch(r:Request,e:Env){return handleFortressIdentity(r,e)}};
+
+export const mfaInternals={base32Encode,base32Decode,totpAt,verifyTotp,encryptMfaSecret,decryptMfaSecret};
