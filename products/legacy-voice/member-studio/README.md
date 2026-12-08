@@ -6,7 +6,7 @@ This is the member-experience UI prototype for LEGACY VOICE.
 LEGACY VOICE is designed to be a useful family heritage service throughout life—not a death-care product and not a paywall around a person's own memories. Members should receive practical value from their first session, and the archive should become more meaningful as they add stories and invite family.
 
 ## Proposed membership structure
-Commercial proposals are documented in `../COMMERCIAL-OFFER-AND-UNIT-ECONOMICS.md`.
+Commercial proposals are documented in `../COMMERCIAL-OFFER-AND-UNIT-ECONOMICS.md`. The customer-facing comparison preview is `../pricing/index.html`.
 
 - Discover — free, meaningful starter experience.
 - Personal — proposed R99/month or R990/year.
@@ -55,17 +55,21 @@ These are static experience previews with illustrative content. They do not save
 ## Safety boundary
 This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, collect payments or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
 
+## Customer-facing pricing preview
+
+`../pricing/index.html` presents the proposed Discover, Personal, Family and Premium plans, optional Heritage Books and Concierge services, and customer protections. It is a concept page only: prices are hypotheses, and there is no checkout, registration or payment collection.
+
 ## Next engineering gates
 1. IZAKHONO-owned runtime and source-of-truth provisioning.
-2. Implement the family heritage data model: flexible relationship labels, family branches, contributor attribution, story-to-person links, timeline events and per-collection permissions.
-3. Design guardian-managed descendant access with age-appropriate controls, child safeguarding, no open contact with unknown adults and privacy review.
 2. Threat model, privacy architecture, encryption, backup/restore and access-control review.
-3. Member authentication and verified account recovery.
-4. Private media storage with direct secure uploads and retention/export/deletion workflows.
-5. Explicit, revocable voice/likeness consent records.
-6. AI provenance controls: distinguish source recordings from generated responses; no unsupported answer generation.
-7. Family invitations, role-based permissions, guardian verification and member-defined release instructions.
-8. I-Pay billing integration, including a verified authorised debit-order collection partner before recurring debit orders are activated.
-9. End-to-end testing and independent security acceptance before any public member launch.
+3. Implement the family heritage data model: flexible relationship labels, family branches, contributor attribution, story-to-person links, timeline events and per-collection permissions.
+4. Design guardian-managed descendant access with age-appropriate controls, child safeguarding, no open contact with unknown adults and privacy review.
+5. Member authentication and verified account recovery.
+6. Private media storage with direct secure uploads and retention/export/deletion workflows.
+7. Explicit, revocable voice/likeness consent records.
+8. AI provenance controls: distinguish source recordings from generated responses; no unsupported answer generation.
+9. Family invitations, role-based permissions, guardian verification and member-defined release instructions.
+10. I-Pay billing integration, including a verified authorised debit-order collection partner before recurring debit orders are activated.
+11. End-to-end testing and independent security acceptance before any public member launch.
 
 External hosting, if used for a preview, remains a reversible fallback and not the system of record.
