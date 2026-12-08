@@ -1,6 +1,14 @@
 const STORE_PATHS = { style: "style", home: "home", beauty: "beauty", tech: "tech", lifestyle: "lifestyle" };
 const $ = (id) => document.getElementById(id);
 const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeImage = (value) => {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+};
 const slugFromLocation = (stores) => {
   const host = location.hostname.toLowerCase();
   const hostMatch = stores.find((store) => store.hostnames.some((hostname) => hostname.toLowerCase() === host));
@@ -30,7 +38,7 @@ function renderProducts(products) {
   $("catalogue-state").hidden = true;
   $("product-grid").hidden = false;
   $("product-grid").innerHTML = products.map((product) =>
-    '<article class="product-card"><img src="' + safeText(product.image) + '" alt="' + safeText(product.name) + '">' +
+    '<article class="product-card"><img src="' + safeText(safeImage(product.image)) + '" alt="' + safeText(product.name) + '">' +
     "<div><h3>" + safeText(product.name) + "</h3><p>" + safeText(product.description) +
     '</p><strong>' + safeText(product.currency || "ZAR") + " " + safeText(Number(product.price).toFixed(2)) + "</strong></div></article>"
   ).join("");
