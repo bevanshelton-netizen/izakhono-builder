@@ -38,6 +38,16 @@ async function run(){
   const badAlg = token.replace(/^./,'x');
   assert.equal(await oidcInternals.verifyJwt(env,badAlg,'connecta-appeals'),null);
 
+
+  const activeGrants=new Set<string>();
+  const grantDb={prepare(){let args:unknown[]=[];return {bind(...values:unknown[]){args=values;return this;},async first(){return activeGrants.has(String(args[2]))?{id:'active-grant'}:null;}};}};
+  assert.equal(await oidcInternals.hasScopeGrants({DB:grantDb} as any,'connecta-client','principal-1',['openid','profile']),true,'standard identity scopes do not require reviewer grants');
+  assert.equal(await oidcInternals.hasScopeGrants({DB:grantDb} as any,'connecta-client','principal-1',['openid','connecta.appeals.decide']),false,'protected scopes fail closed without an explicit principal grant');
+  activeGrants.add('connecta.appeals.decide');
+  assert.equal(await oidcInternals.hasScopeGrants({DB:grantDb} as any,'connecta-client','principal-1',['openid','connecta.appeals.decide']),true);
+  activeGrants.delete('connecta.appeals.decide');
+  assert.equal(await oidcInternals.hasScopeGrants({DB:grantDb} as any,'connecta-client','principal-1',['openid','connecta.appeals.decide']),false,'revoked scope grants immediately stop authorizing userinfo');
+
   const noKeys = await handleOidc(new Request('https://fortress.example.test/.well-known/openid-configuration'),{...env,FORTRESS_OIDC_KEYSET_JSON:undefined});
   assert.equal(noKeys.status,503,'provider must fail closed without managed signing keys');
 
