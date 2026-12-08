@@ -24,7 +24,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax check
-        run: node --check products/izakhono-commerce-network/assets/storefront.js
+      - name: Syntax checks
+        run: |
+          node --check products/izakhono-commerce-network/assets/storefront.js
+          node --check products/izakhono-commerce-network/src/suppliers/cj-dropshipping.mjs
       - name: Storefront tests
         run: node products/izakhono-commerce-network/tests/storefront.test.mjs
+      - name: Supplier adapter tests
+        run: node products/izakhono-commerce-network/tests/cj-dropshipping.test.mjs
