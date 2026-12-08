@@ -22,4 +22,5 @@ assert.match(html, /Secure iKhokha checkout/);
 assert.match(js, /p\.status === "active"/);
 assert.match(js, /p\.supplierStatus === "active"/);
 assert.match(js, /current\.checkoutEnabled !== true/);
+assert.match(js, /url\.protocol === "https:"/, "product images must use HTTPS");
 console.log("storefront tests passed: five brands, unique routes, no unverified listings, checkout fail-closed");
