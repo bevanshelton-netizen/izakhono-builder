@@ -1,14 +1,14 @@
-# LEGACY VOICE — Customer Value, Membership & Commercial Offer
+# LEGACY VOICE — Private Family Value & Commercial Planning
 
-Status: proposed product and pricing blueprint; not a live offer or payment configuration.
+Status: INTERNAL CONFIDENTIAL planning document. Not a public offer, public tariff or payment configuration. Superseded for operating model by `PRIVATE-FAMILY-SERVICE-AND-PRESERVATION-SCHEDULE.md`.
 
-## 1. Product promise
+## 1. Private product promise
 
 **Your life. Your voice. Your story.**
 
-LEGACY VOICE helps people preserve authentic voice recordings, stories, photographs, family knowledge and messages, and share them with the people they choose. It is a positive, life-centred service for all ages—not a funeral, memorial or insurance product.
+LEGACY VOICE is a privately commissioned, invitation-only family heritage environment. It preserves authentic voice recordings, stories, photographs, family knowledge and messages for descendants across generations. It is not for public consumption, public registration, open subscription sales or public family discovery.
 
-The customer proposition is: start easily, create something meaningful immediately, involve family at the customer's pace, and retain control of the archive.
+Each family is onboarded under a confidential written agreement with designated family administrators and contributor-level permissions.
 
 ## 2. Customer value principles (non-negotiable)
 
@@ -138,3 +138,8 @@ Set usage quotas from measured costs. Target positive contribution margin at nor
 ## 10. Release gates
 
 The present website and member studio are previews. The backend SQL and security foundation are design drafts, not a live member service. No member data collection, payment collection, recording, family access, AI service or posthumous activation may be represented as operational until built, tested and independently verified.
+
+
+## Private distribution restriction
+
+This document is internal commercial planning only. No public pricing page, public plan comparison, public sign-up, public marketing funnel, public testimonials or publicly searchable family archive is authorised. All family proposals and pricing must be confidential and contract-specific.
