@@ -57,7 +57,7 @@ function keySet(env: OidcEnv): KeySet {
   return value;
 }
 function publicJwk(k: KeyRecord) {
-  return { ...k.publicJwk, kid: k.kid, kty: 'RSA', use: 'sig', alg: 'RS256', key_ops: ['verify'] };
+  return { kty: 'RSA', n: k.publicJwk.n, e: k.publicJwk.e, kid: k.kid, use: 'sig', alg: 'RS256', key_ops: ['verify'] };
 }
 async function signJwt(env: OidcEnv, claims: Record<string, unknown>): Promise<string> {
   const set = keySet(env), k = set.keys.find(x => x.kid === set.activeKid)!;
@@ -196,7 +196,9 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'POST') return formError('method_not_allowed', 405);
   const client = await authenticateClient(req, env);
   if (!client) return formError('invalid_client', 401);
-  const body = new URLSearchParams(await req.text());
+  const rawBody = await req.text();
+  if (rawBody.length > 4096) return formError('invalid_request', 413);
+  const body = new URLSearchParams(rawBody);
   if (body.get('grant_type') !== 'authorization_code') return formError('unsupported_grant_type');
   const code = body.get('code') || '', redirectUri = body.get('redirect_uri') || '', verifier = body.get('code_verifier') || '';
   if (!code || code.length > 256 || verifier.length < 43 || verifier.length > 128 || !/^[A-Za-z0-9._~-]+$/.test(verifier)) return formError('invalid_grant');
@@ -237,7 +239,9 @@ async function revoke(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'POST') return formError('method_not_allowed', 405);
   const client = await authenticateClient(req, env);
   if (!client) return formError('invalid_client', 401);
-  const body = new URLSearchParams(await req.text()), token = body.get('token') || '';
+  const rawBody = await req.text();
+  if (rawBody.length > 4096) return formError('invalid_request', 413);
+  const body = new URLSearchParams(rawBody), token = body.get('token') || '';
   if (!token) return json({});
   const claims = await verifyJwt(env, token, client.audience);
   if (claims && claims.client_id === client.client_id) {
