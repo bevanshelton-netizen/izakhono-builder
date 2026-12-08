@@ -45,6 +45,10 @@ async function run(){
   assert.ok(loginCookies.includes('__Host-fortress_mfa='),'password-only owner login receives only a short-lived MFA challenge cookie');
   assert.ok(!loginCookies.includes('__Host-izakhono_session='),'password-only owner login must not receive a full authenticated session');
 
+
+  const noAdmin=await handleFortressIdentity(new Request('https://creator.example/api/fortress/admin/clients',{method:'POST',headers:{origin:'https://creator.example','content-type':'application/json'},body:JSON.stringify({clientName:'CONNECTA',audience:'connecta-appeals',redirectUris:['https://connecta.example/callback'],allowedScopes:['openid','connecta.appeals.read'],reason:'Reviewer client registration'})}),{...env,FORTRESS_ALLOWED_ORIGINS:'https://creator.example'});
+  assert.equal(noAdmin.status,403,'client registration requires a fresh MFA-authenticated owner/admin session and CSRF validation');
+
   console.log('FORTRESS Identity boundary tests: PASS');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
