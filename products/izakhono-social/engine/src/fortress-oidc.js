@@ -81,6 +81,16 @@ export async function verifyFortressAccessToken(token, options = {}) {
   if (!issuer || !audience || !clientId || !jwksUrl || typeof fetchImpl !== 'function') {
     throw unavailable('FORTRESS OIDC issuer, audience, client ID and JWKS URL must be configured');
   }
+  try {
+    const issuerUrl = new URL(issuer);
+    const jwksEndpoint = new URL(jwksUrl);
+    if (issuerUrl.protocol !== 'https:' || issuerUrl.username || issuerUrl.password || issuerUrl.search || issuerUrl.hash
+      || jwksEndpoint.protocol !== 'https:' || jwksEndpoint.username || jwksEndpoint.password || jwksEndpoint.hash) {
+      throw new Error('HTTPS issuer/JWKS URL required');
+    }
+  } catch {
+    throw unavailable('FORTRESS issuer and JWKS endpoints must be valid HTTPS URLs');
+  }
   if (typeof token !== 'string' || token.length < 40 || token.length > 8192) throw invalid();
   const parts = token.split('.');
   if (parts.length !== 3) throw invalid();
