@@ -85,6 +85,14 @@ async function run(){
   }}
   const flowDb={prepare(sql:string){return new FlowStatement(sql);},async batch(){return [];} };
   const flowEnv={...env,DB:flowDb as any,FORTRESS_SESSION_HMAC_SECRET:'0123456789abcdef0123456789abcdef'};
+  const loginRequiredUrl=new URL('https://fortress.example.test/oauth/authorize');
+  for(const [k,v] of Object.entries({client_id:client.client_id,redirect_uri:'https://connecta.example/callback',response_type:'code',scope:'openid profile email connecta.appeals.read',state:'state-login-required',nonce:'nonce-login-required',code_challenge:'A'.repeat(43),code_challenge_method:'S256'}))loginRequiredUrl.searchParams.set(k,v);
+  const loginRequired=await handleOidc(new Request(loginRequiredUrl.toString()),flowEnv as any);
+  assert.equal(loginRequired.status,302,'OIDC authorization redirects unauthenticated users to FORTRESS sign-in');
+  const loginLocation=new URL(loginRequired.headers.get('location')||'/',loginRequiredUrl);
+  assert.equal(loginLocation.pathname,'/fortress/login');
+  assert.equal(loginLocation.searchParams.get('return_to'),loginRequiredUrl.pathname+loginRequiredUrl.search);
+
   const sessionHead=oidcInternals.b64u(new TextEncoder().encode(JSON.stringify({alg:'HS256',typ:'JWT'})));
   const sessionBody=oidcInternals.b64u(new TextEncoder().encode(JSON.stringify({iss:'https://fortress.izakhono.internal',aud:'izakhono-creator',sub:principal.id,jti:'flow-session-jti',iat:flowNow,exp:flowNow+600})));
   const sessionHmac=await crypto.subtle.importKey('raw',new TextEncoder().encode(flowEnv.FORTRESS_SESSION_HMAC_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
