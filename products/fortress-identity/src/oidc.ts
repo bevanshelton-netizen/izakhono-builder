@@ -122,6 +122,15 @@ function clientScopes(c: Client): string[] {
   if (!Array.isArray(values) || values.some(x => typeof x !== 'string')) throw new Error('Invalid registered scope list');
   return values;
 }
+async function hasScopeGrants(env: OidcEnv, clientId: string, principalId: string, scopes: string[]): Promise<boolean> {
+  const protectedScopes = scopes.filter(s => !['openid', 'profile', 'email'].includes(s));
+  for (const scope of protectedScopes) {
+    const grant = await env.DB.prepare('SELECT id FROM oauth_principal_scopes WHERE client_id=? AND principal_id=? AND scope=? AND revoked_at IS NULL LIMIT 1')
+      .bind(clientId, principalId, scope).first<{id:string}>();
+    if (!grant) return false;
+  }
+  return true;
+}
 function basicClient(req: Request): { id: string; secret: string } | null {
   const value = req.headers.get('authorization') || '';
   const m = value.match(/^Basic\s+([A-Za-z0-9+/=]+)$/);
@@ -184,6 +193,7 @@ async function authorize(req: Request, env: OidcEnv): Promise<Response> {
   if (!scopes.includes('openid') || scopes.some(s => !allowed.includes(s))) return formError('invalid_scope');
   const auth = await sessionForAuthorize(req, env, client);
   if (!auth) return formError(client.require_mfa === 1 ? 'login_or_privileged_mfa_required' : 'login_required', 401);
+  if (!await hasScopeGrants(env, client.client_id, auth.session.principal.id, scopes)) return formError('insufficient_scope', 403);
   const code = b64u(crypto.getRandomValues(new Uint8Array(32))), now = nowSeconds();
   await env.DB.prepare(`INSERT INTO oauth_authorization_codes
     (id,code_hash,client_id,principal_id,redirect_uri,nonce,code_challenge,scopes_json,auth_time,acr,amr_json,expires_at,created_at)
@@ -213,6 +223,7 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
     .bind(row.principal_id).first<Principal>();
   if (!p || p.active !== 1) return formError('invalid_grant');
   const scopes = JSON.parse(row.scopes_json) as string[], amr = JSON.parse(row.amr_json) as string[];
+  if (!await hasScopeGrants(env, client.client_id, p.id, scopes)) return formError('invalid_grant');
   if (client.require_mfa === 1 && (row.acr !== 'urn:fortress:loa:2' || !amr.includes('otp') || row.auth_time < nowSeconds() - 600)) return formError('invalid_grant');
   const now = nowSeconds(), accessJti = crypto.randomUUID(), idJti = crypto.randomUUID(), base = issuer(env);
   const idToken = await signJwt(env, { iss: base, sub: p.id, aud: client.client_id, iat: now, exp: now + 300, jti: idJti, auth_time: row.auth_time, nonce: row.nonce, acr: row.acr, amr });
@@ -235,7 +246,9 @@ async function userinfo(req: Request, env: OidcEnv): Promise<Response> {
   const live = await env.DB.prepare('SELECT s.scopes_json,p.id,p.email,p.display_name,p.active FROM oauth_access_sessions s JOIN principals p ON p.id=s.principal_id WHERE s.jti=? AND s.client_id=? AND s.principal_id=? AND s.revoked_at IS NULL AND s.expires_at>? LIMIT 1')
     .bind(claims.jti, claims.client_id, claims.sub, nowSeconds()).first<any>();
   if (!live || live.active !== 1) return formError('invalid_token', 401);
-  const scopes = JSON.parse(live.scopes_json) as string[], result: Record<string, unknown> = { sub: live.id };
+  const scopes = JSON.parse(live.scopes_json) as string[];
+  if (!await hasScopeGrants(env, claims.client_id, live.id, scopes)) return formError('invalid_token', 401);
+  const result: Record<string, unknown> = { sub: live.id };
   if (scopes.includes('profile')) result.name = live.display_name;
   if (scopes.includes('email')) result.email = live.email;
   return json(result);
