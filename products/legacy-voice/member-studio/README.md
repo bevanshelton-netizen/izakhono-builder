@@ -42,6 +42,16 @@ See:
 
 Grandchildren and great-grandchildren do not automatically receive access solely because of family relationship. The member's documented permissions, contributor rights, verification and applicable law govern access. Child access requires additional safeguarding and privacy review.
 
+
+## Generational experience added to the dashboard preview
+
+The dashboard now includes dedicated concept views for:
+- **Our Family Heritage** — family-tree navigation, generational timeline, elders' voices, traditions and the family knowledge library.
+- **Letters to the Future** — messages for grandchildren, great-grandchildren and future family milestones, with recipient and release rules explained.
+- **Continuity Instructions** — primary and alternate guardians, named beneficiaries, collection-level permissions, private exclusions, preservation/export choices and separate optional AI consent.
+
+These are static experience previews with illustrative content. They do not save instructions, verify guardians, send messages, establish legal beneficiary status or release posthumous content. The product requirements remain in the two heritage and continuity specifications.
+
 ## Safety boundary
 This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, collect payments or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
 
