@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "zone": "izakhono",
+  "serial": 2026120801,
+  "primaryNameserver": "ns1.izakhono.",
+  "services": [
+    {"name":"ns1","purpose":"Private authoritative DNS identity","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"mail","purpose":"Mail service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"webmail","purpose":"Webmail service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"smtp","purpose":"SMTP service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"imap","purpose":"IMAP service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"identity","purpose":"Identity service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"cloud","purpose":"Private cloud service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"pay","purpose":"Payments service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"nav","purpose":"Navigation service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null},
+    {"name":"voice","purpose":"Voice service","allocationStatus":"unallocated","ipv4":null,"executionHostId":null,"serviceId":null,"evidenceRef":null,"verifiedAt":null}
+  ]
+}
