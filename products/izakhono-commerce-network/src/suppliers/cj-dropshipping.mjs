@@ -38,13 +38,13 @@ export class CJDropshippingClient {
   }
 
   async rawRequest(path, { method = "GET", body, token = true } = {}) {
-    await this.waitForRateLimit();
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (token) {
       const accessToken = await this.getAccessToken();
       headers["CJ-Access-Token"] = accessToken;
     }
+    await this.waitForRateLimit();
     const response = await this.fetcher(API + path, {
       method,
       headers,
