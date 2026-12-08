@@ -18,6 +18,33 @@ async function run(){
   assert.equal(noOrigin.status,403,'login rejects missing/untrusted Origin before database access');
   const noCsrf=await handleFortressIdentity(new Request('https://creator.example/api/fortress/logout',{method:'POST',headers:{origin:'https://creator.example'}}),{...env,FORTRESS_ALLOWED_ORIGINS:'https://creator.example'});
   assert.equal(noCsrf.status,403,'logout requires origin and CSRF validation');
+
+  const password='Owner-Strong-Password-2026!';
+  const salt=new Uint8Array(16).fill(7);
+  const passwordKey=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const passwordHashBytes=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},passwordKey,256));
+  const encode=(bytes:Uint8Array)=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+  const ownerRow={id:'owner-1',tenant_id:'tenant-1',email:'owner@example.com',display_name:'Owner',role:'OWNER',active:1,password_hash:encode(passwordHashBytes),password_salt:encode(salt),password_iterations:310000};
+  class LoginStatement {
+    sql:string; values:unknown[]=[];
+    constructor(sql:string){this.sql=sql;}
+    bind(...values:unknown[]){this.values=values;return this;}
+    async first(){
+      if(this.sql.includes('RETURNING attempts'))return {attempts:1};
+      if(this.sql.includes('FROM principals p JOIN credentials'))return ownerRow;
+      if(this.sql.includes('FROM mfa_credentials'))return null;
+      return null;
+    }
+    async run(){return {success:true,meta:{changes:1}};}
+  }
+  const loginDb={prepare(sql:string){return new LoginStatement(sql);},async batch(){return [];}};
+  const ownerLogin=await handleFortressIdentity(new Request('https://creator.example/api/fortress/login',{method:'POST',headers:{origin:'https://creator.example','content-type':'application/json'},body:JSON.stringify({email:'owner@example.com',password})}),{...env,DB:loginDb as any,FORTRESS_ALLOWED_ORIGINS:'https://creator.example'});
+  assert.equal(ownerLogin.status,200);
+  assert.deepEqual(await ownerLogin.json(),{mfa_required:false,mfa_enrollment_required:true},'privileged password authentication must stop at MFA enrollment');
+  const loginCookies=ownerLogin.headers.get('set-cookie')||'';
+  assert.ok(loginCookies.includes('__Host-fortress_mfa='),'password-only owner login receives only a short-lived MFA challenge cookie');
+  assert.ok(!loginCookies.includes('__Host-izakhono_session='),'password-only owner login must not receive a full authenticated session');
+
   console.log('FORTRESS Identity boundary tests: PASS');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
