@@ -10,13 +10,13 @@ LEGACY VOICE is designed to be a useful family heritage service throughout lifeâ
 The confidential commercial framework is documented in `../PRIVATE-FAMILY-SERVICE-AND-PRESERVATION-SCHEDULE.md`. There is no public pricing page, public plan comparison, open registration or self-service checkout. Family engagements are privately scoped, quoted and governed by a written agreement.
 
 ## Customer value principles
-- Every paid tier includes original-file retrieval and a usable export path; cancellation must not trap family memories.
+- Every contracted family engagement includes original-file retrieval and a usable export path; cancellation must not trap family memories.
 - No surprise fees for basic access, downloading originals or exercising privacy rights.
-- Clear storage and member limits before checkout; no unlimited AI or media promises until unit economics support them.
+- Clear storage and member limits in the confidential proposal and signed agreement; no unlimited AI or media promises until unit economics support them.
 - AI voice/likeness features are optional, separately consented and introduced only after safety and security gates.
 - Family access is granular and revocable; a family subscription never means automatic access to every member's private content.
-- Annual plans must state the total annual amount and collection date clearly.
-- Sponsored insurer/employer memberships must state exactly what is included and who pays.
+- Any recurring service agreement must state the total amount, billing frequency, collection date and cancellation terms clearly.
+- Any privately sponsored family engagement must state exactly what is included, who pays and that the sponsor receives no archive access.
 
 ## Scope in this release
 - Responsive member dashboard shell with premium ivory / botanical green / champagne palette and metallic-silver accents.
@@ -52,6 +52,8 @@ See `../GENERATIONS-EXPERIENCE-EXCELLENCE-BUILD-BLUEPRINT.md` for the end-to-end
 
 See `../INTERNATIONAL-QUALITY-TRUST-AND-PRODUCT-STANDARD.md` for the international product, privacy, security, accessibility, AI governance, jurisdiction-readiness and independent-assurance targets. These are target standards, not certifications or evidence that controls are already operational.
 
+See `../PRIVATE-FAMILY-PLATFORM-ARCHITECTURE-AND-SECURITY-DESIGN.md` for the proposed tenant model, identity and invitation flows, permission precedence, private media lifecycle, audit design, threat model and release gates. This is a design document only; no backend or database has been provisioned.
+
 Both documents are implementation standards, not evidence that the services are live.
 
 ## Private access boundary
@@ -75,7 +77,8 @@ This is a static, interactive UI preview. It does **not** create accounts, captu
 7. Explicit, revocable voice/likeness consent records.
 8. AI provenance controls: distinguish source recordings from generated responses; no unsupported answer generation.
 9. Family invitations, role-based permissions, guardian verification and member-defined release instructions.
-10. I-Pay billing integration, including a verified authorised debit-order collection partner before recurring debit orders are activated.
-11. End-to-end testing and independent security acceptance before any public member launch.
+10. Complete private-family architecture, threat model and privacy impact assessment.
+11. Provision a dedicated backend only after owner approval and the IZAKHONO-owned infrastructure assessment.
+12. Implement and independently test the adult-only invitation pilot before any real family onboarding.
 
 External hosting, if used for a preview, remains a reversible fallback and not the system of record.
