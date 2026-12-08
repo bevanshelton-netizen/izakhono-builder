@@ -11,6 +11,7 @@
 - Verified database privileges: anon and authenticated have no SELECT privileges on any commerce table; service_role has backend SELECT access.
 - Checkout safety constraints restrict the customer payment provider to iKhokha.
 - Supplier lifecycle, order lifecycle and fulfilment audit policy documented.
+- Five supplier candidates registered in the private database as `candidate`, not active: CJdropshipping, Minglai Wholesalers, Threeni, Dropside and JLog.
 - Storefront test suite and GitHub Actions workflow added to the development branch.
 - Existing I-Pay iKhokha adapter selected for reuse; no second payment integration created.
 - CJdropshipping server-side adapter added for product search, warehouse discovery, variant/stock queries, idempotent order creation, supplier-balance checks, guarded supplier payment and tracking lookup.
