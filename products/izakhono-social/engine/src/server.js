@@ -259,9 +259,15 @@ function redirectResponse(res, location, cookies = []) {
 }
 
 function fortressOidcClientReady() {
-  return Boolean(FORTRESS_OIDC_ISSUER && FORTRESS_OIDC_AUDIENCE && FORTRESS_OIDC_CLIENT_ID
-    && FORTRESS_OIDC_CLIENT_SECRET.length >= 32 && FORTRESS_OIDC_REDIRECT_URI.startsWith('https://')
-    && CONNECTA_OIDC_STATE_SECRET.length >= 32);
+  if (!FORTRESS_OIDC_ISSUER || !FORTRESS_OIDC_AUDIENCE || !FORTRESS_OIDC_CLIENT_ID
+    || FORTRESS_OIDC_CLIENT_SECRET.length < 32 || CONNECTA_OIDC_STATE_SECRET.length < 32) return false;
+  try {
+    const issuer = new URL(FORTRESS_OIDC_ISSUER);
+    const redirect = new URL(FORTRESS_OIDC_REDIRECT_URI);
+    return issuer.protocol === 'https:' && !issuer.search && !issuer.hash
+      && redirect.protocol === 'https:' && redirect.pathname === '/v1/admin/appeals/auth/callback'
+      && !redirect.search && !redirect.hash && !redirect.username && !redirect.password;
+  } catch { return false; }
 }
 
 function safeAppealSuccessRedirect() {
@@ -375,7 +381,18 @@ async function logoutFortressReviewer(req, res) {
   ] });
 }
 async function requireAppealReviewerRateLimited(req, res, scope, limit) {
-  const token = bearerToken(req);
+  const headerToken = bearerToken(req);
+  const cookieToken = requestCookie(req, REVIEWER_ACCESS_COOKIE);
+  const token = headerToken || cookieToken;
+  if (cookieToken && !headerToken && req.method !== 'GET') {
+    const origin = req.headers.origin || '';
+    const csrfCookie = requestCookie(req, REVIEWER_CSRF_COOKIE) || '';
+    const csrfHeader = req.headers['x-connecta-csrf'] || '';
+    if (!ALLOWED_ORIGINS.has(origin) || !csrfCookie || !safeTextEqual(csrfCookie, csrfHeader)) {
+      send(res, 403, { ok: false, error: 'Origin or CSRF validation failed' });
+      return null;
+    }
+  }
   if (!token) {
     const withinFailureLimit = await rateLimit(`appeal-review-auth-failure:${scope}:${remoteKey(req)}`, 30, 900);
     send(res, withinFailureLimit ? 401 : 429, {
