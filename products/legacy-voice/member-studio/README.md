@@ -93,3 +93,5 @@ External hosting, if used for a preview, remains a reversible fallback and not t
 ## Release gates and operations
 
 See `../backend/RELEASE-GATES-AND-OPERATIONS.md` for environment separation, authorization, media ingestion, consent and provenance, minor safeguarding, continuity release, AI restrictions, incident response, recovery and pre-launch acceptance tests. This is an engineering gate document, not evidence that the controls are implemented or that the service is live.
+
+- `../backend/SERVER-API-CONTRACT-V1.md` — version-one server API boundary, endpoint contracts, authorization sequence, audit requirements, feature flags and staged pilot sequence.
