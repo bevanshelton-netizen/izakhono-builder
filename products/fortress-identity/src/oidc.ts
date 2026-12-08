@@ -27,6 +27,7 @@ const te = new TextEncoder();
 const b64u = (b: Uint8Array) => btoa(Array.from(b, x => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 const sha256 = async (s: string) => b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(s))));
+function constantTimeEqual(a:string,b:string){if(a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', pragma: 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' } });
 const formError = (error: string, status = 400) => json({ error }, status);
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -151,7 +152,7 @@ async function authenticateClient(req: Request, env: OidcEnv): Promise<Client | 
   const credentials = basicClient(req);
   if (!credentials || credentials.secret.length < 32) return null;
   const c = await getClient(env, credentials.id);
-  if (!c || await sha256(credentials.secret) !== c.client_secret_hash) return null;
+  if (!c || !constantTimeEqual(await sha256(credentials.secret), c.client_secret_hash)) return null;
   return c;
 }
 async function sessionForAuthorize(req: Request, env: OidcEnv, client: Client): Promise<{ session: Session; amr: string[]; acr: string } | null> {
