@@ -90,7 +90,32 @@ async function testCompleteSupplierPaymentFlow() {
   assert.equal(body.shopLogisticsType,2);
   assert.equal(body.isSandbox,0);
 }
+async function testProductAndStockSync() {
+  const urls = [];
+  const client = new CJDropshippingClient({
+    apiKey:"test",minIntervalMs:0,
+    fetcher:async (url) => {
+      urls.push(url);
+      if (url.endsWith("/authentication/getAccessToken")) return response({code:200,data:{accessToken:"token",accessTokenExpiryDate:"2099-01-01T00:00:00Z"}});
+      if (url.includes("/product/listV2?")) return response({code:200,data:{content:[{productList:[{id:"P-1",sku:"SKU-1"}]}]}});
+      if (url.includes("/product/globalWarehouseList")) return response({code:200,data:[{countryCode:"US",disabled:false}]});
+      if (url.includes("/product/variant/queryByVid?")) return response({code:200,data:{vid:"V-1",inventories:[]}});
+      if (url.includes("/product/stock/queryByVid?")) return response({code:200,data:[{vid:"V-1",totalInventoryNum:10}]});
+      throw new Error("unexpected call " + url);
+    }
+  });
+  const products=await client.searchProducts({keyword:"home",countryCode:"US",minimumInventory:5});
+  const warehouses=await client.getGlobalWarehouses();
+  const variant=await client.getVariant("V-1");
+  const stock=await client.getVariantStock("V-1");
+  assert.equal(products.content[0].productList[0].sku,"SKU-1");
+  assert.equal(warehouses[0].countryCode,"US");
+  assert.equal(variant.vid,"V-1");
+  assert.equal(stock[0].totalInventoryNum,10);
+  assert.ok(urls.some((url)=>url.includes("countryCode=US")));
+}
 await testPaymentGate();
 await testInsufficientBalance();
+await testProductAndStockSync();
 await testCompleteSupplierPaymentFlow();
 console.log("CJ adapter tests passed: payment gate, supplier balance gate, idempotent order flow and supplier wallet payment");
