@@ -86,7 +86,8 @@ async function adminResetMfa(r:Request,e:Env){if(r.method!=='POST')return json({
 async function adminRotateClientSecret(r:Request,e:Env){if(r.method!=='POST')return json({error:'Method not allowed'},405);const actor=await adminActor(r,e);if(!actor)return json({error:'Fresh owner/admin MFA session and CSRF validation required'},403);const b=await r.json().catch(()=>null) as any,clientId=typeof b?.clientId==='string'?b.clientId:'',reason=typeof b?.reason==='string'?b.reason.trim():'';if(!clientId||reason.length<5||reason.length>500)return json({error:'clientId and a 5–500 character reason are required'},400);const secret=rand(32),now=Math.floor(Date.now()/1000),changed=await e.DB.prepare('UPDATE oauth_clients SET client_secret_hash=?,updated_at=? WHERE client_id=? AND enabled=1').bind(await hash(secret),now,clientId).run();if((changed.meta?.changes||0)!==1)return json({error:'Active OAuth client not found'},404);await e.DB.prepare('UPDATE oauth_access_sessions SET revoked_at=? WHERE client_id=? AND revoked_at IS NULL').bind(now,clientId).run();await e.DB.prepare('INSERT INTO oauth_client_audit(id,client_id,action,actor_principal_id,reason,created_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),clientId,'rotate_secret',actor.id,reason,now).run();await audit(e,'oauth.client.secret.rotated',actor);return json({client_id:clientId,client_secret:secret,secret_notice:'New client secret is shown once. Replace the client secret in its secret manager now.'});}
 
 function htmlEscape(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] as string));
+  const entities: Record<string, string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(value ?? '').replace(/[&<>"']/g, ch => entities[ch] || ch);
 }
 function htmlPage(content: string, status = 200, cookies: string[] = []): Response {
   const headers = new Headers({
