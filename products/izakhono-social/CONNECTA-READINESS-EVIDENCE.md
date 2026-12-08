@@ -55,10 +55,24 @@ Anything missing, malformed, inconsistent, stale, or failed produces `NOT_READY`
 
 A passing state-machine result is **permission to perform the final promotion procedure**, not evidence that promotion already occurred.
 
-## Current boundary
+## Appeal security and privacy gate
 
-The canonical product route is provider-neutral:
+The appeal-review lifecycle has a separate operational acceptance checklist: [`docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md`](docs/CONNECTA-APPEAL-SECURITY-ACCEPTANCE.md). It remains OPEN until owner-secret custody, trusted admin access, TLS/log redaction, abuse monitoring, privacy/retention, fair-review operations and independent security/privacy acceptance are evidenced for the intended runtime. CI success alone does not satisfy this gate.
 
-`IZAKHONO CODE -> APPROVED IZAKHONO SOFTWARE RUNTIME -> PostgreSQL + CONNECTA ENGINE + CONNECTA Web -> FORTRESS -> EDGE/TLS -> IZAKHONO DNS`
+## Repository CI evidence — FORTRESS OIDC appeal reviewer integration
 
-Owned compute is preferred; an approved external runtime may be used as a reversible fallback. No physical NODE01 prerequisite exists. Public status remains **NOT YET VERIFIED** until actual runtime, recovery, security, DNS/TLS and independent HTTPS evidence is present.
+The appeal lifecycle and FORTRESS OIDC relying-party integration passed all six applicable pull-request workflows on branch `feat/connecta-safety-appeal-review-v1`, exact source commit `b6628183f65b6ba15e607699fe61c834dab24399` (2026-12-08).
+
+Verified checks on this exact SHA:
+- CONNECTA CI — engine build, single-container bundle, owned-stack boot, schema bootstrap, database-backed appeal acceptance, web-to-engine runtime, recovery and backup/restore (`48060806799`).
+- CONNECTA CI — web typecheck/build, engine syntax/unit tests, compose topology, readiness gates and runtime manifest checks (`48060806950`).
+- IZAKHONO Builder CI — repository validation (`48060806930`).
+- OpenAI Independence CI (`48060806690`).
+- NODE01 Architecture Invariant (`48060806910`).
+- IZAKHONO Application Manifest Validation (`48060806738`).
+
+CONNECTA reviewer routes now accept only FORTRESS RS256 access tokens with exact issuer, dedicated audience and client ID, access-token type, bounded lifetime, fresh `auth_time`, `urn:fortress:loa:2`, `otp`, and the permission-specific scope. Queue read requires `connecta.appeals.read`; decisions require `connecta.appeals.decide`. Reviewer attribution is the immutable `iss|sub` pair. CONNECTA local-account sessions and shared owner-key possession are rejected as reviewer credentials.
+
+FORTRESS verifier unit tests cover signature/issuer/audience/client/lifetime/MFA/scope validation, unknown/retired key refresh, private-JWK rejection and fail-closed provider unavailability. Database-backed acceptance covers transactional appeal decisions, scoped restoration/concurrency, FORTRESS subject audit attribution, local-session rejection, shared-key-only rejection and invalid-credential throttling.
+
+This is repository CI evidence only. It does not prove that FORTRESS has been deployed, that issuer/JWKS/client configuration or secrets are provisioned, or that runtime TLS, independent identity proofing, privacy, independent security review, external HTTPS or production readiness have passed. No production deployment, remote migration, DNS/routing change, key provisioning or traffic cutover has occurred.
