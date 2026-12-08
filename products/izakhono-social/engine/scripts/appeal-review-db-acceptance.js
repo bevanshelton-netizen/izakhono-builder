@@ -191,7 +191,7 @@ try {
   const unauthenticated = await fetch(`${base}/v1/admin/appeals`);
   assert.equal(unauthenticated.status, 401);
   const loginStart = await fetch(`${base}/v1/admin/appeals/auth/start?permission=read`, { redirect: 'manual' });
-  if (!process.env.FORTRESS_OIDC_ISSUER || !process.env.FORTRESS_OIDC_CLIENT_ID || !process.env.FORTRESS_OIDC_CLIENT_SECRET) {
+  if (!process.env.FORTRESS_OIDC_ISSUER || !process.env.FORTRESS_OIDC_AUDIENCE || !process.env.FORTRESS_OIDC_CLIENT_ID || !process.env.FORTRESS_OIDC_CLIENT_SECRET || !process.env.FORTRESS_OIDC_REDIRECT_URI || !process.env.CONNECTA_OIDC_STATE_SECRET) {
     assert.equal(loginStart.status, 503, 'OIDC login fails closed until the trusted provider/client are configured');
   }
   assert.equal(loginStart.headers.get('access-control-allow-origin'), null);
