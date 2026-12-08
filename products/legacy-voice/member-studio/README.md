@@ -52,6 +52,11 @@ The dashboard now includes dedicated concept views for:
 
 These are static experience previews with illustrative content. They do not save instructions, verify guardians, send messages, establish legal beneficiary status or release posthumous content. The product requirements remain in the two heritage and continuity specifications.
 
+
+## Excellence build blueprint
+
+See `../GENERATIONS-EXPERIENCE-EXCELLENCE-BUILD-BLUEPRINT.md` for the end-to-end experience standard, data model, permissions, descendant experience, release sequence, security requirements and acceptance tests. It is an implementation blueprint, not evidence that those services are live.
+
 ## Safety boundary
 This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, collect payments or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
 
