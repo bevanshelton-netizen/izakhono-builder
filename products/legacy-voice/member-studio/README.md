@@ -31,6 +31,16 @@ Prices and feature limits are proposals pending customer validation, provider qu
 - Sample content only; all sample records and counts are illustrative.
 - Explicit preview disclosures wherever a member-facing function is not connected.
 
+## Multi-generational family heritage
+
+LEGACY VOICE is designed to preserve stories, voices, photographs, traditions and wisdom for children, grandchildren, great-grandchildren and future generations—not only to provide a posthumous archive.
+
+See:
+- `../MULTI-GENERATIONAL-FAMILY-HERITAGE.md` — family heritage tree, generational storytelling, descendants' experience, family contributions, future messages and responsible AI.
+- `../POSTHUMOUS-CONTINUITY-AND-GUARDIANSHIP.md` — member-directed continuity instructions, guardians, beneficiaries, death verification, access safeguards and preservation after death.
+
+Grandchildren and great-grandchildren do not automatically receive access solely because of family relationship. The member's documented permissions, contributor rights, verification and applicable law govern access. Child access requires additional safeguarding and privacy review.
+
 ## Safety boundary
 This is a static, interactive UI preview. It does **not** create accounts, capture microphone/camera media, upload files, store member data, invite family members, schedule or send messages, activate guardianship, collect payments or provide AI voice/likeness conversations. Do not enter real personal or family information. No real member data is included.
 
