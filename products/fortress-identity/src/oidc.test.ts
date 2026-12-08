@@ -11,7 +11,7 @@ async function run(){
     DB: unusedDb,
     FORTRESS_SESSION_HMAC_SECRET:'0123456789abcdef0123456789abcdef',
     FORTRESS_OIDC_ISSUER:'https://fortress.example.test',
-    FORTRESS_OIDC_KEYSET_JSON:JSON.stringify({ activeKid:'test-key-1', keys:[{kid:'test-key-1',status:'active',privateJwk,publicJwk}] })
+    FORTRESS_OIDC_KEYSET_JSON:JSON.stringify({ activeKid:'test-key-1', keys:[{kid:'test-key-1',status:'active',privateJwk,publicJwk:{...publicJwk,d:'must-not-be-published'}}] })
   };
 
   const discovery = await handleOidc(new Request('https://fortress.example.test/.well-known/openid-configuration'), env);
