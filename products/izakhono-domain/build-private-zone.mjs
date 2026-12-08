@@ -9,7 +9,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const inventoryPath = path.join(root, 'service-endpoints.json');
 const zonePath = path.join(root, 'coredns', 'izakhono.db');
 const REQUIRED_SERVICES = ['ns1', 'mail', 'webmail', 'smtp', 'imap', 'identity', 'cloud', 'pay', 'nav', 'voice'];
-const RFC3339 = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/;
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function isPrivateIPv4(address) {
   if (net.isIP(address) !== 4) return false;
@@ -23,8 +23,8 @@ function isPrivateIPv4(address) {
 function isValidEvidenceRef(value) {
   return typeof value === 'string' &&
     value.trim() === value &&
-    !/\\s/.test(value) &&
-    (/^https:\\/\\/[^/\\s]+\\/.+/.test(value) || /^acceptance:\\/\\/[a-zA-Z0-9._:-]+$/.test(value));
+    !/\s/.test(value) &&
+    (/^https:\/\/[^/\s]+\/.+/.test(value) || /^acceptance:\/\/[a-zA-Z0-9._:-]+$/.test(value));
 }
 
 export function validateInventory(inventory) {
@@ -42,52 +42,52 @@ export function validateInventory(inventory) {
       failures.push('service: invalid DNS label');
       continue;
     }
-    if (seen.has(name)) failures.push(`service ${name}: duplicate service name`);
+    if (seen.has(name)) failures.push('service ' + name + ': duplicate service name');
     seen.add(name);
 
     if (service.allocationStatus === 'unallocated') {
       for (const field of ['ipv4', 'executionHostId', 'serviceId', 'evidenceRef', 'verifiedAt']) {
-        if (service[field] !== null) failures.push(`service ${name}: unallocated endpoint must have null ${field}`);
+        if (service[field] !== null) failures.push('service ' + name + ': unallocated endpoint must have null ' + field);
       }
       continue;
     }
 
     if (service.allocationStatus !== 'verified') {
-      failures.push(`service ${name}: allocationStatus must be unallocated or verified`);
+      failures.push('service ' + name + ': allocationStatus must be unallocated or verified');
       continue;
     }
     if (typeof service.ipv4 !== 'string' || !isPrivateIPv4(service.ipv4)) {
-      failures.push(`service ${name}: verified allocation requires an RFC1918 private IPv4 address`);
+      failures.push('service ' + name + ': verified allocation requires an RFC1918 private IPv4 address');
     }
     for (const field of ['executionHostId', 'serviceId']) {
       if (typeof service[field] !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{2,127}$/.test(service[field])) {
-        failures.push(`service ${name}: verified allocation requires a valid ${field}`);
+        failures.push('service ' + name + ': verified allocation requires a valid ' + field);
       }
     }
     if (!isValidEvidenceRef(service.evidenceRef)) {
-      failures.push(`service ${name}: verified allocation requires an https or acceptance evidence reference`);
+      failures.push('service ' + name + ': verified allocation requires an https or acceptance evidence reference');
     }
     if (typeof service.verifiedAt !== 'string' || !RFC3339.test(service.verifiedAt) || !Number.isFinite(Date.parse(service.verifiedAt))) {
-      failures.push(`service ${name}: verified allocation requires an RFC3339 timestamp with timezone`);
+      failures.push('service ' + name + ': verified allocation requires an RFC3339 timestamp with timezone');
     }
   }
 
   for (const required of REQUIRED_SERVICES) {
-    if (!seen.has(required)) failures.push(`inventory: missing required service ${required}`);
+    if (!seen.has(required)) failures.push('inventory: missing required service ' + required);
   }
   return failures;
 }
 
 export function renderZone(inventory) {
   const failures = validateInventory(inventory);
-  if (failures.length) throw new Error(failures.join('\\n'));
+  if (failures.length) throw new Error(failures.join('\n'));
 
   const lines = [
     '; Generated from service-endpoints.json. Do not edit by hand.',
     '$ORIGIN izakhono.',
     '$TTL 60',
-    `@ IN SOA ns1.izakhono. admin.izakhono. (`,
-    `  ${inventory.serial}`,
+    '@ IN SOA ns1.izakhono. admin.izakhono. (',
+    '  ' + inventory.serial,
     '  60',
     '  60',
     '  604800',
@@ -96,9 +96,9 @@ export function renderZone(inventory) {
     '@ IN NS ns1.izakhono.'
   ];
   for (const service of inventory.services) {
-    if (service.allocationStatus === 'verified') lines.push(`${service.name} IN A ${service.ipv4}`);
+    if (service.allocationStatus === 'verified') lines.push(service.name + ' IN A ' + service.ipv4);
   }
-  return lines.join('\\n') + '\\n';
+  return lines.join('\n') + '\n';
 }
 
 function main() {
@@ -115,7 +115,7 @@ function main() {
     return;
   }
   fs.writeFileSync(zonePath, expected);
-  console.log(`Generated ${zonePath} from ${inventoryPath}`);
+  console.log('Generated ' + zonePath + ' from ' + inventoryPath);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main();
