@@ -21,6 +21,10 @@ create type legacy_voice.invitation_state as enum ('pending','accepted','revoked
 create type legacy_voice.message_state as enum ('draft','scheduled','held_for_review','sent','cancelled','failed');
 create type legacy_voice.consent_kind as enum ('family_sharing','voice_cloning','likeness_generation','ai_legacy_conversations','posthumous_access','research_analytics');
 create type legacy_voice.ai_answer_state as enum ('supported','insufficient_source','refused','error');
+create type legacy_voice.family_person_kind as enum ('adult_member','child_profile','deceased_relative','historical_person');
+create type legacy_voice.family_profile_visibility as enum ('private','approved_family');
+create type legacy_voice.relationship_verification as enum ('unverified','member_confirmed','disputed');
+create type legacy_voice.family_event_visibility as enum ('private','approved_family');
 
 create function legacy_voice.set_updated_at()
 returns trigger
@@ -96,6 +100,103 @@ create table legacy_voice.media_assets (
   constraint media_object_key_not_absolute check (object_key !~ '^/')
 );
 create index media_assets_owner_idx on legacy_voice.media_assets(owner_user_id, created_at desc);
+
+-- Family heritage records are descriptive storytelling aids, not legal proof of identity,
+-- parentage, inheritance or entitlement. Relationship labels remain family-defined.
+create table legacy_voice.family_groups (
+  id uuid primary key default gen_random_uuid(),
+  created_by_user_id uuid not null references auth.users(id) on delete restrict,
+  group_name text not null,
+  description text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint family_group_name_length check (char_length(group_name) between 1 and 140)
+);
+create index family_groups_creator_idx on legacy_voice.family_groups(created_by_user_id, created_at desc);
+
+create table legacy_voice.family_people (
+  id uuid primary key default gen_random_uuid(),
+  family_group_id uuid not null references legacy_voice.family_groups(id) on delete restrict,
+  created_by_user_id uuid not null references auth.users(id) on delete restrict,
+  linked_user_id uuid references auth.users(id) on delete restrict,
+  display_name text not null,
+  family_person_type legacy_voice.family_person_kind not null default 'historical_person',
+  relationship_note text,
+  profile_visibility legacy_voice.family_profile_visibility not null default 'private',
+  birth_year smallint,
+  death_year smallint,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint family_person_name_length check (char_length(display_name) between 1 and 140),
+  constraint family_person_years_valid check (
+    (birth_year is null or birth_year between 1000 and 2200) and
+    (death_year is null or death_year between 1000 and 2200) and
+    (birth_year is null or death_year is null or death_year >= birth_year)
+  ),
+  constraint family_person_link_kind check (
+    linked_user_id is null or family_person_type = 'adult_member'
+  )
+);
+create index family_people_group_idx on legacy_voice.family_people(family_group_id, created_at);
+create index family_people_linked_user_idx on legacy_voice.family_people(linked_user_id) where linked_user_id is not null;
+
+create table legacy_voice.family_group_members (
+  id uuid primary key default gen_random_uuid(),
+  family_group_id uuid not null references legacy_voice.family_groups(id) on delete restrict,
+  member_user_id uuid not null references auth.users(id) on delete restrict,
+  role legacy_voice.family_role not null default 'viewer',
+  state text not null default 'invited' check (state in ('invited','active','suspended','removed')),
+  added_by_user_id uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  activated_at timestamptz,
+  removed_at timestamptz,
+  unique (family_group_id, member_user_id)
+);
+create index family_group_members_user_idx on legacy_voice.family_group_members(member_user_id, state);
+
+create table legacy_voice.family_relationships (
+  id uuid primary key default gen_random_uuid(),
+  family_group_id uuid not null references legacy_voice.family_groups(id) on delete restrict,
+  from_person_id uuid not null references legacy_voice.family_people(id) on delete restrict,
+  to_person_id uuid not null references legacy_voice.family_people(id) on delete restrict,
+  relationship_label text not null,
+  verification_state legacy_voice.relationship_verification not null default 'unverified',
+  created_by_user_id uuid not null references auth.users(id) on delete restrict,
+  note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint family_relationship_not_self check (from_person_id <> to_person_id),
+  constraint family_relationship_label_length check (char_length(relationship_label) between 1 and 80)
+);
+create index family_relationships_group_idx on legacy_voice.family_relationships(family_group_id);
+create index family_relationships_from_idx on legacy_voice.family_relationships(from_person_id);
+create index family_relationships_to_idx on legacy_voice.family_relationships(to_person_id);
+
+create table legacy_voice.family_timeline_events (
+  id uuid primary key default gen_random_uuid(),
+  family_group_id uuid not null references legacy_voice.family_groups(id) on delete restrict,
+  created_by_user_id uuid not null references auth.users(id) on delete restrict,
+  title text not null,
+  description text,
+  event_date date,
+  place_label text,
+  visibility legacy_voice.family_event_visibility not null default 'private',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint family_event_title_length check (char_length(title) between 1 and 180)
+);
+create index family_timeline_group_date_idx on legacy_voice.family_timeline_events(family_group_id, event_date);
+
+create table legacy_voice.story_people (
+  story_id uuid not null references legacy_voice.stories(id) on delete restrict,
+  person_id uuid not null references legacy_voice.family_people(id) on delete restrict,
+  contributor_user_id uuid not null references auth.users(id) on delete restrict,
+  person_role_label text,
+  created_at timestamptz not null default now(),
+  primary key (story_id, person_id),
+  constraint story_person_role_length check (person_role_label is null or char_length(person_role_label) <= 80)
+);
+create index story_people_person_idx on legacy_voice.story_people(person_id);
 
 create table legacy_voice.family_invitations (
   id uuid primary key default gen_random_uuid(),
@@ -225,6 +326,14 @@ for each row execute function legacy_voice.set_updated_at();
 create trigger scheduled_messages_updated_at before update on legacy_voice.scheduled_messages
 for each row execute function legacy_voice.set_updated_at();
 create trigger guardianships_updated_at before update on legacy_voice.guardianships
+for each row execute function legacy_voice.set_updated_at();
+create trigger family_groups_updated_at before update on legacy_voice.family_groups
+for each row execute function legacy_voice.set_updated_at();
+create trigger family_people_updated_at before update on legacy_voice.family_people
+for each row execute function legacy_voice.set_updated_at();
+create trigger family_relationships_updated_at before update on legacy_voice.family_relationships
+for each row execute function legacy_voice.set_updated_at();
+create trigger family_timeline_events_updated_at before update on legacy_voice.family_timeline_events
 for each row execute function legacy_voice.set_updated_at();
 
 commit;
