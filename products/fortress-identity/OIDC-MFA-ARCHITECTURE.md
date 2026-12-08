@@ -1,6 +1,6 @@
 # FORTRESS Identity — OIDC and privileged MFA architecture
 
-**Status:** design baseline for implementation; not implemented, independently reviewed, or deployed.  
+**Status:** partial source implementation and CI coverage on `feat/fortress-oidc-mfa-v1`; not complete, independently reviewed, or deployed.  
 **Owner-selected authority:** IZAKHONO-owned FORTRESS Identity, subject to verified OIDC and privileged MFA.  
 **Primary dependent:** CONNECTA safety appeal review.  
 **Source baseline inspected:** `main` at 2026-12-07.
@@ -104,6 +104,27 @@ All one-time code consumption and refresh rotation must be atomic under concurre
 - Provider outage, database outage and JWKS retrieval/validation failure fail closed.
 - CONNECTA tests separate read/decide scopes and use `iss` + `sub` in audit records.
 - Independent security review and sanitized runtime evidence are recorded before production enablement.
+
+## 9A. Implementation checkpoint — 2026-12-08
+
+The current implementation adds the following source-level components:
+- OIDC discovery and JWKS endpoints with RS256-only metadata.
+- Authorization Code + PKCE S256 request validation, exact redirect allowlisting, state and nonce requirements.
+- Confidential-client `client_secret_basic` authentication.
+- Hashed, 60-second authorization codes with conditional one-time consumption.
+- Five-minute RS256 ID/access tokens, userinfo and access-token revocation.
+- D1 schema for fixed client registrations, authorization codes and access-token sessions.
+- Active/retiring/revoked signing-key metadata handling. Public JWKS output is restricted to RSA public modulus and exponent.
+- A mandatory MFA freshness gate: clients marked `require_mfa=1` cannot authorize unless the current session has a fresh MFA timestamp and an `otp` authentication method.
+- Dedicated protocol/crypto tests and a FORTRESS-specific CI workflow.
+
+The checkpoint is intentionally incomplete:
+- The existing password login does not yet issue an MFA-authenticated session. Therefore the `require_mfa=1` gate blocks privileged OIDC authorization until MFA enrollment/challenge/recovery are implemented.
+- Invitation, provisioning, role lifecycle and audited client registration workflows are still missing.
+- No production client, OIDC keyset, issuer routing, DNS, secret or remote D1 migration has been configured.
+- CONNECTA has not yet been changed to validate FORTRESS OIDC tokens and bind immutable `iss` + `sub` identities.
+
+The endpoint code is a development milestone, not an approved production identity provider. Do not mark issue #967 or CONNECTA issue #961 complete.
 
 ## 10. Delivery and release boundary
 
