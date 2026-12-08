@@ -1,13 +1,14 @@
 const STORE_PATHS = { style: "style", home: "home", beauty: "beauty", tech: "tech", lifestyle: "lifestyle" };
-const FALLBACK_STORE = "style";
 const $ = (id) => document.getElementById(id);
 const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const slugFromLocation = () => {
-  const params = new URLSearchParams(location.search);
-  const query = params.get("store");
+const slugFromLocation = (stores) => {
+  const host = location.hostname.toLowerCase();
+  const hostMatch = stores.find((store) => store.hostnames.some((hostname) => hostname.toLowerCase() === host));
+  if (hostMatch) return hostMatch.id;
+  const query = new URLSearchParams(location.search).get("store");
   if (query && STORE_PATHS[query]) return query;
   const path = location.pathname.split("/").filter(Boolean)[0];
-  return STORE_PATHS[path] || FALLBACK_STORE;
+  return STORE_PATHS[path] || "style";
 };
 async function loadJson(path) {
   const response = await fetch(path, { headers: { Accept: "application/json" }, cache: "no-store" });
@@ -16,11 +17,11 @@ async function loadJson(path) {
 }
 function renderStoreNav(stores, current) {
   $("store-nav").innerHTML = stores.map((store) =>
-    '<a href="./?store=' + encodeURIComponent(store.id) + '"' +
+    '<a href="/?store=' + encodeURIComponent(store.id) + '"' +
     (store.id === current.id ? ' aria-current="page"' : "") + ">" + safeText(store.name.replace("IZAKHONO ", "")) + "</a>"
   ).join("");
   $("network-grid").innerHTML = stores.map((store) =>
-    '<a class="network-card" href="./?store=' + encodeURIComponent(store.id) + '">' +
+    '<a class="network-card" href="/?store=' + encodeURIComponent(store.id) + '">' +
     "<small>IZAKHONO COLLECTION</small><strong>" + safeText(store.name) + "</strong><span>" + safeText(store.category) + " →</span></a>"
   ).join("");
 }
@@ -36,11 +37,11 @@ function renderProducts(products) {
 }
 async function init() {
   const [storeData, catalogData] = await Promise.all([
-    loadJson("./data/stores.json"),
-    loadJson("./data/catalog.json")
+    loadJson("/data/stores.json"),
+    loadJson("/data/catalog.json")
   ]);
   const stores = storeData.stores;
-  const current = stores.find((store) => store.id === slugFromLocation()) || stores[0];
+  const current = stores.find((store) => store.id === slugFromLocation(stores)) || stores[0];
   document.documentElement.style.setProperty("--brand", current.theme.primary);
   document.documentElement.style.setProperty("--accent", current.theme.accent);
   document.documentElement.style.setProperty("--surface", current.theme.surface);
