@@ -46,9 +46,13 @@ The dashboard now includes dedicated concept views for:
 These are static experience previews with illustrative content. They do not save instructions, verify guardians, send messages, establish legal beneficiary status or release posthumous content. The product requirements remain in the two heritage and continuity specifications.
 
 
-## Excellence build blueprint
+## Excellence and international quality standards
 
-See `../GENERATIONS-EXPERIENCE-EXCELLENCE-BUILD-BLUEPRINT.md` for the end-to-end experience standard, data model, permissions, descendant experience, release sequence, security requirements and acceptance tests. It is an implementation blueprint, not evidence that those services are live.
+See `../GENERATIONS-EXPERIENCE-EXCELLENCE-BUILD-BLUEPRINT.md` for the end-to-end experience standard, data model, permissions, descendant experience, release sequence, security requirements and acceptance tests.
+
+See `../INTERNATIONAL-QUALITY-TRUST-AND-PRODUCT-STANDARD.md` for the international product, privacy, security, accessibility, AI governance, jurisdiction-readiness and independent-assurance targets. These are target standards, not certifications or evidence that controls are already operational.
+
+Both documents are implementation standards, not evidence that the services are live.
 
 ## Private access boundary
 
