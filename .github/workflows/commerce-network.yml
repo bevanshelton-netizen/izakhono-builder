@@ -1,0 +1,30 @@
+name: Commerce Network Validation
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-commerce-network/**"
+      - "commerce/**"
+      - ".github/workflows/commerce-network.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/izakhono-commerce-network/**"
+      - "commerce/**"
+      - ".github/workflows/commerce-network.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check products/izakhono-commerce-network/assets/storefront.js
+      - name: Storefront tests
+        run: node products/izakhono-commerce-network/tests/storefront.test.mjs
