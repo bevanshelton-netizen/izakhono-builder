@@ -343,7 +343,11 @@ async function completeFortressReviewerLogin(req, res, url) {
     }
     const age = Math.min(tokens.expires_in, 300);
     const csrf = randomBytes(32).toString('base64url');
-    await query("insert into audit_events(actor_subject,event_type,target_type,detail) values($1,'safety.appeal_reviewer_authenticated','appeal_reviewer',$2::jsonb)", [accessIdentity.principal, JSON.stringify({ permission: state.permission, scopes: accessIdentity.scopes })]);
+    try {
+      await query("insert into audit_events(actor_subject,event_type,target_type,detail) values($1,'safety.appeal_reviewer_authenticated','appeal_reviewer',$2::jsonb)", [accessIdentity.principal, JSON.stringify({ permission: state.permission, scopes: accessIdentity.scopes })]);
+    } catch {
+      return send(res, 503, { ok: false, error: 'Reviewer authentication audit persistence is unavailable' }, { 'set-cookie': clearState });
+    }
     return redirectResponse(res, safeAppealSuccessRedirect(), [
       clearState,
       cookieHeader(REVIEWER_ACCESS_COOKIE, tokens.access_token, age),
