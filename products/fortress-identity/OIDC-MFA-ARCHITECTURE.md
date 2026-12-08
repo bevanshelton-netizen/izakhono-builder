@@ -113,19 +113,23 @@ The current implementation adds the following source-level components:
 - Confidential-client `client_secret_basic` authentication.
 - Hashed, 60-second authorization codes with conditional one-time consumption.
 - Five-minute RS256 ID/access tokens, userinfo and access-token revocation.
-- D1 schema for fixed client registrations, authorization codes and access-token sessions.
+- D1 schema for clients, authorization codes, revocable access sessions, per-principal scopes and scope/client audit records.
 - Active/retiring/revoked signing-key metadata handling. Public JWKS output is restricted to RSA public modulus and exponent.
-- A mandatory MFA freshness gate: clients marked `require_mfa=1` cannot authorize unless the current session has a fresh MFA timestamp and an `otp` authentication method.
-- Privileged password login routes `OWNER` and `SECURITY_ADMIN` through TOTP enrollment or challenge before issuing a full session; legacy password-only privileged sessions fail live introspection and refresh.
-- TOTP uses AES-256-GCM encrypted seeds, RFC 6238 HMAC-SHA-1 six-digit codes, time-step replay protection, rate-limited verification and ten single-use recovery codes stored as salted hashes.
+- Owner/admin APIs register confidential clients, rotate/disable clients, grant/revoke individual protected scopes and record reasons in dedicated audit tables. Client secrets are returned once.
+- Protected scopes require active per-principal grants; authorization, token exchange and userinfo re-check the grants. Any principal with a protected grant is routed through MFA, and legacy password-only sessions fail live introspection and refresh.
+- Privileged password login routes `OWNER`, `SECURITY_ADMIN`, `ANALYST` and protected-scope holders through TOTP enrollment or challenge before issuing a full session.
+- TOTP uses principal-bound AES-256-GCM encrypted seeds, RFC 6238 HMAC-SHA-1 six-digit codes, time-step replay protection, rate-limited verification and ten single-use recovery codes stored as salted hashes.
 - Recovery-code authentication is attributed as `recovery`, not `otp`, and cannot satisfy CONNECTA's privileged OIDC assurance gate.
+- Owner/admin lifecycle APIs issue and revoke invitations, accept invitations once, change roles, disable accounts and reset non-owner MFA. Role changes/disable revoke sessions and protected scope grants. Every action records reason and external identity-verification reference.
+- Invitation tokens are delivered manually through a trusted channel; the inviter's identity-verification reference is recorded but not independently validated by FORTRESS.
 - Dedicated protocol/crypto/MFA tests and a FORTRESS-specific CI workflow.
 
 The checkpoint remains incomplete:
-- Identity-proofed factor reset, recovery-code regeneration, encryption-key rotation and a complete lost-device recovery process are still missing.
-- Invitation, provisioning, role lifecycle and audited client registration workflows are still missing.
+- Owner break-glass recovery and a reviewed MFA encryption-key rotation/re-encryption process.
+- Independent verification of identity-proofing references and secure invitation delivery/email workflow.
+- CONNECTA relying-party integration with dedicated audience/scopes and immutable `iss` + `sub` audit attribution.
+- Independent security review, privacy/monitoring acceptance and real owned-runtime/D1/TLS evidence.
 - No production client, OIDC keyset, issuer routing, DNS, secret or remote D1 migration has been configured.
-- CONNECTA has not yet been changed to validate FORTRESS OIDC tokens and bind immutable `iss` + `sub` identities.
 
 The endpoint code is a development milestone, not an approved production identity provider. Do not mark issue #967 or CONNECTA issue #961 complete.
 
