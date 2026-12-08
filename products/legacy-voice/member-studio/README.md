@@ -13,9 +13,9 @@ The confidential commercial framework is documented in `../PRIVATE-FAMILY-SERVIC
 - Every contracted family engagement includes original-file retrieval and a usable export path; cancellation must not trap family memories.
 - No surprise fees for basic access, downloading originals or exercising privacy rights.
 - Clear storage and member limits in the confidential proposal and signed agreement; no unlimited AI or media promises until unit economics support them.
-- AI voice/likeness features are optional, separately consented and introduced only after safety and security gates.
-- Family access is granular and revocable; a family subscription never means automatic access to every member's private content.
-- Any recurring service agreement must state the total amount, billing frequency, collection date and cancellation terms clearly.
+- AI features, voice/likeness generation and AI conversations are excluded from the initial adult pilot; any later proposal requires separate approval and purpose-specific consent.
+- Family access is granular and revocable; a family agreement never means automatic access to every member's private content.
+- Any recurring private family agreement must state the total amount, billing frequency, collection date and cancellation terms clearly.
 - Any privately sponsored family engagement must state exactly what is included, who pays and that the sponsor receives no archive access.
 
 ## Scope in this release
@@ -41,9 +41,9 @@ Grandchildren and great-grandchildren do not automatically receive access solely
 The dashboard now includes dedicated concept views for:
 - **Our Family Heritage** — family-tree navigation, generational timeline, elders' voices, traditions and the family knowledge library.
 - **Letters to the Future** — messages for grandchildren, great-grandchildren and future family milestones, with recipient and release rules explained.
-- **Continuity Instructions** — primary and alternate guardians, named beneficiaries, collection-level permissions, private exclusions, preservation/export choices and separate optional AI consent.
+- **Continuity Instructions** — a future concept preview only. Guardian nomination, beneficiary handling, posthumous access and AI consent are not part of the initial adult pilot.
 
-These are static experience previews with illustrative content. They do not save instructions, verify guardians, send messages, establish legal beneficiary status or release posthumous content. The product requirements remain in the two heritage and continuity specifications.
+These are static experience previews with illustrative content. They do not save instructions, verify guardians, send messages, establish legal beneficiary status or release posthumous content. Child access, AI conversations and posthumous release are explicitly excluded from the initial adult-only pilot.
 
 
 ## Excellence and international quality standards
@@ -73,12 +73,12 @@ This is a static, interactive UI preview. It does **not** create accounts, captu
 1. IZAKHONO-owned runtime and source-of-truth provisioning.
 2. Threat model, privacy architecture, encryption, backup/restore and access-control review.
 3. Implement the family heritage data model: flexible relationship labels, family branches, contributor attribution, story-to-person links, timeline events and per-collection permissions.
-4. Design guardian-managed descendant access with age-appropriate controls, child safeguarding, no open contact with unknown adults and privacy review.
+4. Keep child accounts and child access outside the initial pilot; require separate safeguarding, privacy and legal approval before any later child experience.
 5. Member authentication and verified account recovery.
 6. Private media storage with direct secure uploads and retention/export/deletion workflows.
-7. Explicit, revocable voice/likeness consent records.
+7. Keep AI, voice/likeness and posthumous AI features disabled and out of the initial pilot; any future programme requires separate owner approval and purpose-specific consent.
 8. AI provenance controls: distinguish source recordings from generated responses; no unsupported answer generation.
-9. Family invitations, role-based permissions, guardian verification and member-defined release instructions.
+9. Adult-only family invitations and role-based permissions for the initial pilot; guardian verification and member-defined posthumous release instructions remain future, separately approved work.
 10. Complete private-family architecture, threat model and privacy impact assessment.
 11. Provision a dedicated backend only after owner approval and the IZAKHONO-owned infrastructure assessment.
 12. Implement and independently test the adult-only invitation pilot before any real family onboarding.
