@@ -1,0 +1,27 @@
+name: IZAKHONO HOST CLOUD contract tests
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-host-cloud/**"
+      - ".github/workflows/host-cloud-contract.yml"
+  push:
+    branches:
+      - "build/izakhono-host-cloud-v1"
+    paths:
+      - "products/izakhono-host-cloud/**"
+      - ".github/workflows/host-cloud-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  mock-control-plane:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run control-plane and provider contract tests
+        run: node --test products/izakhono-host-cloud/src/*.test.mjs
