@@ -40,6 +40,8 @@ iKhokha is the only approved external payment provider. No Stripe, PayFast, Pays
 
 Supabase Edge Function source is versioned under `supabase/functions/`. See [iKhokha pilot deployment](docs/IKHOKHA-PILOT-DEPLOYMENT.md) for required secrets, provider connection setup and launch controls.
 
+The Cloudflare D1 Worker files under `src/` are retained for isolated legacy/sandbox compatibility only. They are not an approved production payment runtime: production payment-intent creation and iKhokha webhook mutation fail closed. Do not deploy the D1 Worker as a live payment route. The guarded Supabase Edge Functions above are the sole production provider execution surface.
+
 ## Live status
 
 The internal iKhokha-labeled acceptance suite passed 6/6 checks without calling the provider or moving money. The platform remains controlled-pilot only until provider credentials, account binding, acquiring approval, external provider testing and public-domain DNS/SSL are verified.
