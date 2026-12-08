@@ -109,6 +109,12 @@ async function authenticatedSession(req: Request, env: OidcEnv): Promise<Session
     return { principal: row as Principal, mfa_verified_at: row.mfa_verified_at ?? null, mfa_amr_json: row.mfa_amr_json || '["pwd"]' };
   } catch { return null; }
 }
+async function oidcRateLimit(env: OidcEnv, bucket: string, limit: number): Promise<boolean> {
+  const now = nowSeconds();
+  const row = await env.DB.prepare('INSERT INTO login_rate_limits(bucket,window_started,attempts) VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN window_started < ? THEN 1 ELSE attempts+1 END,window_started=CASE WHEN window_started < ? THEN excluded.window_started ELSE window_started END RETURNING attempts')
+    .bind(bucket, now, now - 900, now - 900).first<{attempts:number}>();
+  return Boolean(row && row.attempts <= limit);
+}
 async function getClient(env: OidcEnv, clientId: string): Promise<Client | null> {
   return env.DB.prepare('SELECT * FROM oauth_clients WHERE client_id=? AND enabled=1 LIMIT 1').bind(clientId).first<Client>();
 }
@@ -189,6 +195,8 @@ async function authorize(req: Request, env: OidcEnv): Promise<Response> {
   const client = await getClient(env, clientId);
   if (!client) return formError('unauthorized_client', 401);
   if (!clientRedirects(client).includes(redirectUri)) return formError('invalid_redirect_uri', 400);
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  if (!await oidcRateLimit(env, 'oidc-authorize:' + client.client_id + ':' + await sha256(ip), 60)) return formError('slow_down', 429);
   const scopes = [...new Set(scopeText.split(/\s+/).filter(Boolean))], allowed = clientScopes(client);
   if (!scopes.includes('openid') || scopes.some(s => !allowed.includes(s))) return formError('invalid_scope');
   if (scopes.some(s => !['openid','profile','email'].includes(s)) && client.require_mfa !== 1) return formError('unauthorized_client', 403);
@@ -208,6 +216,9 @@ async function token(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'POST') return formError('method_not_allowed', 405);
   const client = await authenticateClient(req, env);
   if (!client) return formError('invalid_client', 401);
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  if (!await oidcRateLimit(env, 'oidc-token:' + client.client_id + ':' + await sha256(ip), 30)) return formError('slow_down', 429);
+  if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/x-www-form-urlencoded')) return formError('invalid_request');
   const rawBody = await req.text();
   if (rawBody.length > 4096) return formError('invalid_request', 413);
   const body = new URLSearchParams(rawBody);
@@ -260,6 +271,9 @@ async function revoke(req: Request, env: OidcEnv): Promise<Response> {
   if (req.method !== 'POST') return formError('method_not_allowed', 405);
   const client = await authenticateClient(req, env);
   if (!client) return formError('invalid_client', 401);
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  if (!await oidcRateLimit(env, 'oidc-revoke:' + client.client_id + ':' + await sha256(ip), 30)) return formError('slow_down', 429);
+  if (!(req.headers.get('content-type') || '').toLowerCase().startsWith('application/x-www-form-urlencoded')) return formError('invalid_request');
   const rawBody = await req.text();
   if (rawBody.length > 4096) return formError('invalid_request', 413);
   const body = new URLSearchParams(rawBody), token = body.get('token') || '';
