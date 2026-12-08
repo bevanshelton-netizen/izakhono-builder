@@ -289,7 +289,7 @@ async function startFortressReviewerLogin(req, res, url) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const now = Math.floor(Date.now() / 1000);
   const cookie = signedOidcState({ state, nonce, verifier, permission, exp: now + 600 });
-  const authorize = new URL(FORTRESS_OIDC_ISSUER.replace(/\\/$/, '') + '/oauth/authorize');
+  const authorize = new URL(FORTRESS_OIDC_ISSUER.replace(/\/$/, '') + '/oauth/authorize');
   authorize.searchParams.set('client_id', FORTRESS_OIDC_CLIENT_ID);
   authorize.searchParams.set('redirect_uri', FORTRESS_OIDC_REDIRECT_URI);
   authorize.searchParams.set('response_type', 'code');
@@ -312,7 +312,7 @@ async function completeFortressReviewerLogin(req, res, url) {
   if (!code || code.length > 2048) return send(res, 400, { ok: false, error: 'Authorization code is missing or invalid' }, { 'set-cookie': clearState });
   let tokenResponse;
   try {
-    tokenResponse = await fetch(FORTRESS_OIDC_ISSUER.replace(/\\/$/, '') + '/oauth/token', {
+    tokenResponse = await fetch(FORTRESS_OIDC_ISSUER.replace(/\/$/, '') + '/oauth/token', {
       method: 'POST',
       headers: {
         authorization: 'Basic ' + Buffer.from(FORTRESS_OIDC_CLIENT_ID + ':' + FORTRESS_OIDC_CLIENT_SECRET).toString('base64'),
@@ -362,7 +362,7 @@ async function logoutFortressReviewer(req, res) {
   let revoked = false;
   if (token && fortressOidcClientReady()) {
     try {
-      const response = await fetch(FORTRESS_OIDC_ISSUER.replace(/\\/$/, '') + '/oauth/revoke', {
+      const response = await fetch(FORTRESS_OIDC_ISSUER.replace(/\/$/, '') + '/oauth/revoke', {
         method: 'POST',
         headers: {
           authorization: 'Basic ' + Buffer.from(FORTRESS_OIDC_CLIENT_ID + ':' + FORTRESS_OIDC_CLIENT_SECRET).toString('base64'),
