@@ -1,0 +1,90 @@
+{
+  "schema": "izakhono.commerce.stores.v1",
+  "stores": [
+    {
+      "id": "style",
+      "name": "IZAKHONO STYLE",
+      "tagline": "Everyday confidence. Considered style.",
+      "category": "Fashion & Accessories",
+      "description": "Clothing, footwear and accessories selected for quality, value and everyday wear.",
+      "theme": {
+        "primary": "#171717",
+        "accent": "#c8a15a",
+        "surface": "#f5f1e9"
+      },
+      "checkoutEnabled": false,
+      "catalogueStatus": "supplier-verification-pending",
+      "hostnames": [
+        "style.izakhono.africa"
+      ]
+    },
+    {
+      "id": "home",
+      "name": "IZAKHONO HOME",
+      "tagline": "Make every space feel like yours.",
+      "category": "Home & Living",
+      "description": "Practical home, kitchen and living essentials for modern spaces.",
+      "theme": {
+        "primary": "#233b32",
+        "accent": "#b48b5b",
+        "surface": "#f2f0e9"
+      },
+      "checkoutEnabled": false,
+      "catalogueStatus": "supplier-verification-pending",
+      "hostnames": [
+        "home.izakhono.africa"
+      ]
+    },
+    {
+      "id": "beauty",
+      "name": "IZAKHONO BEAUTY",
+      "tagline": "A thoughtful approach to everyday care.",
+      "category": "Beauty & Personal Care",
+      "description": "Beauty tools, accessories and personal-care essentials from verified suppliers.",
+      "theme": {
+        "primary": "#4a263c",
+        "accent": "#d6a7b8",
+        "surface": "#f7eff2"
+      },
+      "checkoutEnabled": false,
+      "catalogueStatus": "supplier-verification-pending",
+      "hostnames": [
+        "beauty.izakhono.africa"
+      ]
+    },
+    {
+      "id": "tech",
+      "name": "IZAKHONO TECH",
+      "tagline": "Useful technology. Smarter everyday living.",
+      "category": "Electronics & Gadgets",
+      "description": "Useful consumer electronics and accessories, selected with product and warranty checks.",
+      "theme": {
+        "primary": "#172d4a",
+        "accent": "#58b9c8",
+        "surface": "#eef3f7"
+      },
+      "checkoutEnabled": false,
+      "catalogueStatus": "supplier-verification-pending",
+      "hostnames": [
+        "tech.izakhono.africa"
+      ]
+    },
+    {
+      "id": "lifestyle",
+      "name": "IZAKHONO LIFESTYLE",
+      "tagline": "Good finds for wherever life takes you.",
+      "category": "Gifts, Travel & Everyday",
+      "description": "Thoughtful gifts, travel accessories and practical everyday products.",
+      "theme": {
+        "primary": "#473a2d",
+        "accent": "#d3a75e",
+        "surface": "#f5f1e8"
+      },
+      "checkoutEnabled": false,
+      "catalogueStatus": "supplier-verification-pending",
+      "hostnames": [
+        "lifestyle.izakhono.africa"
+      ]
+    }
+  ]
+}
