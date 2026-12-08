@@ -489,6 +489,23 @@ async function handleMockComplete(req, env) {
 async function handleApi(req, env, url) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
 
+  // The D1 Worker is a legacy/sandbox runtime, not the production payment
+  // execution surface. Real iKhokha traffic must pass through the guarded
+  // Supabase Edge Functions and their independent launch-evidence interlock.
+  const productionPaymentMutation = req.method === 'POST' && [
+    '/api/v1/intents',
+    '/api/demo/intents',
+    '/api/demo/mock-complete',
+    '/api/webhooks/ikhokha'
+  ].includes(url.pathname);
+  if ((env.APP_ENV === 'production' || env.PAYMENT_MODE === 'live') && productionPaymentMutation) {
+    return fail(
+      'The legacy D1 Worker is not an approved production payment runtime. Use the guarded Supabase iKhokha Edge Functions.',
+      503,
+      'production_runtime_disabled'
+    );
+  }
+
   if (url.pathname === '/api/health' && req.method === 'GET') {
     const row = await env.DB.prepare('SELECT 1 AS ok').first();
     return response({ ok: row?.ok === 1, service: 'IZAKHONO PAY', version: '0.2.2', mode: env.PAYMENT_MODE || 'mock', env: env.APP_ENV || 'alpha' });
