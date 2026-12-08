@@ -71,9 +71,9 @@ async function run(){
     if(this.sql.includes('RETURNING attempts'))return {attempts:1};
     if(this.sql.includes('FROM oauth_clients'))return this.args[0]===client.client_id?client:null;
     if(this.sql.includes('FROM refresh_sessions s JOIN principals p'))return sessionRow;
-    if(this.sql.includes('FROM oauth_authorization_codes'))return codeRow&&codeRow.code_hash===this.args[0]&&codeRow.client_id===this.args[1]&&!codeRow.consumed_at&&codeRow.expires_at>this.args[2]?codeRow:null;
+    if(this.sql.includes('FROM oauth_authorization_codes'))return codeRow&&codeRow.code_hash===this.args[0]&&codeRow.client_id===this.args[1]&&!codeRow.consumed_at&&codeRow.expires_at>Number(this.args[2])?codeRow:null;
     if(this.sql.includes('FROM principals WHERE id'))return this.args[0]===principal.id?principal:null;
-    if(this.sql.includes('FROM oauth_access_sessions s JOIN principals p'))return accessRow&&accessRow.jti===this.args[0]&&accessRow.client_id===this.args[1]&&accessRow.id===this.args[2]&&!accessRow.revoked_at&&accessRow.expires_at>this.args[3]?accessRow:null;
+    if(this.sql.includes('FROM oauth_access_sessions s JOIN principals p'))return accessRow&&accessRow.jti===this.args[0]&&accessRow.client_id===this.args[1]&&accessRow.id===this.args[2]&&!accessRow.revoked_at&&accessRow.expires_at>Number(this.args[3])?accessRow:null;
     return null;
   } async run(){
     if(this.sql.includes('INSERT INTO oauth_authorization_codes')){const a=this.args;codeRow={id:a[0],code_hash:a[1],client_id:a[2],principal_id:a[3],redirect_uri:a[4],nonce:a[5],code_challenge:a[6],scopes_json:a[7],auth_time:a[8],acr:a[9],amr_json:a[10],expires_at:a[11],created_at:a[12],consumed_at:null};return {success:true,meta:{changes:1}};}
