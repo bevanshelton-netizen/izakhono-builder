@@ -30,7 +30,7 @@ This is a living heritage product, not a funeral or death-care service. Posthumo
 - A family tree is a storytelling aid, not proof of legal parentage, identity, inheritance or entitlement.
 - The storyteller, uploader, photographer, editor and people depicted may be different individuals; record those roles distinctly.
 - Family relationship alone never grants access. Permissions apply by person, collection, media item, action and time period.
-- Provide simple access levels: private, selected people, family branch, approved descendants, or public only where a separate explicit decision and safety review permit it.
+- Provide private access levels only: contributor-private, named invited adults, and expressly authorised family collections. No public content or public discovery.
 - All original files must have a practical export path. No hostage archive.
 - No unlimited storage, permanent preservation or 100-year promise without measured costs, funded reserves, tested backups and continuity governance.
 - Keep AI disabled by default. No posthumous voice/likeness recreation without separate, explicit, informed, specific consent made while the person is alive and approved legal/security controls.
@@ -136,7 +136,7 @@ A synthetic voice is not a substitute for the real recording. Prefer the origina
 
 ## 9. Customer value and commercial integrity
 
-Make family heritage a core value of Personal and Family memberships, not an emotional paywall. The proposed Family tier should provide a practical shared space, named contributors, collaborative collections, timeline and export. Premium may add greater capacity and assisted services, but core access, consent and export are not premium-only.
+LEGACY VOICE is not sold through public Personal/Family membership tiers. Each confidential family engagement is individually scoped and governed by a written agreement. Essential privacy controls, consent management and practical export are core trust requirements, not premium add-ons. Optional professional services (editing, digitisation, interviews, transcription, translation and print coordination) are separately scoped and quoted.
 
 Potential separately priced services:
 - professionally edited family heritage books;
@@ -156,38 +156,36 @@ Price and storage allowances must follow measured cost-to-serve. A family should
 - Approve data classification, threat model, privacy impact assessment, retention schedule and incident plan.
 - Obtain South African legal review for estates, privacy, copyright, voice/likeness, minors, consumer terms and cross-border processing.
 
-### Phase B — Core member archive
-- Secure registration, authentication, recovery and account deletion.
+### Phase B — Adult-only private pilot foundation
+- Invitation-only adult account activation, verified authentication, recovery and account deletion; no public registration.
+- Implement the approved adult-pilot API, tenant isolation, RLS, audit and contributor-level permissions before enabling any content workflow.
 - Private media storage, upload validation, encryption, checksums and malware scanning.
 - Story editor, original recording capture, metadata, transcript/derivative provenance.
 - Member export, deletion, retention and backup restore.
 
-### Phase C — Family collaboration
-- Family spaces, invitations and verified contributor accounts.
+### Phase C — Controlled adult family collaboration
+- Family spaces, verified adult invitations and adult contributor accounts only.
 - Flexible tree and relationship records.
 - Story-to-person, branch, event and place links.
 - Collection-level access grants and revocation.
 - Contributor correction/removal and dispute process.
 
-### Phase D — Generational discovery
-- Descendant browse experience and accessible family timeline.
+### Phase D — Later generational experience (separate approval required)
+- Adult-authorised family heritage browsing and accessible family timeline.
+- No child accounts or child access in the initial adult pilot; any later child experience requires a separate safeguarding, privacy and legal review.
 - Original voice playback and context-rich photographs.
 - Traditions and knowledge library.
-- Guardian-managed minor experience only after safeguarding approval.
+- Child/guardian-managed access remains excluded until a separate product, safeguarding and legal approval.
 - Heritage book and audiobook production workflow.
 
-### Phase E — Continuity and messages
-- Member continuity instructions, guardian nomination and verification.
+### Phase E — Later continuity and messages (not in initial pilot)
+- Member continuity instructions and guardian nomination only after separate legal and security design approval.
 - Future message scheduling with recipient/trigger checks.
-- Death notification, restricted evidence case, dual review and dispute workflow.
-- Posthumous release simulation and export.
-- Billing cessation and voluntary family preservation agreement.
+- Posthumous verification, release, scheduled future delivery and continuity funding remain excluded until separately approved and independently tested.
 
-### Phase F — Optional AI
-- Source-grounded archive search first.
-- Transcription and translation quality review.
-- Separate posthumous conversational consent, red-team evaluation and misuse controls.
-- No voice/likeness generation until independently approved.
+### Phase F — Optional AI (separate future programme; disabled)
+- No AI conversations, AI archive search, transcription/translation processing, posthumous persona or voice/likeness generation in the initial adult pilot.
+- Any future AI capability requires separate owner approval, purpose-specific consent, legal review, source-grounding, red-team evaluation and independent security/safety approval.
 
 ## 11. Release acceptance tests
 
@@ -206,7 +204,7 @@ Price and storage allowances must follow measured cost-to-serve. A family should
 13. AI cannot activate without separate valid prior consent and approved scope.
 14. A service-closure exercise proves that members can export their archive.
 15. Backup restoration, retention expiry and deletion are tested and audited.
-16. I-Pay stops future member collections under verified-death policy and never charges family without a new valid mandate.
+16. Any future billing change or family continuation requires a new valid agreement and mandate; no payment mandate transfers automatically to another family member.
 
 ## 12. Current implementation status
 
@@ -222,7 +220,7 @@ Not yet implemented or operational:
 - payments, debit orders or I-Pay integration;
 - AI archive conversations or voice/likeness recreation.
 
-The existing SQL and security documents remain drafts. A dedicated Supabase project has not been approved or created. No real member/family data should be entered. No feature should be marketed as live until its engineering, legal, security and operational gates pass.
+The existing SQL and security documents remain drafts. A dedicated LEGACY VOICE backend project has not been approved or created. The initial scope is a synthetic-data, adult-only invitation pilot. Child access, AI, scheduled messages and posthumous release are excluded. No real member/family data should be entered. No feature should be marketed as live until its engineering, legal, security and operational gates pass.
 
 ## 13. Definition of excellence
 
