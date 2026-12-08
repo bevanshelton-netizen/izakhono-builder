@@ -229,6 +229,42 @@ export async function verifyFortressIdToken(token, options = {}) {
   return { issuer, subject: claims.sub, nonce: claims.nonce, authTime: claims.auth_time, authenticationMethods: claims.amr, assurance: claims.acr };
 }
 
+
+export async function verifyFortressLiveSession(token, identity, options = {}) {
+  const issuer = String(options.issuer || '').replace(/\/$/, '');
+  const userInfoUrl = String(options.userInfoUrl || (issuer ? issuer + '/oauth/userinfo' : ''));
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  if (!issuer || !userInfoUrl || typeof fetchImpl !== 'function') {
+    throw unavailable('FORTRESS userinfo endpoint is not configured');
+  }
+  try {
+    const issuerUrl = new URL(issuer);
+    const endpoint = new URL(userInfoUrl);
+    if (issuerUrl.protocol !== 'https:' || endpoint.protocol !== 'https:' || issuerUrl.username || issuerUrl.password
+      || endpoint.username || endpoint.password || endpoint.hash) throw new Error('HTTPS required');
+  } catch {
+    throw unavailable('FORTRESS issuer and userinfo endpoints must be valid HTTPS URLs');
+  }
+  let response;
+  try {
+    response = await fetchImpl(userInfoUrl, {
+      method: 'GET',
+      headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw unavailable('FORTRESS live session verification could not reach userinfo');
+  }
+  if (response.status === 401 || response.status === 403) throw invalid('FORTRESS session or reviewer scope has been revoked');
+  if (response.status === 429 || !response.ok) throw unavailable('FORTRESS live session verification is unavailable');
+  let userInfo;
+  try { userInfo = await response.json(); } catch { throw unavailable('FORTRESS userinfo response was invalid'); }
+  if (!userInfo || typeof userInfo.sub !== 'string' || userInfo.sub !== identity.subject) {
+    throw invalid('FORTRESS live subject does not match the signed access token');
+  }
+  return userInfo;
+}
+
 export function clearFortressJwksCacheForTests() {
   jwksCache.clear();
 }
