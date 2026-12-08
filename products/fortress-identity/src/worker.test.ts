@@ -14,6 +14,20 @@ async function run(){
   const noSession=await handleFortressIdentity(new Request('https://creator.example/api/fortress/session'),env);
   assert.equal(noSession.status,401,'session introspection rejects requests without an access token');
   assert.deepEqual(await noSession.json(),{valid:false});
+  const authorizeReturn='/oauth/authorize?client_id=client-1&redirect_uri=https%3A%2F%2Fconnecta.example%2Fv1%2Fadmin%2Fappeals%2Fauth%2Fcallback&response_type=code&state=state-123';
+  const loginPage=await handleFortressIdentity(new Request('https://creator.example/fortress/login?return_to='+encodeURIComponent(authorizeReturn)),env);
+  assert.equal(loginPage.status,200,'FORTRESS serves a same-origin sign-in page for validated OIDC authorization requests');
+  const loginHtml=await loginPage.text();
+  assert.ok(loginHtml.includes('name="password"')&&loginHtml.includes('name="return_to"'));
+  assert.ok(loginPage.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"));
+  const unsafeLoginPage=await handleFortressIdentity(new Request('https://creator.example/fortress/login?return_to='+encodeURIComponent('https://evil.example/steal')),env);
+  assert.equal(unsafeLoginPage.status,400,'FORTRESS sign-in rejects external authorization return URLs');
+  const mfaPage=await handleFortressIdentity(new Request('https://creator.example/fortress/mfa?purpose=challenge&return_to='+encodeURIComponent(authorizeReturn)),env);
+  assert.equal(mfaPage.status,200,'FORTRESS serves the TOTP challenge screen for a validated OIDC return URL');
+  assert.ok((await mfaPage.text()).includes('six-digit code'));
+  const noUiOrigin=await handleFortressIdentity(new Request('https://creator.example/fortress/login',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'email=owner%40example.com&password=invalid&return_to='+encodeURIComponent(authorizeReturn)}),env);
+  assert.equal(noUiOrigin.status,403,'FORTRESS sign-in form rejects missing Origin before database access');
+
   const noOrigin=await handleFortressIdentity(new Request('https://creator.example/api/fortress/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'owner@example.com',password:'not-a-real-password'})}),env);
   assert.equal(noOrigin.status,403,'login rejects missing/untrusted Origin before database access');
   const noCsrf=await handleFortressIdentity(new Request('https://creator.example/api/fortress/logout',{method:'POST',headers:{origin:'https://creator.example'}}),{...env,FORTRESS_ALLOWED_ORIGINS:'https://creator.example'});
