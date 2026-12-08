@@ -168,6 +168,67 @@ export async function verifyFortressReviewerToken(token, permission, options = {
   return identity;
 }
 
+
+export async function verifyFortressIdToken(token, options = {}) {
+  const issuer = String(options.issuer || '').replace(/\/$/, '');
+  const clientId = String(options.clientId || '');
+  const nonce = String(options.nonce || '');
+  const jwksUrl = String(options.jwksUrl || (issuer ? issuer + '/.well-known/jwks.json' : ''));
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const now = Number.isInteger(options.now) ? options.now : Math.floor(Date.now() / 1000);
+  const skew = Number.isInteger(options.clockSkewSeconds) ? Math.min(Math.max(options.clockSkewSeconds, 0), 120) : 30;
+  const maxAuthAge = Number.isInteger(options.maxAuthAgeSeconds) ? Math.min(Math.max(options.maxAuthAgeSeconds, 60), 1800) : 600;
+  if (!issuer || !clientId || !nonce || !jwksUrl || typeof fetchImpl !== 'function') {
+    throw unavailable('FORTRESS OIDC issuer, client ID, nonce and JWKS URL must be configured');
+  }
+  try {
+    const issuerUrl = new URL(issuer);
+    const jwksEndpoint = new URL(jwksUrl);
+    if (issuerUrl.protocol !== 'https:' || issuerUrl.username || issuerUrl.password || issuerUrl.search || issuerUrl.hash
+      || jwksEndpoint.protocol !== 'https:' || jwksEndpoint.username || jwksEndpoint.password || jwksEndpoint.hash) {
+      throw new Error('HTTPS issuer/JWKS URL required');
+    }
+  } catch {
+    throw unavailable('FORTRESS issuer and JWKS endpoints must be valid HTTPS URLs');
+  }
+  if (typeof token !== 'string' || token.length < 40 || token.length > 8192) throw invalid();
+  const parts = token.split('.');
+  if (parts.length !== 3) throw invalid();
+  const header = decodePart(parts[0]);
+  const claims = decodePart(parts[1]);
+  if (header.alg !== 'RS256' || header.typ !== 'JWT' || typeof header.kid !== 'string' || !header.kid) throw invalid();
+  if (claims.iss !== issuer || !audienceMatches(claims.aud, clientId) || claims.nonce !== nonce
+    || typeof claims.sub !== 'string' || !claims.sub || typeof claims.jti !== 'string' || !claims.jti
+    || !Number.isInteger(claims.iat) || !Number.isInteger(claims.exp)
+    || claims.iat > now + skew || claims.exp + skew < now || claims.exp <= claims.iat
+    || claims.exp - claims.iat > 600) throw invalid('FORTRESS ID token issuer, audience, nonce or lifetime validation failed');
+  if (!Number.isInteger(claims.auth_time) || claims.auth_time > now + skew || now - claims.auth_time > maxAuthAge
+    || claims.acr !== 'urn:fortress:loa:2' || !Array.isArray(claims.amr) || !claims.amr.includes('otp')) {
+    throw invalid('FORTRESS ID token does not meet fresh OTP assurance');
+  }
+  let keys = await loadJwks(jwksUrl, fetchImpl);
+  let jwk = keys.get(header.kid);
+  if (!jwk) {
+    keys = await loadJwks(jwksUrl, fetchImpl, true);
+    jwk = keys.get(header.kid);
+  }
+  if (!jwk) throw invalid('FORTRESS signing key ID is unknown or retired');
+  let publicKey;
+  try {
+    publicKey = createPublicKey({ key: { kty: 'RSA', n: jwk.n, e: jwk.e }, format: 'jwk' });
+  } catch {
+    throw unavailable('FORTRESS JWKS public key could not be imported');
+  }
+  let signatureValid = false;
+  try {
+    signatureValid = verifySignature('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), publicKey, Buffer.from(parts[2], 'base64url'));
+  } catch {
+    throw invalid();
+  }
+  if (!signatureValid) throw invalid('FORTRESS ID-token signature is invalid');
+  return { issuer, subject: claims.sub, nonce: claims.nonce, authTime: claims.auth_time, authenticationMethods: claims.amr, assurance: claims.acr };
+}
+
 export function clearFortressJwksCacheForTests() {
   jwksCache.clear();
 }
