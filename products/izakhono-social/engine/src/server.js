@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { parseAppealDecision, parseAppealPagination } from './appeal-utils.js';
-import { FortressOidcError, verifyFortressIdToken, verifyFortressReviewerToken } from './fortress-oidc.js';
+import { FortressOidcError, verifyFortressIdToken, verifyFortressLiveSession, verifyFortressReviewerToken } from './fortress-oidc.js';
 
 import { fingerprintImage, supportsPerceptualFingerprint } from './media-fingerprint.js';
 import { createNodeHealthChallenge } from './node-health.js';
@@ -337,6 +337,7 @@ async function completeFortressReviewerLogin(req, res, url) {
       issuer: FORTRESS_OIDC_ISSUER, audience: FORTRESS_OIDC_AUDIENCE, clientId: FORTRESS_OIDC_CLIENT_ID,
       jwksUrl: FORTRESS_OIDC_JWKS_URL || undefined, maxAuthAgeSeconds: FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS,
     });
+    await verifyFortressLiveSession(tokens.access_token, accessIdentity, { issuer: FORTRESS_OIDC_ISSUER });
     if (!safeTextEqual(idIdentity.subject, accessIdentity.subject) || idIdentity.authTime !== accessIdentity.authTime
       || idIdentity.assurance !== accessIdentity.assurance || !Number.isInteger(tokens.expires_in) || tokens.expires_in < 1) {
       return send(res, 401, { ok: false, error: 'FORTRESS ID/access token subject or lifetime mismatch' }, { 'set-cookie': clearState });
@@ -418,6 +419,7 @@ async function requireAppealReviewerRateLimited(req, res, scope, limit) {
       jwksUrl: FORTRESS_OIDC_JWKS_URL || undefined,
       maxAuthAgeSeconds: FORTRESS_OIDC_MAX_AUTH_AGE_SECONDS,
     });
+    await verifyFortressLiveSession(token, identity, { issuer: FORTRESS_OIDC_ISSUER });
   } catch (error) {
     if (error instanceof FortressOidcError && error.status === 503) {
       send(res, 503, { ok: false, error: 'Trusted FORTRESS reviewer identity verification is unavailable' });
