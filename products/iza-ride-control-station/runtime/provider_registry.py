@@ -287,7 +287,7 @@ def record_evidence_scan(conn, entity_id, provider_id, evidence_ref, sha256, sta
     return {"evidence_ref": ref, "scan_status": status, "scanned_at": at}
 
 
-def evaluate_provider(conn, entity_id, provider_id, now=None):
+def evaluate_provider(conn, entity_id, provider_id, now=None, service_category=None):
     entity, provider = _id(entity_id, "entity_id"), _id(provider_id, "provider_id")
     at = datetime.fromisoformat(_now(now).replace("Z", "+00:00"))
     row = conn.execute("SELECT registration_json,status FROM nav_providers WHERE entity_id=? AND provider_id=?",
@@ -304,7 +304,16 @@ def evaluate_provider(conn, entity_id, provider_id, now=None):
     subjects = [("provider", provider, PROVIDER_CHECKS)]
     subjects += [("driver", d["driver_ref"], DRIVER_CHECKS) for d in registration["drivers"]]
     subjects += [("vehicle", v["vehicle_ref"], VEHICLE_CHECKS) for v in registration["vehicles"]]
-    required_categories = set().union(*(CATEGORY_CHECKS[c] for c in registration["service_offerings"]))
+    if service_category is not None:
+        if service_category not in CATEGORY_CHECKS:
+            raise RegistryError("unsupported service_category")
+        if service_category not in registration["service_offerings"]:
+            reasons.append("service_category_not_offered")
+            required_categories = set()
+        else:
+            required_categories = CATEGORY_CHECKS[service_category]
+    else:
+        required_categories = set().union(*(CATEGORY_CHECKS[c] for c in registration["service_offerings"]))
     for subject_type, subject_ref, required in subjects:
         review = indexed.get((subject_type, subject_ref))
         if not review:
