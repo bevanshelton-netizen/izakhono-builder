@@ -24,11 +24,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check policy engine
-        run: node --check products/iza-ride-control-station/policy-engine.js
-      - name: Run policy tests
+      - name: Check policy engines
+        run: |
+          node --check products/iza-ride-control-station/policy-engine.js
+          node --check products/iza-ride-control-station/provider-policy.js
+      - name: Run control station policy tests
         working-directory: products/iza-ride-control-station
-        run: node --test policy-engine.test.js
+        run: node --test policy-engine.test.js provider-policy.test.js
       - name: Test policy adapter
         working-directory: products/iza-ride-control-station
         run: node --test policy-adapter.test.js
@@ -37,6 +39,6 @@ jobs:
       - name: Run durable runtime tests
         working-directory: products/iza-ride-control-station/runtime
         run: python -m unittest -v
-      - name: Validate event schema
+      - name: Validate JSON schemas
         run: |
-          node -e 'JSON.parse(require("node:fs").readFileSync("products/iza-ride-control-station/event-envelope.schema.json","utf8")); console.log("event schema JSON: PASS")'
+          node -e 'for (const p of ["event-envelope.schema.json","provider-registration.schema.json"]) JSON.parse(require("node:fs").readFileSync("products/iza-ride-control-station/"+p,"utf8")); console.log("IZA RIDE schemas JSON: PASS")'
