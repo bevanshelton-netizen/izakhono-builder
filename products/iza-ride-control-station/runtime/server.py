@@ -105,14 +105,15 @@ class Handler(BaseHTTPRequestHandler):
   with connect() as c:
    c.execute("BEGIN IMMEDIATE"); ev=c.execute("SELECT * FROM events WHERE entity_id=? AND event_id=?",(entity,eid)).fetchone()
    if not ev: c.rollback(); self.send_json(404,{"error":"event_not_found"}); return
-   if ev["state"]!="RECEIVED": c.rollback(); self.send_json(409,{"error":"event_already_decided"}); return
+   if ev["state"]!="RECEIVED":
+    state=ev["state"]; c.commit(); self.send_json(200,{"recorded":False,"already_decided":True,"state":state}); return
    queued=actions if mode in ("AUTONOMOUS","DEGRADED") else []; rejected=[a for a in queued if a not in SAFE_AUTOMATIC_ACTIONS]
    if rejected: c.rollback(); self.send_json(422,{"error":"action_not_allowlisted","actions":rejected}); return
    state="DECIDED" if mode in ("AUTONOMOUS","DEGRADED") else "HELD"
    c.execute("UPDATE events SET state=?,policy_mode=?,policy_version=?,decided_at=? WHERE entity_id=? AND event_id=?",(state,mode,version,now,entity,eid))
    for action in queued:
     c.execute("INSERT OR IGNORE INTO jobs(id,entity_id,event_id,action,payload_json,status,attempts,available_at,created_at,updated_at) VALUES(?,?,?,?,?,'PENDING',0,?,?,?)",("job_"+uuid.uuid4().hex,entity,eid,action,json.dumps({"event_type":ev["event_type"]}),now,now,now))
-   audit(c,entity,eid,"policy-engine","POLICY_DECISION_RECORDED",{"mode":mode,"policy_version":version,"actions_queued":len(queued),"withheld_actions":withheld,"state":state}); c.commit()
+   audit(c,entity,eid,"policy-engine","POLICY_DECISION_RECORDED",{"mode":mode,"policy_version":version,"actions_queued":len(queued),"held_actions":actions if mode not in ("AUTONOMOUS","DEGRADED") else [],"withheld_actions":withheld,"state":state}); c.commit()
   self.send_json(202,{"recorded":True,"state":state,"queued_actions":len(queued)})
  def claim_job(self,b):
   worker=b.get("worker_id")
