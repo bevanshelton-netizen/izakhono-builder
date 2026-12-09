@@ -323,10 +323,6 @@ def evaluate_provider(conn, entity_id, provider_id, now=None):
             for key in required_categories:
                 if checks.get(key) is not True:
                     reasons.append(f"vehicle:{subject_ref}:{key}_missing")
-    evidence_rows = conn.execute(
-        "SELECT evidence_ref,scan_status,sha256 FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
-        (entity, provider)
-    ).fetchall()
     for evidence_ref, scan_status, digest, scanned_at in conn.execute(
         "SELECT evidence_ref,scan_status,sha256,scanned_at FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
         (entity, provider)
