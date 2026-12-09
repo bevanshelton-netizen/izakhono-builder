@@ -78,7 +78,6 @@ async function processEvent(event, env = process.env) {
     occurred_at: event.occurred_at,
     payload: { platform_id: event.platform_id || 'iza-ride', correlation_id: event.correlation_id || event.event_id, source: event.source || 'operations', data: event.data || {} }
   });
-  if (stored.duplicate) return { accepted: true, duplicate: true, state: stored.state };
   const prepared = prepareDecision(event);
   const recorded = await post(baseUrl, '/v1/events/' + encodeURIComponent(event.event_id) + '/decision',
     'policy', policySecret, prepared.payload);
@@ -86,6 +85,7 @@ async function processEvent(event, env = process.env) {
     accepted: true,
     duplicate: false,
     state: recorded.state,
+    already_decided: Boolean(recorded.already_decided),
     policy_mode: prepared.decision.mode,
     queued_actions: recorded.queued_actions,
     withheld_actions: prepared.payload.withheld_actions,
