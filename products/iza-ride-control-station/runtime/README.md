@@ -38,3 +38,7 @@ Set three separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HM
 - SQLite is a single-node initial queue; validate throughput, durability and restore before any pilot.
 
 Source and tests only. Not live or deployed.
+
+
+## Policy adapter
+`../policy-adapter.js` connects the existing deterministic JavaScript policy engine to the private runtime. It submits events through the ingress role and decisions through the separate policy role. Only the runtime's narrow allowlist is queued; unsupported actions are recorded as withheld in the append-only policy audit. Emergency and human-review decisions remain held. The adapter does not execute NAV, dispatch, payment, identity or emergency actions.
