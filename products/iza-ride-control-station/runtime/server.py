@@ -5,6 +5,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+import provider_registry
 HOST=os.getenv("IZA_RIDE_CONTROL_HOST","127.0.0.1"); PORT=int(os.getenv("IZA_RIDE_CONTROL_PORT","9987"))
 DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
 WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
@@ -12,6 +13,9 @@ ROLE_SECRETS={
  "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
  "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
  "worker":os.getenv("IZA_RIDE_WORKER_HMAC_SECRET",""),
+ "registry":os.getenv("IZA_RIDE_REGISTRY_HMAC_SECRET",""),
+ "reviewer":os.getenv("IZA_RIDE_REVIEWER_HMAC_SECRET",""),
+ "dispatch":os.getenv("IZA_RIDE_DISPATCH_HMAC_SECRET",""),
 }
 MAX_BODY=256*1024; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
 SAFE_AUTOMATIC_ACTIONS={"notify_requester_of_unavailability","queue_for_safe_retry","close_expired_offer","record_dispatch_decision","announce_navigation_unavailable","record_route_change","hold_financial_posting","request_trip_state_reconciliation","preserve_event","preserve_relevant_evidence","restrict_sensitive_data_access","pause_affected_workflow","disable_affected_capability","retry_with_backoff","notify_duty_channel","classify_request","send_policy_approved_response","create_case_if_unresolved","refresh_provider_eligibility_cache","record_provider_status","block_provider_from_new_assignments","notify_provider_and_operations"}
@@ -30,7 +34,9 @@ CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT
 def connect():
  DB_PATH.parent.mkdir(parents=True,exist_ok=True); c=sqlite3.connect(DB_PATH,timeout=30,isolation_level=None); c.row_factory=sqlite3.Row; c.execute("PRAGMA foreign_keys=ON"); c.execute("PRAGMA busy_timeout=30000"); return c
 def initialize():
- with connect() as c: c.executescript(SCHEMA)
+ with connect() as c:
+  c.executescript(SCHEMA)
+  provider_registry.initialize(c)
 def audit(c,entity,event_id,actor,action,details):
  c.execute("INSERT INTO audit(entity_id,event_id,actor,action,details_json,created_at) VALUES(?,?,?,?,?,?)",(entity,event_id,actor,action,json.dumps(details,separators=(",",":"),sort_keys=True),int(time.time())))
 def valid_id(v): return isinstance(v,str) and bool(ID_RE.fullmatch(v))
@@ -64,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
   if not isinstance(value,dict): raise ValueError("JSON body must be an object")
   return raw,value
  def authenticate(self,raw,path):
-  role=("ingress" if path=="/v1/events" else "policy" if path.startswith("/v1/events/") and path.endswith("/decision") else "worker" if path.startswith("/v1/jobs/") else "")
+  role=("ingress" if path=="/v1/events" else "policy" if path.startswith("/v1/events/") and path.endswith("/decision") else "worker" if path.startswith("/v1/jobs/") else "registry" if path=="/v1/providers/registration" else "reviewer" if path.startswith("/v1/providers/") and ("/reviews/" in path or path.endswith("/activate")) else "dispatch" if path.startswith("/v1/providers/") and path.endswith("/eligibility") else "")
   if not role or self.headers.get("X-IZAKHONO-Client","")!=role:
    self.send_json(403,{"error":"client_role_not_authorized"}); return False
   secret=ROLE_SECRETS.get(role,"")
@@ -92,6 +98,10 @@ class Handler(BaseHTTPRequestHandler):
   if not self.authenticate(raw,path): return
   try:
    if path=="/v1/events": self.ingest_event(body)
+   elif path=="/v1/providers/registration": self.register_provider(body)
+   elif path.startswith("/v1/providers/") and "/reviews/" in path: self.review_provider(path,body)
+   elif path.startswith("/v1/providers/") and path.endswith("/activate"): self.activate_provider(path,body)
+   elif path.startswith("/v1/providers/") and path.endswith("/eligibility"): self.provider_eligibility(path,body)
    elif path=="/v1/jobs/claim": self.claim_job(body)
    elif path.startswith("/v1/events/") and path.endswith("/decision"): self.record_decision(path[len("/v1/events/"):-len("/decision")].strip("/"),body)
    elif path.startswith("/v1/jobs/") and path.endswith("/complete"): self.complete_job(path[len("/v1/jobs/"):-len("/complete")].strip("/"),body)
@@ -99,6 +109,31 @@ class Handler(BaseHTTPRequestHandler):
    else: self.send_json(404,{"error":"not_found"})
   except ValueError as e: self.send_json(400,{"error":"invalid_request","detail":str(e)})
   except sqlite3.Error: self.send_json(503,{"error":"storage_unavailable"})
+ def register_provider(self,b):
+  with connect() as c:
+   result=provider_registry.submit_registration(c,b.get("entity_id"),b.get("registration"),b.get("submitted_by"))
+  self.send_json(201,result)
+ def review_provider(self,path,b):
+  parts=path.strip("/").split("/")
+  if len(parts)!=6 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="reviews":
+   self.send_json(404,{"error":"not_found"}); return
+  with connect() as c:
+   result=provider_registry.record_subject_review(c,b.get("entity_id"),parts[2],parts[4],parts[5],b.get("checks"),b.get("reviewer_ref"),b.get("expires_at"),b.get("reason_code"))
+  self.send_json(200,result)
+ def activate_provider(self,path,b):
+  parts=path.strip("/").split("/")
+  if len(parts)!=4 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="activate":
+   self.send_json(404,{"error":"not_found"}); return
+  with connect() as c:
+   result=provider_registry.activate_provider(c,b.get("entity_id"),parts[2],b.get("reviewer_ref"))
+  self.send_json(200,result)
+ def provider_eligibility(self,path,b):
+  parts=path.strip("/").split("/")
+  if len(parts)!=4 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="eligibility":
+   self.send_json(404,{"error":"not_found"}); return
+  with connect() as c:
+   result=provider_registry.evaluate_provider(c,b.get("entity_id"),parts[2])
+  self.send_json(200,result)
  def ingest_event(self,b):
   entity,eid,etype,occurred,payload=b.get("entity_id"),b.get("event_id"),b.get("event_type"),b.get("occurred_at"),b.get("payload",{})
   if not all(valid_id(v) for v in (entity,eid,etype)): raise ValueError("entity_id, event_id and event_type must be valid identifiers")
