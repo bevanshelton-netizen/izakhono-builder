@@ -9,7 +9,7 @@ const SECRET = "test-app-secret";
 const ADMIN = "test-admin-key";
 const PUBLIC_URL = "https://dealmaker.example.test";
 const now = () => new Date().toISOString();
-const escapePayload = s => s.replace(/[\\\"']/g, "\\\\$&").replace(/\u0000/g, "\\0");
+const escapePayload = s => s.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("'", "\\'").replaceAll("\u0000", "\\0");
 async function signature(payload) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const bytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(escapePayload(payload)));
@@ -129,7 +129,7 @@ test("does not verify a provider status whose amount differs from the requested 
     const path = "/api/admin/payment-links/" + id + "/verify";
     const result = await handleIklRoute(request(path, "POST"), new URL(PUBLIC_URL + path), env);
     assert.equal(result.status, 409);
-    assert.notEqual(DB.links.get(id).provider_status, "PAID");
+    assert.equal(DB.links.get(id).provider_status, "MISMATCH");
   } finally {
     globalThis.fetch = originalFetch;
   }
