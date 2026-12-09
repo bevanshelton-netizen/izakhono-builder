@@ -21,7 +21,7 @@ test('checks NAV on every dispatch attempt with a signed uncached request',async
   fetchImpl:async(url,options)=>{verifyRequest(url,options);return new Response(JSON.stringify({
    eligible:true,decision:'ELIGIBLE',provider_status:'ACTIVE',reasons:[],policy_version:'nav-provider-registry-1.0'
   }),{status:200})}})
- const one=await gate.check({entity_id:'iza-ride',provider_id:'provider-0001'})
+ const one=await gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'})
  const two=await gate.check({entity_id:'iza-ride',provider_id:'provider-0001'})
  assert.equal(one.source,'NAV_LIVE_CHECK')
  assert.equal(calls,2)
@@ -44,7 +44,7 @@ test('holds dispatch when NAV is unavailable or returns an error',async()=>{
 })
 test('rejects invalid provider identifiers and insecure remote endpoints',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,fetchImpl:async()=>new Response()})
- await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'x'}),/provider_id/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'x',service_category:'standard'}),/provider_id/)
  assert.throws(()=>createNavDispatchGate({baseUrl:'http://nav.example',dispatchHmacSecret:secret}),/HTTPS/)
 })
 
@@ -63,4 +63,10 @@ test('holds dispatch when NAV returns malformed JSON',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,
   fetchImpl:async()=>new Response('{not-json',{status:200})})
  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/response was invalid; dispatch held/)
+})
+
+test('requires a valid requested service category',async()=>{
+ const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,fetchImpl:async()=>new Response('{}',{status:200})})
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/Valid entity_id/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'luxury'}),/Valid entity_id/)
 })
