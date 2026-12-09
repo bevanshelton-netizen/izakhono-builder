@@ -77,4 +77,11 @@ class RuntimeTests(unittest.TestCase):
   self.assertEqual(first[0],202)
   self.assertEqual(second[0],200)
   self.assertTrue(second[1]["already_decided"])
+ def test_duplicate_event_id_with_changed_payload_is_rejected(self):
+  original=self.event("evt-conflict"); original["payload"]={"fare":100}
+  self.assertEqual(self.request("/v1/events",original)[0],202)
+  changed=self.event("evt-conflict"); changed["payload"]={"fare":1}
+  status,out=self.request("/v1/events",changed)
+  self.assertEqual(status,409)
+  self.assertEqual(out["error"],"event_id_conflict")
 if __name__=="__main__": unittest.main()
