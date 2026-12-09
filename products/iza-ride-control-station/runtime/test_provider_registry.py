@@ -69,6 +69,27 @@ class ProviderRegistryTests(unittest.TestCase):
         result = evaluate_provider(self.db, "iza-ride", "provider-0001", "2026-12-09T12:03:00Z")
         self.assertFalse(result["eligible"])
 
+    def test_expired_scan_blocks_dispatch_eligibility(self):
+        self.mark_all_evidence_clean()
+        # The scan result was clean, but it is older than the 24-hour validity window.
+        self.db.execute(
+            "UPDATE nav_provider_evidence SET scanned_at=?",
+            ("2026-12-08T11:59:00+00:00",)
+        )
+        result = evaluate_provider(self.db, "iza-ride", "provider-0001", "2026-12-09T12:00:00Z")
+        self.assertFalse(result["eligible"])
+        self.assertTrue(any("scan_expired" in reason for reason in result["reasons"]))
+
+    def test_future_dated_scan_blocks_dispatch_eligibility(self):
+        self.mark_all_evidence_clean()
+        self.db.execute(
+            "UPDATE nav_provider_evidence SET scanned_at=?",
+            ("2026-12-09T12:10:01+00:00",)
+        )
+        result = evaluate_provider(self.db, "iza-ride", "provider-0001", "2026-12-09T12:00:00Z")
+        self.assertFalse(result["eligible"])
+        self.assertTrue(any("scan_timestamp_in_future" in reason for reason in result["reasons"]))
+
     def test_activation_requires_all_subject_checks(self):
         self.mark_all_evidence_clean()
         record_subject_review(self.db, "iza-ride", "provider-0001", "provider", "provider-0001",
