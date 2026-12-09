@@ -21,8 +21,6 @@
   "vars": {
     "APP_ENV": "production"
   },
-  // Preview deployments deliberately receive no D1 binding until a separate test database is provisioned.
-  // This prevents branch previews from inheriting or sharing the production database.
   "previews": {
     "vars": {
       "APP_ENV": "preview"
