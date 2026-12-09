@@ -29,6 +29,15 @@ class RuntimeTests(unittest.TestCase):
  def test_ingress_idempotency(self):
   p=self.event("evt-1"); self.assertEqual(self.request("/v1/events",p)[0],202); status,out=self.request("/v1/events",p); self.assertEqual(status,200); self.assertTrue(out["duplicate"])
  def test_bad_signature(self): self.assertEqual(self.request("/v1/events",self.event("evt-bad"),bad=True)[0],401)
+ def test_ingress_key_cannot_submit_policy_decision(self):
+  path="/v1/events/evt-role/decision"; payload={"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":[]}
+  raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce="role-separation-"+str(time.time_ns())
+  sig=server.canonical_signature(server.ROLE_SECRETS["ingress"],stamp,nonce,"POST",path,raw)
+  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig,"X-IZAKHONO-Client":"ingress"})
+  try:
+   with urlopen(req,timeout=5) as r: status=r.status
+  except HTTPError as e: status=e.code
+  self.assertEqual(status,403)
  def test_nonce_replay(self):
   p=self.event("evt-nonce"); n="single-use-nonce"; self.assertEqual(self.request("/v1/events",p,n)[0],202); self.assertEqual(self.request("/v1/events",p,n)[0],401)
  def test_emergency_is_held_without_jobs(self):
