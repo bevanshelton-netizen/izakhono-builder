@@ -26,3 +26,23 @@ NAV now receives the requested category with every dispatch eligibility check. T
 This is a server-side orchestration library with injected dependencies. It is not a running dispatch service. The injected durable offer adapter must enforce idempotency and must not expose a bypass path. No customer offer, trip assignment or driver notification is sent by this source-only implementation.
 
 Tests cover call ordering, NAV outage, provider/category rejection, assignment mismatch, stale/expired assignment, forged authorization receipt and the no-offer-on-failure guarantee.
+
+
+## NAV assignment registry — now implemented in source
+
+The private NAV registry now persists first-class driver/vehicle assignments:
+- Registry principal submits an assignment for a provider-owned driver and vehicle and a registered service category.
+- New assignments enter PENDING_REVIEW; they are not dispatchable.
+- A separately authenticated reviewer may APPROVE or REJECT. Approval rechecks the provider's current category-specific eligibility and evidence before activation.
+- Active assignments are unique per entity, driver/category and vehicle/category, preventing two active assignments for the same driver or vehicle within the same service category while allowing a vehicle/driver pair to be approved for additional categories.
+- Reviewers can suspend an active assignment. Expiry is checked on every dispatch verification and expired assignments are marked EXPIRED.
+- Assignment verification requires exact entity/provider/driver/vehicle/category match and rechecks current provider eligibility.
+- All submission, review, suspension and expiry actions are written to NAV's append-only provider audit.
+
+Authenticated routes:
+- `POST /v1/assignments` — registry role, create PENDING_REVIEW assignment.
+- `POST /v1/assignments/{assignment_id}/review` — reviewer role, APPROVE or REJECT.
+- `POST /v1/assignments/{assignment_id}/suspend` — reviewer role, suspend active assignment.
+- `POST /v1/assignments/verify` — dispatch role, exact-scope live verification.
+
+`nav-assignment-verifier.mjs` is the signed, uncached client adapter for the verification route. `nav-dispatch-composition.mjs` now composes it with the provider eligibility gate and dispatch orchestrator. The final durable offer writer remains injected and is not yet connected to a live dispatch service.
