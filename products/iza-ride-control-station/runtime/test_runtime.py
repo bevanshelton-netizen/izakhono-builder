@@ -8,16 +8,17 @@ import server
 class RuntimeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.HMAC_SECRET="test-secret-"*4; server.initialize()
+  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3}; server.initialize()
   cls.httpd=ThreadingHTTPServer(("127.0.0.1",0),server.Handler); cls.thread=Thread(target=cls.httpd.serve_forever,daemon=True); cls.thread.start(); cls.base=f"http://127.0.0.1:{cls.httpd.server_address[1]}"
  @classmethod
  def tearDownClass(cls):
   cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
  def request(self,path,payload,nonce=None,bad=False):
   raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
-  sig=server.canonical_signature(server.HMAC_SECRET,stamp,nonce,"POST",path,raw)
+  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "worker")
+  sig=server.canonical_signature(server.ROLE_SECRETS[role],stamp,nonce,"POST",path,raw)
   if bad: sig="0"*64
-  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig})
+  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig,"X-IZAKHONO-Client":role})
   try:
    with urlopen(req,timeout=5) as r: return r.status,json.loads(r.read())
   except HTTPError as e: return e.code,json.loads(e.read())
