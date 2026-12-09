@@ -17,6 +17,10 @@ export function createNavDispatchGate(config = {}) {
   const fetchImpl = config.fetchImpl || globalThis.fetch
   const now = config.now || (() => Date.now())
   const nonce = config.nonce || randomUUID
+  const timeoutMs = config.timeoutMs ?? 5000
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
+    fail('NAV request timeout must be an integer between 100 and 30000 milliseconds')
+  }
   if (!baseUrl || secret.length < 32 || typeof fetchImpl !== 'function') {
     fail('NAV base URL, dispatch HMAC secret and Fetch transport are required')
   }
@@ -35,20 +39,36 @@ export function createNavDispatchGate(config = {}) {
       const timestamp = String(Math.floor(now() / 1000))
       const requestNonce = String(nonce())
       const signature = canonicalSignature(secret, timestamp, requestNonce, 'POST', path, body)
-      const response = await fetchImpl(baseUrl + path, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'X-IZAKHONO-Client': 'dispatch',
-          'X-IZAKHONO-Timestamp': timestamp,
-          'X-IZAKHONO-Nonce': requestNonce,
-          'X-IZAKHONO-Signature': signature,
-        },
-        body,
-        cache: 'no-store',
-      })
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), timeoutMs)
+      timeout.unref?.()
+      let response
+      try {
+        response = await fetchImpl(baseUrl + path, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'X-IZAKHONO-Client': 'dispatch',
+            'X-IZAKHONO-Timestamp': timestamp,
+            'X-IZAKHONO-Nonce': requestNonce,
+            'X-IZAKHONO-Signature': signature,
+          },
+          body,
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+      } catch {
+        fail('NAV eligibility request timed out or transport failed; dispatch held')
+      } finally {
+        clearTimeout(timeout)
+      }
       if (!response.ok) fail(`NAV eligibility check unavailable (${response.status}); dispatch held`)
-      const result = await response.json()
+      let result
+      try {
+        result = await response.json()
+      } catch {
+        fail('NAV eligibility response was invalid; dispatch held')
+      }
       if (result.eligible !== true || result.decision !== 'ELIGIBLE' ||
           result.provider_status !== 'ACTIVE' || !Array.isArray(result.reasons) || result.reasons.length !== 0) {
         fail('NAV provider is not currently dispatch-eligible; dispatch held')
