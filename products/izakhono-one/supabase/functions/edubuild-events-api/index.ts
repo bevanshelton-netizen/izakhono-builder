@@ -13,7 +13,8 @@ const EDITABLE_FIELDS = new Set([
 const ORIGINS = new Set([
   "https://izakhono-one.vercel.app",
   "http://localhost:3000",
-  "http://127.0.0.1:3000"
+  "http://127.0.0.1:3000",
+  ...(Deno.env.get("EDUBUILD_ALLOWED_ORIGINS") || "").split(",").map(x => x.trim()).filter(Boolean)
 ]);
 
 const url = Deno.env.get("SUPABASE_URL") || "";
