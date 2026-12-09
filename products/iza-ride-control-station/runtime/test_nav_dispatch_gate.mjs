@@ -22,7 +22,7 @@ test('checks NAV on every dispatch attempt with a signed uncached request',async
    eligible:true,decision:'ELIGIBLE',provider_status:'ACTIVE',reasons:[],policy_version:'nav-provider-registry-1.0'
   }),{status:200})}})
  const one=await gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'})
- const two=await gate.check({entity_id:'iza-ride',provider_id:'provider-0001'})
+ const two=await gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'})
  assert.equal(one.source,'NAV_LIVE_CHECK')
  assert.equal(calls,2)
 })
@@ -34,13 +34,13 @@ test('holds dispatch when provider is not eligible, active or fully clear',async
  ]) {
   const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,
    fetchImpl:async()=>new Response(JSON.stringify(result),{status:200})})
-  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/dispatch held/)
+  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'}),/dispatch held/)
  }
 })
 test('holds dispatch when NAV is unavailable or returns an error',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,
   fetchImpl:async()=>new Response('{}',{status:503})})
- await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/dispatch held/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'}),/dispatch held/)
 })
 test('rejects invalid provider identifiers and insecure remote endpoints',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,fetchImpl:async()=>new Response()})
@@ -53,7 +53,7 @@ test('holds dispatch when NAV request exceeds the configured timeout',async()=>{
   fetchImpl:(_url,options)=>new Promise((_resolve,reject)=>{
    options.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true})
   })})
- await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/timed out or transport failed; dispatch held/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'}),/timed out or transport failed; dispatch held/)
 })
 test('rejects unsafe NAV timeout configuration',()=>{
  assert.throws(()=>createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,timeoutMs:50}),/timeout/)
@@ -62,11 +62,11 @@ test('rejects unsafe NAV timeout configuration',()=>{
 test('holds dispatch when NAV returns malformed JSON',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,
   fetchImpl:async()=>new Response('{not-json',{status:200})})
- await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/response was invalid; dispatch held/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'}),/response was invalid; dispatch held/)
 })
 
 test('requires a valid requested service category',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,fetchImpl:async()=>new Response('{}',{status:200})})
- await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/Valid entity_id/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'}),/Valid entity_id/)
  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'luxury'}),/Valid entity_id/)
 })
