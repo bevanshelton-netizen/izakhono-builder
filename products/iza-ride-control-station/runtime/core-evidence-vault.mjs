@@ -11,7 +11,7 @@ const MIME_SIGNATURES = new Map([
 const TYPES = new Set([
   'identity', 'driving_licence', 'professional_authorisation', 'vehicle_licence',
   'roadworthy', 'insurance', 'operating_authority', 'inspection',
-  'company_registration', 'ownership_authority', 'other',
+  'company_registration', 'ownership_authority', 'background_check', 'other',
 ])
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{7,159}$/
 
@@ -63,6 +63,7 @@ export function createCoreEvidenceVault(config = {}) {
   const keyText = String(config.encryptionKey || '')
   const key = Buffer.from(keyText, 'base64url')
   const scannerSecret = String(config.scanAttestationSecret || '')
+  const scanEvidence = config.scanEvidence
   if (!baseUrl || !projectKey || !email || password.length < 10 || key.length !== 32 || scannerSecret.length < 32) {
     fail('Core URL, project key, service credentials, a 32-byte encryption key and scanner attestation secret are required')
   }
@@ -142,6 +143,17 @@ export function createCoreEvidenceVault(config = {}) {
       if (!bytes.length || bytes.length > MAX_BYTES) fail('Evidence size must be between 1 byte and 8 MiB')
       if (!MIME_SIGNATURES.get(scope.contentType)(bytes)) fail('Evidence file signature does not match its declared content type')
       const vaultRef = randomUUID()
+      const digest = sha256(bytes)
+      let scanAttestation = null
+      if (typeof scanEvidence === 'function') {
+        scanAttestation = await scanEvidence({
+          vault_ref: vaultRef, sha256: digest, bytes,
+          entity_id: scope.entityId, provider_id: scope.providerId,
+          subject_ref: scope.subjectRef, evidence_type: scope.evidenceType,
+          content_type: scope.contentType,
+        })
+        verifyScanAttestation(scanAttestation, vaultRef, digest)
+      }
       const envelope = encrypt(bytes, key, associatedData(project, scope, vaultRef))
       const response = await coreRequest(objectPath(vaultRef, scope), {
         method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: envelope,
@@ -150,8 +162,9 @@ export function createCoreEvidenceVault(config = {}) {
       return Object.freeze({ vault_ref: vaultRef, entity_id: scope.entityId,
         provider_id: scope.providerId, subject_ref: scope.subjectRef,
         evidence_type: scope.evidenceType, content_type: scope.contentType,
-        byte_size: bytes.length, sha256: sha256(bytes), encrypted: true,
-        encryption: 'AES-256-GCM', scan_status: 'PENDING' })
+        byte_size: bytes.length, sha256: digest, encrypted: true,
+        encryption: 'AES-256-GCM', scan_status: scanAttestation ? 'CLEAN' : 'PENDING',
+        ...(scanAttestation ? { scan_attestation: scanAttestation } : {}) })
     },
     async getEvidence(input) {
       const scope = validateScope(input)
