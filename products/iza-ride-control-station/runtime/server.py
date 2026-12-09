@@ -9,6 +9,8 @@ import provider_registry
 HOST=os.getenv("IZA_RIDE_CONTROL_HOST","127.0.0.1"); PORT=int(os.getenv("IZA_RIDE_CONTROL_PORT","9987"))
 DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
 WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
+REGISTRY_ID=os.getenv("IZA_RIDE_REGISTRY_ID","")
+REVIEWER_ID=os.getenv("IZA_RIDE_REVIEWER_ID","")
 ROLE_SECRETS={
  "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
  "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
@@ -110,10 +112,14 @@ class Handler(BaseHTTPRequestHandler):
   except ValueError as e: self.send_json(400,{"error":"invalid_request","detail":str(e)})
   except sqlite3.Error: self.send_json(503,{"error":"storage_unavailable"})
  def register_provider(self,b):
+  if not REGISTRY_ID or b.get("submitted_by")!=REGISTRY_ID:
+   self.send_json(403,{"error":"registry_principal_not_authorized"}); return
   with connect() as c:
    result=provider_registry.submit_registration(c,b.get("entity_id"),b.get("registration"),b.get("submitted_by"))
   self.send_json(201,result)
  def review_provider(self,path,b):
+  if not REVIEWER_ID or b.get("reviewer_ref")!=REVIEWER_ID:
+   self.send_json(403,{"error":"reviewer_principal_not_authorized"}); return
   parts=path.strip("/").split("/")
   if len(parts)!=6 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="reviews":
    self.send_json(404,{"error":"not_found"}); return
@@ -121,6 +127,8 @@ class Handler(BaseHTTPRequestHandler):
    result=provider_registry.record_subject_review(c,b.get("entity_id"),parts[2],parts[4],parts[5],b.get("checks"),b.get("reviewer_ref"),b.get("expires_at"),b.get("reason_code"))
   self.send_json(200,result)
  def activate_provider(self,path,b):
+  if not REVIEWER_ID or b.get("reviewer_ref")!=REVIEWER_ID:
+   self.send_json(403,{"error":"reviewer_principal_not_authorized"}); return
   parts=path.strip("/").split("/")
   if len(parts)!=4 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="activate":
    self.send_json(404,{"error":"not_found"}); return
