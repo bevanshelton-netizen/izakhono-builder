@@ -27,7 +27,7 @@ function attestation(receipt){
  const message=[receipt.vault_ref,receipt.sha256,status,scanned_at].join('|')
  return {vault_ref:receipt.vault_ref,sha256:receipt.sha256,status,scanned_at,signature:createHmac('sha256',scanAttestationSecret).update(message).digest('hex')}
 }
-function vault(fake){return createCoreEvidenceVault({baseUrl:'https://core.izakhono.internal',project:'iza-ride',projectKey,serviceEmail:'vault@iza-ride.internal',servicePassword:'not-a-real-password',encryptionKey,scanAttestationSecret,fetchImpl:fake.fetchImpl})}
+function vault(fake, scanEvidence){return createCoreEvidenceVault({baseUrl:'https://core.izakhono.internal',project:'iza-ride',projectKey,serviceEmail:'vault@iza-ride.internal',servicePassword:'not-a-real-password',encryptionKey,scanAttestationSecret,scanEvidence,fetchImpl:fake.fetchImpl})}
 
 test('encrypts evidence before storing in IZAKHONO Core and decrypts with matching scope',async()=>{
  const fake=fakeCore(),v=vault(fake),receipt=await v.putEvidence({...scope,bytes:pdf})
@@ -64,6 +64,30 @@ test('requires HTTPS outside localhost and a 32-byte encryption key',()=>{
  assert.throws(()=>createCoreEvidenceVault({baseUrl:'https://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey:'short',scanAttestationSecret,fetchImpl:async()=>new Response()}),/32-byte/)
 })
 
+
+test('runs an injected malware scanner before encryption and returns its signed clearance',async()=>{
+ const fake=fakeCore()
+ const scanner=async input=>{
+  assert.deepEqual(input.bytes,pdf)
+  const scanned_at=new Date().toISOString(),status='CLEAN'
+  const message=[input.vault_ref,input.sha256,status,scanned_at].join('|')
+  return {vault_ref:input.vault_ref,sha256:input.sha256,status,scanned_at,
+    signature:createHmac('sha256',scanAttestationSecret).update(message).digest('hex')}
+ }
+ const receipt=await vault(fake,scanner).putEvidence({...scope,bytes:pdf})
+ assert.equal(receipt.scan_status,'CLEAN')
+ assert.equal(receipt.scan_attestation.status,'CLEAN')
+ const stored=[...fake.objects.values()][0]
+ assert.equal(stored.includes(Buffer.from('private evidence fixture')),false)
+})
+
+test('does not upload when configured scanner returns no valid clean attestation',async()=>{
+ const fake=fakeCore()
+ const scanner=async input=>({vault_ref:input.vault_ref,sha256:input.sha256,status:'INFECTED',
+   scanned_at:new Date().toISOString(),signature:'0'.repeat(64)})
+ await assert.rejects(vault(fake,scanner).putEvidence({...scope,bytes:pdf}),/attestation/)
+ assert.equal(fake.objects.size,0)
+})
 
 test('refuses evidence reads without a valid scanner attestation',async()=>{
  const v=vault(fakeCore()),receipt=await v.putEvidence({...scope,bytes:pdf})
