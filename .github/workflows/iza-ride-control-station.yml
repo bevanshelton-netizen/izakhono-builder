@@ -1,4 +1,4 @@
-name: IZA RIDE Control Station CI
+name: IZA RIDE Control Station Runtime CI
 
 on:
   pull_request:
@@ -14,18 +14,26 @@ permissions:
   contents: read
 
 jobs:
-  policy-and-contract:
+  policy-and-runtime:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check policy engine syntax
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check policy engine
         run: node --check products/iza-ride-control-station/policy-engine.js
       - name: Run policy tests
         working-directory: products/iza-ride-control-station
         run: node --test policy-engine.test.js
-      - name: Validate event contract JSON
+      - name: Compile private runtime
+        run: python -m py_compile products/iza-ride-control-station/runtime/server.py
+      - name: Run durable runtime tests
+        working-directory: products/iza-ride-control-station/runtime
+        run: python -m unittest -v
+      - name: Validate event schema
         run: |
           node -e 'JSON.parse(require("node:fs").readFileSync("products/iza-ride-control-station/event-envelope.schema.json","utf8")); console.log("event schema JSON: PASS")'
