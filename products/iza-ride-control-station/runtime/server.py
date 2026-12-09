@@ -93,9 +93,14 @@ class Handler(BaseHTTPRequestHandler):
   if not isinstance(payload,dict): raise ValueError("payload must be an object")
   now=int(time.time())
   with connect() as c:
-   c.execute("BEGIN IMMEDIATE"); old=c.execute("SELECT state FROM events WHERE entity_id=? AND event_id=?",(entity,eid)).fetchone()
-   if old: c.commit(); self.send_json(200,{"accepted":True,"duplicate":True,"state":old["state"]}); return
-   c.execute("INSERT INTO events(entity_id,event_id,event_type,occurred_at,payload_json,received_at) VALUES(?,?,?,?,?,?)",(entity,eid,etype,occurred,json.dumps(payload,separators=(",",":"),sort_keys=True),now))
+   c.execute("BEGIN IMMEDIATE"); payload_json=json.dumps(payload,separators=(",",":"),sort_keys=True)
+   old=c.execute("SELECT state,event_type,occurred_at,payload_json FROM events WHERE entity_id=? AND event_id=?",(entity,eid)).fetchone()
+   if old:
+    same=(old["event_type"]==etype and old["occurred_at"]==occurred and old["payload_json"]==payload_json)
+    state=old["state"]; c.commit()
+    if not same: self.send_json(409,{"error":"event_id_conflict"}); return
+    self.send_json(200,{"accepted":True,"duplicate":True,"state":state}); return
+   c.execute("INSERT INTO events(entity_id,event_id,event_type,occurred_at,payload_json,received_at) VALUES(?,?,?,?,?,?)",(entity,eid,etype,occurred,payload_json,now))
    audit(c,entity,eid,"authenticated-ingress","EVENT_ACCEPTED",{"event_type":etype}); c.commit()
   self.send_json(202,{"accepted":True,"duplicate":False,"state":"RECEIVED"})
  def record_decision(self,eid,b):
