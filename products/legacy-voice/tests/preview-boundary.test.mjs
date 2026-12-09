@@ -28,7 +28,7 @@ const checks = [
   ["database does not define client-facing policies", !/create policy\s+/i.test(schema)],
   ["database does not create tables in public schema", !/create\s+table\s+public\./i.test(schema)],
   ["API contract requires verified server-side identity", /verify.*access token|verified.*subject claim/i.test(api)],
-  ["operations runbook defines pre-launch acceptance tests", /acceptance test/i.test(operations)],
+  ["operations runbook defines pre-launch acceptance tests", /acceptance tests?/i.test(operations)],
 ];
 
 let failed = 0;
