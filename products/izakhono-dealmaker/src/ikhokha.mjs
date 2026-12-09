@@ -3,7 +3,7 @@ const json = (data,status=200)=>new Response(JSON.stringify(data),{status,header
 const clean=(v,n=180)=>typeof v==="string"?v.trim().slice(0,n):"";
 const uid=()=> "ikl_"+crypto.randomUUID().replaceAll("-","");
 const now=()=>new Date().toISOString();
-const escapePayload=s=>s.replace(/[\\\"']/g,"\\\\$&").replace(/\u0000/g,"\\0");
+const escapePayload=s=>s.replaceAll("\\","\\\\").replaceAll('"','\\"').replaceAll("'","\\'").replaceAll("\u0000","\\0");
 async function hmac(payload,secret){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret.trim()),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(payload));return [...new Uint8Array(sig)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 async function signedHeaders(path,body,env){return {"content-type":"application/json","accept":"application/json","IK-APPID":env.IKHOKHA_APP_ID,"IK-SIGN":await hmac(escapePayload(path+body),env.IKHOKHA_APP_SECRET)};}
 async function readJson(req){try{return await req.json();}catch{return null;}}
