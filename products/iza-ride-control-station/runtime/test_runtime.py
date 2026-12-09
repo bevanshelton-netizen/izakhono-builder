@@ -53,6 +53,15 @@ class RuntimeTests(unittest.TestCase):
   status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-2"})
   self.assertEqual(status,400)
   self.assertIn("not authorized",out["detail"])
+
+ def test_worker_cannot_complete_job_as_another_identity(self):
+  self.request("/v1/events",self.event("evt-worker-owner"))
+  self.request("/v1/events/evt-worker-owner/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["classify_request"]})
+  status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-1"})
+  self.assertEqual(status,200); job=out["job"]
+  status,out=self.request(f"/v1/jobs/{job['id']}/complete",{"worker_id":"worker-2","outcome":{"ok":True}})
+  self.assertEqual(status,400)
+  self.assertIn("not authorized",out["detail"])
  def test_unknown_action_rejected(self):
   self.request("/v1/events",self.event("evt-unsafe"))
   self.assertEqual(self.request("/v1/events/evt-unsafe/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["charge_card"]})[0],422)
