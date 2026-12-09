@@ -133,7 +133,12 @@ class Handler(BaseHTTPRequestHandler):
   worker=self.authorized_worker(b)
   now=int(time.time())
   with connect() as c:
-   c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT * FROM jobs WHERE (status='PENDING' AND available_at<=?) OR (status='LEASED' AND lease_until<?) ORDER BY available_at,created_at LIMIT 1",(now,now)).fetchone()
+   c.execute("BEGIN IMMEDIATE")
+   exhausted=c.execute("SELECT * FROM jobs WHERE status='LEASED' AND lease_until<? AND attempts>=?",(now,MAX_ATTEMPTS)).fetchall()
+   for expired in exhausted:
+    c.execute("UPDATE jobs SET status='DEAD',lease_owner=NULL,lease_until=NULL,last_error='lease_expired_after_max_attempts',updated_at=? WHERE id=?",(now,expired["id"]))
+    audit(c,expired["entity_id"],expired["event_id"],"runtime","JOB_DEAD_LETTERED",{"job_id":expired["id"],"reason":"lease_expired_after_max_attempts","attempts":expired["attempts"]})
+   row=c.execute("SELECT * FROM jobs WHERE (status='PENDING' AND available_at<=?) OR (status='LEASED' AND lease_until<? AND attempts<?) ORDER BY available_at,created_at LIMIT 1",(now,now,MAX_ATTEMPTS)).fetchone()
    if not row: c.commit(); self.send_json(200,{"job":None}); return
    c.execute("UPDATE jobs SET status='LEASED',lease_owner=?,lease_until=?,attempts=attempts+1,updated_at=? WHERE id=?",(worker,now+LEASE_SECONDS,now,row["id"]))
    audit(c,row["entity_id"],row["event_id"],worker,"JOB_LEASED",{"job_id":row["id"],"action":row["action"],"attempt":row["attempts"]+1})
