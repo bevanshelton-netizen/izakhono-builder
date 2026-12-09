@@ -90,6 +90,13 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertFalse(result["eligible"])
         self.assertTrue(any("scan_timestamp_in_future" in reason for reason in result["reasons"]))
 
+    def test_evidence_reference_cannot_be_rebound_to_another_file_hash(self):
+        self.mark_all_evidence_clean()
+        with self.assertRaises(RegistryError):
+            record_evidence_scan(self.db, "iza-ride", "provider-0001", "id-ref-001",
+                                 "b" * 64, "CLEAN", "scanner-1",
+                                 "2026-12-09T12:03:00Z")
+
     def test_activation_requires_all_subject_checks(self):
         self.mark_all_evidence_clean()
         record_subject_review(self.db, "iza-ride", "provider-0001", "provider", "provider-0001",
