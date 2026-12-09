@@ -4,7 +4,7 @@ import { createServer } from 'node:net'
 import { createHash, createHmac } from 'node:crypto'
 import { createClamAvEvidenceScanner } from './clamav-evidence-scanner.mjs'
 
-const bytes = Buffer.from('%PDF-1.7\\nscanner test fixture')
+const bytes = Buffer.from('%PDF-1.7\nscanner test fixture')
 const vaultRef = '123e4567-e89b-42d3-a456-426614174000'
 const secret = 'scanner-attestation-test-secret-0123456789'
 const sha256 = createHash('sha256').update(bytes).digest('hex')
@@ -26,7 +26,7 @@ async function daemon(reply, options = {}) {
 }
 
 test('scanner returns a signed CLEAN attestation for ClamAV OK', async () => {
-  const d = await daemon('stream: OK\\0')
+  const d = await daemon('stream: OK\0')
   try {
     const scan = createClamAvEvidenceScanner({ port: d.port, attestationSecret: secret })
     const result = await scan({ bytes, vault_ref: vaultRef, sha256 })
@@ -39,7 +39,7 @@ test('scanner returns a signed CLEAN attestation for ClamAV OK', async () => {
 })
 
 test('scanner returns INFECTED rather than treating FOUND as clean', async () => {
-  const d = await daemon('stream: Eicar-Test-Signature FOUND\\0')
+  const d = await daemon('stream: Eicar-Test-Signature FOUND\0')
   try {
     const scan = createClamAvEvidenceScanner({ port: d.port, attestationSecret: secret })
     const result = await scan({ bytes, vault_ref: vaultRef, sha256 })
