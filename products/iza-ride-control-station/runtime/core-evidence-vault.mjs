@@ -143,7 +143,7 @@ export function createCoreEvidenceVault(config = {}) {
       if (!MIME_SIGNATURES.get(scope.contentType)(bytes)) fail('Evidence file signature does not match its declared content type')
       const vaultRef = randomUUID()
       const envelope = encrypt(bytes, key, associatedData(project, scope, vaultRef))
-      const response = await coreRequest(objectPath(vaultRef), {
+      const response = await coreRequest(objectPath(vaultRef, scope), {
         method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: envelope,
       })
       if (!response.ok) fail(`Core evidence storage rejected the upload (${response.status})`)
