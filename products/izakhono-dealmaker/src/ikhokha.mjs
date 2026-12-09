@@ -27,7 +27,7 @@ export async function handleIklRoute(req,url,env){
  if(!path.startsWith("/api/admin/payment-links"))return null;
  const admin=(req.headers.get("x-dealmaker-admin-key")||"");
  if(!env.DEALMAKER_ADMIN_KEY||admin!==env.DEALMAKER_ADMIN_KEY)return json({error:"Owner authorisation required"},401);
- const verifyMatch=path.match(/^\\/api\\/admin\\/payment-links\\/([^/]+)\\/verify$/);
+ const verifyMatch=path.match(/^\/api\/admin\/payment-links\/([^/]+)\/verify$/);
  if(verifyMatch&&req.method==="POST"){
   if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET)return json({error:"iKhokha API credentials are not configured"},503);
   const link=await env.DB.prepare("SELECT * FROM dm_payment_links WHERE id=?").bind(clean(verifyMatch[1],100)).first();
