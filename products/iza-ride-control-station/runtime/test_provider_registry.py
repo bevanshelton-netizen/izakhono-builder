@@ -3,7 +3,9 @@ import sqlite3
 import unittest
 from provider_registry import (
     RegistryError, initialize, submit_registration, record_subject_review,
-    evaluate_provider, activate_provider, record_evidence_scan
+    evaluate_provider, activate_provider, record_evidence_scan,
+    create_driver_vehicle_assignment, review_driver_vehicle_assignment,
+    suspend_driver_vehicle_assignment, verify_driver_vehicle_assignment
 )
 
 class ProviderRegistryTests(unittest.TestCase):
@@ -150,6 +152,94 @@ class ProviderRegistryTests(unittest.TestCase):
                               now="2026-12-09T12:02:00Z")
         with self.assertRaises(sqlite3.DatabaseError):
             self.db.execute("UPDATE nav_provider_audit SET action='tampered'")
+
+
+    def activate_provider_fixture(self):
+        self.mark_all_evidence_clean()
+        record_subject_review(self.db, "iza-ride", "provider-0001", "provider", "provider-0001",
+            {"identity_or_entity_verified": True, "contact_verified": True,
+             "agreement_current": True, "nav_credentials_current": True},
+            "reviewer-1", expires_at="2027-12-31T00:00:00Z", now="2026-12-09T12:02:00Z")
+        record_subject_review(self.db, "iza-ride", "provider-0001", "driver", "driver-0001",
+            {"identity_verified": True, "licence_verified": True, "terms_accepted": True},
+            "reviewer-1", expires_at="2027-12-31T00:00:00Z", now="2026-12-09T12:02:00Z")
+        record_subject_review(self.db, "iza-ride", "provider-0001", "vehicle", "vehicle-0001",
+            {"ownership_authority_verified": True, "vehicle_licence_current": True,
+             "insurance_current_and_service_appropriate": True, "inspection_passed": True,
+             "vehicle_identity_matches": True},
+            "reviewer-1", expires_at="2027-12-31T00:00:00Z", now="2026-12-09T12:02:00Z")
+        result = activate_provider(self.db, "iza-ride", "provider-0001", "reviewer-1",
+                                   "2026-12-09T12:03:00Z")
+        self.assertTrue(result["activated"])
+
+    def test_assignment_requires_active_provider_and_owned_subjects(self):
+        with self.assertRaises(RegistryError):
+            create_driver_vehicle_assignment(self.db, "iza-ride", "assign-0001",
+                "provider-0001", "driver-0001", "vehicle-0001", "standard",
+                "nav-intake", "2027-01-01T00:00:00Z", "2026-12-09T12:02:00Z")
+        self.activate_provider_fixture()
+        with self.assertRaises(RegistryError):
+            create_driver_vehicle_assignment(self.db, "another-entity", "assign-0002",
+                "provider-0001", "driver-0001", "vehicle-0001", "standard",
+                "nav-intake", "2027-01-01T00:00:00Z", "2026-12-09T12:04:00Z")
+        with self.assertRaises(RegistryError):
+            create_driver_vehicle_assignment(self.db, "iza-ride", "assign-0003",
+                "provider-0001", "driver-9999", "vehicle-0001", "standard",
+                "nav-intake", "2027-01-01T00:00:00Z", "2026-12-09T12:04:00Z")
+
+    def test_assignment_requires_reviewer_approval_and_verifies_exact_scope(self):
+        self.activate_provider_fixture()
+        result = create_driver_vehicle_assignment(self.db, "iza-ride", "assign-0001",
+            "provider-0001", "driver-0001", "vehicle-0001", "standard",
+            "nav-intake", "2027-01-01T00:00:00Z", "2026-12-09T12:04:00Z")
+        self.assertEqual(result["status"], "PENDING_REVIEW")
+        with self.assertRaises(RegistryError):
+            verify_driver_vehicle_assignment(self.db, "iza-ride", "provider-0001",
+                "driver-0001", "vehicle-0001", "standard", "2026-12-09T12:04:30Z")
+        reviewed = review_driver_vehicle_assignment(self.db, "iza-ride", "assign-0001",
+            "reviewer-1", "APPROVE", now="2026-12-09T12:04:30Z")
+        self.assertTrue(reviewed["approved"])
+        verified = verify_driver_vehicle_assignment(self.db, "iza-ride", "provider-0001",
+            "driver-0001", "vehicle-0001", "standard", "2026-12-09T12:05:00Z")
+        self.assertTrue(verified["verified"])
+        self.assertEqual(verified["assignment_id"], "assign-0001")
+        with self.assertRaises(RegistryError):
+            verify_driver_vehicle_assignment(self.db, "iza-ride", "provider-0001",
+                "driver-0001", "vehicle-0001", "executive", "2026-12-09T12:05:00Z")
+
+    def test_assignment_rejects_double_booking_and_can_be_suspended(self):
+        self.activate_provider_fixture()
+        create_driver_vehicle_assignment(self.db, "iza-ride", "assign-0001",
+            "provider-0001", "driver-0001", "vehicle-0001", "standard",
+            "nav-intake", "2027-01-01T00:00:00Z", "2026-12-09T12:04:00Z")
+        review_driver_vehicle_assignment(self.db, "iza-ride", "assign-0001",
+            "reviewer-1", "APPROVE", now="2026-12-09T12:04:30Z")
+        create_driver_vehicle_assignment(self.db, "iza-ride", "assign-0002",
+            "provider-0001", "driver-0001", "vehicle-0001", "standard",
+            "nav-intake", "2027-01-01T00:00:00Z", "2026-12-09T12:05:00Z")
+        with self.assertRaises(RegistryError):
+            review_driver_vehicle_assignment(self.db, "iza-ride", "assign-0002",
+                "reviewer-1", "APPROVE", now="2026-12-09T12:05:30Z")
+        suspended = suspend_driver_vehicle_assignment(self.db, "iza-ride", "assign-0001",
+            "reviewer-1", "vehicle_removed_from_service", "2026-12-09T12:06:00Z")
+        self.assertEqual(suspended["status"], "SUSPENDED")
+        with self.assertRaises(RegistryError):
+            verify_driver_vehicle_assignment(self.db, "iza-ride", "provider-0001",
+                "driver-0001", "vehicle-0001", "standard", "2026-12-09T12:06:30Z")
+
+    def test_assignment_expiry_is_enforced_and_audited(self):
+        self.activate_provider_fixture()
+        create_driver_vehicle_assignment(self.db, "iza-ride", "assign-expired",
+            "provider-0001", "driver-0001", "vehicle-0001", "standard",
+            "nav-intake", "2026-12-09T12:10:00Z", "2026-12-09T12:04:00Z")
+        review_driver_vehicle_assignment(self.db, "iza-ride", "assign-expired",
+            "reviewer-1", "APPROVE", now="2026-12-09T12:04:30Z")
+        with self.assertRaises(RegistryError):
+            verify_driver_vehicle_assignment(self.db, "iza-ride", "provider-0001",
+                "driver-0001", "vehicle-0001", "standard", "2026-12-09T12:10:01Z")
+        status = self.db.execute("SELECT status FROM nav_driver_vehicle_assignments WHERE assignment_id='assign-expired'").fetchone()[0]
+        self.assertEqual(status, "EXPIRED")
+
 
 if __name__ == "__main__":
     unittest.main()
