@@ -141,7 +141,7 @@ def _validate_registration(reg):
                 raise RegistryError(f"{key} evidence reference is required")
     _only_keys(reg.get("agreement"), {"agreement_version", "accepted", "accepted_at"}, "agreement")
     offerings = reg.get("service_offerings")
-    if not isinstance(offerings, list) or not offerings or len(set(offerings)) != len(offerings) or any(x not in CATEGORY_CHECKS for x in offerings):
+    if not isinstance(offerings, list) or not offerings or any(not isinstance(x, str) or x not in CATEGORY_CHECKS for x in offerings) or len(set(offerings)) != len(offerings):
         raise RegistryError("valid service_offerings are required")
     agreement = reg.get("agreement")
     if not isinstance(agreement, dict) or agreement.get("accepted") is not True or not agreement.get("agreement_version"):
