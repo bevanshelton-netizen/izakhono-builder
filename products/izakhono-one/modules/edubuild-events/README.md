@@ -88,7 +88,7 @@ on conflict (workspace_id, user_id)
 do update set role = 'owner', active = true;
 ```
 
-Do not replace the UUID placeholder with an email address, and do not use an IZAKHONO owner's identity merely because it is already available. EDU-BUILD must explicitly authorise the person. No membership row is seeded in this branch.
+Do not replace the UUID placeholder with an email address, and do not use an IZAKHONO owner's identity merely because it is already available. EDU-BUILD must explicitly authorise the person. No membership row is seeded in this branch. Before production use, EDU-BUILD must separately approve the IZAKHONO ONE shared-service scope, access terms, pricing, support responsibilities and data-processing arrangements in writing.
 
 Configure `EDUBUILD_ALLOWED_ORIGINS` on the Edge Function with the exact HTTPS origin of the verified IZAKHONO NODE-hosted ONE frontend. The known Vercel URL remains an explicitly allowlisted reversible fallback, not the preferred production authority. Never use wildcard CORS.
 
