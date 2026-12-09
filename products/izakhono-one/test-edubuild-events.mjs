@@ -23,7 +23,7 @@ for (const event of catalog.events) {
   }
 }
 new Function(js);
-assert.ok(html.includes("create_user:false"), "sign-in must not create accounts");
+assert.ok(js.includes("create_user:false"), "sign-in must not create accounts");
 assert.ok(html.includes("frame-ancestors 'none'"), "workspace must prevent framing");
 assert.ok(html.includes("edubuild-events.js"), "workspace client script missing");
 assert.ok(css.includes("@media print"), "print stylesheet missing");
