@@ -11,7 +11,7 @@ const [catalogText, html, js, css, api, migration, sw, nav] = await Promise.all(
   read("supabase/functions/edubuild-events-api/index.ts"),
   read("modules/edubuild-events/migrations/0001_edubuild_events.sql"),
   read("public/sw.js"),
-  read("public/index.html")
+  read("public/command.html")
 ]);
 const catalog = JSON.parse(catalogText);
 assert.equal(catalog.events.length, 11, "all eleven proposal records must exist");
