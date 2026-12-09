@@ -2,13 +2,13 @@
 
 ## Owned-first storage decision
 
-Use the existing IZAKHONO Core private object-storage API. Do not create a new Supabase project, third-party bucket, or public upload endpoint for this workflow.
+**Owned-first requirement:** use the existing IZAKHONO Core private object-storage service if its authenticated API and project contract can be verified. Do not create a new Supabase project, third-party bucket, or public upload endpoint for this workflow. The Core source/API contract was not discoverable in the accessible repository during this audit, so the endpoint paths below are provisional adapter assumptions—not verified production API documentation. Do not provision or connect the adapter until the Core owner/runtime source, route handlers, auth model, storage ownership rules and backup contract have been inspected.
 
 Core storage is private and owner-scoped. IZA RIDE must use a dedicated service account inside a dedicated Core project named `iza-ride`. The service account is the sole owner of evidence objects; its credentials and access token stay server-side. Drivers, providers and ordinary app users never receive this session.
 
 ## Adapter behavior
 
-`core-evidence-vault.mjs` is a server-side adapter for Core v0.2:
+`core-evidence-vault.mjs` is a server-side adapter prototype. Its assumed Core v0.2 route contract is unverified:
 
 - Signs in through Core's existing `/v1/auth/iza-ride/signin` endpoint using environment-provided service credentials.
 - Uploads to Core's existing `/v1/storage/iza-ride/iza-ride-evidence/...` API.
@@ -67,4 +67,4 @@ The adapter rejects missing, expired, mismatched or invalid attestations. There 
 - Verify upload limits through the full reverse proxy and Core runtime.
 - Obtain qualified legal/privacy review before collecting real identity or vehicle documents.
 
-**Status: source and automated adapter tests only. Not connected, not provisioned, not deployed, not approved for real documents.**
+**Status: source and mocked automated adapter tests only. The Core endpoint/auth contract is unverified; no live Core integration test has been performed. Not connected, not provisioned, not deployed, not approved for real documents.**
