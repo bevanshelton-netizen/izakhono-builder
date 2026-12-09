@@ -8,14 +8,14 @@ import server
 class RuntimeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3,"registry":"registry-test-secret-"*3,"reviewer":"reviewer-test-secret-"*3,"dispatch":"dispatch-test-secret-"*3}; server.WORKER_ID="worker-1"; server.REGISTRY_ID="nav-intake"; server.REVIEWER_ID="reviewer-1"; server.initialize()
+  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3,"registry":"registry-test-secret-"*3,"reviewer":"reviewer-test-secret-"*3,"dispatch":"dispatch-test-secret-"*3,"scanner":"scanner-test-secret-"*3}; server.WORKER_ID="worker-1"; server.REGISTRY_ID="nav-intake"; server.REVIEWER_ID="reviewer-1"; server.SCANNER_ID="scanner-1"; server.initialize()
   cls.httpd=ThreadingHTTPServer(("127.0.0.1",0),server.Handler); cls.thread=Thread(target=cls.httpd.serve_forever,daemon=True); cls.thread.start(); cls.base=f"http://127.0.0.1:{cls.httpd.server_address[1]}"
  @classmethod
  def tearDownClass(cls):
   cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
  def request(self,path,payload,nonce=None,bad=False,content_type="application/json",role_override=None):
   raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
-  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "registry" if path=="/v1/providers/registration" else "reviewer" if "/reviews/" in path or path.endswith("/activate") else "dispatch" if path.endswith("/eligibility") else "worker")
+  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "registry" if path=="/v1/providers/registration" else "reviewer" if "/reviews/" in path or path.endswith("/activate") else "dispatch" if path.endswith("/eligibility") else "scanner" if "/evidence/" in path and path.endswith("/scan-result") else "worker")
   if role_override: role=role_override
   sig=server.canonical_signature(server.ROLE_SECRETS[role],stamp,nonce,"POST",path,raw)
   if bad: sig="0"*64
@@ -166,6 +166,33 @@ class RuntimeTests(unittest.TestCase):
   self.assertIn("scan_not_clean", " ".join(out["reasons"]))
   status,out=self.request("/v1/providers/provider-0001/eligibility",{"entity_id":"iza-ride"})
   self.assertEqual(status,200); self.assertFalse(out["eligible"])
+ def test_authenticated_scanner_records_hash_bound_clean_result(self):
+  status,out=self.request("/v1/providers/registration",{"entity_id":"iza-ride","submitted_by":"nav-intake","registration":self.provider_registration()})
+  self.assertEqual(status,201)
+  scanned_at="2026-12-09T12:30:00Z"
+  payload={"entity_id":"iza-ride","scanner_ref":"scanner-1","sha256":"a"*64,"status":"CLEAN","scanned_at":scanned_at}
+  status,out=self.request("/v1/providers/provider-0001/evidence/id-ref-001/scan-result",payload)
+  self.assertEqual(status,200)
+  self.assertEqual(out["scan_status"],"CLEAN")
+  with server.connect() as c:
+   row=c.execute("SELECT scan_status,sha256,scanned_by,scanned_at FROM nav_provider_evidence WHERE entity_id=? AND provider_id=? AND evidence_ref=?",("iza-ride","provider-0001","id-ref-001")).fetchone()
+  self.assertEqual(row["scan_status"],"CLEAN")
+  self.assertEqual(row["sha256"],"a"*64)
+  self.assertEqual(row["scanned_by"],"scanner-1")
+  self.assertEqual(row["scanned_at"],"2026-12-09T12:30:00+00:00")
+
+ def test_scanner_cannot_spoof_configured_principal(self):
+  status,out=self.request("/v1/providers/provider-0001/evidence/id-ref-001/scan-result",
+   {"entity_id":"iza-ride","scanner_ref":"attacker","sha256":"b"*64,"status":"CLEAN","scanned_at":"2026-12-09T12:30:00Z"})
+  self.assertEqual(status,403)
+  self.assertEqual(out["error"],"scanner_principal_not_authorized")
+
+ def test_non_scanner_role_cannot_submit_scan_result(self):
+  status,out=self.request("/v1/providers/provider-0001/evidence/id-ref-001/scan-result",
+   {"entity_id":"iza-ride","scanner_ref":"scanner-1","sha256":"b"*64,"status":"CLEAN","scanned_at":"2026-12-09T12:30:00Z"},
+   role_override="reviewer")
+  self.assertEqual(status,403)
+
  def test_provider_registry_role_separation(self):
   status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"reviewer-1"},role_override="registry")
   self.assertEqual(status,403)
