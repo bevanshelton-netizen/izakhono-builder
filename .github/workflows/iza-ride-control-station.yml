@@ -29,6 +29,9 @@ jobs:
       - name: Run policy tests
         working-directory: products/iza-ride-control-station
         run: node --test policy-engine.test.js
+      - name: Test policy adapter
+        working-directory: products/iza-ride-control-station
+        run: node --test policy-adapter.test.js
       - name: Compile private runtime
         run: python -m py_compile products/iza-ride-control-station/runtime/server.py
       - name: Run durable runtime tests
