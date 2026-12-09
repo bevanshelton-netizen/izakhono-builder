@@ -45,7 +45,18 @@ The release candidate is not approved for public registration, family onboarding
 7. Keep child access, AI identity, voice/likeness generation and posthumous release disabled unless separately approved and specifically consented.
 8. Obtain explicit production release approval after evidence is recorded.
 
-## Verified deployment position (8 December 2026)
+## Verified deployment position (9 December 2026)
+
+- Existing public concept website: https://legacy-voice-bevan2.vercel.app.
+- Existing member-studio preview deployment: https://legacy-voice-oqmt9h0h5-bevan2.vercel.app/studio/; Vercel still reports the deployment as READY.
+- A fresh Vercel deployment request was rejected by the team's free-plan daily deployment quota. The reported retry window is 24 hours from the rejection; no billing or plan change was made.
+- The existing Vercel project has no Git repository connection in the current project metadata. No new production project or alias was created.
+- IZAKHONO-owned SentinelX runtime check: no connected host. The enrolled owner laptop remains offline; last disconnect was 9 December 2026 at 01:46 UTC. No owned runtime was available for deployment.
+- Supabase recheck: two active healthy projects (I-CONNECT and IZAKHONO WebStart) and two inactive projects. The organisation's free-plan active-project limit is still exhausted. No existing project was paused, deleted or upgraded.
+- No dedicated LEGACY VOICE database has been created; no database migrations or live API routes have been applied.
+- Static source-level preflight review passed 16/16 boundary predicates. The GitHub Actions workflow is committed, but no workflow run or CI success was returned for the checked commit.
+- Latest checked source remains a preview-only release candidate. No production release was made.
+
 
 - Existing public concept website is available at https://legacy-voice-bevan2.vercel.app.
 - Existing member-studio preview deployment was previously verified READY at https://legacy-voice-oqmt9h0h5-bevan2.vercel.app/studio/.
