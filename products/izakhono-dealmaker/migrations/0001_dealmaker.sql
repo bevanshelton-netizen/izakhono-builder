@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS dm_suppliers (
   id TEXT PRIMARY KEY, legal_name TEXT NOT NULL, registration_number TEXT, country TEXT NOT NULL,
   contact_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, website TEXT,
   status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','VERIFIED','REJECTED','SUSPENDED')),
-  token_hash TEXT NOT NULL, created_at TEXT NOT NULL, verified_at TEXT
+  token_hash TEXT NOT NULL, privacy_notice_version TEXT NOT NULL, privacy_consent_at TEXT NOT NULL, created_at TEXT NOT NULL, verified_at TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS dm_suppliers_email_uq ON dm_suppliers(lower(email));
 
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS dm_buyers (
   id TEXT PRIMARY KEY, organisation TEXT NOT NULL, country TEXT NOT NULL, sector TEXT NOT NULL,
   contact_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, budget_min_zar INTEGER,
   budget_max_zar INTEGER, status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','VERIFIED','REJECTED','SUSPENDED')),
-  token_hash TEXT NOT NULL, created_at TEXT NOT NULL, verified_at TEXT,
+  token_hash TEXT NOT NULL, privacy_notice_version TEXT NOT NULL, privacy_consent_at TEXT NOT NULL, created_at TEXT NOT NULL, verified_at TEXT,
   CHECK(budget_min_zar IS NULL OR budget_min_zar >= 0),
   CHECK(budget_max_zar IS NULL OR budget_max_zar >= 0),
   CHECK(budget_min_zar IS NULL OR budget_max_zar IS NULL OR budget_max_zar >= budget_min_zar)
@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS dm_deals (
   commission_payer TEXT NOT NULL CHECK(commission_payer IN ('SELLER','BUYER')),
   commission_due_zar INTEGER, status TEXT NOT NULL DEFAULT 'PROTECTED' CHECK(status IN ('PROTECTED','INTRODUCED','NEGOTIATING','WON','LOST','CANCELLED')),
   seller_mandate_ref TEXT NOT NULL, buyer_ack_ref TEXT NOT NULL,
+  seller_mandate_verified INTEGER NOT NULL CHECK(seller_mandate_verified IN (0,1)),
+  buyer_ack_verified INTEGER NOT NULL CHECK(buyer_ack_verified IN (0,1)),
   introduced_at TEXT, won_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS dm_deals_status_idx ON dm_deals(status);
