@@ -45,10 +45,15 @@ class Handler(BaseHTTPRequestHandler):
  def send_json(self,status,value):
   raw=json.dumps(value,separators=(",",":"),sort_keys=True).encode(); self.send_response(status); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.send_header("Cache-Control","no-store"); self.send_header("X-Content-Type-Options","nosniff"); self.end_headers(); self.wfile.write(raw)
  def read_body(self):
-  try: n=int(self.headers.get("Content-Length","0"))
-  except ValueError: raise ValueError("invalid content length")
+  if self.headers.get("Transfer-Encoding"): raise ValueError("transfer encoding is not supported")
+  lengths=self.headers.get_all("Content-Length",[])
+  if len(lengths)!=1 or not lengths[0].isdigit(): raise ValueError("exactly one valid content length is required")
+  if self.headers.get_content_type()!="application/json": raise ValueError("content type must be application/json")
+  n=int(lengths[0])
   if n<1 or n>MAX_BODY: raise ValueError("body size outside allowed range")
-  raw=self.rfile.read(n); value=json.loads(raw.decode("utf-8"))
+  raw=self.rfile.read(n)
+  if len(raw)!=n: raise ValueError("incomplete request body")
+  value=json.loads(raw.decode("utf-8"))
   if not isinstance(value,dict): raise ValueError("JSON body must be an object")
   return raw,value
  def authenticate(self,raw,path):
@@ -151,6 +156,7 @@ class Handler(BaseHTTPRequestHandler):
  def complete_job(self,jid,b):
   worker=self.authorized_worker(b); outcome=b.get("outcome",{})
   if not valid_id(jid) or not isinstance(outcome,dict): raise ValueError("job_id and object outcome required")
+  if len(json.dumps(outcome,separators=(",",":"),ensure_ascii=False).encode("utf-8"))>8192: raise ValueError("outcome exceeds 8192-byte limit")
   now=int(time.time())
   with connect() as c:
    c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT * FROM jobs WHERE id=?",(jid,)).fetchone()
