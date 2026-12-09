@@ -13,7 +13,7 @@ export async function handleIklRoute(req,url,env){
   if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET)return json({error:"Payment callback is not configured"},503);
   const raw=await req.text();let event;try{event=JSON.parse(raw);}catch{return json({error:"Invalid callback JSON"},400);}
   const appid=req.headers.get("ik-appid")||"",signature=(req.headers.get("ik-sign")||"").toLowerCase();
-  const expected=await hmac(escapePayload(url.pathname+JSON.stringify(event)),env.IKHOKHA_APP_SECRET);
+  delete event.text;const expected=await hmac(escapePayload(url.pathname+JSON.stringify(event)),env.IKHOKHA_APP_SECRET);
   let signatureDiff=signature.length^expected.length;for(let i=0;i<Math.max(signature.length,expected.length);i++)signatureDiff|=(signature.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);if(appid!==env.IKHOKHA_APP_ID||!signature||signatureDiff!==0)return json({error:"Invalid iKhokha callback signature"},403);
   const link=await env.DB.prepare("SELECT * FROM dm_payment_links WHERE external_transaction_id=? AND paylink_id=?").bind(clean(event.externalTransactionID,120),clean(event.paylinkID,120)).first();
   if(!link)return json({error:"Unknown payment link"},404);
@@ -27,12 +27,30 @@ export async function handleIklRoute(req,url,env){
  if(!path.startsWith("/api/admin/payment-links"))return null;
  const admin=(req.headers.get("x-dealmaker-admin-key")||"");
  if(!env.DEALMAKER_ADMIN_KEY||admin!==env.DEALMAKER_ADMIN_KEY)return json({error:"Owner authorisation required"},401);
+ const verifyMatch=path.match(/^\\/api\\/admin\\/payment-links\\/([^/]+)\\/verify$/);
+ if(verifyMatch&&req.method==="POST"){
+  if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET)return json({error:"iKhokha API credentials are not configured"},503);
+  const link=await env.DB.prepare("SELECT * FROM dm_payment_links WHERE id=?").bind(clean(verifyMatch[1],100)).first();
+  if(!link||!link.paylink_id)return json({error:"Payment link not found or not created"},404);
+  if(link.status!=="PAYMENT_REPORTED")return json({error:"A signed successful callback is required before provider verification"},409);
+  const statusPath="/public-api/v1/api/getStatus/"+encodeURIComponent(link.paylink_id);
+  try{
+   const response=await fetch("https://api.ikhokha.com"+statusPath,{method:"GET",headers:await signedHeaders(statusPath,"",env),redirect:"error"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)return json({error:"iKhokha status lookup failed",detail:clean(data.message,180)},502);
+   const matched=data.paylinkID===link.paylink_id&&data.status==="PAID"&&Number(data.amount)===link.amount_zar*100;
+   if(!matched){await env.DB.prepare("UPDATE dm_payment_links SET provider_status=?,provider_amount_cents=?,provider_verified_at=? WHERE id=?").bind(clean(data.status,40)||"UNKNOWN",Number.isSafeInteger(Number(data.amount))?Number(data.amount):null,now(),link.id).run();return json({verified:false,status:clean(data.status,40)||"UNKNOWN",amount_cents:data.amount??null,message:"iKhokha status or amount does not match this request; do not mark the invoice paid"},409);}
+   await env.DB.prepare("UPDATE dm_payment_links SET provider_status='PAID',provider_amount_cents=?,provider_verified_at=? WHERE id=?").bind(Number(data.amount),now(),link.id).run();
+   await env.DB.prepare("INSERT INTO dm_audit_events(id,actor,action,entity_type,entity_id,details_json,occurred_at) VALUES(?,?,?,?,?,?,?)").bind(uid(),"OWNER","IKHOKHA_PROVIDER_STATUS_VERIFIED","payment_link",link.id,JSON.stringify({paylink_id:link.paylink_id,amount_cents:Number(data.amount),status:data.status}),now()).run();
+   return json({verified:true,status:"PAID",amount_zar:link.amount_zar,paylink_id:link.paylink_id,message:"Provider status and exact amount verified. Owner must still confirm cleared merchant settlement before invoice reconciliation."});
+  }catch(e){return json({error:"iKhokha status lookup failed",detail:clean(e?.message||"",180)},502);}
+ }
  if(path==="/api/admin/payment-links"&&req.method==="GET"){
-  const r=await env.DB.prepare("SELECT id,invoice_id,reference,description,amount_zar,currency,external_transaction_id,paylink_id,paylink_url,status,created_at,callback_received_at FROM dm_payment_links ORDER BY created_at DESC LIMIT 200").all();
+  const r=await env.DB.prepare("SELECT id,invoice_id,reference,description,amount_zar,currency,external_transaction_id,paylink_id,paylink_url,status,created_at,callback_received_at,provider_status,provider_amount_cents,provider_verified_at FROM dm_payment_links ORDER BY created_at DESC LIMIT 200").all();
   return json({payment_links:r.results||[]});
  }
  if(path==="/api/admin/payment-links"&&req.method==="POST"){
-  if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET||!env.IKHOKHA_ENTITY_ID||!env.DEALMAKER_PUBLIC_URL)return json({error:"Configure IKHOKHA_APP_ID, IKHOKHA_APP_SECRET and DEALMAKER_PUBLIC_URL as protected Worker secrets/vars first"},503);
+  if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET||!env.DEALMAKER_PUBLIC_URL)return json({error:"Configure IKHOKHA_APP_ID, IKHOKHA_APP_SECRET and DEALMAKER_PUBLIC_URL as protected Worker secrets/vars first"},503);
   const b=await readJson(req);if(!b)return json({error:"Invalid JSON"},400);
   const amount=Number(b.amount_zar);if(!Number.isSafeInteger(amount)||amount<1||amount>100000000)return json({error:"amount_zar must be a whole positive ZAR amount"},400);
   const reference=clean(b.reference,80),description=clean(b.description,180),purpose=clean(b.purpose,50)||"ITEM_PAYMENT";
@@ -40,7 +58,7 @@ export async function handleIklRoute(req,url,env){
   let invoice=null;
   if(b.invoice_id){invoice=await env.DB.prepare("SELECT * FROM dm_invoices WHERE id=?").bind(clean(b.invoice_id,100)).first();if(!invoice)return json({error:"Invoice not found"},404);if(invoice.status==="PAID"||invoice.status==="VOID"||invoice.amount_zar!==amount)return json({error:"Invoice is already paid/void or amount does not match exactly"},409);}
   const id=uid(),external="IZD-"+crypto.randomUUID().replaceAll("-","").toUpperCase(),base=env.DEALMAKER_PUBLIC_URL.replace(/\/$/,""),callback=base+"/api/ikhokha/callback";
-  const bodyObj={entityID:env.IKHOKHA_ENTITY_ID,externalEntityID:clean(b.customer_reference,100)||"IZAKHONO",amount:amount*100,currency:"ZAR",requesterUrl:base,description,paymentReference:reference,mode:env.IKHOKHA_MODE==="test"?"test":"live",externalTransactionID:external,urls:{callbackUrl:callback,successPageUrl:base+"/payment/success",failurePageUrl:base+"/payment/failure",cancelUrl:base+"/payment/cancel"}};
+  const bodyObj={entityID:env.IKHOKHA_ENTITY_ID||env.IKHOKHA_APP_ID,externalEntityID:clean(b.customer_reference,100)||"IZAKHONO",amount:amount*100,currency:"ZAR",requesterUrl:base,description,paymentReference:reference,mode:env.IKHOKHA_MODE==="test"?"test":"live",externalTransactionID:external,urls:{callbackUrl:callback,successPageUrl:base+"/payment/success",failurePageUrl:base+"/payment/failure",cancelUrl:base+"/payment/cancel"}};
   const body=JSON.stringify(bodyObj),at=now();
   await env.DB.prepare("INSERT INTO dm_payment_links(id,invoice_id,reference,purpose,description,amount_zar,currency,external_transaction_id,status,created_at) VALUES(?,?,?,?,?,?,'ZAR',?,'REQUESTING',?)").bind(id,invoice?.id||null,reference,purpose,description,amount,external,at).run();
   try{
