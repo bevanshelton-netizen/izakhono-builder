@@ -13,8 +13,8 @@ export async function handleIklRoute(req,url,env){
   if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET)return json({error:"Payment callback is not configured"},503);
   const raw=await req.text();let event;try{event=JSON.parse(raw);}catch{return json({error:"Invalid callback JSON"},400);}
   const appid=req.headers.get("ik-appid")||"",signature=(req.headers.get("ik-sign")||"").toLowerCase();
-  const expected=await hmac(escapePayload(url.pathname+raw),env.IKHOKHA_APP_SECRET);
-  if(appid!==env.IKHOKHA_APP_ID||!signature||signature.length!==expected.length||![...expected].every((c,i)=>c===signature[i]))return json({error:"Invalid iKhokha callback signature"},403);
+  const expected=await hmac(escapePayload(url.pathname+JSON.stringify(event)),env.IKHOKHA_APP_SECRET);
+  let signatureDiff=signature.length^expected.length;for(let i=0;i<Math.max(signature.length,expected.length);i++)signatureDiff|=(signature.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);if(appid!==env.IKHOKHA_APP_ID||!signature||signatureDiff!==0)return json({error:"Invalid iKhokha callback signature"},403);
   const link=await env.DB.prepare("SELECT * FROM dm_payment_links WHERE external_transaction_id=? AND paylink_id=?").bind(clean(event.externalTransactionID,120),clean(event.paylinkID,120)).first();
   if(!link)return json({error:"Unknown payment link"},404);
   if(event.responseCode!=="00"||!["SUCCESS","FAILURE"].includes(event.status))return json({error:"Invalid payment result"},400);
@@ -32,7 +32,7 @@ export async function handleIklRoute(req,url,env){
   return json({payment_links:r.results||[]});
  }
  if(path==="/api/admin/payment-links"&&req.method==="POST"){
-  if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET||!env.DEALMAKER_PUBLIC_URL)return json({error:"Configure IKHOKHA_APP_ID, IKHOKHA_APP_SECRET and DEALMAKER_PUBLIC_URL as protected Worker secrets/vars first"},503);
+  if(!env.IKHOKHA_APP_ID||!env.IKHOKHA_APP_SECRET||!env.IKHOKHA_ENTITY_ID||!env.DEALMAKER_PUBLIC_URL)return json({error:"Configure IKHOKHA_APP_ID, IKHOKHA_APP_SECRET and DEALMAKER_PUBLIC_URL as protected Worker secrets/vars first"},503);
   const b=await readJson(req);if(!b)return json({error:"Invalid JSON"},400);
   const amount=Number(b.amount_zar);if(!Number.isSafeInteger(amount)||amount<1||amount>100000000)return json({error:"amount_zar must be a whole positive ZAR amount"},400);
   const reference=clean(b.reference,80),description=clean(b.description,180),purpose=clean(b.purpose,50)||"ITEM_PAYMENT";
@@ -40,7 +40,7 @@ export async function handleIklRoute(req,url,env){
   let invoice=null;
   if(b.invoice_id){invoice=await env.DB.prepare("SELECT * FROM dm_invoices WHERE id=?").bind(clean(b.invoice_id,100)).first();if(!invoice)return json({error:"Invoice not found"},404);if(invoice.status==="PAID"||invoice.status==="VOID"||invoice.amount_zar!==amount)return json({error:"Invoice is already paid/void or amount does not match exactly"},409);}
   const id=uid(),external="IZD-"+crypto.randomUUID().replaceAll("-","").toUpperCase(),base=env.DEALMAKER_PUBLIC_URL.replace(/\/$/,""),callback=base+"/api/ikhokha/callback";
-  const bodyObj={entityID:env.IKHOKHA_ENTITY_ID||env.IKHOKHA_APP_ID,externalEntityID:clean(b.customer_reference,100)||"IZAKHONO",amount:amount*100,currency:"ZAR",requesterUrl:base,description,paymentReference:reference,mode:env.IKHOKHA_MODE==="test"?"test":"live",externalTransactionID:external,urls:{callbackUrl:callback,successPageUrl:base+"/payment/success",failurePageUrl:base+"/payment/failure",cancelUrl:base+"/payment/cancel"}};
+  const bodyObj={entityID:env.IKHOKHA_ENTITY_ID,externalEntityID:clean(b.customer_reference,100)||"IZAKHONO",amount:amount*100,currency:"ZAR",requesterUrl:base,description,paymentReference:reference,mode:env.IKHOKHA_MODE==="test"?"test":"live",externalTransactionID:external,urls:{callbackUrl:callback,successPageUrl:base+"/payment/success",failurePageUrl:base+"/payment/failure",cancelUrl:base+"/payment/cancel"}};
   const body=JSON.stringify(bodyObj),at=now();
   await env.DB.prepare("INSERT INTO dm_payment_links(id,invoice_id,reference,purpose,description,amount_zar,currency,external_transaction_id,status,created_at) VALUES(?,?,?,?,?,?,'ZAR',?,'REQUESTING',?)").bind(id,invoice?.id||null,reference,purpose,description,amount,external,at).run();
   try{
