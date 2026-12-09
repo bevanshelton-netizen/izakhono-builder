@@ -1,6 +1,9 @@
 name: LEGACY VOICE preview boundary checks
 
 on:
+  push:
+    branches:
+      - "feature/legacy-voice-member-studio-preview"
   pull_request:
     paths:
       - "products/legacy-voice/**"
