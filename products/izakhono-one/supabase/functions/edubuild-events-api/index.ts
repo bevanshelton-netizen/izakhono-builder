@@ -155,13 +155,14 @@ Deno.serve(async (req: Request) => {
         title: cleanText(next.title || current.title, 180),
         event_date: eventDate.length === 10 && !Number.isNaN(Date.parse(eventDate)) && new Date(eventDate + "T00:00:00Z").toISOString().slice(0, 10) === eventDate ? eventDate : current.event_date,
         proposal_json: next,
+        status: ["draft", "review"].includes(current.status) ? current.status : "revision_required",
         version: current.version + 1,
         updated_by: identity.user.id,
         updated_at: new Date().toISOString()
       }).eq("workspace_id", WORKSPACE).eq("id", id).eq("version", current.version)
         .select("id,title,event_date,proposal_json,status,version,updated_at").single();
       if (error) throw error;
-      await writeAudit(id, identity.user.id, "proposal.updated", { changed_fields: changedFields, version: data.version });
+      await writeAudit(id, identity.user.id, "proposal.updated", { changed_fields: changedFields, previous_status: current.status, new_status: data.status, previous_proposal: current.proposal_json, version: data.version });
       return response({ ok: true, proposal: data }, 200, origin);
     }
     if (action === "decision") {
