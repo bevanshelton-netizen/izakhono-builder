@@ -56,4 +56,12 @@ class RuntimeTests(unittest.TestCase):
   with server.connect() as c:
    row=c.execute("SELECT seq FROM audit LIMIT 1").fetchone(); self.assertIsNotNone(row)
    with self.assertRaises(Exception): c.execute("UPDATE audit SET action='tampered' WHERE seq=?",(row["seq"],))
+ def test_policy_decision_retry_is_idempotent(self):
+  self.request("/v1/events",self.event("evt-decision-retry"))
+  payload={"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["classify_request"]}
+  first=self.request("/v1/events/evt-decision-retry/decision",payload)
+  second=self.request("/v1/events/evt-decision-retry/decision",payload)
+  self.assertEqual(first[0],202)
+  self.assertEqual(second[0],200)
+  self.assertTrue(second[1]["already_decided"])
 if __name__=="__main__": unittest.main()
