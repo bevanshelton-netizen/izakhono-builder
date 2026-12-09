@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><title>IZAKHONO NAV | Provider Registration</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#050d16;color:#edf7fb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#123c40 0,transparent 34%),#050d16}
+header{padding:22px max(20px,calc((100% - 1040px)/2));border-bottom:1px solid #1e3d50;background:#081725}
+.brand{font-weight:900;letter-spacing:.12em;color:#73e9cc}.brand small{display:block;color:#91aebd;font-weight:500;letter-spacing:.04em;margin-top:5px}
+main{max-width:1040px;margin:26px auto;padding:0 18px 60px}.hero{padding:24px;border:1px solid #236657;border-radius:18px;background:linear-gradient(120deg,#103a38,#10273a)}
+h1{margin:0 0 8px;font-size:clamp(25px,4vw,38px)}.hero p,.muted{color:#a9c4cf;line-height:1.55}
+.warning{margin:18px 0;padding:14px;border:1px solid #956d32;border-radius:12px;background:#302717;color:#ffdc9a;line-height:1.5;font-size:13px}
+.progress{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.step{padding:8px 11px;border:1px solid #29485b;border-radius:30px;color:#9eb9c7;font-size:12px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{padding:20px;border:1px solid #1c3a4e;border-radius:16px;background:#0a1a29}.wide{grid-column:1/-1}
+h2{margin:0 0 14px;font-size:17px;color:#76e7cb}label{display:block;margin:10px 0;color:#b6cbd5;font-size:12px}
+input,select{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid #315064;border-radius:9px;background:#06131f;color:#f2f8fa;font:inherit;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.checks label{display:flex;gap:8px;align-items:flex-start;padding:9px;border:1px solid #1d3b4f;border-radius:9px;line-height:1.4}.checks input{width:auto;margin:1px 0;accent-color:#25c6a3}
+button{border:0;border-radius:11px;background:#1ac6a2;color:#041b1a;font-weight:900;padding:14px 18px;cursor:pointer}.result{padding:13px;border:1px solid #315064;border-radius:10px;color:#b8ced8;line-height:1.5;font-size:13px}.foot{font-size:12px;color:#91aebb;line-height:1.6}
+@media(max-width:700px){form{grid-template-columns:1fr}.wide{grid-column:auto}.grid,.checks{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><div class="brand">IZAKHONO NAV<small>IZA RIDE • PROVIDER COMPLIANCE PORTAL</small></div></header>
+<main>
+<section class="hero"><h1>Provider & Vehicle Registration</h1><p>One compliance record for every provider, every driver, every vehicle and every approved service category. Registration is not permission to operate.</p></section>
+<div class="warning"><b>PREVIEW — SECURE SUBMISSION NOT CONNECTED.</b><br>This interface is not yet connected to the authenticated NAV registry or encrypted evidence vault. Do not enter real identity numbers, bank details or confidential document information. Nothing is uploaded, transmitted or saved.</div>
+<div class="progress"><span class="step">01 Provider</span><span class="step">02 Driver</span><span class="step">03 Vehicle</span><span class="step">04 Services</span><span class="step">05 Declaration</span></div>
+<form id="registration">
+<section class="card"><h2>01 • Provider details</h2>
+<label>Applicant type<select id="applicantType" required><option value="">Choose type</option><option>Individual operator</option><option>Registered business</option><option>Fleet operator</option><option>Specialist transport provider</option></select></label>
+<label>Legal / full name<input required maxlength="160"></label><label>Trading name<input maxlength="160"></label>
+<div class="grid"><label>Contact number<input required type="tel"></label><label>Email<input required type="email"></label></div>
+<label>Operating area(s)<input required placeholder="City / province"></label></section>
+<section class="card"><h2>02 • Driver details</h2>
+<label>Driver verification reference<input required placeholder="Reference only — no ID number"></label>
+<label>Licence verification reference<input required></label>
+<div class="checks"><label><input type="checkbox" required> Driver identity independently verified</label><label><input type="checkbox" required> Contact details verified</label><label><input type="checkbox" required> Driver terms accepted</label></div></section>
+<section class="card"><h2>03 • Vehicle details</h2>
+<div class="grid"><label>Registration number<input required></label><label>VIN / chassis reference<input required></label></div>
+<div class="grid"><label>Make<input required></label><label>Model<input required></label></div>
+<div class="grid"><label>Year<input type="number" min="1950" max="2100" required></label><label>Passenger seats<input type="number" min="1" max="20" required></label></div>
+<label>Ownership / lawful-use evidence reference<input required></label><label>Vehicle licence evidence reference<input required></label><label>Insurance evidence reference<input required></label><label>Operating authority reference (where applicable)<input></label><label>Vehicle inspection reference<input required></label></section>
+<section class="card"><h2>04 • Service categories</h2><div class="checks">
+<label><input type="checkbox" name="category" value="standard"> Standard</label><label><input type="checkbox" name="category" value="executive"> Executive</label><label><input type="checkbox" name="category" value="shared"> Shared</label><label><input type="checkbox" name="category" value="access"> Access</label><label><input type="checkbox" name="category" value="airport"> Airport</label><label><input type="checkbox" name="category" value="business"> Business</label></div>
+<p class="foot">Each selected category is assessed separately. Vehicle age limits, insurance thresholds and category-specific legal conditions remain subject to approved policy schedules.</p></section>
+<section class="card wide"><h2>05 • Declarations</h2><div class="checks"><label><input type="checkbox" required> I understand that application does not equal approval and no trips may be accepted before NAV activation.</label><label><input type="checkbox" required> I confirm the information and evidence references are accurate and I am authorised to provide them.</label></div>
+<button type="submit">VALIDATE APPLICATION</button><div id="result" class="result" role="status" aria-live="polite">No application submitted.</div></section>
+</form>
+<p class="foot">Production requirements: authenticated applicant accounts, server-side validation, encrypted document storage, independent document/identity verification, inspection scheduling, reviewer decisions, append-only audit, expiry notifications, POPIA controls and NAV dispatch eligibility checks. This preview performs browser-only validation.</p>
+</main>
+<script>
+document.querySelector("#registration").addEventListener("submit",e=>{
+ e.preventDefault();const form=e.currentTarget,out=document.querySelector("#result");
+ if(!form.reportValidity())return;
+ if(!document.querySelector('input[name="category"]:checked')){out.textContent="Select at least one service category.";return;}
+ out.textContent="Browser validation passed. No application was transmitted, stored or submitted. Secure NAV registration services are not connected.";
+});
+</script></body></html>
