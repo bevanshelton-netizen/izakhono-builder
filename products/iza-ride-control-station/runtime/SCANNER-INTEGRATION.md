@@ -2,8 +2,8 @@
 
 ## Data flow
 
-1. An authenticated provider submits evidence references through the provider registry. The registry creates one evidence record per declared driver/vehicle document, scoped to entity, provider and subject, with status `PENDING`.
-2. The trusted server-side evidence service validates file type/size, hashes the original bytes, and calls the injected `scanEvidence` function **before encryption**.
+1. The trusted server allocates an opaque UUID for each document and submits that UUID as the evidence reference in the provider registration. The registry creates one evidence record per declared driver/vehicle document, scoped to entity, provider and subject, with status `PENDING`.
+2. The trusted server-side evidence service calls `putEvidence` with that same preallocated `vault_ref`; it validates file type/size, hashes the original bytes, and calls the injected `scanEvidence` function **before encryption**.
 3. The scanner must inspect the original bytes and return a signed attestation:
    `{ vault_ref, sha256, status: "CLEAN", scanned_at, signature }`.
    The signature is HMAC-SHA256 over `vault_ref|sha256|status|scanned_at` using the dedicated scanner-attestation secret. Attestations must be recent (maximum 24 hours) and are verified with constant-time comparison.
