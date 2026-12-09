@@ -83,6 +83,20 @@ def initialize(conn):
       FOREIGN KEY(entity_id, provider_id)
         REFERENCES nav_providers(entity_id, provider_id)
     );
+    CREATE TABLE IF NOT EXISTS nav_driver_vehicle_assignments (
+      entity_id TEXT NOT NULL, assignment_id TEXT NOT NULL, provider_id TEXT NOT NULL,
+      driver_ref TEXT NOT NULL, vehicle_ref TEXT NOT NULL, service_category TEXT NOT NULL,
+      status TEXT NOT NULL, requested_by TEXT NOT NULL, requested_at TEXT NOT NULL,
+      reviewed_by TEXT, reviewed_at TEXT, expires_at TEXT NOT NULL, reason_code TEXT,
+      PRIMARY KEY(entity_id, assignment_id),
+      FOREIGN KEY(entity_id, provider_id) REFERENCES nav_providers(entity_id, provider_id)
+    );
+    CREATE INDEX IF NOT EXISTS nav_assignment_lookup
+      ON nav_driver_vehicle_assignments(entity_id, provider_id, driver_ref, vehicle_ref, service_category, status);
+    CREATE UNIQUE INDEX IF NOT EXISTS nav_one_active_assignment_per_driver
+      ON nav_driver_vehicle_assignments(entity_id, driver_ref) WHERE status='ACTIVE';
+    CREATE UNIQUE INDEX IF NOT EXISTS nav_one_active_assignment_per_vehicle
+      ON nav_driver_vehicle_assignments(entity_id, vehicle_ref) WHERE status='ACTIVE';
     CREATE TABLE IF NOT EXISTS nav_provider_audit (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
       entity_id TEXT NOT NULL, provider_id TEXT NOT NULL,
@@ -375,3 +389,160 @@ def activate_provider(conn, entity_id, provider_id, reviewer_ref, now=None):
            {"policy_version": result["policy_version"]}, at)
     return {"activated": True, "eligible": True, "decision": "ELIGIBLE",
             "provider_status": "ACTIVE", "reasons": [], "policy_version": result["policy_version"]}
+
+
+def create_driver_vehicle_assignment(conn, entity_id, assignment_id, provider_id,
+                                     driver_ref, vehicle_ref, service_category,
+                                     requested_by, expires_at, now=None):
+    entity, assignment = _id(entity_id, "entity_id"), _id(assignment_id, "assignment_id")
+    provider, driver, vehicle = (_id(provider_id, "provider_id"),
+                                 _id(driver_ref, "driver_ref"), _id(vehicle_ref, "vehicle_ref"))
+    actor = _id(requested_by, "requested_by")
+    if service_category not in CATEGORY_CHECKS:
+        raise RegistryError("unsupported service_category")
+    at, expiry = _now(now), _now(expires_at)
+    if datetime.fromisoformat(expiry) <= datetime.fromisoformat(at):
+        raise RegistryError("assignment expiry must be in the future")
+    row = conn.execute(
+        "SELECT registration_json,status FROM nav_providers WHERE entity_id=? AND provider_id=?",
+        (entity, provider)
+    ).fetchone()
+    if not row:
+        raise RegistryError("provider not found within entity")
+    registration = json.loads(row[0])
+    if row[1] != "ACTIVE":
+        raise RegistryError("provider must be ACTIVE before assignment request")
+    if service_category not in registration["service_offerings"]:
+        raise RegistryError("provider has not registered this service category")
+    if not any(d.get("driver_ref") == driver for d in registration["drivers"]):
+        raise RegistryError("driver does not belong to provider")
+    if not any(v.get("vehicle_ref") == vehicle for v in registration["vehicles"]):
+        raise RegistryError("vehicle does not belong to provider")
+    eligibility = evaluate_provider(conn, entity, provider, at, service_category)
+    if not eligibility["eligible"]:
+        raise RegistryError("provider is not eligible for assignment category")
+    try:
+        conn.execute(
+            """INSERT INTO nav_driver_vehicle_assignments
+            (entity_id,assignment_id,provider_id,driver_ref,vehicle_ref,service_category,
+             status,requested_by,requested_at,expires_at)
+            VALUES(?,?,?,?,?,?,'PENDING_REVIEW',?,?,?)""",
+            (entity, assignment, provider, driver, vehicle, service_category, actor, at, expiry)
+        )
+    except sqlite3.IntegrityError as exc:
+        raise RegistryError("assignment already exists for this entity") from exc
+    _audit(conn, entity, provider, actor, "DRIVER_VEHICLE_ASSIGNMENT_SUBMITTED",
+           {"assignment_id": assignment, "driver_ref": driver, "vehicle_ref": vehicle,
+            "service_category": service_category, "status": "PENDING_REVIEW", "expires_at": expiry}, at)
+    return {"entity_id": entity, "assignment_id": assignment, "status": "PENDING_REVIEW",
+            "provider_id": provider, "driver_ref": driver, "vehicle_ref": vehicle,
+            "service_category": service_category, "expires_at": expiry}
+
+
+def review_driver_vehicle_assignment(conn, entity_id, assignment_id, reviewer_ref,
+                                     decision, reason_code=None, now=None):
+    entity, assignment = _id(entity_id, "entity_id"), _id(assignment_id, "assignment_id")
+    reviewer, at = _id(reviewer_ref, "reviewer_ref"), _now(now)
+    if decision not in {"APPROVE", "REJECT"}:
+        raise RegistryError("assignment decision must be APPROVE or REJECT")
+    row = conn.execute(
+        """SELECT provider_id,driver_ref,vehicle_ref,service_category,status,expires_at
+        FROM nav_driver_vehicle_assignments WHERE entity_id=? AND assignment_id=?""",
+        (entity, assignment)
+    ).fetchone()
+    if not row:
+        raise RegistryError("assignment not found within entity")
+    provider, driver, vehicle, category, status, expiry = row
+    if status != "PENDING_REVIEW":
+        raise RegistryError("only pending assignments can be reviewed")
+    if datetime.fromisoformat(expiry) <= datetime.fromisoformat(at):
+        conn.execute(
+            "UPDATE nav_driver_vehicle_assignments SET status='EXPIRED',reviewed_by=?,reviewed_at=?,reason_code='assignment_expired' WHERE entity_id=? AND assignment_id=?",
+            (reviewer, at, entity, assignment)
+        )
+        _audit(conn, entity, provider, reviewer, "DRIVER_VEHICLE_ASSIGNMENT_EXPIRED",
+               {"assignment_id": assignment}, at)
+        return {"assignment_id": assignment, "status": "EXPIRED", "approved": False}
+    if decision == "APPROVE":
+        eligibility = evaluate_provider(conn, entity, provider, at, category)
+        if not eligibility["eligible"]:
+            _audit(conn, entity, provider, reviewer, "DRIVER_VEHICLE_ASSIGNMENT_HELD",
+                   {"assignment_id": assignment, "reasons": eligibility["reasons"]}, at)
+            return {"assignment_id": assignment, "status": "PENDING_REVIEW",
+                    "approved": False, "reasons": eligibility["reasons"]}
+        try:
+            conn.execute(
+                """UPDATE nav_driver_vehicle_assignments SET status='ACTIVE',reviewed_by=?,reviewed_at=?
+                WHERE entity_id=? AND assignment_id=? AND status='PENDING_REVIEW'""",
+                (reviewer, at, entity, assignment)
+            )
+        except sqlite3.IntegrityError as exc:
+            raise RegistryError("driver or vehicle already has another active assignment") from exc
+        status = "ACTIVE"
+    else:
+        conn.execute(
+            """UPDATE nav_driver_vehicle_assignments SET status='REJECTED',reviewed_by=?,reviewed_at=?,reason_code=?
+            WHERE entity_id=? AND assignment_id=? AND status='PENDING_REVIEW'""",
+            (reviewer, at, reason_code or "reviewer_rejected", entity, assignment)
+        )
+        status = "REJECTED"
+    _audit(conn, entity, provider, reviewer, "DRIVER_VEHICLE_ASSIGNMENT_REVIEWED",
+           {"assignment_id": assignment, "decision": decision, "status": status,
+            "reason_code": reason_code}, at)
+    return {"assignment_id": assignment, "status": status, "approved": status == "ACTIVE"}
+
+
+def suspend_driver_vehicle_assignment(conn, entity_id, assignment_id, reviewer_ref,
+                                      reason_code, now=None):
+    entity, assignment = _id(entity_id, "entity_id"), _id(assignment_id, "assignment_id")
+    reviewer, reason, at = _id(reviewer_ref, "reviewer_ref"), _id(reason_code, "reason_code"), _now(now)
+    row = conn.execute(
+        "SELECT provider_id,status FROM nav_driver_vehicle_assignments WHERE entity_id=? AND assignment_id=?",
+        (entity, assignment)
+    ).fetchone()
+    if not row:
+        raise RegistryError("assignment not found within entity")
+    if row[1] != "ACTIVE":
+        raise RegistryError("only active assignments can be suspended")
+    conn.execute(
+        "UPDATE nav_driver_vehicle_assignments SET status='SUSPENDED',reviewed_by=?,reviewed_at=?,reason_code=? WHERE entity_id=? AND assignment_id=?",
+        (reviewer, at, reason, entity, assignment)
+    )
+    _audit(conn, entity, row[0], reviewer, "DRIVER_VEHICLE_ASSIGNMENT_SUSPENDED",
+           {"assignment_id": assignment, "reason_code": reason}, at)
+    return {"assignment_id": assignment, "status": "SUSPENDED"}
+
+
+def verify_driver_vehicle_assignment(conn, entity_id, provider_id, driver_ref,
+                                     vehicle_ref, service_category, now=None):
+    entity, provider = _id(entity_id, "entity_id"), _id(provider_id, "provider_id")
+    driver, vehicle = _id(driver_ref, "driver_ref"), _id(vehicle_ref, "vehicle_ref")
+    if service_category not in CATEGORY_CHECKS:
+        raise RegistryError("unsupported service_category")
+    at = _now(now)
+    row = conn.execute(
+        """SELECT assignment_id,status,reviewed_at,expires_at FROM nav_driver_vehicle_assignments
+        WHERE entity_id=? AND provider_id=? AND driver_ref=? AND vehicle_ref=?
+        AND service_category=? AND status='ACTIVE' ORDER BY reviewed_at DESC LIMIT 1""",
+        (entity, provider, driver, vehicle, service_category)
+    ).fetchone()
+    if not row:
+        raise RegistryError("no active driver/vehicle assignment for requested category")
+    assignment_id, status, reviewed_at, expires_at = row
+    current = datetime.fromisoformat(at)
+    expiry = datetime.fromisoformat(expires_at)
+    if expiry <= current:
+        conn.execute(
+            "UPDATE nav_driver_vehicle_assignments SET status='EXPIRED',reason_code='assignment_expired' WHERE entity_id=? AND assignment_id=? AND status='ACTIVE'",
+            (entity, assignment_id)
+        )
+        _audit(conn, entity, provider, "nav-dispatch", "DRIVER_VEHICLE_ASSIGNMENT_EXPIRED",
+               {"assignment_id": assignment_id}, at)
+        raise RegistryError("driver/vehicle assignment expired")
+    eligibility = evaluate_provider(conn, entity, provider, at, service_category)
+    if not eligibility["eligible"]:
+        raise RegistryError("provider or evidence no longer eligible; assignment verification held")
+    return {"verified": True, "status": "ACTIVE", "entity_id": entity,
+            "provider_id": provider, "driver_ref": driver, "vehicle_ref": vehicle,
+            "service_category": service_category, "assignment_id": assignment_id,
+            "verified_at": at, "expires_at": expires_at}
