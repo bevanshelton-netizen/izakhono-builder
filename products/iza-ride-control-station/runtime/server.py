@@ -152,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
   if len(parts)!=4 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="eligibility":
    self.send_json(404,{"error":"not_found"}); return
   with connect() as c:
-   result=provider_registry.evaluate_provider(c,b.get("entity_id"),parts[2])
+   result=provider_registry.evaluate_provider(c,b.get("entity_id"),parts[2],service_category=b.get("service_category"))
   self.send_json(200,result)
  def ingest_event(self,b):
   entity,eid,etype,occurred,payload=b.get("entity_id"),b.get("event_id"),b.get("event_type"),b.get("occurred_at"),b.get("payload",{})
