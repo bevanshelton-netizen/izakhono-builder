@@ -93,10 +93,12 @@ def initialize(conn):
     );
     CREATE INDEX IF NOT EXISTS nav_assignment_lookup
       ON nav_driver_vehicle_assignments(entity_id, provider_id, driver_ref, vehicle_ref, service_category, status);
-    CREATE UNIQUE INDEX IF NOT EXISTS nav_one_active_assignment_per_driver
-      ON nav_driver_vehicle_assignments(entity_id, driver_ref) WHERE status='ACTIVE';
-    CREATE UNIQUE INDEX IF NOT EXISTS nav_one_active_assignment_per_vehicle
-      ON nav_driver_vehicle_assignments(entity_id, vehicle_ref) WHERE status='ACTIVE';
+    DROP INDEX IF EXISTS nav_one_active_assignment_per_driver;
+    DROP INDEX IF EXISTS nav_one_active_assignment_per_vehicle;
+    CREATE UNIQUE INDEX IF NOT EXISTS nav_one_active_assignment_per_driver_category
+      ON nav_driver_vehicle_assignments(entity_id, driver_ref, service_category) WHERE status='ACTIVE';
+    CREATE UNIQUE INDEX IF NOT EXISTS nav_one_active_assignment_per_vehicle_category
+      ON nav_driver_vehicle_assignments(entity_id, vehicle_ref, service_category) WHERE status='ACTIVE';
     CREATE TABLE IF NOT EXISTS nav_provider_audit (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
       entity_id TEXT NOT NULL, provider_id TEXT NOT NULL,
