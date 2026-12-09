@@ -47,7 +47,7 @@ The release candidate is not approved for public registration, family onboarding
 
 ## Verified deployment position (9 December 2026)
 
-- Existing public concept website: https://legacy-voice-bevan2.vercel.app.
+- Existing public concept website: https://legacy-voice-bevan2.vercel.app. Vercel confirms its production deployment is READY and the alias `legacy-voice-bevan2.vercel.app` is assigned.
 - Existing member-studio preview deployment: https://legacy-voice-oqmt9h0h5-bevan2.vercel.app/studio/; Vercel still reports the deployment as READY.
 - A fresh Vercel deployment request was rejected by the team's free-plan daily deployment quota. The reported retry window is 24 hours from the rejection; no billing or plan change was made.
 - The existing Vercel project has no Git repository connection in the current project metadata. No new production project or alias was created.
