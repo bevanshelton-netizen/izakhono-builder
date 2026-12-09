@@ -522,6 +522,9 @@ def verify_driver_vehicle_assignment(conn, entity_id, provider_id, driver_ref,
     if service_category not in CATEGORY_CHECKS:
         raise RegistryError("unsupported service_category")
     at = _now(now)
+    eligibility = evaluate_provider(conn, entity, provider, at, service_category)
+    if not eligibility["eligible"]:
+        raise RegistryError("provider or evidence no longer eligible; assignment verification held")
     row = conn.execute(
         """SELECT assignment_id,status,reviewed_at,expires_at FROM nav_driver_vehicle_assignments
         WHERE entity_id=? AND provider_id=? AND driver_ref=? AND vehicle_ref=?
@@ -541,9 +544,6 @@ def verify_driver_vehicle_assignment(conn, entity_id, provider_id, driver_ref,
         _audit(conn, entity, provider, "nav-dispatch", "DRIVER_VEHICLE_ASSIGNMENT_EXPIRED",
                {"assignment_id": assignment_id}, at)
         raise RegistryError("driver/vehicle assignment expired")
-    eligibility = evaluate_provider(conn, entity, provider, at, service_category)
-    if not eligibility["eligible"]:
-        raise RegistryError("provider or evidence no longer eligible; assignment verification held")
     return {"verified": True, "status": "ACTIVE", "entity_id": entity,
             "provider_id": provider, "driver_ref": driver, "vehicle_ref": vehicle,
             "service_category": service_category, "assignment_id": assignment_id,
