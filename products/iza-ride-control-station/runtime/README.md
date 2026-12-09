@@ -26,27 +26,28 @@ GET /healthz is liveness only. Authenticated POST routes:
 - /v1/providers/{provider_id}/reviews/{subject_type}/{subject_ref} (reviewer role)
 - /v1/providers/{provider_id}/activate (reviewer role)
 - /v1/providers/{provider_id}/eligibility (dispatch role; fresh, entity-scoped check)
+- /v1/providers/{provider_id}/evidence/{evidence_ref}/scan-result (scanner role; records CLEAN, INFECTED or ERROR with subject/provider binding)
 
-The provider registry module is currently a persistence/domain layer and is **not yet exposed as authenticated HTTP routes**. Secure submission, evidence-vault integration, reviewer authentication, NAV dispatch-time reads and expiry monitoring remain open implementation gates.
+Provider registration, reviewer decisions, activation, dispatch eligibility and scanner-result recording are exposed as authenticated HTTP routes. The encrypted Core evidence-vault adapter and NAV dispatch gate are separate server-side libraries; they are not yet wired into a live provider upload or dispatch service. Expiry monitoring and production scanner provisioning remain open gates.
 
-Required runtime headers: X-IZAKHONO-Client (ingress, policy, worker, registry, reviewer or dispatch according to route), X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256). Each role has a separate HMAC secret and route authorization.
+Required runtime headers: X-IZAKHONO-Client (ingress, policy, worker, registry, reviewer, scanner or dispatch according to route), X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256). Each role has a separate HMAC secret and route authorization.
 Signature input: timestamp.nonce.HTTP_METHOD.path.sha256(raw_body)
 
 ## Run tests
 python3 -m unittest discover -v
 
 ## Start locally
-Set six separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC_SECRET, IZA_RIDE_POLICY_HMAC_SECRET, IZA_RIDE_WORKER_HMAC_SECRET, IZA_RIDE_REGISTRY_HMAC_SECRET, IZA_RIDE_REVIEWER_HMAC_SECRET and IZA_RIDE_DISPATCH_HMAC_SECRET. Also set IZA_RIDE_WORKER_ID, IZA_RIDE_REGISTRY_ID and IZA_RIDE_REVIEWER_ID to the single configured principal for each role on this runtime. The runtime rejects claim/complete/retry requests that present any other worker_id. Then run python3 server.py. The client-role header is fixed by route: ingress may submit events; policy may record decisions; worker may claim/complete/retry jobs; registry may submit providers; reviewer may record subject reviews and activate only fully eligible providers; dispatch may read the current provider eligibility decision. Registry and reviewer request identities are bound to configured runtime principals, not trusted from caller-supplied labels. This v0.1 deployment model supports one registry and one reviewer principal per runtime; multi-user reviewer credentials require a separately audited principal-to-key map. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
+Set seven separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC_SECRET, IZA_RIDE_POLICY_HMAC_SECRET, IZA_RIDE_WORKER_HMAC_SECRET, IZA_RIDE_REGISTRY_HMAC_SECRET, IZA_RIDE_REVIEWER_HMAC_SECRET, IZA_RIDE_DISPATCH_HMAC_SECRET and IZA_RIDE_SCANNER_HMAC_SECRET. Also set IZA_RIDE_WORKER_ID, IZA_RIDE_REGISTRY_ID, IZA_RIDE_REVIEWER_ID and IZA_RIDE_SCANNER_ID to the single configured principal for each role on this runtime. The runtime rejects claim/complete/retry requests that present any other worker_id. Then run python3 server.py. The client-role header is fixed by route: ingress may submit events; policy may record decisions; worker may claim/complete/retry jobs; registry may submit providers; reviewer may record subject reviews and activate only fully eligible providers; scanner may record document scan results; dispatch may read the current provider eligibility decision. Registry and reviewer request identities are bound to configured runtime principals, not trusted from caller-supplied labels. This v0.1 deployment model supports one registry and one reviewer principal per runtime; multi-user reviewer credentials require a separately audited principal-to-key map. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
 
 ## Safety boundaries
-- No NAV, iKhokha, identity, dispatch, VOICE or emergency provider adapter is connected.
+- The NAV dispatch-gate library is implemented but not connected to a live dispatch engine. No iKhokha, identity, VOICE or emergency provider adapter is connected.
 - A separately authenticated policy-engine service must submit decisions. Production must use distinct keys for ingress, policy and workers.
 - The allowlist excludes money movement, driver assignment, identity decisions and emergency contact actions.
 - HUMAN_REVIEW and EMERGENCY are stored as HELD. No responder acknowledgement is implied.
 - No internet-facing deployment, TLS, secrets vault, backups, monitoring or NODE01 registration is included.
 - SQLite is a single-node initial queue; validate throughput, durability and restore before any pilot.
 
-Evidence-vault design and rollout gates: [EVIDENCE-VAULT.md](./EVIDENCE-VAULT.md). Scanner contract and NAV evidence gate: [SCANNER-INTEGRATION.md](./SCANNER-INTEGRATION.md). Fresh dispatch authorization: [DISPATCH-GATE.md](./DISPATCH-GATE.md). The encrypted Core adapter is a library only; no Core project, service account, production scanner, secrets or storage resource has been provisioned. NAV now records per-document scanner outcomes and blocks provider eligibility until all evidence references are CLEAN. A separate dispatch gate calls NAV afresh for every assignment and fails closed; it is not yet wired into a live dispatch engine.
+Evidence-vault design and rollout gates: [EVIDENCE-VAULT.md](./EVIDENCE-VAULT.md). Scanner contract and NAV evidence gate: [SCANNER-INTEGRATION.md](./SCANNER-INTEGRATION.md). Fresh dispatch authorization: [DISPATCH-GATE.md](./DISPATCH-GATE.md). The encrypted Core adapter and NAV dispatch gate are libraries only; no Core project, service account, production scanner, secrets or storage resource has been provisioned. The private runtime records per-document scanner outcomes and blocks provider eligibility until all evidence references are CLEAN. The separate dispatch gate calls NAV afresh for every assignment and fails closed; it is not yet wired into a live dispatch engine.
 
 Source and tests only. Not live or deployed.
 
