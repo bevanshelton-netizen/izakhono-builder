@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "izakhono-dealmaker",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-09",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "izakhono-dealmaker", "database_id": "SET_TO_IZAKHONO_OWNED_D1_DATABASE_ID", "migrations_dir": "migrations" }
+  ],
+  "triggers": { "crons": ["0 */6 * * *"] }
+}
