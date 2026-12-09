@@ -59,7 +59,7 @@ The operator diagnostics endpoint accepts externally issued HS256 JWTs only. The
 
 The additive schema is in `migrations/001_host_tenant_project_foundation.sql`. It defines tenant membership, tenant-scoped projects, audit events, indexes and row-level security. It expects PostgreSQL 15+ and uses transaction-local `app.izakhono.user_id` set only by trusted server code after authentication. A missing identity denies access. Runtime database credentials must not own these tables or have `BYPASSRLS`; grant only minimum required privileges.
 
-This migration is included for review and test validation only. CI does not apply it, and no existing Supabase or production database is modified. Before applying it to a new HOST database, review the policies, provision a separate database, take a backup, and approve the target explicitly.
+This migration is included for review and controlled test validation. The HOST CI workflow applies it only to an ephemeral PostgreSQL 16 service database created for that workflow run, then executes the RLS certification suite and discards the database with the job. CI does not apply it to any persistent environment. No existing Supabase or production database is modified. Before applying it to a separately provisioned HOST environment, review the policies, take an appropriate backup, and approve the target explicitly.
 
 ## Tenant/project persistence boundary
 
@@ -89,4 +89,4 @@ No cloud host is provisioned by this package. No customer data, DNS, payment ser
 
 ## Isolated PostgreSQL RLS certification
 
-`HOST-POSTGRESQL-CERTIFICATION.md` documents the manual least-privilege database certification gate. `tests/rls-certification.sql` is a psql test script for a separately provisioned, isolated non-production HOST database. It is not run by CI, has not been executed, and must not be pointed at production or the existing Supabase project. The script transactionally seeds fixtures, checks tenant-scoped visibility and audit insert restrictions, and rolls back. Review role grants and test SQL before use.
+`HOST-POSTGRESQL-CERTIFICATION.md` documents the manual least-privilege database certification gate. `tests/rls-certification.sql` is a psql test script for a separately provisioned, isolated non-production HOST database. It is run by CI against a disposable PostgreSQL 16 service database using a non-login `NOSUPERUSER NOBYPASSRLS` application role with minimum grants; it must never be pointed at production or the existing Supabase project. The script transactionally seeds fixtures, checks tenant-scoped visibility and audit insert restrictions, and rolls back. Successful CI execution is integration evidence for that disposable database only, not proof of production security, identity middleware, backups, or recovery. Review role grants and test SQL before use.
