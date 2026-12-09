@@ -22,7 +22,7 @@ function verifyAttestation(attestation, receipt, secret) {
 }
 
 export function createNavScanResultBridge(config = {}) {
-  const baseUrl = String(config.registryUrl || '').replace(/\\/+$/, '')
+  const baseUrl = String(config.registryUrl || '').replace(/\/+$/, '')
   const scannerRef = String(config.scannerRef || '')
   const registrySecret = String(config.registryHmacSecret || '')
   const attestationSecret = String(config.attestationSecret || '')
