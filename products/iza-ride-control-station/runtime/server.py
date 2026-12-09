@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 HOST=os.getenv("IZA_RIDE_CONTROL_HOST","127.0.0.1"); PORT=int(os.getenv("IZA_RIDE_CONTROL_PORT","9987"))
 DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
 WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
+WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
 ROLE_SECRETS={
  "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
  "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
@@ -33,6 +34,9 @@ def initialize():
 def audit(c,entity,event_id,actor,action,details):
  c.execute("INSERT INTO audit(entity_id,event_id,actor,action,details_json,created_at) VALUES(?,?,?,?,?,?)",(entity,event_id,actor,action,json.dumps(details,separators=(",",":"),sort_keys=True),int(time.time())))
 def valid_id(v): return isinstance(v,str) and bool(ID_RE.fullmatch(v))
+def require_worker_identity(worker):
+ if not valid_id(worker) or not WORKER_ID or worker!=WORKER_ID:
+  raise ValueError("worker_id is not authorized for this runtime")
 def canonical_signature(secret,timestamp,nonce,method,path,body):
  digest=hashlib.sha256(body).hexdigest(); msg=f"{timestamp}.{nonce}.{method.upper()}.{path}.{digest}".encode(); return hmac.new(secret.encode(),msg,hashlib.sha256).hexdigest()
 class Handler(BaseHTTPRequestHandler):
@@ -118,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_json(202,{"recorded":True,"state":state,"queued_actions":len(queued)})
  def authorized_worker(self,b):
   worker=b.get("worker_id")
-  if not valid_id(worker): raise ValueError("worker_id required")
+  require_worker_identity(worker)
   if not WORKER_ID or worker!=WORKER_ID: raise ValueError("worker identity is not authorized on this runtime")
   return worker
  def claim_job(self,b):
