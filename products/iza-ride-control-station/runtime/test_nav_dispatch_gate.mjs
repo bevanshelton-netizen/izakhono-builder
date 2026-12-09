@@ -47,3 +47,20 @@ test('rejects invalid provider identifiers and insecure remote endpoints',async(
  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'x'}),/provider_id/)
  assert.throws(()=>createNavDispatchGate({baseUrl:'http://nav.example',dispatchHmacSecret:secret}),/HTTPS/)
 })
+
+test('holds dispatch when NAV request exceeds the configured timeout',async()=>{
+ const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,timeoutMs:100,
+  fetchImpl:(_url,options)=>new Promise((_resolve,reject)=>{
+   options.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true})
+  })})
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/timed out or transport failed; dispatch held/)
+})
+test('rejects unsafe NAV timeout configuration',()=>{
+ assert.throws(()=>createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,timeoutMs:50}),/timeout/)
+ assert.throws(()=>createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,timeoutMs:30001}),/timeout/)
+})
+test('holds dispatch when NAV returns malformed JSON',async()=>{
+ const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,
+  fetchImpl:async()=>new Response('{not-json',{status:200})})
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/response was invalid; dispatch held/)
+})
