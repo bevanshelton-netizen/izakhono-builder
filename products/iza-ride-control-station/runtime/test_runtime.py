@@ -159,10 +159,13 @@ class RuntimeTests(unittest.TestCase):
    path=f"/v1/providers/provider-0001/reviews/{subject_type}/{subject_ref}"
    status,out=self.request(path,{"entity_id":"iza-ride","reviewer_ref":"reviewer-1","checks":checks,"expires_at":"2027-12-31T00:00:00Z"})
    self.assertEqual(status,200); self.assertEqual(out["review_status"],"VERIFIED")
+  # No scanner route is connected yet. Activation must remain held even
+  # after human reviews until a trusted malware scanner records clean results.
   status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"reviewer-1"})
-  self.assertEqual(status,200); self.assertTrue(out["activated"])
+  self.assertEqual(status,200); self.assertFalse(out["activated"])
+  self.assertIn("scan_not_clean", " ".join(out["reasons"]))
   status,out=self.request("/v1/providers/provider-0001/eligibility",{"entity_id":"iza-ride"})
-  self.assertEqual(status,200); self.assertTrue(out["eligible"])
+  self.assertEqual(status,200); self.assertFalse(out["eligible"])
  def test_provider_registry_role_separation(self):
   status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"reviewer-1"},role_override="registry")
   self.assertEqual(status,403)
