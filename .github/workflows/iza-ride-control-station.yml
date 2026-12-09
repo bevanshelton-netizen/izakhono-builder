@@ -1,0 +1,30 @@
+name: IZA RIDE Control Station CI
+
+on:
+  pull_request:
+    paths:
+      - 'products/iza-ride-control-station/**'
+      - '.github/workflows/iza-ride-control-station.yml'
+  push:
+    paths:
+      - 'products/iza-ride-control-station/**'
+      - '.github/workflows/iza-ride-control-station.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  policy-and-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check policy engine syntax
+        run: node --check products/iza-ride-control-station/policy-engine.js
+      - name: Run policy tests
+        working-directory: products/iza-ride-control-station
+        run: node --test policy-engine.test.js
+      - name: Validate event contract JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('products/iza-ride-control-station/event-envelope.schema.json','utf8')); console.log('event schema JSON: PASS')"
