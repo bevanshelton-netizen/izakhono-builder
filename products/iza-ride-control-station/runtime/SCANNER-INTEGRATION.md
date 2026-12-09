@@ -30,3 +30,34 @@ The code now provides the callback contract, authenticated result-recording rout
 ## Current status
 
 Source and tests only. No live scanner or secure evidence upload route is connected. Provider evidence remains PENDING until a trusted scanner service reports a valid result through the authenticated route. Real provider activation remains blocked.
+
+
+## Local ClamAV adapter (source added; daemon not provisioned)
+
+`clamav-evidence-scanner.mjs` implements the ClamAV daemon INSTREAM protocol using a loopback-only TCP connection. It accepts the original file bytes, enforces the existing 8 MiB ceiling, computes SHA-256 itself, and returns an HMAC-signed attestation. A ClamAV `OK` response becomes `CLEAN`; a `FOUND` response becomes `INFECTED`; unavailable, timed-out, malformed or unknown responses throw and therefore fail closed.
+
+Example server-side wiring:
+
+```js
+import { createClamAvEvidenceScanner } from './clamav-evidence-scanner.mjs'
+import { createCoreEvidenceVault } from './core-evidence-vault.mjs'
+
+const scanEvidence = createClamAvEvidenceScanner({
+  host: '127.0.0.1',
+  port: 3310,
+  timeoutMs: 15000,
+  attestationSecret: process.env.IZA_RIDE_EVIDENCE_SCANNER_HMAC_SECRET,
+})
+const vault = createCoreEvidenceVault({
+  baseUrl: process.env.IZA_RIDE_CORE_URL,
+  project: 'iza-ride',
+  projectKey: process.env.IZA_RIDE_CORE_PROJECT_KEY,
+  serviceEmail: process.env.IZA_RIDE_CORE_SERVICE_EMAIL,
+  servicePassword: process.env.IZA_RIDE_CORE_SERVICE_PASSWORD,
+  encryptionKey: process.env.IZA_RIDE_EVIDENCE_ENCRYPTION_KEY,
+  scanAttestationSecret: process.env.IZA_RIDE_EVIDENCE_SCANNER_HMAC_SECRET,
+  scanEvidence,
+})
+```
+
+The daemon itself must be installed, patched, configured with current signatures, bound only to loopback, supervised and monitored on the owner-controlled runtime. The scanner HMAC secret must be provisioned outside source control. This module does not install ClamAV, start a daemon, provision secrets, create Core resources, or post registry results. The registry result must only be recorded after the encrypted object upload succeeds, so a failed upload cannot leave an evidence reference falsely eligible. A separate authenticated post-upload bridge remains a production integration gate.
