@@ -34,6 +34,10 @@ jobs:
       - name: Test policy adapter
         working-directory: products/iza-ride-control-station
         run: node --test policy-adapter.test.js
+      - name: Check encrypted evidence vault adapter
+        run: |
+          node --check products/iza-ride-control-station/runtime/core-evidence-vault.mjs
+          node --test products/iza-ride-control-station/runtime/test_core_evidence_vault.mjs
       - name: Compile private runtime and provider registry
         run: |
           python -m py_compile products/iza-ride-control-station/runtime/server.py
