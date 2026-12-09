@@ -16,7 +16,7 @@ class ProviderRegistryTests(unittest.TestCase):
             "provider": {"legal_name": "Example Mobility", "contact_phone": "+27123456789",
                          "contact_email": "ops@example.test", "operating_areas": ["Johannesburg"]},
             "drivers": [{"driver_ref": "driver-0001", "identity_verification_ref": "id-ref-001",
-                         "licence_verification_ref": "lic-ref-001"}],
+                         "licence_verification_ref": "lic-ref-001", "contact_verified": True, "terms_accepted": True}],
             "vehicles": [{"vehicle_ref": "vehicle-0001", "registration_number": "ABC123GP",
                           "vin_ref": "vin-ref-001", "ownership_authority_ref": "owner-ref-001",
                           "licence_evidence_ref": "lic-ref-vehicle", "insurance_evidence_ref": "insurance-ref",
@@ -49,7 +49,7 @@ class ProviderRegistryTests(unittest.TestCase):
         with self.assertRaises(RegistryError):
             record_subject_review(self.db, "iza-ride", "provider-0001", "driver", "driver-9999",
                                   {"identity_verified": True, "licence_verified": True, "terms_accepted": True},
-                                  "reviewer-1", now="2026-12-09T12:02:00Z")
+                                  "reviewer-1", expires_at="2027-12-31T00:00:00Z", now="2026-12-09T12:02:00Z")
 
     def test_activation_requires_all_subject_checks(self):
         record_subject_review(self.db, "iza-ride", "provider-0001", "provider", "provider-0001",
