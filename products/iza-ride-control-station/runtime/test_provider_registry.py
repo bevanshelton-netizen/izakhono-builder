@@ -83,6 +83,18 @@ class ProviderRegistryTests(unittest.TestCase):
                                "insurance_current_and_service_appropriate": True, "inspection_passed": True,
                                "vehicle_identity_matches": True},
                               "reviewer-1", expires_at="2027-12-31T00:00:00Z", now="2026-12-09T12:02:00Z")
+        # A reviewer approval is not enough: every registered document must
+        # have a recorded clean malware scan before provider activation.
+        evidence = self.db.execute(
+            "SELECT evidence_ref FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
+            ("iza-ride", "provider-0001")
+        ).fetchall()
+        for (evidence_ref,) in evidence:
+            record_evidence_scan(
+                self.db, "iza-ride", "provider-0001", evidence_ref,
+                "a" * 64, "CLEAN", "scanner-test",
+                now="2026-12-09T12:02:30Z"
+            )
         result = activate_provider(self.db, "iza-ride", "provider-0001", "reviewer-1", "2026-12-09T12:03:00Z")
         self.assertTrue(result["activated"])
         self.assertEqual(self.db.execute("SELECT status FROM nav_providers").fetchone()[0], "ACTIVE")
