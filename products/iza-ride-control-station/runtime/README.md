@@ -12,6 +12,7 @@ A private, standard-library Python service backed by SQLite WAL. This is not a l
 - Append-only runtime audit protected by SQLite triggers.
 - Entity-scoped records, request body limit and no body logging.
 - Provider-registry persistence/domain layer: entity-scoped provider submissions, separate provider/driver/vehicle review records, expiring verification outcomes, fail-closed eligibility and append-only provider audit.
+- Encrypted evidence-vault adapter for the existing IZAKHONO Core private object-storage API. AES-256-GCM encryption happens before upload; authenticated data binds each object to entity, provider, subject, evidence type and media type. Only PDF/JPEG/PNG signatures are accepted, with an 8 MiB limit. Reads require a valid short-lived malware-scanner HMAC attestation; the adapter fails closed while no scanner is configured.
 - Provider registry stores evidence references and reviewer outcomes only; it does not store raw identity documents, bank details or uploaded file content.
 
 ## API
