@@ -67,6 +67,6 @@ test('holds dispatch when NAV returns malformed JSON',async()=>{
 
 test('requires a valid requested service category',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,fetchImpl:async()=>new Response('{}',{status:200})})
- await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'standard'}),/Valid entity_id/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/Valid entity_id/)
  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001',service_category:'luxury'}),/Valid entity_id/)
 })
