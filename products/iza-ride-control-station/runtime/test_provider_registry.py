@@ -241,5 +241,14 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertEqual(status, "EXPIRED")
 
 
+
+    def test_dispatch_category_requires_provider_currently_active(self):
+        self.activate_provider_fixture()
+        self.db.execute("UPDATE nav_providers SET status='UNDER_REVIEW' WHERE entity_id='iza-ride' AND provider_id='provider-0001'")
+        result = evaluate_provider(self.db, "iza-ride", "provider-0001",
+                                   "2026-12-09T12:04:00Z", service_category="standard")
+        self.assertFalse(result["eligible"])
+        self.assertIn("provider_status_not_active", result["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
