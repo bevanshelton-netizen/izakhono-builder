@@ -8,7 +8,7 @@ import server
 class RuntimeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3}; server.initialize()
+  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3}; server.WORKER_ID="worker-1"; server.initialize()
   cls.httpd=ThreadingHTTPServer(("127.0.0.1",0),server.Handler); cls.thread=Thread(target=cls.httpd.serve_forever,daemon=True); cls.thread.start(); cls.base=f"http://127.0.0.1:{cls.httpd.server_address[1]}"
  @classmethod
  def tearDownClass(cls):
@@ -49,6 +49,10 @@ class RuntimeTests(unittest.TestCase):
   self.assertEqual(self.request("/v1/events/evt-job/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["classify_request"]})[0],202)
   status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-1"}); self.assertEqual(status,200); job=out["job"]; self.assertEqual(job["action"],"classify_request")
   status,out=self.request(f"/v1/jobs/{job['id']}/complete",{"worker_id":"worker-1","outcome":{"ok":True}}); self.assertEqual(status,200); self.assertTrue(out["completed"])
+ def test_worker_cannot_claim_as_another_identity(self):
+  status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-2"})
+  self.assertEqual(status,400)
+  self.assertIn("not authorized",out["detail"])
  def test_unknown_action_rejected(self):
   self.request("/v1/events",self.event("evt-unsafe"))
   self.assertEqual(self.request("/v1/events/evt-unsafe/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["charge_card"]})[0],422)
