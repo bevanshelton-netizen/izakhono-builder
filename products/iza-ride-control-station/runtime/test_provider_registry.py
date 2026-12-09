@@ -3,7 +3,7 @@ import sqlite3
 import unittest
 from provider_registry import (
     RegistryError, initialize, submit_registration, record_subject_review,
-    evaluate_provider, activate_provider
+    evaluate_provider, activate_provider, record_evidence_scan
 )
 
 class ProviderRegistryTests(unittest.TestCase):
@@ -51,7 +51,26 @@ class ProviderRegistryTests(unittest.TestCase):
                                   {"identity_verified": True, "licence_verified": True, "terms_accepted": True},
                                   "reviewer-1", expires_at="2027-12-31T00:00:00Z", now="2026-12-09T12:02:00Z")
 
+    def mark_all_evidence_clean(self, status="CLEAN"):
+        refs = self.db.execute("SELECT evidence_ref FROM nav_provider_evidence").fetchall()
+        for (ref,) in refs:
+            record_evidence_scan(self.db, "iza-ride", "provider-0001", ref,
+                                 "a" * 64, status, "scanner-1",
+                                 "2026-12-09T12:02:00Z")
+
+    def test_evidence_must_be_scanned_clean_before_dispatch_eligibility(self):
+        result = evaluate_provider(self.db, "iza-ride", "provider-0001", "2026-12-09T12:01:00Z")
+        self.assertFalse(result["eligible"])
+        self.assertTrue(any("scan_not_clean" in reason for reason in result["reasons"]))
+        with self.assertRaises(RegistryError):
+            record_evidence_scan(self.db, "iza-ride", "provider-0001", "foreign-ref-001",
+                                 "a" * 64, "CLEAN", "scanner-1", "2026-12-09T12:02:00Z")
+        self.mark_all_evidence_clean("INFECTED")
+        result = evaluate_provider(self.db, "iza-ride", "provider-0001", "2026-12-09T12:03:00Z")
+        self.assertFalse(result["eligible"])
+
     def test_activation_requires_all_subject_checks(self):
+        self.mark_all_evidence_clean()
         record_subject_review(self.db, "iza-ride", "provider-0001", "provider", "provider-0001",
                               {"identity_or_entity_verified": True, "contact_verified": True,
                                "agreement_current": True, "nav_credentials_current": True},
