@@ -1,4 +1,5 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "builds": [
     {
@@ -14,19 +15,7 @@
   ],
   "functions": {
     "server.js": {
-      "includeFiles": [
-        "index.html",
-        "styles.css",
-        "app.js",
-        "health.js",
-        "auth.js",
-        "customer-control.js",
-        "checkout.js",
-        "agent/**",
-        "api/**",
-        "runtime/**",
-        "network/**"
-      ]
+      "includeFiles": "{index.html,styles.css,app.js,health.js,auth.js,customer-control.js,checkout.js,agent/**,api/**,runtime/**,network/**}"
     }
   }
 }
