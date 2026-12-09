@@ -373,6 +373,8 @@ def evaluate_provider(conn, entity_id, provider_id, now=None, service_category=N
         reasons.append("agreement_not_accepted")
     if status in {"SUSPENDED", "REJECTED", "EXPIRED"}:
         reasons.append("provider_status_not_dispatchable")
+    if service_category is not None and status != "ACTIVE":
+        reasons.append("provider_status_not_active")
     return {"eligible": not reasons, "decision": "ELIGIBLE" if not reasons else "SAFE_HOLD",
             "provider_status": status, "reasons": sorted(set(reasons)),
             "policy_version": "nav-provider-registry-1.0"}
