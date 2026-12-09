@@ -15,7 +15,7 @@ Core storage is private and owner-scoped. IZA RIDE must use a dedicated service 
 - Encrypts each file with AES-256-GCM before upload. The encryption key is a 32-byte base64url secret.
 - Uses a fresh 96-bit nonce per object and an authentication tag.
 - Binds ciphertext authentication to project, entity, provider, subject, evidence type, content type and opaque vault reference. Cross-entity/provider/subject reuse fails authentication.
-- Uses opaque UUID object names and a scope-derived path segment; no names, ID numbers, registration numbers or filenames appear in storage paths.
+- Uses opaque UUID object names and a scope-derived path segment; no names, ID numbers, registration numbers or filenames appear in storage paths. A trusted server may preallocate the UUID and place it in the provider registration before upload, then pass the same `vault_ref` to `putEvidence`; absent a supplied reference, the vault generates one.
 - Accepts PDF, JPEG and PNG only, validates file signatures and enforces an 8 MiB maximum.
 - Returns a hash and evidence reference, not file contents.
 - Supports an injected server-side malware scanner callback before encryption. Only a valid signed CLEAN attestation permits a clean receipt; scanner absence leaves the evidence PENDING.
