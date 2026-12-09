@@ -98,7 +98,9 @@ class Handler(BaseHTTPRequestHandler):
   entity,mode,version,actions=b.get("entity_id"),b.get("mode"),b.get("policy_version"),b.get("actions",[])
   if not valid_id(eid) or not valid_id(entity) or mode not in ("AUTONOMOUS","DEGRADED","SAFE_HOLD","HUMAN_REVIEW","EMERGENCY"): raise ValueError("valid event, entity and policy mode required")
   if not isinstance(version,str) or not version or len(version)>80: raise ValueError("policy_version required")
+  withheld=b.get("withheld_actions",[])
   if not isinstance(actions,list) or len(actions)>32 or any(not isinstance(a,str) for a in actions): raise ValueError("actions must be at most 32 strings")
+  if not isinstance(withheld,list) or len(withheld)>32 or any(not isinstance(a,str) for a in withheld): raise ValueError("withheld_actions must be at most 32 strings")
   now=int(time.time())
   with connect() as c:
    c.execute("BEGIN IMMEDIATE"); ev=c.execute("SELECT * FROM events WHERE entity_id=? AND event_id=?",(entity,eid)).fetchone()
@@ -110,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
    c.execute("UPDATE events SET state=?,policy_mode=?,policy_version=?,decided_at=? WHERE entity_id=? AND event_id=?",(state,mode,version,now,entity,eid))
    for action in queued:
     c.execute("INSERT OR IGNORE INTO jobs(id,entity_id,event_id,action,payload_json,status,attempts,available_at,created_at,updated_at) VALUES(?,?,?,?,?,'PENDING',0,?,?,?)",("job_"+uuid.uuid4().hex,entity,eid,action,json.dumps({"event_type":ev["event_type"]}),now,now,now))
-   audit(c,entity,eid,"policy-engine","POLICY_DECISION_RECORDED",{"mode":mode,"policy_version":version,"actions_queued":len(queued),"state":state}); c.commit()
+   audit(c,entity,eid,"policy-engine","POLICY_DECISION_RECORDED",{"mode":mode,"policy_version":version,"actions_queued":len(queued),"withheld_actions":withheld,"state":state}); c.commit()
   self.send_json(202,{"recorded":True,"state":state,"queued_actions":len(queued)})
  def claim_job(self,b):
   worker=b.get("worker_id")
