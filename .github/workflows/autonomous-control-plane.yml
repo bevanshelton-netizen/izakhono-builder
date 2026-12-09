@@ -28,4 +28,5 @@ jobs:
         working-directory: products/iza-ride-control-station
         run: node --test policy-engine.test.js
       - name: Validate IZA RIDE event schema
-        run: node -e "JSON.parse(require('node:fs').readFileSync('products/iza-ride-control-station/event-envelope.schema.json','utf8')); console.log('IZA RIDE event schema: PASS')"
+        run: |
+          node -e 'JSON.parse(require("node:fs").readFileSync("products/iza-ride-control-station/event-envelope.schema.json","utf8")); console.log("IZA RIDE event schema: PASS")'
