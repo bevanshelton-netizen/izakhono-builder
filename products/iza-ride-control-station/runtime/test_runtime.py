@@ -167,15 +167,16 @@ class RuntimeTests(unittest.TestCase):
   status,out=self.request("/v1/providers/provider-0001/eligibility",{"entity_id":"iza-ride"})
   self.assertEqual(status,200); self.assertFalse(out["eligible"])
  def test_authenticated_scanner_records_hash_bound_clean_result(self):
-  status,out=self.request("/v1/providers/registration",{"entity_id":"iza-ride","submitted_by":"nav-intake","registration":self.provider_registration()})
+  registration=self.provider_registration(); registration["provider_id"]="provider-scanner-0001"
+  status,out=self.request("/v1/providers/registration",{"entity_id":"iza-ride-scanner-test","submitted_by":"nav-intake","registration":registration})
   self.assertEqual(status,201)
   scanned_at="2026-12-09T12:30:00Z"
-  payload={"entity_id":"iza-ride","scanner_ref":"scanner-1","sha256":"a"*64,"status":"CLEAN","scanned_at":scanned_at}
-  status,out=self.request("/v1/providers/provider-0001/evidence/id-ref-001/scan-result",payload)
+  payload={"entity_id":"iza-ride-scanner-test","scanner_ref":"scanner-1","sha256":"a"*64,"status":"CLEAN","scanned_at":scanned_at}
+  status,out=self.request("/v1/providers/provider-scanner-0001/evidence/id-ref-001/scan-result",payload)
   self.assertEqual(status,200)
   self.assertEqual(out["scan_status"],"CLEAN")
   with server.connect() as c:
-   row=c.execute("SELECT scan_status,sha256,scanned_by,scanned_at FROM nav_provider_evidence WHERE entity_id=? AND provider_id=? AND evidence_ref=?",("iza-ride","provider-0001","id-ref-001")).fetchone()
+   row=c.execute("SELECT scan_status,sha256,scanned_by,scanned_at FROM nav_provider_evidence WHERE entity_id=? AND provider_id=? AND evidence_ref=?",("iza-ride-scanner-test","provider-scanner-0001","id-ref-001")).fetchone()
   self.assertEqual(row["scan_status"],"CLEAN")
   self.assertEqual(row["sha256"],"a"*64)
   self.assertEqual(row["scanned_by"],"scanner-1")
