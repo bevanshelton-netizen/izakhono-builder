@@ -15,7 +15,7 @@ class RuntimeTests(unittest.TestCase):
   cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
  def request(self,path,payload,nonce=None,bad=False,content_type="application/json",role_override=None):
   raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
-  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "registry" if path=="/v1/providers/registration" else "reviewer" if "/reviews/" in path or path.endswith("/activate") else "dispatch" if path.endswith("/eligibility") else "scanner" if "/evidence/" in path and path.endswith("/scan-result") else "worker")
+  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "registry" if path in ("/v1/providers/registration","/v1/assignments") else "reviewer" if "/reviews/" in path or path.endswith("/activate") or (path.startswith("/v1/assignments/") and (path.endswith("/review") or path.endswith("/suspend"))) else "dispatch" if path.endswith("/eligibility") or path=="/v1/assignments/verify" else "scanner" if "/evidence/" in path and path.endswith("/scan-result") else "worker")
   if role_override: role=role_override
   sig=server.canonical_signature(server.ROLE_SECRETS[role],stamp,nonce,"POST",path,raw)
   if bad: sig="0"*64
@@ -200,5 +200,30 @@ class RuntimeTests(unittest.TestCase):
  def test_reviewer_cannot_spoof_another_principal(self):
   status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"spoofed-reviewer"})
   self.assertEqual(status,403)
+
+
+ def test_assignment_routes_enforce_separate_registry_reviewer_and_dispatch_roles(self):
+  status,out=self.request("/v1/assignments",{
+   "entity_id":"iza-ride","assignment_id":"assignment-0001","provider_id":"provider-0001",
+   "driver_ref":"driver-0001","vehicle_ref":"vehicle-0001","service_category":"standard",
+   "requested_by":"attacker","expires_at":"2027-01-01T00:00:00Z"})
+  self.assertEqual(status,403)
+  self.assertEqual(out["error"],"registry_principal_not_authorized")
+  status,out=self.request("/v1/assignments/assignment-0001/review",{
+   "entity_id":"iza-ride","reviewer_ref":"attacker","decision":"APPROVE"})
+  self.assertEqual(status,403)
+  self.assertEqual(out["error"],"reviewer_principal_not_authorized")
+  status,out=self.request("/v1/assignments/verify",{
+   "entity_id":"iza-ride","provider_id":"provider-0001","driver_ref":"driver-0001",
+   "vehicle_ref":"vehicle-0001","service_category":"standard"},role_override="reviewer")
+  self.assertEqual(status,403)
+  self.assertEqual(out["error"],"client_role_not_authorized")
+
+ def test_assignment_verification_route_fails_closed_without_assignment(self):
+  status,out=self.request("/v1/assignments/verify",{
+   "entity_id":"iza-ride","provider_id":"provider-0001","driver_ref":"driver-0001",
+   "vehicle_ref":"vehicle-0001","service_category":"standard"})
+  self.assertEqual(status,400)
+  self.assertIn("provider not found",out["detail"])
 
 if __name__=="__main__": unittest.main()
