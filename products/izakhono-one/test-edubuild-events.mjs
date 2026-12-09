@@ -33,7 +33,7 @@ assert.ok(api.includes("auth.getUser(token)"), "server must verify the Supabase 
 assert.ok(api.includes("edubuild_workspace_members"), "server must check workspace membership");
 assert.ok(api.includes('identity.role !== "owner"'), "owner-only decisions must be enforced server-side");
 assert.ok(api.includes("cash_funding_confirmed"), "delivery gate must require cash-backed funding");
-assert.ok(migration.includes("ENABLE ROW LEVEL SECURITY"), "RLS must be enabled");
+assert.ok(migration.toLowerCase().includes("enable row level security"), "RLS must be enabled");
 assert.ok(migration.includes("revoke all on public.edubuild_event_proposals from anon, authenticated"), "direct Data API access must be revoked");
 assert.ok(migration.includes("on conflict (workspace_id, id) do nothing"), "seed must be idempotent");
 assert.ok(sw.includes("./edubuild-events.html") && sw.includes("./edubuild-events.js"), "workspace shell assets must be cached");
