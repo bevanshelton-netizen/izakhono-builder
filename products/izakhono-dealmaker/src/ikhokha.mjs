@@ -50,7 +50,7 @@ export async function handleIklRoute(req,url,env){
    const linkUrl=new URL(data.paylinkUrl);if(linkUrl.protocol!=="https:"||!["securepay.ikhokha.com","securepay.ikhokha.red"].includes(linkUrl.hostname))throw new Error("Unexpected payment URL host; link not saved");
    await env.DB.prepare("UPDATE dm_payment_links SET paylink_id=?,paylink_url=?,status='LINK_CREATED' WHERE id=?").bind(data.paylinkID,linkUrl.href,id).run();
    await env.DB.prepare("INSERT INTO dm_audit_events(id,actor,action,entity_type,entity_id,details_json,occurred_at) VALUES(?,?,?,?,?,?,?)").bind(uid(),"OWNER","IKHOKHA_PAYMENT_LINK_CREATED","payment_link",id,JSON.stringify({amount_zar:amount,reference,purpose,invoice_id:invoice?.id||null,paylink_id:data.paylinkID}),now()).run();
-   return json({payment_request_id:id,reference,amount_zar:amount,currency:"ZAR",paylink_id:data.paylinkID,payment_url:linkUrl.href,status:"LINK_CREATED",message:"Share this unique link. Payment remains unconfirmed until callback validation and merchant settlement reconciliation."},201);
+   return json({payment_request_id:id,reference,amount_zar:amount,currency:"ZAR",paylink_id:data.paylinkID,external_transaction_id:external,payment_url:linkUrl.href,status:"LINK_CREATED",message:"Share this unique link. Payment remains unconfirmed until callback validation and merchant settlement reconciliation."},201);
   }catch(e){
    await env.DB.prepare("UPDATE dm_payment_links SET status='ERROR',error_message=? WHERE id=?").bind(clean(e?.message||"Payment link creation failed",250),id).run();
    return json({error:"iKhokha link creation failed",payment_request_id:id,detail:clean(e?.message||"",250)},502);
