@@ -7,7 +7,6 @@ from urllib.parse import urlparse
 HOST=os.getenv("IZA_RIDE_CONTROL_HOST","127.0.0.1"); PORT=int(os.getenv("IZA_RIDE_CONTROL_PORT","9987"))
 DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
 WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
-WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
 ROLE_SECRETS={
  "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
  "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
