@@ -11,6 +11,7 @@ DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
 WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
 REGISTRY_ID=os.getenv("IZA_RIDE_REGISTRY_ID","")
 REVIEWER_ID=os.getenv("IZA_RIDE_REVIEWER_ID","")
+SCANNER_ID=os.getenv("IZA_RIDE_SCANNER_ID","")
 ROLE_SECRETS={
  "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
  "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
@@ -18,6 +19,7 @@ ROLE_SECRETS={
  "registry":os.getenv("IZA_RIDE_REGISTRY_HMAC_SECRET",""),
  "reviewer":os.getenv("IZA_RIDE_REVIEWER_HMAC_SECRET",""),
  "dispatch":os.getenv("IZA_RIDE_DISPATCH_HMAC_SECRET",""),
+ "scanner":os.getenv("IZA_RIDE_SCANNER_HMAC_SECRET",""),
 }
 MAX_BODY=256*1024; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
 SAFE_AUTOMATIC_ACTIONS={"notify_requester_of_unavailability","queue_for_safe_retry","close_expired_offer","record_dispatch_decision","announce_navigation_unavailable","record_route_change","hold_financial_posting","request_trip_state_reconciliation","preserve_event","preserve_relevant_evidence","restrict_sensitive_data_access","pause_affected_workflow","disable_affected_capability","retry_with_backoff","notify_duty_channel","classify_request","send_policy_approved_response","create_case_if_unresolved","refresh_provider_eligibility_cache","record_provider_status","block_provider_from_new_assignments","notify_provider_and_operations"}
@@ -72,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
   if not isinstance(value,dict): raise ValueError("JSON body must be an object")
   return raw,value
  def authenticate(self,raw,path):
-  role=("ingress" if path=="/v1/events" else "policy" if path.startswith("/v1/events/") and path.endswith("/decision") else "worker" if path.startswith("/v1/jobs/") else "registry" if path=="/v1/providers/registration" else "reviewer" if path.startswith("/v1/providers/") and ("/reviews/" in path or path.endswith("/activate")) else "dispatch" if path.startswith("/v1/providers/") and path.endswith("/eligibility") else "")
+  role=("ingress" if path=="/v1/events" else "policy" if path.startswith("/v1/events/") and path.endswith("/decision") else "worker" if path.startswith("/v1/jobs/") else "registry" if path=="/v1/providers/registration" else "reviewer" if path.startswith("/v1/providers/") and ("/reviews/" in path or path.endswith("/activate")) else "scanner" if path.startswith("/v1/providers/") and "/evidence/" in path and path.endswith("/scan-result") else "dispatch" if path.startswith("/v1/providers/") and path.endswith("/eligibility") else "")
   if not role or self.headers.get("X-IZAKHONO-Client","")!=role:
    self.send_json(403,{"error":"client_role_not_authorized"}); return False
   secret=ROLE_SECRETS.get(role,"")
@@ -104,6 +106,7 @@ class Handler(BaseHTTPRequestHandler):
    elif path.startswith("/v1/providers/") and "/reviews/" in path: self.review_provider(path,body)
    elif path.startswith("/v1/providers/") and path.endswith("/activate"): self.activate_provider(path,body)
    elif path.startswith("/v1/providers/") and path.endswith("/eligibility"): self.provider_eligibility(path,body)
+   elif path.startswith("/v1/providers/") and "/evidence/" in path and path.endswith("/scan-result"): self.record_evidence_scan(path,body)
    elif path=="/v1/jobs/claim": self.claim_job(body)
    elif path.startswith("/v1/events/") and path.endswith("/decision"): self.record_decision(path[len("/v1/events/"):-len("/decision")].strip("/"),body)
    elif path.startswith("/v1/jobs/") and path.endswith("/complete"): self.complete_job(path[len("/v1/jobs/"):-len("/complete")].strip("/"),body)
@@ -134,6 +137,15 @@ class Handler(BaseHTTPRequestHandler):
    self.send_json(404,{"error":"not_found"}); return
   with connect() as c:
    result=provider_registry.activate_provider(c,b.get("entity_id"),parts[2],b.get("reviewer_ref"))
+  self.send_json(200,result)
+ def record_evidence_scan(self,path,b):
+  if not SCANNER_ID or b.get("scanner_ref")!=SCANNER_ID:
+   self.send_json(403,{"error":"scanner_principal_not_authorized"}); return
+  parts=path.strip("/").split("/")
+  if len(parts)!=6 or parts[0]!="v1" or parts[1]!="providers" or parts[3]!="evidence" or parts[5]!="scan-result":
+   self.send_json(404,{"error":"not_found"}); return
+  with connect() as c:
+   result=provider_registry.record_evidence_scan(c,b.get("entity_id"),parts[2],parts[4],b.get("sha256"),b.get("status"),b.get("scanner_ref"),b.get("scanned_at"))
   self.send_json(200,result)
  def provider_eligibility(self,path,b):
   parts=path.strip("/").split("/")
