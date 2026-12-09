@@ -1,0 +1,49 @@
+import json,os,tempfile,time,unittest
+from pathlib import Path
+from threading import Thread
+from http.server import ThreadingHTTPServer
+from urllib.request import Request,urlopen
+from urllib.error import HTTPError
+import server
+class RuntimeTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.HMAC_SECRET="test-secret-"*4; server.initialize()
+  cls.httpd=ThreadingHTTPServer(("127.0.0.1",0),server.Handler); cls.thread=Thread(target=cls.httpd.serve_forever,daemon=True); cls.thread.start(); cls.base=f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+ @classmethod
+ def tearDownClass(cls):
+  cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
+ def request(self,path,payload,nonce=None,bad=False):
+  raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
+  sig=server.canonical_signature(server.HMAC_SECRET,stamp,nonce,"POST",path,raw)
+  if bad: sig="0"*64
+  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig})
+  try:
+   with urlopen(req,timeout=5) as r: return r.status,json.loads(r.read())
+  except HTTPError as e: return e.code,json.loads(e.read())
+ def event(self,eid):
+  return {"entity_id":"iza-ride","event_id":eid,"event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}
+ def test_health(self):
+  with urlopen(self.base+"/healthz") as r: self.assertEqual(r.status,200)
+ def test_ingress_idempotency(self):
+  p=self.event("evt-1"); self.assertEqual(self.request("/v1/events",p)[0],202); status,out=self.request("/v1/events",p); self.assertEqual(status,200); self.assertTrue(out["duplicate"])
+ def test_bad_signature(self): self.assertEqual(self.request("/v1/events",self.event("evt-bad"),bad=True)[0],401)
+ def test_nonce_replay(self):
+  p=self.event("evt-nonce"); n="single-use-nonce"; self.assertEqual(self.request("/v1/events",p,n)[0],202); self.assertEqual(self.request("/v1/events",p,n)[0],401)
+ def test_emergency_is_held_without_jobs(self):
+  p=self.event("evt-emergency"); p["event_type"]="hijacking_report"; self.request("/v1/events",p)
+  status,out=self.request("/v1/events/evt-emergency/decision",{"entity_id":"iza-ride","mode":"EMERGENCY","policy_version":"1.0","actions":["notify_configured_emergency_channel"]})
+  self.assertEqual(status,202); self.assertEqual(out["state"],"HELD"); self.assertEqual(out["queued_actions"],0)
+ def test_allowlisted_job_can_be_claimed_and_completed(self):
+  self.request("/v1/events",self.event("evt-job"))
+  self.assertEqual(self.request("/v1/events/evt-job/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["classify_request"]})[0],202)
+  status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-1"}); self.assertEqual(status,200); job=out["job"]; self.assertEqual(job["action"],"classify_request")
+  status,out=self.request(f"/v1/jobs/{job['id']}/complete",{"worker_id":"worker-1","outcome":{"ok":True}}); self.assertEqual(status,200); self.assertTrue(out["completed"])
+ def test_unknown_action_rejected(self):
+  self.request("/v1/events",self.event("evt-unsafe"))
+  self.assertEqual(self.request("/v1/events/evt-unsafe/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["charge_card"]})[0],422)
+ def test_audit_is_append_only(self):
+  with server.connect() as c:
+   row=c.execute("SELECT seq FROM audit LIMIT 1").fetchone(); self.assertIsNotNone(row)
+   with self.assertRaises(Exception): c.execute("UPDATE audit SET action='tampered' WHERE seq=?",(row["seq"],))
+if __name__=="__main__": unittest.main()
