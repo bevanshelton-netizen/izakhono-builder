@@ -28,6 +28,15 @@ class RuntimeTests(unittest.TestCase):
   with urlopen(self.base+"/healthz") as r: self.assertEqual(r.status,200)
  def test_ingress_idempotency(self):
   p=self.event("evt-1"); self.assertEqual(self.request("/v1/events",p)[0],202); status,out=self.request("/v1/events",p); self.assertEqual(status,200); self.assertTrue(out["duplicate"])
+ def test_event_timestamp_requires_timezone_aware_iso8601(self):
+  p=self.event("evt-invalid-time"); p["occurred_at"]="not-a-date"
+  status,out=self.request("/v1/events",p)
+  self.assertEqual(status,400)
+  self.assertIn("ISO-8601",out["detail"])
+  p=self.event("evt-naive-time"); p["occurred_at"]="2026-12-09T12:00:00"
+  status,out=self.request("/v1/events",p)
+  self.assertEqual(status,400)
+  self.assertIn("timezone",out["detail"])
  def test_bad_signature(self): self.assertEqual(self.request("/v1/events",self.event("evt-bad"),bad=True)[0],401)
  def test_ingress_key_cannot_submit_policy_decision(self):
   path="/v1/events/evt-role/decision"; payload={"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":[]}
