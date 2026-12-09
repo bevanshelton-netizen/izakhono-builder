@@ -92,14 +92,22 @@ def _audit(conn, entity, provider, actor, action, details, at):
         (entity, provider, actor, action, json.dumps(details, sort_keys=True, separators=(",", ":")), at)
     )
 
+def _only_keys(value, allowed, label):
+    if not isinstance(value, dict) or set(value) - set(allowed):
+        raise RegistryError(f"{label} contains unsupported fields")
+
 def _validate_registration(reg):
     if not isinstance(reg, dict) or reg.get("schema_version") != "1.0":
         raise RegistryError("registration schema_version 1.0 is required")
+    _only_keys(reg, {"schema_version", "provider_id", "applicant_type", "provider", "drivers", "vehicles", "service_offerings", "agreement", "submitted_at"}, "registration")
     provider_id = _id(reg.get("provider_id"), "provider_id")
+    if len(provider_id) < 8:
+        raise RegistryError("provider_id must be at least 8 characters")
     applicant = reg.get("applicant_type")
     if applicant not in {"individual_operator", "registered_business", "fleet_operator", "specialist_transport_provider"}:
         raise RegistryError("unsupported applicant_type")
     provider = reg.get("provider")
+    _only_keys(provider, {"legal_name", "trading_name", "registration_number", "authorised_representative", "contact_phone", "contact_email", "operations_contact", "operating_areas", "payout_verification_ref"}, "provider")
     if not isinstance(provider, dict) or not isinstance(provider.get("legal_name"), str) or len(provider["legal_name"].strip()) < 2:
         raise RegistryError("provider legal_name is required")
     if not isinstance(provider.get("contact_phone"), str) or len(provider["contact_phone"]) < 7:
@@ -113,22 +121,27 @@ def _validate_registration(reg):
     if not isinstance(drivers, list) or not drivers or not isinstance(vehicles, list) or not vehicles:
         raise RegistryError("at least one driver and one vehicle are required")
     for driver in drivers:
-        if not isinstance(driver, dict):
-            raise RegistryError("invalid driver record")
+        _only_keys(driver, {"driver_ref", "identity_verification_ref", "licence_verification_ref", "professional_authorisation_ref", "background_check_ref", "contact_verified", "terms_accepted"}, "driver")
         _id(driver.get("driver_ref"), "driver_ref")
+        if len(driver["driver_ref"]) < 8:
+            raise RegistryError("driver_ref must be at least 8 characters")
+        if type(driver.get("contact_verified")) is not bool or type(driver.get("terms_accepted")) is not bool:
+            raise RegistryError("driver contact_verified and terms_accepted boolean declarations are required")
         for key in ("identity_verification_ref", "licence_verification_ref"):
             if not isinstance(driver.get(key), str) or len(driver[key]) < 4:
                 raise RegistryError(f"{key} evidence reference is required")
     for vehicle in vehicles:
-        if not isinstance(vehicle, dict):
-            raise RegistryError("invalid vehicle record")
+        _only_keys(vehicle, {"vehicle_ref", "registration_number", "vin_ref", "make", "model", "year", "vehicle_class", "ownership_authority_ref", "licence_evidence_ref", "roadworthy_evidence_ref", "insurance_evidence_ref", "operating_authority_ref", "seat_count", "inspection_ref", "radio_phone_optional_test_ref"}, "vehicle")
         _id(vehicle.get("vehicle_ref"), "vehicle_ref")
+        if len(vehicle["vehicle_ref"]) < 8:
+            raise RegistryError("vehicle_ref must be at least 8 characters")
         for key in ("registration_number", "vin_ref", "ownership_authority_ref",
                     "licence_evidence_ref", "insurance_evidence_ref", "inspection_ref"):
             if not isinstance(vehicle.get(key), str) or len(vehicle[key]) < 2:
                 raise RegistryError(f"{key} evidence reference is required")
+    _only_keys(reg.get("agreement"), {"agreement_version", "accepted", "accepted_at"}, "agreement")
     offerings = reg.get("service_offerings")
-    if not isinstance(offerings, list) or not offerings or any(x not in CATEGORY_CHECKS for x in offerings):
+    if not isinstance(offerings, list) or not offerings or len(set(offerings)) != len(offerings) or any(x not in CATEGORY_CHECKS for x in offerings):
         raise RegistryError("valid service_offerings are required")
     agreement = reg.get("agreement")
     if not isinstance(agreement, dict) or agreement.get("accepted") is not True or not agreement.get("agreement_version"):
@@ -243,7 +256,9 @@ def evaluate_provider(conn, entity_id, provider_id, now=None):
         checks = json.loads(review[2])
         if review[3] != "VERIFIED":
             reasons.append(f"{subject_type}:{subject_ref}:review_incomplete")
-        if review[4]:
+        if not review[4]:
+            reasons.append(f"{subject_type}:{subject_ref}:review_expiry_missing")
+        else:
             expiry = datetime.fromisoformat(review[4].replace("Z", "+00:00"))
             if expiry <= at: reasons.append(f"{subject_type}:{subject_ref}:review_expired")
         for key in required:
