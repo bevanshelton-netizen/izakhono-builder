@@ -55,7 +55,7 @@ The release candidate is not approved for public registration, family onboarding
 - Supabase recheck: two active healthy projects (I-CONNECT and IZAKHONO WebStart) and two inactive projects. The organisation's free-plan active-project limit is still exhausted. No existing project was paused, deleted or upgraded.
 - No dedicated LEGACY VOICE database has been created; no database migrations or live API routes have been applied.
 - Static source-level preflight review passed 16/16 boundary predicates.
-- GitHub Actions workflow `LEGACY VOICE preview boundary checks` completed successfully on 9 December 2026 (run #12; job `preview-boundary`; all steps completed successfully).
+- GitHub Actions workflow `LEGACY VOICE preview boundary checks` completed successfully on 9 December 2026 (latest verified run #14, head commit `b060e8c075ab6ad19edae21b7f9fd5d1dd829a4c`; job `preview-boundary`; all steps completed successfully).
 - The successful CI run validates the committed static regression checks only. It is not a penetration test, independent security assurance or production approval.
 - Latest checked source remains a preview-only release candidate. No production release was made.
 
