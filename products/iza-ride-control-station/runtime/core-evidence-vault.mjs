@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 
 const BUCKET = 'iza-ride-evidence'
 const PREFIX = Buffer.from('IZAEV1')
@@ -62,8 +62,9 @@ export function createCoreEvidenceVault(config = {}) {
   const fetchImpl = config.fetchImpl || globalThis.fetch
   const keyText = String(config.encryptionKey || '')
   const key = Buffer.from(keyText, 'base64url')
-  if (!baseUrl || !projectKey || !email || password.length < 10 || key.length !== 32) {
-    fail('Core URL, project key, service credentials and a 32-byte base64url encryption key are required')
+  const scannerSecret = String(config.scanAttestationSecret || '')
+  if (!baseUrl || !projectKey || !email || password.length < 10 || key.length !== 32 || scannerSecret.length < 32) {
+    fail('Core URL, project key, service credentials, a 32-byte encryption key and scanner attestation secret are required')
   }
   let parsed
   try { parsed = new URL(baseUrl) } catch { fail('Core URL is invalid') }
@@ -118,9 +119,20 @@ export function createCoreEvidenceVault(config = {}) {
     }
     return response
   }
-  function objectPath(vaultRef) {
+  function objectPath(vaultRef, scope) {
     if (typeof vaultRef !== 'string' || !/^[0-9a-f-]{36}$/.test(vaultRef)) fail('vault_ref is invalid')
-    return `/v1/storage/${encodeURIComponent(project)}/${BUCKET}/provider-evidence/${vaultRef}.bin`
+    const scopeHash = sha256(associatedData(project, scope, vaultRef)).slice(0, 24)
+    return `/v1/storage/${encodeURIComponent(project)}/${BUCKET}/provider-evidence/${scopeHash}/${vaultRef}.bin`
+  }
+  function verifyScanAttestation(attestation, vaultRef, expectedSha) {
+    if (!attestation || attestation.vault_ref !== vaultRef || attestation.sha256 !== expectedSha || attestation.status !== 'CLEAN' || typeof attestation.scanned_at !== 'string' || typeof attestation.signature !== 'string') fail('A valid malware-scan attestation is required before evidence retrieval')
+    const scannedAt = Date.parse(attestation.scanned_at)
+    if (!Number.isFinite(scannedAt) || scannedAt > Date.now() + 300000 || Date.now() - scannedAt > 24 * 60 * 60 * 1000) fail('Malware-scan attestation is expired or invalid')
+    const message = [attestation.vault_ref, attestation.sha256, attestation.status, attestation.scanned_at].join('|')
+    const expected = createHmac('sha256', scannerSecret).update(message).digest()
+    let supplied
+    try { supplied = Buffer.from(attestation.signature, 'hex') } catch { fail('Malware-scan attestation signature is invalid') }
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) fail('Malware-scan attestation signature is invalid')
   }
 
   return Object.freeze({
@@ -144,17 +156,20 @@ export function createCoreEvidenceVault(config = {}) {
     async getEvidence(input) {
       const scope = validateScope(input)
       const vaultRef = input.vault_ref
-      const response = await coreRequest(objectPath(vaultRef), { method: 'GET' })
+      verifyScanAttestation(input.scan_attestation, vaultRef, input.sha256)
+      const response = await coreRequest(objectPath(vaultRef, scope), { method: 'GET' })
       if (!response.ok) fail(`Core evidence retrieval failed (${response.status})`)
       const envelope = Buffer.from(await response.arrayBuffer())
       const bytes = decrypt(envelope, key, associatedData(project, scope, vaultRef))
-      if (!bytes.length || bytes.length > MAX_BYTES || !MIME_SIGNATURES.get(scope.contentType)(bytes)) {
+      if (!bytes.length || bytes.length > MAX_BYTES || !MIME_SIGNATURES.get(scope.contentType)(bytes) || sha256(bytes) !== input.sha256) {
         fail('Decrypted evidence failed integrity checks')
       }
       return Object.freeze({ bytes, content_type: scope.contentType, byte_size: bytes.length, sha256: sha256(bytes) })
     },
-    async deleteEvidence(vaultRef) {
-      const response = await coreRequest(objectPath(vaultRef), { method: 'DELETE' })
+    async deleteEvidence(input) {
+      const scope = validateScope(input)
+      const vaultRef = input.vault_ref
+      const response = await coreRequest(objectPath(vaultRef, scope), { method: 'DELETE' })
       if (!response.ok) fail(`Core evidence deletion failed (${response.status})`)
       return { deleted: true, vault_ref: vaultRef }
     },
