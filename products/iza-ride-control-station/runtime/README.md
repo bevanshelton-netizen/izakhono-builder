@@ -46,7 +46,7 @@ Set six separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC
 - No internet-facing deployment, TLS, secrets vault, backups, monitoring or NODE01 registration is included.
 - SQLite is a single-node initial queue; validate throughput, durability and restore before any pilot.
 
-Evidence-vault design and rollout gates: [EVIDENCE-VAULT.md](./EVIDENCE-VAULT.md). Scanner contract and NAV evidence gate: [SCANNER-INTEGRATION.md](./SCANNER-INTEGRATION.md). The encrypted Core adapter is a library only; no Core project, service account, production scanner, secrets or storage resource has been provisioned. NAV now records per-document scanner outcomes and blocks provider eligibility until all evidence references are CLEAN.
+Evidence-vault design and rollout gates: [EVIDENCE-VAULT.md](./EVIDENCE-VAULT.md). Scanner contract and NAV evidence gate: [SCANNER-INTEGRATION.md](./SCANNER-INTEGRATION.md). Fresh dispatch authorization: [DISPATCH-GATE.md](./DISPATCH-GATE.md). The encrypted Core adapter is a library only; no Core project, service account, production scanner, secrets or storage resource has been provisioned. NAV now records per-document scanner outcomes and blocks provider eligibility until all evidence references are CLEAN. A separate dispatch gate calls NAV afresh for every assignment and fails closed; it is not yet wired into a live dispatch engine.
 
 Source and tests only. Not live or deployed.
 
