@@ -40,6 +40,15 @@ test('encrypts evidence before storing in IZAKHONO Core and decrypts with matchi
  assert.equal(fake.calls[1].options.headers.authorization,'Bearer access-1')
 })
 
+test('uses a preallocated UUID so NAV can register the evidence reference before upload',async()=>{
+ const fake=fakeCore(),v=vault(fake)
+ const vault_ref='123e4567-e89b-42d3-a456-426614174000'
+ const receipt=await v.putEvidence({...scope,vault_ref,bytes:pdf})
+ assert.equal(receipt.vault_ref,vault_ref)
+ assert.equal(fake.objects.size,1)
+ await assert.rejects(v.putEvidence({...scope,vault_ref:'not-a-uuid',bytes:pdf}),/valid UUID/)
+})
+
 test('authenticated encryption prevents cross-entity, provider and subject reuse',async()=>{
  const v=vault(fakeCore()),receipt=await v.putEvidence({...scope,bytes:pdf})
  await assert.rejects(v.getEvidence({...scope,entity_id:'entity-another',vault_ref:receipt.vault_ref,sha256:receipt.sha256,scan_attestation:attestation(receipt)}))
