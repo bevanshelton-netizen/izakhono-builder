@@ -84,4 +84,17 @@ class RuntimeTests(unittest.TestCase):
   status,out=self.request("/v1/events",changed)
   self.assertEqual(status,409)
   self.assertEqual(out["error"],"event_id_conflict")
+ def test_expired_lease_at_attempt_limit_is_dead_lettered(self):
+  self.request("/v1/events",self.event("evt-lease-exhausted"))
+  self.request("/v1/events/evt-lease-exhausted/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["classify_request"]})
+  status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-1"})
+  self.assertEqual(status,200); job=out["job"]
+  with server.connect() as c:
+   c.execute("UPDATE jobs SET attempts=?,lease_until=? WHERE id=?",(server.MAX_ATTEMPTS,int(time.time())-1,job["id"]))
+  status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-1"})
+  self.assertEqual(status,200); self.assertIsNone(out["job"])
+  with server.connect() as c:
+   row=c.execute("SELECT status,last_error FROM jobs WHERE id=?",(job["id"],)).fetchone()
+  self.assertEqual(row["status"],"DEAD")
+  self.assertEqual(row["last_error"],"lease_expired_after_max_attempts")
 if __name__=="__main__": unittest.main()
