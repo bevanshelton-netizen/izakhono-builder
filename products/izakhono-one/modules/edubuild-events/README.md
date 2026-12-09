@@ -65,3 +65,44 @@ The dates in the catalog are planning suggestions only. Before public announceme
 ## Current status
 
 **Source/catalog scaffold only. Not deployed.** This addition does not create a live workspace, database migration, authenticated access, PDF files, public route or production service. Those require the subsequent implementation and verification phases.
+
+
+## Implemented source components on this feature branch
+
+- `catalog.json` — canonical seed catalogue of eleven proposals.
+- `migrations/0001_edubuild_events.sql` — private event, membership and audit tables; RLS enabled; direct anon/authenticated table access revoked; seeds the eleven records. This is a migration file only and has not been applied to any database.
+- `products/izakhono-one/supabase/functions/edubuild-events-api/index.ts` — dedicated authenticated API. It verifies the Supabase Auth user, then checks an active EDU-BUILD workspace membership before reading or changing records. It never trusts a client-supplied workspace or legal entity.
+- `products/izakhono-one/public/edubuild-events.html`, `edubuild-events.js`, `edubuild-events.css` — responsive review UI with OTP sign-in, proposal editing, owner-only decisions, audit history and individual print-to-PDF export.
+- IZAKHONO ONE navigation includes an entry to the private workspace.
+
+## Authentication and first owner provisioning
+
+The workspace is intentionally **closed by default**. The email OTP flow has account creation disabled. An existing Supabase Auth identity must be explicitly provisioned as an EDU-BUILD workspace member before it can access any proposal.
+
+After verifying the authorised EDU-BUILD owner identity and obtaining that Auth user's UUID from the trusted Auth administration view, an authorised database administrator may provision the owner with:
+
+```sql
+insert into public.edubuild_workspace_members (workspace_id, user_id, role, active)
+values ('edubuild-shelton-campuses', '<VERIFIED_AUTH_USER_UUID>', 'owner', true)
+on conflict (workspace_id, user_id)
+do update set role = 'owner', active = true;
+```
+
+Do not replace the UUID placeholder with an email address, and do not use an IZAKHONO owner's identity merely because it is already available. EDU-BUILD must explicitly authorise the person. No membership row is seeded in this branch.
+
+Configure `EDUBUILD_ALLOWED_ORIGINS` on the Edge Function with the exact HTTPS origin of the verified IZAKHONO NODE-hosted ONE frontend. The known Vercel URL remains an explicitly allowlisted reversible fallback, not the preferred production authority. Never use wildcard CORS.
+
+## PDF behaviour
+
+Each proposal has an individual **Print / Save PDF** action. It opens a print-ready document for that proposal only; the authorised user chooses “Save as PDF” in the browser's print dialog. No PDF is publicly hosted or stored in a shared bucket. The generated file is saved to the user's device. This avoids creating a public document link or mixing EDU-BUILD files with IZAKHONO documents.
+
+## Current release blockers
+
+- The SQL migration has not been applied to a development or production database.
+- The dedicated Edge Function has not been deployed.
+- The EDU-BUILD owner's Auth UUID and explicit membership approval have not been provisioned.
+- The owned NODE frontend origin has not been confirmed and configured in the CORS allowlist.
+- The app has not passed live authenticated acceptance tests.
+- No production route or PDF generation is claimed live.
+
+The workspace remains fail-closed until these gates are completed. No user can access proposals simply by knowing the URL.
