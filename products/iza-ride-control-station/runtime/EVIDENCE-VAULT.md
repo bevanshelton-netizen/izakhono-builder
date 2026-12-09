@@ -18,6 +18,7 @@ Core storage is private and owner-scoped. IZA RIDE must use a dedicated service 
 - Uses opaque UUID object names and a scope-derived path segment; no names, ID numbers, registration numbers or filenames appear in storage paths.
 - Accepts PDF, JPEG and PNG only, validates file signatures and enforces an 8 MiB maximum.
 - Returns a hash and evidence reference, not file contents.
+- Supports an injected server-side malware scanner callback before encryption. Only a valid signed CLEAN attestation permits a clean receipt; scanner absence leaves the evidence PENDING.
 - Requires a signed, recent malware-scan attestation before evidence can be read back.
 - Supports scope-bound deletion.
 
@@ -57,7 +58,8 @@ The adapter rejects missing, expired, mismatched or invalid attestations. There 
 ## Remaining production gates
 
 - Integrate the adapter with authenticated provider upload and reviewer routes; the current adapter is a library, not a public HTTP API.
-- Implement the malware-scanner adapter and secure scanner-principal provisioning.
+- Connect and independently validate the malware-scanner implementation, then provision its separate attestation and registry HMAC credentials.
+- The NAV registry now records per-document scan outcomes and blocks eligibility until every registered evidence reference has a CLEAN result. See [SCANNER-INTEGRATION.md](./SCANNER-INTEGRATION.md).
 - Link vault references to the provider/driver/vehicle registry with append-only audit events.
 - Define retention, lawful basis, access logging, deletion and incident-response procedures under POPIA.
 - Establish encryption-key rotation and re-encryption procedure.
