@@ -14,6 +14,7 @@ const TYPES = new Set([
   'company_registration', 'ownership_authority', 'background_check', 'other',
 ])
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{7,159}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function fail(message) { throw new Error(message) }
 function sha256(value) { return createHash('sha256').update(value).digest('hex') }
@@ -121,7 +122,7 @@ export function createCoreEvidenceVault(config = {}) {
     return response
   }
   function objectPath(vaultRef, scope) {
-    if (typeof vaultRef !== 'string' || !/^[0-9a-f-]{36}$/.test(vaultRef)) fail('vault_ref is invalid')
+    if (typeof vaultRef !== 'string' || !UUID_RE.test(vaultRef)) fail('vault_ref is invalid')
     const scopeHash = sha256(associatedData(project, scope, vaultRef)).slice(0, 24)
     return `/v1/storage/${encodeURIComponent(project)}/${BUCKET}/provider-evidence/${scopeHash}/${vaultRef}.bin`
   }
@@ -142,7 +143,8 @@ export function createCoreEvidenceVault(config = {}) {
       const bytes = Buffer.from(input.bytes || [])
       if (!bytes.length || bytes.length > MAX_BYTES) fail('Evidence size must be between 1 byte and 8 MiB')
       if (!MIME_SIGNATURES.get(scope.contentType)(bytes)) fail('Evidence file signature does not match its declared content type')
-      const vaultRef = randomUUID()
+      const vaultRef = input.vault_ref === undefined ? randomUUID() : input.vault_ref
+      if (typeof vaultRef !== 'string' || !UUID_RE.test(vaultRef)) fail('vault_ref must be a valid UUID')
       const digest = sha256(bytes)
       let scanAttestation = null
       if (typeof scanEvidence === 'function') {
