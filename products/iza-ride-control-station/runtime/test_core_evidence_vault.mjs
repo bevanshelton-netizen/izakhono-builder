@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { createCoreEvidenceVault } from './core-evidence-vault.mjs'
+
+const projectKey='project-key-that-is-long-enough'
+const encryptionKey=randomBytes(32).toString('base64url')
+const pdf=Buffer.from('%PDF-1.7\nprivate evidence fixture\n%%EOF')
+const scope={entity_id:'entity-iza-ride',provider_id:'provider-0001',subject_ref:'driver-0001',evidence_type:'driving_licence',content_type:'application/pdf'}
+
+function fakeCore(){
+ const objects=new Map(), calls=[]
+ const fetchImpl=async(url,options={})=>{
+  calls.push({url,options})
+  if(url.endsWith('/signin')) return new Response(JSON.stringify({access_token:'access-1',refresh_token:'refresh-1',expires_in:900}),{status:200})
+  const path=new URL(url).pathname
+  if(options.method==='PUT'){objects.set(path,Buffer.from(options.body));return new Response('{}',{status:201})}
+  if(options.method==='GET'){const b=objects.get(path);return b?new Response(b,{status:200}):new Response('{}',{status:404})}
+  if(options.method==='DELETE'){const ok=objects.delete(path);return new Response('{}',{status:ok?200:404})}
+  return new Response('{}',{status:404})
+ }
+ return {objects,calls,fetchImpl}
+}
+function vault(fake){return createCoreEvidenceVault({baseUrl:'https://core.izakhono.internal',project:'iza-ride',projectKey,serviceEmail:'vault@iza-ride.internal',servicePassword:'not-a-real-password',encryptionKey,fetchImpl:fake.fetchImpl})}
+
+test('encrypts evidence before storing in IZAKHONO Core and decrypts with matching scope',async()=>{
+ const fake=fakeCore(),v=vault(fake),receipt=await v.putEvidence({...scope,bytes:pdf})
+ assert.equal(receipt.encrypted,true);assert.equal(receipt.scan_status,'PENDING')
+ const stored=[...fake.objects.values()][0]
+ assert.notDeepEqual(stored,pdf);assert.equal(stored.includes(Buffer.from('private evidence fixture')),false)
+ const restored=await v.getEvidence({...scope,vault_ref:receipt.vault_ref})
+ assert.deepEqual(restored.bytes,pdf);assert.equal(restored.sha256,receipt.sha256)
+ assert.equal(fake.calls[0].url,'https://core.izakhono.internal/v1/auth/iza-ride/signin')
+ assert.equal(fake.calls[1].options.headers.authorization,'Bearer access-1')
+})
+
+test('authenticated encryption prevents cross-entity, provider and subject reuse',async()=>{
+ const v=vault(fakeCore()),receipt=await v.putEvidence({...scope,bytes:pdf})
+ await assert.rejects(v.getEvidence({...scope,entity_id:'entity-another',vault_ref:receipt.vault_ref}))
+ await assert.rejects(v.getEvidence({...scope,provider_id:'provider-9999',vault_ref:receipt.vault_ref}))
+ await assert.rejects(v.getEvidence({...scope,subject_ref:'driver-9999',vault_ref:receipt.vault_ref}))
+})
+
+test('rejects unsupported media and content-signature mismatch',async()=>{
+ const v=vault(fakeCore())
+ await assert.rejects(v.putEvidence({...scope,content_type:'image/svg+xml',bytes:pdf}))
+ await assert.rejects(v.putEvidence({...scope,content_type:'image/png',bytes:pdf}))
+})
+
+test('rejects empty and oversized evidence',async()=>{
+ const v=vault(fakeCore())
+ await assert.rejects(v.putEvidence({...scope,bytes:Buffer.alloc(0)}))
+ await assert.rejects(v.putEvidence({...scope,bytes:Buffer.alloc(8*1024*1024+1,1)}))
+})
+
+test('requires HTTPS outside localhost and a 32-byte encryption key',()=>{
+ assert.throws(()=>createCoreEvidenceVault({baseUrl:'http://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey,fetchImpl:async()=>new Response()}),/HTTPS/)
+ assert.throws(()=>createCoreEvidenceVault({baseUrl:'https://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey:'short',fetchImpl:async()=>new Response()}),/32-byte/)
+})
+
+test('deletes only the opaque vault object',async()=>{
+ const fake=fakeCore(),v=vault(fake),receipt=await v.putEvidence({...scope,bytes:pdf})
+ assert.equal((await v.deleteEvidence(receipt.vault_ref)).deleted,true)
+ assert.equal(fake.objects.size,0)
+})
