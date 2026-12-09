@@ -54,7 +54,9 @@ The release candidate is not approved for public registration, family onboarding
 - IZAKHONO-owned SentinelX runtime check: no connected host. The enrolled owner laptop remains offline; last disconnect was 9 December 2026 at 01:46 UTC. No owned runtime was available for deployment.
 - Supabase recheck: two active healthy projects (I-CONNECT and IZAKHONO WebStart) and two inactive projects. The organisation's free-plan active-project limit is still exhausted. No existing project was paused, deleted or upgraded.
 - No dedicated LEGACY VOICE database has been created; no database migrations or live API routes have been applied.
-- Static source-level preflight review passed 16/16 boundary predicates. The GitHub Actions workflow is committed, but no workflow run or CI success was returned for the checked commit.
+- Static source-level preflight review passed 16/16 boundary predicates.
+- GitHub Actions workflow `LEGACY VOICE preview boundary checks` completed successfully on 9 December 2026 (run #12; job `preview-boundary`; all steps completed successfully).
+- The successful CI run validates the committed static regression checks only. It is not a penetration test, independent security assurance or production approval.
 - Latest checked source remains a preview-only release candidate. No production release was made.
 
 
@@ -76,5 +78,5 @@ Do not represent this product as launched or operational until all mandatory pro
 - Added `tests/preview-boundary.test.mjs` and the repository command `npm run legacy-voice:preview-check`.
 - Added `.github/workflows/legacy-voice-preview-check.yml` to run the static boundary check on branch pushes and relevant pull-request changes.
 - The current committed source passed a 16-condition static preflight review covering non-indexing, preview disclosures, no form submission, no camera/microphone capture, no network or browser persistence integration, no client service-role credential, private schema, RLS and server identity requirements.
-- GitHub Actions did not return a workflow run for the checked commit at verification time. The script is committed, but CI execution is not claimed as passed until a run is visible and successful.
+- GitHub Actions run #12 for `LEGACY VOICE preview boundary checks` completed successfully; the `preview-boundary` job and its static regression-check step both passed.
 - These checks are regression guards, not penetration testing, independent security assurance or production approval.
