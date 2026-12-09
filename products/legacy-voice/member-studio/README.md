@@ -105,3 +105,5 @@ See `../RELEASE-PACKAGE-1.0.md` for the release-candidate package inventory, dep
 ## Preview boundary checks
 
 Run `npm run legacy-voice:preview-check` from the repository root before changing or publishing the static preview. The check verifies the no-index boundary, absence of browser capture/storage/network integrations, absence of client service-role credentials, private-schema/RLS expectations and documented API/release safeguards. It is a static regression check, not a penetration test, deployment test or production security approval.
+
+The static boundary regression check is wired into GitHub Actions at `.github/workflows/legacy-voice-preview-check.yml`. A workflow run must be visible and successful before it is treated as a passed CI gate; source-level preflight review alone is not CI evidence.
