@@ -53,7 +53,14 @@ class Handler(BaseHTTPRequestHandler):
   if n<1 or n>MAX_BODY: raise ValueError("body size outside allowed range")
   raw=self.rfile.read(n)
   if len(raw)!=n: raise ValueError("incomplete request body")
-  value=json.loads(raw.decode("utf-8"))
+  def unique_object(pairs):
+   result={}
+   for key,value in pairs:
+    if key in result: raise ValueError("duplicate JSON object key")
+    result[key]=value
+   return result
+  def reject_constant(value): raise ValueError("non-standard JSON numeric constant")
+  value=json.loads(raw.decode("utf-8"),object_pairs_hook=unique_object,parse_constant=reject_constant)
   if not isinstance(value,dict): raise ValueError("JSON body must be an object")
   return raw,value
  def authenticate(self,raw,path):
