@@ -55,7 +55,7 @@ export function createClamAvEvidenceScanner(config = {}) {
       socket.setTimeout(timeoutMs, () => finish(new Error('ClamAV socket timed out')))
       socket.once('error', error => finish(new Error(`ClamAV daemon unavailable: ${error.message}`)))
       socket.once('connect', () => {
-        socket.write(Buffer.from('zINSTREAM\\0', 'binary'))
+        socket.write(Buffer.from('zINSTREAM\0', 'binary'))
         for (let offset = 0; offset < bytes.length; offset += 64 * 1024) {
           const part = bytes.subarray(offset, Math.min(offset + 64 * 1024, bytes.length))
           const length = Buffer.alloc(4)
@@ -68,8 +68,8 @@ export function createClamAvEvidenceScanner(config = {}) {
       socket.on('data', part => {
         responseText += part.toString('utf8')
         if (responseText.length > 4096) return finish(new Error('ClamAV response exceeded the protocol limit'))
-        if (responseText.includes('\\0') || responseText.includes('\\n')) {
-          const result = responseText.trim().replace(/\\0$/, '')
+        if (responseText.includes('\0') || responseText.includes('\n')) {
+          const result = responseText.trim().replace(/\0$/, '')
           if (result.endsWith(': OK')) {
             chunks.push('CLEAN')
             finish()
