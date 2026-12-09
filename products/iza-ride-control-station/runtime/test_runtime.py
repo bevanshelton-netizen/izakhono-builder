@@ -13,7 +13,7 @@ class RuntimeTests(unittest.TestCase):
  @classmethod
  def tearDownClass(cls):
   cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
- def request(self,path,payload,nonce=None,bad=False,content_type="application/json"):
+ def request(self,path,payload,nonce=None,bad=False,content_type="application/json",role_override=None):
   raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
   role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "registry" if path=="/v1/providers/registration" else "reviewer" if "/reviews/" in path or path.endswith("/activate") else "dispatch" if path.endswith("/eligibility") else "worker")
   if role_override: role=role_override
@@ -105,6 +105,7 @@ class RuntimeTests(unittest.TestCase):
   self.request("/v1/events",self.event("evt-unsafe"))
   self.assertEqual(self.request("/v1/events/evt-unsafe/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["charge_card"]})[0],422)
  def test_audit_is_append_only(self):
+  self.request("/v1/events",self.event("evt-audit-append-only"))
   with server.connect() as c:
    row=c.execute("SELECT seq FROM audit LIMIT 1").fetchone(); self.assertIsNotNone(row)
    with self.assertRaises(Exception): c.execute("UPDATE audit SET action='tampered' WHERE seq=?",(row["seq"],))
