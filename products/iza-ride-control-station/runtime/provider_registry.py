@@ -275,6 +275,8 @@ def record_evidence_scan(conn, entity_id, provider_id, evidence_ref, sha256, sta
     ).fetchone()
     if not row:
         raise RegistryError("evidence reference is not registered to this provider")
+    if row[1] is not None and row[1] != sha256:
+        raise RegistryError("evidence hash changed; submit a new evidence reference")
     conn.execute(
         """UPDATE nav_provider_evidence SET sha256=?,scan_status=?,scanned_by=?,scanned_at=?
         WHERE entity_id=? AND provider_id=? AND evidence_ref=?""",
