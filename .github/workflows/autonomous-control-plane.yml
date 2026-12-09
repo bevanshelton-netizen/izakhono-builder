@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'infra/autonomous-control-plane/**'
+      - 'products/iza-ride-control-station/**'
       - '.github/workflows/autonomous-control-plane.yml'
   pull_request:
     paths:
       - 'infra/autonomous-control-plane/**'
+      - 'products/iza-ride-control-station/**'
       - '.github/workflows/autonomous-control-plane.yml'
 
 jobs:
@@ -18,4 +20,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes tsx@4.20.3 infra/autonomous-control-plane/orchestrator.test.ts
+      - name: Verify autonomous provisioning contract
+        run: npx --yes tsx@4.20.3 infra/autonomous-control-plane/orchestrator.test.ts
+      - name: Check IZA RIDE policy engine
+        run: node --check products/iza-ride-control-station/policy-engine.js
+      - name: Run IZA RIDE policy tests
+        working-directory: products/iza-ride-control-station
+        run: node --test policy-engine.test.js
+      - name: Validate IZA RIDE event schema
+        run: node -e "JSON.parse(require('node:fs').readFileSync('products/iza-ride-control-station/event-envelope.schema.json','utf8')); console.log('IZA RIDE event schema: PASS')"
