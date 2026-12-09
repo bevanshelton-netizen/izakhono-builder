@@ -56,6 +56,10 @@ jobs:
         run: |
           node --check products/iza-ride-control-station/runtime/nav-assignment-verifier.mjs
           node --test products/iza-ride-control-station/runtime/test_nav_assignment_verifier.mjs
+      - name: Check composed NAV dispatch path
+        run: |
+          node --check products/iza-ride-control-station/runtime/nav-dispatch-composition.mjs
+          node --test products/iza-ride-control-station/runtime/test_nav_dispatch_composition.mjs
       - name: Compile private runtime and provider registry
         run: |
           python -m py_compile products/iza-ride-control-station/runtime/server.py
