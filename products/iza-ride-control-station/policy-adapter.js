@@ -83,7 +83,7 @@ async function processEvent(event, env = process.env) {
     'policy', policySecret, prepared.payload);
   return {
     accepted: true,
-    duplicate: false,
+    duplicate: Boolean(stored.duplicate),
     state: recorded.state,
     already_decided: Boolean(recorded.already_decided),
     policy_mode: prepared.decision.mode,
