@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
       const eventDate = cleanText(next.date || current.event_date, 10);
       const { data, error } = await admin.from("edubuild_event_proposals").update({
         title: cleanText(next.title || current.title, 180),
-        event_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(eventDate) ? eventDate : current.event_date,
+        event_date: eventDate.length === 10 && !Number.isNaN(Date.parse(eventDate)) && new Date(eventDate + "T00:00:00Z").toISOString().slice(0, 10) === eventDate ? eventDate : current.event_date,
         proposal_json: next,
         version: current.version + 1,
         updated_by: identity.user.id,
@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
       }
       const { data, error } = await admin.from("edubuild_event_proposals").update({
         status, version: current.version + 1, updated_by: identity.user.id, updated_at: new Date().toISOString()
-      }).eq("workspace_id", WORKSPACE).eq("id", id).eq("version", current.version)
+      }).eq("workspace_id", WORKSPACE).eq("id", id).eq("version", current.version).eq("version", current.version)
         .select("id,title,event_date,proposal_json,status,version,updated_at").single();
       if (error) throw error;
       await writeAudit(id, identity.user.id, "decision." + status, { previous_status: current.status, note, version: data.version, delivery_gate: status === "approved_for_delivery" ? body.delivery_gate : undefined });
