@@ -9,8 +9,10 @@ A private, standard-library Python service backed by SQLite WAL. This is not a l
 - Fail-closed human/emergency holds; held modes create no executable jobs, and held actions are recorded in audit.
 - Narrow allowlist for low-risk automatic actions.
 - Durable queue with worker leases, lease expiry recovery, bounded exponential retry and dead-letter state.
-- Append-only audit protected by SQLite triggers, including unsupported and held actions.
+- Append-only runtime audit protected by SQLite triggers.
 - Entity-scoped records, request body limit and no body logging.
+- Provider-registry persistence/domain layer: entity-scoped provider submissions, separate provider/driver/vehicle review records, expiring verification outcomes, fail-closed eligibility and append-only provider audit.
+- Provider registry stores evidence references and reviewer outcomes only; it does not store raw identity documents, bank details or uploaded file content.
 
 ## API
 GET /healthz is liveness only. Authenticated POST routes:
@@ -20,11 +22,13 @@ GET /healthz is liveness only. Authenticated POST routes:
 - /v1/jobs/{job_id}/complete
 - /v1/jobs/{job_id}/retry
 
-Required headers: X-IZAKHONO-Client (ingress, policy or worker according to route), X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256). Each role has a separate HMAC secret and route authorization.
+The provider registry module is currently a persistence/domain layer and is **not yet exposed as authenticated HTTP routes**. Secure submission, evidence-vault integration, reviewer authentication, NAV dispatch-time reads and expiry monitoring remain open implementation gates.
+
+Required runtime headers: X-IZAKHONO-Client (ingress, policy or worker according to route), X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256). Each role has a separate HMAC secret and route authorization.
 Signature input: timestamp.nonce.HTTP_METHOD.path.sha256(raw_body)
 
 ## Run tests
-python3 -m unittest -v
+python3 -m unittest discover -v
 
 ## Start locally
 Set three separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC_SECRET, IZA_RIDE_POLICY_HMAC_SECRET and IZA_RIDE_WORKER_HMAC_SECRET. Also set IZA_RIDE_WORKER_ID to the single configured worker principal for this runtime. The runtime rejects claim/complete/retry requests that present any other worker_id. Then run python3 server.py. The client-role header is fixed by route: ingress may submit events, policy may record decisions, and worker may claim/complete/retry jobs. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
@@ -38,7 +42,6 @@ Set three separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HM
 - SQLite is a single-node initial queue; validate throughput, durability and restore before any pilot.
 
 Source and tests only. Not live or deployed.
-
 
 ## Policy adapter
 `../policy-adapter.js` connects the existing deterministic JavaScript policy engine to the private runtime. It submits events through the ingress role and decisions through the separate policy role. Only the runtime's narrow allowlist is queued; unsupported actions are recorded as withheld in the append-only policy audit. Emergency and human-review decisions remain held. The adapter does not execute NAV, dispatch, payment, identity or emergency actions.
