@@ -8,7 +8,7 @@ import server
 class RuntimeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3,"registry":"registry-test-secret-"*3,"reviewer":"reviewer-test-secret-"*3,"dispatch":"dispatch-test-secret-"*3}; server.WORKER_ID="worker-1"; server.initialize()
+  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3,"registry":"registry-test-secret-"*3,"reviewer":"reviewer-test-secret-"*3,"dispatch":"dispatch-test-secret-"*3}; server.WORKER_ID="worker-1"; server.REGISTRY_ID="nav-intake"; server.REVIEWER_ID="reviewer-1"; server.initialize()
   cls.httpd=ThreadingHTTPServer(("127.0.0.1",0),server.Handler); cls.thread=Thread(target=cls.httpd.serve_forever,daemon=True); cls.thread.start(); cls.base=f"http://127.0.0.1:{cls.httpd.server_address[1]}"
  @classmethod
  def tearDownClass(cls):
@@ -164,7 +164,10 @@ class RuntimeTests(unittest.TestCase):
   status,out=self.request("/v1/providers/provider-0001/eligibility",{"entity_id":"iza-ride"})
   self.assertEqual(status,200); self.assertTrue(out["eligible"])
  def test_provider_registry_role_separation(self):
-  status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"nav-intake"},role_override="registry")
+  status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"reviewer-1"},role_override="registry")
+  self.assertEqual(status,403)
+ def test_reviewer_cannot_spoof_another_principal(self):
+  status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"spoofed-reviewer"})
   self.assertEqual(status,403)
 
 if __name__=="__main__": unittest.main()
