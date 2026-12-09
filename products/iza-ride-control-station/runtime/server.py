@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 HOST=os.getenv("IZA_RIDE_CONTROL_HOST","127.0.0.1"); PORT=int(os.getenv("IZA_RIDE_CONTROL_PORT","9987"))
 DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
+WORKER_ID=os.getenv("IZA_RIDE_WORKER_ID","")
 ROLE_SECRETS={
  "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
  "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
@@ -115,9 +116,13 @@ class Handler(BaseHTTPRequestHandler):
     c.execute("INSERT OR IGNORE INTO jobs(id,entity_id,event_id,action,payload_json,status,attempts,available_at,created_at,updated_at) VALUES(?,?,?,?,?,'PENDING',0,?,?,?)",("job_"+uuid.uuid4().hex,entity,eid,action,json.dumps({"event_type":ev["event_type"]}),now,now,now))
    audit(c,entity,eid,"policy-engine","POLICY_DECISION_RECORDED",{"mode":mode,"policy_version":version,"actions_queued":len(queued),"held_actions":actions if mode not in ("AUTONOMOUS","DEGRADED") else [],"withheld_actions":withheld,"state":state}); c.commit()
   self.send_json(202,{"recorded":True,"state":state,"queued_actions":len(queued)})
- def claim_job(self,b):
+ def authorized_worker(self,b):
   worker=b.get("worker_id")
   if not valid_id(worker): raise ValueError("worker_id required")
+  if not WORKER_ID or worker!=WORKER_ID: raise ValueError("worker identity is not authorized on this runtime")
+  return worker
+ def claim_job(self,b):
+  worker=self.authorized_worker(b)
   now=int(time.time())
   with connect() as c:
    c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT * FROM jobs WHERE (status='PENDING' AND available_at<=?) OR (status='LEASED' AND lease_until<?) ORDER BY available_at,created_at LIMIT 1",(now,now)).fetchone()
@@ -127,8 +132,8 @@ class Handler(BaseHTTPRequestHandler):
    claimed=c.execute("SELECT * FROM jobs WHERE id=?",(row["id"],)).fetchone(); c.commit()
   result=dict(claimed); result["payload"]=json.loads(result.pop("payload_json")); self.send_json(200,{"job":result,"lease_seconds":LEASE_SECONDS})
  def complete_job(self,jid,b):
-  worker=b.get("worker_id"); outcome=b.get("outcome",{})
-  if not valid_id(jid) or not valid_id(worker) or not isinstance(outcome,dict): raise ValueError("job_id, worker_id and object outcome required")
+  worker=self.authorized_worker(b); outcome=b.get("outcome",{})
+  if not valid_id(jid) or not isinstance(outcome,dict): raise ValueError("job_id and object outcome required")
   now=int(time.time())
   with connect() as c:
    c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT * FROM jobs WHERE id=?",(jid,)).fetchone()
@@ -138,8 +143,8 @@ class Handler(BaseHTTPRequestHandler):
    audit(c,row["entity_id"],row["event_id"],worker,"JOB_COMPLETED",{"job_id":jid,"outcome":outcome}); c.commit()
   self.send_json(200,{"completed":True})
  def retry_job(self,jid,b):
-  worker=b.get("worker_id"); error=str(b.get("error","unspecified"))[:1000]
-  if not valid_id(jid) or not valid_id(worker): raise ValueError("job_id and worker_id required")
+  worker=self.authorized_worker(b); error=str(b.get("error","unspecified"))[:1000]
+  if not valid_id(jid): raise ValueError("job_id required")
   now=int(time.time())
   with connect() as c:
    c.execute("BEGIN IMMEDIATE"); row=c.execute("SELECT * FROM jobs WHERE id=?",(jid,)).fetchone()
@@ -152,5 +157,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
  if any(not secret or len(secret)<32 for secret in ROLE_SECRETS.values()):
   raise SystemExit("Set separate ingress, policy and worker HMAC secrets (each at least 32 characters).")
+ if not valid_id(WORKER_ID):
+  raise SystemExit("Set IZA_RIDE_WORKER_ID to the one worker principal authorized on this runtime.")
  initialize(); print(f"IZA RIDE private runtime listening on {HOST}:{PORT}"); ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
 if __name__=="__main__": main()
