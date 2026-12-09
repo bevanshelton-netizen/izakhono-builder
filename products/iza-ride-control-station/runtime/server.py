@@ -241,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_json(200,{"retried":not dead,"dead_lettered":dead,"delay_seconds":0 if dead else delay})
 def main():
  if any(not secret or len(secret)<32 for secret in ROLE_SECRETS.values()):
-  raise SystemExit("Set separate ingress, policy and worker HMAC secrets (each at least 32 characters).")
+  raise SystemExit("Set all seven separate ingress, policy, worker, registry, reviewer, dispatch and scanner HMAC secrets (each at least 32 characters).")
  if not valid_id(WORKER_ID):
   raise SystemExit("Set IZA_RIDE_WORKER_ID to the one worker principal authorized on this runtime.")
  initialize(); print(f"IZA RIDE private runtime listening on {HOST}:{PORT}"); ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
