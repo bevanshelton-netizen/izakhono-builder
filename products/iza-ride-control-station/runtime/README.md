@@ -5,11 +5,11 @@ A private, standard-library Python service backed by SQLite WAL. This is not a l
 ## Implemented
 - HMAC-authenticated requests, timestamp freshness and one-time nonce replay protection.
 - Durable event inbox with entity/event idempotency.
-- Policy decision receipt with policy version.
-- Fail-closed human/emergency holds; held modes create no executable jobs.
+- Policy decision receipt with policy version and idempotent decision retries.
+- Fail-closed human/emergency holds; held modes create no executable jobs, and held actions are recorded in audit.
 - Narrow allowlist for low-risk automatic actions.
 - Durable queue with worker leases, lease expiry recovery, bounded exponential retry and dead-letter state.
-- Append-only audit protected by SQLite triggers.
+- Append-only audit protected by SQLite triggers, including unsupported and held actions.
 - Entity-scoped records, request body limit and no body logging.
 
 ## API
