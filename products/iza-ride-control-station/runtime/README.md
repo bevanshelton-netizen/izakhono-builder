@@ -27,7 +27,7 @@ Signature input: timestamp.nonce.HTTP_METHOD.path.sha256(raw_body)
 python3 -m unittest -v
 
 ## Start locally
-Set three separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC_SECRET, IZA_RIDE_POLICY_HMAC_SECRET and IZA_RIDE_WORKER_HMAC_SECRET. Then run python3 server.py. The client-role header is fixed by route: ingress may submit events, policy may record decisions, and worker may claim/complete/retry jobs. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
+Set three separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC_SECRET, IZA_RIDE_POLICY_HMAC_SECRET and IZA_RIDE_WORKER_HMAC_SECRET. Also set IZA_RIDE_WORKER_ID to the single configured worker principal for this runtime. The runtime rejects claim/complete/retry requests that present any other worker_id. Then run python3 server.py. The client-role header is fixed by route: ingress may submit events, policy may record decisions, and worker may claim/complete/retry jobs. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
 
 ## Safety boundaries
 - No NAV, iKhokha, identity, dispatch, VOICE or emergency provider adapter is connected.
