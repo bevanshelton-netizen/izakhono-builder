@@ -22,6 +22,13 @@ class RuntimeTests(unittest.TestCase):
   try:
    with urlopen(req,timeout=5) as r: return r.status,json.loads(r.read())
   except HTTPError as e: return e.code,json.loads(e.read())
+ def raw_request(self,path,raw):
+  stamp=str(int(time.time())); nonce="raw-"+str(time.time_ns()); role="ingress"
+  sig=server.canonical_signature(server.ROLE_SECRETS[role],stamp,nonce,"POST",path,raw)
+  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig,"X-IZAKHONO-Client":role})
+  try:
+   with urlopen(req,timeout=5) as r: return r.status,json.loads(r.read())
+  except HTTPError as e: return e.code,json.loads(e.read())
  def event(self,eid):
   return {"entity_id":"iza-ride","event_id":eid,"event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}
  def test_health(self):
@@ -49,6 +56,16 @@ class RuntimeTests(unittest.TestCase):
   status,out=self.request(f"/v1/jobs/{job['id']}/complete",{"worker_id":"worker-1","outcome":{"data":"x"*9000}})
   self.assertEqual(status,400)
   self.assertIn("8192-byte",out["detail"])
+ def test_duplicate_json_keys_rejected(self):
+  raw=b'{"entity_id":"iza-ride","entity_id":"other","event_id":"evt-dup","event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}'
+  status,out=self.raw_request("/v1/events",raw)
+  self.assertEqual(status,400)
+  self.assertIn("duplicate JSON",out["detail"])
+ def test_nonstandard_json_constant_rejected(self):
+  raw=b'{"entity_id":"iza-ride","event_id":"evt-nan","event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{"value":NaN}}'
+  status,out=self.raw_request("/v1/events",raw)
+  self.assertEqual(status,400)
+  self.assertIn("non-standard JSON",out["detail"])
  def test_bad_signature(self): self.assertEqual(self.request("/v1/events",self.event("evt-bad"),bad=True)[0],401)
  def test_ingress_key_cannot_submit_policy_decision(self):
   path="/v1/events/evt-role/decision"; payload={"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":[]}
