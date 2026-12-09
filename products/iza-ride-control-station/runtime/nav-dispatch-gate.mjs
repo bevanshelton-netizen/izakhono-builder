@@ -29,13 +29,14 @@ export function createNavDispatchGate(config = {}) {
     fail('NAV dispatch endpoint must use HTTPS')
   }
   return Object.freeze({
-    async check({ entity_id, provider_id }) {
+    async check({ entity_id, provider_id, service_category }) {
       if (typeof entity_id !== 'string' || !/^[A-Za-z0-9._:-]{1,160}$/.test(entity_id) ||
-          typeof provider_id !== 'string' || !/^[A-Za-z0-9._:-]{8,160}$/.test(provider_id)) {
+          typeof provider_id !== 'string' || !/^[A-Za-z0-9._:-]{8,160}$/.test(provider_id) ||
+          !['standard','executive','shared','access','airport','business'].includes(service_category)) {
         fail('Valid entity_id and provider_id are required')
       }
       const path = `/v1/providers/${encodeURIComponent(provider_id)}/eligibility`
-      const body = Buffer.from(JSON.stringify({ entity_id }))
+      const body = Buffer.from(JSON.stringify({ entity_id, service_category }))
       const timestamp = String(Math.floor(now() / 1000))
       const requestNonce = String(nonce())
       const signature = canonicalSignature(secret, timestamp, requestNonce, 'POST', path, body)
