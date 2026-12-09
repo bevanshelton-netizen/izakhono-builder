@@ -5,7 +5,12 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 HOST=os.getenv("IZA_RIDE_CONTROL_HOST","127.0.0.1"); PORT=int(os.getenv("IZA_RIDE_CONTROL_PORT","9987"))
-DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db")); HMAC_SECRET=os.getenv("IZA_RIDE_CONTROL_HMAC_SECRET","")
+DB_PATH=Path(os.getenv("IZA_RIDE_CONTROL_DB","./iza-ride-control.db"))
+ROLE_SECRETS={
+ "ingress":os.getenv("IZA_RIDE_INGRESS_HMAC_SECRET",""),
+ "policy":os.getenv("IZA_RIDE_POLICY_HMAC_SECRET",""),
+ "worker":os.getenv("IZA_RIDE_WORKER_HMAC_SECRET",""),
+}
 MAX_BODY=256*1024; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
 SAFE_AUTOMATIC_ACTIONS={"notify_requester_of_unavailability","queue_for_safe_retry","close_expired_offer","record_dispatch_decision","announce_navigation_unavailable","record_route_change","hold_financial_posting","request_trip_state_reconciliation","preserve_event","preserve_relevant_evidence","restrict_sensitive_data_access","pause_affected_workflow","disable_affected_capability","retry_with_backoff","notify_duty_channel","classify_request","send_policy_approved_response","create_case_if_unresolved","refresh_provider_eligibility_cache","record_provider_status","block_provider_from_new_assignments","notify_provider_and_operations"}
 ID_RE=re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
@@ -42,13 +47,17 @@ class Handler(BaseHTTPRequestHandler):
   if not isinstance(value,dict): raise ValueError("JSON body must be an object")
   return raw,value
  def authenticate(self,raw,path):
-  if not HMAC_SECRET: self.send_json(503,{"error":"authentication_not_configured"}); return False
+  role=("ingress" if path=="/v1/events" else "policy" if path.startswith("/v1/events/") and path.endswith("/decision") else "worker" if path.startswith("/v1/jobs/") else "")
+  if not role or self.headers.get("X-IZAKHONO-Client","")!=role:
+   self.send_json(403,{"error":"client_role_not_authorized"}); return False
+  secret=ROLE_SECRETS.get(role,"")
+  if not secret: self.send_json(503,{"error":"role_authentication_not_configured"}); return False
   ts=self.headers.get("X-IZAKHONO-Timestamp",""); nonce=self.headers.get("X-IZAKHONO-Nonce",""); sig=self.headers.get("X-IZAKHONO-Signature","")
   try: stamp=int(ts)
   except ValueError: self.send_json(401,{"error":"invalid_authentication"}); return False
   now=int(time.time())
   if abs(now-stamp)>CLOCK_SKEW_SECONDS or not valid_id(nonce): self.send_json(401,{"error":"stale_or_invalid_authentication"}); return False
-  expected=canonical_signature(HMAC_SECRET,ts,nonce,self.command,path,raw)
+  expected=canonical_signature(secret,ts,nonce,self.command,path,raw)
   if not hmac.compare_digest(expected,sig): self.send_json(401,{"error":"invalid_authentication"}); return False
   try:
    with connect() as c:
@@ -138,6 +147,7 @@ class Handler(BaseHTTPRequestHandler):
    audit(c,row["entity_id"],row["event_id"],worker,"JOB_DEAD_LETTERED" if dead else "JOB_RETRY_SCHEDULED",{"job_id":jid,"attempt":row["attempts"],"delay_seconds":0 if dead else delay,"error":error}); c.commit()
   self.send_json(200,{"retried":not dead,"dead_lettered":dead,"delay_seconds":0 if dead else delay})
 def main():
- if not HMAC_SECRET or len(HMAC_SECRET)<32: raise SystemExit("Set IZA_RIDE_CONTROL_HMAC_SECRET to a random secret of at least 32 characters.")
+ if any(not secret or len(secret)<32 for secret in ROLE_SECRETS.values()):
+  raise SystemExit("Set separate ingress, policy and worker HMAC secrets (each at least 32 characters).")
  initialize(); print(f"IZA RIDE private runtime listening on {HOST}:{PORT}"); ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
 if __name__=="__main__": main()
