@@ -8,14 +8,15 @@ import server
 class RuntimeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3}; server.WORKER_ID="worker-1"; server.initialize()
+  cls.tmp=tempfile.TemporaryDirectory(); server.DB_PATH=Path(cls.tmp.name)/"runtime.db"; server.ROLE_SECRETS={"ingress":"ingress-test-secret-"*3,"policy":"policy-test-secret-"*3,"worker":"worker-test-secret-"*3,"registry":"registry-test-secret-"*3,"reviewer":"reviewer-test-secret-"*3,"dispatch":"dispatch-test-secret-"*3}; server.WORKER_ID="worker-1"; server.initialize()
   cls.httpd=ThreadingHTTPServer(("127.0.0.1",0),server.Handler); cls.thread=Thread(target=cls.httpd.serve_forever,daemon=True); cls.thread.start(); cls.base=f"http://127.0.0.1:{cls.httpd.server_address[1]}"
  @classmethod
  def tearDownClass(cls):
   cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
  def request(self,path,payload,nonce=None,bad=False,content_type="application/json"):
   raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
-  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "worker")
+  role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "registry" if path=="/v1/providers/registration" else "reviewer" if "/reviews/" in path or path.endswith("/activate") else "dispatch" if path.endswith("/eligibility") else "worker")
+  if role_override: role=role_override
   sig=server.canonical_signature(server.ROLE_SECRETS[role],stamp,nonce,"POST",path,raw)
   if bad: sig="0"*64
   req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":content_type,"X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig,"X-IZAKHONO-Client":role})
@@ -135,4 +136,34 @@ class RuntimeTests(unittest.TestCase):
    row=c.execute("SELECT status,last_error FROM jobs WHERE id=?",(job["id"],)).fetchone()
   self.assertEqual(row["status"],"DEAD")
   self.assertEqual(row["last_error"],"lease_expired_after_max_attempts")
+
+ def provider_registration(self):
+  return {
+   "schema_version":"1.0","provider_id":"provider-0001","applicant_type":"registered_business",
+   "provider":{"legal_name":"Example Mobility","contact_phone":"+27123456789","contact_email":"ops@example.test","operating_areas":["Johannesburg"]},
+   "drivers":[{"driver_ref":"driver-0001","identity_verification_ref":"id-ref-001","licence_verification_ref":"lic-ref-001","contact_verified":True,"terms_accepted":True}],
+   "vehicles":[{"vehicle_ref":"vehicle-0001","registration_number":"ABC123GP","vin_ref":"vin-ref-001","vehicle_class":"sedan","ownership_authority_ref":"owner-ref-001","licence_evidence_ref":"lic-ref-vehicle","insurance_evidence_ref":"insurance-ref","inspection_ref":"inspection-ref","seat_count":4}],
+   "service_offerings":["standard"],"agreement":{"agreement_version":"1.0","accepted":True},
+   "submitted_at":"2026-12-09T12:00:00Z"
+  }
+ def test_authenticated_provider_registry_flow(self):
+  status,out=self.request("/v1/providers/registration",{"entity_id":"iza-ride","submitted_by":"nav-intake","registration":self.provider_registration()})
+  self.assertEqual(status,201); self.assertEqual(out["status"],"SUBMITTED")
+  reviews=[
+   ("provider","provider-0001",{"identity_or_entity_verified":True,"contact_verified":True,"agreement_current":True,"nav_credentials_current":True}),
+   ("driver","driver-0001",{"identity_verified":True,"licence_verified":True,"terms_accepted":True}),
+   ("vehicle","vehicle-0001",{"ownership_authority_verified":True,"vehicle_licence_current":True,"insurance_current_and_service_appropriate":True,"inspection_passed":True,"vehicle_identity_matches":True})
+  ]
+  for subject_type,subject_ref,checks in reviews:
+   path=f"/v1/providers/provider-0001/reviews/{subject_type}/{subject_ref}"
+   status,out=self.request(path,{"entity_id":"iza-ride","reviewer_ref":"reviewer-1","checks":checks,"expires_at":"2027-12-31T00:00:00Z"})
+   self.assertEqual(status,200); self.assertEqual(out["review_status"],"VERIFIED")
+  status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"reviewer-1"})
+  self.assertEqual(status,200); self.assertTrue(out["activated"])
+  status,out=self.request("/v1/providers/provider-0001/eligibility",{"entity_id":"iza-ride"})
+  self.assertEqual(status,200); self.assertTrue(out["eligible"])
+ def test_provider_registry_role_separation(self):
+  status,out=self.request("/v1/providers/provider-0001/activate",{"entity_id":"iza-ride","reviewer_ref":"nav-intake"},role_override="registry")
+  self.assertEqual(status,403)
+
 if __name__=="__main__": unittest.main()
