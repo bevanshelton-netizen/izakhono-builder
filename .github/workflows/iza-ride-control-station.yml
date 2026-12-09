@@ -34,11 +34,13 @@ jobs:
       - name: Test policy adapter
         working-directory: products/iza-ride-control-station
         run: node --test policy-adapter.test.js
-      - name: Compile private runtime
-        run: python -m py_compile products/iza-ride-control-station/runtime/server.py
-      - name: Run durable runtime tests
+      - name: Compile private runtime and provider registry
+        run: |
+          python -m py_compile products/iza-ride-control-station/runtime/server.py
+          python -m py_compile products/iza-ride-control-station/runtime/provider_registry.py
+      - name: Run durable runtime and provider registry tests
         working-directory: products/iza-ride-control-station/runtime
-        run: python -m unittest -v
+        run: python -m unittest discover -v
       - name: Validate JSON schemas
         run: |
           node -e 'for (const p of ["event-envelope.schema.json","provider-registration.schema.json"]) JSON.parse(require("node:fs").readFileSync("products/iza-ride-control-station/"+p,"utf8")); console.log("IZA RIDE schemas JSON: PASS")'
