@@ -13,12 +13,12 @@ class RuntimeTests(unittest.TestCase):
  @classmethod
  def tearDownClass(cls):
   cls.httpd.shutdown(); cls.httpd.server_close(); cls.tmp.cleanup()
- def request(self,path,payload,nonce=None,bad=False):
+ def request(self,path,payload,nonce=None,bad=False,content_type="application/json"):
   raw=json.dumps(payload,separators=(",",":")).encode(); stamp=str(int(time.time())); nonce=nonce or "nonce-"+str(time.time_ns())
   role=("ingress" if path=="/v1/events" else "policy" if path.endswith("/decision") else "worker")
   sig=server.canonical_signature(server.ROLE_SECRETS[role],stamp,nonce,"POST",path,raw)
   if bad: sig="0"*64
-  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig,"X-IZAKHONO-Client":role})
+  req=Request(self.base+path,data=raw,method="POST",headers={"Content-Type":content_type,"X-IZAKHONO-Timestamp":stamp,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig,"X-IZAKHONO-Client":role})
   try:
    with urlopen(req,timeout=5) as r: return r.status,json.loads(r.read())
   except HTTPError as e: return e.code,json.loads(e.read())
@@ -37,6 +37,18 @@ class RuntimeTests(unittest.TestCase):
   status,out=self.request("/v1/events",p)
   self.assertEqual(status,400)
   self.assertIn("timezone",out["detail"])
+ def test_non_json_content_type_rejected(self):
+  status,out=self.request("/v1/events",self.event("evt-content-type"),content_type="text/plain")
+  self.assertEqual(status,400)
+  self.assertIn("content type",out["detail"])
+ def test_worker_outcome_size_is_bounded(self):
+  self.request("/v1/events",self.event("evt-large-outcome"))
+  self.request("/v1/events/evt-large-outcome/decision",{"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":["classify_request"]})
+  status,out=self.request("/v1/jobs/claim",{"worker_id":"worker-1"})
+  self.assertEqual(status,200); job=out["job"]
+  status,out=self.request(f"/v1/jobs/{job['id']}/complete",{"worker_id":"worker-1","outcome":{"data":"x"*9000}})
+  self.assertEqual(status,400)
+  self.assertIn("8192-byte",out["detail"])
  def test_bad_signature(self): self.assertEqual(self.request("/v1/events",self.event("evt-bad"),bad=True)[0],401)
  def test_ingress_key_cannot_submit_policy_decision(self):
   path="/v1/events/evt-role/decision"; payload={"entity_id":"iza-ride","mode":"AUTONOMOUS","policy_version":"1.0","actions":[]}
