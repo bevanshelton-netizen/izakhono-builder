@@ -20,14 +20,14 @@ GET /healthz is liveness only. Authenticated POST routes:
 - /v1/jobs/{job_id}/complete
 - /v1/jobs/{job_id}/retry
 
-Required headers: X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256).
+Required headers: X-IZAKHONO-Client (ingress, policy or worker according to route), X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256). Each role has a separate HMAC secret and route authorization.
 Signature input: timestamp.nonce.HTTP_METHOD.path.sha256(raw_body)
 
 ## Run tests
 python3 -m unittest -v
 
 ## Start locally
-Set IZA_RIDE_CONTROL_HMAC_SECRET to a random secret of at least 32 characters, then run python3 server.py. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
+Set three separate random secrets of at least 32 characters: IZA_RIDE_INGRESS_HMAC_SECRET, IZA_RIDE_POLICY_HMAC_SECRET and IZA_RIDE_WORKER_HMAC_SECRET. Then run python3 server.py. The client-role header is fixed by route: ingress may submit events, policy may record decisions, and worker may claim/complete/retry jobs. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
 
 ## Safety boundaries
 - No NAV, iKhokha, identity, dispatch, VOICE or emergency provider adapter is connected.
