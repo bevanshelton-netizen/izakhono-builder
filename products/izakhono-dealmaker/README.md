@@ -34,7 +34,7 @@ Commission protection requires actual signed agreements. Document references alo
    - `DEALMAKER_ADMIN_KEY` (secret; long random value)
    - `IKHOKHA_APP_ID` (secret; iKhokha Application Key / App ID)
    - `IKHOKHA_APP_SECRET` (secret; iKhokha Application Secret)
-   - `IKHOKHA_ENTITY_ID` (optional only if iKhokha merchant setup provides a distinct entity ID; otherwise the API App ID is used)
+   - `IKHOKHA_ENTITY_ID` (the merchant entity ID required in the iK Pay API request; obtain the exact value from iKhokha)
    - `IKHOKHA_MODE` (`test` during testing; `live` only after approval)
    - `DEALMAKER_PUBLIC_URL` (canonical HTTPS public origin; callback URL is derived as `/api/ikhokha/callback`)
    - `ALLOWED_DISCOVERY_HOSTS` (comma-separated exact hostnames for approved public RSS/Atom feeds)
