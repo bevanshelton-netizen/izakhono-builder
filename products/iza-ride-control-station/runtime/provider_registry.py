@@ -30,6 +30,8 @@ CATEGORY_CHECKS = {
 }
 NON_DISPATCHABLE = {"DRAFT", "SUBMITTED", "UNDER_REVIEW", "INSPECTION_REQUIRED",
                     "SUSPENDED", "REJECTED", "EXPIRED"}
+SCAN_MAX_AGE_SECONDS = 24 * 60 * 60
+SCAN_FUTURE_SKEW_SECONDS = 5 * 60
 
 class RegistryError(ValueError):
     pass
@@ -325,9 +327,25 @@ def evaluate_provider(conn, entity_id, provider_id, now=None):
         "SELECT evidence_ref,scan_status,sha256 FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
         (entity, provider)
     ).fetchall()
-    for evidence_ref, scan_status, digest in evidence_rows:
+    for evidence_ref, scan_status, digest, scanned_at in conn.execute(
+        "SELECT evidence_ref,scan_status,sha256,scanned_at FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
+        (entity, provider)
+    ).fetchall():
         if scan_status != "CLEAN" or not digest:
             reasons.append(f"evidence:{evidence_ref}:scan_not_clean")
+            continue
+        if not scanned_at:
+            reasons.append(f"evidence:{evidence_ref}:scan_timestamp_missing")
+            continue
+        try:
+            scan_time = datetime.fromisoformat(scanned_at.replace("Z", "+00:00"))
+            age_seconds = (at - scan_time).total_seconds()
+            if age_seconds > SCAN_MAX_AGE_SECONDS:
+                reasons.append(f"evidence:{evidence_ref}:scan_expired")
+            elif age_seconds < -SCAN_FUTURE_SKEW_SECONDS:
+                reasons.append(f"evidence:{evidence_ref}:scan_timestamp_in_future")
+        except (TypeError, ValueError):
+            reasons.append(f"evidence:{evidence_ref}:scan_timestamp_invalid")
     if registration["agreement"].get("accepted") is not True:
         reasons.append("agreement_not_accepted")
     if status in {"SUSPENDED", "REJECTED", "EXPIRED"}:
