@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import { createCoreEvidenceVault } from './core-evidence-vault.mjs'
 
 const projectKey='project-key-that-is-long-enough'
 const encryptionKey=randomBytes(32).toString('base64url')
+const scanAttestationSecret='scanner-secret-value-that-is-at-least-32-bytes'
 const pdf=Buffer.from('%PDF-1.7\nprivate evidence fixture\n%%EOF')
 const scope={entity_id:'entity-iza-ride',provider_id:'provider-0001',subject_ref:'driver-0001',evidence_type:'driving_licence',content_type:'application/pdf'}
 
@@ -21,14 +22,19 @@ function fakeCore(){
  }
  return {objects,calls,fetchImpl}
 }
-function vault(fake){return createCoreEvidenceVault({baseUrl:'https://core.izakhono.internal',project:'iza-ride',projectKey,serviceEmail:'vault@iza-ride.internal',servicePassword:'not-a-real-password',encryptionKey,fetchImpl:fake.fetchImpl})}
+function attestation(receipt){
+ const scanned_at=new Date().toISOString(), status='CLEAN'
+ const message=[receipt.vault_ref,receipt.sha256,status,scanned_at].join('|')
+ return {vault_ref:receipt.vault_ref,sha256:receipt.sha256,status,scanned_at,signature:createHmac('sha256',scanAttestationSecret).update(message).digest('hex')}
+}
+function vault(fake){return createCoreEvidenceVault({baseUrl:'https://core.izakhono.internal',project:'iza-ride',projectKey,serviceEmail:'vault@iza-ride.internal',servicePassword:'not-a-real-password',encryptionKey,scanAttestationSecret,fetchImpl:fake.fetchImpl})}
 
 test('encrypts evidence before storing in IZAKHONO Core and decrypts with matching scope',async()=>{
  const fake=fakeCore(),v=vault(fake),receipt=await v.putEvidence({...scope,bytes:pdf})
  assert.equal(receipt.encrypted,true);assert.equal(receipt.scan_status,'PENDING')
  const stored=[...fake.objects.values()][0]
  assert.notDeepEqual(stored,pdf);assert.equal(stored.includes(Buffer.from('private evidence fixture')),false)
- const restored=await v.getEvidence({...scope,vault_ref:receipt.vault_ref})
+ const restored=await v.getEvidence({...scope,vault_ref:receipt.vault_ref,sha256:receipt.sha256,scan_attestation:attestation(receipt)})
  assert.deepEqual(restored.bytes,pdf);assert.equal(restored.sha256,receipt.sha256)
  assert.equal(fake.calls[0].url,'https://core.izakhono.internal/v1/auth/iza-ride/signin')
  assert.equal(fake.calls[1].options.headers.authorization,'Bearer access-1')
@@ -36,9 +42,9 @@ test('encrypts evidence before storing in IZAKHONO Core and decrypts with matchi
 
 test('authenticated encryption prevents cross-entity, provider and subject reuse',async()=>{
  const v=vault(fakeCore()),receipt=await v.putEvidence({...scope,bytes:pdf})
- await assert.rejects(v.getEvidence({...scope,entity_id:'entity-another',vault_ref:receipt.vault_ref}))
- await assert.rejects(v.getEvidence({...scope,provider_id:'provider-9999',vault_ref:receipt.vault_ref}))
- await assert.rejects(v.getEvidence({...scope,subject_ref:'driver-9999',vault_ref:receipt.vault_ref}))
+ await assert.rejects(v.getEvidence({...scope,entity_id:'entity-another',vault_ref:receipt.vault_ref,sha256:receipt.sha256,scan_attestation:attestation(receipt)}))
+ await assert.rejects(v.getEvidence({...scope,provider_id:'provider-9999',vault_ref:receipt.vault_ref,sha256:receipt.sha256,scan_attestation:attestation(receipt)}))
+ await assert.rejects(v.getEvidence({...scope,subject_ref:'driver-9999',vault_ref:receipt.vault_ref,sha256:receipt.sha256,scan_attestation:attestation(receipt)}))
 })
 
 test('rejects unsupported media and content-signature mismatch',async()=>{
@@ -54,12 +60,20 @@ test('rejects empty and oversized evidence',async()=>{
 })
 
 test('requires HTTPS outside localhost and a 32-byte encryption key',()=>{
- assert.throws(()=>createCoreEvidenceVault({baseUrl:'http://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey,fetchImpl:async()=>new Response()}),/HTTPS/)
- assert.throws(()=>createCoreEvidenceVault({baseUrl:'https://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey:'short',fetchImpl:async()=>new Response()}),/32-byte/)
+ assert.throws(()=>createCoreEvidenceVault({baseUrl:'http://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey,scanAttestationSecret,fetchImpl:async()=>new Response()}),/HTTPS/)
+ assert.throws(()=>createCoreEvidenceVault({baseUrl:'https://core.example',projectKey,serviceEmail:'vault@example.test',servicePassword:'not-a-real-password',encryptionKey:'short',scanAttestationSecret,fetchImpl:async()=>new Response()}),/32-byte/)
+})
+
+
+test('refuses evidence reads without a valid scanner attestation',async()=>{
+ const v=vault(fakeCore()),receipt=await v.putEvidence({...scope,bytes:pdf})
+ await assert.rejects(v.getEvidence({...scope,vault_ref:receipt.vault_ref,sha256:receipt.sha256}),/attestation/)
+ const forged=attestation(receipt);forged.sha256='0'.repeat(64)
+ await assert.rejects(v.getEvidence({...scope,vault_ref:receipt.vault_ref,sha256:receipt.sha256,scan_attestation:forged}),/attestation/)
 })
 
 test('deletes only the opaque vault object',async()=>{
  const fake=fakeCore(),v=vault(fake),receipt=await v.putEvidence({...scope,bytes:pdf})
- assert.equal((await v.deleteEvidence(receipt.vault_ref)).deleted,true)
+ assert.equal((await v.deleteEvidence({...scope,vault_ref:receipt.vault_ref})).deleted,true)
  assert.equal(fake.objects.size,0)
 })
