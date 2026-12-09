@@ -59,3 +59,11 @@ The release candidate is not approved for public registration, family onboarding
 **Status: RELEASE CANDIDATE — PREVIEW ONLY. NOT PRODUCTION APPROVED.**
 
 Do not represent this product as launched or operational until all mandatory production gates pass and a fresh deployment is independently verified.
+
+## Preview regression gate
+
+- Added `tests/preview-boundary.test.mjs` and the repository command `npm run legacy-voice:preview-check`.
+- Added `.github/workflows/legacy-voice-preview-check.yml` to run the static boundary check on branch pushes and relevant pull-request changes.
+- The current committed source passed a 16-condition static preflight review covering non-indexing, preview disclosures, no form submission, no camera/microphone capture, no network or browser persistence integration, no client service-role credential, private schema, RLS and server identity requirements.
+- GitHub Actions did not return a workflow run for the checked commit at verification time. The script is committed, but CI execution is not claimed as passed until a run is visible and successful.
+- These checks are regression guards, not penetration testing, independent security assurance or production approval.
