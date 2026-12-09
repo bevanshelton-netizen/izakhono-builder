@@ -41,7 +41,6 @@ export function createNavDispatchGate(config = {}) {
       const signature = canonicalSignature(secret, timestamp, requestNonce, 'POST', path, body)
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), timeoutMs)
-      timeout.unref?.()
       let response
       try {
         response = await fetchImpl(baseUrl + path, {
