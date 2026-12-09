@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Private durable event runtime for IZA RIDE Control Station. Standard library only."""
 import hashlib,hmac,json,os,re,sqlite3,time,uuid
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -89,7 +90,10 @@ class Handler(BaseHTTPRequestHandler):
  def ingest_event(self,b):
   entity,eid,etype,occurred,payload=b.get("entity_id"),b.get("event_id"),b.get("event_type"),b.get("occurred_at"),b.get("payload",{})
   if not all(valid_id(v) for v in (entity,eid,etype)): raise ValueError("entity_id, event_id and event_type must be valid identifiers")
-  if not isinstance(occurred,str) or not occurred or len(occurred)>80: raise ValueError("occurred_at must be a timestamp string")
+  if not isinstance(occurred,str) or not occurred or len(occurred)>80: raise ValueError("occurred_at must be an ISO-8601 timestamp")
+  try: parsed=datetime.fromisoformat(occurred.replace("Z","+00:00"))
+  except ValueError: raise ValueError("occurred_at must be an ISO-8601 timestamp")
+  if parsed.tzinfo is None or parsed.utcoffset() is None: raise ValueError("occurred_at must include a timezone offset")
   if not isinstance(payload,dict): raise ValueError("payload must be an object")
   now=int(time.time())
   with connect() as c:
