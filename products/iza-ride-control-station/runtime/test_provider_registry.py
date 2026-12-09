@@ -34,6 +34,14 @@ class ProviderRegistryTests(unittest.TestCase):
         self.assertFalse(result["eligible"])
         self.assertEqual(result["decision"], "SAFE_HOLD")
 
+    def test_requested_service_category_must_be_registered(self):
+        result = evaluate_provider(self.db, "iza-ride", "provider-0001",
+                                   "2026-12-09T12:01:00Z", service_category="executive")
+        self.assertIn("service_category_not_offered", result["reasons"])
+        with self.assertRaises(RegistryError):
+            evaluate_provider(self.db, "iza-ride", "provider-0001",
+                              "2026-12-09T12:01:00Z", service_category="unlisted")
+
     def test_raw_identity_and_document_content_rejected(self):
         bad = dict(self.reg)
         bad["provider"] = dict(self.reg["provider"], id_number="123456789")
