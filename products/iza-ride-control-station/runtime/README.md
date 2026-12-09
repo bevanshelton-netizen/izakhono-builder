@@ -1,0 +1,40 @@
+# IZA RIDE Control Station — Private Runtime v0.1
+
+A private, standard-library Python service backed by SQLite WAL. This is not a live dispatch system.
+
+## Implemented
+- HMAC-authenticated requests, timestamp freshness and one-time nonce replay protection.
+- Durable event inbox with entity/event idempotency.
+- Policy decision receipt with policy version.
+- Fail-closed human/emergency holds; held modes create no executable jobs.
+- Narrow allowlist for low-risk automatic actions.
+- Durable queue with worker leases, lease expiry recovery, bounded exponential retry and dead-letter state.
+- Append-only audit protected by SQLite triggers.
+- Entity-scoped records, request body limit and no body logging.
+
+## API
+GET /healthz is liveness only. Authenticated POST routes:
+- /v1/events
+- /v1/events/{event_id}/decision
+- /v1/jobs/claim
+- /v1/jobs/{job_id}/complete
+- /v1/jobs/{job_id}/retry
+
+Required headers: X-IZAKHONO-Timestamp (Unix seconds), X-IZAKHONO-Nonce (unique), X-IZAKHONO-Signature (hex HMAC-SHA256).
+Signature input: timestamp.nonce.HTTP_METHOD.path.sha256(raw_body)
+
+## Run tests
+python3 -m unittest -v
+
+## Start locally
+Set IZA_RIDE_CONTROL_HMAC_SECRET to a random secret of at least 32 characters, then run python3 server.py. Defaults bind to 127.0.0.1:9987; database defaults to ./iza-ride-control.db.
+
+## Safety boundaries
+- No NAV, iKhokha, identity, dispatch, VOICE or emergency provider adapter is connected.
+- A separately authenticated policy-engine service must submit decisions. Production must use distinct keys for ingress, policy and workers.
+- The allowlist excludes money movement, driver assignment, identity decisions and emergency contact actions.
+- HUMAN_REVIEW and EMERGENCY are stored as HELD. No responder acknowledgement is implied.
+- No internet-facing deployment, TLS, secrets vault, backups, monitoring or NODE01 registration is included.
+- SQLite is a single-node initial queue; validate throughput, durability and restore before any pilot.
+
+Source and tests only. Not live or deployed.
