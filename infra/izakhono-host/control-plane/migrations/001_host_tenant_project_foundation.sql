@@ -1,7 +1,8 @@
 -- IZAKHONO HOST tenant/project metadata foundation.
--- PostgreSQL 15+. Apply only to a newly provisioned HOST database after backup,
--- review, and explicit environment approval. This migration is additive and is
--- NOT applied by CI or by the control-plane service.
+-- PostgreSQL 15+. This additive migration is applied by CI only to an ephemeral,
+-- disposable PostgreSQL service database for RLS integration tests. The
+-- control-plane service never applies it. Apply to a persistent HOST database
+-- only after review, backup, and explicit environment approval.
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS izakhono_host;
