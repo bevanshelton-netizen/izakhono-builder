@@ -42,6 +42,10 @@ jobs:
         run: |
           node --check products/iza-ride-control-station/runtime/nav-dispatch-gate.mjs
           node --test products/iza-ride-control-station/runtime/test_nav_dispatch_gate.mjs
+      - name: Check dispatch orchestration
+        run: |
+          node --check products/iza-ride-control-station/runtime/dispatch-orchestrator.mjs
+          node --test products/iza-ride-control-station/runtime/test_dispatch_orchestrator.mjs
       - name: Compile private runtime and provider registry
         run: |
           python -m py_compile products/iza-ride-control-station/runtime/server.py
