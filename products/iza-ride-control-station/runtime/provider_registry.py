@@ -72,6 +72,15 @@ def initialize(conn):
       FOREIGN KEY(entity_id, provider_id)
         REFERENCES nav_providers(entity_id, provider_id)
     );
+    CREATE TABLE IF NOT EXISTS nav_provider_evidence (
+      entity_id TEXT NOT NULL, provider_id TEXT NOT NULL, evidence_ref TEXT NOT NULL,
+      subject_type TEXT NOT NULL, subject_ref TEXT NOT NULL, evidence_type TEXT NOT NULL,
+      sha256 TEXT, scan_status TEXT NOT NULL DEFAULT 'PENDING',
+      scanned_by TEXT, scanned_at TEXT,
+      PRIMARY KEY(entity_id, provider_id, evidence_ref),
+      FOREIGN KEY(entity_id, provider_id)
+        REFERENCES nav_providers(entity_id, provider_id)
+    );
     CREATE TABLE IF NOT EXISTS nav_provider_audit (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
       entity_id TEXT NOT NULL, provider_id TEXT NOT NULL,
@@ -176,9 +185,28 @@ def submit_registration(conn, entity_id, registration, submitted_by, now=None):
         )
     except sqlite3.IntegrityError as exc:
         raise RegistryError("provider registration already exists for this entity") from exc
+    evidence = []
+    for driver in registration["drivers"]:
+        for field, evidence_type in (("identity_verification_ref", "identity"), ("licence_verification_ref", "driving_licence"),
+                                     ("professional_authorisation_ref", "professional_authorisation"), ("background_check_ref", "background_check")):
+            if driver.get(field):
+                evidence.append((driver[field], "driver", driver["driver_ref"], evidence_type))
+    for vehicle in registration["vehicles"]:
+        for field, evidence_type in (("ownership_authority_ref", "ownership_authority"), ("licence_evidence_ref", "vehicle_licence"),
+                                     ("roadworthy_evidence_ref", "roadworthy"), ("insurance_evidence_ref", "insurance"),
+                                     ("operating_authority_ref", "operating_authority"), ("inspection_ref", "inspection")):
+            if vehicle.get(field):
+                evidence.append((vehicle[field], "vehicle", vehicle["vehicle_ref"], evidence_type))
+    for evidence_ref, subject_type, subject_ref, evidence_type in evidence:
+        conn.execute(
+            "INSERT INTO nav_provider_evidence(entity_id,provider_id,evidence_ref,subject_type,subject_ref,evidence_type) VALUES(?,?,?,?,?,?)",
+            (entity, provider_id, _id(evidence_ref, "evidence_ref"), subject_type, subject_ref, evidence_type)
+        )
     _audit(conn, entity, provider_id, actor, "PROVIDER_REGISTRATION_SUBMITTED",
-           {"status": "SUBMITTED", "service_offerings": registration["service_offerings"]}, at)
-    return {"entity_id": entity, "provider_id": provider_id, "status": "SUBMITTED"}
+           {"status": "SUBMITTED", "service_offerings": registration["service_offerings"],
+            "evidence_references_registered": len(evidence)}, at)
+    return {"entity_id": entity, "provider_id": provider_id, "status": "SUBMITTED",
+            "evidence_references_registered": len(evidence)}
 
 def _subject_checks(subject_type):
     if subject_type == "provider": return PROVIDER_CHECKS
@@ -230,6 +258,31 @@ def record_subject_review(conn, entity_id, provider_id, subject_type, subject_re
             "checks": checks, "expires_at": expiry, "reason_code": reason_code}, at)
     return {"review_status": review_status, "subject_type": subject_type, "subject_ref": subject}
 
+def record_evidence_scan(conn, entity_id, provider_id, evidence_ref, sha256, status,
+                         scanner_ref, now=None):
+    entity, provider = _id(entity_id, "entity_id"), _id(provider_id, "provider_id")
+    ref, scanner = _id(evidence_ref, "evidence_ref"), _id(scanner_ref, "scanner_ref")
+    if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise RegistryError("sha256 must be a lowercase SHA-256 hex digest")
+    if status not in {"CLEAN", "INFECTED", "ERROR"}:
+        raise RegistryError("scan status must be CLEAN, INFECTED, or ERROR")
+    at = _now(now)
+    row = conn.execute(
+        "SELECT scan_status,sha256 FROM nav_provider_evidence WHERE entity_id=? AND provider_id=? AND evidence_ref=?",
+        (entity, provider, ref)
+    ).fetchone()
+    if not row:
+        raise RegistryError("evidence reference is not registered to this provider")
+    conn.execute(
+        """UPDATE nav_provider_evidence SET sha256=?,scan_status=?,scanned_by=?,scanned_at=?
+        WHERE entity_id=? AND provider_id=? AND evidence_ref=?""",
+        (sha256, status, scanner, at, entity, provider, ref)
+    )
+    _audit(conn, entity, provider, scanner, "PROVIDER_EVIDENCE_SCAN_RECORDED",
+           {"evidence_ref": ref, "sha256": sha256, "scan_status": status}, at)
+    return {"evidence_ref": ref, "scan_status": status, "scanned_at": at}
+
+
 def evaluate_provider(conn, entity_id, provider_id, now=None):
     entity, provider = _id(entity_id, "entity_id"), _id(provider_id, "provider_id")
     at = datetime.fromisoformat(_now(now).replace("Z", "+00:00"))
@@ -268,6 +321,13 @@ def evaluate_provider(conn, entity_id, provider_id, now=None):
             for key in required_categories:
                 if checks.get(key) is not True:
                     reasons.append(f"vehicle:{subject_ref}:{key}_missing")
+    evidence_rows = conn.execute(
+        "SELECT evidence_ref,scan_status,sha256 FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
+        (entity, provider)
+    ).fetchall()
+    for evidence_ref, scan_status, digest in evidence_rows:
+        if scan_status != "CLEAN" or not digest:
+            reasons.append(f"evidence:{evidence_ref}:scan_not_clean")
     if registration["agreement"].get("accepted") is not True:
         reasons.append("agreement_not_accepted")
     if status in {"SUSPENDED", "REJECTED", "EXPIRED"}:
