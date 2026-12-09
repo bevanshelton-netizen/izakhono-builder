@@ -1,6 +1,6 @@
 # IZAKHONO HOST PostgreSQL isolation certification
 
-**Status: prepared test procedure; not executed.** No database is provisioned or connected by this repository.
+**Status: automated against an ephemeral CI database; no persistent database is provisioned or connected.** The GitHub Actions workflow creates a disposable PostgreSQL 16 service database for each run, applies the additive HOST migration, creates a non-login `NOSUPERUSER NOBYPASSRLS` application role with minimum grants, runs the certification script, and discards the service database when the job ends. This does not certify any production or persistent HOST database.
 
 ## Preconditions
 1. Provision a brand-new, isolated non-production PostgreSQL database. Do not use the existing Supabase project or any production database.
@@ -9,8 +9,7 @@
 4. Grant only schema usage and the minimum required SELECT permissions on tenants, memberships and projects. For audit events, grant INSERT and SELECT only; do not grant UPDATE, DELETE, TRUNCATE, table ownership, or role membership that bypasses RLS.
 5. Keep the owner/migration credential separate from the application credential. Do not store either credential in this repository or ChatGPT.
 
-## Manual certification suite
-The psql script `tests/rls-certification.sql` creates fixed tenant A/B fixtures, switches to the app role, explicitly clears the transaction-local identity before the missing-identity test, verifies tenant-scoped membership/project/audit reads, tests a valid audit insert plus actor-mismatch and suspended-member denials, and checks that the application role has no audit UPDATE/DELETE/TRUNCATE or tenant/membership/project mutation privileges.
+The automated CI suite is `tests/rls-certification.sql`. It is run against the disposable PostgreSQL 16 service database described above. The script `tests/rls-certification.sql` creates fixed tenant A/B fixtures, switches to the app role, explicitly clears the transaction-local identity before the missing-identity test, verifies tenant-scoped membership/project/audit reads, tests a valid audit insert plus actor-mismatch and suspended-member denials, and checks that the application role has no audit UPDATE/DELETE/TRUNCATE or tenant/membership/project mutation privileges.
 
 Run from the control-plane directory against the isolated database only:
 
@@ -18,7 +17,7 @@ Run from the control-plane directory against the isolated database only:
 psql "$HOST_CERT_DATABASE_URL" -v app_role=izakhono_host_app -f tests/rls-certification.sql
 ```
 
-The script uses a transaction and ends with ROLLBACK so test fixtures are not persisted. It must be reviewed against the exact database role/grants before use. The script is not part of automatic CI and has not been executed. It is a certification aid, not proof of production security.
+The script uses a transaction and ends with ROLLBACK so test fixtures are not persisted. It must be reviewed against the exact database role/grants before use. The same script is executed automatically in CI. A successful CI run validates only the disposable test database and does not establish production database security, production credentials, application identity middleware, backup/restore, or operational recovery.
 
 ## Required additional evidence
 - Confirm the app role does not own protected tables and has no `BYPASSRLS`, superuser, or broad data-reader membership.
