@@ -42,8 +42,8 @@ test('holds dispatch when NAV is unavailable or returns an error',async()=>{
   fetchImpl:async()=>new Response('{}',{status:503})})
  await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'provider-0001'}),/dispatch held/)
 })
-test('rejects invalid provider identifiers and insecure remote endpoints',()=>{
+test('rejects invalid provider identifiers and insecure remote endpoints',async()=>{
  const gate=createNavDispatchGate({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,now:fixedNow,fetchImpl:async()=>new Response()})
- assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'x'}),/provider_id/)
+ await assert.rejects(gate.check({entity_id:'iza-ride',provider_id:'x'}),/provider_id/)
  assert.throws(()=>createNavDispatchGate({baseUrl:'http://nav.example',dispatchHmacSecret:secret}),/HTTPS/)
 })
