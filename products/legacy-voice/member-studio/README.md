@@ -54,6 +54,8 @@ See `../INTERNATIONAL-QUALITY-TRUST-AND-PRODUCT-STANDARD.md` for the internation
 
 See `../PRIVATE-FAMILY-PLATFORM-ARCHITECTURE-AND-SECURITY-DESIGN.md` for the proposed tenant model, identity and invitation flows, permission precedence, private media lifecycle, audit design, threat model and release gates. This is a design document only; no backend or database has been provisioned.
 
+See `../SECURITY-THREAT-MODEL-AND-INCIDENT-RESPONSE-PLAYBOOK.md` for the abuse-case register, mandatory security gates, severity-based incident response, family communications, recovery exercises and unresolved risk approvals. This is a proposed playbook; monitoring, response staffing, backups and incident operations are not live.
+
 See `../ADULT-PILOT-API-CONTRACT-AND-PERMISSION-MATRIX.md` for the proposed adult-pilot API surface, action-level permission matrix, error behaviour and adversarial acceptance tests. No API routes are deployed.
 
 See `../ADULT-PILOT-DATA-MODEL-AND-RLS-DESIGN.md` for the proposed tenant data model, row-level security rules, private media controls and adversarial policy tests. This is a design only; no database or RLS policies are deployed.
