@@ -55,7 +55,7 @@ class ProviderRegistryTests(unittest.TestCase):
         record_subject_review(self.db, "iza-ride", "provider-0001", "provider", "provider-0001",
                               {"identity_or_entity_verified": True, "contact_verified": True,
                                "agreement_current": True, "nav_credentials_current": True},
-                              "reviewer-1", now="2026-12-09T12:02:00Z")
+                              "reviewer-1", expires_at="2027-12-09T12:00:00Z", now="2026-12-09T12:02:00Z")
         record_subject_review(self.db, "iza-ride", "provider-0001", "driver", "driver-0001",
                               {"identity_verified": True, "licence_verified": True, "terms_accepted": True},
                               "reviewer-1", now="2026-12-09T12:02:00Z")
