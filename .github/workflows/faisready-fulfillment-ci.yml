@@ -1,0 +1,32 @@
+name: FAISReady Paid Learner Fulfilment CI
+
+on:
+  pull_request:
+    paths:
+      - "products/faisready-v1/fulfillment-engine.mjs"
+      - "products/faisready-v1/fulfillment-engine.test.mjs"
+      - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
+      - ".github/workflows/faisready-fulfillment-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/faisready-v1/fulfillment-engine.mjs"
+      - "products/faisready-v1/fulfillment-engine.test.mjs"
+      - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
+      - ".github/workflows/faisready-fulfillment-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fulfillment-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check module syntax
+        run: node --check products/faisready-v1/fulfillment-engine.mjs
+      - name: Run fail-closed fulfilment tests
+        run: node --test products/faisready-v1/fulfillment-engine.test.mjs
