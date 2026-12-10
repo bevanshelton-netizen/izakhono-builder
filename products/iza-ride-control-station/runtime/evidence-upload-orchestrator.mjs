@@ -44,12 +44,21 @@ export function createEvidenceUploadOrchestrator(config = {}) {
       const receipt = await vault.putEvidence(input)
       requireReceipt(receipt, input)
 
-      if (receipt.scan_status !== 'CLEAN') {
+      if (receipt.scan_status === 'PENDING') {
         return Object.freeze({
           state: 'STORED_PENDING_SCAN',
           registry_recorded: false,
           vault_ref: receipt.vault_ref,
           sha256: receipt.sha256,
+        })
+      }
+      if (receipt.scan_status !== 'CLEAN') {
+        return Object.freeze({
+          state: 'STORED_BLOCKED_SCAN',
+          registry_recorded: false,
+          vault_ref: receipt.vault_ref,
+          sha256: receipt.sha256,
+          reason: 'SCAN_NOT_CLEAN',
         })
       }
       if (!receipt.scan_attestation || receipt.scan_attestation.status !== 'CLEAN' ||
