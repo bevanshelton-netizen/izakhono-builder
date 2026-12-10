@@ -12,6 +12,7 @@ This dependency-free Node.js service is the first locally runnable component of 
 - Exposes `GET /api/v1/operator/diagnostics` behind signed operator JWT validation and role allowlisting.
 - Emits structured audit events for operator diagnostic access and authentication failures.
 - Includes a reusable, fail-closed tenant/project authorization policy.
+- Includes a provider-neutral identity resolver that accepts only a verified UUID-backed principal and fails closed when no authentication adapter is configured.
 - Includes a read-only PostgreSQL tenant/project repository using verified server-side identity and transaction-local scope.
 - Includes an append-only PostgreSQL audit writer that derives the actor from a verified principal, validates event metadata, parameterizes inserts, and rolls back on failure.
 - Includes an additive PostgreSQL tenant, membership, project and audit-event schema with row-level security.
@@ -54,6 +55,10 @@ The sample binds to loopback on the host. Do not expose the dashboard publicly. 
 ## Operator diagnostics authentication
 
 The operator diagnostics endpoint accepts externally issued HS256 JWTs only. The token must contain `iss=izakhono-host`, `aud=izakhono-host-control-plane`, a non-empty `sub`, an allowed `role` (`viewer`, `operator`, or `admin`), integer `iat` and future integer `exp` claims, with `exp` no more than one hour after `iat`. Optional `nbf` must be an integer and no more than 30 seconds in the future. Configure `HOST_OPERATOR_JWT_SECRET` with at least 32 bytes of secret material through a deployment secret manager. There is intentionally no token-issuing/login endpoint. Missing or weak configuration returns 503; invalid tokens return 401. Failed authentication is throttled in-process at 12 failures per source IP per 60-second window; this is a local abuse guard, not distributed rate limiting. Operator events are written as structured JSON to stderr. This endpoint is read-only.
+
+## Authentication provider boundary
+
+`identity-provider.mjs` defines a provider-neutral adapter contract. A separately reviewed authentication integration must verify the request and map its trusted subject to a stable HOST user UUID before this resolver returns a principal. Missing provider configuration returns 503; verification failures and malformed identities return generic denials. Tenant and project permissions are deliberately not accepted from identity-provider claims; they must be loaded from trusted HOST persistence for each request. No identity provider, credentials, login flow or customer route is configured by this module, and it is not yet wired into HTTP routes.
 
 ## PostgreSQL metadata foundation
 
