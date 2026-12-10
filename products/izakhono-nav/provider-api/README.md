@@ -20,7 +20,7 @@ Secrets are role-specific, at least 32 characters, and must be provisioned throu
 - `reviewer`: approve/reject evidence and activate a provider.
 - `dispatch`: perform a fresh eligibility check for a provider, entity and category.
 
-Activation requires at least one evidence record and every registered evidence item to be CLEAN, APPROVED and unexpired. A reviewer can suspend an active provider immediately. Eligibility is checked live and is not cached. Provider status remains UNDER_REVIEW until reviewer activation.
+Activation requires provider-subject evidence bound to that exact provider, with every provider-level item CLEAN, APPROVED and unexpired. Driver/vehicle evidence is separately scoped and cannot activate a provider. A reviewer can suspend an active provider immediately. Eligibility is checked live and is not cached. Provider status remains UNDER_REVIEW until reviewer activation.
 
 ## API
 - `GET /healthz` — readiness remains HTTP 503 until all four independent role secrets are at least 32 characters and distinct.
