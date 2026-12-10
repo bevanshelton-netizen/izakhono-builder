@@ -59,6 +59,35 @@ export class PostgresFaisReadyLearnerStore {
     return Boolean(result.rows[0]);
   }
 
+  async rotateFailedActivationCode({ entitlementId, activationCodeHash, activationCodeExpiresAt, rotatedAt }) {
+    const result = await this.db.query(
+      "select * from faisready_rotate_failed_activation_code($1,$2,$3::timestamptz,$4::timestamptz)",
+      [entitlementId, activationCodeHash, activationCodeExpiresAt, rotatedAt],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      customerEmail: row.customer_email,
+      courseName: row.course_name,
+      paymentReference: row.payment_reference,
+      recoveryVersion: row.recovery_version,
+    };
+  }
+
+  async enqueueOwnerException({ entitlementId, paymentReference, exceptionType, detail, createdAt }) {
+    await this.db.query(
+      "select faisready_enqueue_owner_exception($1,$2,$3,$4::jsonb,$5::timestamptz)",
+      [entitlementId, paymentReference, exceptionType, JSON.stringify(detail || {}), createdAt],
+    );
+  }
+
+  async resolveOwnerException(entitlementId, resolvedAt) {
+    await this.db.query(
+      "select faisready_resolve_owner_exception($1,$2::timestamptz)",
+      [entitlementId, resolvedAt],
+    );
+  }
+
   async revokeByPaymentReference(paymentReference, { reason, revokedAt }) {
     const result = await this.db.query(
       "select faisready_revoke_entitlement($1,$2,$3::timestamptz) as revoked_count",
