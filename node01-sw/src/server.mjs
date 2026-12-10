@@ -12,7 +12,8 @@ const WORKSPACE_ROOT = process.env.NODE01_WORKSPACE_ROOT || path.join(DATA_DIR, 
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const UI_FILE = path.join(process.cwd(), 'public', 'computer.html');
 const TOKEN = process.env.NODE01_TOKEN || '';
-const NODE_ID = process.env.NODE_ID || `NODE01-SW-${os.hostname()}`;
+// NODE01 is a stable software identity. Hostname is telemetry only and may change on migration.
+const NODE_ID = process.env.NODE_ID || 'NODE01-SW';
 const state = { workspaces: [], jobs: [] };
 
 async function loadState() {
@@ -86,7 +87,7 @@ async function route(req, res) {
     return res.end(await readFile(UI_FILE, 'utf8'));
   }
   if (req.method === 'GET' && pathname === '/health') {
-    return json(res, 200, { ok: true, node_id: NODE_ID, service: 'NODE01-SW', version: '0.4.1', portable_compute: true });
+    return json(res, 200, { ok: true, node_id: NODE_ID, identity_mode: 'stable-software-identity', host: os.hostname(), service: 'NODE01-SW', version: '0.4.1', portable_compute: true });
   }
   if (pathname.startsWith('/v1/') && !authorized(req)) return json(res, 401, { error: 'unauthorized' });
 
