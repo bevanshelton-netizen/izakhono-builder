@@ -21,7 +21,7 @@ The interfaces below are deliberately required rather than simulated:
 
 ### Durable learner store
 
-A portable PostgreSQL migration has been added at `products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql`. It defines payment-linked entitlements, notification state, activation rate limits, audit events, and atomic create/activate/revoke functions. It has been committed as schema source only; it has NOT been applied to any live database. Review, backup, migration, database-role grants and restore testing are still required.
+A portable PostgreSQL migration has been added at `products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql`. It defines payment-linked entitlements, notification state, activation rate limits, audit events, and atomic create/activate/revoke/notification-state functions. A `PostgresFaisReadyLearnerStore` adapter now calls those functions through an injected PostgreSQL query pool; no external database vendor is hardwired. The migration and adapter have NOT been applied or connected to any live database. Review, backup, migration, database-role grants and restore testing are still required.
 
 Implement the store adapter on the IZAKHONO-owned authoritative runtime/database. It must provide:
 
