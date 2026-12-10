@@ -37,7 +37,7 @@ PHONE / TABLET / LAPTOP / BROWSER
 - compute-provider abstraction
 - client/session continuity
 
-The existing v0.2 API remains the control-plane foundation. Arbitrary host shell execution is intentionally not exposed over HTTP.
+The current v0.4.1 API provides the workstation UI, persistent workspace/file APIs, typed compute providers and job status. The logical node ID defaults to `NODE01-SW`; the host name is reported separately as replaceable execution-host telemetry. Arbitrary host shell execution is intentionally not exposed over HTTP.
 
 ## Computer-replacement layers
 
