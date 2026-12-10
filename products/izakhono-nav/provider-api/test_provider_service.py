@@ -31,6 +31,10 @@ class ProviderApiTests(unittest.TestCase):
         self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{},"reviewer")[0],200)
         code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
         self.assertEqual(code,200); self.assertTrue(result["eligible"]); self.assertEqual(result["decision"],"ELIGIBLE")
+        code,result=self.call(f"/v1/providers/{pid}/suspend",{"reason":"Compliance review"},"reviewer")
+        self.assertEqual(code,200); self.assertEqual(result["status"],"SUSPENDED")
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
+        self.assertEqual(code,200); self.assertFalse(result["eligible"])
     def test_incomplete_evidence_cannot_activate(self):
         pid="provider-0002"
         self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0002","legal_name":"Incomplete","service_categories":["airport"]})[0],201)
