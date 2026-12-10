@@ -32,7 +32,8 @@ button{background:linear-gradient(100deg,#b48d43,#e4cb8d);color:#10151e;font-wei
 <p class="small warning">Capability status is evidence-based. A registered domain is not delegated; a staged route is not active; software availability is not global DDoS protection. Do not enter secrets on an untrusted device.</p>
 </main>
 <script>
-let base="",token="";
+let base=window.location.origin,token="";
+document.getElementById("api").value=base;
 const out=document.getElementById("output");
 async function api(path,method="GET",data){const r=await fetch(base+path,{method,headers:{"content-type":"application/json","authorization":"Bearer "+token},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||r.statusText);return j}
 function show(v){out.textContent=JSON.stringify(v,null,2)}

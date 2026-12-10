@@ -1,4 +1,5 @@
 import http from "node:http";
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { validateHostname, validateOrigin, validatePolicy, evaluateRequest } from "./policy.mjs";
@@ -51,6 +52,11 @@ async function evaluate(host, uri, method, ip) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
+    if (url.pathname === "/" && req.method === "GET") {
+      const page = await readFile(new URL("../public/index.html", import.meta.url));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      return res.end(page);
+    }
     if (url.pathname === "/health" && req.method === "GET") {
       await pool.query("SELECT 1");
       return json(res, 200, { ok: true, service: "IZAKHONO EDGE", database: "reachable" });
