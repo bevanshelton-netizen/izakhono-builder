@@ -99,3 +99,12 @@ test("supports atomic failed-email recovery and owner exception queue operations
   assert.match(db.calls[1].sql, /faisready_enqueue_owner_exception/);
   assert.match(db.calls[2].sql, /faisready_resolve_owner_exception/);
 });
+
+test("lists owner exceptions through the bounded owner queue function", async () => {
+  const db = makeDb([{ rows: [{ id: 1, entitlement_id: "ent_1", exception_type: "learner_access_email_failed" }] }]);
+  const store = new PostgresFaisReadyLearnerStore({ db, emailRatePepper: "r".repeat(40) });
+  const rows = await store.listOpenOwnerExceptions(999);
+  assert.equal(rows.length, 1);
+  assert.match(db.calls[0].sql, /faisready_list_open_owner_exceptions/);
+  assert.equal(db.calls[0].values[0], 200);
+});
