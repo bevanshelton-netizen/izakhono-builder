@@ -1,5 +1,5 @@
 # Add inside the IZAKHONO HOST HTTPS site block, before reverse_proxy.
-# EDGE_GATEWAY_TOKEN must be a server-side secret shared with the EDGE control service.
+# EDGE_GATEWAY_TOKEN must be a server-side secret shared with the EDGE policy service.
 route {
   forward_auth edge-control-plane:8787 {
     uri /internal/authorize
