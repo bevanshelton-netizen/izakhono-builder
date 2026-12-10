@@ -2,7 +2,7 @@
   "brand": "SHELTONAIR",
   "owner": "IZAKHONO AFRICA (Pty) Ltd",
   "slogan": "WE MOVE WHAT MATTERS.",
-  "identity_status": "owner-approved reference artwork located; vector master extraction and owner sign-off still required",
+  "identity_status": "original embedded horizontal raster lockup extracted and fingerprinted; editable vector master and owner final approval still required",
   "master_mark": {
     "description": "Gold winged S emblem with globe/grid detail and stylised aircraft motif, paired with SHELTONAIR wordmark",
     "rule": "Use the exact original supplied artwork. Never redraw, approximate, stretch, rotate, crop, recolour or substitute the emblem or wordmark.",
@@ -23,14 +23,52 @@
         "use": "Brand application board for aircraft, cartons, vehicles, facilities and uniforms."
       }
     ],
-    "required_master_formats": ["AI or EPS", "SVG", "PDF vector", "PNG transparent"],
-    "required_variants": ["primary full-colour", "reverse for navy", "one-colour navy", "one-colour white", "emblem-only"]
+    "required_master_formats": [
+      "AI or EPS",
+      "SVG",
+      "PDF vector",
+      "PNG transparent"
+    ],
+    "required_variants": [
+      "primary full-colour",
+      "reverse for navy",
+      "one-colour navy",
+      "one-colour white",
+      "emblem-only"
+    ],
+    "extracted_reference": {
+      "filename": "sheltonair-master-lockup-source.png",
+      "source_document": "SHELTONAIR_USD100M_Investor_Business_Plan.docx",
+      "source_entry": "word/media/image1.png",
+      "dimensions_px": [
+        1216,
+        347
+      ],
+      "color_mode": "RGB",
+      "alpha_channel": false,
+      "bytes": 328384,
+      "sha256": "26e02de74f2eca48c98a76c5a08f0999080cce979701c8ccfb01be942e16c647",
+      "extraction": "unchanged copy from source DOCX media; no redraw or alteration",
+      "usage_limit": "internal reference only; not a large-format production master"
+    }
   },
   "palette": {
-    "aviation_navy": {"hex": "#071A33", "role": "Primary aircraft, vehicle and packaging field; verify against supplied master artwork."},
-    "royal_gold": {"hex": "#D4AF37", "role": "Emblem, accent and premium identification; verify against supplied master artwork."},
-    "premium_white": {"hex": "#FFFFFF", "role": "Primary contrast field and information space."},
-    "charcoal": {"hex": "#202833", "role": "Secondary neutral only."}
+    "aviation_navy": {
+      "hex": "#071A33",
+      "role": "Primary aviation identity field; original supplied artwork takes precedence."
+    },
+    "royal_gold": {
+      "hex": "#D4AF37",
+      "role": "Emblem and premium accent; original supplied artwork takes precedence."
+    },
+    "premium_white": {
+      "hex": "#FFFFFF",
+      "role": "Primary contrast field."
+    },
+    "charcoal": {
+      "hex": "#202833",
+      "role": "Secondary neutral only."
+    }
   },
   "brand_architecture": [
     "SHELTONAIR",
