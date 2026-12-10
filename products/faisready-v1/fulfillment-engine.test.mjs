@@ -21,7 +21,7 @@ function fixture({ notifyFails = false } = {}) {
   };
   const notifier = {
     async sendCourseAccess(message) {
-      if (notifyFails) throw new Error("mail unavailable");
+      if (notifyFails) throw Object.assign(new Error("mail unavailable"), { definitive: true });
       state.mail = message;
     },
   };
@@ -145,4 +145,16 @@ test("recovery does not send when entitlement is no longer retryable", async () 
   const result = await service.retryFailedNotification("ent_missing");
   assert.equal(result.status, "NOT_RETRYABLE");
   assert.equal(state.recoverySent, false);
+});
+
+test("ambiguous mail failure is not marked definitively failed or made retryable", async () => {
+  const { service, order, payment, state } = fixture();
+  service.notifier.sendCourseAccess = async () => { throw new Error("connection lost after request"); };
+  state.failed = [];
+  state.ownerExceptions = [];
+  service.store.enqueueOwnerException = async (input) => state.ownerExceptions.push(input);
+  const result = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(result.status, "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE");
+  assert.equal(state.failed.length, 0);
+  assert.equal(state.ownerExceptions[0].exceptionType, "learner_access_email_delivery_unknown");
 });
