@@ -50,3 +50,11 @@ test("rate-limit policy blocks after the configured count", () => {
   assert.equal(evaluateRequest(request, [policy], 120001).action, "ALLOW");
   assert.equal(evaluateRequest(request, [policy], 120002).action, "BLOCK");
 });
+
+
+test("enforces the authoritative PostgreSQL rate counter value", () => {
+  const policy = { type: "RATE_LIMIT", enabled: true, config: { limit: 2, windowSeconds: 60 }, currentCount: 3 };
+  const request = { url: "https://shop.example.com/", method: "GET", headers: new Headers({ "x-real-ip": "198.51.100.8" }) };
+  assert.equal(evaluateRequest(request, [policy], 120002).action, "BLOCK");
+  assert.ok(evaluateRequest(request, [policy], 120002).reasons.includes("RATE_LIMIT_EXCEEDED"));
+});
