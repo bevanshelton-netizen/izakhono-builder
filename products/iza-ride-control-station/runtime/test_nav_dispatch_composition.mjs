@@ -47,7 +47,7 @@ test('does not call durable offer writer when NAV assignment verification is hel
    return new Response(JSON.stringify({eligible:true,decision:'ELIGIBLE',provider_status:'ACTIVE',reasons:[]}),{status:200})
   return new Response('{}',{status:403})
  }
- const orchestrator=createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',
+ const orchestrator=createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',registryBaseUrl:'https://registry.internal',
   dispatchHmacSecret:secret,now:()=>now,fetchImpl,createOffer:async()=>{offers++}})
  await assert.rejects(orchestrator.createDriverOffer(request),/dispatch held/)
  assert.equal(offers,0)
