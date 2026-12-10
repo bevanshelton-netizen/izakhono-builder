@@ -1,6 +1,7 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import { Pool } from "pg";
 import { validateHostname, validateOrigin, validatePolicy, evaluateRequest } from "./policy.mjs";
 
@@ -18,6 +19,51 @@ const readBody = req => new Promise((resolve, reject) => {
   req.on("error", reject);
 });
 const authorized = (req, key) => Boolean(key && req.headers.authorization === `Bearer ${key}`);
+
+function validateDnsRecord(input) {
+  if (!input || typeof input !== "object") return "Record must be an object";
+  const name = String(input.name || "").trim();
+  if (!(name === "@" || /^(?:\\*|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(name))) return "Use @ or a relative DNS label under the configured zone";
+  if (!["A", "AAAA", "CNAME", "TXT"].includes(input.record_type)) return "Supported record types are A, AAAA, CNAME and TXT";
+  const value = String(input.value || "");
+  if (!value || value.length > 1000 || /[\\r\\n]/.test(value)) return "Invalid DNS record value";
+  if (input.record_type === "A" && isIP(value) !== 4) return "A record requires a valid IPv4 address";
+  if (input.record_type === "AAAA" && isIP(value) !== 6) return "AAAA record requires a valid IPv6 address";
+  if (input.record_type === "CNAME" && !validateHostname(value.replace(/\\.$/, ""))) return "CNAME target must be a public hostname";
+  if (input.record_type === "TXT" && /[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]/.test(value)) return "TXT value contains control characters";
+  if (!Number.isInteger(input.ttl ?? 300) || (input.ttl ?? 300) < 30 || (input.ttl ?? 300) > 86400) return "TTL must be 30..86400 seconds";
+  return null;
+}
+
+async function callDnsController(path, method, payload) {
+  if (!process.env.IZAKHONO_DNS_API_URL || !process.env.IZAKHONO_DNS_API_KEY || !process.env.EDGE_DNS_ZONE) {
+    const error = new Error("Owned DNS controller adapter is not configured");
+    error.statusCode = 503;
+    throw error;
+  }
+  const response = await fetch(process.env.IZAKHONO_DNS_API_URL.replace(/\\/$/, "") + path, {
+    method,
+    headers: { "content-type": "application/json", "x-api-key": process.env.IZAKHONO_DNS_API_KEY },
+    body: payload ? JSON.stringify(payload) : undefined,
+    signal: AbortSignal.timeout(5000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.detail || data.error || "Owned DNS controller request failed");
+    error.statusCode = 502;
+    throw error;
+  }
+  return data;
+}
+
+function dnsFqdn(name) {
+  const zone = process.env.EDGE_DNS_ZONE.replace(/\\.$/, "").toLowerCase();
+  const clean = String(name || "").trim().toLowerCase();
+  if (!validateHostname(zone)) throw new Error("EDGE_DNS_ZONE is invalid");
+  if (clean === "@") return zone;
+  if (!/^(?:\\*|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(clean)) throw new Error("Invalid relative DNS name");
+  return clean + "." + zone;
+}
 
 async function audit(actor, action, type, entityId, details = {}) {
   await pool.query("INSERT INTO edge_audit_events (id,actor,action,entity_type,entity_id,details_json,occurred_at) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)",
@@ -90,6 +136,25 @@ const server = http.createServer(async (req, res) => {
     }
     if (!authorized(req, process.env.EDGE_ADMIN_TOKEN)) return json(res, 401, { error: "Unauthorized" });
 
+    if (url.pathname === "/api/dns/status" && req.method === "GET") {
+      if (!process.env.IZAKHONO_DNS_API_URL || !process.env.IZAKHONO_DNS_API_KEY || !process.env.EDGE_DNS_ZONE) return json(res, 200, { configured: false, status: "not-connected" });
+      const health = await callDnsController("/health", "GET");
+      return json(res, 200, { configured: true, status: "controller-reachable", zone: health.zone, expectedZone: process.env.EDGE_DNS_ZONE });
+    }
+    if (url.pathname === "/api/dns/records" && (req.method === "POST" || req.method === "DELETE")) {
+      const input = await readBody(req);
+      const invalid = validateDnsRecord(input);
+      if (invalid) return json(res, 400, { error: invalid });
+      const record = { name: input.name, record_type: input.record_type, value: input.record_type === "TXT" ? '"' + input.value.replace(/\\\\/g, "\\\\\\\\").replace(/"/g, '\\"') + '"' : input.value, ttl: input.ttl ?? 300 };
+      const result = await callDnsController("/v1/records", req.method, record);
+      await audit("owner", req.method === "POST" ? "DNS_RECORD_UPSERTED" : "DNS_RECORD_DELETED", "dns_record", result.name || input.name, { type: input.record_type, value: input.record_type === "TXT" ? "[redacted]" : input.value });
+      return json(res, 200, result);
+    }
+    if (url.pathname === "/api/dns/resolve" && req.method === "GET") {
+      const fqdn = dnsFqdn(url.searchParams.get("name"));
+      const result = await callDnsController("/v1/resolve/" + encodeURIComponent(fqdn), "GET");
+      return json(res, 200, result);
+    }
     if (url.pathname === "/api/domains" && req.method === "GET") {
       const result = await pool.query("SELECT * FROM edge_domains ORDER BY created_at DESC LIMIT 500");
       return json(res, 200, result.rows);
@@ -147,7 +212,7 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: "Not found" });
   } catch (error) {
-    return json(res, error.message === "Invalid JSON" || error.message === "Request body too large" ? 400 : 500, { error: error.message || "Internal server error" });
+    return json(res, error.statusCode || (error.message === "Invalid JSON" || error.message === "Request body too large" ? 400 : 500), { error: error.message || "Internal server error" });
   }
 });
 
