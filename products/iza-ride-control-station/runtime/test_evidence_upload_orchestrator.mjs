@@ -48,6 +48,21 @@ test('keeps stored evidence pending when scanner is absent or not clean', async 
   assert.equal(registryCalls, 0)
 })
 
+test('keeps infected and errored scan results blocked, not pending or clean', async () => {
+  let registryCalls = 0
+  for (const status of ['INFECTED', 'ERROR']) {
+    const service = createEvidenceUploadOrchestrator({
+      vault: { putEvidence: async () => receipt({ scan_status: status, scan_attestation: undefined }) },
+      scanResultBridge: { recordCleanEvidence: async () => { registryCalls++ } },
+    })
+    const result = await service.upload(input)
+    assert.equal(result.state, 'STORED_BLOCKED_SCAN')
+    assert.equal(result.registry_recorded, false)
+    assert.equal(result.reason, 'SCAN_NOT_CLEAN')
+  }
+  assert.equal(registryCalls, 0)
+})
+
 test('does not report clean when the registry is unavailable after upload', async () => {
   const service = createEvidenceUploadOrchestrator({
     vault: { putEvidence: async () => receipt() },
