@@ -1,6 +1,11 @@
 :8080 {
   encode zstd gzip
 
+  @provider path /v1/providers/*
+  handle @provider {
+    reverse_proxy nav-provider-api:8790
+  }
+
   @engine path /health /api/* /v1/* /tiles/*
   handle @engine {
     reverse_proxy nav-engine:8788
