@@ -20,7 +20,7 @@ services:
 
   edge-control-plane:
     build:
-      context: ./products/izakhono-edge
+      context: ../izakhono-edge
       dockerfile: Dockerfile
     restart: unless-stopped
     profiles: ["edge"]
