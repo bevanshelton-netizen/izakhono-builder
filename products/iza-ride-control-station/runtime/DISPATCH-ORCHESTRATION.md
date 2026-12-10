@@ -28,7 +28,13 @@ This is a server-side orchestration library with injected dependencies. It is no
 Tests cover call ordering, NAV outage, provider/category rejection, assignment mismatch, stale/expired assignment, forged authorization receipt and the no-offer-on-failure guarantee.
 
 
-## NAV assignment registry — now implemented in source
+## Registry ownership and actual runtime boundary
+
+The provider registry and first-class driver/vehicle assignment tables are implemented in `runtime/provider_registry.py` and exposed by the authenticated `runtime/server.py` private Control Station runtime. They are not endpoints in the public map/navigation HTTP engine under `products/izakhono-nav/engine/server.js`. The NAV provider and vehicle-inspection pages are browser previews only and do not submit records.
+
+Accordingly, `createNavBackedDispatchOrchestrator({ navBaseUrl, ... })` must receive the base URL of the authenticated private Control Station registry runtime (or an approved private reverse-proxy route to it), because both eligibility and assignment verification paths are served there. It must never be pointed at the public NAV map engine or called from a browser. The runtime currently defaults to loopback `127.0.0.1:9987`; no private network route, TLS termination, production credentials or remote runtime connectivity has been configured or verified. Until that private route exists, this is a tested source-level composition, not a reachable live NAV authorization service.
+
+## Private registry assignment lifecycle — implemented in source
 
 The private NAV registry now persists first-class driver/vehicle assignments:
 - Registry principal submits an assignment for a provider-owned driver and vehicle and a registered service category.
