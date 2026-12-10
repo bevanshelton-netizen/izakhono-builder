@@ -204,7 +204,7 @@ const server = http.createServer(async (req, res) => {
       let target;
       try { target = new URL(input.url); } catch { return json(res, 400, { error: "Valid URL is required" }); }
       const decision = await evaluate(target.hostname.toLowerCase(), target.pathname + target.search, input.method || "GET", String(input.ip || ""));
-      return json(res, decision, decision.action === "BLOCK" ? 403 : 200);
+      return json(res, decision.action === "BLOCK" ? 403 : 200, decision);
     }
     if (url.pathname === "/api/audit" && req.method === "GET") {
       const result = await pool.query("SELECT * FROM edge_audit_events ORDER BY occurred_at DESC LIMIT 200");
