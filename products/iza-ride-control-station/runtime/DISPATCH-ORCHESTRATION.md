@@ -13,9 +13,7 @@ If NAV or assignment verification is absent, unavailable, stale, mismatched or n
 
 ## Assignment authority is a separate control
 
-The current provider registry verifies provider, driver and vehicle records and review outcomes, but does not yet persist a first-class driver-to-vehicle assignment relationship. Therefore the orchestrator requires a separate authoritative `verifyAssignment` adapter. A browser, driver radio, provider portal or caller-supplied `verified=true` flag is not an acceptable authority.
-
-The assignment service must eventually be an entity-scoped NAV record with reviewer-controlled activation, expiry, suspension, audit and a dedicated authenticated read API. Until that exists and is tested, no real driver offer can be created through this adapter.
+The private Control Station registry now persists first-class, entity-scoped driver-to-vehicle assignments with reviewer-controlled activation, expiry, suspension and append-only audit. The orchestrator requires the authenticated `verifyAssignment` adapter; a browser, driver radio, provider portal or caller-supplied `verified=true` flag is never an acceptable authority. This is implemented and source-tested, but the private runtime is not yet deployed or reachable, so no real driver offer can be created through this adapter today.
 
 ## Service-category scope
 
