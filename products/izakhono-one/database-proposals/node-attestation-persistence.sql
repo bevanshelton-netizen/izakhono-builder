@@ -74,7 +74,10 @@ BEGIN
   v_key_id := nullif(btrim(p_key->>'key_id'), '');
   v_node_id := nullif(btrim(p_key->>'node_id'), '');
   IF v_key_id IS NULL OR v_node_id IS NULL OR p_key->>'algorithm' <> 'Ed25519'
-     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL THEN
+     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL
+     OR nullif(p_key->'metadata'->>'actor_id','') IS NULL
+     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS'
+     OR p_key->'metadata'->>'authorization_action' IS DISTINCT FROM 'manage' THEN
     RAISE EXCEPTION 'valid_ed25519_key_record_required' USING ERRCODE='22023';
   END IF;
   IF EXISTS (SELECT 1 FROM one.node_attestation_keys WHERE node_id=v_node_id AND status='active') THEN
@@ -82,6 +85,8 @@ BEGIN
   END IF;
   INSERT INTO one.node_attestation_keys(key_id,node_id,algorithm,public_key_pem,fingerprint,metadata)
   VALUES(v_key_id,v_node_id,'Ed25519',p_key->>'public_key_pem',p_key->>'fingerprint',coalesce(p_key->'metadata','{}'::jsonb));
+  INSERT INTO one.node_events(node_id,event_type,payload)
+   VALUES(v_node_id,'node.attestation.key_enrolled',jsonb_build_object('key_id',v_key_id,'fingerprint',p_key->>'fingerprint','actor_id',p_key->'metadata'->>'actor_id','authorization_policy','FORTRESS','authorization_action','manage'));
   RETURN jsonb_build_object('ok',true,'key_id',v_key_id,'node_id',v_node_id);
 END $$;
 
@@ -94,20 +99,26 @@ BEGIN
   IF NOT FOUND OR v_old.status <> 'active' THEN RAISE EXCEPTION 'active_old_key_required' USING ERRCODE='22023'; END IF;
   v_new_id := nullif(btrim(p_key->>'key_id'),'');
   IF v_new_id IS NULL OR p_key->>'node_id' <> v_old.node_id OR p_key->>'algorithm' <> 'Ed25519'
-     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL THEN
+     OR nullif(p_key->>'public_key_pem','') IS NULL OR nullif(p_key->>'fingerprint','') IS NULL
+     OR nullif(p_key->'metadata'->>'actor_id','') IS NULL
+     OR p_key->'metadata'->>'authorization_policy' IS DISTINCT FROM 'FORTRESS'
+     OR p_key->'metadata'->>'authorization_action' IS DISTINCT FROM 'manage' THEN
     RAISE EXCEPTION 'valid_replacement_key_for_same_node_required' USING ERRCODE='22023';
   END IF;
   UPDATE one.node_attestation_keys SET status='rotated',revoked_at=now() WHERE key_id=p_old_key_id;
   INSERT INTO one.node_attestation_keys(key_id,node_id,algorithm,public_key_pem,fingerprint,metadata)
   VALUES(v_new_id,v_old.node_id,'Ed25519',p_key->>'public_key_pem',p_key->>'fingerprint',coalesce(p_key->'metadata','{}'::jsonb));
+  INSERT INTO one.node_events(node_id,event_type,payload)
+   VALUES(v_old.node_id,'node.attestation.key_rotated',jsonb_build_object('old_key_id',p_old_key_id,'new_key_id',v_new_id,'fingerprint',p_key->>'fingerprint','actor_id',p_key->'metadata'->>'actor_id','authorization_policy','FORTRESS','authorization_action','manage'));
   RETURN jsonb_build_object('ok',true,'old_key_id',p_old_key_id,'key_id',v_new_id,'node_id',v_old.node_id);
 END $$;
 
-CREATE OR REPLACE FUNCTION one.revoke_node_attestation_key(p_key_id text)
+CREATE OR REPLACE FUNCTION one.revoke_node_attestation_key(p_key_id text, p_actor_id text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
 SET search_path = pg_catalog, one AS $$
 DECLARE v_node_id text;
 BEGIN
+  IF nullif(btrim(p_actor_id),'') IS NULL THEN RAISE EXCEPTION 'fortress_actor_id_required' USING ERRCODE='22023'; END IF;
   UPDATE one.node_attestation_keys SET status='revoked',revoked_at=now()
    WHERE key_id=p_key_id AND status='active' RETURNING node_id INTO v_node_id;
   IF v_node_id IS NULL THEN RAISE EXCEPTION 'active_key_not_found' USING ERRCODE='P0002'; END IF;
@@ -115,7 +126,7 @@ BEGIN
     health_evidence_verified=false,security_evidence_verified=false,revision=NULL,updated_at=now()
    WHERE node_id=v_node_id;
   INSERT INTO one.node_events(node_id,event_type,payload)
-   VALUES(v_node_id,'node.attestation.key_revoked',jsonb_build_object('key_id',p_key_id));
+   VALUES(v_node_id,'node.attestation.key_revoked',jsonb_build_object('key_id',p_key_id,'actor_id',btrim(p_actor_id),'authorization_policy','FORTRESS','authorization_action','manage'));
   RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'key_id',p_key_id);
 END $$;
 
@@ -124,11 +135,14 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
 SET search_path = pg_catalog, one AS $$
 DECLARE v_row one.node_attestation_challenges%ROWTYPE;
 BEGIN
+  IF nullif(btrim(p_challenge->>'created_by'),'') IS NULL THEN RAISE EXCEPTION 'fortress_actor_id_required' USING ERRCODE='22023'; END IF;
   INSERT INTO one.node_attestation_challenges(challenge_id,nonce,node_id,workload_id,environment,release_digest,issued_at,expires_at)
   VALUES((p_challenge->>'challenge_id')::uuid,p_challenge->>'nonce',p_challenge->>'node_id',
     p_challenge->>'workload_id',p_challenge->>'environment',p_challenge->>'release_digest',
     (p_challenge->>'issued_at')::timestamptz,(p_challenge->>'expires_at')::timestamptz)
   RETURNING * INTO v_row;
+  INSERT INTO one.node_events(node_id,event_type,payload)
+   VALUES(v_row.node_id,'node.attestation.challenge_issued',jsonb_build_object('challenge_id',v_row.challenge_id,'workload_id',v_row.workload_id,'environment',v_row.environment,'release_digest',v_row.release_digest,'expires_at',v_row.expires_at,'actor_id',btrim(p_challenge->>'created_by'),'authorization_policy','FORTRESS','authorization_action','execute'));
   RETURN to_jsonb(v_row);
 END $$;
 
@@ -162,211 +176,25 @@ BEGIN
   END IF;
   IF coalesce(p_attestation->'evidence'->>'health_verified','false') <> 'true'
      OR coalesce(p_attestation->'evidence'->>'security_verified','false') <> 'true'
-     OR coalesce(p_attestation->>'statement_digest','') !~* ('^[a-f0-9]{64}' || chr(36))
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
-     OR coalesce(p_attestation->>'key_fingerprint','') = '' THEN
-    RAISE EXCEPTION 'independent_evidence_and_statement_digest_required' USING ERRCODE='22023';
-  END IF;
-  IF v_challenge.node_id IS DISTINCT FROM v_node_id
-     OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
-     OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
-     OR coalesce(p_attestation->>'key_fingerprint','') = '' THEN
-    RAISE EXCEPTION 'independent_evidence_and_statement_digest_required' USING ERRCODE='22023';
-  END IF;
-  IF v_challenge.node_id IS DISTINCT FROM v_node_id
-     OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
+     OR length(coalesce(p_attestation->'evidence'->>'provider_evidence_digest','')) <> 64
+     OR translate(lower(coalesce(p_attestation->'evidence'->>'provider_evidence_digest','')), '0123456789abcdef', '') <> ''
+     OR nullif(p_attestation->'evidence'->>'evidence_reference','') IS NULL
+     OR nullif(p_attestation->'evidence'->>'verifier','') IS NULL
+     OR length(coalesce(p_attestation->>'statement_digest','')) <> 64
+     OR translate(lower(coalesce(p_attestation->>'statement_digest','')), '0123456789abcdef', '') <> ''
      OR v_challenge.node_id IS DISTINCT FROM v_node_id
      OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
      OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
      OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
+     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce'
+     OR (p_attestation->'statement'->>'challenge_id') IS DISTINCT FROM v_challenge.challenge_id::text
+     OR (p_attestation->'statement'->>'nonce') IS DISTINCT FROM v_challenge.nonce
+     OR (p_attestation->'statement'->>'node_id') IS DISTINCT FROM v_challenge.node_id
+     OR (p_attestation->'statement'->>'workload_id') IS DISTINCT FROM v_challenge.workload_id
+     OR (p_attestation->'statement'->>'environment') IS DISTINCT FROM v_challenge.environment
+     OR (p_attestation->'statement'->>'release_digest') IS DISTINCT FROM v_challenge.release_digest
+     OR (p_attestation->'statement'->>'key_id') IS DISTINCT FROM v_key_id
+     OR (p_attestation->'statement'->>'expires_at')::timestamptz IS DISTINCT FROM v_challenge.expires_at THEN
     RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
   END IF;
   SELECT * INTO v_key FROM one.node_attestation_keys
@@ -395,170 +223,18 @@ END $$;
 
 REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
+GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
 
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
-     OR coalesce(p_attestation->>'key_fingerprint','') = '' THEN
-    RAISE EXCEPTION 'independent_evidence_and_statement_digest_required' USING ERRCODE='22023';
-  END IF;
-  IF v_challenge.node_id IS DISTINCT FROM v_node_id
-     OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
-     OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
--- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
-
-     OR coalesce(p_attestation->>'key_fingerprint','') = '' THEN
-    RAISE EXCEPTION 'independent_evidence_and_statement_digest_required' USING ERRCODE='22023';
-  END IF;
-  IF v_challenge.node_id IS DISTINCT FROM v_node_id
-     OR v_challenge.workload_id IS DISTINCT FROM p_attestation->>'workload_id'
-     OR v_challenge.environment IS DISTINCT FROM p_attestation->>'environment'
-     OR v_challenge.release_digest IS DISTINCT FROM p_attestation->>'release_digest'
-     OR v_challenge.nonce IS DISTINCT FROM p_attestation->>'nonce' THEN
-    RAISE EXCEPTION 'attestation_challenge_binding_mismatch' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_key FROM one.node_attestation_keys
-   WHERE key_id=v_key_id AND node_id=v_node_id AND status='active' FOR UPDATE;
-  IF NOT FOUND OR v_key.fingerprint IS DISTINCT FROM p_attestation->>'key_fingerprint' THEN
-    RAISE EXCEPTION 'active_attestation_key_required' USING ERRCODE='42501';
-  END IF;
-  UPDATE one.node_attestation_challenges SET used_at=now() WHERE challenge_id=v_challenge_id;
-  INSERT INTO one.node_attestation_evidence(challenge_id,node_id,workload_id,environment,release_digest,key_id,
-    key_fingerprint,statement_digest,statement,evidence,verified_at)
-  VALUES(v_challenge_id,v_node_id,p_attestation->>'workload_id',p_attestation->>'environment',
-    p_attestation->>'release_digest',v_key_id,p_attestation->>'key_fingerprint',
-    p_attestation->>'statement_digest',p_attestation->'statement',p_attestation->'evidence',
-    (p_attestation->>'verified_at')::timestamptz);
-  UPDATE one.node_registry SET state='ready',health='healthy',security_posture='ready',
-    health_evidence_verified=true,security_evidence_verified=true,
-    revision=p_attestation->>'release_digest',last_seen_at=now(),updated_at=now()
-   WHERE node_id=v_node_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'node_registry_entry_missing' USING ERRCODE='P0002'; END IF;
-  INSERT INTO one.node_events(node_id,event_type,payload)
-  VALUES(v_node_id,'node.attestation.verified',jsonb_build_object(
-    'challenge_id',v_challenge_id,'key_id',v_key_id,'release_digest',p_attestation->>'release_digest',
-    'statement_digest',p_attestation->>'statement_digest','verified_at',p_attestation->>'verified_at'));
-  RETURN jsonb_build_object('ok',true,'node_id',v_node_id,'challenge_id',v_challenge_id);
-END $$;
-
-REVOKE ALL ON FUNCTION one.enroll_node_attestation_key(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.rotate_node_attestation_key(text,jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.revoke_node_attestation_key(text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.create_node_attestation_challenge(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.read_node_attestation_challenge(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.get_active_node_attestation_key(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION one.commit_verified_node_attestation(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION one.enroll_node_attestation_key(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.rotate_node_attestation_key(text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.revoke_node_attestation_key(text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.create_node_attestation_challenge(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION one.read_node_attestation_challenge(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION one.get_active_node_attestation_key(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION one.commit_verified_node_attestation(jsonb) TO service_role;
-
--- Production promotion gate: peer review, CLI migration generation, explicit owner approval,
+-- Production promotion gate:
 -- migration apply, schema/RLS/grant verification, adapter tests, then a separate deploy review.
