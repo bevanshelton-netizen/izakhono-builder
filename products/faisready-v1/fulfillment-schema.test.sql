@@ -84,6 +84,7 @@ insert into iz_payment_intents (
 do $$
 declare
   v_count integer;
+  v_open_count integer;
   v_row faisready_learner_entitlements%rowtype;
   v_exception_id bigint;
 begin
@@ -100,6 +101,12 @@ begin
     'learner_access_email_failed', '{"errorClass":"TestMailError"}'::jsonb, now()
   );
   if v_exception_id is null then raise exception 'Owner exception was not queued'; end if;
+
+  select count(*) into v_open_count
+    from faisready_list_open_owner_exceptions(50)
+   where entitlement_id = 'ent_faisready_recovery_test'
+     and exception_type = 'learner_access_email_failed';
+  if v_open_count <> 1 then raise exception 'Owner exception queue did not return the open exception'; end if;
 
   select * into v_row from faisready_rotate_failed_activation_code(
     'ent_faisready_recovery_test', repeat('2',64), now() + interval '15 minutes', now()
