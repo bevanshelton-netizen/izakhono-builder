@@ -73,3 +73,12 @@ A notification failure must create an owner-visible exception and retry/recovery
 The activation-code digest now uses HMAC-SHA-256 with the server-only pepper, and the fulfilment boundary requires the approved iKhokha provider plus an exact paylink ID match. The automated test fixture covers those additional checks.
 
 `AUTOMATED_ENTITLEMENT=false` remains in force until the production adapters, protected learner portal, real iKhokha transaction verification, mail delivery, refund path, and end-to-end tests are all complete. No production deployment or payment-route change is made by this change.
+
+
+## Notification recovery and owner exceptions
+
+A failed learner email is recorded as an owner exception. The exception queue is stored in PostgreSQL and can be read through the bounded `faisready_list_open_owner_exceptions` function by the trusted owner service. It records only the exception class and payment/entitlement references, never the activation code.
+
+A controlled retry is allowed only while the entitlement is pending activation and its notification state is failed. The database atomically replaces the old activation-code digest, resets its attempt counter and increments a recovery version. The recovery message carries an idempotency key; the production mail adapter must enforce idempotency for that key and return a provider message identifier. The owner exception is resolved only after the notification is marked sent.
+
+Important limitation: a provider's idempotency behaviour and its delivery receipts must be verified against the actual mail service contract before production use. A successful API acceptance is not proof of inbox delivery. If the database cannot confirm the sent transition, the exception must remain visible for owner reconciliation; do not silently mark it delivered.
