@@ -1,23 +1,39 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const PRIVATE_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
+function ipv4Number(address) {
+  const parts = address.split('.').map(Number);
+  if (parts.length !== 4 || parts.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return parts.reduce((value, part) => value * 256 + part, 0);
+}
+
+function isPublicIPv4(address) {
+  const value = ipv4Number(address);
+  if (value === null) return false;
+  const inRange = (base, bits) => Math.floor(value / (2 ** (32 - bits))) === Math.floor(base / (2 ** (32 - bits)));
+  const blocked = [['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.88.99.0',24],['192.168.0.0',16],['198.18.0.0',15],['198.51.100.0',24],['203.0.113.0',24],['224.0.0.0',4],['240.0.0.0',4]];
+  return !blocked.some(([base,bits]) => inRange(ipv4Number(base), bits));
+}
+
+export function isPublicAddress(address) {
+  const family = isIP(address);
+  if (family === 4) return isPublicIPv4(address);
+  if (family !== 6) return false;
+  const value = address.toLowerCase().split('%')[0];
+  if (value.startsWith('::ffff:')) {
+    const tail = value.slice(7);
+    if (isIP(tail) === 4) return isPublicIPv4(tail);
+    return false;
+  }
+  return /^2[0-9a-f]{3}:/.test(value) && !value.startsWith('2001:db8:');
+}
 
 function isPrivateLiteral(host) {
-  const value = host.replace(/^\[|\]$/g, "").toLowerCase();
-  if (PRIVATE_HOSTS.has(value) || value.endsWith(".local") || value.endsWith(".internal")) return true;
-  const parts = value.split(".").map(Number);
-  if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
-    const [a,b] = parts;
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  if (value.includes(":")) {
-    return value === "::" || value === "::1" || value.startsWith("fc") ||
-      value.startsWith("fd") || value.startsWith("fe8") || value.startsWith("fe9") ||
-      value.startsWith("fea") || value.startsWith("feb") || value.startsWith("ff") ||
-      value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.");
-  }
-  return false;
+  const value = host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (value.endsWith('.local') || value.endsWith('.internal')) return true;
+  const family = isIP(value);
+  return family !== 0 && !isPublicAddress(value);
 }
 
 export function validateHostname(value) {
@@ -32,6 +48,18 @@ export function validateOrigin(value) {
     if (url.protocol !== "https:" && url.protocol !== "http:") return false;
     if (url.username || url.password) return false;
     return !isPrivateLiteral(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export async function validateOriginDns(value) {
+  if (!validateOrigin(value)) return false;
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.replace(/^\[|\]$/g, '');
+    const addresses = await lookup(hostname, { all: true, verbatim: true });
+    return addresses.length > 0 && addresses.every(entry => isPublicAddress(entry.address));
   } catch {
     return false;
   }
