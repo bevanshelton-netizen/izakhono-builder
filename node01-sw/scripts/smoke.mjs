@@ -12,7 +12,7 @@ async function request(path, options = {}) {
 }
 
 const health = await request('/health');
-if (!health.ok || health.service !== 'NODE01-SW') throw new Error('invalid health response');
+if (!health.ok || health.service !== 'NODE01-SW') throw new Error('invalid health response');\nif (health.node_id !== 'NODE01-SW' || health.identity_mode !== 'stable-software-identity') {\n  throw new Error(`NODE01 identity is not host-independent: ${JSON.stringify({ node_id: health.node_id, identity_mode: health.identity_mode })}`);\n}
 
 const workspaceName = `smoke-${Date.now()}`;
 const workspace = await request('/v1/workspaces', {
