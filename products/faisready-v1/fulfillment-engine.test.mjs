@@ -31,11 +31,11 @@ function fixture({ notifyFails = false } = {}) {
     codeGenerator: () => "123456789012",
   });
   const order = {
-    productId: "RE5_COMPLETE", paymentReference: "FR-ORDER-1",
+    productId: "RE5_COMPLETE", paymentReference: "FR-ORDER-1", providerPaymentId: "IK-PAYLINK-1",
     amountMinor: 29900, currency: "ZAR", email: "learner@example.org",
   };
   const payment = {
-    status: "paid", signatureVerified: true, referenceMatched: true,
+    status: "paid", provider: "ikhokha", providerPaymentId: "IK-PAYLINK-1", signatureVerified: true, referenceMatched: true,
     amountMatched: true, currencyMatched: true, settlementReconciled: true,
     externalTransactionId: "FR-ORDER-1",
   };
@@ -93,4 +93,16 @@ test("refund revokes entitlement by exact payment reference", async () => {
   const { service, state } = fixture();
   await service.revokeForRefund("FR-ORDER-1");
   assert.equal(state.revoked.reference, "FR-ORDER-1");
+});
+
+test("rejects a different payment provider or payment-link ID", async () => {
+  const { service, order, payment, state } = fixture();
+  await assert.rejects(() => service.issueAfterVerifiedPayment({
+    order, payment: { ...payment, provider: "other-provider" },
+  }));
+  await assert.rejects(() => service.issueAfterVerifiedPayment({
+    order, payment: { ...payment, providerPaymentId: "IK-OTHER" },
+  }));
+  assert.equal(state.entitlements.size, 0);
+  assert.equal(state.mail, undefined);
 });
