@@ -81,6 +81,15 @@ export class PostgresFaisReadyLearnerStore {
     );
   }
 
+  async listOpenOwnerExceptions(limit = 50) {
+    const safeLimit = Number.isInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 50;
+    const result = await this.db.query(
+      "select * from faisready_list_open_owner_exceptions($1)",
+      [safeLimit],
+    );
+    return result.rows;
+  }
+
   async resolveOwnerException(entitlementId, resolvedAt) {
     await this.db.query(
       "select faisready_resolve_owner_exception($1,$2::timestamptz)",
