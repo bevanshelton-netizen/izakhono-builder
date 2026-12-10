@@ -35,14 +35,6 @@ CREATE TABLE IF NOT EXISTS edge_policies (
 );
 CREATE INDEX IF NOT EXISTS edge_policies_domain_idx ON edge_policies(domain_id,enabled);
 
-CREATE TABLE IF NOT EXISTS edge_rate_counters (
-  policy_id TEXT NOT NULL REFERENCES edge_policies(id),
-  bucket_key TEXT NOT NULL,
-  request_count INTEGER NOT NULL CHECK(request_count >= 0),
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(policy_id,bucket_key)
-);
-
 CREATE TABLE IF NOT EXISTS edge_health_checks (
   id TEXT PRIMARY KEY,
   route_id TEXT NOT NULL REFERENCES edge_routes(id),

@@ -21,6 +21,39 @@ async function body(request) {
 export async function handleRequest(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/health") return json({ ok: true, service: "IZAKHONO EDGE", status: "control-plane-ready" });
+  if (url.pathname === "/internal/authorize" && request.method === "GET") {
+    if (!env.EDGE_GATEWAY_TOKEN || request.headers.get("x-edge-gateway-token") !== env.EDGE_GATEWAY_TOKEN) return json({ error: "Unauthorized gateway" }, 401);
+    if (!env.DB) return json({ error: "Database binding DB is not configured" }, 503);
+    const host = String(request.headers.get("x-forwarded-host") || "").split(":")[0].toLowerCase();
+    const uri = request.headers.get("x-forwarded-uri") || "/";
+    const method = request.headers.get("x-forwarded-method") || "GET";
+    const ip = request.headers.get("x-real-ip") || "";
+    if (!validateHostname(host)) return json({ error: "Invalid forwarded hostname" }, 400);
+    let target;
+    try { target = new URL(uri, `https://${host}`).toString(); } catch { return json({ error: "Invalid forwarded URI" }, 400); }
+    const rows = await env.DB.prepare("SELECT id,policy_type,config_json,enabled FROM edge_policies WHERE enabled=1 AND (domain_id IS NULL OR domain_id=(SELECT id FROM edge_domains WHERE hostname=?))")
+      .bind(host).all();
+    const policies = [];
+    for (const row of rows.results || []) {
+      const config = JSON.parse(row.config_json);
+      const policy = { type: row.policy_type, config, enabled: Boolean(row.enabled) };
+      if (row.policy_type === "RATE_LIMIT") {
+        const bucketStart = Math.floor(Date.now() / (config.windowSeconds * 1000)) * config.windowSeconds;
+        const bucketKey = `${host}:${ip}:${bucketStart}`;
+        const counter = await env.DB.prepare("INSERT INTO edge_rate_counters (policy_id,bucket_key,request_count,updated_at) VALUES (?,?,1,?) ON CONFLICT(policy_id,bucket_key) DO UPDATE SET request_count=edge_rate_counters.request_count+1,updated_at=excluded.updated_at RETURNING request_count")
+          .bind(row.id, bucketKey, now()).first();
+        const bucket = Math.floor(Date.now() / (config.windowSeconds * 1000));
+        policy.counters = { [`${host}:${ip}:${bucket}`]: Number(counter?.request_count || 1) - 1 };
+      }
+      policies.push(policy);
+    }
+    const result = evaluateRequest({ url: target, method, headers: new Headers({ "x-real-ip": ip }) }, policies);
+    if (result.action === "BLOCK") {
+      await audit(env.DB, "edge-gateway", "REQUEST_BLOCKED", "request", id(), { host, ip, reasons: result.reasons });
+      return new Response("Request blocked by IZAKHONO EDGE", { status: 403, headers: { "content-type": "text/plain", "x-edge-decision": "BLOCK", "x-edge-reason": result.reasons.join(",") } });
+    }
+    return new Response(null, { status: 204, headers: { "x-edge-decision": "ALLOW" } });
+  }
   if (url.pathname === "/api/capabilities" && request.method === "GET") {
     return json({
       controlPlane: "implemented",
@@ -98,12 +131,9 @@ export async function handleRequest(request, env) {
       if (row.policy_type === "RATE_LIMIT") {
         const bucketStart = Math.floor(Date.now() / (config.windowSeconds * 1000)) * config.windowSeconds;
         const bucketKey = `${hostname}:${ip}:${bucketStart}`;
-        const current = await env.DB.prepare("SELECT request_count FROM edge_rate_counters WHERE policy_id=? AND bucket_key=?")
-          .bind(row.id, bucketKey).first();
-        const nextCount = Number(current?.request_count || 0) + 1;
-        await env.DB.prepare("INSERT INTO edge_rate_counters (policy_id,bucket_key,request_count,updated_at) VALUES (?,?,?,?) ON CONFLICT(policy_id,bucket_key) DO UPDATE SET request_count=excluded.request_count,updated_at=excluded.updated_at")
-          .bind(row.id, bucketKey, nextCount, now()).run();
-        policy.counters = { [`${hostname}:${ip}:${Math.floor(Date.now() / (config.windowSeconds * 1000))}`]: nextCount - 1 };
+        const counter = await env.DB.prepare("INSERT INTO edge_rate_counters (policy_id,bucket_key,request_count,updated_at) VALUES (?,?,1,?) ON CONFLICT(policy_id,bucket_key) DO UPDATE SET request_count=edge_rate_counters.request_count+1,updated_at=excluded.updated_at RETURNING request_count")
+          .bind(row.id, bucketKey, now()).first();
+        policy.counters = { [`${hostname}:${ip}:${Math.floor(Date.now() / (config.windowSeconds * 1000))}`]: Number(counter?.request_count || 1) - 1 };
       }
       policies.push(policy);
     }
