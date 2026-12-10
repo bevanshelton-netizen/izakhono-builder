@@ -1,0 +1,68 @@
+name: FAISReady Paid Learner Fulfilment CI
+
+on:
+  pull_request:
+    paths:
+      - "products/faisready-v1/fulfillment-engine.mjs"
+      - "products/faisready-v1/fulfillment-engine.test.mjs"
+      - "products/faisready-v1/fulfillment-schema.test.sql"
+      - "products/faisready-v1/learner-access-email.mjs"
+      - "products/faisready-v1/learner-access-email.test.mjs"
+      - "products/faisready-v1/postgres-learner-store.mjs"
+      - "products/faisready-v1/postgres-learner-store.test.mjs"
+      - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
+      - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
+      - ".github/workflows/faisready-fulfillment-ci.yml"
+  push:
+    branches: [main, "feat/faisready-paid-learner-fulfillment"]
+    paths:
+      - "products/faisready-v1/fulfillment-engine.mjs"
+      - "products/faisready-v1/fulfillment-engine.test.mjs"
+      - "products/faisready-v1/fulfillment-schema.test.sql"
+      - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
+      - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
+      - ".github/workflows/faisready-fulfillment-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fulfillment-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: faisready-ci-only
+          POSTGRES_DB: faisready_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d faisready_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: faisready-ci-only
+      PGDATABASE: faisready_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check module syntax
+        run: node --check products/faisready-v1/fulfillment-engine.mjs
+      - name: Run fail-closed fulfilment and email-template tests
+        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs
+      - name: Apply portable IZAKHONO payment schema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/001_payment_fabric.sql
+          psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql
+      - name: Test durable entitlement, activation and revocation SQL
+        run: psql -v ON_ERROR_STOP=1 -f products/faisready-v1/fulfillment-schema.test.sql
