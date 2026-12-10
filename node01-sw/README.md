@@ -101,6 +101,12 @@ A session can resume on another device without rebuilding the entire workstation
 - secure communications
 - resilient compute routing
 
+## Identity and migration
+
+`NODE_ID` defaults to the stable value `NODE01-SW`. Do not derive the node identity from a hostname, VM ID, IP address or provider. Hostname and platform details are telemetry only. When moving NODE01-SW to another host, preserve the data volume and the `NODE_ID`; replace only the compute host and its adapter configuration.
+
+The database-managed NODE01 control plane is independent of this runtime process. A successful database heartbeat does not mean a general-purpose compute worker is attached.
+
 ## Run
 
 ```bash
