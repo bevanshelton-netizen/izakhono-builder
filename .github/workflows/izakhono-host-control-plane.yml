@@ -1,0 +1,80 @@
+name: IZAKHONO HOST Control Plane
+
+on:
+  pull_request:
+    paths:
+      - "infra/izakhono-host/control-plane/**"
+      - ".github/workflows/izakhono-host-control-plane.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/izakhono-host/control-plane/**"
+      - ".github/workflows/izakhono-host-control-plane.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-container-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: izakhono_host_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d izakhono_host_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run control-plane acceptance tests
+        working-directory: infra/izakhono-host/control-plane
+        run: npm test
+      - name: Certify PostgreSQL tenant isolation and least-privilege grants
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_container="${{ job.services.postgres.id }}"
+          docker exec "$pg_container" psql -U postgres -d izakhono_host_test -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE izakhono_host_app NOLOGIN NOSUPERUSER NOBYPASSRLS"
+          docker exec -i "$pg_container" psql -U postgres -d izakhono_host_test -v ON_ERROR_STOP=1 \
+            < infra/izakhono-host/control-plane/migrations/001_host_tenant_project_foundation.sql
+          docker exec "$pg_container" psql -U postgres -d izakhono_host_test -v ON_ERROR_STOP=1 \
+            -c "GRANT USAGE ON SCHEMA izakhono_host TO izakhono_host_app;
+                GRANT SELECT ON izakhono_host.tenants, izakhono_host.tenant_memberships, izakhono_host.projects TO izakhono_host_app;
+                GRANT SELECT, INSERT ON izakhono_host.audit_events TO izakhono_host_app;
+                GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA izakhono_host TO izakhono_host_app"
+          docker exec -i "$pg_container" psql -U postgres -d izakhono_host_test \
+            -v ON_ERROR_STOP=1 -v app_role=izakhono_host_app -f - \
+            < infra/izakhono-host/control-plane/tests/rls-certification.sql
+      - name: Build container
+        run: docker build -t izakhono-host-control-plane:test infra/izakhono-host/control-plane
+      - name: Container smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name izakhono-host-test -p 127.0.0.1:18080:8080 izakhono-host-control-plane:test
+          trap 'docker rm -f izakhono-host-test >/dev/null 2>&1 || true' EXIT
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/health >/tmp/host-health.json; then ready=true; break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            docker logs izakhono-host-test
+            exit 1
+          fi
+          node -e "const fs=require('node:fs'); const d=JSON.parse(fs.readFileSync('/tmp/host-health.json','utf8')); if(d.status!=='control-plane-ready'||d.runtimeConnected!==false) process.exit(1)"
+          curl -fsS http://127.0.0.1:18080/ | grep -q "IZAKHONO HOST"
+          curl -fsS http://127.0.0.1:18080/api/v1/overview | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=JSON.parse(s);if(d.launch.allowed!==false||d.capabilities.provisioning!==false)process.exit(1)})"
