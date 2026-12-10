@@ -73,3 +73,29 @@ test("uses atomic database functions for notification, activation and refund", a
 test("requires a strong email-rate pepper", () => {
   assert.throws(() => new PostgresFaisReadyLearnerStore({ db: makeDb(), emailRatePepper: "short" }), /32 characters/);
 });
+
+test("supports atomic failed-email recovery and owner exception queue operations", async () => {
+  const db = makeDb([
+    { rows: [{ customer_email: "learner@example.org", course_name: "RE5 Complete Preparation", payment_reference: "FR-1", recovery_version: 2 }] },
+    { rows: [{ id: 9 }] },
+    { rows: [{ resolved_count: 1 }] },
+  ]);
+  const store = new PostgresFaisReadyLearnerStore({ db, emailRatePepper: "r".repeat(40) });
+  const rotated = await store.rotateFailedActivationCode({
+    entitlementId: "ent_1",
+    activationCodeHash: "c".repeat(64),
+    activationCodeExpiresAt: "2026-12-10T10:15:00.000Z",
+    rotatedAt: "2026-12-10T10:00:00.000Z",
+  });
+  assert.equal(rotated.recoveryVersion, 2);
+  assert.equal(rotated.customerEmail, "learner@example.org");
+  await store.enqueueOwnerException({
+    entitlementId: "ent_1", paymentReference: "FR-1",
+    exceptionType: "learner_access_email_failed", detail: { errorClass: "MailError" },
+    createdAt: "2026-12-10T10:01:00.000Z",
+  });
+  await store.resolveOwnerException("ent_1", "2026-12-10T10:02:00.000Z");
+  assert.match(db.calls[0].sql, /faisready_rotate_failed_activation_code/);
+  assert.match(db.calls[1].sql, /faisready_enqueue_owner_exception/);
+  assert.match(db.calls[2].sql, /faisready_resolve_owner_exception/);
+});
