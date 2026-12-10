@@ -1,0 +1,44 @@
+# Optional overlay for the existing IZAKHONO HOST owned runtime.
+# Start explicitly with --profile edge; this does not change or expose existing public routes.
+services:
+  postgres-edge:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    profiles: ["edge"]
+    environment:
+      POSTGRES_DB: izakhono_edge
+      POSTGRES_USER: edge_user
+      POSTGRES_PASSWORD: ${EDGE_DB_PASSWORD:?set EDGE_DB_PASSWORD}
+    volumes:
+      - izakhono-edge-postgres:/var/lib/postgresql/data
+    networks: [izakhono]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edge_user -d izakhono_edge"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  edge-control-plane:
+    build:
+      context: ./products/izakhono-edge
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    profiles: ["edge"]
+    environment:
+      PORT: 8787
+      DATABASE_URL: postgresql://edge_user:${EDGE_DB_PASSWORD}@postgres-edge:5432/izakhono_edge
+      EDGE_ADMIN_TOKEN: ${EDGE_ADMIN_TOKEN:?set EDGE_ADMIN_TOKEN}
+      EDGE_GATEWAY_TOKEN: ${EDGE_GATEWAY_TOKEN:?set EDGE_GATEWAY_TOKEN}
+      DB_POOL_MAX: 10
+    depends_on:
+      postgres-edge:
+        condition: service_healthy
+    networks: [izakhono]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  izakhono-edge-postgres:

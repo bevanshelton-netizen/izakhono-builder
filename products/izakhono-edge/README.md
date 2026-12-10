@@ -14,12 +14,12 @@ IZAKHONO EDGE is the owned-first alternative to a managed edge platform. It unif
 ## Implemented in this release
 
 - Native Node.js 22 service; no Cloudflare Workers, D1 or proprietary edge runtime dependency.
-- PostgreSQL-backed domain, route, policy, health, incident, rate-counter and append-only audit schema.
+- Isolated PostgreSQL database and schema for domain, route, policy, health, incident, rate-counter and append-only audit data.
 - Authenticated control API and operator dashboard.
 - Caddy `forward_auth` integration for request policy enforcement.
 - Atomic PostgreSQL rate-limit counters, hostname/origin validation, method allow-lists, IP rules, path rules and common exploit-pattern checks.
 - Capability endpoint clearly separates implemented software from unprovisioned global anycast, CDN, volumetric DDoS scrubbing and public protection.
-- Node 22 CI tests.
+- Node 22 CI tests and optional Docker Compose overlay for the existing IZAKHONO HOST runtime.
 
 ## Existing IZAKHONO components reused
 
@@ -54,12 +54,22 @@ npm install
 export DATABASE_URL='postgresql://edge_user:...@127.0.0.1:5432/izakhono_edge'
 export EDGE_ADMIN_TOKEN='use-a-long-random-secret'
 export EDGE_GATEWAY_TOKEN='use-a-different-long-random-secret'
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_edge_control_plane.sql
+npm run migrate
 npm test
 npm start
 ```
 
 Never commit production secrets. Use the owner-controlled secret manager.
+
+## Attach to the existing HOST runtime
+
+The optional overlay `docker-compose.edge.yml` creates a **separate PostgreSQL database and volume**. It does not reuse the HOST database or another product's database. From the repository root, after generating three separate secrets and placing them in the protected runtime environment:
+
+```bash
+docker compose -f products/izakhono-host/docker-compose.owned.yml -f products/izakhono-edge/docker-compose.edge.yml --profile edge up -d edge-control-plane
+```
+
+The service is private on the existing `izakhono` Docker network; it does not publish port 8787 to the Internet. This is an optional activation command, not proof that it has been run. Add `edge/Caddy-forward-auth.snippet` only to an explicitly selected, tested site block after domain and origin verification. Existing HOST public routes are not automatically put behind the new policy engine.
 
 ## Caddy integration
 

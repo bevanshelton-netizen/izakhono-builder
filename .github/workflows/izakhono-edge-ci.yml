@@ -27,5 +27,6 @@ jobs:
         run: |
           node --check products/izakhono-edge/src/policy.mjs
           node --check products/izakhono-edge/src/server.mjs
+          node --check products/izakhono-edge/src/migrate.mjs
       - name: Policy tests
         run: npm --prefix products/izakhono-edge test
