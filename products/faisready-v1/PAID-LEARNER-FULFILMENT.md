@@ -45,6 +45,8 @@ Official reference: https://developer.ikhokha.com/overview
 
 ### IZAKHONO mail transport
 
+A safe HTML + plain-text learner access email template now exists at `learner-access-email.mjs`; it escapes course labels, requires an HTTPS activation URL, and includes the one-time code and expiry. It is a template only, not an outbound mail sender.
+
 The current NODE01 mail engine is a planning/identity tool and reports `PLAN_ONLY`; it is not proof of an operational outbound SMTP service. Connect an authenticated, monitored mail transport under the owned-first mail architecture. Use a FAISReady-branded sender identity only after its mailbox/domain authentication and outbound delivery have been tested. Do not place activation codes in logs, analytics, CRM notes, or support alerts.
 
 ### Learner access gate
