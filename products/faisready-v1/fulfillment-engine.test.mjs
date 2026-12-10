@@ -77,7 +77,7 @@ test("ignores duplicate payment notifications without sending another code", asy
 test("does not report access delivered when email fails", async () => {
   const { service, order, payment, state } = fixture({ notifyFails: true });
   const result = await service.issueAfterVerifiedPayment({ order, payment });
-  assert.equal(result.status, "DELIVERY_FAILED_ALERT_REQUIRED");
+  assert.equal(result.status, "DELIVERY_FAILED_OWNER_QUEUE");
   assert.equal(state.failed.length, 1);
   assert.equal(state.sent.length, 0);
 });
