@@ -20,6 +20,8 @@ on:
       - "products/faisready-v1/fulfillment-engine.mjs"
       - "products/faisready-v1/fulfillment-engine.test.mjs"
       - "products/faisready-v1/fulfillment-schema.test.sql"
+      - "products/faisready-v1/postgres-learner-store.mjs"
+      - "products/faisready-v1/postgres-learner-store.test.mjs"
       - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
       - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
