@@ -118,7 +118,8 @@ class Handler(BaseHTTPRequestHandler):
         return role
     def do_GET(self):
         if self.path == "/healthz":
-            return response(self,200,{"ok":True,"service":"NAV_PROVIDER_QUALIFICATION","storage":"sqlite-wal"})
+            ready = all(len(SECRETS.get(role, "")) >= 32 for role in ROLES) and len(set(SECRETS.values())) == len(ROLES)
+            return response(self,200 if ready else 503,{"ok":True,"ready":ready,"service":"NAV_PROVIDER_QUALIFICATION","storage":"sqlite-wal","roles_configured":{role:len(SECRETS.get(role,""))>=32 for role in ROLES}})
         return response(self,404,{"ok":False,"error":"not_found"})
     def do_POST(self):
         path = self.path.split("?",1)[0]
