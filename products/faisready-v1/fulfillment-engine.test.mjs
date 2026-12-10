@@ -106,3 +106,42 @@ test("rejects a different payment provider or payment-link ID", async () => {
   assert.equal(state.entitlements.size, 0);
   assert.equal(state.mail, undefined);
 });
+
+test("failed email can be recovered with a fresh code and owner exception cleared", async () => {
+  const { service, order, payment, state } = fixture({ notifyFails: true });
+  const first = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(first.status, "DELIVERY_FAILED_OWNER_QUEUE");
+  state.recovery = {
+    customerEmail: "learner@example.org",
+    courseName: "RE5 Complete Preparation",
+    paymentReference: "FR-ORDER-1",
+    recoveryVersion: 2,
+  };
+  state.rotations = [];
+  state.ownerExceptions = [];
+  state.resolved = [];
+  state.recoveryNotifierFails = false;
+  service.store.rotateFailedActivationCode = async (input) => {
+    state.rotations.push(input);
+    return state.recovery;
+  };
+  service.store.enqueueOwnerException = async (input) => state.ownerExceptions.push(input);
+  service.store.resolveOwnerException = async (id) => state.resolved.push(id);
+  service.notifier.sendCourseAccess = async (message) => { state.recoveryMail = message; };
+  const result = await service.retryFailedNotification("ent_1");
+  assert.equal(result.status, "RECOVERY_EMAIL_SENT");
+  assert.equal(state.recoveryMail.activationCode, "123456789012");
+  assert.equal(state.recoveryMail.idempotencyKey, "faisready:ent_1:recovery:2");
+  assert.equal(state.rotations.length, 1);
+  assert.deepEqual(state.resolved, ["ent_1"]);
+});
+
+test("recovery does not send when entitlement is no longer retryable", async () => {
+  const { service, state } = fixture();
+  state.recoverySent = false;
+  service.store.rotateFailedActivationCode = async () => null;
+  service.notifier.sendCourseAccess = async () => { state.recoverySent = true; };
+  const result = await service.retryFailedNotification("ent_missing");
+  assert.equal(result.status, "NOT_RETRYABLE");
+  assert.equal(state.recoverySent, false);
+});
