@@ -87,8 +87,7 @@ async function evaluate(host, uri, method, ip) {
         "INSERT INTO edge_rate_counters (policy_id,bucket_key,request_count,updated_at) VALUES ($1,$2,1,$3) ON CONFLICT (policy_id,bucket_key) DO UPDATE SET request_count=edge_rate_counters.request_count+1,updated_at=EXCLUDED.updated_at RETURNING request_count",
         [row.id, bucketKey, now()]
       );
-      const bucket = Math.floor(Date.now() / (seconds * 1000));
-      policy.counters = { [`${host}:${ip}:${bucket}`]: Number(counter.rows[0].request_count) - 1 };
+      policy.currentCount = Number(counter.rows[0].request_count);
     }
     policies.push(policy);
   }
