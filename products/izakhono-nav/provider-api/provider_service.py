@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """NAV-owned provider qualification API. Standard-library HTTP + SQLite WAL."""
-import hashlib, hmac, json, os, re, sqlite3, time, uuid
+import datetime, hashlib, hmac, json, os, re, sqlite3, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
@@ -40,6 +40,15 @@ def connect():
 
 def now_iso():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+def expiry_valid(value):
+    if not value: return True
+    try:
+        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None: return False
+        return parsed > datetime.datetime.now(datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return False
 
 def canonical(secret, ts, nonce, method, path, body):
     digest = hashlib.sha256(body).hexdigest()
@@ -134,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 role=self.auth(raw,path,{"registration"})
                 pid=unquote(m.group(1)); ref=data.get("evidence_ref"); st=data.get("subject_type"); sr=data.get("subject_ref"); et=data.get("evidence_type"); digest=data.get("sha256"); exp=data.get("expires_at")
-                if not ID_RE.fullmatch(pid) or not isinstance(ref,str) or not ID_RE.fullmatch(ref) or st not in {"provider","driver","vehicle"} or not isinstance(sr,str) or not ID_RE.fullmatch(sr) or not isinstance(et,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,63}",et) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or (exp is not None and not isinstance(exp,str)):
+                if not ID_RE.fullmatch(pid) or not isinstance(ref,str) or not ID_RE.fullmatch(ref) or st not in {"provider","driver","vehicle"} or not isinstance(sr,str) or not ID_RE.fullmatch(sr) or not isinstance(et,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,63}",et) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or (exp is not None and (not isinstance(exp,str) or not expiry_valid(exp))):
                     return response(self,400,{"ok":False,"error":"invalid_evidence_metadata"})
                 db=connect()
                 try:
@@ -174,12 +183,24 @@ class Handler(BaseHTTPRequestHandler):
                 p=db.execute("SELECT * FROM providers WHERE provider_id=?",(pid,)).fetchone()
                 ev=db.execute("SELECT * FROM evidence WHERE provider_id=?",(pid,)).fetchall()
                 if not p: db.close(); return response(self,404,{"ok":False,"error":"provider_not_found"})
-                if not ev or any(e["scan_status"]!="CLEAN" or e["review_status"]!="APPROVED" for e in ev):
+                if not ev or any(e["scan_status"]!="CLEAN" or e["review_status"]!="APPROVED" or not expiry_valid(e["expires_at"]) for e in ev):
                     db.close(); return response(self,409,{"ok":False,"error":"evidence_incomplete"})
                 db.execute("UPDATE providers SET status='ACTIVE',updated_at=? WHERE provider_id=?",(now_iso(),pid))
                 audit(db,role,"PROVIDER_ACTIVATED",pid,{"evidence_count":len(ev)})
                 db.commit(); db.close()
                 return response(self,200,{"ok":True,"provider_id":pid,"status":"ACTIVE"})
+            m=re.fullmatch(r"/v1/providers/([^/]+)/suspend",path)
+            if m:
+                role=self.auth(raw,path,{"reviewer"})
+                pid=unquote(m.group(1)); reason=data.get("reason","")
+                if not isinstance(reason,str) or not reason.strip() or len(reason)>1000:
+                    return response(self,400,{"ok":False,"error":"suspension_reason_required"})
+                db=connect()
+                cur=db.execute("UPDATE providers SET status='SUSPENDED',updated_at=? WHERE provider_id=?",(now_iso(),pid))
+                if cur.rowcount != 1: db.close(); return response(self,404,{"ok":False,"error":"provider_not_found"})
+                audit(db,role,"PROVIDER_SUSPENDED",pid,{"reason":reason})
+                db.commit(); db.close()
+                return response(self,200,{"ok":True,"provider_id":pid,"status":"SUSPENDED"})
             m=re.fullmatch(r"/v1/providers/([^/]+)/eligibility",path)
             if m:
                 role=self.auth(raw,path,{"dispatch"})
@@ -188,7 +209,7 @@ class Handler(BaseHTTPRequestHandler):
                 db=connect()
                 p=db.execute("SELECT * FROM providers WHERE provider_id=? AND entity_id=?",(pid,eid)).fetchone()
                 ev=db.execute("SELECT * FROM evidence WHERE provider_id=?",(pid,)).fetchall()
-                eligible=bool(p and p["status"]=="ACTIVE" and cat in json.loads(p["categories"]) and ev and all(x["scan_status"]=="CLEAN" and x["review_status"]=="APPROVED" for x in ev))
+                eligible=bool(p and p["status"]=="ACTIVE" and cat in json.loads(p["categories"]) and ev and all(x["scan_status"]=="CLEAN" and x["review_status"]=="APPROVED" and expiry_valid(x["expires_at"]) for x in ev))
                 reasons=[] if eligible else ["PROVIDER_NOT_ACTIVE_OR_NOT_FOUND","CATEGORY_NOT_APPROVED","EVIDENCE_INCOMPLETE_OR_NOT_CLEAN"]
                 audit(db,role,"DISPATCH_ELIGIBILITY_CHECK",pid,{"entity_id":eid,"service_category":cat,"eligible":eligible})
                 db.commit(); db.close()
