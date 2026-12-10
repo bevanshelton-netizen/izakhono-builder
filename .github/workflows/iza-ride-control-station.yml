@@ -42,6 +42,10 @@ jobs:
         run: |
           node --check products/iza-ride-control-station/runtime/nav-dispatch-gate.mjs
           node --test products/iza-ride-control-station/runtime/test_nav_dispatch_gate.mjs
+      - name: Check encrypted evidence upload orchestration
+        run: |
+          node --check products/iza-ride-control-station/runtime/evidence-upload-orchestrator.mjs
+          node --test products/iza-ride-control-station/runtime/test_evidence_upload_orchestrator.mjs
       - name: Check malware scanner and NAV scan-result bridge
         run: |
           node --check products/iza-ride-control-station/runtime/clamav-evidence-scanner.mjs
