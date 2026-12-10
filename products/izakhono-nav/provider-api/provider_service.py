@@ -144,7 +144,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 role=self.auth(raw,path,{"registration"})
                 pid=unquote(m.group(1)); ref=data.get("evidence_ref"); st=data.get("subject_type"); sr=data.get("subject_ref"); et=data.get("evidence_type"); digest=data.get("sha256"); exp=data.get("expires_at")
-                if not isinstance(pid,str) or not ID_RE.fullmatch(pid) or not isinstance(ref,str) or not ID_RE.fullmatch(ref) or not isinstance(st,str) or st not in {"provider","driver","vehicle"} or not isinstance(sr,str) or not ID_RE.fullmatch(sr) or not isinstance(et,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,63}",et) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or (exp is not None and (not isinstance(exp,str) or not expiry_valid(exp))):
+                if not isinstance(pid,str) or not ID_RE.fullmatch(pid) or not isinstance(ref,str) or not ID_RE.fullmatch(ref) or not isinstance(st,str) or st not in {"provider","driver","vehicle"} or not isinstance(sr,str) or not ID_RE.fullmatch(sr) or (st=="provider" and sr!=pid) or not isinstance(et,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,63}",et) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or (exp is not None and (not isinstance(exp,str) or not expiry_valid(exp))):
                     return response(self,400,{"ok":False,"error":"invalid_evidence_metadata"})
                 db=connect()
                 try:
@@ -182,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
                 role=self.auth(raw,path,{"reviewer"})
                 pid=unquote(m.group(1)); db=connect()
                 p=db.execute("SELECT * FROM providers WHERE provider_id=?",(pid,)).fetchone()
-                ev=db.execute("SELECT * FROM evidence WHERE provider_id=?",(pid,)).fetchall()
+                ev=db.execute("SELECT * FROM evidence WHERE provider_id=? AND subject_type='provider' AND subject_ref=?",(pid,pid)).fetchall()
                 if not p: db.close(); return response(self,404,{"ok":False,"error":"provider_not_found"})
                 if not ev or any(e["scan_status"]!="CLEAN" or e["review_status"]!="APPROVED" or not expiry_valid(e["expires_at"]) for e in ev):
                     db.close(); return response(self,409,{"ok":False,"error":"evidence_incomplete"})
@@ -209,7 +209,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(eid,str) or not ID_RE.fullmatch(eid) or not isinstance(cat,str) or cat not in CATEGORIES: return response(self,400,{"ok":False,"error":"invalid_eligibility_request"})
                 db=connect()
                 p=db.execute("SELECT * FROM providers WHERE provider_id=? AND entity_id=?",(pid,eid)).fetchone()
-                ev=db.execute("SELECT * FROM evidence WHERE provider_id=?",(pid,)).fetchall()
+                ev=db.execute("SELECT * FROM evidence WHERE provider_id=? AND subject_type='provider' AND subject_ref=?",(pid,pid)).fetchall()
                 eligible=bool(p and p["status"]=="ACTIVE" and cat in json.loads(p["categories"]) and ev and all(x["scan_status"]=="CLEAN" and x["review_status"]=="APPROVED" and expiry_valid(x["expires_at"]) for x in ev))
                 reasons=[] if eligible else ["PROVIDER_NOT_ACTIVE_OR_NOT_FOUND","CATEGORY_NOT_APPROVED","EVIDENCE_INCOMPLETE_OR_NOT_CLEAN"]
                 audit(db,role,"DISPATCH_ELIGIBILITY_CHECK",pid,{"entity_id":eid,"service_category":cat,"eligible":eligible})
