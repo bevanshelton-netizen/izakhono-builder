@@ -115,7 +115,7 @@ export class FaisReadyFulfillment {
       throw new Error("Entitlement ID is required");
     }
     const code = this.codeGenerator();
-    if (!/^\\d{12}$/.test(code)) throw new Error("Activation code generator returned an invalid code");
+    if (!/^\d{12}$/.test(code)) throw new Error("Activation code generator returned an invalid code");
     const expiresAt = new Date(this.clock().getTime() + 15 * 60 * 1000).toISOString();
     const retry = await this.store.rotateFailedActivationCode({
       entitlementId,
