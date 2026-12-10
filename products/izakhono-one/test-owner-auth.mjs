@@ -81,4 +81,36 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
   const h = harness();
   await assert.rejects(() => h.resolver.resolve("not-a-jwt", legacyToken), /owner_authentication_required/);
 }
+
+{
+  const h = harness({ linked: [{ one_account_id: account.id }], authResponse: { ok: true, body: { ...identity, email: "different@example.test" } } });
+  await assert.rejects(() => h.resolver.resolve(token), /owner_account_identity_mismatch/);
+  assert.equal(h.calls.filter(x => x.path === "rpc/iz_one_owner_recover").length, 0,
+    "a pre-linked account with a different verified email must never trigger recovery");
+}
+{
+  const h = harness({ authResponse: { ok: true, body: null } });
+  await assert.rejects(() => h.resolver.resolve(token), /owner_email_verification_required/);
+}
+{
+  const h = harness();
+  h.resolver = createOwnerResolver({
+    base: "https://project.example/",
+    secret: "server-test-key",
+    db: async () => { throw new Error("database unavailable"); },
+    fetchImpl: async () => ({ ok: true, json: async () => identity })
+  });
+  await assert.rejects(() => h.resolver.resolve(token), /database unavailable/);
+}
+{
+  const h = harness();
+  h.resolver = createOwnerResolver({
+    base: "https://project.example/",
+    secret: "server-test-key",
+    db: async () => [],
+    fetchImpl: async () => { throw new Error("auth service unavailable"); }
+  });
+  await assert.rejects(() => h.resolver.resolve(token), /auth service unavailable/);
+}
+
 console.log("IZAKHONO ONE owner authentication tests: PASS");
