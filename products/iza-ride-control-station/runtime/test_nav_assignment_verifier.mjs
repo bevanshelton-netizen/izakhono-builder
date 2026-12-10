@@ -42,3 +42,17 @@ test('rejects insecure remote URL and missing scope',async()=>{
  const adapter=createNavAssignmentVerifier({baseUrl:'https://nav.internal',dispatchHmacSecret:secret})
  await assert.rejects(adapter.verify({entity_id:'iza-ride'}),/complete assignment/)
 })
+
+test('holds dispatch when assignment verification exceeds the configured timeout',async()=>{
+ const adapter=createNavAssignmentVerifier({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,timeoutMs:100,
+  fetchImpl:(_url,opts)=>new Promise((_resolve,reject)=>{
+   opts.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true})
+  })})
+ await assert.rejects(adapter.verify(request),/timed out or transport failed; dispatch held/)
+})
+test('rejects unsafe assignment timeout configuration and malformed responses',async()=>{
+ assert.throws(()=>createNavAssignmentVerifier({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,timeoutMs:50}),/timeout/)
+ const adapter=createNavAssignmentVerifier({baseUrl:'https://nav.internal',dispatchHmacSecret:secret,
+  fetchImpl:async()=>new Response('{not-json',{status:200})})
+ await assert.rejects(adapter.verify(request),/response was invalid; dispatch held/)
+})
