@@ -2,7 +2,7 @@
 
 ## Required order for every driver offer
 
-The server-side `createDispatchOrchestrator` enforces this sequence:
+The server-side `createDispatchOrchestrator` enforces this sequence. NAV provider eligibility and the private Control Station assignment registry are separate authorities with separate base URLs:
 
 1. Validate entity, provider, driver, vehicle, trip, category and idempotency identifiers.
 2. Call the NAV dispatch gate immediately before offer creation. NAV receives the requested service category and must confirm that the provider is ACTIVE and currently eligible for that exact category.
@@ -17,7 +17,7 @@ The private Control Station registry now persists first-class, entity-scoped dri
 
 ## Service-category scope
 
-NAV now receives the requested category with every dispatch eligibility check. The registry rejects unsupported categories and returns SAFE_HOLD if the provider did not register that category. Category-specific vehicle review checks are applied to the requested service category. Activation without a requested category continues to validate all declared offerings.
+The configured NAV eligibility service receives the requested category with every dispatch eligibility check. The registry rejects unsupported categories and returns SAFE_HOLD if the provider did not register that category. Category-specific vehicle review checks are applied to the requested service category. Activation without a requested category continues to validate all declared offerings.
 
 ## Integration boundary
 
@@ -30,18 +30,18 @@ Tests cover call ordering, NAV outage, provider/category rejection, assignment m
 
 The provider registry and first-class driver/vehicle assignment tables are implemented in `runtime/provider_registry.py` and exposed by the authenticated `runtime/server.py` private Control Station runtime. They are not endpoints in the public map/navigation HTTP engine under `products/izakhono-nav/engine/server.js`. The NAV provider and vehicle-inspection pages are browser previews only and do not submit records.
 
-Accordingly, `createNavBackedDispatchOrchestrator({ navBaseUrl, ... })` must receive the base URL of the authenticated private Control Station registry runtime (or an approved private reverse-proxy route to it), because both eligibility and assignment verification paths are served there. It must never be pointed at the public NAV map engine or called from a browser. The runtime currently defaults to loopback `127.0.0.1:9987`; no private network route, TLS termination, production credentials or remote runtime connectivity has been configured or verified. Until that private route exists, this is a tested source-level composition, not a reachable live NAV authorization service.
+Accordingly, ``createNavBackedDispatchOrchestrator({ navBaseUrl, registryBaseUrl, ... })` uses `navBaseUrl` only for provider/category eligibility and `registryBaseUrl` only for authenticated driver/vehicle assignment verification on the private Control Station runtime (or an approved private reverse-proxy route). Do not reuse either URL for the other service, point the registry URL at the public NAV map engine, or call the registry from a browser. The runtime currently defaults to loopback `127.0.0.1:9987`; no private network route, TLS termination, production credentials or remote runtime connectivity has been configured or verified. Until that private route exists, this is a tested source-level composition, not a reachable live NAV authorization service.
 
 ## Private registry assignment lifecycle — implemented in source
 
-The private NAV registry now persists first-class driver/vehicle assignments:
+The private Control Station registry now persists first-class driver/vehicle assignments:
 - Registry principal submits an assignment for a provider-owned driver and vehicle and a registered service category.
 - New assignments enter PENDING_REVIEW; they are not dispatchable.
 - A separately authenticated reviewer may APPROVE or REJECT. Approval rechecks the provider's current category-specific eligibility and evidence before activation.
 - Active assignments are unique per entity, driver/category and vehicle/category, preventing two active assignments for the same driver or vehicle within the same service category while allowing a vehicle/driver pair to be approved for additional categories.
 - Reviewers can suspend an active assignment. Expiry is checked on every dispatch verification and expired assignments are marked EXPIRED.
 - Assignment verification requires exact entity/provider/driver/vehicle/category match and rechecks current provider eligibility.
-- All submission, review, suspension and expiry actions are written to NAV's append-only provider audit.
+- All submission, review, suspension and expiry actions are written to the private registry's append-only provider audit.
 
 Authenticated routes:
 - `POST /v1/assignments` — registry role, create PENDING_REVIEW assignment.
@@ -49,4 +49,4 @@ Authenticated routes:
 - `POST /v1/assignments/{assignment_id}/suspend` — reviewer role, suspend active assignment.
 - `POST /v1/assignments/verify` — dispatch role, exact-scope live verification.
 
-`nav-assignment-verifier.mjs` is the signed, uncached client adapter for the verification route. `nav-dispatch-composition.mjs` now composes it with the provider eligibility gate and dispatch orchestrator. The final durable offer writer remains injected and is not yet connected to a live dispatch service.
+`nav-assignment-verifier.mjs` is the signed, uncached client adapter for the private Control Station verification route. `nav-dispatch-composition.mjs` now composes it with the provider eligibility gate and dispatch orchestrator. The final durable offer writer remains injected and is not yet connected to a live dispatch service.
