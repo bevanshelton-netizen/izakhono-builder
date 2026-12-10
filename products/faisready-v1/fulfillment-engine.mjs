@@ -1,4 +1,4 @@
-import { createHash, randomInt } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 
 const COURSE_CATALOG = Object.freeze({
   RE5_COMPLETE: Object.freeze({
@@ -10,7 +10,7 @@ const COURSE_CATALOG = Object.freeze({
 });
 
 function digest(code, pepper) {
-  return createHash("sha256").update(pepper).update(":").update(code).digest("hex");
+  return createHmac("sha256", pepper).update(code).digest("hex");
 }
 
 function validEmail(value) {
@@ -44,6 +44,10 @@ export class FaisReadyFulfillment {
     const product = COURSE_CATALOG[order?.productId];
     if (!product) throw new Error("Unknown or inactive FAISReady course product");
     if (payment?.status !== "paid") throw new Error("Payment is not confirmed as paid");
+    if (payment?.provider !== "ikhokha") throw new Error("Payment provider is not the approved iKhokha provider");
+    if (!order?.providerPaymentId || payment?.providerPaymentId !== order.providerPaymentId) {
+      throw new Error("iKhokha payment-link reference does not match the order");
+    }
     if (payment?.signatureVerified !== true) throw new Error("Payment notification signature is not verified");
     if (payment?.referenceMatched !== true) throw new Error("Payment reference does not match the order");
     if (payment?.amountMatched !== true) throw new Error("Payment amount does not match the order");
