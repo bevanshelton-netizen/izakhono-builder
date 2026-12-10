@@ -14,7 +14,7 @@ on:
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
       - ".github/workflows/faisready-fulfillment-ci.yml"
   push:
-    branches: [main]
+    branches: [main, "feat/faisready-paid-learner-fulfillment"]
     paths:
       - "products/faisready-v1/fulfillment-engine.mjs"
       - "products/faisready-v1/fulfillment-engine.test.mjs"
