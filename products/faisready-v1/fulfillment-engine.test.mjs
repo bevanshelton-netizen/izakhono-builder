@@ -59,6 +59,7 @@ test("creates a pending RE5 entitlement and emails a short-lived one-time code",
   assert.equal(result.status, "ACCESS_EMAIL_SENT");
   assert.equal(state.mail.to, "learner@example.org");
   assert.equal(state.mail.activationCode, "123456789012");
+  assert.equal(state.mail.idempotencyKey, "faisready:ent_1:access-v1");
   assert.equal(state.mail.expiresAt, "2026-12-10T10:15:00.000Z");
   assert.equal(state.sent.length, 1);
   assert.equal(state.entitlements.get("FR-ORDER-1").activationCodeHash.includes("123456789012"), false);
