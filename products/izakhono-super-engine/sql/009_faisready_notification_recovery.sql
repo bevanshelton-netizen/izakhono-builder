@@ -96,3 +96,26 @@ $faisready_resolve$;
 revoke all on function faisready_rotate_failed_activation_code(text,char,timestamptz,timestamptz) from public;
 revoke all on function faisready_enqueue_owner_exception(text,text,text,jsonb,timestamptz) from public;
 revoke all on function faisready_resolve_owner_exception(text,timestamptz) from public;
+
+create or replace function faisready_list_open_owner_exceptions(
+  p_limit integer default 50
+) returns table (
+  id bigint,
+  entitlement_id text,
+  payment_reference text,
+  exception_type text,
+  detail jsonb,
+  created_at timestamptz
+)
+language sql
+security definer
+set search_path = public, pg_temp
+as $faisready_list$
+  select e.id, e.entitlement_id, e.payment_reference, e.exception_type, e.detail, e.created_at
+    from faisready_owner_exceptions e
+   where e.status = 'open'
+   order by e.created_at asc
+   limit greatest(1, least(coalesce(p_limit, 50), 200));
+$faisready_list$;
+
+revoke all on function faisready_list_open_owner_exceptions(integer) from public;
