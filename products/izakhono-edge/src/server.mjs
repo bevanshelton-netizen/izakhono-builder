@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { Pool } from "pg";
-import { validateHostname, validateOrigin, validatePolicy, evaluateRequest } from "./policy.mjs";
+import { validateHostname, validateOrigin, validateOriginDns, validatePolicy, evaluateRequest } from "./policy.mjs";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX || 10), ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
 const now = () => new Date().toISOString();
@@ -173,7 +173,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/routes" && req.method === "POST") {
       const input = await readBody(req);
-      if (!input.domainId || !validateOrigin(input.originUrl)) return json(res, 400, { error: "Valid domainId and public HTTP(S) originUrl are required" });
+      if (!input.domainId || !await validateOriginDns(input.originUrl)) return json(res, 400, { error: "Valid HTTP(S) origin resolving only to public IP addresses is required" });
       const domain = await pool.query("SELECT id FROM edge_domains WHERE id=$1", [input.domainId]);
       if (!domain.rowCount) return json(res, 404, { error: "Domain not found" });
       const recordId = id();
