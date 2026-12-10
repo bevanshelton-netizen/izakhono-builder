@@ -88,9 +88,62 @@ export class FaisReadyFulfillment {
       });
       await this.store.markNotificationSent(entitlement.id, this.clock().toISOString());
       return { status: "ACCESS_EMAIL_SENT", entitlementId: entitlement.id };
-    } catch {
+    } catch (error) {
       await this.store.markNotificationFailed(entitlement.id, this.clock().toISOString());
-      return { status: "DELIVERY_FAILED_ALERT_REQUIRED", entitlementId: entitlement.id };
+      await this.store.enqueueOwnerException?.({
+        entitlementId: entitlement.id,
+        paymentReference: payment.externalTransactionId,
+        exceptionType: "learner_access_email_failed",
+        detail: { errorClass: error?.name || "NotificationError" },
+        createdAt: this.clock().toISOString(),
+      });
+      return { status: "DELIVERY_FAILED_OWNER_QUEUE", entitlementId: entitlement.id };
+    }
+  }
+
+  /**
+   * Controlled recovery for an email that definitively failed. The store must
+   * atomically replace the old digest and return the entitlement's verified
+   * destination/course. The notifier must support idempotency keys; no code is
+   * placed in a URL, log, or owner exception record.
+   */
+  async retryFailedNotification(entitlementId) {
+    if (typeof entitlementId !== "string" || !entitlementId.trim()) {
+      throw new Error("Entitlement ID is required");
+    }
+    const code = this.codeGenerator();
+    if (!/^\\d{12}$/.test(code)) throw new Error("Activation code generator returned an invalid code");
+    const expiresAt = new Date(this.clock().getTime() + 15 * 60 * 1000).toISOString();
+    const retry = await this.store.rotateFailedActivationCode({
+      entitlementId,
+      activationCodeHash: digest(code, this.pepper),
+      activationCodeExpiresAt: expiresAt,
+      rotatedAt: this.clock().toISOString(),
+    });
+    if (!retry) return { status: "NOT_RETRYABLE" };
+
+    try {
+      await this.notifier.sendCourseAccess({
+        to: retry.customerEmail,
+        courseName: retry.courseName,
+        activationCode: code,
+        expiresAt,
+        paymentReference: retry.paymentReference,
+        idempotencyKey: `faisready:${entitlementId}:recovery:${retry.recoveryVersion}`,
+      });
+      await this.store.markNotificationSent(entitlementId, this.clock().toISOString());
+      await this.store.resolveOwnerException?.(entitlementId, this.clock().toISOString());
+      return { status: "RECOVERY_EMAIL_SENT", entitlementId };
+    } catch (error) {
+      await this.store.markNotificationFailed(entitlementId, this.clock().toISOString());
+      await this.store.enqueueOwnerException?.({
+        entitlementId,
+        paymentReference: retry.paymentReference,
+        exceptionType: "learner_access_email_recovery_failed",
+        detail: { errorClass: error?.name || "NotificationError" },
+        createdAt: this.clock().toISOString(),
+      });
+      return { status: "RECOVERY_FAILED_OWNER_QUEUE", entitlementId };
     }
   }
 
