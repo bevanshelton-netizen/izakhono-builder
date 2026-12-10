@@ -12,7 +12,8 @@ const WORKSPACE_ROOT = process.env.NODE01_WORKSPACE_ROOT || path.join(DATA_DIR, 
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const UI_FILE = path.join(process.cwd(), 'public', 'computer.html');
 const TOKEN = process.env.NODE01_TOKEN || '';
-// NODE01 is a stable software identity. Hostname is telemetry only and may change on migration.\nconst NODE_ID = process.env.NODE_ID || 'NODE01-SW';
+// NODE01 is a stable software identity. Hostname is telemetry only and may change on migration.
+const NODE_ID = process.env.NODE_ID || 'NODE01-SW';
 const state = { workspaces: [], jobs: [] };
 
 async function loadState() {
