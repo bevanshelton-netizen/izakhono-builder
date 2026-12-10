@@ -369,6 +369,8 @@ async function nodeDb(path,method="GET",body,prefer){
   const params=new URLSearchParams(query);
   let action="",nodeId=null,payload={};
   if(resource==="service_overview"&&method==="GET")action="service_overview";
+  else if(resource==="audit_events"&&method==="GET")action="audit_status";
+  else if(resource==="audit_events"&&method==="POST"){action="audit_event_insert";payload=body||{};}
   else if(resource==="node_control_credentials"&&method==="GET")action="control_credentials";
   else if(resource==="node_agent_credentials"&&method==="GET"){
    action="agent_credential_get";const filter=params.get("node_id")||"";nodeId=filter.startsWith("eq.")?filter.slice(3):null;
@@ -421,9 +423,10 @@ function nodeFortress(action,resource,sensitive=true,principal){
  const grants=perms[p.role]||[],allowed=grants.includes("*")||grants.includes(action);
  return{decision:allowed?"allow":"deny",reason:allowed?"authorization_granted":"permission_denied",gate:"FORTRESS",principal:{id:p.id,role:p.role}};
 }
-async function nodeControlEvent(nodeId,eventType,payload={},correlationId=null){
- const r=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,payload},"return=minimal");
- return r.ok;
+async function nodeControlEvent(nodeId,eventType,payload={},correlationId=null,actorUserId=null,actorType="node_agent"){
+ // The RPC writes node_events and audit_events atomically; either both commit or neither does.
+ const event=await nodeDb("node_events","POST",{node_id:nodeId,event_type:eventType,correlation_id:correlationId,actor_user_id:actorUserId,actor_type:actorType,payload},"return=minimal");
+ return event.ok&&event.data?.audit_event_recorded===true;
 }
 async function nodeControlNode(nodeId){
  const r=await nodeDb("node_registry?select=*&node_id=eq."+encodeURIComponent(nodeId)+"&limit=1");
@@ -457,7 +460,7 @@ async function nodeControl(req,b){
   if(existing.node)return json({ok:false,reason:"node_already_registered"},409);
   const now=new Date().toISOString(),nodeToken=rand(32);
   const node={node_id:nodeId,environment:["production","staging","development"].includes(String(payload.environment))?String(payload.environment):"production",capabilities:Array.isArray(payload.capabilities)?payload.capabilities.map(x=>txt(x,80)).filter(Boolean).slice(0,40):[],runtime_version:txt(payload.runtime_version,80)||"unknown",state:"registered",health:"unknown",security_posture:"unknown",last_seen_at:null,revision:null,registered_at:now,desired_workload:null,metadata:{registered_by:"izakhono-one-control"}};
-  const audit_event_recorded=await nodeControlEvent(nodeId,"node.register.requested",{environment:node.environment,capabilities:node.capabilities});
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.register.requested",{environment:node.environment,capabilities:node.capabilities},null,principal.id,"owner");
   if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
   const saved=await nodeControlSave(node);
   if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
@@ -491,7 +494,7 @@ async function nodeControl(req,b){
   if(["draining","offline"].includes(String(current.node.state)))return json({ok:false,reason:"node_not_deployable"},409);
   if(current.node.health!=="healthy")return json({ok:false,reason:"node_not_healthy"},409);
   if(current.node.security_posture!=="ready")return json({ok:false,reason:"node_security_posture_not_ready"},409);
-  const audit_event_recorded=await nodeControlEvent(nodeId,"workload.authorization.requested",{revision,gate:gate.gate},typeof payload.correlation_id==="string"?payload.correlation_id:null);
+  const audit_event_recorded=await nodeControlEvent(nodeId,"workload.authorization.requested",{revision,gate:gate.gate},typeof payload.correlation_id==="string"?payload.correlation_id:null,principal.id,"owner");
   if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
   const saved=await nodeControlSave({...current.node,desired_workload:{revision,authorized_at:new Date().toISOString()}});
   if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
@@ -515,7 +518,7 @@ async function nodeControl(req,b){
   const gate=nodeFortress("manage","service:node-control:"+nodeId,true,principal);
   if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
   const current=await nodeControlNode(nodeId);if(!current.ok)return json({ok:false,reason:current.reason},current.status);if(!current.node)return json({ok:false,reason:"node_not_registered"},404);
-  const audit_event_recorded=await nodeControlEvent(nodeId,"node.drain.requested",{},typeof payload.correlation_id==="string"?payload.correlation_id:null);
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.drain.requested",{},typeof payload.correlation_id==="string"?payload.correlation_id:null,principal.id,"owner");
   if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
   const saved=await nodeControlSave({...current.node,state:"draining"});
   if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
@@ -536,8 +539,12 @@ Deno.serve(async req=>{
    if(action==="owner_session"){const {a,user}=await owner("",req,txt(b.claim_token,512));if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
    if(action==="command_overview"){
      await owner("",req);
-     const snapshot=await nodeDb("service_overview");
+     const [snapshot,auditSnapshot]=await Promise.all([
+       nodeDb("service_overview"),
+       nodeDb("audit_events")
+     ]);
      if(!snapshot.ok||!snapshot.data)return json({ok:false,error:"command_overview_unavailable"},503);
+     const auditAvailable=auditSnapshot.ok&&auditSnapshot.data?.persistent===true;
      return json({
        ok:true,
        health:{status:"ok"},
@@ -545,7 +552,11 @@ Deno.serve(async req=>{
        runtime:{runtime:Array.isArray(snapshot.data.runtime)?snapshot.data.runtime:[]},
        builder:{internalHealthConfigured:false},
        flow:{internalHealthConfigured:false},
-       fortress:{mode:"prepare_only",audit:{persistent:false}}
+       fortress:{mode:"prepare_only",audit:{
+         persistent:auditAvailable,
+         event_count:auditAvailable?Number(auditSnapshot.data.event_count)||0:null,
+         last_event_at:auditAvailable?auditSnapshot.data.last_event_at||null:null
+       }}
      });
    }
    if(action==="setup"){
