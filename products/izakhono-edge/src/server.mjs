@@ -23,14 +23,14 @@ const authorized = (req, key) => Boolean(key && req.headers.authorization === `B
 function validateDnsRecord(input) {
   if (!input || typeof input !== "object") return "Record must be an object";
   const name = String(input.name || "").trim();
-  if (!(name === "@" || /^(?:\\*|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(name))) return "Use @ or a relative DNS label under the configured zone";
+  if (!(name === "@" || /^(?:\*|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(name))) return "Use @ or a relative DNS label under the configured zone";
   if (!["A", "AAAA", "CNAME", "TXT"].includes(input.record_type)) return "Supported record types are A, AAAA, CNAME and TXT";
   const value = String(input.value || "");
-  if (!value || value.length > 1000 || /[\\r\\n]/.test(value)) return "Invalid DNS record value";
+  if (!value || value.length > 1000 || /[\r\n]/.test(value)) return "Invalid DNS record value";
   if (input.record_type === "A" && isIP(value) !== 4) return "A record requires a valid IPv4 address";
   if (input.record_type === "AAAA" && isIP(value) !== 6) return "AAAA record requires a valid IPv6 address";
-  if (input.record_type === "CNAME" && !validateHostname(value.replace(/\\.$/, ""))) return "CNAME target must be a public hostname";
-  if (input.record_type === "TXT" && /[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]/.test(value)) return "TXT value contains control characters";
+  if (input.record_type === "CNAME" && !validateHostname(value.replace(/\.$/, ""))) return "CNAME target must be a public hostname";
+  if (input.record_type === "TXT" && /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)) return "TXT value contains control characters";
   if (!Number.isInteger(input.ttl ?? 300) || (input.ttl ?? 300) < 30 || (input.ttl ?? 300) > 86400) return "TTL must be 30..86400 seconds";
   return null;
 }
@@ -41,7 +41,7 @@ async function callDnsController(path, method, payload) {
     error.statusCode = 503;
     throw error;
   }
-  const response = await fetch(process.env.IZAKHONO_DNS_API_URL.replace(/\\/$/, "") + path, {
+  const response = await fetch(process.env.IZAKHONO_DNS_API_URL.replace(/\/$/, "") + path, {
     method,
     headers: { "content-type": "application/json", "x-api-key": process.env.IZAKHONO_DNS_API_KEY },
     body: payload ? JSON.stringify(payload) : undefined,
@@ -57,11 +57,11 @@ async function callDnsController(path, method, payload) {
 }
 
 function dnsFqdn(name) {
-  const zone = process.env.EDGE_DNS_ZONE.replace(/\\.$/, "").toLowerCase();
+  const zone = String(process.env.EDGE_DNS_ZONE || "").replace(/\.$/, "").toLowerCase();
   const clean = String(name || "").trim().toLowerCase();
   if (!validateHostname(zone)) throw new Error("EDGE_DNS_ZONE is invalid");
   if (clean === "@") return zone;
-  if (!/^(?:\\*|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(clean)) throw new Error("Invalid relative DNS name");
+  if (!/^(?:\*|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(clean)) throw new Error("Invalid relative DNS name");
   return clean + "." + zone;
 }
 
