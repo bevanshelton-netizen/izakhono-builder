@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${ROOT_DIR}"
 
 if [[ "${EUID}" -ne 0 ]]; then
-  echo "Run inside a disposable Debian 13 build environment with sudo: sudo ./build.sh" >&2
+  echo "Run inside a disposable Debian 13 build environment with sudo: sudo bash ./build.sh" >&2
   exit 1
 fi
 
@@ -29,7 +29,6 @@ lb config \
   --debian-installer live \
   --archive-areas "main contrib non-free-firmware" \
   --security true \
-  --updates true \
   --apt-recommends true \
   --bootappend-live "boot=live components username=izakhono hostname=izakhono-os"
 
