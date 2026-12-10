@@ -24,7 +24,7 @@ services:
     profiles: ["edge"]
     command: ["varnishd", "-F", "-a", ":6081", "-f", "/etc/varnish/default.vcl", "-s", "malloc,128m"]
     volumes:
-      - ./products/izakhono-edge/varnish/default.vcl:/etc/varnish/default.vcl:ro
+      - ../izakhono-edge/varnish/default.vcl:/etc/varnish/default.vcl:ro
     networks: [izakhono]
     depends_on:
       host-runtime:
