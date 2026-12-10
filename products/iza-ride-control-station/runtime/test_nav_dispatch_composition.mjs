@@ -19,10 +19,12 @@ function mockNav() {
   assert.equal(opts.cache,'no-store')
   const payload=JSON.parse(body)
   if(path==='/v1/providers/provider-0001/eligibility') {
+   assert.equal(new URL(url).hostname,'nav.internal')
    assert.deepEqual(payload,{entity_id:'iza-ride',service_category:'standard'})
    return new Response(JSON.stringify({eligible:true,decision:'ELIGIBLE',provider_status:'ACTIVE',reasons:[],policy_version:'nav-1'}),{status:200})
   }
   assert.equal(path,'/v1/assignments/verify')
+  assert.equal(new URL(url).hostname,'registry.internal')
   assert.deepEqual(payload,{entity_id:'iza-ride',provider_id:'provider-0001',driver_ref:'driver-0001',vehicle_ref:'vehicle-0001',service_category:'standard'})
   return new Response(JSON.stringify({...payload,verified:true,status:'ACTIVE',assignment_id:'assignment-0001',
    verified_at:new Date(now).toISOString(),expires_at:new Date(now+60_000).toISOString()}),{status:200})
@@ -30,7 +32,7 @@ function mockNav() {
 }
 test('composes fresh NAV provider and assignment checks before durable offer writer',async()=>{
  const calls=[]
- const orchestrator=createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',
+ const orchestrator=createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',registryBaseUrl:'https://registry.internal',
   dispatchHmacSecret:secret,now:()=>now,fetchImpl:mockNav(),
   createOffer:async offer=>{calls.push(offer);return {created:true}}})
  const result=await orchestrator.createDriverOffer(request)
@@ -49,4 +51,9 @@ test('does not call durable offer writer when NAV assignment verification is hel
   dispatchHmacSecret:secret,now:()=>now,fetchImpl,createOffer:async()=>{offers++}})
  await assert.rejects(orchestrator.createDriverOffer(request),/dispatch held/)
  assert.equal(offers,0)
+})
+
+test('requires a separate private registry URL instead of silently reusing NAV',()=>{
+ assert.throws(()=>createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',
+  dispatchHmacSecret:secret,createOffer:async()=>({created:true})}),/private registry base URL/)
 })
