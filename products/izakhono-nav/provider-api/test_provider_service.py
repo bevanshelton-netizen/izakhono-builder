@@ -46,4 +46,14 @@ class ProviderApiTests(unittest.TestCase):
         self.assertEqual(self.call(path,data,nonce=nonce)[0],201)
         self.assertEqual(self.call(path,{"provider_id":"provider-0004","entity_id":"entity-0004","legal_name":"Replay 2","service_categories":["shared"]},nonce=nonce)[0],401)
 
+    def test_expired_evidence_is_rejected(self):
+        pid="provider-0005"
+        self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0005","legal_name":"Expired Evidence","service_categories":["executive"]})[0],201)
+        code,result=self.call(f"/v1/providers/{pid}/evidence",{"evidence_ref":"evidence-0005","subject_type":"provider","subject_ref":pid,"evidence_type":"provider_identity","sha256":"b"*64,"expires_at":"2000-01-01T00:00:00Z"})
+        self.assertEqual(code,400); self.assertEqual(result["error"],"invalid_evidence_metadata")
+
+    def test_registration_role_cannot_review_evidence(self):
+        code,result=self.call("/v1/providers/provider-0001/reviews/evidence-0001",{"decision":"APPROVED"},"registration")
+        self.assertEqual(code,401); self.assertEqual(result["error"],"unauthorized")
+
 if __name__=="__main__": unittest.main()
