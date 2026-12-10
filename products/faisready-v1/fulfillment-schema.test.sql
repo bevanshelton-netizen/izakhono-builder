@@ -39,9 +39,9 @@ begin
     );
   if v_created <> 0 then raise exception 'Duplicate payment created a second entitlement'; end if;
 
-  update faisready_learner_entitlements
-     set notification_status = 'sent', notification_sent_at = now()
-   where payment_reference = 'FR-SCHEMA-TEST-001';
+  perform id from faisready_set_notification_state(
+    'ent_faisready_schema_test', 'sent', 'mail-ci-accepted', now()
+  );
 
   perform * from faisready_activate_entitlement(
     'schema-test@example.invalid', repeat('c', 64), repeat('d', 64), now()
