@@ -1,4 +1,4 @@
-const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i;
+const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const PRIVATE_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
 
 export function validateHostname(value) {
@@ -14,7 +14,7 @@ export function validateOrigin(value) {
     if (url.username || url.password) return false;
     const host = url.hostname.toLowerCase();
     if (PRIVATE_HOSTS.has(host) || host.endsWith(".local") || host.endsWith(".internal")) return false;
-    if (/^(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.)/.test(host)) return false;
+    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
     return true;
   } catch {
     return false;
@@ -45,11 +45,11 @@ export function validatePolicy(policy) {
 }
 
 const ATTACK_PATTERNS = [
-  /(?:\\.\\.\\/|%2e%2e%2f)/i,
-  /<script[\\s>]/i,
-  /(?:union\\s+select|sleep\\s*\\()/i,
-  /(?:\\bor\\b|\\band\\b)\\s+['"]?\\w+['"]?\\s*=\\s*['"]?\\w+/i,
-  /(?:%00|\\x00)/i
+  /(?:\.\.\/|%2e%2e%2f)/i,
+  /<script[\s>]/i,
+  /(?:union\s+select|sleep\s*\()/i,
+  /(?:\bor\b|\band\b)\s+['"]?\w+['"]?\s*=\s*['"]?\w+/i,
+  /(?:%00|\x00)/i
 ];
 
 export function evaluateRequest(request, policies = [], now = Date.now()) {
@@ -59,8 +59,7 @@ export function evaluateRequest(request, policies = [], now = Date.now()) {
   const active = policies.filter(p => p && p.enabled !== false);
   const reasons = [];
   let action = "ALLOW";
-
-  const block = reason => { if (action !== "BLOCK") action = "BLOCK"; reasons.push(reason); };
+  const block = reason => { action = "BLOCK"; reasons.push(reason); };
 
   if (!validateHostname(url.hostname)) block("INVALID_HOSTNAME");
   if (ATTACK_PATTERNS.some(pattern => pattern.test(url.pathname + url.search))) block("MALICIOUS_REQUEST_PATTERN");

@@ -6,8 +6,7 @@ const id = () => crypto.randomUUID();
 
 function authorized(request, env) {
   const expected = env.EDGE_ADMIN_TOKEN;
-  const supplied = request.headers.get("authorization") || "";
-  return Boolean(expected && supplied === `Bearer ${expected}`);
+  return Boolean(expected && request.headers.get("authorization") === `Bearer ${expected}`);
 }
 
 async function audit(db, actor, action, type, entityId, details = {}) {
@@ -87,10 +86,29 @@ export async function handleRequest(request, env) {
   if (url.pathname === "/api/evaluate" && request.method === "POST") {
     const input = await body(request);
     if (!input?.url) return json({ error: "url is required" }, 400);
-    const policies = await env.DB.prepare("SELECT policy_type,config_json,enabled FROM edge_policies WHERE enabled=1 AND (domain_id IS NULL OR domain_id=(SELECT id FROM edge_domains WHERE hostname=?))")
-      .bind(new URL(input.url).hostname.toLowerCase()).all();
-    const result = evaluateRequest({ url: input.url, method: input.method || "GET", headers: new Headers(input.headers || {}) },
-      (policies.results || []).map(p => ({ type: p.policy_type, config: JSON.parse(p.config_json), enabled: Boolean(p.enabled) })));
+    let hostname;
+    try { hostname = new URL(input.url).hostname.toLowerCase(); } catch { return json({ error: "Invalid URL" }, 400); }
+    const ip = String(input?.headers?.["x-real-ip"] || input?.headers?.["cf-connecting-ip"] || "");
+    const rows = await env.DB.prepare("SELECT id,policy_type,config_json,enabled FROM edge_policies WHERE enabled=1 AND (domain_id IS NULL OR domain_id=(SELECT id FROM edge_domains WHERE hostname=?))")
+      .bind(hostname).all();
+    const policies = [];
+    for (const row of rows.results || []) {
+      const config = JSON.parse(row.config_json);
+      const policy = { type: row.policy_type, config, enabled: Boolean(row.enabled) };
+      if (row.policy_type === "RATE_LIMIT") {
+        const bucketStart = Math.floor(Date.now() / (config.windowSeconds * 1000)) * config.windowSeconds;
+        const bucketKey = `${hostname}:${ip}:${bucketStart}`;
+        const current = await env.DB.prepare("SELECT request_count FROM edge_rate_counters WHERE policy_id=? AND bucket_key=?")
+          .bind(row.id, bucketKey).first();
+        const nextCount = Number(current?.request_count || 0) + 1;
+        await env.DB.prepare("INSERT INTO edge_rate_counters (policy_id,bucket_key,request_count,updated_at) VALUES (?,?,?,?) ON CONFLICT(policy_id,bucket_key) DO UPDATE SET request_count=excluded.request_count,updated_at=excluded.updated_at")
+          .bind(row.id, bucketKey, nextCount, now()).run();
+        policy.counters = { [`${hostname}:${ip}:${Math.floor(Date.now() / (config.windowSeconds * 1000))}`]: nextCount - 1 };
+      }
+      policies.push(policy);
+    }
+    const result = evaluateRequest({ url: input.url, method: input.method || "GET", headers: new Headers(input.headers || {}) }, policies);
+    await audit(env.DB, "edge-gateway", "REQUEST_EVALUATED", "request", id(), { hostname, action: result.action, reasons: result.reasons });
     return json(result, result.action === "BLOCK" ? 403 : 200);
   }
   if (url.pathname === "/api/audit" && request.method === "GET") {
