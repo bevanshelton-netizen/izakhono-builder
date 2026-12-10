@@ -1,5 +1,5 @@
 # Optional overlay for the existing IZAKHONO HOST owned runtime.
-# Start explicitly with --profile edge; this does not change or expose existing public routes.
+# Start explicitly with --profile edge; existing public routes are unchanged.
 services:
   postgres-edge:
     image: postgres:17-alpine
@@ -26,9 +26,12 @@ services:
     profiles: ["edge"]
     environment:
       PORT: 8787
-      DATABASE_URL: postgresql://edge_user:${EDGE_DB_PASSWORD}@postgres-edge:5432/izakhono_edge
+      DATABASE_URL: postgresql://edge_user:${EDGE_DB_PASSWORD:?set EDGE_DB_PASSWORD}@postgres-edge:5432/izakhono_edge
       EDGE_ADMIN_TOKEN: ${EDGE_ADMIN_TOKEN:?set EDGE_ADMIN_TOKEN}
       EDGE_GATEWAY_TOKEN: ${EDGE_GATEWAY_TOKEN:?set EDGE_GATEWAY_TOKEN}
+      IZAKHONO_DNS_API_URL: ${IZAKHONO_DNS_API_URL:-http://izakhono-dns-controller:8080}
+      IZAKHONO_DNS_API_KEY: ${IZAKHONO_DNS_API_KEY:-}
+      EDGE_DNS_ZONE: ${EDGE_DNS_ZONE:-izakhono.africa}
       DB_POOL_MAX: 10
     depends_on:
       postgres-edge:

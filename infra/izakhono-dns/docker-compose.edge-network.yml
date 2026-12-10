@@ -1,0 +1,12 @@
+# Attach the existing DNS API to the HOST network so EDGE can call it privately.
+services:
+  dns-api:
+    networks:
+      dns: {}
+      izakhono: {}
+
+networks:
+  dns: {}
+  izakhono:
+    external: true
+    name: izakhono
