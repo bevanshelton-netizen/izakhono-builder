@@ -56,4 +56,20 @@ class ProviderApiTests(unittest.TestCase):
         code,result=self.call("/v1/providers/provider-0001/reviews/evidence-0001",{"decision":"APPROVED"},"registration")
         self.assertEqual(code,401); self.assertEqual(result["error"],"unauthorized")
 
+    def test_driver_evidence_cannot_activate_provider(self):
+        pid="provider-0006"; eid="entity-0006"; ref="driver-doc-0006"
+        self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":eid,"legal_name":"Driver Evidence Only","service_categories":["standard"]})[0],201)
+        ep=f"/v1/providers/{pid}/evidence"
+        self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"driver","subject_ref":"driver-0006","evidence_type":"driver_identity","sha256":"c"*64})[0],201)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/activate",{},"reviewer")
+        self.assertEqual(code,409); self.assertEqual(result["error"],"evidence_incomplete")
+
+    def test_provider_evidence_must_match_provider_subject(self):
+        pid="provider-0007"
+        self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0007","legal_name":"Subject Binding","service_categories":["business"]})[0],201)
+        code,result=self.call(f"/v1/providers/{pid}/evidence",{"evidence_ref":"provider-doc-0007","subject_type":"provider","subject_ref":"someone-else","evidence_type":"provider_identity","sha256":"d"*64})
+        self.assertEqual(code,400); self.assertEqual(result["error"],"invalid_evidence_metadata")
+
 if __name__=="__main__": unittest.main()
