@@ -6,7 +6,7 @@ function signature(secret, timestamp, nonce, method, path, body) {
   return createHmac('sha256', secret).update(canonical).digest('hex')
 }
 
-/** Authenticated NAV adapter for the authoritative assignment registry. */
+/** Authenticated adapter for the private Control Station assignment registry. */
 export function createNavAssignmentVerifier(config = {}) {
   const baseUrl = String(config.baseUrl || '').replace(/\/+$/, '')
   const secret = String(config.dispatchHmacSecret || '')
@@ -15,14 +15,14 @@ export function createNavAssignmentVerifier(config = {}) {
   const nonce = config.nonce || randomUUID
   const timeoutMs = config.timeoutMs ?? 5000
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
-    throw new Error('NAV assignment timeout must be an integer between 100 and 30000 milliseconds')
+    throw new Error('private registry assignment timeout must be an integer between 100 and 30000 milliseconds')
   }
   if (!baseUrl || secret.length < 32 || typeof fetchImpl !== 'function') {
-    throw new Error('NAV base URL, dispatch HMAC secret and Fetch transport are required')
+    throw new Error('private registry base URL, dispatch HMAC secret and Fetch transport are required')
   }
   const parsed = new URL(baseUrl)
   if (parsed.protocol !== 'https:' && !['localhost','127.0.0.1','::1'].includes(parsed.hostname)) {
-    throw new Error('NAV assignment endpoint must use HTTPS')
+    throw new Error('private registry assignment endpoint must use HTTPS')
   }
   return Object.freeze({
     async verify(request) {
@@ -53,20 +53,20 @@ export function createNavAssignmentVerifier(config = {}) {
         signal: controller.signal,
         })
       } catch {
-        throw new Error('NAV assignment request timed out or transport failed; dispatch held')
+        throw new Error('private registry assignment request timed out or transport failed; dispatch held')
       } finally {
         clearTimeout(timeout)
       }
-      if(!response.ok) throw new Error('NAV assignment verification unavailable ('+response.status+'); dispatch held')
+      if(!response.ok) throw new Error('private registry assignment verification unavailable ('+response.status+'); dispatch held')
       let result
       try { result=await response.json() } catch {
-        throw new Error('NAV assignment response was invalid; dispatch held')
+        throw new Error('private registry assignment response was invalid; dispatch held')
       }
       for(const key of keys) {
-        if(result[key]!==request[key]) throw new Error('NAV assignment scope mismatch; dispatch held')
+        if(result[key]!==request[key]) throw new Error('private registry assignment scope mismatch; dispatch held')
       }
       if(result.verified!==true || result.status!=='ACTIVE' || typeof result.assignment_id!=='string') {
-        throw new Error('NAV assignment is not active and verified; dispatch held')
+        throw new Error('private registry assignment is not active and verified; dispatch held')
       }
       return result
     },
