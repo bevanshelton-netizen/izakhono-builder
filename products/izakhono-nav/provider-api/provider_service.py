@@ -143,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 role=self.auth(raw,path,{"registration"})
                 pid=unquote(m.group(1)); ref=data.get("evidence_ref"); st=data.get("subject_type"); sr=data.get("subject_ref"); et=data.get("evidence_type"); digest=data.get("sha256"); exp=data.get("expires_at")
-                if not ID_RE.fullmatch(pid) or not isinstance(ref,str) or not ID_RE.fullmatch(ref) or st not in {"provider","driver","vehicle"} or not isinstance(sr,str) or not ID_RE.fullmatch(sr) or not isinstance(et,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,63}",et) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or (exp is not None and (not isinstance(exp,str) or not expiry_valid(exp))):
+                if not isinstance(pid,str) or not ID_RE.fullmatch(pid) or not isinstance(ref,str) or not ID_RE.fullmatch(ref) or not isinstance(st,str) or st not in {"provider","driver","vehicle"} or not isinstance(sr,str) or not ID_RE.fullmatch(sr) or not isinstance(et,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,63}",et) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or (exp is not None and (not isinstance(exp,str) or not expiry_valid(exp))):
                     return response(self,400,{"ok":False,"error":"invalid_evidence_metadata"})
                 db=connect()
                 try:
@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 role=self.auth(raw,path,{"scanner"})
                 pid,ref=map(unquote,m.groups()); status=data.get("scan_status")
-                if status not in {"CLEAN","INFECTED","ERROR"}: return response(self,400,{"ok":False,"error":"invalid_scan_status"})
+                if not isinstance(status,str) or status not in {"CLEAN","INFECTED","ERROR"}: return response(self,400,{"ok":False,"error":"invalid_scan_status"})
                 db=connect()
                 cur=db.execute("UPDATE evidence SET scan_status=? WHERE provider_id=? AND evidence_ref=?",(status,pid,ref))
                 if cur.rowcount != 1: db.close(); return response(self,404,{"ok":False,"error":"evidence_not_found"})
@@ -169,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 role=self.auth(raw,path,{"reviewer"})
                 pid,ref=map(unquote,m.groups()); decision=data.get("decision"); reason=data.get("reason","")
-                if decision not in {"APPROVED","REJECTED"} or not isinstance(reason,str) or len(reason)>1000: return response(self,400,{"ok":False,"error":"invalid_review"})
+                if not isinstance(decision,str) or decision not in {"APPROVED","REJECTED"} or not isinstance(reason,str) or len(reason)>1000: return response(self,400,{"ok":False,"error":"invalid_review"})
                 db=connect()
                 cur=db.execute("UPDATE evidence SET review_status=? WHERE provider_id=? AND evidence_ref=?",(decision,pid,ref))
                 if cur.rowcount != 1: db.close(); return response(self,404,{"ok":False,"error":"evidence_not_found"})
@@ -205,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 role=self.auth(raw,path,{"dispatch"})
                 pid=unquote(m.group(1)); eid=data.get("entity_id"); cat=data.get("service_category")
-                if not isinstance(eid,str) or not ID_RE.fullmatch(eid) or cat not in CATEGORIES: return response(self,400,{"ok":False,"error":"invalid_eligibility_request"})
+                if not isinstance(eid,str) or not ID_RE.fullmatch(eid) or not isinstance(cat,str) or cat not in CATEGORIES: return response(self,400,{"ok":False,"error":"invalid_eligibility_request"})
                 db=connect()
                 p=db.execute("SELECT * FROM providers WHERE provider_id=? AND entity_id=?",(pid,eid)).fetchone()
                 ev=db.execute("SELECT * FROM evidence WHERE provider_id=?",(pid,)).fetchall()
