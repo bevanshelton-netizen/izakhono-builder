@@ -8,6 +8,8 @@ on:
       - "products/faisready-v1/fulfillment-schema.test.sql"
       - "products/faisready-v1/learner-access-email.mjs"
       - "products/faisready-v1/learner-access-email.test.mjs"
+      - "products/faisready-v1/postgres-learner-store.mjs"
+      - "products/faisready-v1/postgres-learner-store.test.mjs"
       - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
       - ".github/workflows/faisready-fulfillment-ci.yml"
@@ -55,7 +57,7 @@ jobs:
       - name: Check module syntax
         run: node --check products/faisready-v1/fulfillment-engine.mjs
       - name: Run fail-closed fulfilment and email-template tests
-        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs
+        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs
       - name: Apply portable IZAKHONO payment schema
         run: |
           sudo apt-get update
