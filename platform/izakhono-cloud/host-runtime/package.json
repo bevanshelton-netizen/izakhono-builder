@@ -1,0 +1,21 @@
+{
+  "name": "@izakhono/cloud-host-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx server.ts",
+    "typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM --types node --module NodeNext --moduleResolution NodeNext server.ts migrate.ts ../src/host-api.ts ../src/postgres-repository.ts ../src/resource-engine.ts ../src/host-registry.ts ../src/postgres-resource-ledger.ts postgres-resource-ledger.integration.test.ts",
+    "migrate": "tsx migrate.ts",
+    "integration:postgres": "tsx postgres-resource-ledger.integration.test.ts"
+  },
+  "dependencies": {
+    "pg": "8.16.3",
+    "tsx": "4.20.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/pg": "8.15.5",
+    "typescript": "5.9.2"
+  }
+}

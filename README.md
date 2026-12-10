@@ -80,3 +80,7 @@ Production activation requires an eligible Software NODE, public network reachab
 The system-wide rule is **NODE01 IS SOFTWARE**. NODE01 is a stable logical software/runtime identity, never a server, computer, VM, host, container host or other physical/virtual infrastructure resource. Execution environments are separately managed, explicitly bound and replaceable. This standard applies to every product, repository, workflow, agent, API, installer and deployment:
 
 - [NODE01 Identity Standard](architecture/NODE01-IDENTITY-STANDARD.md)
+
+## IZAKHONO CLOUD — software-defined infrastructure
+
+The owned-first cloud control-plane programme, including IZAKHONO FABRIC workload contracts, the Universal Resource Engine, software-defined tenant networking/IPAM and virtual storage/snapshot lifecycle, is documented in [`platform/izakhono-cloud/SOFTWARE-DEFINED-INFRASTRUCTURE.md`](platform/izakhono-cloud/SOFTWARE-DEFINED-INFRASTRUCTURE.md). These modules are software control-plane foundations; mock adapters do not represent live compute, network dataplanes or physical storage.
