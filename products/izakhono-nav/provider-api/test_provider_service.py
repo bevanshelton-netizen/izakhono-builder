@@ -1,0 +1,45 @@
+import hashlib, hmac, json, os, tempfile, threading, time, unittest, urllib.request, urllib.error
+from http.server import ThreadingHTTPServer
+import provider_service as svc
+
+class ProviderApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp=tempfile.TemporaryDirectory()
+        svc.DB_PATH=os.path.join(cls.tmp.name,"test.sqlite3")
+        svc.SECRETS={r:(r.upper()+"_SECRET_").ljust(40,"x") for r in svc.ROLES}
+        cls.http=ThreadingHTTPServer(("127.0.0.1",0),svc.Handler)
+        cls.thread=threading.Thread(target=cls.http.serve_forever,daemon=True); cls.thread.start()
+        cls.base=f"http://127.0.0.1:{cls.http.server_port}"
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown(); cls.thread.join(); cls.http.server_close(); cls.tmp.cleanup()
+    def call(self,path,payload,role="registration",nonce=None):
+        raw=json.dumps(payload,separators=(",",":")).encode(); ts=str(int(time.time())); nonce=nonce or ("nonce-"+str(time.time_ns()))
+        sig=svc.canonical(svc.SECRETS[role],ts,nonce,"POST",path,raw)
+        req=urllib.request.Request(self.base+path,data=raw,method="POST",headers={"Content-Type":"application/json","X-IZAKHONO-Client":role,"X-IZAKHONO-Timestamp":ts,"X-IZAKHONO-Nonce":nonce,"X-IZAKHONO-Signature":sig})
+        try:
+            with urllib.request.urlopen(req) as r: return r.status,json.loads(r.read())
+        except urllib.error.HTTPError as e: return e.code,json.loads(e.read())
+    def test_provider_lifecycle_and_dispatch_eligibility(self):
+        pid="provider-0001"; eid="entity-0001"; ref="evidence-0001"; path="/v1/providers/register"
+        self.assertEqual(self.call(path,{"provider_id":pid,"entity_id":eid,"legal_name":"Test Fleet","service_categories":["standard"]})[0],201)
+        ep=f"/v1/providers/{pid}/evidence"
+        self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"provider","subject_ref":pid,"evidence_type":"company_registration","sha256":"a"*64})[0],201)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{},"reviewer")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
+        self.assertEqual(code,200); self.assertTrue(result["eligible"]); self.assertEqual(result["decision"],"ELIGIBLE")
+    def test_incomplete_evidence_cannot_activate(self):
+        pid="provider-0002"
+        self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0002","legal_name":"Incomplete","service_categories":["airport"]})[0],201)
+        code,result=self.call(f"/v1/providers/{pid}/activate",{},"reviewer")
+        self.assertEqual(code,409); self.assertEqual(result["error"],"evidence_incomplete")
+    def test_replay_is_rejected(self):
+        nonce="replay-"+str(time.time_ns()); path="/v1/providers/register"
+        data={"provider_id":"provider-0003","entity_id":"entity-0003","legal_name":"Replay","service_categories":["shared"]}
+        self.assertEqual(self.call(path,data,nonce=nonce)[0],201)
+        self.assertEqual(self.call(path,{"provider_id":"provider-0004","entity_id":"entity-0004","legal_name":"Replay 2","service_categories":["shared"]},nonce=nonce)[0],401)
+
+if __name__=="__main__": unittest.main()
