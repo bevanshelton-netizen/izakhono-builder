@@ -92,7 +92,9 @@ export function evaluateRequest(request, policies = [], now = Date.now()) {
       const bucketMs = config.windowSeconds * 1000;
       const bucket = Math.floor(now / bucketMs);
       const key = url.hostname + ":" + ip + ":" + bucket;
-      const count = (policy.counters?.[key] || 0) + 1;
+      const count = Number.isInteger(policy.currentCount)
+        ? policy.currentCount
+        : (policy.counters?.[key] || 0) + 1;
       if (policy.counters) policy.counters[key] = count;
       if (count > config.limit) block("RATE_LIMIT_EXCEEDED");
     }
