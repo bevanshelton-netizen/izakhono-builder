@@ -13,6 +13,10 @@ export function createNavAssignmentVerifier(config = {}) {
   const fetchImpl = config.fetchImpl || globalThis.fetch
   const now = config.now || (() => Date.now())
   const nonce = config.nonce || randomUUID
+  const timeoutMs = config.timeoutMs ?? 5000
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
+    throw new Error('NAV assignment timeout must be an integer between 100 and 30000 milliseconds')
+  }
   if (!baseUrl || secret.length < 32 || typeof fetchImpl !== 'function') {
     throw new Error('NAV base URL, dispatch HMAC secret and Fetch transport are required')
   }
@@ -31,7 +35,11 @@ export function createNavAssignmentVerifier(config = {}) {
       const timestamp=String(Math.floor(now()/1000))
       const requestNonce=String(nonce())
       const sig=signature(secret,timestamp,requestNonce,'POST',path,body)
-      const response=await fetchImpl(baseUrl+path,{
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), timeoutMs)
+      let response
+      try {
+        response=await fetchImpl(baseUrl+path,{
         method:'POST',
         headers:{
           'content-type':'application/json',
@@ -42,9 +50,18 @@ export function createNavAssignmentVerifier(config = {}) {
         },
         body,
         cache:'no-store',
-      })
+        signal: controller.signal,
+        })
+      } catch {
+        throw new Error('NAV assignment request timed out or transport failed; dispatch held')
+      } finally {
+        clearTimeout(timeout)
+      }
       if(!response.ok) throw new Error('NAV assignment verification unavailable ('+response.status+'); dispatch held')
-      const result=await response.json()
+      let result
+      try { result=await response.json() } catch {
+        throw new Error('NAV assignment response was invalid; dispatch held')
+      }
       for(const key of keys) {
         if(result[key]!==request[key]) throw new Error('NAV assignment scope mismatch; dispatch held')
       }
