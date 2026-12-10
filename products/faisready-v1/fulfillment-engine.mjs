@@ -87,23 +87,38 @@ export class FaisReadyFulfillment {
         paymentReference: payment.externalTransactionId,
         idempotencyKey: `faisready:${entitlement.id}:access-v1`,
       });
-      await this.store.markNotificationSent(entitlement.id, this.clock().toISOString());
-      return { status: "ACCESS_EMAIL_SENT", entitlementId: entitlement.id };
     } catch (error) {
-      await Promise.allSettled([
-        this.store.markNotificationFailed(entitlement.id, this.clock().toISOString()),
-        this.store.enqueueOwnerException?.({
-          entitlementId: entitlement.id,
-          paymentReference: payment.externalTransactionId,
-          exceptionType: "learner_access_email_failed",
-          detail: { errorClass: error?.name || "NotificationError" },
-          createdAt: this.clock().toISOString(),
-        }),
-      ]);
-      return { status: "DELIVERY_FAILED_OWNER_QUEUE", entitlementId: entitlement.id };
+      const definitiveFailure = error?.definitive === true;
+      await this.store.enqueueOwnerException?.({
+        entitlementId: entitlement.id,
+        paymentReference: payment.externalTransactionId,
+        exceptionType: definitiveFailure
+          ? "learner_access_email_failed"
+          : "learner_access_email_delivery_unknown",
+        detail: { errorClass: error?.name || "NotificationError" },
+        createdAt: this.clock().toISOString(),
+      });
+      if (definitiveFailure) {
+        await this.store.markNotificationFailed(entitlement.id, this.clock().toISOString());
+        return { status: "DELIVERY_FAILED_OWNER_QUEUE", entitlementId: entitlement.id };
+      }
+      return { status: "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId: entitlement.id };
     }
-  }
 
+    try {
+      await this.store.markNotificationSent(entitlement.id, this.clock().toISOString());
+    } catch (error) {
+      await this.store.enqueueOwnerException?.({
+        entitlementId: entitlement.id,
+        paymentReference: payment.externalTransactionId,
+        exceptionType: "learner_access_email_state_unknown",
+        detail: { errorClass: error?.name || "PersistenceError" },
+        createdAt: this.clock().toISOString(),
+      });
+      return { status: "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId: entitlement.id };
+    }
+    return { status: "ACCESS_EMAIL_SENT", entitlementId: entitlement.id };
+  }
   /**
    * Controlled recovery for an email that definitively failed. The store must
    * atomically replace the old digest and return the entitlement's verified
@@ -134,22 +149,43 @@ export class FaisReadyFulfillment {
         paymentReference: retry.paymentReference,
         idempotencyKey: `faisready:${entitlementId}:recovery:${retry.recoveryVersion}`,
       });
-      await this.store.markNotificationSent(entitlementId, this.clock().toISOString());
-      await this.store.resolveOwnerException?.(entitlementId, this.clock().toISOString());
-      return { status: "RECOVERY_EMAIL_SENT", entitlementId };
     } catch (error) {
-      await Promise.allSettled([
-        this.store.markNotificationFailed(entitlementId, this.clock().toISOString()),
-        this.store.enqueueOwnerException?.({
-          entitlementId,
-          paymentReference: retry.paymentReference,
-          exceptionType: "learner_access_email_recovery_failed",
-          detail: { errorClass: error?.name || "NotificationError" },
-          createdAt: this.clock().toISOString(),
-        }),
-      ]);
-      return { status: "RECOVERY_FAILED_OWNER_QUEUE", entitlementId };
+      const definitiveFailure = error?.definitive === true;
+      await this.store.enqueueOwnerException?.({
+        entitlementId,
+        paymentReference: retry.paymentReference,
+        exceptionType: definitiveFailure
+          ? "learner_access_email_recovery_failed"
+          : "learner_access_email_recovery_delivery_unknown",
+        detail: { errorClass: error?.name || "NotificationError" },
+        createdAt: this.clock().toISOString(),
+      });
+      if (definitiveFailure) {
+        await this.store.markNotificationFailed(entitlementId, this.clock().toISOString());
+        return { status: "RECOVERY_FAILED_OWNER_QUEUE", entitlementId };
+      }
+      return { status: "RECOVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId };
     }
+
+    try {
+      await this.store.markNotificationSent(entitlementId, this.clock().toISOString());
+    } catch (error) {
+      await this.store.enqueueOwnerException?.({
+        entitlementId,
+        paymentReference: retry.paymentReference,
+        exceptionType: "learner_access_email_recovery_state_unknown",
+        detail: { errorClass: error?.name || "PersistenceError" },
+        createdAt: this.clock().toISOString(),
+      });
+      return { status: "RECOVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId };
+    }
+
+    try {
+      await this.store.resolveOwnerException?.(entitlementId, this.clock().toISOString());
+    } catch {
+      return { status: "RECOVERY_EMAIL_SENT_OWNER_REVIEW", entitlementId };
+    }
+    return { status: "RECOVERY_EMAIL_SENT", entitlementId };
   }
 
   async activate({ email, activationCode }) {
