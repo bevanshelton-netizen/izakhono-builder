@@ -2,3 +2,8 @@ project_id = "yfawrenhudjomhnglfhq"
 
 [functions.izakhono-revenue]
 verify_jwt = false
+
+# Mirrors the deployed v21 handler's custom owner/NODE authentication.
+# Keep verify_jwt=false only while the handler's internal auth gates remain enforced.
+[functions.izakhono-one-api]
+verify_jwt = false
