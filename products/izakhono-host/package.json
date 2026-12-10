@@ -1,9 +1,11 @@
 {
   "name": "@izakhono/host",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
-    "typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/index.ts"
+    "typecheck": "tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/index.ts",
+    "check:activation": "node --check runtime/activation/activation-director.mjs",
+    "test:activation": "node --test runtime/activation/activation-director.test.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.2"
