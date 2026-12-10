@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://yfawrenhudjomhnglfhq.supabase.co; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+<meta name="theme-color" content="#087f78">
+<meta name="description" content="Private EDU-BUILD 2027 Events & Experiences proposal review workspace.">
+<title>EDU-BUILD Events | IZAKHONO ONE</title>
+<link rel="stylesheet" href="./edubuild-events.css">
+<script src="./supabase-config.js"></script>
+<script defer src="./edubuild-events.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./command.html">IZAKHONO <b>ONE</b></a>
+  <div class="top-title"><span>EDU-BUILD</span><small>2027 Events & Experiences</small></div>
+  <div class="account"><span id="account-label">Private workspace · Sign in required</span><button id="signout" class="quiet" hidden>Sign out</button></div>
+</header>
+<main class="shell">
+  <section id="auth-panel" class="auth-panel">
+    <div class="eyebrow">INDEPENDENT WORKSPACE</div>
+    <h1>EDU-BUILD 2027<br><em>Events & Experiences</em></h1>
+    <p>This is a private EDU-BUILD workspace. Access is limited to users explicitly authorised by EDU-BUILD. IZAKHONO's own business workspace and records remain separate.</p>
+    <form id="otp-request">
+      <label for="email">Authorised EDU-BUILD email</label>
+      <input id="email" type="email" autocomplete="email" required placeholder="Enter your authorised email">
+      <button class="primary" type="submit">Send sign-in code</button>
+    </form>
+    <form id="otp-verify" hidden>
+      <label for="otp">Six-digit email code</label>
+      <input id="otp" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="8" required>
+      <button class="primary" type="submit">Verify and open workspace</button>
+    </form>
+    <p id="auth-message" class="notice" role="status">No account is granted access by default. An authorised EDU-BUILD identity must be provisioned first.</p>
+  </section>
+
+  <section id="workspace" hidden>
+    <div class="workspace-head">
+      <div><div class="eyebrow">OWNER REVIEW PACK</div><h1>2027 Event Proposals</h1><p>Review each event independently. Edit assumptions, record a decision and print each proposal as its own PDF.</p></div>
+      <div class="workspace-meta"><span id="role-pill" class="pill">Authorised</span><span id="event-count">11 proposals</span></div>
+    </div>
+    <div class="notice warning">Proposal approval is not permission to spend, announce, book suppliers, sell tickets or launch an event. Delivery approval remains blocked until the financial, supplier, venue and safety gates are completed.</div>
+    <div class="layout">
+      <aside class="event-list-panel">
+        <div class="list-head"><h2>Proposals</h2><span id="list-status">Loading…</span></div>
+        <div id="event-list" class="event-list"></div>
+      </aside>
+      <section class="detail-panel">
+        <div id="empty-state" class="empty-state"><span class="empty-mark">◇</span><h2>Select a proposal</h2><p>Each event has its own review and decision record.</p></div>
+        <div id="proposal-view" hidden>
+          <div class="proposal-head">
+            <div><div class="eyebrow" id="proposal-number">PROPOSAL</div><h2 id="proposal-title"></h2><p id="proposal-date" class="muted"></p></div>
+            <div class="proposal-actions"><button id="print-pdf" class="secondary">Print / Save PDF</button></div>
+          </div>
+          <div class="status-row"><span id="status-pill" class="pill">Review</span><span id="version-label" class="muted"></span></div>
+          <div class="field-grid">
+            <label class="wide">Event title<input id="field-title"></label>
+            <label>Proposed date<input id="field-date" type="date"></label>
+            <label class="wide">Date notes<input id="field-date_note"></label>
+            <label class="wide">Primary audience<textarea id="field-audience" rows="2"></textarea></label>
+            <label class="wide">Event concept<textarea id="field-concept" rows="4"></textarea></label>
+            <label class="wide">Suggested format<textarea id="field-format" rows="3"></textarea></label>
+            <label class="wide">Revenue opportunities<textarea id="field-revenue" rows="5" placeholder="One item per line"></textarea></label>
+            <label class="wide">Main cost headings<textarea id="field-costs" rows="5" placeholder="One item per line"></textarea></label>
+            <label class="wide">Delivery approach<textarea id="field-delivery" rows="5" placeholder="One step per line"></textarea></label>
+            <label class="wide">Risks and controls<textarea id="field-risks" rows="4" placeholder="One item per line"></textarea></label>
+            <label class="wide">Success measures<textarea id="field-measures" rows="4" placeholder="One measure per line"></textarea></label>
+            <label class="wide">CEO recommendation<textarea id="field-recommendation" rows="3"></textarea></label>
+          </div>
+          <div class="actions">
+            <button id="save-changes" class="primary">Save proposal changes</button>
+            <span id="save-message" class="muted" role="status"></span>
+          </div>
+          <section class="decision-panel">
+            <h3>Owner's decision</h3>
+            <p class="muted">This records a review decision only. It does not authorise expenditure or event launch.</p>
+            <label for="decision-note">Decision note / conditions</label>
+            <textarea id="decision-note" rows="2" placeholder="Record changes required or conditions for development"></textarea>
+            <div class="actions">
+              <button data-decision="approved_for_development" class="primary owner-action">Approve for development</button>
+              <button data-decision="revision_required" class="secondary owner-action">Request revisions</button>
+              <button data-decision="deferred" class="secondary owner-action">Defer</button>
+              <button data-decision="declined" class="danger owner-action">Decline</button>
+            </div>
+            <details class="delivery-gate">
+              <summary>Separate delivery approval gate</summary>
+              <p>Only complete this after a full budget, cash plan and operational checks are documented and verified.</p>
+              <div id="gate-list" class="gate-list"></div>
+              <button id="approve-delivery" class="danger owner-action">Approve for delivery</button>
+              <small id="gate-message">All seven checks are required. No check is pre-selected.</small>
+            </details>
+          </section>
+          <section class="audit-panel"><h3>Decision history</h3><ol id="audit-list"></ol></section>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+<footer>EDU-BUILD INSTITUTE SHELTON CAMPUSES · Independent ownership · Powered by IZAKHONO ONE · Private review workspace</footer>
+</body>
+</html>
