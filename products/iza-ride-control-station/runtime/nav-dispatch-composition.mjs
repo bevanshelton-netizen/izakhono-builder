@@ -3,19 +3,25 @@ import { createNavAssignmentVerifier } from './nav-assignment-verifier.mjs'
 import { createDispatchOrchestrator } from './dispatch-orchestrator.mjs'
 
 /**
- * Production composition boundary. Both NAV calls are fresh, authenticated
- * and fail closed. The offer writer remains an injected durable adapter.
+ * Dispatch composition across two distinct authorities:
+ * public/private NAV eligibility API and private Control Station registry.
+ * The offer writer remains an injected durable adapter.
  */
 export function createNavBackedDispatchOrchestrator(config = {}) {
   const shared = {
-    baseUrl: config.navBaseUrl,
     dispatchHmacSecret: config.dispatchHmacSecret,
     fetchImpl: config.fetchImpl,
     now: config.now,
     timeoutMs: config.timeoutMs,
   }
-  const navGate = createNavDispatchGate(shared)
-  const assignmentVerifier = createNavAssignmentVerifier(shared)
+  const navGate = createNavDispatchGate({
+    ...shared,
+    baseUrl: config.navBaseUrl,
+  })
+  const assignmentVerifier = createNavAssignmentVerifier({
+    ...shared,
+    baseUrl: config.registryBaseUrl,
+  })
   return createDispatchOrchestrator({
     navGate,
     verifyAssignment: request => assignmentVerifier.verify(request),
