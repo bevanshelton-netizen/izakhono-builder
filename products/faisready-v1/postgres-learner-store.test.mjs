@@ -48,6 +48,7 @@ test("uses atomic database functions for notification, activation and refund", a
   const db = makeDb([
     { rows: [{ id: "ent_1" }] },
     { rows: [{ id: "ent_1" }] },
+    { rows: [] },
     { rows: [{ revoked_count: 1 }] },
   ]);
   const store = new PostgresFaisReadyLearnerStore({ db, emailRatePepper: "r".repeat(40) });
