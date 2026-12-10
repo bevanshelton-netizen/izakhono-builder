@@ -18,6 +18,7 @@ IZAKHONO EDGE is the owned-first alternative to a managed edge platform. It unif
 - Authenticated control API and operator dashboard.
 - Caddy forward-auth integration for request policy enforcement.
 - Atomic PostgreSQL rate-limit counters, hostname/origin validation, method allow-lists, IP rules, path rules and common exploit-pattern checks.
+- Origin staging resolves hostnames and rejects any non-public A/AAAA result; unresolved names fail closed. This is only a registration-time check.
 - Optional private Varnish edge-cache tier with authenticated/dynamic request bypass and short HTML/static asset TTLs.
 - Adapter to the existing IZAKHONO DNS controller for A, AAAA, CNAME and TXT changes and authoritative resolution, scoped to one configured zone.
 - Capability endpoint separates configured adapters from verified global anycast, CDN, volumetric DDoS scrubbing and public protection.
@@ -76,7 +77,7 @@ The service is private on the existing izakhono Docker network; it does not publ
 
 The optional Varnish service is a local cache tier, not a multi-region CDN. It bypasses authenticated, cookie-bearing and dynamic API requests. The Caddy forward-auth snippet sends approved traffic through this cache. Cache invalidation and content-purge controls are not yet exposed in the admin API.
 
-The Caddy forward-auth snippet must be added only to an explicitly selected, tested site block after domain and origin verification. Existing HOST public routes are not automatically put behind the new policy engine.
+The Caddy forward-auth snippet must be added only to an explicitly selected, tested site block after domain and origin verification. Before any route is enabled, the eventual proxy connector must also pin and revalidate the resolved origin address at connection time (or enforce equivalent outbound network ACLs); staging-time DNS checks alone do not prevent DNS rebinding. The gateway must remain fail-closed if EDGE or its database is unavailable. Existing HOST public routes are not automatically put behind the new policy engine.
 
 ## Production boundaries
 
