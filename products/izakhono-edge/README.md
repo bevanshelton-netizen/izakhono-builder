@@ -18,6 +18,7 @@ IZAKHONO EDGE is the owned-first alternative to a managed edge platform. It unif
 - Authenticated control API and operator dashboard.
 - Caddy forward-auth integration for request policy enforcement.
 - Atomic PostgreSQL rate-limit counters, hostname/origin validation, method allow-lists, IP rules, path rules and common exploit-pattern checks.
+- Optional private Varnish edge-cache tier with authenticated/dynamic request bypass and short HTML/static asset TTLs.
 - Adapter to the existing IZAKHONO DNS controller for A, AAAA, CNAME and TXT changes and authoritative resolution, scoped to one configured zone.
 - Capability endpoint separates configured adapters from verified global anycast, CDN, volumetric DDoS scrubbing and public protection.
 - Optional Docker Compose overlay for the existing IZAKHONO HOST runtime and Node 22 CI tests.
@@ -72,6 +73,8 @@ The optional overlay docker-compose.edge.yml creates a separate PostgreSQL datab
     docker compose -f products/izakhono-host/docker-compose.owned.yml -f products/izakhono-edge/docker-compose.edge.yml --profile edge up -d edge-control-plane
 
 The service is private on the existing izakhono Docker network; it does not publish port 8787 to the Internet. The existing DNS API must also be attached to that network using infra/izakhono-dns/docker-compose.edge-network.yml, and its API key must be provided to EDGE through the secret manager. This does not publish the DNS API publicly. These are activation instructions, not proof that the services have been started.
+
+The optional Varnish service is a local cache tier, not a multi-region CDN. It bypasses authenticated, cookie-bearing and dynamic API requests. The Caddy forward-auth snippet sends approved traffic through this cache. Cache invalidation and content-purge controls are not yet exposed in the admin API.
 
 The Caddy forward-auth snippet must be added only to an explicitly selected, tested site block after domain and origin verification. Existing HOST public routes are not automatically put behind the new policy engine.
 

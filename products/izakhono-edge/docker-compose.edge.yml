@@ -18,6 +18,23 @@ services:
       timeout: 5s
       retries: 10
 
+  edge-cache:
+    image: varnish:7.6-alpine
+    restart: unless-stopped
+    profiles: ["edge"]
+    command: ["varnishd", "-F", "-a", ":6081", "-f", "/etc/varnish/default.vcl", "-s", "malloc,128m"]
+    volumes:
+      - ./products/izakhono-edge/varnish/default.vcl:/etc/varnish/default.vcl:ro
+    networks: [izakhono]
+    depends_on:
+      host-runtime:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "varnishadm ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   edge-control-plane:
     build:
       context: ../izakhono-edge
