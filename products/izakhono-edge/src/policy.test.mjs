@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateHostname, validateOrigin, validatePolicy, evaluateRequest } from "./policy.mjs";
+
+test("accepts public hostnames and rejects localhost", () => {
+  assert.equal(validateHostname("edge.izakhono.africa"), true);
+  assert.equal(validateHostname("localhost"), false);
+  assert.equal(validateHostname("bad host"), false);
+});
+
+test("rejects private or credential-bearing origins", () => {
+  assert.equal(validateOrigin("https://origin.example.com"), true);
+  assert.equal(validateOrigin("http://127.0.0.1:8080"), false);
+  assert.equal(validateOrigin("https://user:pass@example.com"), false);
+});
+
+test("validates policy configuration", () => {
+  assert.equal(validatePolicy({ type: "RATE_LIMIT", config: { limit: 100, windowSeconds: 60 } }).ok, true);
+  assert.equal(validatePolicy({ type: "RATE_LIMIT", config: { limit: 0, windowSeconds: 60 } }).ok, false);
+  assert.equal(validatePolicy({ type: "METHODS", config: { allow: ["GET", "POST"] } }).ok, true);
+});
+
+test("blocks malicious paths and disallowed methods", () => {
+  const policies = [{ type: "METHODS", enabled: true, config: { allow: ["GET"] } }];
+  const method = evaluateRequest({ url: "https://shop.example.com/account", method: "POST", headers: new Headers() }, policies);
+  assert.equal(method.action, "BLOCK");
+  assert.ok(method.reasons.includes("METHOD_NOT_ALLOWED"));
+  const traversal = evaluateRequest({ url: "https://shop.example.com/%2e%2e%2fetc/passwd", method: "GET", headers: new Headers() });
+  assert.equal(traversal.action, "BLOCK");
+  assert.ok(traversal.reasons.includes("MALICIOUS_REQUEST_PATTERN"));
+});
+
+test("blocks explicit IP deny rules", () => {
+  const result = evaluateRequest(
+    { url: "https://shop.example.com/", method: "GET", headers: new Headers({ "cf-connecting-ip": "203.0.113.5" }) },
+    [{ type: "IP_ALLOW_DENY", enabled: true, config: { deny: ["203.0.113.5"], allow: [] } }]
+  );
+  assert.equal(result.action, "BLOCK");
+  assert.ok(result.reasons.includes("IP_DENIED"));
+});

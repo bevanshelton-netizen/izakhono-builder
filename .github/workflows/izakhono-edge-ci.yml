@@ -1,0 +1,29 @@
+name: IZAKHONO EDGE CI
+
+on:
+  push:
+    paths:
+      - 'products/izakhono-edge/**'
+      - '.github/workflows/izakhono-edge-ci.yml'
+  pull_request:
+    paths:
+      - 'products/izakhono-edge/**'
+      - '.github/workflows/izakhono-edge-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  edge-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check products/izakhono-edge/src/policy.mjs
+          node --check products/izakhono-edge/src/worker.mjs
+      - name: Policy tests
+        run: node --test products/izakhono-edge/src/policy.test.mjs
