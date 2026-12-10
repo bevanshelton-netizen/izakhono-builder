@@ -20,7 +20,7 @@ Secrets are role-specific, at least 32 characters, and must be provisioned throu
 - `reviewer`: approve/reject evidence and activate a provider.
 - `dispatch`: perform a fresh eligibility check for a provider, entity and category.
 
-Activation requires at least one evidence record and every registered evidence item to be CLEAN and APPROVED. Eligibility is checked live and is not cached. Provider status remains UNDER_REVIEW until reviewer activation.
+Activation requires at least one evidence record and every registered evidence item to be CLEAN, APPROVED and unexpired. A reviewer can suspend an active provider immediately. Eligibility is checked live and is not cached. Provider status remains UNDER_REVIEW until reviewer activation.
 
 ## API
 - `GET /healthz`
@@ -29,6 +29,7 @@ Activation requires at least one evidence record and every registered evidence i
 - `POST /v1/providers/{provider_id}/evidence/{evidence_ref}/scan-result`
 - `POST /v1/providers/{provider_id}/reviews/{evidence_ref}`
 - `POST /v1/providers/{provider_id}/activate`
+- `POST /v1/providers/{provider_id}/suspend`
 - `POST /v1/providers/{provider_id}/eligibility`
 
-This is a first implementation foundation, not a claim of production readiness. Before launch add formal schema migrations, key rotation and vault integration, retention/expiry enforcement, subject-level completeness policy per provider class, operational backup/restore tests, external security review and full end-to-end NAV/IZA RIDE integration tests.
+This is a first implementation foundation, not a claim of production readiness. Before launch add formal schema migrations, key rotation and vault integration, subject-level completeness policy per provider class, operational backup/restore tests, external security review and full end-to-end NAV/IZA RIDE integration tests.
