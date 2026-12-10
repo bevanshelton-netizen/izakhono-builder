@@ -196,8 +196,49 @@ begin
 end;
 $$;
 
+
+create or replace function faisready_set_notification_state(
+  p_entitlement_id text,
+  p_notification_status text,
+  p_provider_message_id text default null,
+  p_now timestamptz default now()
+) returns setof faisready_learner_entitlements
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_row faisready_learner_entitlements%rowtype;
+  v_event text;
+begin
+  if p_notification_status not in ('sent','failed') then
+    raise exception 'Invalid notification status';
+  end if;
+
+  update faisready_learner_entitlements
+     set notification_status = p_notification_status,
+         notification_sent_at = case when p_notification_status = 'sent' then p_now else null end,
+         notification_provider_id = case when p_notification_status = 'sent' then p_provider_message_id else null end,
+         updated_at = p_now
+   where id = p_entitlement_id
+     and status = 'pending_activation'
+  returning * into v_row;
+
+  if not found then
+    raise exception 'Pending FAISReady entitlement not found';
+  end if;
+
+  v_event := case when p_notification_status = 'sent' then 'notification.sent' else 'notification.failed' end;
+  insert into faisready_fulfillment_audit(entitlement_id, payment_reference, event_type)
+  values (v_row.id, v_row.payment_reference, v_event);
+
+  return next v_row;
+end;
+$;
+
 -- Do not grant execute to PUBLIC. Grant only to the trusted FAISReady service role
 -- after creating that role in the owned runtime and confirming its secret handling.
 revoke all on function faisready_create_pending_entitlement(text,text,text,text,text,char,timestamptz) from public;
 revoke all on function faisready_activate_entitlement(text,char,char,timestamptz) from public;
 revoke all on function faisready_revoke_entitlement(text,text,timestamptz) from public;
+revoke all on function faisready_set_notification_state(text,text,text,timestamptz) from public;
