@@ -26,7 +26,7 @@ export function isPublicAddress(address) {
     if (isIP(tail) === 4) return isPublicIPv4(tail);
     return false;
   }
-  return /^2[0-9a-f]{3}:/.test(value) && !value.startsWith('2001:db8:');
+  return /^[23][0-9a-f]{3}:/.test(value) && !value.startsWith('2001:db8:');
 }
 
 function isPrivateLiteral(host) {
