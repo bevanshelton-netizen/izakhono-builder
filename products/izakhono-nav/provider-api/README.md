@@ -23,7 +23,7 @@ Secrets are role-specific, at least 32 characters, and must be provisioned throu
 Activation requires at least one evidence record and every registered evidence item to be CLEAN, APPROVED and unexpired. A reviewer can suspend an active provider immediately. Eligibility is checked live and is not cached. Provider status remains UNDER_REVIEW until reviewer activation.
 
 ## API
-- `GET /healthz`
+- `GET /healthz` — readiness remains HTTP 503 until all four independent role secrets are at least 32 characters and distinct.
 - `POST /v1/providers/register`
 - `POST /v1/providers/{provider_id}/evidence`
 - `POST /v1/providers/{provider_id}/evidence/{evidence_ref}/scan-result`
