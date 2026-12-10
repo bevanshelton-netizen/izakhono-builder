@@ -21,9 +21,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install service dependencies
+        run: npm install --prefix products/izakhono-edge --ignore-scripts
       - name: Syntax checks
         run: |
           node --check products/izakhono-edge/src/policy.mjs
-          node --check products/izakhono-edge/src/worker.mjs
+          node --check products/izakhono-edge/src/server.mjs
       - name: Policy tests
-        run: node --test products/izakhono-edge/src/policy.test.mjs
+        run: npm --prefix products/izakhono-edge test
