@@ -30,7 +30,7 @@ function validateDnsRecord(input) {
   if (input.record_type === "A" && isIP(value) !== 4) return "A record requires a valid IPv4 address";
   if (input.record_type === "AAAA" && isIP(value) !== 6) return "AAAA record requires a valid IPv6 address";
   if (input.record_type === "CNAME" && !validateHostname(value.replace(/\.$/, ""))) return "CNAME target must be a public hostname";
-  if (input.record_type === "TXT" && /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)) return "TXT value contains control characters";
+  if (input.record_type === "TXT" && /["\\\x00-\x1f]/.test(value)) return "TXT value must be printable text without quotes, backslashes or line breaks";
   if (!Number.isInteger(input.ttl ?? 300) || (input.ttl ?? 300) < 30 || (input.ttl ?? 300) > 86400) return "TTL must be 30..86400 seconds";
   return null;
 }
@@ -111,7 +111,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         controlPlane: "implemented",
         policyEvaluation: "implemented",
-        ownedAuthoritativeDns: "existing-component-not-connected",
+        ownedAuthoritativeDns: process.env.IZAKHONO_DNS_API_URL ? "adapter-configured-not-verified" : "not-connected",
         ownedTlsEdge: "existing-component-not-connected",
         globalAnycast: "not-provisioned",
         volumetricDdosScrubbing: "not-provisioned",
@@ -145,7 +145,7 @@ const server = http.createServer(async (req, res) => {
       const input = await readBody(req);
       const invalid = validateDnsRecord(input);
       if (invalid) return json(res, 400, { error: invalid });
-      const record = { name: input.name, record_type: input.record_type, value: input.record_type === "TXT" ? '"' + input.value.replace(/\\\\/g, "\\\\\\\\").replace(/"/g, '\\"') + '"' : input.value, ttl: input.ttl ?? 300 };
+      const record = { name: input.name, record_type: input.record_type, value: input.record_type === "TXT" ? '"' + input.value + '"' : input.value, ttl: input.ttl ?? 300 };
       const result = await callDnsController("/v1/records", req.method, record);
       await audit("owner", req.method === "POST" ? "DNS_RECORD_UPSERTED" : "DNS_RECORD_DELETED", "dns_record", result.name || input.name, { type: input.record_type, value: input.record_type === "TXT" ? "[redacted]" : input.value });
       return json(res, 200, result);
