@@ -12,6 +12,7 @@ export function createNavBackedDispatchOrchestrator(config = {}) {
     dispatchHmacSecret: config.dispatchHmacSecret,
     fetchImpl: config.fetchImpl,
     now: config.now,
+    timeoutMs: config.timeoutMs,
   }
   const navGate = createNavDispatchGate(shared)
   const assignmentVerifier = createNavAssignmentVerifier(shared)
