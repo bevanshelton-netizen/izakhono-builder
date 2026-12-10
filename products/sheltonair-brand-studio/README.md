@@ -4,10 +4,10 @@ A dedicated brand workspace inside IZAKHONO ONE for SHELTONAIR and SHELTONAIR CA
 
 ## Brand lock
 - Owner: IZAKHONO AFRICA (Pty) Ltd.
-- Identity: black, royal gold and white.
-- Primary mark: the user's approved original gold winged-S emblem and SHELTONAIR wordmark. Use supplied master artwork; never redraw, approximate, distort or substitute it.
+- Identity: aviation navy (#071A33), royal gold (#D4AF37) and premium white (#FFFFFF). The original supplied master artwork is the authority where any discrepancy exists.
+- Primary mark: the exact owner-supplied gold winged-S emblem and SHELTONAIR wordmark. Never redraw, approximate, distort, recolour, crop or substitute it.
 - Slogan: WE MOVE WHAT MATTERS.
-- Business boundary: SHELTONAIR CARGO is a SHELTONAIR division. It is not a separate parent brand and must not be confused with other IZAKHONO ventures.
+- Business boundary: SHELTONAIR CARGO is a SHELTONAIR division. Keep it distinct from other IZAKHONO ventures.
 
 ## Workspace modules
 1. Brand identity and master artwork register.
@@ -17,11 +17,14 @@ A dedicated brand workspace inside IZAKHONO ONE for SHELTONAIR and SHELTONAIR CA
 5. Supplier specifications, artwork exports and approval register.
 6. Compliance and production release gates.
 
+## Source asset control
+The exact horizontal SHELTONAIR lockup embedded in the owner's investor plan has been extracted unchanged and fingerprinted. It is a 1,216 × 347 px RGB raster reference, not an editable vector. See [SOURCE-ASSET-REGISTER.md](./SOURCE-ASSET-REGISTER.md). Do not use this raster as a large-format production master. The original vector file is still required; no substitute or traced logo is permitted.
+
+## Supplier and production controls
+Use [SUPPLIER-RELEASE-CONTROL.md](./SUPPLIER-RELEASE-CONTROL.md) for onboarding, proof review, sample testing, final authorisation and change control. It is a template, not a supplier approval or production release.
+
 ## Release discipline
 This workspace is a brand specification and planning tool. It does not certify an aircraft livery, packaging material, dangerous-goods package, aviation operator, fleet, or production supplier. Aircraft markings, registration, emergency exits, visibility, reflectivity, OEM restrictions and aviation authority approvals must be checked on the actual aircraft and jurisdiction. Packaging must be selected for actual cargo, route and mode; mandatory shipping, customs, handling, dangerous-goods and barcode information always takes priority over decoration.
 
-## Artwork source-of-truth
-The approved original brand reference supplied by the owner remains authoritative. Until the original vector/high-resolution logo is present in the workspace asset register, previews use text and colour only. No generated substitute logo is an approved master.
-
 ## Status
-Workspace implementation: initial module committed on a feature branch. Production deployment and connection to IZAKHONO ONE runtime are not yet verified.
+Workspace implementation is on a feature branch and draft pull request. Production deployment and connection to IZAKHONO ONE runtime are not verified.
