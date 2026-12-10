@@ -21,7 +21,9 @@ The interfaces below are deliberately required rather than simulated:
 
 ### Durable learner store
 
-Implement on the IZAKHONO-owned authoritative runtime/database. It must provide:
+A portable PostgreSQL migration has been added at `products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql`. It defines payment-linked entitlements, notification state, activation rate limits, audit events, and atomic create/activate/revoke functions. It has been committed as schema source only; it has NOT been applied to any live database. Review, backup, migration, database-role grants and restore testing are still required.
+
+Implement the store adapter on the IZAKHONO-owned authoritative runtime/database. It must provide:
 
 - atomic unique constraint on `paymentReference`;
 - `createPendingEntitlement` that is idempotent and never overwrites an existing entitlement;
@@ -35,9 +37,11 @@ The store must not be implemented with browser localStorage, process memory, or 
 
 ### iKhokha payment adapter
 
-The current FAISReady page links to a recorded iKhokha Buy Button. That link alone does not supply a verified order-to-payment callback.
+The official iK Pay API guide documents a signed webhook containing `paylinkID`, `status`, `externalTransactionID` and `responseCode`. It also documents server-side payment-status lookup endpoints whose response includes the payment-link ID, status and amount in minor units. The webhook alone does not contain amount or currency.
 
-Before wiring this service, confirm the merchant's actual callback/ITN contract and signature rules against the merchant's current iKhokha documentation/account. The existing shared payment adapter's normalized webhook type does not itself carry the observed amount and currency, so the integration must obtain independently verifiable transaction details and reconcile them before setting the evidence flags accepted by this service. Never trust client-side success redirects or a browser-submitted "paid" value.
+The integration must verify the callback signature using the exact callback path and raw payload rules in the merchant's current documentation, match both the external transaction reference and paylink ID to the server-created order, then perform an authenticated server-to-server status lookup and verify the returned amount against the immutable order. The published status response schema does not list a currency field; currency must therefore be established through an independently available merchant/settlement record before the `currencyMatched` evidence flag can be set. If that evidence is unavailable, fulfilment remains blocked. Never trust client-side success redirects or a browser-submitted "paid" value.
+
+Official reference: https://developer.ikhokha.com/overview
 
 ### IZAKHONO mail transport
 
@@ -63,5 +67,7 @@ A notification failure must create an owner-visible exception and retry/recovery
 8. Customer email and one-time code are not exposed in public logs or browser storage.
 
 ## Release status
+
+The activation-code digest now uses HMAC-SHA-256 with the server-only pepper, and the fulfilment boundary requires the approved iKhokha provider plus an exact paylink ID match. The automated test fixture covers those additional checks.
 
 `AUTOMATED_ENTITLEMENT=false` remains in force until the production adapters, protected learner portal, real iKhokha transaction verification, mail delivery, refund path, and end-to-end tests are all complete. No production deployment or payment-route change is made by this change.
