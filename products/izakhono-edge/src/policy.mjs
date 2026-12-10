@@ -1,10 +1,29 @@
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const PRIVATE_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
 
+function isPrivateLiteral(host) {
+  const value = host.replace(/^\[|\]$/g, "").toLowerCase();
+  if (PRIVATE_HOSTS.has(value) || value.endsWith(".local") || value.endsWith(".internal")) return true;
+  const parts = value.split(".").map(Number);
+  if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
+    const [a,b] = parts;
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  if (value.includes(":")) {
+    return value === "::" || value === "::1" || value.startsWith("fc") ||
+      value.startsWith("fd") || value.startsWith("fe8") || value.startsWith("fe9") ||
+      value.startsWith("fea") || value.startsWith("feb") || value.startsWith("ff") ||
+      value.startsWith("::ffff:127.") || value.startsWith("::ffff:10.");
+  }
+  return false;
+}
+
 export function validateHostname(value) {
   if (typeof value !== "string") return false;
   const host = value.trim().toLowerCase();
-  return HOST_RE.test(host) && !PRIVATE_HOSTS.has(host) && !host.endsWith(".local");
+  return HOST_RE.test(host) && !isPrivateLiteral(host);
 }
 
 export function validateOrigin(value) {
@@ -12,10 +31,7 @@ export function validateOrigin(value) {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return false;
     if (url.username || url.password) return false;
-    const host = url.hostname.toLowerCase();
-    if (PRIVATE_HOSTS.has(host) || host.endsWith(".local") || host.endsWith(".internal")) return false;
-    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
-    return true;
+    return !isPrivateLiteral(url.hostname);
   } catch {
     return false;
   }
@@ -24,7 +40,7 @@ export function validateOrigin(value) {
 export function validatePolicy(policy) {
   if (!policy || typeof policy !== "object" || Array.isArray(policy)) return { ok: false, error: "Policy must be an object" };
   const { type, config } = policy;
-  const allowed = new Set(["RATE_LIMIT", "IP_ALLOW_DENY", "METHODS", "PATH_RULES", "SECURITY_HEADERS", "GEO_RULES", "ORIGIN_LOCK"]);
+  const allowed = new Set(["RATE_LIMIT", "IP_ALLOW_DENY", "METHODS", "PATH_RULES"]);
   if (!allowed.has(type)) return { ok: false, error: "Unsupported policy type" };
   if (!config || typeof config !== "object" || Array.isArray(config)) return { ok: false, error: "Policy config must be an object" };
   if (type === "RATE_LIMIT") {

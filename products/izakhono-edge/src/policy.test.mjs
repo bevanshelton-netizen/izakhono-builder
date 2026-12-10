@@ -12,12 +12,15 @@ test("rejects private or credential-bearing origins", () => {
   assert.equal(validateOrigin("https://origin.example.com"), true);
   assert.equal(validateOrigin("http://127.0.0.1:8080"), false);
   assert.equal(validateOrigin("https://user:pass@example.com"), false);
+  assert.equal(validateOrigin("http://192.168.1.20"), false);
+  assert.equal(validateOrigin("http://[::1]:8080"), false);
 });
 
-test("validates policy configuration", () => {
+test("rejects policy types without an enforcement implementation", () => {
   assert.equal(validatePolicy({ type: "RATE_LIMIT", config: { limit: 100, windowSeconds: 60 } }).ok, true);
   assert.equal(validatePolicy({ type: "RATE_LIMIT", config: { limit: 0, windowSeconds: 60 } }).ok, false);
   assert.equal(validatePolicy({ type: "METHODS", config: { allow: ["GET", "POST"] } }).ok, true);
+  assert.equal(validatePolicy({ type: "GEO_RULES", config: { countries: ["ZA"] } }).ok, false);
 });
 
 test("blocks malicious paths and disallowed methods", () => {
@@ -37,4 +40,13 @@ test("blocks explicit IP deny rules", () => {
   );
   assert.equal(result.action, "BLOCK");
   assert.ok(result.reasons.includes("IP_DENIED"));
+});
+
+test("rate-limit policy blocks after the configured count", () => {
+  const counters = {};
+  const policy = { type: "RATE_LIMIT", enabled: true, config: { limit: 2, windowSeconds: 60 }, counters };
+  const request = { url: "https://shop.example.com/", method: "GET", headers: new Headers({ "x-real-ip": "198.51.100.8" }) };
+  assert.equal(evaluateRequest(request, [policy], 120000).action, "ALLOW");
+  assert.equal(evaluateRequest(request, [policy], 120001).action, "ALLOW");
+  assert.equal(evaluateRequest(request, [policy], 120002).action, "BLOCK");
 });
