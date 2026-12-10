@@ -206,7 +206,7 @@ create or replace function faisready_set_notification_state(
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $faisready$
 declare
   v_row faisready_learner_entitlements%rowtype;
   v_event text;
@@ -234,7 +234,7 @@ begin
 
   return next v_row;
 end;
-$;
+$faisready$;
 
 -- Do not grant execute to PUBLIC. Grant only to the trusted FAISReady service role
 -- after creating that role in the owned runtime and confirming its secret handling.
