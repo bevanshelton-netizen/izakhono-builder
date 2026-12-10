@@ -226,4 +226,104 @@ class RuntimeTests(unittest.TestCase):
   self.assertEqual(status,400)
   self.assertIn("provider not found",out["detail"])
 
+
+ def test_authenticated_driver_vehicle_assignment_end_to_end(self):
+  from datetime import datetime, timezone, timedelta
+  now=datetime.now(timezone.utc)
+  now_iso=now.isoformat()
+  expiry=(now+timedelta(days=30)).isoformat()
+  entity="iza-ride-e2e"
+  provider="provider-e2e-0001"
+  driver="driver-e2e-0001"
+  vehicle="vehicle-e2e-0001"
+  registration=self.provider_registration()
+  registration["provider_id"]=provider
+  registration["drivers"][0]["driver_ref"]=driver
+  registration["vehicles"][0]["vehicle_ref"]=vehicle
+  registration["submitted_at"]=now_iso
+
+  status,out=self.request("/v1/providers/registration",{
+   "entity_id":entity,"submitted_by":"nav-intake","registration":registration})
+  self.assertEqual(status,201)
+  self.assertEqual(out["status"],"SUBMITTED")
+
+  with server.connect() as c:
+   evidence=c.execute(
+    "SELECT evidence_ref FROM nav_provider_evidence WHERE entity_id=? AND provider_id=?",
+    (entity,provider)).fetchall()
+  for row in evidence:
+   status,out=self.request(
+    f"/v1/providers/{provider}/evidence/{row['evidence_ref']}/scan-result",
+    {"entity_id":entity,"scanner_ref":"scanner-1","sha256":"c"*64,
+     "status":"CLEAN","scanned_at":now_iso})
+   self.assertEqual(status,200)
+
+  reviews=[
+   ("provider",provider,{"identity_or_entity_verified":True,"contact_verified":True,
+    "agreement_current":True,"nav_credentials_current":True}),
+   ("driver",driver,{"identity_verified":True,"licence_verified":True,"terms_accepted":True}),
+   ("vehicle",vehicle,{"ownership_authority_verified":True,"vehicle_licence_current":True,
+    "insurance_current_and_service_appropriate":True,"inspection_passed":True,
+    "vehicle_identity_matches":True})
+  ]
+  for subject_type,subject_ref,checks in reviews:
+   status,out=self.request(
+    f"/v1/providers/{provider}/reviews/{subject_type}/{subject_ref}",
+    {"entity_id":entity,"reviewer_ref":"reviewer-1","checks":checks,"expires_at":expiry})
+   self.assertEqual(status,200)
+   self.assertEqual(out["review_status"],"VERIFIED")
+
+  status,out=self.request(f"/v1/providers/{provider}/activate",
+   {"entity_id":entity,"reviewer_ref":"reviewer-1"})
+  self.assertEqual(status,200)
+  self.assertTrue(out["activated"])
+
+  assignment_id="assignment-e2e-0001"
+  assignment_payload={"entity_id":entity,"assignment_id":assignment_id,
+   "provider_id":provider,"driver_ref":driver,"vehicle_ref":vehicle,
+   "service_category":"standard","requested_by":"nav-intake","expires_at":expiry}
+  status,out=self.request("/v1/assignments",assignment_payload)
+  self.assertEqual(status,201)
+  self.assertEqual(out["status"],"PENDING_REVIEW")
+
+  verify_payload={"entity_id":entity,"provider_id":provider,"driver_ref":driver,
+   "vehicle_ref":vehicle,"service_category":"standard"}
+  status,out=self.request("/v1/assignments/verify",verify_payload)
+  self.assertEqual(status,400)
+  self.assertIn("no active driver/vehicle assignment",out["detail"])
+
+  status,out=self.request(f"/v1/assignments/{assignment_id}/review",
+   {"entity_id":entity,"reviewer_ref":"reviewer-1","decision":"APPROVE"})
+  self.assertEqual(status,200)
+  self.assertTrue(out["approved"])
+  self.assertEqual(out["status"],"ACTIVE")
+
+  status,out=self.request("/v1/assignments/verify",verify_payload)
+  self.assertEqual(status,200)
+  self.assertTrue(out["verified"])
+  self.assertEqual(out["assignment_id"],assignment_id)
+  self.assertEqual(out["entity_id"],entity)
+  self.assertEqual(out["driver_ref"],driver)
+  self.assertEqual(out["vehicle_ref"],vehicle)
+  self.assertEqual(out["service_category"],"standard")
+
+  wrong_scope=dict(verify_payload,vehicle_ref="vehicle-other-0001")
+  status,out=self.request("/v1/assignments/verify",wrong_scope)
+  self.assertEqual(status,400)
+
+  status,out=self.request(f"/v1/assignments/{assignment_id}/suspend",
+   {"entity_id":entity,"reviewer_ref":"reviewer-1","reason_code":"vehicle_removed_from_service"})
+  self.assertEqual(status,200)
+  self.assertEqual(out["status"],"SUSPENDED")
+  status,out=self.request("/v1/assignments/verify",verify_payload)
+  self.assertEqual(status,400)
+
+  with server.connect() as c:
+   actions=[row[0] for row in c.execute(
+    "SELECT action FROM nav_provider_audit WHERE entity_id=? AND provider_id=? ORDER BY seq",
+    (entity,provider)).fetchall()]
+  self.assertIn("DRIVER_VEHICLE_ASSIGNMENT_SUBMITTED",actions)
+  self.assertIn("DRIVER_VEHICLE_ASSIGNMENT_REVIEWED",actions)
+  self.assertIn("DRIVER_VEHICLE_ASSIGNMENT_SUSPENDED",actions)
+
 if __name__=="__main__": unittest.main()
