@@ -4,6 +4,7 @@ import pg from "pg";
 import { createFaisReadyProductionRuntime } from "./faisready-production-runtime.mjs";
 import { FaisReadyCoreLearnerAuth } from "./faisready-core-learner-auth.mjs";
 import { FaisReadyLearnerPortal, FileSystemFaisReadyCourseStore } from "./faisready-learner-portal.mjs";
+import { FaisReadyNotificationReconciler } from "./faisready-notification-reconciler.mjs";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8081);
@@ -38,6 +39,27 @@ const portal = new FaisReadyLearnerPortal({
   store: runtime.store,
   courseStore,
 });
+
+const notificationReconciler = new FaisReadyNotificationReconciler({
+  store: runtime.store,
+  notifier: runtime.notifier,
+});
+let reconciliationRunning = false;
+async function reconcileMailOutcomes() {
+  if (reconciliationRunning) return;
+  reconciliationRunning = true;
+  try {
+    const result = await notificationReconciler.runOnce(50);
+    if (result.accepted || result.failed) console.log("FAISReady mail delivery reconciliation", result);
+  } catch (error) {
+    console.error("FAISReady mail reconciliation unavailable", error?.name || "Error");
+  } finally {
+    reconciliationRunning = false;
+  }
+}
+const reconciliationTimer = setInterval(reconcileMailOutcomes, 60_000);
+reconciliationTimer.unref?.();
+void reconcileMailOutcomes();
 
 function cookies(req) {
   const out = {};
@@ -204,6 +226,7 @@ server.listen(PORT, "0.0.0.0", () => {
 });
 
 async function shutdown() {
+  clearInterval(reconciliationTimer);
   server.close();
   await pool.end();
 }
