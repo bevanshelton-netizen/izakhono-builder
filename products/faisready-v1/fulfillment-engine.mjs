@@ -23,7 +23,7 @@ function validEmail(value) {
  * Fail-closed FAISReady learner fulfilment boundary.
  *
  * The store MUST implement atomic uniqueness on paymentReference and atomic
- * one-time-code consumption/attempt counting. The notifier MUST deliver only
+ * one-time-code consumption/attempt counting. The notifier MUST confirm SMTP acceptance and deliver only
  * to the customer address supplied on the verified order. Neither adapter is
  * implemented by this module; production wiring is intentionally separate.
  */
@@ -109,18 +109,6 @@ export class FaisReadyFulfillment {
       return { status: "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId: entitlement.id };
     }
 
-    try {
-      // SMTP acceptance is confirmed before this transition; API queue acceptance alone is insufficient.
-    } catch (error) {
-      await this.store.enqueueOwnerException?.({
-        entitlementId: entitlement.id,
-        paymentReference: payment.externalTransactionId,
-        exceptionType: "learner_access_email_state_unknown",
-        detail: { errorClass: error?.name || "PersistenceError" },
-        createdAt: this.clock().toISOString(),
-      });
-      return { status: "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId: entitlement.id };
-    }
     return { status: "ACCESS_EMAIL_SENT", entitlementId: entitlement.id };
   }
   /**
@@ -175,18 +163,6 @@ export class FaisReadyFulfillment {
       return { status: "RECOVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId };
     }
 
-    try {
-      // SMTP acceptance is confirmed before the owner exception is resolved.
-    } catch (error) {
-      await this.store.enqueueOwnerException?.({
-        entitlementId,
-        paymentReference: retry.paymentReference,
-        exceptionType: "learner_access_email_recovery_state_unknown",
-        detail: { errorClass: error?.name || "PersistenceError" },
-        createdAt: this.clock().toISOString(),
-      });
-      return { status: "RECOVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId };
-    }
 
     try {
       await this.store.resolveOwnerException?.(entitlementId, this.clock().toISOString());
