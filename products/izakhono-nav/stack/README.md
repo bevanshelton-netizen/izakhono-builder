@@ -42,3 +42,8 @@ The stack contains no analytics, advertising identifiers, behavioral profiling, 
 See [provider API contract](../provider-api/README.md). The API uses four separate HMAC roles (registration, reviewer, scanner and dispatch), rejects stale/replayed requests, persists provider/evidence/review/audit state in its own SQLite-WAL volume, and checks provider eligibility afresh on every dispatch request. Evidence bytes are not stored by this service; the evidence vault and production scanner are separate integrations.
 
 The provider API source and deployment wiring are present, but the service is **not live** until the owned stack is activated with real private secrets and its health, backup/restore and signed dispatch integration tests pass.
+
+
+### Category-level provider approvals
+
+NAV now persists a separate review/activation state for every service category requested by a provider. A reviewer must activate each category explicitly; eligibility for Standard does not imply eligibility for Airport, Executive, Shared, Access or Business. Reviewers may suspend one category without suspending the provider's other categories, or suspend the entire provider. Existing provider records are backfilled into category review state when the service opens its database.
