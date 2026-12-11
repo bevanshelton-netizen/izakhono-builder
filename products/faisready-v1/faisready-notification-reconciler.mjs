@@ -30,6 +30,12 @@ export class FaisReadyNotificationReconciler {
         result.skipped += 1;
         continue;
       }
+      // A confirmed failure is now owner-actionable; do not keep reapplying
+      // the old message's failure while a fresh-code recovery is in progress.
+      if (["failed", "bounced"].includes(item.detail?.deliveryStatus)) {
+        result.skipped += 1;
+        continue;
+      }
       const messageId = item.detail?.messageId;
       if (typeof messageId !== "string" || !messageId.trim()) {
         result.skipped += 1;
