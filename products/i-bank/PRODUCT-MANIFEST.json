@@ -1,0 +1,76 @@
+{
+  "product": "I-BANK",
+  "version": "0.1.0-foundation",
+  "category": "partner-led-digital-banking-proposition",
+  "market": "South Africa",
+  "principles": [
+    "owned-first",
+    "independently-deployable",
+    "partner-led-entry",
+    "privacy-first",
+    "auditable",
+    "fail-closed"
+  ],
+  "modules": {
+    "customer_experience": [
+      "dashboard",
+      "profile",
+      "account_overview",
+      "statements",
+      "service_requests"
+    ],
+    "bank_partner": [
+      "sponsor_bank_adapter_contract",
+      "account_reference_mapping",
+      "consent",
+      "status_sync"
+    ],
+    "payments": [
+      "i_pay_integration",
+      "payment_intents",
+      "merchant_services",
+      "transaction_status"
+    ],
+    "trust": [
+      "fortress_risk_adapter",
+      "audit",
+      "fraud_cases",
+      "complaints"
+    ],
+    "operations": [
+      "reconciliation_views",
+      "service_health",
+      "support_console"
+    ]
+  },
+  "integrations": {
+    "i_pay": {
+      "role": "payment_and_merchant_services_engine",
+      "mode": "versioned-server-to-server-contract",
+      "provider_policy": "iKhokha-only-until-separately-approved"
+    },
+    "sponsor_bank": {
+      "role": "regulated_banking_provider",
+      "status": "not-connected",
+      "required_before_live": [
+        "signed_agreement",
+        "approved_product_perimeter",
+        "credentials",
+        "security_review",
+        "regulatory_review",
+        "end_to_end_certification"
+      ]
+    },
+    "fortress": {
+      "role": "risk_and_security_decisioning",
+      "status": "contract-defined-not-connected"
+    }
+  },
+  "money_movement": {
+    "enabled": false,
+    "prototype_data": "synthetic-only",
+    "deposit_taking": false,
+    "live_transfers": false,
+    "live_card_issuance": false
+  }
+}
