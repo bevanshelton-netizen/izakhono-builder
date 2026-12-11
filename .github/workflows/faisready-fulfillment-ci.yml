@@ -13,6 +13,20 @@ on:
       - "products/faisready-v1/faisready-payment-release.test.mjs"
       - "infra/mail-stack/engine/mail-api.mjs"
       - "infra/mail-stack/engine/mail-api.test.mjs"
+      - "products/faisready-v1/fulfillment-schema.test.sql"
+      - "products/faisready-v1/learner-access-email.mjs"
+      - "products/faisready-v1/learner-access-email.test.mjs"
+      - "products/faisready-v1/postgres-learner-store.mjs"
+      - "products/faisready-v1/postgres-learner-store.test.mjs"
+      - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
+      - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
+      - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
+      - ".github/workflows/faisready-fulfillment-ci.yml"
+  push:
+    branches: [main, "feat/faisready-paid-learner-fulfillment", "fix/faisready-notification-recovery"]
+    paths:
+      - "products/faisready-v1/fulfillment-engine.mjs"
+      - "products/faisready-v1/fulfillment-engine.test.mjs"
       - "products/faisready-v1/faisready-mail-notifier.mjs"
       - "products/faisready-v1/faisready-mail-notifier.test.mjs"
       - "products/faisready-v1/faisready-production-runtime.mjs"
@@ -30,18 +44,7 @@ on:
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
       - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
       - ".github/workflows/faisready-fulfillment-ci.yml"
-  push:
-    branches: [main, "feat/faisready-paid-learner-fulfillment", "fix/faisready-notification-recovery"]
-    paths:
-      - "products/faisready-v1/fulfillment-engine.mjs"
-      - "products/faisready-v1/fulfillment-engine.test.mjs"
-      - "products/faisready-v1/fulfillment-schema.test.sql"
-      - "products/faisready-v1/postgres-learner-store.mjs"
-      - "products/faisready-v1/postgres-learner-store.test.mjs"
-      - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
-      - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
-      - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
-      - ".github/workflows/faisready-fulfillment-ci.yml"
+
 
 permissions:
   contents: read
