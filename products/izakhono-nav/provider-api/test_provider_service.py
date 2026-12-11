@@ -28,7 +28,7 @@ class ProviderApiTests(unittest.TestCase):
         self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"provider","subject_ref":pid,"evidence_type":"company_registration","sha256":"a"*64})[0],201)
         self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
         self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
-        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{"service_category":"airport"},"reviewer")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{"service_category":"standard"},"reviewer")[0],200)
         code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
         self.assertEqual(code,200); self.assertTrue(result["eligible"]); self.assertEqual(result["decision"],"ELIGIBLE")
         code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"executive"},"dispatch")
@@ -40,7 +40,7 @@ class ProviderApiTests(unittest.TestCase):
     def test_incomplete_evidence_cannot_activate(self):
         pid="provider-0002"
         self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0002","legal_name":"Incomplete","service_categories":["airport"]})[0],201)
-        code,result=self.call(f"/v1/providers/{pid}/activate",{},"reviewer")
+        code,result=self.call(f"/v1/providers/{pid}/activate",{"service_category":"airport"},"reviewer")
         self.assertEqual(code,409); self.assertEqual(result["error"],"evidence_incomplete")
     def test_replay_is_rejected(self):
         nonce="replay-"+str(time.time_ns()); path="/v1/providers/register"
