@@ -7,7 +7,7 @@ import { createDispatchOrchestrator } from './dispatch-orchestrator.mjs'
  * public/private NAV eligibility API and private Control Station registry.
  * The offer writer remains an injected durable adapter.
  */
-export function createNavBackedDispatchOrchestrator(config = {}) {
+export function createNavBackedDispatchOrchestrator(config = {}) {\n  if (!config.navDispatchHmacSecret || !config.registryDispatchHmacSecret || config.navDispatchHmacSecret === config.registryDispatchHmacSecret) {\n    throw new Error('NAV and private registry require distinct dispatch HMAC secrets')\n  }
   const shared = {
     dispatchHmacSecret: config.navDispatchHmacSecret,
     fetchImpl: config.fetchImpl,
