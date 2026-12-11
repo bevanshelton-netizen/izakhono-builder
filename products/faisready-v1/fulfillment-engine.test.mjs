@@ -85,9 +85,10 @@ test("does not report access delivered when email fails", async () => {
 
 test("activation delegates atomic one-time consumption and limits attempts", async () => {
   const { service, state } = fixture();
-  const result = await service.activate({ email: "learner@example.org", activationCode: "123456789012" });
+  const result = await service.activate({ email: "learner@example.org", activationCode: "123456789012", learnerUserId: "core-user-123" });
   assert.equal(result.activated, true);
   assert.equal(state.activated[0].maxAttempts, 5);
+  assert.equal(state.activated[0].learnerUserId, "core-user-123");
   assert.equal(state.activated[0].now, "2026-12-10T10:00:00.000Z");
 });
 
@@ -174,4 +175,11 @@ test("a queued-only notifier receipt is ambiguous and never unlocks activation",
   assert.equal(state.sent.length, 0);
   assert.equal(state.failed.length, 0);
   assert.equal(state.ownerExceptions[0].exceptionType, "learner_access_email_delivery_unknown");
+});
+
+test("activation requires an authenticated learner account", async () => {
+  const { service, state } = fixture();
+  const result = await service.activate({ email: "learner@example.org", activationCode: "123456789012" });
+  assert.deepEqual(result, { activated: false, reason: "LEARNER_AUTH_REQUIRED" });
+  assert.equal(state.activated.length, 0);
 });
