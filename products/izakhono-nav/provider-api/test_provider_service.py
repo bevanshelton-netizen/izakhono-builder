@@ -28,10 +28,12 @@ class ProviderApiTests(unittest.TestCase):
         self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"provider","subject_ref":pid,"evidence_type":"company_registration","sha256":"a"*64})[0],201)
         self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
         self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
-        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{},"reviewer")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{"service_category":"airport"},"reviewer")[0],200)
         code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
         self.assertEqual(code,200); self.assertTrue(result["eligible"]); self.assertEqual(result["decision"],"ELIGIBLE")
-        code,result=self.call(f"/v1/providers/{pid}/suspend",{"reason":"Compliance review"},"reviewer")
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"executive"},"dispatch")
+        self.assertEqual(code,200); self.assertFalse(result["eligible"])
+        code,result=self.call(f"/v1/providers/{pid}/suspend",{"reason":"Category review","service_category":"standard"},"reviewer")
         self.assertEqual(code,200); self.assertEqual(result["status"],"SUSPENDED")
         code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
         self.assertEqual(code,200); self.assertFalse(result["eligible"])
@@ -71,5 +73,19 @@ class ProviderApiTests(unittest.TestCase):
         self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0007","legal_name":"Subject Binding","service_categories":["business"]})[0],201)
         code,result=self.call(f"/v1/providers/{pid}/evidence",{"evidence_ref":"provider-doc-0007","subject_type":"provider","subject_ref":"someone-else","evidence_type":"provider_identity","sha256":"d"*64})
         self.assertEqual(code,400); self.assertEqual(result["error"],"invalid_evidence_metadata")
+
+    def test_each_category_requires_separate_activation(self):
+        pid="provider-0008"; eid="entity-0008"; ref="evidence-0008"
+        self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":eid,"legal_name":"Multi Category","service_categories":["standard","airport"]})[0],201)
+        ep=f"/v1/providers/{pid}/evidence"
+        self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"provider","subject_ref":pid,"evidence_type":"provider_identity","sha256":"e"*64})[0],201)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{"service_category":"standard"},"reviewer")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"airport"},"dispatch")
+        self.assertEqual(code,200); self.assertFalse(result["eligible"])
+        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{"service_category":"airport"},"reviewer")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"airport"},"dispatch")
+        self.assertEqual(code,200); self.assertTrue(result["eligible"])
 
 if __name__=="__main__": unittest.main()
