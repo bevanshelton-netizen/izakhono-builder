@@ -148,8 +148,20 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/learner/signout") {
       const jar = cookies(req);
-      const accessToken = jar.faisready_access || bearer(req);
-      if (accessToken) await auth.signout({ accessToken, refreshToken: jar.faisready_refresh || "" }).catch(() => false);
+      let accessToken = jar.faisready_access || bearer(req);
+      let refreshToken = jar.faisready_refresh || "";
+      if (refreshToken) {
+        try {
+          if (!await auth.resolveSession(accessToken)) {
+            const renewed = await auth.refresh(refreshToken);
+            accessToken = renewed.access_token;
+            refreshToken = renewed.refresh_token;
+          }
+          await auth.signout({ accessToken, refreshToken });
+        } catch {
+          return json(res, 503, { ok: false, error: "session_revocation_unavailable" }, { ...headers, "set-cookie": clearSessionCookies() });
+        }
+      }
       return json(res, 200, { ok: true }, { ...headers, "set-cookie": clearSessionCookies() });
     }
 
