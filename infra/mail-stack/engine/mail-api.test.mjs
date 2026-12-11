@@ -90,14 +90,14 @@ const outbox = new MailOutbox({ adapter: new MemoryMailOutboxAdapter() });
 const outboxApi = new MailApi({
   runtime: durableRuntime,
   authorize: auth,
-  store: new MailStore({ adapter: new MemoryMailStoreAdapter(), clock: () => "2026-10-23T00:00:00.000Z" }),
+  store: new MailStore({ adapter: new MemoryMailStoreAdapter({ outbox }), clock: () => "2026-10-23T00:00:00.000Z" }),
   outbox,
   idFactory: (() => { let n = 200; return () => `id-${++n}`; })(),
   clock: () => "2026-10-23T00:00:00.000Z",
 });
 const outboxResponse = await outboxApi.handle(request(body, "outbox-1"));
 assert.equal(outboxResponse.status, 202);
-assert.equal(durableQueue.jobs.length, 1, "runtime memory queue must not receive durable-outbox jobs");
+assert.equal(durableQueue.jobs.length, 0, "runtime memory queue must not receive durable-outbox jobs");
 const outboxJob = await outbox.claim({ quantity: 1 });
 assert.equal(outboxJob[0].message.message_id, "id-201");
 
