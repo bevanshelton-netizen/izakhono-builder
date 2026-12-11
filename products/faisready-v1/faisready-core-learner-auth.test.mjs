@@ -18,10 +18,10 @@ test("signup and signin use the dedicated learner project and role metadata", as
   });
   await auth.signup({ email: "learner@example.org", password: "Long-learner-password-2026!" });
   await auth.signin({ email: "learner@example.org", password: "Long-learner-password-2026!" });
-  assert.match(calls[0].url, /faisready-learners\\/signup$/);
+  assert.match(calls[0].url, /faisready-learners\/signup$/);
   assert.equal(calls[0].options.headers["x-project-key"], "server-only-project-key");
   assert.deepEqual(JSON.parse(calls[0].options.body).user_metadata, { role: "learner", platform: "faisready" });
-  assert.match(calls[1].url, /faisready-learners\\/signin$/);
+  assert.match(calls[1].url, /faisready-learners\/signin$/);
 });
 
 test("session resolution returns the Core user identity and rejects invalid sessions", async () => {
