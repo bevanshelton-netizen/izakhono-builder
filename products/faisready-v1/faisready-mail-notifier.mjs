@@ -86,7 +86,7 @@ export class FaisReadyMailNotifier {
     }
 
     if (response.status !== 202) {
-      const definitive = [400, 401, 403, 409, 422].includes(response.status);
+      const definitive = [400, 401, 403, 422].includes(response.status);
       throw deliveryError(`Mail API rejected submission (HTTP ${response.status})`, definitive);
     }
     let accepted;
