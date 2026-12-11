@@ -65,6 +65,18 @@ export async function validateOriginDns(value) {
   }
 }
 
+export function validateGatewayInput({ host, uri, method, ip }) {
+  if (typeof host !== "string" || !validateHostname(host)) return { ok: false, error: "INVALID_HOSTNAME" };
+  if (typeof uri !== "string" || !uri.startsWith("/") || uri.startsWith("//") || uri.includes("\\r") || uri.includes("\\n")) return { ok: false, error: "INVALID_URI" };
+  try {
+    const parsed = new URL(uri, "https://" + host);
+    if (parsed.origin !== "https://" + host || parsed.username || parsed.password) return { ok: false, error: "INVALID_URI" };
+  } catch { return { ok: false, error: "INVALID_URI" }; }
+  if (typeof method !== "string" || !/^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/i.test(method)) return { ok: false, error: "INVALID_METHOD" };
+  if (typeof ip !== "string" || isIP(ip) === 0) return { ok: false, error: "INVALID_CLIENT_IP" };
+  return { ok: true, host: host.toLowerCase(), uri, method: method.toUpperCase(), ip };
+}
+
 export function validatePolicy(policy) {
   if (!policy || typeof policy !== "object" || Array.isArray(policy)) return { ok: false, error: "Policy must be an object" };
   const { type, config } = policy;
@@ -99,7 +111,7 @@ const ATTACK_PATTERNS = [
 export function evaluateRequest(request, policies = [], now = Date.now()) {
   const url = new URL(request.url);
   const method = (request.method || "GET").toUpperCase();
-  const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-real-ip") || "";
+  const ip = request.headers.get("x-real-ip") || "";
   const active = policies.filter(p => p && p.enabled !== false);
   const reasons = [];
   let action = "ALLOW";
