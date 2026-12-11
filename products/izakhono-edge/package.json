@@ -8,7 +8,7 @@
     "start": "node src/server.mjs",
     "migrate": "node src/migrate.mjs",
     "test": "node --test src/*.test.mjs",
-    "check": "node --check src/policy.mjs && node --check src/origin-connector.mjs && node --check src/server.mjs && node --check src/migrate.mjs"
+    "check": "node --check src/policy.mjs && node --check src/origin-connector.mjs && node --check src/proxy-handler.mjs && node --check src/server.mjs && node --check src/migrate.mjs"
   },
   "dependencies": { "pg": "^8.16.3" }
 }
