@@ -75,12 +75,20 @@ export function createIPayAdapter({ mode = "mock" } = {}) {
       assertObject(input, "payment intent");
       for (const key of ["requestId", "customerReference", "merchantReference", "consentReference", "idempotencyKey"]) assertRef(input[key], key);
       assertAmount(input.amountMinor, input.currency);
+      const fingerprint = JSON.stringify({
+        requestId: input.requestId,
+        customerReference: input.customerReference,
+        merchantReference: input.merchantReference,
+        consentReference: input.consentReference,
+        amountMinor: input.amountMinor,
+        currency: input.currency
+      });
       const prior = intents.get(input.idempotencyKey);
       if (prior) {
-        if (prior.amountMinor !== input.amountMinor || prior.currency !== input.currency || prior.merchantReference !== input.merchantReference) {
+        if (prior.fingerprint !== fingerprint) {
           throw new Error("Idempotency conflict: key reused with different payment details");
         }
-        return prior;
+        return prior.intent;
       }
       const intent = deepFreeze({
         paymentIntentId: "mock-payment-" + String(intents.size + 1).padStart(8, "0"),
@@ -91,10 +99,10 @@ export function createIPayAdapter({ mode = "mock" } = {}) {
         providerConnected: false,
         settlementEvidence: null
       });
-      intents.set(input.idempotencyKey, intent);
+      intents.set(input.idempotencyKey, { fingerprint, intent });
       return intent;
     },
-    getPaymentIntent: async id => [...intents.values()].find(item => item.paymentIntentId === id) ?? null,
+    getPaymentIntent: async id => [...intents.values()].map(record => record.intent).find(item => item.paymentIntentId === id) ?? null,
     healthCheck: async () => deepFreeze({ status: "mock_only", connected: false, liveMoneyMovement: false })
   });
 }
