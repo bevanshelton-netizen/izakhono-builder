@@ -48,15 +48,37 @@ export class PostgresFaisReadyLearnerStore {
     if (!result.rows[0]) throw new Error("Notification-failed transition returned no entitlement");
   }
 
-  async consumeActivationCode({ email, activationCodeHash, now }) {
+  async consumeActivationCode({ email, activationCodeHash, learnerUserId, now }) {
+    if (typeof learnerUserId !== "string" || !learnerUserId.trim()) {
+      throw new Error("Authenticated learner user ID is required");
+    }
     const emailRateKey = createHmac("sha256", this.emailRatePepper)
       .update(email.toLowerCase())
       .digest("hex");
     const result = await this.db.query(
-      "select id from faisready_activate_entitlement($1,$2,$3,$4::timestamptz)",
-      [email.toLowerCase(), activationCodeHash, emailRateKey, now],
+      "select id from faisready_activate_entitlement($1,$2,$3,$4,$5::timestamptz)",
+      [email.toLowerCase(), activationCodeHash, emailRateKey, learnerUserId, now],
     );
     return Boolean(result.rows[0]);
+  }
+
+  async hasActiveEntitlement(learnerUserId, courseId) {
+    if (typeof learnerUserId !== "string" || !learnerUserId.trim()) return false;
+    if (typeof courseId !== "string" || !courseId.trim()) return false;
+    const result = await this.db.query(
+      "select faisready_has_active_entitlement($1,$2) as allowed",
+      [learnerUserId, courseId],
+    );
+    return result.rows[0]?.allowed === true;
+  }
+
+  async listActiveCourses(learnerUserId) {
+    if (typeof learnerUserId !== "string" || !learnerUserId.trim()) return [];
+    const result = await this.db.query(
+      "select * from faisready_list_active_courses($1)",
+      [learnerUserId],
+    );
+    return result.rows;
   }
 
   async rotateFailedActivationCode({ entitlementId, activationCodeHash, activationCodeExpiresAt, rotatedAt }) {
