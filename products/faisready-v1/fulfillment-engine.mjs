@@ -173,7 +173,7 @@ export class FaisReadyFulfillment {
   }
 
   async activate({ email, activationCode, learnerUserId }) {
-    if (!validEmail(email) || typeof activationCode !== "string" || !/^\\d{12}$/.test(activationCode)) {
+    if (!validEmail(email) || typeof activationCode !== "string" || !/^\d{12}$/.test(activationCode)) {
       return { activated: false, reason: "INVALID_CODE" };
     }
     if (typeof learnerUserId !== "string" || !learnerUserId.trim()) {
