@@ -79,7 +79,7 @@ export class FaisReadyFulfillment {
     }
 
     try {
-      await this.notifier.sendCourseAccess({
+      const delivery = await this.notifier.sendCourseAccess({
         to: order.email.toLowerCase(),
         courseName: product.name,
         activationCode: code,
@@ -87,6 +87,10 @@ export class FaisReadyFulfillment {
         paymentReference: payment.externalTransactionId,
         idempotencyKey: `faisready:${entitlement.id}:access-v1`,
       });
+      if (delivery?.accepted !== true || typeof delivery.messageId !== "string" || !delivery.messageId) {
+        throw new Error("Mail transport did not confirm SMTP acceptance");
+      }
+      await this.store.markNotificationSent(entitlement.id, this.clock().toISOString(), delivery.messageId);
     } catch (error) {
       const definitiveFailure = error?.definitive === true;
       await this.store.enqueueOwnerException?.({
@@ -106,7 +110,7 @@ export class FaisReadyFulfillment {
     }
 
     try {
-      await this.store.markNotificationSent(entitlement.id, this.clock().toISOString());
+      // SMTP acceptance is confirmed before this transition; API queue acceptance alone is insufficient.
     } catch (error) {
       await this.store.enqueueOwnerException?.({
         entitlementId: entitlement.id,
@@ -141,7 +145,7 @@ export class FaisReadyFulfillment {
     if (!retry) return { status: "NOT_RETRYABLE" };
 
     try {
-      await this.notifier.sendCourseAccess({
+      const delivery = await this.notifier.sendCourseAccess({
         to: retry.customerEmail,
         courseName: retry.courseName,
         activationCode: code,
@@ -149,6 +153,10 @@ export class FaisReadyFulfillment {
         paymentReference: retry.paymentReference,
         idempotencyKey: `faisready:${entitlementId}:recovery:${retry.recoveryVersion}`,
       });
+      if (delivery?.accepted !== true || typeof delivery.messageId !== "string" || !delivery.messageId) {
+        throw new Error("Mail transport did not confirm SMTP acceptance");
+      }
+      await this.store.markNotificationSent(entitlementId, this.clock().toISOString(), delivery.messageId);
     } catch (error) {
       const definitiveFailure = error?.definitive === true;
       await this.store.enqueueOwnerException?.({
@@ -168,7 +176,7 @@ export class FaisReadyFulfillment {
     }
 
     try {
-      await this.store.markNotificationSent(entitlementId, this.clock().toISOString());
+      // SMTP acceptance is confirmed before the owner exception is resolved.
     } catch (error) {
       await this.store.enqueueOwnerException?.({
         entitlementId,
