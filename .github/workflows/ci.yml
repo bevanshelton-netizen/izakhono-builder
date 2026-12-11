@@ -34,10 +34,19 @@ jobs:
           docker build -f products/i-bank/runtime/Dockerfile -t izakhono/i-bank-prototype:ci .
       - name: Smoke-test I-BANK prototype container
         run: |
-          set -euo pipefail
-          docker run -d --name i-bank-prototype-ci -p 127.0.0.1:18082:8080 izakhono/i-bank-prototype:ci
-          cleanup() { docker rm -f i-bank-prototype-ci >/dev/null 2>&1 || true; }
+          set -euxo pipefail
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              docker ps -a --filter name=i-bank-prototype-ci
+              docker logs i-bank-prototype-ci || true
+              docker inspect i-bank-prototype-ci || true
+            fi
+            docker rm -f i-bank-prototype-ci >/dev/null 2>&1 || true
+            return "$status"
+          }
           trap cleanup EXIT
+          docker run -d --name i-bank-prototype-ci -p 127.0.0.1:18082:8080 izakhono/i-bank-prototype:ci
           ready=0
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:18082/healthz >/tmp/i-bank-health.json; then ready=1; break; fi
@@ -48,7 +57,6 @@ jobs:
           curl --fail --silent http://127.0.0.1:18082/ | grep -qi 'I-BANK'
           test "$(docker inspect --format '{{.Config.User}}' i-bank-prototype-ci)" = "node"
           echo "I-BANK container smoke: PASS"
-
       - name: Validate IZAKHONO CODE Agent
         run: |
           npm run code-agent:runner-check
