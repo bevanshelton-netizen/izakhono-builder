@@ -5,7 +5,7 @@ import { MailOutbox, MemoryMailOutboxAdapter } from "./mail-outbox.mjs";
 
 const queue = { jobs: [], enqueue(message) { this.jobs.push(message); } };
 const runtime = { queue, health() { return { queue: { queued: this.jobs.length }, transports: [] }; } };
-const auth = async () => ({ allowed: true, tenantId: "tenant-1", appId: "app-1", scopes: ["mail:transactional"] });
+const auth = async () => ({ allowed: true, tenantId: "tenant-1", appId: "app-1", scopes: ["mail:transactional", "mail:read"] });
 const api = new MailApi({ runtime, authorize: auth, idFactory: (() => { let n = 0; return () => `id-${++n}`; })(), clock: () => "2026-10-23T00:00:00.000Z" });
 
 const request = (body, key = "test-1") => ({
@@ -64,6 +64,27 @@ assert.equal(durableResponse.status, 202);
 assert.equal((await durableStore.get("tenant-1:app-1", "durable-1")).response.message_id, "id-101");
 assert.equal((await durableStore.getMessage("id-101", { tenantId: "tenant-1" })).status, "queued");
 assert.equal((await durableStore.listEvents("id-101", { tenantId: "tenant-1" })).length, 1);
+
+const queuedStatus = await durableApi.handle({
+  method: "GET",
+  url: "https://mail.local/api/mail/messages/id-101/status",
+});
+assert.equal(queuedStatus.status, 200);
+assert.equal(queuedStatus.body.status, "queued");
+await durableStore.appendEvent({
+  id: "delivery-accepted",
+  message_id: "id-101",
+  tenant_id: "tenant-1",
+  type: "mail.accepted",
+  occurred_at: "2026-12-11T07:00:00.000Z",
+});
+const acceptedStatus = await durableApi.handle({
+  method: "GET",
+  url: "https://mail.local/api/mail/messages/id-101/status",
+});
+assert.equal(acceptedStatus.status, 200);
+assert.equal(acceptedStatus.body.status, "accepted");
+assert.equal(JSON.stringify(acceptedStatus.body).includes("customer@example.com"), false);
 
 const outbox = new MailOutbox({ adapter: new MemoryMailOutboxAdapter() });
 const outboxApi = new MailApi({
