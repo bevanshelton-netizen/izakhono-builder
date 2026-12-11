@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { validateHostname, validateOrigin, validateOriginDns, validateGatewayInput, isPublicAddress, validatePolicy, evaluateRequest } from "./policy.mjs";
 
 test("accepts public hostnames and rejects localhost", () => {
@@ -85,4 +87,27 @@ test("client IP policy ignores spoofable CF-Connecting-IP header", () => {
   );
   assert.equal(denied.action, "BLOCK");
   assert.ok(denied.reasons.includes("IP_DENIED"));
+});
+
+test("PostgreSQL rate counters remain atomic under concurrent requests", { skip: !process.env.DATABASE_URL }, async () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 12, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
+  const policyId = randomUUID();
+  const bucketKey = "concurrency-test:" + randomUUID();
+  const timestamp = new Date().toISOString();
+  try {
+    await pool.query(
+      "INSERT INTO edge_policies (id,domain_id,policy_type,config_json,enabled,created_at,updated_at) VALUES ($1,NULL,'RATE_LIMIT',$2::jsonb,true,$3,$3)",
+      [policyId, JSON.stringify({ limit: 100, windowSeconds: 60 }), timestamp]
+    );
+    await Promise.all(Array.from({ length: 80 }, () => pool.query(
+      "INSERT INTO edge_rate_counters (policy_id,bucket_key,request_count,updated_at) VALUES ($1,$2,1,$3) ON CONFLICT (policy_id,bucket_key) DO UPDATE SET request_count=edge_rate_counters.request_count+1,updated_at=EXCLUDED.updated_at",
+      [policyId, bucketKey, timestamp]
+    )));
+    const result = await pool.query("SELECT request_count FROM edge_rate_counters WHERE policy_id=$1 AND bucket_key=$2", [policyId, bucketKey]);
+    assert.equal(Number(result.rows[0].request_count), 80);
+  } finally {
+    await pool.query("DELETE FROM edge_rate_counters WHERE policy_id=$1", [policyId]).catch(() => {});
+    await pool.query("DELETE FROM edge_policies WHERE id=$1", [policyId]).catch(() => {});
+    await pool.end();
+  }
 });
