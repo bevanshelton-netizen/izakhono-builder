@@ -45,6 +45,11 @@ jobs:
           test ! -f "$OUT/server.js"
           test ! -f "$OUT/PROVISION-FAISREADY-OWNER.sh"
           test ! -f "$OUT/.izakhono.json"
+          cat > "$OUT/learner.html" <<'HTML'
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>FAISReady Learner Portal</title></head>
+          <body><main><h1>Secure learner access is temporarily unavailable on this resilience route.</h1><p>Do not enter your password or activation code here. Return to the primary FAISReady website when its secure learner service is available.</p><a href="/">Return to FAISReady</a></main></body></html>
+          HTML
 
       - name: Verify public payment and owner boundaries
         shell: python
@@ -54,12 +59,16 @@ jobs:
           root = Path("products/faisready-v1/public-fallback")
           html = (root / "index.html").read_text(encoding="utf-8")
           js = (root / "app.js").read_text(encoding="utf-8")
+          learner = (root / "learner.html").read_text(encoding="utf-8")
           merch = json.loads((root / "merch.json").read_text(encoding="utf-8"))
           assert "https://pay.ikhokha.com/izakhono/buy/re5completeprepara" in html
           assert "RE1, RE3, RE4 and bundle payment routes stay gated" in html
           assert "re5-and-re1-complete-p" not in html.lower()
           assert "CRM_ADMIN_TOKEN" not in js
           assert "FAISREADY_CORE_PROJECT_KEY" not in js
+          assert "temporarily unavailable" in learner.lower()
+          assert "<form" not in learner.lower()
+          assert "activation code" in learner.lower()
           assert all(i.get("checkout_url") is None or i["checkout_url"].startswith("https://pay.ikhokha.com/") for i in merch["items"])
           print("FAISREADY_SAFE_FALLBACK_GATE=PASS")
 
