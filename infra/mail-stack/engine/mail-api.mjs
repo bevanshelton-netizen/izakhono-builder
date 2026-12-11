@@ -24,10 +24,14 @@ export class MailApi {
       if (!message || message.app_id !== auth.appId) return json(404, { error: "message_not_found" });
       const events = await this.store.listEvents(messageId, { tenantId: auth.tenantId });
       if (!events) return json(404, { error: "message_not_found" });
-      const latest = events.at(-1)?.type || "mail.queued";
-      const status = latest === "mail.accepted" || latest === "mail.delivered" ? "accepted"
-        : latest === "mail.failed" ? "failed"
-        : latest === "mail.bounced" ? "bounced" : "queued";
+      const types = events.map(event => event.type);
+      // Once SMTP acceptance is durably recorded, a later worker bookkeeping
+      // failure must not cause the learner's already-sent code to be rotated.
+      const smtpAccepted = types.includes("mail.accepted") || types.includes("mail.delivered");
+      const status = smtpAccepted ? "accepted"
+        : types.includes("mail.bounced") ? "bounced"
+        : types.includes("mail.failed") || types.includes("mail.rejected") ? "failed"
+        : "queued";
       return json(200, {
         message_id: messageId,
         status,
