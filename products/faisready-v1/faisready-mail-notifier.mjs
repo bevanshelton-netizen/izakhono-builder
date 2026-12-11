@@ -2,7 +2,7 @@ import { renderLearnerAccessEmail } from "./learner-access-email.mjs";
 
 function validEmail(value) {
   return typeof value === "string" && value.length <= 254 &&
-    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 function deliveryError(message, definitive = false) {
@@ -44,7 +44,7 @@ export class FaisReadyMailNotifier {
         !Number.isInteger(timeoutMs) || timeoutMs < pollIntervalMs) {
       throw new Error("Invalid mail delivery polling limits");
     }
-    this.apiUrl = api.toString().replace(/\\/$/, "");
+    this.apiUrl = api.toString().replace(/\/$/, "");
     this.token = token;
     this.from = from;
     this.activationUrl = activation.toString();
