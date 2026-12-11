@@ -32,6 +32,22 @@ jobs:
         run: |
           docker compose -f products/i-bank/runtime/compose.yml config >/tmp/i-bank-compose.yml
           docker build -f products/i-bank/runtime/Dockerfile -t izakhono/i-bank-prototype:ci .
+      - name: Smoke-test I-BANK prototype container
+        run: |
+          set -euo pipefail
+          docker run -d --name i-bank-prototype-ci -p 127.0.0.1:18082:8080 izakhono/i-bank-prototype:ci
+          cleanup() { docker rm -f i-bank-prototype-ci >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18082/healthz >/tmp/i-bank-health.json; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          node -e "const h=JSON.parse(require('fs').readFileSync('/tmp/i-bank-health.json','utf8')); if(h.status!=='prototype'||h.money_movement_enabled!==false||h.sponsor_bank_connected!==false||h.fortress_connected!==false) process.exit(1)"
+          curl --fail --silent http://127.0.0.1:18082/ | grep -qi 'I-BANK'
+          test "$(docker inspect --format '{{.Config.User}}' i-bank-prototype-ci)" = "node"
+          echo "I-BANK container smoke: PASS"
 
       - name: Validate IZAKHONO CODE Agent
         run: |
