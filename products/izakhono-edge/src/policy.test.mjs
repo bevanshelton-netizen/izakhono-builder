@@ -35,10 +35,10 @@ test("blocks malicious paths and disallowed methods", () => {
   assert.ok(traversal.reasons.includes("MALICIOUS_REQUEST_PATTERN"));
 });
 
-test("blocks explicit IP deny rules", () => {
+test("blocks explicit IP deny rules using the trusted client IP header", () => {
   const result = evaluateRequest(
-    { url: "https://shop.example.com/", method: "GET", headers: new Headers({ "cf-connecting-ip": "203.0.113.5" }) },
-    [{ type: "IP_ALLOW_DENY", enabled: true, config: { deny: ["203.0.113.5"], allow: [] } }]
+    { url: "https://shop.example.com/", method: "GET", headers: new Headers({ "x-real-ip": "8.8.4.4" }) },
+    [{ type: "IP_ALLOW_DENY", enabled: true, config: { deny: ["8.8.4.4"], allow: [] } }]
   );
   assert.equal(result.action, "BLOCK");
   assert.ok(result.reasons.includes("IP_DENIED"));
