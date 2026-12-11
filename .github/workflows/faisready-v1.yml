@@ -32,6 +32,13 @@ jobs:
           test -f products/faisready-v1/merch.json
           test -f products/faisready-v1/server.js
           test -f products/faisready-v1/Dockerfile
+          test -f products/faisready-v1/learner.html
+          test -f products/faisready-v1/learner.js
+          test -f products/faisready-v1/learner.css
+          test -f products/faisready-v1/learner-portal-server.mjs
+          test -f products/faisready-v1/Dockerfile.learner
+          test -f products/faisready-v1/faisready-learner-portal.mjs
+          test -f products/faisready-v1/faisready-payment-release.mjs
           test -f products/faisready-v1/.izakhono.json
           test -f products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
           test -f products/faisready-v1/owner/index.html
@@ -96,6 +103,10 @@ jobs:
         run: |
           node --check products/faisready-v1/app.js
           node --check products/faisready-v1/server.js
+          node --check products/faisready-v1/learner-portal-server.mjs
+          node --check products/faisready-v1/learner.js
+          node --check products/faisready-v1/faisready-learner-portal.mjs
+          node --check products/faisready-v1/faisready-payment-release.mjs
           node --check products/faisready-v1/owner/owner.js
           bash -n products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
 
