@@ -112,7 +112,7 @@ The learner identity is isolated in the dedicated IZAKHONO Core project `faisrea
 
 Activation now requires the authenticated Core learner ID and the email address returned by Core Auth. The activation transaction binds that identity to the entitlement. The protected course gate checks the active entitlement against that exact learner ID and course ID; refunds revoke the entitlement and therefore remove access. Course files are read only from a private, manifest-listed directory outside the public web root. Path traversal and symlink escape are rejected.
 
-The auth client, learner portal service, private file-store boundary and PostgreSQL learner binding are covered by tests. The current static FAISReady site and live runtime are not yet wired to these API routes, the learner Core project has not been provisioned in production, and no course-material manifest/files have been installed in the private content root. Do not expose course PDFs or downloads in the public static asset directory.
+The auth client, learner portal service, private file-store boundary and PostgreSQL learner binding are covered by tests. The static site now includes the learner portal page and relative API calls, but the public edge has not yet been configured to route `/api/learner/*` to the private API container. The API container is not deployed, the learner Core project has not been provisioned in production, and no course-material manifest/files have been installed in the private content root. Do not expose course PDFs or downloads in the public static asset directory.
 
 
 ## Learner API deployment boundary
