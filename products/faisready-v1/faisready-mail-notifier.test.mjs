@@ -42,7 +42,7 @@ test("waits for SMTP acceptance instead of treating queued API response as sent"
   assert.deepEqual(body.to, ["learner@example.org"]);
   assert.match(body.text, /123456789012/);
   assert.equal(body.kind, "transactional");
-  assert.match(calls[1].url, /mail-123\\/status$/);
+  assert.match(calls[1].url, /mail-123\/status$/);
 });
 
 test("permanent SMTP rejection is definitive and eligible for owner recovery", async () => {
