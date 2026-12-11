@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHmac, createHash } from 'node:crypto'
 import { createNavBackedDispatchOrchestrator } from './nav-dispatch-composition.mjs'
 
-const secret='dispatch-secret-that-is-at-least-thirty-two-bytes'
+const navSecret='nav-dispatch-secret-that-is-at-least-thirty-two-bytes'\nconst registrySecret='registry-dispatch-secret-that-is-thirty-two-bytes'
 const now=Date.parse('2026-12-09T20:00:00Z')
 const request={entity_id:'iza-ride',provider_id:'provider-0001',driver_ref:'driver-0001',
  vehicle_ref:'vehicle-0001',trip_id:'trip-000001',idempotency_key:'offer-000001',
@@ -13,7 +13,7 @@ function mockNav() {
   const path=new URL(url).pathname, body=Buffer.from(opts.body)
   const digest=createHash('sha256').update(body).digest('hex')
   const canonical=[opts.headers['X-IZAKHONO-Timestamp'],opts.headers['X-IZAKHONO-Nonce'],'POST',path,digest].join('.')
-  const expected=createHmac('sha256',secret).update(canonical).digest('hex')
+  const expected=createHmac('sha256',new URL(url).hostname==='nav.internal'?navSecret:registrySecret).update(canonical).digest('hex')
   assert.equal(opts.headers['X-IZAKHONO-Client'],'dispatch')
   assert.equal(opts.headers['X-IZAKHONO-Signature'],expected)
   assert.equal(opts.cache,'no-store')
@@ -33,7 +33,7 @@ function mockNav() {
 test('composes fresh NAV provider and assignment checks before durable offer writer',async()=>{
  const calls=[]
  const orchestrator=createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',registryBaseUrl:'https://registry.internal',
-  dispatchHmacSecret:secret,now:()=>now,fetchImpl:mockNav(),
+  navDispatchHmacSecret:navSecret,registryDispatchHmacSecret:registrySecret,now:()=>now,fetchImpl:mockNav(),
   createOffer:async offer=>{calls.push(offer);return {created:true}}})
  const result=await orchestrator.createDriverOffer(request)
  assert.equal(result.created,true)
@@ -48,12 +48,12 @@ test('does not call durable offer writer when NAV assignment verification is hel
   return new Response('{}',{status:403})
  }
  const orchestrator=createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',registryBaseUrl:'https://registry.internal',
-  dispatchHmacSecret:secret,now:()=>now,fetchImpl,createOffer:async()=>{offers++}})
+  navDispatchHmacSecret:navSecret,registryDispatchHmacSecret:registrySecret,now:()=>now,fetchImpl,createOffer:async()=>{offers++}})
  await assert.rejects(orchestrator.createDriverOffer(request),/dispatch held/)
  assert.equal(offers,0)
 })
 
 test('requires a separate private registry URL instead of silently reusing NAV',()=>{
  assert.throws(()=>createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',
-  dispatchHmacSecret:secret,createOffer:async()=>({created:true})}),/private registry base URL/)
+  navDispatchHmacSecret:navSecret,registryDispatchHmacSecret:registrySecret,createOffer:async()=>({created:true})}),/private registry base URL/)
 })
