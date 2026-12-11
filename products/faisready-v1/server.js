@@ -25,7 +25,7 @@ function headers(type="application/json; charset=utf-8") {
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-frame-options": "DENY",
     "permissions-policy": "camera=(), microphone=(), geolocation=()",
-    "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self' https://pay.ikhokha.com; base-uri 'self'; frame-ancestors 'none'"
+    "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://yfawrenhudjomhnglfhq.supabase.co https://fabric.izakhonoafrica.co.za; form-action 'self' https://pay.ikhokha.com; base-uri 'self'; frame-ancestors 'none'"
   };
 }
 function send(res,status,body,type){ const b=Buffer.isBuffer(body)?body:Buffer.from(String(body)); res.writeHead(status,{...headers(type),"content-length":b.length}); res.end(b); }
