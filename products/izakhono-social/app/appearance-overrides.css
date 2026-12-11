@@ -642,3 +642,70 @@ button:disabled{cursor:not-allowed;filter:saturate(.65)}
   .cxPost { padding: 14px 14px 10px !important; }
   .cxFeedTabs { overflow-x: auto; }
 }
+
+
+/* CONNECTA sign-in simplification: one clear entry point, less marketing clutter. */
+.cxAuth{
+  min-height:100vh;
+  grid-template-columns:minmax(0,1fr) minmax(340px,460px) !important;
+  gap:clamp(20px,4vw,48px) !important;
+  align-items:center !important;
+  justify-content:center !important;
+  max-width:1040px !important;
+  padding:clamp(22px,4vw,48px) !important;
+}
+.cxAuthStory{
+  max-width:520px;
+  padding:0 !important;
+}
+.cxAuthStory .cxBrandLockup{margin-bottom:28px !important}
+.cxAuthCopy h1{
+  font-size:clamp(38px,4.4vw,58px) !important;
+  line-height:1.04 !important;
+  letter-spacing:-.055em !important;
+  margin:12px 0 14px !important;
+}
+.cxAuthCopy h1 br{display:none}
+.cxAuthCopy p{
+  max-width:440px;
+  font-size:15px !important;
+  line-height:1.55 !important;
+}
+.cxAuthCopy p:after{content:"" !important}
+.cxTrustGrid{display:none !important}
+.cxAuthLinks{margin-top:20px !important;gap:16px}
+.cxAuthLinks:after{display:none !important}
+.cxAuthCard{
+  width:100%;
+  max-width:460px;
+  padding:26px !important;
+  border-radius:16px !important;
+  box-shadow:0 8px 28px rgba(20,40,30,.07) !important;
+}
+.cxAuthTabs{margin-bottom:20px !important}
+.cxAuthCard h2{font-size:28px !important;margin-bottom:16px !important}
+.cxAuthForm{gap:12px !important}
+.cxAuthForm input{border-radius:10px !important;padding:12px 13px !important}
+.cxAuthForm .cxPrimaryButton{margin-top:4px}
+.cxFine{margin-top:12px !important}
+@media(max-width:900px){
+  .cxAuth{
+    grid-template-columns:minmax(0,1fr) !important;
+    max-width:560px !important;
+    gap:22px !important;
+    padding:26px 18px 38px !important;
+  }
+  .cxAuthStory{text-align:center}
+  .cxAuthStory .cxBrandLockup{justify-content:center;margin-bottom:18px !important}
+  .cxAuthCopy{margin:0 auto}
+  .cxAuthCopy h1{font-size:clamp(36px,8vw,50px) !important}
+  .cxAuthCopy p{margin-inline:auto}
+  .cxAuthLinks{justify-content:center}
+  .cxAuthCard{margin:0 auto}
+}
+@media(max-width:560px){
+  .cxAuth{padding:20px 14px 30px !important;gap:18px !important}
+  .cxAuthCopy h1{font-size:36px !important}
+  .cxAuthCopy p{font-size:13px !important}
+  .cxAuthCard{padding:20px !important}
+}
