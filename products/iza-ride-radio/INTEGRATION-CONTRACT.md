@@ -37,3 +37,19 @@ All endpoints below are proposed interface contracts, not claims that correspond
 - Detect geolocation, speech synthesis, speech recognition and media capabilities at runtime.
 - Do not assume Android Auto/CarPlay compatibility from a web browser.
 - Keep controls large, simple and low-distraction. Avoid requiring screen interaction while moving.
+
+
+## Implemented IZAKHONO NAV route contract
+- Owned NAV routing endpoint: `GET {configured_NAV_base}/v1/route?start=lng,lat&end=lng,lat&profile=driving`.
+- Supported profiles: driving, walking, cycling and truck. IZA RIDE radio uses driving.
+- The NAV engine returns a route geometry, distance, duration and leg/step data. The radio validates the response and refuses to claim a route when NAV is unavailable or data is incomplete.
+- The NAV base URL must be injected by the approved runtime as `window.IZA_RIDE_CONFIG.navBaseUrl`; do not hardcode a candidate public domain or place secrets in browser configuration.
+- The authenticated dispatch/session adapter must supply the active trip destination to the radio as `iza-ride:active-trip` event data with `tripId` and `destination: { lat, lng, label? }`. This event is navigation context only; server-side NAV provider eligibility and driver/vehicle assignment checks remain mandatory and cannot be bypassed by browser state.
+- The NAV origin allowlist must explicitly include the deployed IZA RIDE origin. Do not enable wildcard CORS.
+
+## Provider qualification and dispatch authority
+- Server-side dispatch calls the NAV-owned signed `POST /v1/providers/{provider_id}/eligibility` endpoint using the NAV dispatch HMAC key.
+- It separately calls the private Control Station `POST /v1/assignments/verify` endpoint using a different registry dispatch HMAC key.
+- Both checks must be fresh and pass before an idempotent durable offer writer may run. Neither secret is ever sent to the radio client.
+- NAV routing is for route calculation only; route success is not provider approval or dispatch authorization.
+
