@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/execution-host-binding.schema.json",
+  "title": "IZAKHONO Execution Host Binding",
+  "description": "Separates a logical IZAKHONO software node from the physical or virtual execution resource that supplies capacity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "logicalNodeId",
+    "host",
+    "authority",
+    "capacity",
+    "roles",
+    "status",
+    "evidence"
+  ],
+  "properties": {
+    "schema": {
+      "const": "izakhono.execution-host-binding/v1"
+    },
+    "logicalNodeId": {
+      "enum": [
+        "NODE01",
+        "NODE02",
+        "NODE03",
+        "NODE04"
+      ]
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resourceId",
+        "hostname",
+        "provider",
+        "region",
+        "os",
+        "architecture"
+      ],
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Use owned-infrastructure for an IZAKHONO-owned resource; otherwise name the replaceable supplier."
+        },
+        "accountRef": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "publicIPv4": {
+          "type": "string"
+        },
+        "publicIPv6": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "architecture": {
+          "enum": [
+            "amd64",
+            "arm64",
+            "other"
+          ]
+        },
+        "managementAgentRef": {
+          "type": "string"
+        }
+      }
+    },
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ownerVerified",
+        "adminAuthorityVerified",
+        "approvedBy",
+        "approvedAt"
+      ],
+      "properties": {
+        "ownerVerified": {
+          "const": true
+        },
+        "adminAuthorityVerified": {
+          "const": true
+        },
+        "approvedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vCPU",
+        "ramMiB",
+        "storageGiB",
+        "containerRuntime"
+      ],
+      "properties": {
+        "vCPU": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ramMiB": {
+          "type": "integer",
+          "minimum": 512
+        },
+        "storageGiB": {
+          "type": "integer",
+          "minimum": 10
+        },
+        "containerRuntime": {
+          "enum": [
+            "docker",
+            "podman",
+            "other"
+          ]
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "CONTROL",
+          "EDGE",
+          "DNS",
+          "RUNTIME",
+          "DATA",
+          "MAIL",
+          "BACKUP",
+          "FORTRESS"
+        ]
+      }
+    },
+    "status": {
+      "enum": [
+        "DISCOVERED",
+        "APPROVED",
+        "BOOTSTRAPPING",
+        "READY",
+        "DRAINED",
+        "FAILED",
+        "RETIRED"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inventoryAt",
+        "preflightAt",
+        "healthAt",
+        "releaseId"
+      ],
+      "properties": {
+        "inventoryAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "preflightAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "healthAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "releaseId": {
+          "type": "string"
+        },
+        "healthUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "evidenceDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  }
+}
