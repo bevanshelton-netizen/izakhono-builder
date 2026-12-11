@@ -172,19 +172,22 @@ export class FaisReadyFulfillment {
     return { status: "RECOVERY_EMAIL_SENT", entitlementId };
   }
 
-  async activate({ email, activationCode }) {
-    if (!validEmail(email) || typeof activationCode !== "string" || !/^\d{12}$/.test(activationCode)) {
+  async activate({ email, activationCode, learnerUserId }) {
+    if (!validEmail(email) || typeof activationCode !== "string" || !/^\\d{12}$/.test(activationCode)) {
       return { activated: false, reason: "INVALID_CODE" };
+    }
+    if (typeof learnerUserId !== "string" || !learnerUserId.trim()) {
+      return { activated: false, reason: "LEARNER_AUTH_REQUIRED" };
     }
     const activated = await this.store.consumeActivationCode({
       email: email.toLowerCase(),
       activationCodeHash: digest(activationCode, this.pepper),
+      learnerUserId,
       now: this.clock().toISOString(),
       maxAttempts: 5,
     });
     return activated ? { activated: true } : { activated: false, reason: "INVALID_OR_EXPIRED_CODE" };
   }
-
   async revokeForRefund(paymentReference, reason = "payment_refunded") {
     if (typeof paymentReference !== "string" || !paymentReference.trim()) {
       throw new Error("Payment reference is required for entitlement revocation");
