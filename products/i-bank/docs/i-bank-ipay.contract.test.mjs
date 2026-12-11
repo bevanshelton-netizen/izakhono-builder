@@ -36,3 +36,20 @@ test('spec is explicitly a draft, not a live integration', () => {
   assert.match(spec, /Not a live payment API/);
   assert.match(spec, /internal.invalid/);
 });
+
+test('sponsor-bank adapter remains partner-authorised and disabled pending certification', () => {
+  const adapter = readFileSync(new URL('./SPONSOR-BANK-ADAPTER-CONTRACT.md', import.meta.url), 'utf8');
+  assert.match(adapter, /no sponsor bank has been selected/i);
+  assert.match(adapter, /money movement remains disabled/i);
+  assert.match(adapter, /executed agreement/i);
+  assert.match(adapter, /append-only events/i);
+});
+
+test('FORTRESS boundary is privacy-first, disconnected and fail-closed', () => {
+  const fortress = readFileSync(new URL('./FORTRESS-RISK-ADAPTER-CONTRACT.md', import.meta.url), 'utf8');
+  assert.match(fortress, /not connected to I-BANK/i);
+  assert.match(fortress, /No live customer or payment data/i);
+  assert.match(fortress, /No covert surveillance/i);
+  assert.match(fortress, /fail closed for payment release/i);
+  assert.match(fortress, /human-review/i);
+});
