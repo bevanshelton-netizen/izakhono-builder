@@ -46,7 +46,12 @@ jobs:
             return "$status"
           }
           trap cleanup EXIT
-          docker run -d --name i-bank-prototype-ci -p 127.0.0.1:18082:8080 izakhono/i-bank-prototype:ci
+          docker run -d --init --name i-bank-prototype-ci \
+            --read-only --tmpfs /tmp:size=16m,noexec,nosuid,nodev \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --memory 128m --cpus 0.50 \
+            --health-interval 2s --health-timeout 2s --health-start-period 1s --health-retries 3 \
+            -p 127.0.0.1:18082:8080 izakhono/i-bank-prototype:ci
           ready=0
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:18082/healthz >/tmp/i-bank-health.json; then ready=1; break; fi
@@ -56,8 +61,16 @@ jobs:
           node -e "const h=JSON.parse(require('fs').readFileSync('/tmp/i-bank-health.json','utf8')); if(h.status!=='prototype'||h.money_movement_enabled!==false||h.sponsor_bank_connected!==false||h.fortress_connected!==false) process.exit(1)"
           curl --fail --silent http://127.0.0.1:18082/ >/tmp/i-bank-home.html
           grep -qi 'I-BANK' /tmp/i-bank-home.html
-          test "$(docker inspect --format '{{.Config.User}}' i-bank-prototype-ci)" = "node"
-          echo "I-BANK container smoke: PASS"
+          docker inspect i-bank-prototype-ci >/tmp/i-bank-container.json
+          node -e "const c=JSON.parse(require('fs').readFileSync('/tmp/i-bank-container.json','utf8'))[0]; const h=c.HostConfig; if(c.Config.User!=='node'||!h.ReadonlyRootfs||!h.CapDrop.includes('ALL')||!h.SecurityOpt.includes('no-new-privileges:true')||h.Memory!==134217728||h.NanoCpus!==500000000) process.exit(1)"
+          healthy=0
+          for attempt in $(seq 1 15); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' i-bank-prototype-ci)"
+            if [ "$state" = "healthy" ]; then healthy=1; break; fi
+            sleep 1
+          done
+          test "$healthy" -eq 1
+          echo "I-BANK hardened container smoke: PASS"
       - name: Validate IZAKHONO CODE Agent
         run: |
           npm run code-agent:runner-check
