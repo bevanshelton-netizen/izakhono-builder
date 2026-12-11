@@ -21,6 +21,7 @@ on:
       - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
       - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
+      - "products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql"
       - ".github/workflows/faisready-fulfillment-ci.yml"
   push:
     branches: [main, "feat/faisready-paid-learner-fulfillment", "fix/faisready-notification-recovery"]
@@ -93,5 +94,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/001_payment_fabric.sql
           psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql
           psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql
+          psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql
       - name: Test durable entitlement, activation and revocation SQL
         run: psql -v ON_ERROR_STOP=1 -f products/faisready-v1/fulfillment-schema.test.sql
