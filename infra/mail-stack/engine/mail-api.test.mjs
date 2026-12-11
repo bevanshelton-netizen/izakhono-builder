@@ -85,6 +85,18 @@ const acceptedStatus = await durableApi.handle({
 assert.equal(acceptedStatus.status, 200);
 assert.equal(acceptedStatus.body.status, "accepted");
 assert.equal(JSON.stringify(acceptedStatus.body).includes("customer@example.com"), false);
+await durableStore.appendEvent({
+  id: "post-acceptance-bookkeeping-failure",
+  message_id: "id-101",
+  tenant_id: "tenant-1",
+  type: "mail.failed",
+  occurred_at: "2026-12-11T07:00:01.000Z",
+});
+const stillAccepted = await durableApi.handle({
+  method: "GET",
+  url: "https://mail.local/api/mail/messages/id-101/status",
+});
+assert.equal(stillAccepted.body.status, "accepted");
 
 const outbox = new MailOutbox({ adapter: new MemoryMailOutboxAdapter() });
 const outboxApi = new MailApi({
