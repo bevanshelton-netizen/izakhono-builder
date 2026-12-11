@@ -54,7 +54,7 @@ test("permanent SMTP rejection is definitive and eligible for owner recovery", a
       to: "learner@example.org", courseName: "RE5", activationCode: "123456789012",
       expiresAt: "2026-12-11T08:00:00.000Z", idempotencyKey: "faisready:ent_2:access-v1",
     }),
-    error => error.definitive === true,
+    error => error.definitive === true && error.messageId === "mail-456",
   );
 });
 
@@ -73,7 +73,7 @@ test("queued mail timeout remains ambiguous and must not rotate the learner code
       to: "learner@example.org", courseName: "RE5", activationCode: "123456789012",
       expiresAt: "2026-12-11T08:00:00.000Z", idempotencyKey: "faisready:ent_3:access-v1",
     }),
-    error => error.definitive !== true,
+    error => error.definitive !== true && error.messageId === "mail-789",
   );
 });
 
