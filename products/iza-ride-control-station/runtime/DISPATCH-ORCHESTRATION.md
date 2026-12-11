@@ -51,13 +51,17 @@ Authenticated routes:
 
 `nav-assignment-verifier.mjs` is the signed, uncached client adapter for the private Control Station verification route. `nav-dispatch-composition.mjs` now composes it with the provider eligibility gate and dispatch orchestrator. The final durable offer writer remains injected and is not yet connected to a live dispatch service.
 
-## Explicit NAV provider API blocker — verified source audit
+## NAV provider API and routing integration status
 
-The current NAV engine source exposes health/runtime, search, route and tile endpoints only. Its HTTP server accepts GET/HEAD and does not implement provider registration, provider evidence review, provider activation or provider eligibility routes. The provider portal and vehicle inspection pages in NAV are browser previews and do not submit or persist records.
+NAV routing and NAV provider qualification are separate NAV-owned capabilities:
+- The NAV engine exposes read-only health/runtime, search, route and tile APIs.
+- The NAV provider API is a separate authenticated service behind the NAV edge at `/v1/providers/*`; it owns provider registration, evidence metadata, scan outcomes, reviewer decisions, category activation/suspension and fresh dispatch-time eligibility.
+- IZA RIDE's radio client now has a route adapter for the NAV engine's `GET /v1/route` contract. It requires a protected runtime-supplied NAV base URL and an assigned trip destination from the authenticated dispatch/session adapter. The browser event carries navigation context only and is never an authorization decision.
+- IZA RIDE's dispatch composition calls the NAV provider API and the private Control Station assignment verifier as two separate authorities before invoking an injected durable offer writer.
 
-The current `runtime/provider_registry.py` and its authenticated routes are hosted by the private IZA RIDE Control Station runtime. They provide an internal qualification/assignment registry, but they are **not** a NAV-owned provider service and must not be represented as one. The dispatch gate's `navBaseUrl` eligibility request is therefore an integration contract for a future, independently verified NAV provider API; it is not currently connected to the existing NAV map/routing engine. It must fail closed until that NAV-owned API exists, is authenticated, persists its own provider approval/evidence state, and passes contract and live integration tests.
+The NAV provider API is source-implemented and has CI coverage; it is not deployed or proven reachable from the IZA RIDE runtime. The radio route adapter is source-implemented and separately tested; its NAV base URL and authenticated active-trip provider are not configured in a live radio deployment. The final durable offer writer remains unconnected.
 
-Before enabling offers, the owner must approve the authority boundary and the NAV team must deliver a provider API contract covering registration, evidence references and scan outcomes, reviewer decisions, category-specific activation, suspension/expiry, signed dispatch-time eligibility, replay protection, audit and service health. The private Control Station assignment registry remains a separate authority. Do not copy its database or treat its response as NAV approval. No driver offer may be written while either authority is missing or unverified.
+Never substitute the Control Station assignment registry for NAV approval, reuse NAV provider secrets for the Control Station registry, or expose either signing secret to browser code. No driver offer may be written unless both live checks pass and an idempotent durable offer writer is connected.
 
 ## NAV-owned provider API implementation update
 
