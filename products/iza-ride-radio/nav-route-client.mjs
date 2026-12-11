@@ -40,7 +40,7 @@ export function createNavRouteClient(config = {}) {
       if (!response.ok) throw new Error('IZAKHONO NAV route unavailable (' + response.status + ')')
       let result
       try { result = await response.json() } catch { throw new Error('IZAKHONO NAV returned an invalid route response') }
-      if (result.ok !== true || !result.geometry || result.geometry.type !== 'LineString' ||
+      if (result.error || !result.geometry || result.geometry.type !== 'LineString' ||
           !Array.isArray(result.geometry.coordinates) || result.geometry.coordinates.length < 2 ||
           !Number.isFinite(result.distance) || !Number.isFinite(result.duration) || !Array.isArray(result.legs)) {
         throw new Error('IZAKHONO NAV route response is incomplete')
