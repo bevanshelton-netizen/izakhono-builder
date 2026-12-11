@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { Pool } from "pg";
-import { validateHostname, validateOrigin, validateOriginDns, validatePolicy, evaluateRequest } from "./policy.mjs";
+import { validateHostname, validateOrigin, validateOriginDns, validateGatewayInput, validatePolicy, evaluateRequest } from "./policy.mjs";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX || 10), ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
 const now = () => new Date().toISOString();
@@ -120,11 +120,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/internal/authorize" && req.method === "GET") {
       if (!process.env.EDGE_GATEWAY_TOKEN || req.headers["x-edge-gateway-token"] !== process.env.EDGE_GATEWAY_TOKEN) return json(res, 401, { error: "Unauthorized gateway" });
-      const host = String(req.headers["x-forwarded-host"] || "").split(":")[0].toLowerCase();
-      const uri = req.headers["x-forwarded-uri"] || "/";
-      const method = req.headers["x-forwarded-method"] || "GET";
-      const ip = String(req.headers["x-real-ip"] || "");
-      if (!validateHostname(host)) return json(res, 400, { error: "Invalid forwarded hostname" });
+      const input = validateGatewayInput({
+        host: String(req.headers["x-forwarded-host"] || "").toLowerCase(),
+        uri: req.headers["x-forwarded-uri"] || "/",
+        method: req.headers["x-forwarded-method"] || "GET",
+        ip: String(req.headers["x-real-ip"] || "")
+      });
+      if (!input.ok) return json(res, 400, { error: input.error });
+      const { host, uri, method, ip } = input;
       const decision = await evaluate(host, uri, method, ip);
       if (decision.action === "BLOCK") {
         await audit("edge-gateway", "REQUEST_BLOCKED", "request", id(), { host, ip, reasons: decision.reasons });
@@ -211,6 +214,10 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: "Not found" });
   } catch (error) {
+    if (url.pathname === "/internal/authorize") {
+      // Authorization must fail closed when the policy database or audit store is unavailable.
+      return json(res, 503, { error: "EDGE authorization unavailable" }, { "retry-after": "5" });
+    }
     return json(res, error.statusCode || (error.message === "Invalid JSON" || error.message === "Request body too large" ? 400 : 500), { error: error.message || "Internal server error" });
   }
 });
