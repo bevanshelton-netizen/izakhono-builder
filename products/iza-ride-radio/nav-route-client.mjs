@@ -52,7 +52,10 @@ export function createNavRouteClient(config = {}) {
         if (!response.ok) throw new Error('IZAKHONO NAV route unavailable (' + response.status + ')')
         try {
           result = await response.json()
-        } catch {
+        } catch (error) {
+          if (controller.signal.aborted || error?.name === 'AbortError') {
+            throw new Error('IZAKHONO NAV is unavailable; navigation route not confirmed')
+          }
           throw new Error('IZAKHONO NAV returned an invalid route response')
         }
       } catch (error) {
