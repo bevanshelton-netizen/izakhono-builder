@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>FAISReady Learner Portal</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/learner.js" defer></script>
+</head>
+<body>
+  <main class="container" style="max-width:760px;margin:3rem auto;padding:1.5rem">
+    <header>
+      <a href="/" aria-label="FAISReady home">FAISReady</a>
+      <p>Secure learner access</p>
+      <h1>Learner Portal</h1>
+      <p>Sign in to activate your paid course and access its protected learning materials.</p>
+    </header>
+
+    <p id="learner-status" role="status" aria-live="polite">Checking your learner session…</p>
+
+    <section id="learner-auth">
+      <h2>Create your learner account</h2>
+      <form id="learner-signup">
+        <label for="signup-email">Email address</label>
+        <input id="signup-email" name="email" type="email" autocomplete="email" required>
+        <label for="signup-password">Password (at least 10 characters)</label>
+        <input id="signup-password" name="password" type="password" minlength="10" autocomplete="new-password" required>
+        <button type="submit">Create learner account</button>
+      </form>
+
+      <h2>Already registered?</h2>
+      <form id="learner-signin">
+        <label for="signin-email">Email address</label>
+        <input id="signin-email" name="email" type="email" autocomplete="username" required>
+        <label for="signin-password">Password</label>
+        <input id="signin-password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="learner-dashboard" hidden>
+      <p id="learner-identity"></p>
+      <form id="learner-activate">
+        <h2>Activate your paid course</h2>
+        <p>Enter the 12-digit one-time code sent to the email address used at checkout.</p>
+        <label for="activation-code">Activation code</label>
+        <input id="activation-code" name="activationCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{12}" minlength="12" maxlength="12" required>
+        <button type="submit">Activate course</button>
+      </form>
+      <section aria-labelledby="courses-heading">
+        <h2 id="courses-heading">My courses</h2>
+        <ul id="learner-courses"></ul>
+      </section>
+      <button id="learner-signout" type="button">Sign out</button>
+    </section>
+  </main>
+</body>
+</html>
