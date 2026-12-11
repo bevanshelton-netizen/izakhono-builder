@@ -54,7 +54,8 @@ jobs:
           done
           test "$ready" -eq 1
           node -e "const h=JSON.parse(require('fs').readFileSync('/tmp/i-bank-health.json','utf8')); if(h.status!=='prototype'||h.money_movement_enabled!==false||h.sponsor_bank_connected!==false||h.fortress_connected!==false) process.exit(1)"
-          curl --fail --silent http://127.0.0.1:18082/ | grep -qi 'I-BANK'
+          curl --fail --silent http://127.0.0.1:18082/ >/tmp/i-bank-home.html
+          grep -qi 'I-BANK' /tmp/i-bank-home.html
           test "$(docker inspect --format '{{.Config.User}}' i-bank-prototype-ci)" = "node"
           echo "I-BANK container smoke: PASS"
       - name: Validate IZAKHONO CODE Agent
