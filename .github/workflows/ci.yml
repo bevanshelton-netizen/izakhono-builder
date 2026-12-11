@@ -28,6 +28,11 @@ jobs:
       - name: I-BANK / I-PAY mock and contract tests
         run: npm run i-bank:test
 
+      - name: Build I-BANK prototype container
+        run: |
+          docker compose -f products/i-bank/runtime/compose.yml config >/tmp/i-bank-compose.yml
+          docker build -f products/i-bank/runtime/Dockerfile -t izakhono/i-bank-prototype:ci .
+
       - name: Validate IZAKHONO CODE Agent
         run: |
           npm run code-agent:runner-check
