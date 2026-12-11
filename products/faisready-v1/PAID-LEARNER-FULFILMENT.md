@@ -128,3 +128,6 @@ The sample private content manifest is `course-manifest.example.json`. It is a s
 ## SMTP acceptance persistence failure
 
 The IZAKHONO mail worker now distinguishes a transport acceptance from subsequent event-store/queue bookkeeping. If the receiving MX has accepted a message but the acceptance event cannot be durably recorded, the worker archives the job (or acknowledges it as a fallback), does not mark it definitively failed, and does not intentionally retry it. FAISReady's status poll then remains ambiguous if no durable acceptance receipt exists, creating an owner-review exception without rotating the activation code. If the acceptance event was persisted but the later `mail.delivered` event write fails, the durable acceptance remains authoritative. This avoids invalidating a code that may already have reached the learner.
+
+
+A cross-module simulated RE5 journey test now exercises the strict payment-release adapter, fulfilment engine, SMTP acceptance contract, Core learner identity, one-time activation, protected course download and refund revocation as one sequence. It uses test doubles and is not a live merchant or customer transaction.
