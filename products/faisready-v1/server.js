@@ -16,7 +16,7 @@ const CRM_INGEST_TOKEN = process.env.FAISREADY_CRM_INGEST_TOKEN || "";
 const ENTITY_ID = process.env.FAISREADY_ENTITY_ID || "izakhono-africa";
 const PLATFORM_ID = "faisready";
 const COMMERCIAL_READY = process.env.FAISREADY_COMMERCIAL_READY === "true";
-const LEARNER_API_ENDPOINT = String(process.env.FAISREADY_LEARNER_API_ENDPOINT || "").replace(/\\/$/, "");
+const LEARNER_API_ENDPOINT = String(process.env.FAISREADY_LEARNER_API_ENDPOINT || "").replace(/\/$/, "");
 
 function headers(type="application/json; charset=utf-8") {
   return {
@@ -177,7 +177,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET" && url.pathname==="/readiness") return json(res,200,{commercial_ready:Boolean(COMMERCIAL_READY&&CORE_PROJECT_KEY&&(CRM_INGEST_TOKEN||CRM_ADMIN_TOKEN)),owned_first:true,payment_boundary:"verified-links-only"});
     if(url.pathname.startsWith("/api/learner/") ||
        url.pathname==="/api/owner/fulfillment-exceptions" ||
-       /^\\/api\\/owner\\/fulfillment-exceptions\\/[A-Za-z0-9_-]{1,80}\\/retry$/.test(url.pathname)) return learnerApiProxy(req,res,url);
+       /^\/api\/owner\/fulfillment-exceptions\/[A-Za-z0-9_-]{1,80}\/retry$/.test(url.pathname)) return learnerApiProxy(req,res,url);
     if(url.pathname.startsWith("/api/owner/")) return ownerApi(req,res,url);
     if(url.pathname==="/api/merch/order") return merchOrder(req,res);
     return staticFile(req,res,url);
