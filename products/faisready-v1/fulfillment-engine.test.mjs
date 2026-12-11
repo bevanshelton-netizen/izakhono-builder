@@ -183,3 +183,15 @@ test("activation requires an authenticated learner account", async () => {
   assert.deepEqual(result, { activated: false, reason: "LEARNER_AUTH_REQUIRED" });
   assert.equal(state.activated.length, 0);
 });
+
+test("SMTP-accepted message ID is retained when entitlement notification state persistence fails", async () => {
+  const { service, order, payment, state } = fixture();
+  const exceptions = [];
+  service.store.markNotificationSent = async () => { throw new Error("database write unavailable"); };
+  service.store.enqueueOwnerException = async input => exceptions.push(input);
+  service.notifier.sendCourseAccess = async () => ({ accepted: true, messageId: "mail-state-unknown-1" });
+  const result = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(result.status, "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE");
+  assert.equal(exceptions[0].detail.messageId, "mail-state-unknown-1");
+  assert.equal(state.failed.length, 0);
+});
