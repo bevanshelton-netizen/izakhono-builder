@@ -15,6 +15,7 @@ on:
       - "products/faisready-v1/faisready-core-learner-auth.test.mjs"
       - "products/faisready-v1/faisready-learner-portal.mjs"
       - "products/faisready-v1/faisready-learner-portal.test.mjs"
+      - "products/faisready-v1/faisready-customer-journey.test.mjs"
       - "products/faisready-v1/learner-portal-server.mjs"
       - "products/faisready-v1/learner.html"
       - "products/faisready-v1/learner.js"
@@ -54,6 +55,7 @@ on:
       - "products/faisready-v1/faisready-core-learner-auth.test.mjs"
       - "products/faisready-v1/faisready-learner-portal.mjs"
       - "products/faisready-v1/faisready-learner-portal.test.mjs"
+      - "products/faisready-v1/faisready-customer-journey.test.mjs"
       - "products/faisready-v1/learner-portal-server.mjs"
       - "products/faisready-v1/learner.html"
       - "products/faisready-v1/learner.js"
@@ -123,7 +125,7 @@ jobs:
           node --check infra/mail-stack/engine/mail-api.mjs
           node --check infra/mail-stack/engine/mail-worker.mjs
       - name: Run fail-closed fulfilment, mail adapter and status API tests
-        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs products/faisready-v1/faisready-mail-notifier.test.mjs products/faisready-v1/faisready-production-runtime.test.mjs products/faisready-v1/faisready-payment-release.test.mjs products/faisready-v1/faisready-core-learner-auth.test.mjs products/faisready-v1/faisready-learner-portal.test.mjs infra/mail-stack/engine/mail-api.test.mjs
+        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs products/faisready-v1/faisready-mail-notifier.test.mjs products/faisready-v1/faisready-production-runtime.test.mjs products/faisready-v1/faisready-payment-release.test.mjs products/faisready-v1/faisready-core-learner-auth.test.mjs products/faisready-v1/faisready-learner-portal.test.mjs products/faisready-v1/faisready-customer-journey.test.mjs infra/mail-stack/engine/mail-api.test.mjs
       - name: Build static and learner API container images
         run: |
           docker build -f products/faisready-v1/Dockerfile -t faisready-static:ci products/faisready-v1
