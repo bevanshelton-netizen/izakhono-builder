@@ -5,10 +5,11 @@ function validEmail(value) {
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-function deliveryError(message, definitive = false) {
+function deliveryError(message, definitive = false, messageId = null) {
   const error = new Error(message);
   error.name = "FaisReadyMailDeliveryError";
   if (definitive) error.definitive = true;
+  if (messageId) error.messageId = messageId;
   return error;
 }
 
@@ -55,6 +56,32 @@ export class FaisReadyMailNotifier {
     this.clock = clock;
   }
 
+  async getDeliveryStatus(messageId) {
+    if (typeof messageId !== "string" || !messageId.trim()) {
+      throw deliveryError("Mail message identifier is required", true);
+    }
+    let response;
+    try {
+      response = await this.fetchImpl(
+        `${this.apiUrl}/api/mail/messages/${encodeURIComponent(messageId)}/status`,
+        { method: "GET", headers: { authorization: `Bearer ${this.token}` } },
+      );
+    } catch {
+      throw deliveryError("Mail delivery status could not be confirmed", false, messageId);
+    }
+    if (!response.ok) {
+      throw deliveryError(`Mail delivery status unavailable (HTTP ${response.status})`, false, messageId);
+    }
+    let status;
+    try { status = await response.json(); } catch {
+      throw deliveryError("Mail delivery status response was invalid", false, messageId);
+    }
+    if (status?.message_id !== messageId) {
+      throw deliveryError("Mail delivery status identity mismatch", false, messageId);
+    }
+    return status.status;
+  }
+
   async sendCourseAccess({ to, courseName, activationCode, expiresAt, idempotencyKey }) {
     if (!validEmail(to)) throw deliveryError("Invalid learner email address", true);
     if (typeof idempotencyKey !== "string" || !idempotencyKey.trim()) {
@@ -98,27 +125,18 @@ export class FaisReadyMailNotifier {
 
     const deadline = this.clock() + this.timeoutMs;
     while (this.clock() < deadline) {
-      let statusResponse;
-      try {
-        statusResponse = await this.fetchImpl(
-          `${this.apiUrl}/api/mail/messages/${encodeURIComponent(messageId)}/status`,
-          { method: "GET", headers: { authorization: `Bearer ${this.token}` } },
-        );
-      } catch {
-        throw deliveryError("Mail delivery status could not be confirmed");
-      }
-      if (!statusResponse.ok) throw deliveryError(`Mail delivery status unavailable (HTTP ${statusResponse.status})`);
       let status;
-      try { status = await statusResponse.json(); } catch {
-        throw deliveryError("Mail delivery status response was invalid");
+      try { status = await this.getDeliveryStatus(messageId); }
+      catch (error) {
+        if (!error.messageId) error.messageId = messageId;
+        throw error;
       }
-      if (status?.message_id !== messageId) throw deliveryError("Mail delivery status identity mismatch");
-      if (status.status === "accepted") return { accepted: true, messageId };
-      if (status.status === "failed" || status.status === "bounced") {
-        throw deliveryError(`Mail delivery permanently rejected (${status.status})`, true);
+      if (status === "accepted") return { accepted: true, messageId };
+      if (status === "failed" || status === "bounced") {
+        throw deliveryError(`Mail delivery permanently rejected (${status})`, true, messageId);
       }
       await this.sleep(Math.min(this.pollIntervalMs, Math.max(0, deadline - this.clock())));
     }
-    throw deliveryError("Mail remains queued; SMTP acceptance is not yet confirmed");
+    throw deliveryError("Mail remains queued; SMTP acceptance is not yet confirmed", false, messageId);
   }
 }
