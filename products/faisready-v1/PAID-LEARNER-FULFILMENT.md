@@ -131,3 +131,6 @@ The IZAKHONO mail worker now distinguishes a transport acceptance from subsequen
 
 
 A cross-module simulated RE5 journey test now exercises the strict payment-release adapter, fulfilment engine, SMTP acceptance contract, Core learner identity, one-time activation, protected course download and refund revocation as one sequence. It uses test doubles and is not a live merchant or customer transaction.
+
+
+The learner API now runs a bounded background reconciliation every 60 seconds. If a message initially times out but later receives durable SMTP acceptance, the service marks the notification sent and resolves the corresponding exception without rotating the learner code. A later definitive bounce/failure marks the notification failed and updates the owner exception detail, leaving controlled recovery to an owner. The job never treats a queued message as sent and never generates a replacement code.
