@@ -445,3 +445,155 @@ button:disabled{cursor:not-allowed;filter:saturate(.65)}
   html:focus-within{scroll-behavior:auto}
   .cxPost:hover,.cxNav>button:hover,.cxMiniFollow:hover{transform:none}
 }
+
+/* CONNECTA — simpler, quieter interface */
+.cxApp{
+  background:#f7f7f3;
+  grid-template-columns:220px minmax(0,700px) 280px;
+  gap:18px;
+  max-width:1320px;
+}
+.cxLeft,.cxCenter{
+  background:#fff;
+  border-right:0;
+  backdrop-filter:none;
+}
+.cxLeft{
+  padding:20px 14px;
+  box-shadow:none;
+}
+.cxBrandMark{
+  width:42px;height:42px;border-radius:12px;
+  background:#176b54!important;
+  box-shadow:none;
+}
+.cxBrandMark:after,.cxNetworkCard:after{display:none}
+.cxBrandLockup strong,.cxTopbar strong{
+  font-family:inherit;
+  letter-spacing:-.02em;
+}
+.cxNav{gap:2px}
+.cxNav>button{
+  min-height:42px;
+  border-radius:9px;
+  padding:10px 11px;
+  box-shadow:none!important;
+  transform:none!important;
+}
+.cxNav>button.active{
+  background:#edf4ef;
+  box-shadow:inset 3px 0 #176b54!important;
+}
+.cxComposeButton,.cxPrimaryButton{
+  background:#176b54!important;
+  border-radius:9px;
+  box-shadow:none!important;
+}
+.cxComposeButton:hover,.cxPrimaryButton:hover:not(:disabled){
+  background:#10513f!important;
+  transform:none;
+}
+.cxCenter{min-width:0;box-shadow:none}
+.cxTopbar{
+  position:static;
+  min-height:60px;
+  padding:12px 18px;
+  background:#fff;
+  border-bottom:1px solid #eceee9;
+  backdrop-filter:none;
+}
+.cxTopbar span{
+  text-transform:none;
+  letter-spacing:0;
+}
+.cxFeedTabs{
+  position:static;
+  background:#fff;
+  backdrop-filter:none;
+}
+.cxFeedTabs button{min-height:44px}
+.cxComposer{
+  margin:12px 0;
+  padding:16px;
+  border:1px solid #e8ebe6;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:none;
+}
+.cxComposer textarea{
+  min-height:68px;
+  font-size:15px;
+}
+.cxPost{
+  margin:0 0 10px;
+  padding:16px;
+  border:1px solid #e8ebe6;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:none;
+  transition:background-color .15s ease;
+}
+.cxPost:hover{
+  background:#fff;
+  box-shadow:none;
+  transform:none;
+}
+.cxPostText{font-size:14px;line-height:1.6}
+.cxPostActions{border-top:1px solid #f0f1ed}
+.cxPostActions button{min-height:34px}
+.cxRight{padding:12px 0 24px}
+.cxSearchBox,.cxSideCard{
+  border:1px solid #e8ebe6;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:none;
+}
+.cxSideCard{padding:16px}
+.cxNetworkCard{
+  min-height:0;
+  background:#174d3b;
+  border-color:#174d3b;
+  border-radius:12px;
+  box-shadow:none;
+}
+.cxNetworkCard h2{
+  font-family:inherit;
+  font-size:22px;
+  line-height:1.2;
+  letter-spacing:-.03em;
+}
+.cxNetworkCard p{font-size:13px;line-height:1.55}
+.cxNetworkPills span{
+  background:transparent;
+  border-color:rgba(255,255,255,.25);
+}
+.cxAvatar,.cxAvatar.small{border-radius:10px}
+.cxMiniFollow,.cxSecondaryButton,.cxFollowButton{border-radius:8px}
+.cxMobileNav{
+  background:#fff;
+  box-shadow:0 -2px 10px rgba(20,40,30,.05);
+  backdrop-filter:none;
+}
+.cxAuth{
+  background:#f7f7f3;
+}
+.cxAuthCard{
+  border-radius:14px;
+  box-shadow:0 8px 28px rgba(20,40,30,.07);
+}
+.cxTrustGrid>div{box-shadow:none}
+@media(max-width:1110px){
+  .cxApp{grid-template-columns:72px minmax(0,1fr) 270px;gap:12px}
+}
+@media(max-width:860px){
+  .cxApp{background:#f7f7f3}
+  .cxRight{padding:12px}
+}
+@media(max-width:560px){
+  .cxComposer{margin:8px 0;padding:13px;border-radius:10px}
+  .cxPost{margin-bottom:8px;padding:13px;border-radius:10px}
+  .cxSideCard{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .cxNav>button,.cxPost,.cxComposeButton,.cxPrimaryButton{transition:none}
+}
