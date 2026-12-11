@@ -19,7 +19,8 @@ import { createNavRouteClient } from './nav-route-client.mjs'
    activeTrip=null;$('tripState').textContent='NO ACTIVE TRIP';return;
   }
   activeTrip={tripId:trip.tripId,destination:{lat:Number(end.lat),lng:Number(end.lng)}};
-  $('tripState').textContent='TRIP ROUTE READY';\n  $('destination').textContent=typeof end.label==='string'&&end.label.trim()?end.label:'Assigned destination';
+  $('tripState').textContent='TRIP ROUTE READY';
+  $('destination').textContent=typeof end.label==='string'&&end.label.trim()?end.label:'Assigned destination';
  }
  // Navigation context only; this event never authorizes a driver or dispatch.
  // A future authenticated dispatch/session adapter must emit it.
