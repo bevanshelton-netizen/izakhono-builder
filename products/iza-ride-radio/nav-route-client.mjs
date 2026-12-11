@@ -8,9 +8,21 @@ function point(value, label) {
   return { lat, lng }
 }
 
+function validGeometry(geometry) {
+  return geometry?.type === 'LineString' &&
+    Array.isArray(geometry.coordinates) &&
+    geometry.coordinates.length >= 2 &&
+    geometry.coordinates.every(pair =>
+      Array.isArray(pair) && pair.length >= 2 &&
+      Number.isFinite(pair[0]) && Number.isFinite(pair[1]) &&
+      pair[0] >= -180 && pair[0] <= 180 &&
+      pair[1] >= -90 && pair[1] <= 90
+    )
+}
+
 /** Client for the owned IZAKHONO NAV route contract. No fallback provider is used. */
 export function createNavRouteClient(config = {}) {
-  const baseUrl = String(config.baseUrl || '').replace(/\/+$/, '')
+  const baseUrl = String(config.baseUrl || '').replace(/\\/+$/, '')
   const fetchImpl = config.fetchImpl || globalThis.fetch
   const timeoutMs = config.timeoutMs ?? 8000
   if (!baseUrl || typeof fetchImpl !== 'function') throw new Error('NAV base URL and fetch transport are required')
@@ -29,20 +41,31 @@ export function createNavRouteClient(config = {}) {
       url.searchParams.set('profile', profile)
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), timeoutMs)
-      let response
+      let response, result
       try {
-        response = await fetchImpl(url, { method:'GET', headers:{ accept:'application/json' }, cache:'no-store', signal:controller.signal })
-      } catch {
+        response = await fetchImpl(url, {
+          method:'GET',
+          headers:{ accept:'application/json' },
+          cache:'no-store',
+          signal:controller.signal,
+        })
+        if (!response.ok) throw new Error('IZAKHONO NAV route unavailable (' + response.status + ')')
+        try {
+          result = await response.json()
+        } catch {
+          throw new Error('IZAKHONO NAV returned an invalid route response')
+        }
+      } catch (error) {
+        if (error?.message?.startsWith('IZAKHONO NAV route unavailable') ||
+            error?.message === 'IZAKHONO NAV returned an invalid route response') throw error
         throw new Error('IZAKHONO NAV is unavailable; navigation route not confirmed')
       } finally {
         clearTimeout(timeout)
       }
-      if (!response.ok) throw new Error('IZAKHONO NAV route unavailable (' + response.status + ')')
-      let result
-      try { result = await response.json() } catch { throw new Error('IZAKHONO NAV returned an invalid route response') }
-      if (result.error || !result.geometry || result.geometry.type !== 'LineString' ||
-          !Array.isArray(result.geometry.coordinates) || result.geometry.coordinates.length < 2 ||
-          !Number.isFinite(result.distance) || !Number.isFinite(result.duration) || !Array.isArray(result.legs)) {
+      if (result.error || !validGeometry(result.geometry) ||
+          !Number.isFinite(result.distance) || result.distance < 0 ||
+          !Number.isFinite(result.duration) || result.duration < 0 ||
+          !Array.isArray(result.legs) || result.legs.length === 0) {
         throw new Error('IZAKHONO NAV route response is incomplete')
       }
       return Object.freeze(result)
