@@ -40,6 +40,12 @@ def connect():
       audit_id TEXT PRIMARY KEY, actor_role TEXT NOT NULL, action TEXT NOT NULL,
       provider_id TEXT, detail TEXT NOT NULL, created_at TEXT NOT NULL);
     """)
+    # Backfill category state for databases created before category-level approval.
+    for row in db.execute("SELECT provider_id,categories,status,updated_at FROM providers").fetchall():
+        for category in json.loads(row["categories"]):
+            db.execute("INSERT OR IGNORE INTO provider_categories VALUES(?,?,?,?)",
+              (row["provider_id"],category,row["status"],row["updated_at"]))
+    db.commit()
     return db
 
 def now_iso():
