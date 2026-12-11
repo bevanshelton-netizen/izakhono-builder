@@ -11,6 +11,8 @@ const PORT = Number(process.env.PORT || 8081);
 const DATABASE_URL = process.env.DATABASE_URL;
 const CORE_URL = process.env.FAISREADY_CORE_ENDPOINT || "http://izakhono-core:8787";
 const LEARNER_PROJECT_KEY = process.env.FAISREADY_LEARNER_CORE_PROJECT_KEY;
+const OWNER_PROJECT_KEY = process.env.FAISREADY_CORE_PROJECT_KEY;
+const OWNER_PROJECT_ID = process.env.FAISREADY_CORE_PROJECT || "faisready";
 const CONTENT_ROOT = process.env.FAISREADY_COURSE_CONTENT_ROOT || "/opt/izakhono/private/faisready";
 const MANIFEST_PATH = process.env.FAISREADY_COURSE_MANIFEST_PATH || `${CONTENT_ROOT}/manifest.json`;
 const ALLOWED_ORIGINS = new Set((process.env.FAISREADY_ALLOWED_ORIGINS || "https://faisready.co.za,https://www.faisready.co.za").split(",").map(x => x.trim()).filter(Boolean));
@@ -26,6 +28,11 @@ const auth = new FaisReadyCoreLearnerAuth({
   projectKey: LEARNER_PROJECT_KEY,
   projectId: process.env.FAISREADY_LEARNER_CORE_PROJECT || "faisready-learners",
 });
+const ownerAuth = OWNER_PROJECT_KEY ? new FaisReadyCoreLearnerAuth({
+  coreUrl: CORE_URL,
+  projectKey: OWNER_PROJECT_KEY,
+  projectId: OWNER_PROJECT_ID,
+}) : null;
 let manifest = {};
 try {
   manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8"));
@@ -185,6 +192,46 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return json(res, 200, { ok: true }, { ...headers, "set-cookie": clearSessionCookies() });
+    }
+
+    if (url.pathname === "/api/owner/fulfillment-exceptions" ||
+        /^\\/api\\/owner\\/fulfillment-exceptions\\/[A-Za-z0-9_-]{1,80}\\/retry$/.test(url.pathname)) {
+      if (!ownerAuth) return json(res, 503, { ok: false, error: "owner_auth_not_provisioned" }, headers);
+      const owner = await ownerAuth.resolveSession(bearer(req));
+      if (!owner) return json(res, 401, { ok: false, error: "owner_sign_in_required" }, headers);
+      if (owner.user_metadata?.role !== "owner" || owner.user_metadata?.platform !== "faisready") {
+        return json(res, 403, { ok: false, error: "owner_role_required" }, headers);
+      }
+      if (req.method === "GET" && url.pathname === "/api/owner/fulfillment-exceptions") {
+        const rows = await runtime.store.listOpenOwnerExceptions(50);
+        return json(res, 200, {
+          ok: true,
+          exceptions: rows.map(item => ({
+            entitlementId: item.entitlement_id,
+            paymentReference: item.payment_reference,
+            exceptionType: item.exception_type,
+            createdAt: item.created_at,
+            deliveryStatus: item.detail?.deliveryStatus || (String(item.exception_type).includes("_failed") ? "failed" : "unknown"),
+            errorClass: item.detail?.errorClass || null,
+            canRetry: ["failed", "bounced"].includes(item.detail?.deliveryStatus) || String(item.exception_type).includes("_failed"),
+          })),
+        }, headers);
+      }
+      const retryMatch = req.method === "POST"
+        ? url.pathname.match(/^\\/api\\/owner\\/fulfillment-exceptions\\/([A-Za-z0-9_-]{1,80})\\/retry$/)
+        : null;
+      if (retryMatch) {
+        const entitlementId = retryMatch[1];
+        const rows = await runtime.store.listOpenOwnerExceptions(200);
+        const exception = rows.find(item => item.entitlement_id === entitlementId);
+        const canRetry = exception && (
+          ["failed", "bounced"].includes(exception.detail?.deliveryStatus) ||
+          String(exception.exception_type).includes("_failed")
+        );
+        if (!canRetry) return json(res, 409, { ok: false, error: "delivery_failure_not_confirmed" }, headers);
+        const result = await runtime.fulfillment.retryFailedNotification(entitlementId);
+        return json(res, 200, { ok: true, result }, headers);
+      }
     }
 
     if (req.method === "POST" && url.pathname === "/api/learner/activate") {
