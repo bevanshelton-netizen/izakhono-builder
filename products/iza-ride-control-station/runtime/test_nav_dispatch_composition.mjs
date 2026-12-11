@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createHmac, createHash } from 'node:crypto'
 import { createNavBackedDispatchOrchestrator } from './nav-dispatch-composition.mjs'
 
-const navSecret='nav-dispatch-secret-that-is-at-least-thirty-two-bytes'\nconst registrySecret='registry-dispatch-secret-that-is-thirty-two-bytes'
+const navSecret='nav-dispatch-secret-that-is-at-least-thirty-two-bytes'
+const registrySecret='registry-dispatch-secret-that-is-thirty-two-bytes'
 const now=Date.parse('2026-12-09T20:00:00Z')
 const request={entity_id:'iza-ride',provider_id:'provider-0001',driver_ref:'driver-0001',
  vehicle_ref:'vehicle-0001',trip_id:'trip-000001',idempotency_key:'offer-000001',
