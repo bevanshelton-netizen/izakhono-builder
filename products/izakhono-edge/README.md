@@ -20,6 +20,7 @@ IZAKHONO EDGE is the owned-first alternative to a managed edge platform. It unif
 - Atomic PostgreSQL rate-limit counters, hostname/origin validation, method allow-lists, IP rules, path rules and common exploit-pattern checks.
 - Origin staging resolves hostnames and rejects any non-public A/AAAA result; unresolved names fail closed. This is only a registration-time check.
 - New DNS-pinned origin connector helper resolves all A/AAAA answers, rejects mixed or non-public answers, selects a validated address and pins the socket lookup to that address. HTTPS keeps the original hostname for TLS SNI and certificate verification. Redirects are not followed automatically.
+- New reverse-proxy handler streams requests and responses through the pinned connector, strips hop-by-hop and client-supplied internal forwarding headers, applies an upstream timeout, and relays redirects without following them. Header-isolation regression tests are included.
 - Regression tests cover private IPv4/IPv6 answers, empty DNS answers, credential-bearing URLs and the pinned socket lookup.
 - Optional private Varnish edge-cache tier with authenticated/dynamic request bypass and short HTML/static asset TTLs.
 - Adapter to the existing IZAKHONO DNS controller for A, AAAA, CNAME and TXT changes and authoritative resolution, scoped to one configured zone.
@@ -79,7 +80,7 @@ The service is private on the existing izakhono Docker network; it does not publ
 
 The optional Varnish service is a local cache tier, not a multi-region CDN. It bypasses authenticated, cookie-bearing and dynamic API requests. The Caddy forward-auth snippet sends approved traffic through this cache. Cache invalidation and content-purge controls are not yet exposed in the admin API.
 
-The DNS-pinned connector is a security primitive, not yet a production route handler. No origin route may be enabled until the actual proxy path uses this connector for every new connection, preserves TLS hostname verification, disables automatic redirect following or revalidates each redirect target, and passes end-to-end gateway/origin tests. The connector's request object is deliberately not wired into customer traffic in this release. The gateway must remain fail-closed if EDGE or its database is unavailable. Existing HOST public routes are not automatically put behind the new policy engine.
+The DNS-pinned connector and reverse-proxy handler are implemented as separate modules, but the handler is not yet wired to the public HOST request path. No origin route may be enabled until route lookup and gateway authorization are integrated, the handler is exercised end-to-end against controlled origins, TLS hostname verification and Host/SNI behavior are verified, redirect handling is confirmed, and fail-closed tests pass. The handler relays redirects without following them. The gateway must remain fail-closed if EDGE or its database is unavailable. Existing HOST public routes are not automatically put behind the new policy engine.
 
 ## Production boundaries
 
