@@ -26,10 +26,11 @@ export function buildFaisReadyVerifiedPayment({ providerEvent, order, settlement
       providerEvent.paylinkId !== order.providerPaymentId) {
     throw new Error("Provider transaction or paylink does not match the immutable order");
   }
-  if (providerEvent.amountMinor !== order.amountMinor ||
-      String(providerEvent.currency || "").toUpperCase() !== order.currency) {
-    throw new Error("Authoritative provider amount or currency does not match the order");
+  if (providerEvent.amountMinor !== order.amountMinor) {
+    throw new Error("Authoritative provider amount does not match the order");
   }
+  // iKhokha's documented status response has no currency field; currency is
+  // established independently by the matched merchant settlement record below.
 
   const settlement = settlementMatch?.settlement;
   const intent = settlementMatch?.intent;
@@ -41,7 +42,7 @@ export function buildFaisReadyVerifiedPayment({ providerEvent, order, settlement
       Number(settlement.amount_minor) !== order.amountMinor ||
       String(settlement.currency || "").toUpperCase() !== order.currency ||
       !validTimestamp(settlement.settled_at) ||
-      typeof settlement.fingerprint !== "string" || !settlement.fingerprint.trim()) {
+      typeof settlement.fingerprint !== "string" || !/^[a-f0-9]{64}$/i.test(settlement.fingerprint)) {
     throw new Error("Settlement evidence does not match FAISReady RE5 order");
   }
   const referenceMatches =
