@@ -49,6 +49,8 @@ test("uses atomic database functions for notification, activation and refund", a
     { rows: [{ id: "ent_1" }] },
     { rows: [{ id: "ent_1" }] },
     { rows: [] },
+    { rows: [{ allowed: true }] },
+    { rows: [{ course_id: "RE5", course_name: "RE5 Complete Preparation", activated_at: "2026-12-10T10:03:00.000Z" }] },
     { rows: [{ revoked_count: 1 }] },
   ]);
   const store = new PostgresFaisReadyLearnerStore({ db, emailRatePepper: "r".repeat(40) });
@@ -57,9 +59,12 @@ test("uses atomic database functions for notification, activation and refund", a
   const activated = await store.consumeActivationCode({
     email: "learner@example.org",
     activationCodeHash: "b".repeat(64),
+    learnerUserId: "core-user-123",
     now: "2026-12-10T10:03:00.000Z",
   });
   assert.equal(activated, false);
+  assert.equal(await store.hasActiveEntitlement("core-user-123", "RE5"), true);
+  assert.equal((await store.listActiveCourses("core-user-123")).length, 1);
   const revoked = await store.revokeByPaymentReference("FR-1", {
     reason: "payment_refunded",
     revokedAt: "2026-12-10T10:04:00.000Z",
@@ -67,7 +72,9 @@ test("uses atomic database functions for notification, activation and refund", a
   assert.equal(revoked, 1);
   assert.match(db.calls[0].sql, /faisready_set_notification_state/);
   assert.match(db.calls[2].sql, /faisready_activate_entitlement/);
-  assert.match(db.calls[3].sql, /faisready_revoke_entitlement/);
+  assert.match(db.calls[3].sql, /faisready_has_active_entitlement/);
+  assert.match(db.calls[4].sql, /faisready_list_active_courses/);
+  assert.match(db.calls[5].sql, /faisready_revoke_entitlement/);
 });
 
 test("requires a strong email-rate pepper", () => {
