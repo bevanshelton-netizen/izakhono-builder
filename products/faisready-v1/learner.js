@@ -116,8 +116,13 @@ document.querySelector("#learner-activate").addEventListener("submit", async eve
 });
 
 document.querySelector("#learner-signout").addEventListener("click", async () => {
-  try { await request("/signout", { method: "POST", body: "{}" }); }
-  finally { showSignedOut(); status("You have signed out."); }
+  try {
+    await request("/signout", { method: "POST", body: "{}" });
+    showSignedOut();
+    status("You have signed out.");
+  } catch (error) {
+    status(error.message);
+  }
 });
 
 loadLearner();
