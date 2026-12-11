@@ -195,7 +195,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/owner/fulfillment-exceptions" ||
-        /^\\/api\\/owner\\/fulfillment-exceptions\\/[A-Za-z0-9_-]{1,80}\\/retry$/.test(url.pathname)) {
+        /^\/api\/owner\/fulfillment-exceptions\/[A-Za-z0-9_-]{1,80}\/retry$/.test(url.pathname)) {
       if (!ownerAuth) return json(res, 503, { ok: false, error: "owner_auth_not_provisioned" }, headers);
       const owner = await ownerAuth.resolveSession(bearer(req));
       if (!owner) return json(res, 401, { ok: false, error: "owner_sign_in_required" }, headers);
@@ -218,7 +218,7 @@ const server = http.createServer(async (req, res) => {
         }, headers);
       }
       const retryMatch = req.method === "POST"
-        ? url.pathname.match(/^\\/api\\/owner\\/fulfillment-exceptions\\/([A-Za-z0-9_-]{1,80})\\/retry$/)
+        ? url.pathname.match(/^\/api\/owner\/fulfillment-exceptions\/([A-Za-z0-9_-]{1,80})\/retry$/)
         : null;
       if (retryMatch) {
         const entitlementId = retryMatch[1];
