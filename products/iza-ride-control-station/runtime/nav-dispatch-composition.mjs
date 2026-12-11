@@ -9,7 +9,7 @@ import { createDispatchOrchestrator } from './dispatch-orchestrator.mjs'
  */
 export function createNavBackedDispatchOrchestrator(config = {}) {
   const shared = {
-    dispatchHmacSecret: config.dispatchHmacSecret,
+    dispatchHmacSecret: config.navDispatchHmacSecret,
     fetchImpl: config.fetchImpl,
     now: config.now,
     timeoutMs: config.timeoutMs,
@@ -20,6 +20,7 @@ export function createNavBackedDispatchOrchestrator(config = {}) {
   })
   const assignmentVerifier = createNavAssignmentVerifier({
     ...shared,
+    dispatchHmacSecret: config.registryDispatchHmacSecret,
     baseUrl: config.registryBaseUrl,
   })
   return createDispatchOrchestrator({
