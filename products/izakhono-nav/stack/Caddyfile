@@ -1,6 +1,25 @@
 :8080 {
   encode zstd gzip
 
+  @providerPortal path /provider-portal /provider-portal.html
+  handle @providerPortal {
+    root * /srv/provider-tools
+    rewrite * /provider-portal.html
+    file_server
+  }
+
+  @vehicleInspection path /vehicle-inspection /vehicle-inspection.html
+  handle @vehicleInspection {
+    root * /srv/provider-tools
+    rewrite * /vehicle-inspection.html
+    file_server
+  }
+
+  @provider path /v1/providers/*
+  handle @provider {
+    reverse_proxy nav-provider-api:8790
+  }
+
   @engine path /health /api/* /v1/* /tiles/*
   handle @engine {
     reverse_proxy nav-engine:8788

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/iza-ride-control-event-v1.json",
+  "title": "IZA RIDE Control Station Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "entity_id",
+    "platform_id",
+    "event_type",
+    "occurred_at",
+    "correlation_id",
+    "source",
+    "data"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "entity_id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128
+    },
+    "platform_id": {
+      "const": "iza-ride"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "trip_requested",
+        "trip_offer_expired",
+        "route_deviation_confirmed",
+        "trip_completed",
+        "provider_status_changed",
+        "integration_unavailable",
+        "routine_support_request",
+        "identity_mismatch",
+        "suspected_coercion",
+        "assault_report",
+        "hijacking_report",
+        "injury_report",
+        "immediate_threat",
+        "missing_person",
+        "child_safeguarding",
+        "account_takeover",
+        "serious_complaint",
+        "legal_exception",
+        "high_value_refund",
+        "permanent_deactivation"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "passenger-app",
+        "driver-radio",
+        "nav",
+        "identity",
+        "payments",
+        "tasks",
+        "provider-registry",
+        "operations",
+        "safety"
+      ]
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+}

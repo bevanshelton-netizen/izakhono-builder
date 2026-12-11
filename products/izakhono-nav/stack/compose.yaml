@@ -69,6 +69,22 @@ services:
       - "127.0.0.1:${NAV_ENGINE_PORT:-8788}:8788"
     networks: [nav-backplane]
 
+  nav-provider-api:
+    build:
+      context: ../provider-api
+    restart: unless-stopped
+    environment:
+      NAV_PROVIDER_HOST: 0.0.0.0
+      NAV_PROVIDER_PORT: 8790
+      NAV_PROVIDER_DB: /data/providers.sqlite3
+      NAV_PROVIDER_REGISTRATION_HMAC_SECRET: ${NAV_PROVIDER_REGISTRATION_HMAC_SECRET:-}
+      NAV_PROVIDER_REVIEWER_HMAC_SECRET: ${NAV_PROVIDER_REVIEWER_HMAC_SECRET:-}
+      NAV_PROVIDER_SCANNER_HMAC_SECRET: ${NAV_PROVIDER_SCANNER_HMAC_SECRET:-}
+      NAV_PROVIDER_DISPATCH_HMAC_SECRET: ${NAV_PROVIDER_DISPATCH_HMAC_SECRET:-}
+    volumes:
+      - nav-provider-db:/data
+    networks: [nav-backplane]
+
   nav-web:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -77,7 +93,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../../../public/ai-core/nav:/srv/nav:ro
-    depends_on: [nav-engine]
+      - ../public:/srv/provider-tools:ro
+    depends_on: [nav-engine, nav-provider-api]
     networks: [nav-backplane]
 
 networks:
@@ -86,3 +103,4 @@ networks:
 volumes:
   nav-search-db:
   nav-search-flatnode:
+  nav-provider-db:

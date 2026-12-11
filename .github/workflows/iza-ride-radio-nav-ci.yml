@@ -1,0 +1,31 @@
+name: IZA RIDE Radio NAV Integration CI
+
+on:
+  pull_request:
+    paths:
+      - 'products/iza-ride-radio/**'
+      - '.github/workflows/iza-ride-radio-nav-ci.yml'
+      - 'products/izakhono-nav/engine/**'
+  push:
+    paths:
+      - 'products/iza-ride-radio/**'
+      - '.github/workflows/iza-ride-radio-nav-ci.yml'
+      - 'products/izakhono-nav/engine/**'
+
+permissions:
+  contents: read
+
+jobs:
+  radio-nav:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate radio and NAV client modules
+        run: |
+          node --check products/iza-ride-radio/app.js
+          node --check products/iza-ride-radio/nav-route-client.mjs
+      - name: Test owned NAV routing contract
+        run: node --test products/iza-ride-radio/nav-route-client.test.mjs
