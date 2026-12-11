@@ -44,7 +44,7 @@ begin
   );
 
   perform * from faisready_activate_entitlement(
-    'schema-test@example.invalid', repeat('c', 64), repeat('d', 64), now()
+    'schema-test@example.invalid', repeat('c', 64), repeat('d', 64), 'core-user-schema-test', now()
   );
 
   select activation_attempts into v_attempts
@@ -54,13 +54,20 @@ begin
 
   select count(*) into v_active
     from faisready_activate_entitlement(
-      'schema-test@example.invalid', repeat('a', 64), repeat('d', 64), now()
+      'schema-test@example.invalid', repeat('a', 64), repeat('d', 64), 'core-user-schema-test', now()
     );
   if v_active <> 1 then raise exception 'Valid activation did not activate exactly one entitlement'; end if;
 
+  if not faisready_has_active_entitlement('core-user-schema-test', 'RE5') then
+    raise exception 'Active entitlement was not bound to the authenticated learner';
+  end if;
+  if faisready_has_active_entitlement('another-core-user', 'RE5') then
+    raise exception 'A different learner can access the course';
+  end if;
+
   select count(*) into v_active
     from faisready_activate_entitlement(
-      'schema-test@example.invalid', repeat('a', 64), repeat('e', 64), now()
+      'schema-test@example.invalid', repeat('a', 64), repeat('e', 64), 'core-user-schema-test', now()
     );
   if v_active <> 0 then raise exception 'Activation code was reusable'; end if;
 
@@ -71,6 +78,10 @@ begin
     select 1 from faisready_learner_entitlements
      where payment_reference = 'FR-SCHEMA-TEST-001' and status <> 'revoked'
   ) then raise exception 'Revoked entitlement remains active'; end if;
+
+  if faisready_has_active_entitlement('core-user-schema-test', 'RE5') then
+    raise exception 'Refunded learner entitlement still grants access';
+  end if;
 end $$;
 
 insert into iz_payment_intents (
