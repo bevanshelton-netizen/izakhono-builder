@@ -41,7 +41,7 @@ The stack contains no analytics, advertising identifiers, behavioral profiling, 
 
 See [provider API contract](../provider-api/README.md). The API uses four separate HMAC roles (registration, reviewer, scanner and dispatch), rejects stale/replayed requests, persists provider/evidence/review/audit state in its own SQLite-WAL volume, and checks provider eligibility afresh on every dispatch request. Evidence bytes are not stored by this service; the evidence vault and production scanner are separate integrations.
 
-The provider API source and deployment wiring are present, but the service is **not live** until the owned stack is activated with real private secrets and its health, backup/restore and signed dispatch integration tests pass.
+The provider portal preview is served at `/provider-portal`; the vehicle inspection preview is served at `/vehicle-inspection`. Both remain browser-only previews and do not transmit or save submissions. The provider API source and deployment wiring are present, but the service is **not live** until the owned stack is activated with real private secrets and its health, backup/restore and signed dispatch integration tests pass.
 
 
 ### Category-level provider approvals
