@@ -64,11 +64,26 @@ fi
 LOCK_BODY=$(jq -nc --arg key "$PROJECT_KEY" '{project:"faisready",rotate:true,allow_signup:false,public_key:$key}')
 core_post "/v1/admin/projects" "$IZAKHONO_CORE_ADMIN_TOKEN" "" "$LOCK_BODY" >/dev/null
 
+LEARNER_PROJECT_KEY=""
+if [ -f "$OUT" ]; then
+  LEARNER_PROJECT_KEY=$(awk -F= '$1=="FAISREADY_LEARNER_CORE_PROJECT_KEY"{print substr($0,index($0,"=")+1)}' "$OUT" | tail -n1)
+fi
+if [ -n "$LEARNER_PROJECT_KEY" ]; then
+  LEARNER_BODY=$(jq -nc --arg key "$LEARNER_PROJECT_KEY" '{project:"faisready-learners",rotate:true,allow_signup:true,public_key:$key}')
+  core_post "/v1/admin/projects" "$IZAKHONO_CORE_ADMIN_TOKEN" "" "$LEARNER_BODY" >/dev/null
+else
+  LEARNER_CREATE=$(core_post "/v1/admin/projects" "$IZAKHONO_CORE_ADMIN_TOKEN" "" '{"project":"faisready-learners","rotate":true,"allow_signup":true}')
+  LEARNER_PROJECT_KEY=$(printf '%s' "$LEARNER_CREATE" | jq -r '.public_key')
+fi
+[ -n "$LEARNER_PROJECT_KEY" ] && [ "$LEARNER_PROJECT_KEY" != null ] || { echo '[STOP] Could not provision the FAISReady learner Core project.'; exit 1; }
+
 umask 077
 cat > "$OUT" <<EOF
 FAISREADY_CORE_ENDPOINT=http://izakhono-core:8787
 FAISREADY_CORE_PROJECT=faisready
 FAISREADY_CORE_PROJECT_KEY=$PROJECT_KEY
+FAISREADY_LEARNER_CORE_PROJECT=faisready-learners
+FAISREADY_LEARNER_CORE_PROJECT_KEY=$LEARNER_PROJECT_KEY
 FAISREADY_CRM_ENDPOINT=http://izakhono-crm:8080
 FAISREADY_CRM_ADMIN_TOKEN=${CRM_ADMIN_TOKEN:-}
 FAISREADY_CRM_INGEST_TOKEN=${CRM_INGEST_TOKEN:-}
@@ -78,6 +93,6 @@ EOF
 chmod 600 "$OUT"
 unset OWNER_PASSWORD
 
-echo '[PASS] FAISReady owner account and fail-closed runtime configuration are ready.'
+echo '[PASS] FAISReady owner and separate learner Core projects are provisioned.'
 echo "Secrets: $OUT"
-echo '[HOLD] FAISREADY_COMMERCIAL_READY remains false until public HTTPS, policies, merch fulfilment and payment acceptance are checked.'
+echo '[HOLD] Learner signup is isolated in faisready-learners; course access still requires paid entitlement activation. FAISREADY_COMMERCIAL_READY remains false until the production release gates pass.'
