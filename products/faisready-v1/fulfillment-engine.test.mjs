@@ -23,6 +23,7 @@ function fixture({ notifyFails = false } = {}) {
     async sendCourseAccess(message) {
       if (notifyFails) throw Object.assign(new Error("mail unavailable"), { definitive: true });
       state.mail = message;
+      return { accepted: true, messageId: "mail_accepted_1" };
     },
   };
   const service = new FaisReadyFulfillment({
@@ -128,7 +129,10 @@ test("failed email can be recovered with a fresh code and owner exception cleare
   };
   service.store.enqueueOwnerException = async (input) => state.ownerExceptions.push(input);
   service.store.resolveOwnerException = async (id) => state.resolved.push(id);
-  service.notifier.sendCourseAccess = async (message) => { state.recoveryMail = message; };
+  service.notifier.sendCourseAccess = async (message) => {
+    state.recoveryMail = message;
+    return { accepted: true, messageId: "mail_recovery_2" };
+  };
   const result = await service.retryFailedNotification("ent_1");
   assert.equal(result.status, "RECOVERY_EMAIL_SENT");
   assert.equal(state.recoveryMail.activationCode, "123456789012");
@@ -155,6 +159,19 @@ test("ambiguous mail failure is not marked definitively failed or made retryable
   service.store.enqueueOwnerException = async (input) => state.ownerExceptions.push(input);
   const result = await service.issueAfterVerifiedPayment({ order, payment });
   assert.equal(result.status, "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE");
+  assert.equal(state.failed.length, 0);
+  assert.equal(state.ownerExceptions[0].exceptionType, "learner_access_email_delivery_unknown");
+});
+
+test("a queued-only notifier receipt is ambiguous and never unlocks activation", async () => {
+  const { service, order, payment, state } = fixture();
+  service.notifier.sendCourseAccess = async () => ({ status: "queued", messageId: "mail-queued" });
+  state.failed = [];
+  state.ownerExceptions = [];
+  service.store.enqueueOwnerException = async input => state.ownerExceptions.push(input);
+  const result = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(result.status, "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE");
+  assert.equal(state.sent.length, 0);
   assert.equal(state.failed.length, 0);
   assert.equal(state.ownerExceptions[0].exceptionType, "learner_access_email_delivery_unknown");
 });
