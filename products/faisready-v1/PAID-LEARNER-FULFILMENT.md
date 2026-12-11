@@ -134,3 +134,6 @@ A cross-module simulated RE5 journey test now exercises the strict payment-relea
 
 
 The learner API now runs a bounded background reconciliation every 60 seconds. If a message initially times out but later receives durable SMTP acceptance, the service marks the notification sent and resolves the corresponding exception without rotating the learner code. A later definitive bounce/failure marks the notification failed and updates the owner exception detail, leaving controlled recovery to an owner. The job never treats a queued message as sent and never generates a replacement code.
+
+
+If transient SMTP/network retries are exhausted, IZAKHONO Mail records a deferred/unknown outcome rather than a definitive failure. A timeout after a remote server may have accepted the message is not safe evidence for rotating the activation code. Such cases remain in the owner-review queue until a durable acceptance or definitive bounce/failure event can be established.
