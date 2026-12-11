@@ -123,3 +123,8 @@ The static site links to `/learner.html`; the authorised edge must route `/api/l
 
 
 The sample private content manifest is `course-manifest.example.json`. It is a schema example only; the referenced PDF is not included. Replace the relative path with the approved course file installed under the private content root before enabling downloads.
+
+
+## SMTP acceptance persistence failure
+
+The IZAKHONO mail worker now distinguishes a transport acceptance from subsequent event-store/queue bookkeeping. If the receiving MX has accepted a message but the acceptance event cannot be durably recorded, the worker archives the job (or acknowledges it as a fallback), does not mark it definitively failed, and does not intentionally retry it. FAISReady's status poll then remains ambiguous if no durable acceptance receipt exists, creating an owner-review exception without rotating the activation code. If the acceptance event was persisted but the later `mail.delivered` event write fails, the durable acceptance remains authoritative. This avoids invalidating a code that may already have reached the learner.
