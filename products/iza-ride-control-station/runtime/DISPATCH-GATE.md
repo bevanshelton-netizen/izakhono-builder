@@ -19,6 +19,8 @@ NAV recomputes eligibility from the provider's current provider/driver/vehicle r
 
 ## Integration boundary
 
-The gate is a server-side library. The dispatch orchestration service must invoke it before creating an assignment and must not offer a bypass path. It is not yet wired into a live dispatch engine; no live trip assignment is enabled. Dispatch service credentials, NAV private endpoint connectivity, rate limits, timeouts, resilience tests and production deployment remain release gates.
+The gate is composed with the private Control Station assignment verifier in `nav-dispatch-composition.mjs`. NAV provider eligibility and driver/vehicle assignment are distinct authorities with distinct base URLs and distinct dispatch HMAC secrets. The composed orchestrator invokes both fresh checks before the injected durable offer writer. NAV routing for the driver radio is a separate read-only client in `products/iza-ride-radio/nav-route-client.mjs`; it does not authorize dispatch.
+
+This is source-level integration only. The NAV owned stack is not deployed/reachable from a live IZA RIDE runtime, runtime secrets are not provisioned, the authenticated active-trip/session adapter is not connected to the radio, and the durable offer writer is not connected. No live trip assignment is enabled. Connectivity, secrets, rate limits, resilience tests, deployment and end-to-end verification remain release gates.
 
 Source: `nav-dispatch-gate.mjs`; tests: `test_nav_dispatch_gate.mjs`.
