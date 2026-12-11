@@ -597,3 +597,48 @@ button:disabled{cursor:not-allowed;filter:saturate(.65)}
 @media(prefers-reduced-motion:reduce){
   .cxNav>button,.cxPost,.cxComposeButton,.cxPrimaryButton{transition:none}
 }
+
+
+/* CONNECTA simplification pass: clearer hierarchy, fewer competing panels. */
+@media (min-width: 781px) {
+  .cxApp {
+    max-width: 1160px !important;
+    grid-template-columns: 218px minmax(0, 1fr) !important;
+    gap: 0 !important;
+  }
+  .cxRight { display: none !important; }
+  .cxCenter {
+    max-width: 900px;
+    border-right: 0 !important;
+    margin-inline: auto;
+    width: 100%;
+  }
+  .cxLeft {
+    padding: 18px 12px 16px 8px !important;
+    backdrop-filter: none !important;
+  }
+  .cxBrandLockup.compact { padding-bottom: 16px !important; }
+  .cxNav { gap: 2px !important; }
+  .cxNav > button { padding: 10px 11px !important; gap: 10px !important; }
+  .cxComposeButton { margin-top: 12px !important; padding: 12px !important; }
+  .cxTopbar { padding: 10px 18px !important; }
+  .cxFeedTabs { position: sticky; top: 0; z-index: 5; }
+  .cxComposer { padding: 15px 18px 12px !important; }
+  .cxPost { padding: 16px 18px 11px !important; }
+}
+.cxNetworkCard { display: none !important; }
+.cxFeedNotice { padding: 10px 14px !important; }
+.cxFeedNotice small { display: none !important; }
+.cxPost { box-shadow: none !important; }
+.cxSideCard { box-shadow: none !important; }
+.cxAuthStory { gap: 18px !important; }
+.cxTrustGrid { gap: 10px !important; }
+.cxAuthCopy h1 { line-height: 1.04 !important; }
+@media (max-width: 780px) {
+  .cxApp { padding-bottom: 68px !important; }
+  .cxRight { display: none !important; }
+  .cxTopbar { padding: 10px 14px !important; }
+  .cxComposer { padding: 13px 14px 10px !important; }
+  .cxPost { padding: 14px 14px 10px !important; }
+  .cxFeedTabs { overflow-x: auto; }
+}
