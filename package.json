@@ -83,7 +83,8 @@
     "validate:host": "npm run host:runtime:smoke",
     "i-bank:mock-test": "node --test products/i-bank/src/adapters.test.mjs",
     "i-bank:contract-test": "node --test products/i-bank/docs/i-bank-ipay.contract.test.mjs",
-    "i-bank:test": "npm run i-bank:mock-test && npm run i-bank:contract-test"
+    "i-bank:test": "npm run i-bank:mock-test && npm run i-bank:contract-test && npm run i-bank:runtime-test",
+    "i-bank:runtime-test": "node --test products/i-bank/runtime/server.test.mjs"
   },
   "dependencies": {
     "wrangler": "4.127.1"
