@@ -10,7 +10,7 @@ export class MailApi {
   async handle(request) {
     const method=String(request?.method||"GET").toUpperCase(); const url=new URL(request?.url||"http://izakhono.local/api/mail/health");
     if(method==="GET"&&url.pathname==="/api/mail/health") return json(200,{ok:true,service:"izakhono-mail",health:this.runtime.health()});
-    const statusMatch = method === "GET" ? url.pathname.match(/^\\/api\\/mail\\/messages\\/([^/]+)\\/status$/) : null;
+    const statusMatch = method === "GET" ? url.pathname.match(/^\/api\/mail\/messages\/([^/]+)\/status$/) : null;
     if (statusMatch) {
       const auth = await this.authorize(request);
       if (!auth?.allowed) return json(401, { error: "unauthorized" });
