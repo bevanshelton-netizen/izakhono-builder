@@ -80,7 +80,10 @@
     "code-agent:runner-test": "node products/izakhono-code-agent/runner/server.test.mjs",
     "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc",
     "host:runtime:smoke": "node products/izakhono-host/runtime/control-plane/smoke.mjs",
-    "validate:host": "npm run host:runtime:smoke"
+    "validate:host": "npm run host:runtime:smoke",
+    "i-bank:mock-test": "node --test products/i-bank/src/adapters.test.mjs",
+    "i-bank:contract-test": "node --test products/i-bank/docs/i-bank-ipay.contract.test.mjs",
+    "i-bank:test": "npm run i-bank:mock-test && npm run i-bank:contract-test"
   },
   "dependencies": {
     "wrangler": "4.127.1"
