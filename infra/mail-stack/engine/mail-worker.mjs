@@ -14,7 +14,7 @@ export class MailWorker {
     this.outbox = outbox; this.runtime = runtime; this.store = store; this.events = events;
     this.clock = clock; this.visibilitySeconds = visibilitySeconds; this.retryDelaySeconds = retryDelaySeconds;
     this.maxAttempts = maxAttempts; this.isRetryable = isRetryable;
-    this.stats = { claimed: 0, accepted: 0, acceptedUnrecorded: 0, queueAckFailures: 0, retried: 0, failed: 0, bounced: 0 };
+    this.stats = { claimed: 0, accepted: 0, acceptedUnrecorded: 0, queueAckFailures: 0, retried: 0, failed: 0, bounced: 0, unknown: 0 };
   }
 
   async processOne() {
@@ -71,6 +71,15 @@ export class MailWorker {
       const retryable = error?.retryable === true || this.isRetryable(error);
       const terminal = !retryable || attempt >= this.maxAttempts;
       const data = { attempt, retryable, error: String(error?.message || error), response: error?.response || null };
+      if (terminal && retryable) {
+        // Exhausted transient SMTP/network retries are ambiguous: a remote MX
+        // may have accepted a message before the connection failed. Do not
+        // label this as a definitive failure or trigger activation-code rotation.
+        await this.record(job, DELIVERY_EVENTS.deferred, { ...data, exhausted: true, outcome: "unknown" });
+        await this.outbox.archive(row.msg_id);
+        this.stats.unknown += 1;
+        return { id: row.msg_id, message_id: job.message_id, state: "unknown", attempt, error: data.error };
+      }
       if (terminal) {
         await this.record(job, DELIVERY_EVENTS.failed, data); await this.outbox.archive(row.msg_id); this.stats.failed += 1;
         return { id: row.msg_id, message_id: job.message_id, state: "failed", attempt, error: data.error };
