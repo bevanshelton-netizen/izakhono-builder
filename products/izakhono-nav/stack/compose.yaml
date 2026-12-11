@@ -93,6 +93,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../../../public/ai-core/nav:/srv/nav:ro
+      - ../public:/srv/provider-tools:ro
     depends_on: [nav-engine, nav-provider-api]
     networks: [nav-backplane]
 
