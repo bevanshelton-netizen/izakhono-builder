@@ -82,3 +82,18 @@ A failed learner email is recorded as an owner exception. The exception queue is
 A controlled retry is allowed only while the entitlement is pending activation and its notification state is failed. The database atomically replaces the old activation-code digest, resets its attempt counter and increments a recovery version. The recovery message carries an idempotency key; the production mail adapter must enforce idempotency for that key and return a provider message identifier. The owner exception is resolved only after the notification is marked sent.
 
 Important limitation: a provider's idempotency behaviour and its delivery receipts must be verified against the actual mail service contract before production use. A successful API acceptance is not proof of inbox delivery. If the database cannot confirm the sent transition, the exception must remain visible for owner reconciliation; do not silently mark it delivered.
+
+
+## IZAKHONO Mail API adapter boundary
+
+FAISReady now has a notifier adapter that submits the rendered learner message to the IZAKHONO Mail API with the entitlement-specific idempotency key. A queued (HTTP 202) response is not treated as sent. The adapter polls the tenant- and app-scoped message-status endpoint and returns success only after the durable mail worker records SMTP acceptance by the receiving mail server. Permanent SMTP rejection is definitive and can enter the controlled code-rotation recovery path; a timeout, missing status receipt or idempotency conflict remains ambiguous and must not rotate the code automatically.
+
+The Mail API status endpoint requires the `mail:read` scope in addition to `mail:transactional`. It returns only message ID, lifecycle status and event timestamps; it never returns message bodies, activation codes, recipients or raw provider responses.
+
+Required FAISReady runtime configuration (secrets supplied only through the authorised secret manager):
+- `FAISREADY_MAIL_API_URL` — HTTPS IZAKHONO Mail API origin.
+- `FAISREADY_MAIL_API_TOKEN` — app-scoped token with `mail:transactional` and `mail:read`.
+- `FAISREADY_MAIL_FROM` — verified FAISReady sender identity.
+- `FAISREADY_ACTIVATION_URL` — public HTTPS learner activation URL.
+
+SMTP acceptance means the receiving mail server accepted the message; it does not prove inbox placement or that the customer read it. The adapter and status endpoint are code-level integration only until configured and tested against the authorised owned mail runtime.
