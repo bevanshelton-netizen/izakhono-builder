@@ -19,6 +19,8 @@ IZAKHONO EDGE is the owned-first alternative to a managed edge platform. It unif
 - Caddy forward-auth integration for request policy enforcement.
 - Atomic PostgreSQL rate-limit counters, hostname/origin validation, method allow-lists, IP rules, path rules and common exploit-pattern checks.
 - Origin staging resolves hostnames and rejects any non-public A/AAAA result; unresolved names fail closed. This is only a registration-time check.
+- New DNS-pinned origin connector helper resolves all A/AAAA answers, rejects mixed or non-public answers, selects a validated address and pins the socket lookup to that address. HTTPS keeps the original hostname for TLS SNI and certificate verification. Redirects are not followed automatically.
+- Regression tests cover private IPv4/IPv6 answers, empty DNS answers, credential-bearing URLs and the pinned socket lookup.
 - Optional private Varnish edge-cache tier with authenticated/dynamic request bypass and short HTML/static asset TTLs.
 - Adapter to the existing IZAKHONO DNS controller for A, AAAA, CNAME and TXT changes and authoritative resolution, scoped to one configured zone.
 - Capability endpoint separates configured adapters from verified global anycast, CDN, volumetric DDoS scrubbing and public protection.
@@ -77,7 +79,7 @@ The service is private on the existing izakhono Docker network; it does not publ
 
 The optional Varnish service is a local cache tier, not a multi-region CDN. It bypasses authenticated, cookie-bearing and dynamic API requests. The Caddy forward-auth snippet sends approved traffic through this cache. Cache invalidation and content-purge controls are not yet exposed in the admin API.
 
-The Caddy forward-auth snippet must be added only to an explicitly selected, tested site block after domain and origin verification. Before any route is enabled, the eventual proxy connector must also pin and revalidate the resolved origin address at connection time (or enforce equivalent outbound network ACLs); staging-time DNS checks alone do not prevent DNS rebinding. The gateway must remain fail-closed if EDGE or its database is unavailable. Existing HOST public routes are not automatically put behind the new policy engine.
+The DNS-pinned connector is a security primitive, not yet a production route handler. No origin route may be enabled until the actual proxy path uses this connector for every new connection, preserves TLS hostname verification, disables automatic redirect following or revalidates each redirect target, and passes end-to-end gateway/origin tests. The connector's request object is deliberately not wired into customer traffic in this release. The gateway must remain fail-closed if EDGE or its database is unavailable. Existing HOST public routes are not automatically put behind the new policy engine.
 
 ## Production boundaries
 
@@ -90,9 +92,10 @@ This release does not claim global anycast, global CDN coverage, volumetric DDoS
 1. Identify and approve each actual execution host and network location. NODE01 remains a logical software identity, not a physical machine.
 2. Deploy primary and secondary authoritative DNS in independent failure domains.
 3. Verify UDP/TCP 53 externally, SOA/NS consistency, parent delegation and glue.
-4. Deploy the edge gateway and policy service; test origin isolation and fail-closed behaviour.
-5. Configure TLS email and verify certificate issuance/renewal from the public Internet.
-6. Load-test rate limiting and request inspection; test backup/restore and failover.
-7. Verify external HTTPS, DNS and origin reachability before marking any domain protected/live.
+4. Integrate the pinned connector into the proxy path and test gateway-to-origin behavior, redirects, Host/SNI, and fail-closed operation.
+5. Deploy the edge gateway and policy service; test origin isolation and fail-closed behaviour.
+6. Configure TLS email and verify certificate issuance/renewal from the public Internet.
+7. Load-test rate limiting and request inspection; test backup/restore and failover.
+8. Verify external HTTPS, DNS and origin reachability before marking any domain protected/live.
 
 External DNS/CDN/WAF services are optional adapters or temporary resilience providers. They are not the system of record.
