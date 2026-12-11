@@ -119,6 +119,10 @@ jobs:
           node --check infra/mail-stack/engine/mail-api.mjs
       - name: Run fail-closed fulfilment, mail adapter and status API tests
         run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs products/faisready-v1/faisready-mail-notifier.test.mjs products/faisready-v1/faisready-production-runtime.test.mjs products/faisready-v1/faisready-payment-release.test.mjs products/faisready-v1/faisready-core-learner-auth.test.mjs products/faisready-v1/faisready-learner-portal.test.mjs infra/mail-stack/engine/mail-api.test.mjs
+      - name: Build static and learner API container images
+        run: |
+          docker build -f products/faisready-v1/Dockerfile -t faisready-static:ci products/faisready-v1
+          docker build -f products/faisready-v1/Dockerfile.learner -t faisready-learner-api:ci products/faisready-v1
       - name: Apply portable IZAKHONO payment schema
         run: |
           sudo apt-get update
