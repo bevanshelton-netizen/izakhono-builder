@@ -16,6 +16,7 @@ const CRM_INGEST_TOKEN = process.env.FAISREADY_CRM_INGEST_TOKEN || "";
 const ENTITY_ID = process.env.FAISREADY_ENTITY_ID || "izakhono-africa";
 const PLATFORM_ID = "faisready";
 const COMMERCIAL_READY = process.env.FAISREADY_COMMERCIAL_READY === "true";
+const LEARNER_API_ENDPOINT = String(process.env.FAISREADY_LEARNER_API_ENDPOINT || "").replace(/\\/$/, "");
 
 function headers(type="application/json; charset=utf-8") {
   return {
@@ -58,6 +59,37 @@ async function catalog(){
 function safe(value,max=200){ return String(value??"").trim().slice(0,max); }
 function id(prefix){ return `${prefix}_${crypto.randomUUID()}`; }
 
+async function learnerApiProxy(req,res,url){
+  if(!LEARNER_API_ENDPOINT) return json(res,503,{error:"Private learner API route is not configured."});
+  const forwardHeaders={};
+  for(const name of ["authorization","cookie","content-type","origin"]) {
+    if(req.headers[name]) forwardHeaders[name]=req.headers[name];
+  }
+  const options={method:req.method,headers:forwardHeaders,signal:AbortSignal.timeout(15000)};
+  if(!["GET","HEAD","OPTIONS"].includes(req.method)) {
+    const payload=await bodyJson(req,16384);
+    options.body=JSON.stringify(payload);
+    if(!forwardHeaders["content-type"]) forwardHeaders["content-type"]="application/json";
+  }
+  let upstream;
+  try {
+    upstream=await fetch(`${LEARNER_API_ENDPOINT}${url.pathname}${url.search}`,options);
+  } catch {
+    return json(res,502,{error:"Private learner service is unavailable."});
+  }
+  const body=Buffer.from(await upstream.arrayBuffer());
+  const responseHeaders=headers(upstream.headers.get("content-type")||"application/json; charset=utf-8");
+  for(const name of ["cache-control","content-disposition","content-length","x-content-type-options","referrer-policy","access-control-allow-origin","access-control-allow-credentials","access-control-allow-methods","access-control-allow-headers","vary"]) {
+    const value=upstream.headers.get(name);
+    if(value) responseHeaders[name]=value;
+  }
+  const setCookies=typeof upstream.headers.getSetCookie==="function"
+    ? upstream.headers.getSetCookie()
+    : (upstream.headers.get("set-cookie")?[upstream.headers.get("set-cookie")]:[]);
+  if(setCookies.length) responseHeaders["set-cookie"]=setCookies;
+  res.writeHead(upstream.status,responseHeaders);
+  res.end(["HEAD","OPTIONS"].includes(req.method)?undefined:body);
+}
 async function ownerApi(req,res,url){
   if(req.method==="POST" && url.pathname==="/api/owner/signin"){
     if(!CORE_PROJECT_KEY) return json(res,503,{error:"Owner account provisioning has not been completed on NODE01."});
@@ -143,6 +175,9 @@ const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,`http://${req.headers.host||"localhost"}`);
     if(req.method==="GET" && url.pathname==="/healthz") return json(res,200,{ok:true,service:"faisready",owner_auth:Boolean(CORE_PROJECT_KEY),crm:Boolean(CRM_ADMIN_TOKEN||CRM_INGEST_TOKEN)});
     if(req.method==="GET" && url.pathname==="/readiness") return json(res,200,{commercial_ready:Boolean(COMMERCIAL_READY&&CORE_PROJECT_KEY&&(CRM_INGEST_TOKEN||CRM_ADMIN_TOKEN)),owned_first:true,payment_boundary:"verified-links-only"});
+    if(url.pathname.startsWith("/api/learner/") ||
+       url.pathname==="/api/owner/fulfillment-exceptions" ||
+       /^\\/api\\/owner\\/fulfillment-exceptions\\/[A-Za-z0-9_-]{1,80}\\/retry$/.test(url.pathname)) return learnerApiProxy(req,res,url);
     if(url.pathname.startsWith("/api/owner/")) return ownerApi(req,res,url);
     if(url.pathname==="/api/merch/order") return merchOrder(req,res);
     return staticFile(req,res,url);
