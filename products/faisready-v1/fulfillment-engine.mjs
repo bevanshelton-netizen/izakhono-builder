@@ -90,7 +90,12 @@ export class FaisReadyFulfillment {
       if (delivery?.accepted !== true || typeof delivery.messageId !== "string" || !delivery.messageId) {
         throw new Error("Mail transport did not confirm SMTP acceptance");
       }
-      await this.store.markNotificationSent(entitlement.id, this.clock().toISOString(), delivery.messageId);
+      try {
+        await this.store.markNotificationSent(entitlement.id, this.clock().toISOString(), delivery.messageId);
+      } catch (error) {
+        error.messageId = delivery.messageId;
+        throw error;
+      }
     } catch (error) {
       const definitiveFailure = error?.definitive === true;
       await this.store.enqueueOwnerException?.({
@@ -99,7 +104,7 @@ export class FaisReadyFulfillment {
         exceptionType: definitiveFailure
           ? "learner_access_email_failed"
           : "learner_access_email_delivery_unknown",
-        detail: { errorClass: error?.name || "NotificationError" },
+        detail: { errorClass: error?.name || "NotificationError", messageId: error?.messageId || null },
         createdAt: this.clock().toISOString(),
       });
       if (definitiveFailure) {
@@ -144,7 +149,12 @@ export class FaisReadyFulfillment {
       if (delivery?.accepted !== true || typeof delivery.messageId !== "string" || !delivery.messageId) {
         throw new Error("Mail transport did not confirm SMTP acceptance");
       }
-      await this.store.markNotificationSent(entitlementId, this.clock().toISOString(), delivery.messageId);
+      try {
+        await this.store.markNotificationSent(entitlementId, this.clock().toISOString(), delivery.messageId);
+      } catch (error) {
+        error.messageId = delivery.messageId;
+        throw error;
+      }
     } catch (error) {
       const definitiveFailure = error?.definitive === true;
       await this.store.enqueueOwnerException?.({
@@ -153,7 +163,7 @@ export class FaisReadyFulfillment {
         exceptionType: definitiveFailure
           ? "learner_access_email_recovery_failed"
           : "learner_access_email_recovery_delivery_unknown",
-        detail: { errorClass: error?.name || "NotificationError" },
+        detail: { errorClass: error?.name || "NotificationError", messageId: error?.messageId || null },
         createdAt: this.clock().toISOString(),
       });
       if (definitiveFailure) {
