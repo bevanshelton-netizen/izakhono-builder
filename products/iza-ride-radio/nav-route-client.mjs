@@ -22,7 +22,7 @@ function validGeometry(geometry) {
 
 /** Client for the owned IZAKHONO NAV route contract. No fallback provider is used. */
 export function createNavRouteClient(config = {}) {
-  const baseUrl = String(config.baseUrl || '').replace(/\\/+$/, '')
+  const baseUrl = String(config.baseUrl || '').replace(/\/+$/, '')
   const fetchImpl = config.fetchImpl || globalThis.fetch
   const timeoutMs = config.timeoutMs ?? 8000
   if (!baseUrl || typeof fetchImpl !== 'function') throw new Error('NAV base URL and fetch transport are required')
