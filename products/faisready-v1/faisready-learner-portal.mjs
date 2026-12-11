@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
 function httpError(status, message) {
@@ -25,10 +25,14 @@ export class FileSystemFaisReadyCourseStore {
     if (!item || typeof item.path !== "string" || !item.path.trim()) {
       throw httpError(503, "Course material is not provisioned");
     }
-    const fullPath = path.resolve(this.root, item.path);
-    if (!fullPath.startsWith(this.root + path.sep)) throw httpError(400, "Invalid course material path");
+    const candidate = path.resolve(this.root, item.path);
+    if (!candidate.startsWith(this.root + path.sep)) throw httpError(400, "Invalid course material path");
     let body;
-    try { body = await readFile(fullPath); } catch (error) {
+    try {
+      const [rootReal, fileReal] = await Promise.all([realpath(this.root), realpath(candidate)]);
+      if (!fileReal.startsWith(rootReal + path.sep)) throw httpError(400, "Course material resolves outside the private root");
+      body = await readFile(fileReal);
+    } catch (error) {
       if (error?.code === "ENOENT") throw httpError(503, "Course material is not available");
       throw error;
     }
