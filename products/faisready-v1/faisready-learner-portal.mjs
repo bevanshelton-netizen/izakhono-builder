@@ -1,4 +1,4 @@
-import { readFile, realpath } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
 function httpError(status, message) {
@@ -31,12 +31,16 @@ export class FileSystemFaisReadyCourseStore {
     try {
       const [rootReal, fileReal] = await Promise.all([realpath(this.root), realpath(candidate)]);
       if (!fileReal.startsWith(rootReal + path.sep)) throw httpError(400, "Course material resolves outside the private root");
+      const metadata = await stat(fileReal);
+      if (!metadata.isFile() || metadata.size > 50 * 1024 * 1024) {
+        throw httpError(413, "Course material exceeds the private download limit");
+      }
       body = await readFile(fileReal);
     } catch (error) {
       if (error?.code === "ENOENT") throw httpError(503, "Course material is not available");
       throw error;
     }
-    const contentType = ["application/pdf", "video/mp4", "application/zip"].includes(item.contentType)
+    const contentType = ["application/pdf", "application/zip"].includes(item.contentType)
       ? item.contentType : "application/octet-stream";
     return {
       body,
