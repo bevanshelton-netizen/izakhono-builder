@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[ "${EUID:-$(id -u)}" -eq 0 ] || { echo '[STOP] Run as root on NODE01.'; exit 1; }
+[ "${EUID:-$(id -u)}" -eq 0 ] || { echo '[STOP] Run as root in the authorised IZAKHONO runtime environment.'; exit 1; }
 
 STACK_ENV=/opt/izakhono/launch-stack/.env
 FABRIC_ENV=/opt/izakhono/secrets/app-fabric-runtime.env
@@ -14,7 +14,7 @@ set +a
 : "${IZAKHONO_CORE_ADMIN_TOKEN:?Missing IZAKHONO Core admin token}"
 
 docker inspect izakhono-core >/dev/null 2>&1 || { echo '[STOP] IZAKHONO Core container is not running.'; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo '[STOP] jq is required on NODE01.'; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo '[STOP] jq is required in the authorised IZAKHONO runtime environment.'; exit 1; }
 
 read -r -p 'Owner email: ' OWNER_EMAIL
 read -r -s -p 'Owner password (10+ characters): ' OWNER_PASSWORD
