@@ -19,6 +19,7 @@ on:
       - "products/faisready-v1/learner.html"
       - "products/faisready-v1/learner.js"
       - "products/faisready-v1/learner.css"
+      - "products/faisready-v1/course-manifest.example.json"
       - "products/faisready-v1/Dockerfile"
       - "products/faisready-v1/Dockerfile.learner"
       - "products/faisready-v1/package.json"
@@ -55,6 +56,7 @@ on:
       - "products/faisready-v1/learner.html"
       - "products/faisready-v1/learner.js"
       - "products/faisready-v1/learner.css"
+      - "products/faisready-v1/course-manifest.example.json"
       - "products/faisready-v1/Dockerfile"
       - "products/faisready-v1/Dockerfile.learner"
       - "products/faisready-v1/package.json"
@@ -113,6 +115,7 @@ jobs:
           node --check products/faisready-v1/faisready-core-learner-auth.mjs
           node --check products/faisready-v1/faisready-learner-portal.mjs
           node --check products/faisready-v1/learner-portal-server.mjs
+          bash -n products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
           node --check infra/mail-stack/engine/mail-api.mjs
       - name: Run fail-closed fulfilment, mail adapter and status API tests
         run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs products/faisready-v1/faisready-mail-notifier.test.mjs products/faisready-v1/faisready-production-runtime.test.mjs products/faisready-v1/faisready-payment-release.test.mjs products/faisready-v1/faisready-core-learner-auth.test.mjs products/faisready-v1/faisready-learner-portal.test.mjs infra/mail-stack/engine/mail-api.test.mjs
