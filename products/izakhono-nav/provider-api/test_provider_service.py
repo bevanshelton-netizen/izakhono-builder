@@ -88,4 +88,23 @@ class ProviderApiTests(unittest.TestCase):
         code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"airport"},"dispatch")
         self.assertEqual(code,200); self.assertTrue(result["eligible"])
 
+
+    def test_dispatch_rechecks_evidence_after_activation(self):
+        pid="provider-0009"; eid="entity-0009"; ref="evidence-0009"
+        self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":eid,"legal_name":"Evidence Recheck","service_categories":["standard"]})[0],201)
+        ep=f"/v1/providers/{pid}/evidence"
+        self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"provider","subject_ref":pid,"evidence_type":"provider_identity","sha256":"f"*64,"expires_at":"2030-01-01T00:00:00Z"})[0],201)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/activate",{"service_category":"standard"},"reviewer")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
+        self.assertEqual(code,200); self.assertTrue(result["eligible"])
+        self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"INFECTED"},"scanner")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
+        self.assertEqual(code,200); self.assertFalse(result["eligible"])
+        self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
+        self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"REJECTED","reason":"Evidence rejected on re-review"},"reviewer")[0],200)
+        code,result=self.call(f"/v1/providers/{pid}/eligibility",{"entity_id":eid,"service_category":"standard"},"dispatch")
+        self.assertEqual(code,200); self.assertFalse(result["eligible"])
+
 if __name__=="__main__": unittest.main()
