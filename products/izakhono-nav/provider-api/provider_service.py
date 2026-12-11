@@ -29,6 +29,10 @@ def connect():
       sha256 TEXT NOT NULL, scan_status TEXT NOT NULL DEFAULT 'PENDING',
       review_status TEXT NOT NULL DEFAULT 'PENDING', expires_at TEXT,
       created_at TEXT NOT NULL, PRIMARY KEY(provider_id,evidence_ref));
+    CREATE TABLE IF NOT EXISTS provider_categories(
+      provider_id TEXT NOT NULL REFERENCES providers(provider_id),
+      category TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'UNDER_REVIEW',
+      updated_at TEXT NOT NULL, PRIMARY KEY(provider_id,category));
     CREATE TABLE IF NOT EXISTS nonces(
       role TEXT NOT NULL, nonce TEXT NOT NULL, seen_at INTEGER NOT NULL,
       PRIMARY KEY(role,nonce));
@@ -134,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
                 db=connect()
                 try:
                     db.execute("INSERT INTO providers VALUES(?,?,?,?,?,?,?)",(pid,eid,name.strip(),json.dumps(sorted(set(cats))),"UNDER_REVIEW",now_iso(),now_iso()))
+                    for category in sorted(set(cats)):
+                        db.execute("INSERT INTO provider_categories VALUES(?,?,?,?)",(pid,category,"UNDER_REVIEW",now_iso()))
                     audit(db,role,"PROVIDER_REGISTERED",pid,{"categories":sorted(set(cats))})
                     db.commit()
                 except sqlite3.IntegrityError:
@@ -180,28 +186,42 @@ class Handler(BaseHTTPRequestHandler):
             m=re.fullmatch(r"/v1/providers/([^/]+)/activate",path)
             if m:
                 role=self.auth(raw,path,{"reviewer"})
-                pid=unquote(m.group(1)); db=connect()
+                pid=unquote(m.group(1)); category=data.get("service_category"); db=connect()
                 p=db.execute("SELECT * FROM providers WHERE provider_id=?",(pid,)).fetchone()
                 ev=db.execute("SELECT * FROM evidence WHERE provider_id=? AND subject_type='provider' AND subject_ref=?",(pid,pid)).fetchall()
                 if not p: db.close(); return response(self,404,{"ok":False,"error":"provider_not_found"})
+                if not isinstance(category,str) or category not in json.loads(p["categories"]):
+                    db.close(); return response(self,400,{"ok":False,"error":"category_not_registered"})
+                if p["status"]=="SUSPENDED":
+                    db.close(); return response(self,409,{"ok":False,"error":"provider_suspended"})
                 if not ev or any(e["scan_status"]!="CLEAN" or e["review_status"]!="APPROVED" or not expiry_valid(e["expires_at"]) for e in ev):
                     db.close(); return response(self,409,{"ok":False,"error":"evidence_incomplete"})
+                db.execute("UPDATE provider_categories SET status='ACTIVE',updated_at=? WHERE provider_id=? AND category=?",(now_iso(),pid,category))
                 db.execute("UPDATE providers SET status='ACTIVE',updated_at=? WHERE provider_id=?",(now_iso(),pid))
-                audit(db,role,"PROVIDER_ACTIVATED",pid,{"evidence_count":len(ev)})
+                audit(db,role,"PROVIDER_CATEGORY_ACTIVATED",pid,{"service_category":category,"evidence_count":len(ev)})
                 db.commit(); db.close()
-                return response(self,200,{"ok":True,"provider_id":pid,"status":"ACTIVE"})
+                return response(self,200,{"ok":True,"provider_id":pid,"service_category":category,"status":"ACTIVE"})
             m=re.fullmatch(r"/v1/providers/([^/]+)/suspend",path)
             if m:
                 role=self.auth(raw,path,{"reviewer"})
-                pid=unquote(m.group(1)); reason=data.get("reason","")
+                pid=unquote(m.group(1)); reason=data.get("reason",""); category=data.get("service_category")
                 if not isinstance(reason,str) or not reason.strip() or len(reason)>1000:
                     return response(self,400,{"ok":False,"error":"suspension_reason_required"})
                 db=connect()
-                cur=db.execute("UPDATE providers SET status='SUSPENDED',updated_at=? WHERE provider_id=?",(now_iso(),pid))
-                if cur.rowcount != 1: db.close(); return response(self,404,{"ok":False,"error":"provider_not_found"})
-                audit(db,role,"PROVIDER_SUSPENDED",pid,{"reason":reason})
+                p=db.execute("SELECT * FROM providers WHERE provider_id=?",(pid,)).fetchone()
+                if not p: db.close(); return response(self,404,{"ok":False,"error":"provider_not_found"})
+                if category is None:
+                    db.execute("UPDATE providers SET status='SUSPENDED',updated_at=? WHERE provider_id=?",(now_iso(),pid))
+                    db.execute("UPDATE provider_categories SET status='SUSPENDED',updated_at=? WHERE provider_id=?",(now_iso(),pid))
+                    action="PROVIDER_SUSPENDED"
+                elif isinstance(category,str) and category in json.loads(p["categories"]):
+                    db.execute("UPDATE provider_categories SET status='SUSPENDED',updated_at=? WHERE provider_id=? AND category=?",(now_iso(),pid,category))
+                    action="PROVIDER_CATEGORY_SUSPENDED"
+                else:
+                    db.close(); return response(self,400,{"ok":False,"error":"category_not_registered"})
+                audit(db,role,action,pid,{"reason":reason,"service_category":category})
                 db.commit(); db.close()
-                return response(self,200,{"ok":True,"provider_id":pid,"status":"SUSPENDED"})
+                return response(self,200,{"ok":True,"provider_id":pid,"service_category":category,"status":"SUSPENDED"})
             m=re.fullmatch(r"/v1/providers/([^/]+)/eligibility",path)
             if m:
                 role=self.auth(raw,path,{"dispatch"})
@@ -210,11 +230,12 @@ class Handler(BaseHTTPRequestHandler):
                 db=connect()
                 p=db.execute("SELECT * FROM providers WHERE provider_id=? AND entity_id=?",(pid,eid)).fetchone()
                 ev=db.execute("SELECT * FROM evidence WHERE provider_id=? AND subject_type='provider' AND subject_ref=?",(pid,pid)).fetchall()
-                eligible=bool(p and p["status"]=="ACTIVE" and cat in json.loads(p["categories"]) and ev and all(x["scan_status"]=="CLEAN" and x["review_status"]=="APPROVED" and expiry_valid(x["expires_at"]) for x in ev))
+                category_row=db.execute("SELECT status FROM provider_categories WHERE provider_id=? AND category=?",(pid,cat)).fetchone()
+                eligible=bool(p and p["status"]=="ACTIVE" and category_row and category_row["status"]=="ACTIVE" and ev and all(x["scan_status"]=="CLEAN" and x["review_status"]=="APPROVED" and expiry_valid(x["expires_at"]) for x in ev))
                 reasons=[] if eligible else ["PROVIDER_NOT_ACTIVE_OR_NOT_FOUND","CATEGORY_NOT_APPROVED","EVIDENCE_INCOMPLETE_OR_NOT_CLEAN"]
                 audit(db,role,"DISPATCH_ELIGIBILITY_CHECK",pid,{"entity_id":eid,"service_category":cat,"eligible":eligible})
                 db.commit(); db.close()
-                return response(self,200,{"eligible":eligible,"decision":"ELIGIBLE" if eligible else "INELIGIBLE","provider_status":p["status"] if p else "NOT_FOUND","reasons":reasons,"policy_version":"NAV-PROVIDER-1.0","checked_at":now_iso()})
+                return response(self,200,{"eligible":eligible,"decision":"ELIGIBLE" if eligible else "INELIGIBLE","provider_status":"ACTIVE" if eligible else (p["status"] if p else "NOT_FOUND"),"reasons":reasons,"policy_version":"NAV-PROVIDER-1.0","checked_at":now_iso()})
             return response(self,404,{"ok":False,"error":"not_found"})
         except PermissionError as e: return response(self,401,{"ok":False,"error":str(e)})
         except OverflowError as e: return response(self,413,{"ok":False,"error":str(e)})
