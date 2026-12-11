@@ -1,0 +1,8 @@
+{
+  "_comment": "Example only. Copy to the private course-content root and replace the path with the approved, real RE5 material file.",
+  "RE5": {
+    "path": "RE5/RE5-Complete-Preparation.pdf",
+    "contentType": "application/pdf",
+    "filename": "FAISReady-RE5-Complete-Preparation.pdf"
+  }
+}
