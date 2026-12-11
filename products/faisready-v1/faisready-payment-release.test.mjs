@@ -17,8 +17,7 @@ const providerEvent = {
   paylinkId: "IK-PAYLINK-1",
   externalTransactionId: "FR-ORDER-1",
   amountMinor: 29900,
-  currency: "ZAR",
-};
+  };
 const settlementMatch = {
   status: "matched",
   settlement: {
@@ -29,7 +28,7 @@ const settlementMatch = {
     amount_minor: 29900,
     currency: "ZAR",
     settled_at: "2026-12-11T06:00:00.000Z",
-    fingerprint: "sha256:settlement-proof",
+    fingerprint: "a".repeat(64),
   },
   intent: {
     app_slug: "faisready",
@@ -45,7 +44,7 @@ test("releases only a signed, authoritative paid event with exact matched settle
   assert.equal(payment.settlementReconciled, true);
   assert.equal(payment.externalTransactionId, order.paymentReference);
   assert.equal(payment.providerPaymentId, order.providerPaymentId);
-  assert.equal(payment.settlementEvidence.fingerprint, "sha256:settlement-proof");
+  assert.equal(payment.settlementEvidence.fingerprint, "a".repeat(64));
 });
 
 test("blocks missing signature, non-paid status and mismatched provider references", () => {
