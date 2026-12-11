@@ -104,3 +104,12 @@ SMTP acceptance means the receiving mail server accepted the message; it does no
 `faisready-payment-release.mjs` is the strict boundary between the verified iKhokha event/status adapter, the deterministic IZAKHONO PAY settlement matcher and learner fulfilment. It requires a signed event, authoritative PAID status, exact order/paylink/reference/amount matches, and a uniquely matched FAISReady settlement record with the exact amount, ZAR currency, settlement timestamp and deterministic fingerprint. The documented iKhokha status response does not contain currency; the matched settlement record supplies that independent currency evidence.
 
 This module does not ingest or verify a raw iKhokha webhook, import a merchant settlement statement, or create settlement evidence. It can release an entitlement only after those upstream systems supply their verified records. The current iKhokha webhook still reports settlement reconciliation pending and `fulfilment_released=false`; therefore this adapter is not yet connected to a live release path.
+
+
+## Learner identity and protected course materials
+
+The learner identity is isolated in the dedicated IZAKHONO Core project `faisready-learners`; the existing FAISReady owner project remains signup-disabled. The provisioning script stores a separate learner project key in the protected runtime environment. Learners can create/sign in to a Core account, but signup alone grants no course access.
+
+Activation now requires the authenticated Core learner ID and the email address returned by Core Auth. The activation transaction binds that identity to the entitlement. The protected course gate checks the active entitlement against that exact learner ID and course ID; refunds revoke the entitlement and therefore remove access. Course files are read only from a private, manifest-listed directory outside the public web root. Path traversal and symlink escape are rejected.
+
+The auth client, learner portal service, private file-store boundary and PostgreSQL learner binding are covered by tests. The current static FAISReady site and live runtime are not yet wired to these API routes, the learner Core project has not been provisioned in production, and no course-material manifest/files have been installed in the private content root. Do not expose course PDFs or downloads in the public static asset directory.
