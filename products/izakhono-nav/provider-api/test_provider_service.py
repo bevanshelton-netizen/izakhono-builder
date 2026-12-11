@@ -65,7 +65,7 @@ class ProviderApiTests(unittest.TestCase):
         self.assertEqual(self.call(ep,{"evidence_ref":ref,"subject_type":"driver","subject_ref":"driver-0006","evidence_type":"driver_identity","sha256":"c"*64})[0],201)
         self.assertEqual(self.call(f"/v1/providers/{pid}/evidence/{ref}/scan-result",{"scan_status":"CLEAN"},"scanner")[0],200)
         self.assertEqual(self.call(f"/v1/providers/{pid}/reviews/{ref}",{"decision":"APPROVED"},"reviewer")[0],200)
-        code,result=self.call(f"/v1/providers/{pid}/activate",{},"reviewer")
+        code,result=self.call(f"/v1/providers/{pid}/activate",{"service_category":"airport"},"reviewer")
         self.assertEqual(code,409); self.assertEqual(result["error"],"evidence_incomplete")
 
     def test_provider_evidence_must_match_provider_subject(self):
