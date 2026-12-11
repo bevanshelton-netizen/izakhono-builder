@@ -17,10 +17,10 @@ Secrets are role-specific, at least 32 characters, and must be provisioned throu
 ## Roles and lifecycle
 - `registration`: register a provider and submit evidence metadata.
 - `scanner`: submit CLEAN / INFECTED / ERROR scan outcomes.
-- `reviewer`: approve/reject evidence and activate a provider.
+- `reviewer`: approve/reject evidence and activate or suspend each requested service category independently; provider-wide suspension remains available.
 - `dispatch`: perform a fresh eligibility check for a provider, entity and category.
 
-Activation requires provider-subject evidence bound to that exact provider, with every provider-level item CLEAN, APPROVED and unexpired. Driver/vehicle evidence is separately scoped and cannot activate a provider. A reviewer can suspend an active provider immediately. Eligibility is checked live and is not cached. Provider status remains UNDER_REVIEW until reviewer activation.
+Activation requires provider-subject evidence bound to that exact provider, with every provider-level item CLEAN, APPROVED and unexpired. Driver/vehicle evidence is separately scoped and cannot activate a provider. A reviewer must activate each requested category separately; activation in Standard does not activate Airport, Executive, Shared, Access or Business. A category can be suspended independently, or the whole provider can be suspended immediately. Eligibility is checked live and is not cached. Existing records are backfilled into category-level review state.
 
 ## API
 - `GET /healthz` — readiness remains HTTP 503 until all four independent role secrets are at least 32 characters and distinct.
@@ -28,7 +28,8 @@ Activation requires provider-subject evidence bound to that exact provider, with
 - `POST /v1/providers/{provider_id}/evidence`
 - `POST /v1/providers/{provider_id}/evidence/{evidence_ref}/scan-result`
 - `POST /v1/providers/{provider_id}/reviews/{evidence_ref}`
-- `POST /v1/providers/{provider_id}/activate`
+- `POST /v1/providers/{provider_id}/activate` — JSON body requires `service_category`.
+- `POST /v1/providers/{provider_id}/suspend` — optionally pass `service_category` to suspend one category, or omit it for provider-wide suspension.
 - `POST /v1/providers/{provider_id}/suspend`
 - `POST /v1/providers/{provider_id}/eligibility`
 
