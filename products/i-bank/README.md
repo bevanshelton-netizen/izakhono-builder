@@ -23,3 +23,18 @@ Deliver a non-production product shell and integration contracts before implemen
 
 ## Status
 Foundation prototype — not a bank, not connected to a sponsor bank, and not authorised for financial transactions.
+
+## Mock adapter implementation
+The current source includes mock-only adapters under `src/adapters.mjs`:
+- `createSponsorBankAdapter()` exposes no regulated capabilities and rejects account/payment operations.
+- `createIPayAdapter()` creates synthetic payment intents only, with idempotency conflict detection.
+- `createFortressRiskAdapter()` supplies fixed synthetic risk fixtures.
+- `requestMockPayment()` blocks or routes to manual review unless the risk fixture explicitly returns allow.
+
+These are reference implementations for contract and workflow testing, not production connectors. They perform no network requests and cannot move money.
+
+## Repeatable tests
+Run `npm run i-bank:test` from the repository root. The command executes the mock-adapter tests and the API-contract boundary tests. A passing local or CI test does not constitute partner certification, regulatory approval or production readiness.
+
+## Current release gate
+The product remains a demonstration prototype. Production work is blocked pending a sponsor-bank agreement, approved I-PAY provider connection, FORTRESS integration approval, security and privacy review, end-to-end certification, infrastructure recovery evidence and owner sign-off.
