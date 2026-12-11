@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateHostname, validateOrigin, validateOriginDns, isPublicAddress, validatePolicy, evaluateRequest } from "./policy.mjs";
+import { validateHostname, validateOrigin, validateOriginDns, validateGatewayInput, isPublicAddress, validatePolicy, evaluateRequest } from "./policy.mjs";
 
 test("accepts public hostnames and rejects localhost", () => {
   assert.equal(validateHostname("edge.izakhono.africa"), true);
@@ -67,4 +67,22 @@ test("rejects non-public IPv4 and IPv6 ranges", () => {
 
 test("origin DNS validation fails closed when hostname cannot resolve", async () => {
   assert.equal(await validateOriginDns("https://does-not-exist.invalid"), false);
+});
+
+test("gateway validates host, relative URI, method and trusted client IP format", () => {
+  const good = validateGatewayInput({ host: "shop.example.com", uri: "/products?q=1", method: "get", ip: "203.0.113.8" });
+  assert.deepEqual(good, { ok: true, host: "shop.example.com", uri: "/products?q=1", method: "GET", ip: "203.0.113.8" });
+  assert.equal(validateGatewayInput({ host: "127.0.0.1", uri: "/", method: "GET", ip: "203.0.113.8" }).ok, false);
+  assert.equal(validateGatewayInput({ host: "shop.example.com", uri: "//evil.example/path", method: "GET", ip: "203.0.113.8" }).ok, false);
+  assert.equal(validateGatewayInput({ host: "shop.example.com", uri: "/", method: "TRACE", ip: "203.0.113.8" }).ok, false);
+  assert.equal(validateGatewayInput({ host: "shop.example.com", uri: "/", method: "GET", ip: "not-an-ip" }).ok, false);
+});
+
+test("client IP policy ignores spoofable CF-Connecting-IP header", () => {
+  const denied = evaluateRequest(
+    { url: "https://shop.example.com/", method: "GET", headers: new Headers({ "cf-connecting-ip": "203.0.113.8", "x-real-ip": "198.51.100.9" }) },
+    [{ type: "IP_ALLOW_DENY", enabled: true, config: { deny: ["198.51.100.9"], allow: [] } }]
+  );
+  assert.equal(denied.action, "BLOCK");
+  assert.ok(denied.reasons.includes("IP_DENIED"));
 });
