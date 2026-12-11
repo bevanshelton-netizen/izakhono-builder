@@ -38,3 +38,37 @@ Run `npm run i-bank:test` from the repository root. The command executes the moc
 
 ## Current release gate
 The product remains a demonstration prototype. Production work is blocked pending a sponsor-bank agreement, approved I-PAY provider connection, FORTRESS integration approval, security and privacy review, end-to-end certification, infrastructure recovery evidence and owner sign-off.
+
+## Isolated prototype runtime
+
+The static demonstration can be served by the small Node runtime in `runtime/server.mjs`.
+It exposes `GET /healthz` for readiness and serves only the prototype's static files.
+The health response explicitly reports that money movement, sponsor-bank connectivity
+and FORTRESS connectivity are disabled.
+
+Run locally:
+
+```bash
+node products/i-bank/runtime/server.mjs
+```
+
+Run its tests:
+
+```bash
+npm run i-bank:runtime-test
+npm run i-bank:test
+```
+
+Build and start the local-only container:
+
+```bash
+docker compose -f products/i-bank/runtime/compose.yml up --build
+```
+
+The container binds to loopback port 8080, runs as the unprivileged Node user,
+uses a read-only root filesystem, drops Linux capabilities and has a healthcheck.
+This is a non-production demonstration package. Before any hosted release,
+pin the base image to a verified digest, produce an immutable release artifact,
+run vulnerability and configuration scans, test backup/restore and rollback,
+and deploy only to a verified approved runtime. No public DNS or production
+traffic is enabled by this package.
