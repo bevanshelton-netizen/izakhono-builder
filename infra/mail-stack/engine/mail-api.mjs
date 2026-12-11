@@ -10,6 +10,30 @@ export class MailApi {
   async handle(request) {
     const method=String(request?.method||"GET").toUpperCase(); const url=new URL(request?.url||"http://izakhono.local/api/mail/health");
     if(method==="GET"&&url.pathname==="/api/mail/health") return json(200,{ok:true,service:"izakhono-mail",health:this.runtime.health()});
+    const statusMatch = method === "GET" ? url.pathname.match(/^\\/api\\/mail\\/messages\\/([^/]+)\\/status$/) : null;
+    if (statusMatch) {
+      const auth = await this.authorize(request);
+      if (!auth?.allowed) return json(401, { error: "unauthorized" });
+      if (!hasScope(auth.scopes, "mail:read")) return json(403, { error: "forbidden", required_scope: "mail:read" });
+      if (typeof this.store?.getMessage !== "function" || typeof this.store?.listEvents !== "function") {
+        return json(503, { error: "durable_status_store_unavailable" });
+      }
+      let messageId;
+      try { messageId = decodeURIComponent(statusMatch[1]); } catch { return json(400, { error: "invalid_message_id" }); }
+      const message = await this.store.getMessage(messageId, { tenantId: auth.tenantId });
+      if (!message || message.app_id !== auth.appId) return json(404, { error: "message_not_found" });
+      const events = await this.store.listEvents(messageId, { tenantId: auth.tenantId });
+      if (!events) return json(404, { error: "message_not_found" });
+      const latest = events.at(-1)?.type || "mail.queued";
+      const status = latest === "mail.accepted" || latest === "mail.delivered" ? "accepted"
+        : latest === "mail.failed" ? "failed"
+        : latest === "mail.bounced" ? "bounced" : "queued";
+      return json(200, {
+        message_id: messageId,
+        status,
+        events: events.map(event => ({ type: event.type, occurred_at: event.occurred_at })),
+      });
+    }
     if(method!=="POST"||url.pathname!=="/api/mail/send") return json(404,{error:"not_found"});
     const auth=await this.authorize(request); if(!auth?.allowed) return json(401,{error:"unauthorized"});
     const key=getHeader(request.headers,"idempotency-key"); if(!key||key.length>MAX_IDEMPOTENCY_KEY||!/^[\x20-\x7E]+$/.test(key)) return json(400,{error:"invalid_idempotency_key"});
