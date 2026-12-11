@@ -40,7 +40,7 @@ class ProviderApiTests(unittest.TestCase):
     def test_incomplete_evidence_cannot_activate(self):
         pid="provider-0002"
         self.assertEqual(self.call("/v1/providers/register",{"provider_id":pid,"entity_id":"entity-0002","legal_name":"Incomplete","service_categories":["airport"]})[0],201)
-        code,result=self.call(f"/v1/providers/{pid}/activate",{"service_category":"airport"},"reviewer")
+        code,result=self.call(f"/v1/providers/{pid}/activate",{"service_category":"standard"},"reviewer")
         self.assertEqual(code,409); self.assertEqual(result["error"],"evidence_incomplete")
     def test_replay_is_rejected(self):
         nonce="replay-"+str(time.time_ns()); path="/v1/providers/register"
