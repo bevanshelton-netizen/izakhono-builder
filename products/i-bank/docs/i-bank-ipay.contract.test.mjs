@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const spec = readFileSync(new URL('./i-bank-ipay.openapi.yaml', import.meta.url), 'utf8');
+const spec = readFileSync(new URL('./i-bank-ipay.openapi.yaml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 test('I-BANK/I-PAY contract exposes only the four approved draft operations', () => {
   for (const route of [
