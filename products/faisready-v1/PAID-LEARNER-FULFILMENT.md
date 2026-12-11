@@ -120,3 +120,6 @@ The auth client, learner portal service, private file-store boundary and Postgre
 The learner API is a separate Node 22 service image (`Dockerfile.learner`) with its own pinned PostgreSQL client dependency. It uses IZAKHONO Core Auth for learner sign-up/sign-in and stores access/refresh tokens only in Secure, HttpOnly, SameSite cookies. The browser portal does not place credentials in localStorage or sessionStorage. The API exposes activation, course listing, sign-out and protected content download routes.
 
 The static site links to `/learner.html`; the authorised edge must route `/api/learner/*` to the private learner API service over the internal network. The learner API must not be exposed directly without HTTPS termination, exact-origin allowlisting and the private PostgreSQL/Core Auth network path. The course manifest and files must be mounted read-only outside the public static asset root. No reverse-proxy route, container, secret, database grant, course file or public API deployment has been activated by this code change.
+
+
+The sample private content manifest is `course-manifest.example.json`. It is a schema example only; the referenced PDF is not included. Replace the relative path with the approved course file installed under the private content root before enabling downloads.
