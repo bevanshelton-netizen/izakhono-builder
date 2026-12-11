@@ -58,3 +58,8 @@ test('requires a separate private registry URL instead of silently reusing NAV',
  assert.throws(()=>createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',
   navDispatchHmacSecret:navSecret,registryDispatchHmacSecret:registrySecret,createOffer:async()=>({created:true})}),/private registry base URL/)
 })
+
+test('rejects reuse of NAV signing key for the private assignment registry',()=>{
+ assert.throws(()=>createNavBackedDispatchOrchestrator({navBaseUrl:'https://nav.internal',registryBaseUrl:'https://registry.internal',
+  navDispatchHmacSecret:navSecret,registryDispatchHmacSecret:navSecret,createOffer:async()=>({created:true})}),/distinct dispatch HMAC secrets/)
+})
