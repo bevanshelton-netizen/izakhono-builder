@@ -47,3 +47,27 @@ test("reconciler leaves queued or unreferenced exceptions pending", async () => 
   assert.equal(result.pending, 2);
   assert.equal(result.skipped, 1);
 });
+
+test("reconciler does not reapply an already confirmed failure during owner retry", async () => {
+  let failedWrites = 0;
+  const reconciler = new FaisReadyNotificationReconciler({
+    store: {
+      async listOpenOwnerExceptions() {
+        return [{
+          entitlement_id: "ent-retry",
+          payment_reference: "FR-RETRY",
+          exception_type: "learner_access_email_delivery_unknown",
+          detail: { messageId: "old-mail", deliveryStatus: "bounced" },
+        }];
+      },
+      async markNotificationFailed() { failedWrites += 1; },
+      async markNotificationSent() {},
+      async resolveOwnerException() {},
+      async enqueueOwnerException() {},
+    },
+    notifier: { async getDeliveryStatus() { return "bounced"; } },
+  });
+  const result = await reconciler.runOnce();
+  assert.equal(result.skipped, 1);
+  assert.equal(failedWrites, 0);
+});
