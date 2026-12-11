@@ -100,3 +100,21 @@ test("worker preserves durable SMTP acceptance if the later delivered-event writ
   assert.deepEqual(timeline.map(event => event.type), ["mail.sending", "mail.accepted"]);
   assert.equal(timeline.some(event => event.type === "mail.failed"), false);
 });
+
+
+test("worker archives exhausted transient SMTP outcomes as unknown, never as failed", async () => {
+  const outbox = new MailOutbox({ adapter: new MemoryMailOutboxAdapter() });
+  const store = new MailStore({ adapter: new MemoryMailStoreAdapter() });
+  const events = new MailEventLedger();
+  const runtime = { send: async () => { throw new Error("temporary SMTP connection timeout"); } };
+  const job = { message_id: "m-unknown", event_id: "e-unknown", tenant_id: "t-1", envelope: { to: "a@example.com" } };
+  await store.putMessage({ ...job, status: "queued" });
+  await outbox.enqueue(job);
+  const worker = new MailWorker({ outbox, runtime, store, events, maxAttempts: 1 });
+  const result = await worker.processOne();
+  assert.equal(result.state, "unknown");
+  assert.equal((await outbox.claim()).length, 0);
+  const timeline = await store.listEvents(job.message_id, { tenantId: "t-1" });
+  assert.deepEqual(timeline.map(event => event.type), ["mail.sending", "mail.deferred"]);
+  assert.equal(timeline.some(event => event.type === "mail.failed"), false);
+});
