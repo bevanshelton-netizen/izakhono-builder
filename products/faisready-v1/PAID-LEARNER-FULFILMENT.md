@@ -137,3 +137,6 @@ The learner API now runs a bounded background reconciliation every 60 seconds. I
 
 
 If transient SMTP/network retries are exhausted, IZAKHONO Mail records a deferred/unknown outcome rather than a definitive failure. A timeout after a remote server may have accepted the message is not safe evidence for rotating the activation code. Such cases remain in the owner-review queue until a durable acceptance or definitive bounce/failure event can be established.
+
+
+The owner portal now displays open learner email-delivery exceptions without exposing activation codes or customer message bodies. A retry button is enabled only for a confirmed failed/bounced outcome and requires an owner-authenticated confirmation. The static web runtime proxies the owner exception API to the private learner API over the internal service network.
