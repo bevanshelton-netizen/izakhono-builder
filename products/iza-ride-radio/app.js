@@ -19,14 +19,14 @@ import { createNavRouteClient } from './nav-route-client.mjs'
    activeTrip=null;$('tripState').textContent='NO ACTIVE TRIP';return;
   }
   activeTrip={tripId:trip.tripId,destination:{lat:Number(end.lat),lng:Number(end.lng)}};
-  $('tripState').textContent='TRIP ROUTE READY';
+  $('tripState').textContent='TRIP ROUTE READY';\n  $('destination').textContent=typeof end.label==='string'&&end.label.trim()?end.label:'Assigned destination';
  }
  // Navigation context only; this event never authorizes a driver or dispatch.
  // A future authenticated dispatch/session adapter must emit it.
  window.addEventListener('iza-ride:active-trip',event=>setActiveTrip(event.detail));
  async function navigateAssignedTrip() {
   if(!navClient){$('voiceStatus').textContent='IZAKHONO NAV is not configured for this runtime.';return;}
-  if(!activeTrip){$('voiceStatus').textContent='No authenticated active trip is available. NAV will start after a verified dispatch assignment.';return;}
+  if(!activeTrip){$('voiceStatus').textContent='No active trip data has been supplied by the dispatch session. NAV will start after a verified assignment.';return;}
   if(!('geolocation'in navigator)){$('voiceStatus').textContent='Vehicle location is unavailable. NAV cannot calculate a route.';return;}
   $('voiceStatus').textContent='Getting vehicle location for IZAKHONO NAV…';
   navigator.geolocation.getCurrentPosition(async position=>{
