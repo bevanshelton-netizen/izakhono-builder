@@ -97,3 +97,10 @@ Required FAISReady runtime configuration (secrets supplied only through the auth
 - `FAISREADY_ACTIVATION_URL` — public HTTPS learner activation URL.
 
 SMTP acceptance means the receiving mail server accepted the message; it does not prove inbox placement or that the customer read it. The adapter and status endpoint are code-level integration only until configured and tested against the authorised owned mail runtime.
+
+
+## iKhokha + settlement release adapter
+
+`faisready-payment-release.mjs` is the strict boundary between the verified iKhokha event/status adapter, the deterministic IZAKHONO PAY settlement matcher and learner fulfilment. It requires a signed event, authoritative PAID status, exact order/paylink/reference/amount matches, and a uniquely matched FAISReady settlement record with the exact amount, ZAR currency, settlement timestamp and deterministic fingerprint. The documented iKhokha status response does not contain currency; the matched settlement record supplies that independent currency evidence.
+
+This module does not ingest or verify a raw iKhokha webhook, import a merchant settlement statement, or create settlement evidence. It can release an entitlement only after those upstream systems supply their verified records. The current iKhokha webhook still reports settlement reconciliation pending and `fulfilment_released=false`; therefore this adapter is not yet connected to a live release path.
