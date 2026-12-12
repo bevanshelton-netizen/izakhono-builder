@@ -47,6 +47,12 @@ Production integration must use an authorised KMS/HSM, bind encryption context t
 
 On failure after staging begins, the executor requests target cleanup and records the failure. A cleanup failure is surfaced as a distinct high-severity error. The executor never promotes to production. The target adapter must itself enforce isolation, safe path handling, atomic writes and reliable cleanup; this orchestration cannot independently prove those infrastructure properties. Validators are injected contracts: actual schema, application health and AI-agent identity/policy validators still need implementation and integration.
 
+### Attested isolated filesystem staging adapter
+
+`isolated-filesystem-target.mjs` provides a provider-neutral staging adapter with safe relative object paths, no-overwrite publication, digest/size checks, symlink checks and plan-scoped cleanup. It requires a caller-supplied independent attestor and rejects attestations that do not explicitly identify a separate failure domain, confirm no production connection, identify the attestor/domain, and provide a current validity window. The restore executor independently enforces the same attestation fields before staging.
+
+This is a **staging adapter contract and local filesystem implementation**, not proof that the configured directory is physically or logically isolated from production. The caller's attestor must obtain evidence from an independent control plane and verify the actual failure domain, network boundaries, access separation and production disconnection. Local filesystem staging alone must never be represented as an independent recovery site. Cleanup tracking is in-process; production adapters must provide durable, restart-safe cleanup and independently tested isolation guarantees.
+
 ### Legacy direct restore path
 
 The legacy `restoreRecoveryPoint` entry point is now deliberately disabled. It bypassed separate-actor approval, isolation attestation and mandatory post-restore validators. Calls fail closed without touching the target. All restore execution must go through `executeIsolatedRestore` until an equivalent controlled orchestration is implemented. Recovery-point creation remains available.
@@ -131,7 +137,7 @@ The example key is intentionally an in-memory placeholder for illustration only;
 1. Connect authorised owned/external object-store adapters and independently verify off-site replication.
 2. Connect an authorised KMS/HSM adapter and operational key-rotation policy.
 3. Protect evidence-ledger checkpoints in an independent security domain and enforce retention/object-lock controls.
-4. Connect an independently attested isolated target adapter and production-grade post-restore validators.
+4. Replace the local staging reference with an independently attested target adapter in a verified separate failure domain, and connect production-grade post-restore validators.
 5. Implement database-consistency adapters and schema/application/agent-policy validation after restore.
 6. Integrate recovery approval and rollback controls with BUILDER and FORTRESS, then surface portfolio status in AGENT COMMAND and ONE.
 7. Run independent recovery drills with measured RPO/RTO.
