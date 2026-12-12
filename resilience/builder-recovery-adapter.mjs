@@ -56,6 +56,9 @@ export function createBuilderRecoveryAdapter({ fortressGate }) {
       if (!approverId || approverId === requesterId) {
         throw new Error("rollback requires a distinct approving actor");
       }
+      if (!approval || approval.approvedBy !== approverId || approval.planId !== plan.planId) {
+        throw new Error("FORTRESS approver identity must match the signed approval for this exact rollback plan");
+      }
       await fortressGate.authorize({
         principal,
         tenantId,
