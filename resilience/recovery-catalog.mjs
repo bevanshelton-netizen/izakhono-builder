@@ -5,7 +5,7 @@ const STATES = new Set(["captured", "verified", "quarantined", "expired", "retir
 const TRANSITIONS = Object.freeze({
   captured: new Set(["verified", "quarantined", "retired"]),
   verified: new Set(["quarantined", "expired", "retired"]),
-  quarantined: new Set(["verified", "retired"]),
+  quarantined: new Set(["retired"]),
   expired: new Set(["retired"]),
   retired: new Set(),
 });
