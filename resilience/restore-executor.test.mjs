@@ -26,7 +26,12 @@ const events = [];
 const evidence = { async append(type, details) { events.push({ type, details }); } };
 let cleaned = false;
 const target = {
-  async attest() { return { isolated: true, targetId: "isolated-target", productionConnected: false }; },
+  async attest() { return {
+    isolated: true, targetId: "isolated-target", separateFailureDomain: true,
+    productionConnected: false, attestorId: "independent-test-attestor",
+    isolationDomainId: "test-domain-a", attestedAt: "2026-12-12T20:59:00.000Z",
+    expiresAt: "2026-12-12T22:00:00.000Z",
+  }; },
   async stage(operation, bytes) {
     assert.deepEqual(bytes, sourceBytes);
     return { objectId: operation.objectId, sha256: operation.expectedSha256, sizeBytes: bytes.byteLength };
@@ -65,7 +70,11 @@ await assert.rejects(() => executeIsolatedRestore({
 
 await assert.rejects(() => executeIsolatedRestore({
   plan, approval, approvalPublicKey: publicKey, sourceStore,
-  target: { ...target, async attest() { return { isolated: false, targetId: "isolated-target" }; } },
+  target: { ...target, async attest() { return {
+    isolated: false, targetId: "isolated-target", separateFailureDomain: false,
+    productionConnected: false, attestorId: "test", isolationDomainId: "test",
+    attestedAt: "2026-12-12T20:59:00.000Z", expiresAt: "2026-12-12T22:00:00.000Z",
+  }; } },
   validators, evidence, now,
 }), /isolation attestation failed/);
 
