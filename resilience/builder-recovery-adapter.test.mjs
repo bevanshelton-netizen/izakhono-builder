@@ -47,7 +47,16 @@ const approval = createRestoreApproval({
 });
 let staged = 0;
 const target = {
-  async attest() { return { isolated: true, targetId: plan.targetId, productionConnected: false }; },
+  async attest() { return {
+    isolated: true,
+    targetId: plan.targetId,
+    separateFailureDomain: true,
+    productionConnected: false,
+    attestorId: "independent-test-attestor",
+    isolationDomainId: "builder-test-domain",
+    attestedAt: "2026-12-12T00:00:00.000Z",
+    expiresAt: "2026-12-12T01:00:00.000Z",
+  }; },
   async stage(operation) {
     staged += 1;
     return { objectId: operation.objectId, sha256: operation.expectedSha256, sizeBytes: operation.expectedSizeBytes };
