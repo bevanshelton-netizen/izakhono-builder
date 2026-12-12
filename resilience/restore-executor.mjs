@@ -53,6 +53,7 @@ export async function executeIsolatedRestore({
   plan,
   approval,
   approvalPublicKey,
+  sourceStore,
   target,
   validators,
   evidence,
@@ -64,6 +65,7 @@ export async function executeIsolatedRestore({
   }
   const approvalFailure = verifyApproval(approval, { plan, publicKey: approvalPublicKey, now });
   if (approvalFailure) throw new Error(approvalFailure);
+  requireFunction(sourceStore, "get", "recovery object store");
   requireFunction(target, "attest", "isolated target adapter");
   requireFunction(target, "stage", "isolated target adapter");
   requireFunction(target, "verify", "isolated target adapter");
@@ -92,7 +94,13 @@ export async function executeIsolatedRestore({
     }
     stagingStarted = true;
     for (const operation of plan.operations) {
-      const receipt = await target.stage(operation);
+      const sourceBytes = await sourceStore.get(operation.objectId);
+      const bytes = Buffer.isBuffer(sourceBytes) ? sourceBytes : Buffer.from(sourceBytes);
+      if (bytes.byteLength !== operation.expectedSizeBytes ||
+          sha256(bytes) !== operation.expectedSha256) {
+        throw new Error("source recovery object failed integrity validation: " + operation.objectId);
+      }
+      const receipt = await target.stage(operation, bytes);
       if (!receipt || receipt.objectId !== operation.objectId ||
           receipt.sha256 !== operation.expectedSha256 ||
           receipt.sizeBytes !== operation.expectedSizeBytes) {
