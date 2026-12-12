@@ -27,7 +27,7 @@ function requireString(value, field) {
 
 function requireSafeObjectId(value) {
   requireString(value, "objectId");
-  if (value.startsWith("/") || value.includes("\\\\") || /[\\u0000-\\u001f\\u007f]/.test(value) ||
+  if (value.startsWith("/") || value.includes("\\") || /[\u0000-\u001f\u007f]/.test(value) ||
       value.split("/").some((part) => part === "" || part === "." || part === "..")) {
     throw new TypeError("objectId must be a safe relative POSIX path");
   }
