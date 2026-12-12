@@ -21,7 +21,28 @@ function objectPath(root, objectId) {
   return target;
 }
 
-async function ensureSafeDirectories(root, destination) {\n  const rootInfo = await lstat(root);\n  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("storage root must be a real directory, not a symlink");\n  const relative = destination.slice(root.length).split(sep).slice(1, -1);\n  let current = root;\n  for (const segment of relative) {\n    current = resolve(current, segment);\n    try { await mkdir(current, { mode: 0o700 }); } catch (error) { if (error.code !== "EEXIST") throw error; }\n    const info = await lstat(current);\n    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error("storage path contains a non-directory or symlink");\n  }\n}\n\nfunction requireKey(key) {
+async function ensureSafeDirectories(root, destination) {
+  const rootInfo = await lstat(root);
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
+    throw new Error("storage root must be a real directory, not a symlink");
+  }
+  const relative = destination.slice(root.length).split(sep).slice(1, -1);
+  let current = root;
+  for (const segment of relative) {
+    current = resolve(current, segment);
+    try {
+      await mkdir(current, { mode: 0o700 });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+    const info = await lstat(current);
+    if (!info.isDirectory() || info.isSymbolicLink()) {
+      throw new Error("storage path contains a non-directory or symlink");
+    }
+  }
+}
+
+function requireKey(key) {
   if (!Buffer.isBuffer(key) || key.length !== 32) {
     throw new TypeError("encryptionKey must be a 32-byte Buffer supplied by an authorised secret manager");
   }
@@ -36,7 +57,8 @@ export function createEncryptedFilesystemAdapter({ root, encryptionKey }) {
     async put(objectId, plaintext) {
       const destination = objectPath(base, objectId);
       const bytes = Buffer.isBuffer(plaintext) ? plaintext : Buffer.from(plaintext);
-      await mkdir(base, { recursive: true, mode: 0o700 });\n      await ensureSafeDirectories(base, destination);
+      await mkdir(base, { recursive: true, mode: 0o700 });
+      await ensureSafeDirectories(base, destination);
       const nonce = randomBytes(NONCE_BYTES);
       const cipher = createCipheriv("aes-256-gcm", encryptionKey, nonce);
       const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
