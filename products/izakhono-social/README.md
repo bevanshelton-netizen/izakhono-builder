@@ -50,10 +50,10 @@ External hosting is a reversible resilience route only. The Next.js web tier can
 The September 2026 Supabase CONNECTA compatibility bridge remains an external resilience adapter; it is not the production authority for this sovereign product.
 
 See:
-- `docs/CONNECTA-HYBRID-DEPLOYMENT.md`
-- `docs/CONNECTA-ZERO-TOLERANCE-SAFETY.md`
 - [Provider-neutral runtime activation contract](../izakhono-node/CONNECTA-RUNTIME-FABRIC-ACTIVATION.md)
 - [Production readiness evidence contract](CONNECTA-READINESS-EVIDENCE.md)
+
+The readiness evidence contract is authoritative for the production gate. Do not treat CI success, a rendered preview, or repository state as proof of a live deployment.
 
 ## Runtime activation
 
