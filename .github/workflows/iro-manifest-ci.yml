@@ -24,10 +24,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run deterministic recovery manifest tests
-        run: |
-          node resilience/manifest.test.mjs
-          node resilience/encrypted-filesystem-adapter.test.mjs
-          node resilience/object-store.test.mjs
-          node resilience/evidence-ledger.test.mjs
-          node resilience/key-management.test.mjs
+      - name: Run complete IRO recovery contract suite
+        run: npm run resilience:test
