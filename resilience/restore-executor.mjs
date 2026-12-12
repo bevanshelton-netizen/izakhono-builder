@@ -89,7 +89,12 @@ export async function executeIsolatedRestore({
   try {
     const attestation = await target.attest();
     if (!attestation || attestation.isolated !== true || attestation.targetId !== plan.targetId ||
-        attestation.productionConnected === true) {
+        attestation.separateFailureDomain !== true || attestation.productionConnected !== false ||
+        typeof attestation.attestorId !== "string" || !attestation.attestorId.trim() ||
+        typeof attestation.isolationDomainId !== "string" || !attestation.isolationDomainId.trim() ||
+        !Number.isFinite(Date.parse(attestation.attestedAt)) ||
+        !Number.isFinite(Date.parse(attestation.expiresAt)) ||
+        Date.parse(attestation.attestedAt) > now || Date.parse(attestation.expiresAt) <= now) {
       throw new Error("target isolation attestation failed");
     }
     stagingStarted = true;
@@ -100,7 +105,7 @@ export async function executeIsolatedRestore({
           sha256(bytes) !== operation.expectedSha256) {
         throw new Error("source recovery object failed integrity validation: " + operation.objectId);
       }
-      const receipt = await target.stage(operation, bytes);
+      const receipt = await target.stage({ ...operation, planId: plan.planId }, bytes);
       if (!receipt || receipt.objectId !== operation.objectId ||
           receipt.sha256 !== operation.expectedSha256 ||
           receipt.sizeBytes !== operation.expectedSizeBytes) {
