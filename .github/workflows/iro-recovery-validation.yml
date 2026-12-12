@@ -1,0 +1,30 @@
+name: IZAKHONO Resilience Operations Validation
+
+on:
+  push:
+    paths:
+      - "resilience/**"
+      - "package.json"
+      - ".github/workflows/iro-recovery-validation.yml"
+  pull_request:
+    paths:
+      - "resilience/**"
+      - "package.json"
+      - ".github/workflows/iro-recovery-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recovery-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate signed recovery manifests and encrypted storage
+        run: npm run resilience:test
