@@ -51,6 +51,12 @@ On failure after staging begins, the executor requests target cleanup and record
 
 The legacy `restoreRecoveryPoint` entry point is now deliberately disabled. It bypassed separate-actor approval, isolation attestation and mandatory post-restore validators. Calls fail closed without touching the target. All restore execution must go through `executeIsolatedRestore` until an equivalent controlled orchestration is implemented. Recovery-point creation remains available.
 
+### BUILDER rollback integration
+
+`builder-recovery-adapter.mjs` connects a BUILDER rollback request to signed-manifest verification, IRO's plan-only restore workflow, and the FORTRESS execution authorization boundary. It only permits recovery plans created by the adapter, binds the rollback to the asset/project identity and requester, requires a distinct approver, and delegates actual staging to the isolated restore executor. Its result is explicitly an isolated rollback validation; it never promotes the recovered release to production.
+
+The adapter is provider-neutral and dependency-injected. A production host must supply authenticated FORTRESS principals, a durable evidence adapter, an independently attested isolated target, and real post-restore validators.
+
 ### FORTRESS recovery authorization boundary
 
 `products/fortress-security/src/recovery-gate.ts` provides the FORTRESS authorization boundary for recovery reads, requests, approvals and execution. It applies tenant-scoped role permissions, requires a different principal to approve a recovery request, requires a separately approved request before execution, and writes an ALLOWED or DENIED audit event before returning an authorization result. Audit persistence failure is fail-closed. The cryptographic plan-bound approval and isolated-target attestation remain independently enforced by the IRO restore executor.
@@ -90,6 +96,7 @@ node resilience/recovery-lifecycle.test.mjs
 node resilience/recovery-catalog.test.mjs
 node resilience/database-consistency.test.mjs
 node resilience/restore-executor.test.mjs
+node resilience/builder-recovery-adapter.test.mjs
 ```
 
 The GitHub Actions workflows run the recovery contract tests on changes under `resilience/`. The package script `npm run resilience:test` is the canonical complete test suite.
