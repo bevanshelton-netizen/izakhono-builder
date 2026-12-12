@@ -31,7 +31,7 @@ const target = {
     assert.deepEqual(bytes, sourceBytes);
     return { objectId: operation.objectId, sha256: operation.expectedSha256, sizeBytes: bytes.byteLength };
   },
-  async verify() { return { valid: true, sizeBytes: 12 }; },
+  async verify() { return { valid: true, sizeBytes: sourceBytes.byteLength }; },
   async cleanup() { cleaned = true; return { cleaned: true }; },
 };
 const validators = [
