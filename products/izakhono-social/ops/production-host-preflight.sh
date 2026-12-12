@@ -28,11 +28,13 @@ check "curl available" curl --version
 check "Python available" python3 --version
 check "ss available" command -v ss
 CONNECTA_HOST_PORT="${CONNECTA_PORT:-3080}"
-if ss -ltnH 2>/dev/null | awk -v port=":${CONNECTA_HOST_PORT}" '$4 ~ (port "$") { found=1 } END { exit !found }'; then
-  printf '[FAIL] CONNECTA host port %s is already in use\\n' "$CONNECTA_HOST_PORT"
+if ! command -v ss >/dev/null 2>&1; then
+  failures+=("ss is required to inspect host ports")
+elif ss -ltnH 2>/dev/null | awk -v port=":${CONNECTA_HOST_PORT}" '$4 ~ (port "$") { found=1 } END { exit !found }'; then
+  printf '[FAIL] CONNECTA host port %s is already in use\n' "$CONNECTA_HOST_PORT"
   failures+=("CONNECTA host port $CONNECTA_HOST_PORT is available")
 else
-  printf '[PASS] CONNECTA host port %s is available\\n' "$CONNECTA_HOST_PORT"
+  printf '[PASS] CONNECTA host port %s is available\n' "$CONNECTA_HOST_PORT"
 fi
 
 if [[ -n "${CONNECTA_DB_PASSWORD:-}" ]]; then
