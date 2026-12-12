@@ -59,10 +59,14 @@ const validators = ["schema", "application-health", "agent-identity-policy"].map
   name,
   async run() { return { valid: true, evidence: name + "-passed" }; },
 }));
+const sourceStore = { async get(objectId) {
+  assert.equal(objectId, descriptor.objectId);
+  return Buffer.from(bytes);
+} };
 const evidence = { async append() {} };
 await assert.rejects(
   adapter.executeRollback({
-    plan, approval, approvalPublicKey: approvalKeys.publicKey, target, validators, evidence,
+    plan, approval, approvalPublicKey: approvalKeys.publicKey, sourceStore, target, validators, evidence,
     principal: { id: "security-admin", tenantId: "tenant-a", role: "OWNER", active: true },
     tenantId: "tenant-a", requesterId: "builder-operator",
     approverId: "spoofed-approver", now: Date.parse("2026-12-12T00:30:00.000Z"),
@@ -75,6 +79,7 @@ const result = await adapter.executeRollback({
   plan,
   approval,
   approvalPublicKey: approvalKeys.publicKey,
+  sourceStore,
   target,
   validators,
   evidence,
