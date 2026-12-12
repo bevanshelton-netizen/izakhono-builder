@@ -50,6 +50,12 @@ On failure after staging begins, the executor requests target cleanup and record
 
 `recovery-lifecycle.mjs` currently exposes a lower-level transactional restore helper for contract tests and adapter development. It verifies the signed manifest and object integrity, then calls the supplied target transaction methods. It does **not** independently enforce the separate-actor approval and isolation-attestation controls implemented by `restore-executor.mjs`. Treat this helper as an internal low-level primitive only; do not expose it to operators or production workflows. Production orchestration must use the approved isolated restore executor. This helper must be brought behind that executor or have equivalent controls added before any production integration.
 
+### FORTRESS recovery authorization boundary
+
+`products/fortress-security/src/recovery-gate.ts` provides the FORTRESS authorization boundary for recovery reads, requests, approvals and execution. It applies tenant-scoped role permissions, requires a different principal to approve a recovery request, requires a separately approved request before execution, and writes an ALLOWED or DENIED audit event before returning an authorization result. Audit persistence failure is fail-closed. The cryptographic plan-bound approval and isolated-target attestation remain independently enforced by the IRO restore executor.
+
+The gate is an injected integration component: the host must supply the authenticated principal and a durable FORTRESS audit store. It does not create user identities, authenticate sessions, or itself execute a restore.
+
 ### Database consistency snapshot contract
 
 `database-consistency.mjs` defines a provider-neutral snapshot orchestration contract. An adapter must begin a database-native consistent snapshot, export one or more objects, verify the export against the same snapshot and transaction identifiers, and close the snapshot session. The contract rejects empty exports, failed verification, mismatched transaction identity and invalid capture metadata. It always attempts to close the snapshot, including after export or verification failures.
