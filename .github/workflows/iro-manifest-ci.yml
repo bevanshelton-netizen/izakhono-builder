@@ -1,0 +1,28 @@
+name: IZAKHONO IRO Manifest CI
+
+on:
+  pull_request:
+    paths:
+      - "resilience/**"
+      - ".github/workflows/iro-manifest-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "resilience/**"
+      - ".github/workflows/iro-manifest-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manifest-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run deterministic recovery manifest tests
+        run: node resilience/manifest.test.mjs
