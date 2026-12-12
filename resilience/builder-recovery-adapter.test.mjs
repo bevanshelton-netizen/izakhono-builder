@@ -60,6 +60,17 @@ const validators = ["schema", "application-health", "agent-identity-policy"].map
   async run() { return { valid: true, evidence: name + "-passed" }; },
 }));
 const evidence = { async append() {} };
+await assert.rejects(
+  adapter.executeRollback({
+    plan, approval, approvalPublicKey: approvalKeys.publicKey, target, validators, evidence,
+    principal: { id: "security-admin", tenantId: "tenant-a", role: "OWNER", active: true },
+    tenantId: "tenant-a", requesterId: "builder-operator",
+    approverId: "spoofed-approver", now: Date.parse("2026-12-12T00:30:00.000Z"),
+  }),
+  /must match the signed approval/,
+);
+assert.equal(calls.length, 0);
+
 const result = await adapter.executeRollback({
   plan,
   approval,
