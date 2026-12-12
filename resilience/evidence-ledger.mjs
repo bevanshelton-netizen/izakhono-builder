@@ -1,4 +1,4 @@
-import { createHash, sign as cryptoSign, verify as cryptoVerify, randomUUID } from "node:crypto";
+import { createHash, sign as cryptoSign, verify as cryptoVerify, randomUUID, createPublicKey } from "node:crypto";
 import { mkdir, open, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { canonicalJson } from "./manifest.mjs";
@@ -39,7 +39,7 @@ export function createEvidenceLedger({ path, signerId, privateKey }) {
         } catch (error) {
           if (error.code !== "ENOENT") throw error;
         }
-        const checked = verifyEvidenceLedger(prior, { publicKey: privateKey });
+        const checked = verifyEvidenceLedger(prior, { publicKey: createPublicKey(privateKey) });
         if (!checked.valid) throw new Error("refusing to append to an invalid evidence ledger");
         const previousHash = prior.length ? prior[prior.length - 1].recordHash : GENESIS;
         const payload = {
