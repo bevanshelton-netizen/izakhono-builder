@@ -80,3 +80,7 @@ Production activation requires an eligible Software NODE, public network reachab
 The system-wide rule is **NODE01 IS SOFTWARE**. NODE01 is a stable logical software/runtime identity, never a server, computer, VM, host, container host or other physical/virtual infrastructure resource. Execution environments are separately managed, explicitly bound and replaceable. This standard applies to every product, repository, workflow, agent, API, installer and deployment:
 
 - [NODE01 Identity Standard](architecture/NODE01-IDENTITY-STANDARD.md)
+
+## IZAKHONO Resilience Operations
+
+The portfolio-wide recovery architecture is defined in [IZAKHONO Resilience Operations — Software-First Architecture](docs/IZAKHONO-RESILIENCE-OPERATIONS-SOFTWARE-FIRST.md). It covers asset inventory, versioned recovery manifests, provider-neutral storage adapters, integrity verification, isolated restoration, AI-specific recovery, evidence and release gates. The document is an architecture baseline; operational recovery claims require independently recorded backup, restore and acceptance evidence.
