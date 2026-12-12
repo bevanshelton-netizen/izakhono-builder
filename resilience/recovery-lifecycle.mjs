@@ -1,4 +1,4 @@
-import { createManifest, describeObject, verifyManifest } from "./manifest.mjs";
+import { createManifest, describeObject } from "./manifest.mjs";
 
 function requireMethod(value, method, label) {
   if (!value || typeof value[method] !== "function") {
@@ -47,37 +47,11 @@ export async function createRecoveryPoint({
   return Object.freeze({ manifest, storedObjects: stored, recoveryPointId: manifest.signature.slice(0, 22) });
 }
 
-export async function restoreRecoveryPoint({
-  manifest,
-  store,
-  publicKey,
-  target,
-}) {
-  requireMethod(store, "get", "store");
-  for (const method of ["begin", "put", "commit", "abort"]) requireMethod(target, method, "target");
-
-  const recovered = new Map();
-  for (const descriptor of manifest?.objects ?? []) {
-    recovered.set(descriptor.objectId, await store.get(descriptor.objectId));
-  }
-  const verification = verifyManifest(manifest, { publicKey, objects: recovered });
-  if (!verification.valid) {
-    return { restored: false, verification, reason: "recovery point failed signature or integrity verification" };
-  }
-
-  const transaction = await target.begin({
-    assetId: manifest.assetId,
-    release: manifest.release,
-    recoveryPointId: manifest.signature.slice(0, 22),
-  });
-  try {
-    for (const descriptor of manifest.objects) {
-      await target.put(transaction, descriptor.objectId, recovered.get(descriptor.objectId));
-    }
-    const committed = await target.commit(transaction);
-    return { restored: true, verification, committed };
-  } catch (error) {
-    await target.abort(transaction).catch(() => {});
-    throw error;
-  }
+/**
+ * Direct restore is deliberately disabled: it bypasses separate-actor approval,
+ * target isolation attestation and mandatory post-restore validators.
+ * Use executeIsolatedRestore from restore-executor.mjs for all restore execution.
+ */
+export async function restoreRecoveryPoint() {
+  throw new Error("direct restore is disabled; use the approved isolated restore executor");
 }
