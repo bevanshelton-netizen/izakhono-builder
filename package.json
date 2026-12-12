@@ -80,7 +80,8 @@
     "code-agent:runner-test": "node products/izakhono-code-agent/runner/server.test.mjs",
     "code-agent:dry-run": "npx --yes wrangler@4.127.1 deploy --dry-run --config products/izakhono-code-agent/wrangler.jsonc",
     "host:runtime:smoke": "node products/izakhono-host/runtime/control-plane/smoke.mjs",
-    "validate:host": "npm run host:runtime:smoke"
+    "validate:host": "npm run host:runtime:smoke",
+    "resilience:test": "node resilience/manifest.test.mjs && node resilience/encrypted-filesystem-adapter.test.mjs"
   },
   "dependencies": {
     "wrangler": "4.127.1"
