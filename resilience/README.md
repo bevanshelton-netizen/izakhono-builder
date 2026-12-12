@@ -25,6 +25,17 @@ IRO is a software-first recovery capability. NODE01 is a logical software identi
 
 This adapter is a reference implementation and local test substrate. It is not an independent off-site backup, managed key service, immutable vault, production restore service or proof of disaster-recovery readiness.
 
+
+### Provider-neutral object-store contract
+
+`object-store.mjs` defines a small adapter contract (`put`, `get`, `verify`) and validates storage receipts. The existing encrypted filesystem adapter can be wrapped by this contract; provider-specific cloud adapters are not yet connected.
+
+### Signed evidence ledger
+
+`evidence-ledger.mjs` writes JSONL evidence records with Ed25519 signatures, sequence numbers and a SHA-256 hash chain. It serialises concurrent appends within one Node.js process and refuses to append when the existing ledger fails verification. Tests cover record modification, reordering, missing leading records and wrong signing keys.
+
+The ledger is **tamper-evident, not immutable**. A local administrator or attacker able to rewrite the entire file could truncate its tail or replace the file. Production use requires an independently protected external checkpoint (for example, signed head hashes in a separate security domain) and a storage target with enforceable retention/object-lock controls. Cross-process writers are not supported by this reference ledger.
+
 ## Run tests
 
 Requires Node.js 22 or later. No third-party package is required.
@@ -32,6 +43,8 @@ Requires Node.js 22 or later. No third-party package is required.
 ```sh
 node resilience/manifest.test.mjs
 node resilience/encrypted-filesystem-adapter.test.mjs
+node resilience/object-store.test.mjs
+node resilience/evidence-ledger.test.mjs
 ```
 
 The GitHub Actions workflow `IZAKHONO IRO Manifest CI` runs both tests on changes under `resilience/`.
