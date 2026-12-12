@@ -40,6 +40,12 @@ Production integration must use an authorised KMS/HSM, bind encryption context t
 
 `restore-plan.mjs` verifies a signed manifest and every supplied recovery object before producing a plan for an isolated staging target. Invalid objects block the plan. Restricted and regulated classifications require a separately governed procedure. The plan never executes a restore and is never marked approved; it enumerates separate-actor approval, target attestation, capacity, key access, schema, application, agent-policy and evidence gates.
 
+### Approved isolated restore execution
+
+`restore-executor.mjs` accepts only a plan-only restore plan and requires a separate actor's Ed25519-signed, plan-bound, time-limited approval. Before staging, the target adapter must attest that the target is isolated, matches the plan target ID and is not production-connected. Each staged object must return the expected identifier, digest and size, then pass a second target-side verification. Named post-restore validators must all pass before a success evidence event is appended.
+
+On failure after staging begins, the executor requests target cleanup and records the failure. A cleanup failure is surfaced as a distinct high-severity error. The executor never promotes to production. The target adapter must itself enforce isolation, safe path handling, atomic writes and reliable cleanup; this orchestration cannot independently prove those infrastructure properties. Validators are injected contracts: actual schema, application health and AI-agent identity/policy validators still need implementation and integration.
+
 ### Signed evidence ledger
 
 `evidence-ledger.mjs` writes JSONL evidence records with Ed25519 signatures, sequence numbers and a SHA-256 hash chain. It serialises concurrent appends within one Node.js process and refuses to append when the existing ledger fails verification. Tests cover record modification, reordering, missing leading records and wrong signing keys.
@@ -57,6 +63,7 @@ node resilience/object-store.test.mjs
 node resilience/evidence-ledger.test.mjs
 node resilience/key-management.test.mjs
 node resilience/restore-plan.test.mjs
+node resilience/restore-executor.test.mjs
 ```
 
 The GitHub Actions workflows run the recovery contract tests on changes under `resilience/`. The package script `npm run resilience:test` is the canonical complete test suite.
@@ -91,7 +98,7 @@ The example key is intentionally an in-memory placeholder for illustration only;
 1. Object-store interface and authorised owned/external adapters.
 2. Connect an authorised KMS/HSM adapter and key rotation policy.
 3. Signed append-only evidence ledger.
-4. Execute approved restore plans in an isolated, attested staging environment and verify cleanup.
+4. Connect an independently attested isolated target adapter and production-grade post-restore validators.
 5. Schema/application/agent-policy validation after restore.
 6. Portfolio integration with BUILDER, FORTRESS, AGENT COMMAND and ONE.
 7. Independent recovery drills with measured RPO/RTO.
