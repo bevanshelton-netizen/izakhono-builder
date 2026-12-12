@@ -50,6 +50,12 @@ On failure after staging begins, the executor requests target cleanup and record
 
 `recovery-lifecycle.mjs` currently exposes a lower-level transactional restore helper for contract tests and adapter development. It verifies the signed manifest and object integrity, then calls the supplied target transaction methods. It does **not** independently enforce the separate-actor approval and isolation-attestation controls implemented by `restore-executor.mjs`. Treat this helper as an internal low-level primitive only; do not expose it to operators or production workflows. Production orchestration must use the approved isolated restore executor. This helper must be brought behind that executor or have equivalent controls added before any production integration.
 
+### Database consistency snapshot contract
+
+`database-consistency.mjs` defines a provider-neutral snapshot orchestration contract. An adapter must begin a database-native consistent snapshot, export one or more objects, verify the export against the same snapshot and transaction identifiers, and close the snapshot session. The contract rejects empty exports, failed verification, mismatched transaction identity and invalid capture metadata. It always attempts to close the snapshot, including after export or verification failures.
+
+This is an adapter contract, not a live database connector. Database vendors must implement and prove their own transaction/snapshot isolation semantics; no production database has been connected or tested by this reference module.
+
 ### Recovery-point catalogue
 
 `recovery-catalog.mjs` provides a provider-neutral metadata catalogue over a repository adapter (`get`, `put`, `list`). It indexes signed recovery manifests by a deterministic SHA-256 identifier, records asset/release/revision/object metadata, supports filtering and chronological listing, and tracks controlled lifecycle states: captured, verified, quarantined, expired and retired. State changes require an actor and reason; verification and quarantine transitions enforce matching verification outcomes. Repository adapters must implement conditional create/update semantics to prevent duplicate registration and lost updates.
@@ -75,6 +81,7 @@ node resilience/key-management.test.mjs
 node resilience/restore-plan.test.mjs
 node resilience/recovery-lifecycle.test.mjs
 node resilience/recovery-catalog.test.mjs
+node resilience/database-consistency.test.mjs
 node resilience/restore-executor.test.mjs
 ```
 
