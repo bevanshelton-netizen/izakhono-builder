@@ -36,6 +36,10 @@ This adapter is a reference implementation and local test substrate. It is not a
 
 Production integration must use an authorised KMS/HSM, bind encryption context to the asset and purpose, restrict decrypt permissions, log key operations, define rotation/retirement policy, and retain old key versions for the approved recovery period. Plaintext data keys must remain short-lived and must never be logged or persisted.
 
+### Integrity-gated isolated restore planning
+
+`restore-plan.mjs` verifies a signed manifest and every supplied recovery object before producing a plan for an isolated staging target. Invalid objects block the plan. Restricted and regulated classifications require a separately governed procedure. The plan never executes a restore and is never marked approved; it enumerates separate-actor approval, target attestation, capacity, key access, schema, application, agent-policy and evidence gates.
+
 ### Signed evidence ledger
 
 `evidence-ledger.mjs` writes JSONL evidence records with Ed25519 signatures, sequence numbers and a SHA-256 hash chain. It serialises concurrent appends within one Node.js process and refuses to append when the existing ledger fails verification. Tests cover record modification, reordering, missing leading records and wrong signing keys.
@@ -52,9 +56,10 @@ node resilience/encrypted-filesystem-adapter.test.mjs
 node resilience/object-store.test.mjs
 node resilience/evidence-ledger.test.mjs
 node resilience/key-management.test.mjs
+node resilience/restore-plan.test.mjs
 ```
 
-The GitHub Actions workflow `IZAKHONO IRO Manifest CI` runs both tests on changes under `resilience/`.
+The GitHub Actions workflows run the recovery contract tests on changes under `resilience/`. The package script `npm run resilience:test` is the canonical complete test suite.
 
 ## API sketch
 
@@ -86,7 +91,7 @@ The example key is intentionally an in-memory placeholder for illustration only;
 1. Object-store interface and authorised owned/external adapters.
 2. Connect an authorised KMS/HSM adapter and key rotation policy.
 3. Signed append-only evidence ledger.
-4. Isolated restore orchestration and cleanup.
+4. Execute approved restore plans in an isolated, attested staging environment and verify cleanup.
 5. Schema/application/agent-policy validation after restore.
 6. Portfolio integration with BUILDER, FORTRESS, AGENT COMMAND and ONE.
 7. Independent recovery drills with measured RPO/RTO.
