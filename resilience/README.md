@@ -50,6 +50,12 @@ On failure after staging begins, the executor requests target cleanup and record
 
 `recovery-lifecycle.mjs` currently exposes a lower-level transactional restore helper for contract tests and adapter development. It verifies the signed manifest and object integrity, then calls the supplied target transaction methods. It does **not** independently enforce the separate-actor approval and isolation-attestation controls implemented by `restore-executor.mjs`. Treat this helper as an internal low-level primitive only; do not expose it to operators or production workflows. Production orchestration must use the approved isolated restore executor. This helper must be brought behind that executor or have equivalent controls added before any production integration.
 
+### Recovery-point catalogue
+
+`recovery-catalog.mjs` provides a provider-neutral metadata catalogue over a repository adapter (`get`, `put`, `list`). It indexes signed recovery manifests by a deterministic SHA-256 identifier, records asset/release/revision/object metadata, supports filtering and chronological listing, and tracks controlled lifecycle states: captured, verified, quarantined, expired and retired. State changes require an actor and reason; verification and quarantine transitions enforce matching verification outcomes. Repository adapters must implement conditional create/update semantics to prevent duplicate registration and lost updates.
+
+The catalogue stores recovery metadata, not backup payloads. Its repository adapter is an integration boundary; no production database is connected by this reference implementation.
+
 ### Signed evidence ledger
 
 `evidence-ledger.mjs` writes JSONL evidence records with Ed25519 signatures, sequence numbers and a SHA-256 hash chain. It serialises concurrent appends within one Node.js process and refuses to append when the existing ledger fails verification. Tests cover record modification, reordering, missing leading records and wrong signing keys.
@@ -67,6 +73,8 @@ node resilience/object-store.test.mjs
 node resilience/evidence-ledger.test.mjs
 node resilience/key-management.test.mjs
 node resilience/restore-plan.test.mjs
+node resilience/recovery-lifecycle.test.mjs
+node resilience/recovery-catalog.test.mjs
 node resilience/restore-executor.test.mjs
 ```
 
@@ -99,12 +107,12 @@ The example key is intentionally an in-memory placeholder for illustration only;
 
 ## Next implementation gates
 
-1. Object-store interface and authorised owned/external adapters.
-2. Connect an authorised KMS/HSM adapter and key rotation policy.
-3. Signed append-only evidence ledger.
+1. Connect authorised owned/external object-store adapters and independently verify off-site replication.
+2. Connect an authorised KMS/HSM adapter and operational key-rotation policy.
+3. Protect evidence-ledger checkpoints in an independent security domain and enforce retention/object-lock controls.
 4. Connect an independently attested isolated target adapter and production-grade post-restore validators.
-5. Schema/application/agent-policy validation after restore.
-6. Portfolio integration with BUILDER, FORTRESS, AGENT COMMAND and ONE.
-7. Independent recovery drills with measured RPO/RTO.
+5. Implement database-consistency adapters and schema/application/agent-policy validation after restore.
+6. Integrate recovery approval and rollback controls with BUILDER and FORTRESS, then surface portfolio status in AGENT COMMAND and ONE.
+7. Run independent recovery drills with measured RPO/RTO.
 
 Production promotion remains blocked until the relevant restore and security evidence exists. No production backups, external replication, paid resources or live recovery drills are claimed by this reference implementation.
