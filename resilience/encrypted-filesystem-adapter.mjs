@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile, link, unlink, lstat } from "node:fs/promises";
-import { dirname, resolve, sep } from "node:path";
+import { constants } from "node:fs";
+import { mkdir, readFile, writeFile, link, unlink, lstat, open } from "node:fs/promises";
+import { resolve, sep } from "node:path";
 import { sha256 } from "./manifest.mjs";
 
 const MAGIC = Buffer.from("IRO1");
@@ -21,24 +22,23 @@ function objectPath(root, objectId) {
   return target;
 }
 
-async function ensureSafeDirectories(root, destination) {
-  const rootInfo = await lstat(root);
-  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
-    throw new Error("storage root must be a real directory, not a symlink");
-  }
-  const relative = destination.slice(root.length).split(sep).slice(1, -1);
+async function assertRoot(root) {
+  const info = await lstat(root);
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error("storage root must be a real directory, not a symlink");
+}
+
+async function checkParents(root, destination, { create = false } = {}) {
+  await assertRoot(root);
+  const segments = destination.slice(root.length).split(sep).slice(1, -1);
   let current = root;
-  for (const segment of relative) {
+  for (const segment of segments) {
     current = resolve(current, segment);
-    try {
-      await mkdir(current, { mode: 0o700 });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+    if (create) {
+      try { await mkdir(current, { mode: 0o700 }); }
+      catch (error) { if (error.code !== "EEXIST") throw error; }
     }
     const info = await lstat(current);
-    if (!info.isDirectory() || info.isSymbolicLink()) {
-      throw new Error("storage path contains a non-directory or symlink");
-    }
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error("storage path contains a non-directory or symlink");
   }
 }
 
@@ -58,7 +58,7 @@ export function createEncryptedFilesystemAdapter({ root, encryptionKey }) {
       const destination = objectPath(base, objectId);
       const bytes = Buffer.isBuffer(plaintext) ? plaintext : Buffer.from(plaintext);
       await mkdir(base, { recursive: true, mode: 0o700 });
-      await ensureSafeDirectories(base, destination);
+      await checkParents(base, destination, { create: true });
       const nonce = randomBytes(NONCE_BYTES);
       const cipher = createCipheriv("aes-256-gcm", encryptionKey, nonce);
       const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
@@ -66,7 +66,6 @@ export function createEncryptedFilesystemAdapter({ root, encryptionKey }) {
       const temporary = destination + ".iro-" + randomBytes(12).toString("hex") + ".tmp";
       try {
         await writeFile(temporary, envelope, { flag: "wx", mode: 0o600 });
-        // link() creates the final name atomically and fails if it already exists.
         await link(temporary, destination);
       } finally {
         await unlink(temporary).catch(() => {});
@@ -76,23 +75,30 @@ export function createEncryptedFilesystemAdapter({ root, encryptionKey }) {
 
     async get(objectId) {
       const source = objectPath(base, objectId);
-      const envelope = await readFile(source);
+      await checkParents(base, source);
+      const handle = await open(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      let envelope;
+      try {
+        if (!(await handle.stat()).isFile()) throw new Error("encrypted object is not a regular file");
+        envelope = await handle.readFile();
+      } finally {
+        await handle.close();
+      }
       if (envelope.length < MAGIC.length + NONCE_BYTES + TAG_BYTES || !envelope.subarray(0, 4).equals(MAGIC)) {
         throw new Error("invalid IRO encrypted object envelope");
       }
       const nonceStart = MAGIC.length;
       const tagStart = nonceStart + NONCE_BYTES;
       const ciphertextStart = tagStart + TAG_BYTES;
-      const nonce = envelope.subarray(nonceStart, tagStart);
-      const tag = envelope.subarray(tagStart, ciphertextStart);
-      const decipher = createDecipheriv("aes-256-gcm", encryptionKey, nonce);
-      decipher.setAuthTag(tag);
+      const decipher = createDecipheriv("aes-256-gcm", encryptionKey, envelope.subarray(nonceStart, tagStart));
+      decipher.setAuthTag(envelope.subarray(tagStart, ciphertextStart));
       return Buffer.concat([decipher.update(envelope.subarray(ciphertextStart)), decipher.final()]);
     },
 
     async verify(objectId, expectedSha256) {
       const plaintext = await this.get(objectId);
-      return { valid: sha256(plaintext) === expectedSha256, sizeBytes: plaintext.byteLength, sha256: sha256(plaintext) };
+      const digest = sha256(plaintext);
+      return { valid: digest === expectedSha256, sizeBytes: plaintext.byteLength, sha256: digest };
     },
   });
 }
