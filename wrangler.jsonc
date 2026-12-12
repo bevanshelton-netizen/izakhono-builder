@@ -20,5 +20,10 @@
   ],
   "vars": {
     "APP_ENV": "production"
+  },
+  "previews": {
+    "vars": {
+      "APP_ENV": "preview"
+    }
   }
 }
