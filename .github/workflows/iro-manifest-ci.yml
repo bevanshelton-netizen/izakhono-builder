@@ -30,3 +30,4 @@ jobs:
           node resilience/encrypted-filesystem-adapter.test.mjs
           node resilience/object-store.test.mjs
           node resilience/evidence-ledger.test.mjs
+          node resilience/key-management.test.mjs
