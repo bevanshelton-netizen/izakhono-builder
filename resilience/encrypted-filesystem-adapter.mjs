@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile, link, unlink } from "node:fs/promises";
+import { mkdir, readFile, writeFile, link, unlink, lstat } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { sha256 } from "./manifest.mjs";
 
@@ -21,7 +21,7 @@ function objectPath(root, objectId) {
   return target;
 }
 
-function requireKey(key) {
+async function ensureSafeDirectories(root, destination) {\n  const rootInfo = await lstat(root);\n  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("storage root must be a real directory, not a symlink");\n  const relative = destination.slice(root.length).split(sep).slice(1, -1);\n  let current = root;\n  for (const segment of relative) {\n    current = resolve(current, segment);\n    try { await mkdir(current, { mode: 0o700 }); } catch (error) { if (error.code !== "EEXIST") throw error; }\n    const info = await lstat(current);\n    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error("storage path contains a non-directory or symlink");\n  }\n}\n\nfunction requireKey(key) {
   if (!Buffer.isBuffer(key) || key.length !== 32) {
     throw new TypeError("encryptionKey must be a 32-byte Buffer supplied by an authorised secret manager");
   }
@@ -36,7 +36,7 @@ export function createEncryptedFilesystemAdapter({ root, encryptionKey }) {
     async put(objectId, plaintext) {
       const destination = objectPath(base, objectId);
       const bytes = Buffer.isBuffer(plaintext) ? plaintext : Buffer.from(plaintext);
-      await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
+      await mkdir(base, { recursive: true, mode: 0o700 });\n      await ensureSafeDirectories(base, destination);
       const nonce = randomBytes(NONCE_BYTES);
       const cipher = createCipheriv("aes-256-gcm", encryptionKey, nonce);
       const ciphertext = Buffer.concat([cipher.update(bytes), cipher.final()]);
