@@ -23,7 +23,7 @@ function validEmail(value) {
  * Fail-closed FAISReady learner fulfilment boundary.
  *
  * The store MUST implement atomic uniqueness on paymentReference and atomic
- * one-time-code consumption/attempt counting. The notifier MUST deliver only
+ * one-time-code consumption/attempt counting. The notifier MUST confirm SMTP acceptance and deliver only
  * to the customer address supplied on the verified order. Neither adapter is
  * implemented by this module; production wiring is intentionally separate.
  */
@@ -79,34 +79,125 @@ export class FaisReadyFulfillment {
     }
 
     try {
-      await this.notifier.sendCourseAccess({
+      const delivery = await this.notifier.sendCourseAccess({
         to: order.email.toLowerCase(),
         courseName: product.name,
         activationCode: code,
         expiresAt,
         paymentReference: payment.externalTransactionId,
+        idempotencyKey: `faisready:${entitlement.id}:access-v1`,
       });
-      await this.store.markNotificationSent(entitlement.id, this.clock().toISOString());
-      return { status: "ACCESS_EMAIL_SENT", entitlementId: entitlement.id };
-    } catch {
-      await this.store.markNotificationFailed(entitlement.id, this.clock().toISOString());
-      return { status: "DELIVERY_FAILED_ALERT_REQUIRED", entitlementId: entitlement.id };
+      if (delivery?.accepted !== true || typeof delivery.messageId !== "string" || !delivery.messageId) {
+        throw new Error("Mail transport did not confirm SMTP acceptance");
+      }
+      try {
+        await this.store.markNotificationSent(entitlement.id, this.clock().toISOString(), delivery.messageId);
+      } catch (error) {
+        error.messageId = delivery.messageId;
+        throw error;
+      }
+    } catch (error) {
+      const definitiveFailure = error?.definitive === true;
+      await this.store.enqueueOwnerException?.({
+        entitlementId: entitlement.id,
+        paymentReference: payment.externalTransactionId,
+        exceptionType: definitiveFailure
+          ? "learner_access_email_failed"
+          : "learner_access_email_delivery_unknown",
+        detail: { errorClass: error?.name || "NotificationError", messageId: error?.messageId || null },
+        createdAt: this.clock().toISOString(),
+      });
+      if (definitiveFailure) {
+        await this.store.markNotificationFailed(entitlement.id, this.clock().toISOString());
+        return { status: "DELIVERY_FAILED_OWNER_QUEUE", entitlementId: entitlement.id };
+      }
+      return { status: "DELIVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId: entitlement.id };
     }
+
+    return { status: "ACCESS_EMAIL_SENT", entitlementId: entitlement.id };
+  }
+  /**
+   * Controlled recovery for an email that definitively failed. The store must
+   * atomically replace the old digest and return the entitlement's verified
+   * destination/course. The notifier must support idempotency keys; no code is
+   * placed in a URL, log, or owner exception record.
+   */
+  async retryFailedNotification(entitlementId) {
+    if (typeof entitlementId !== "string" || !entitlementId.trim()) {
+      throw new Error("Entitlement ID is required");
+    }
+    const code = this.codeGenerator();
+    if (!/^\d{12}$/.test(code)) throw new Error("Activation code generator returned an invalid code");
+    const expiresAt = new Date(this.clock().getTime() + 15 * 60 * 1000).toISOString();
+    const retry = await this.store.rotateFailedActivationCode({
+      entitlementId,
+      activationCodeHash: digest(code, this.pepper),
+      activationCodeExpiresAt: expiresAt,
+      rotatedAt: this.clock().toISOString(),
+    });
+    if (!retry) return { status: "NOT_RETRYABLE" };
+
+    try {
+      const delivery = await this.notifier.sendCourseAccess({
+        to: retry.customerEmail,
+        courseName: retry.courseName,
+        activationCode: code,
+        expiresAt,
+        paymentReference: retry.paymentReference,
+        idempotencyKey: `faisready:${entitlementId}:recovery:${retry.recoveryVersion}`,
+      });
+      if (delivery?.accepted !== true || typeof delivery.messageId !== "string" || !delivery.messageId) {
+        throw new Error("Mail transport did not confirm SMTP acceptance");
+      }
+      try {
+        await this.store.markNotificationSent(entitlementId, this.clock().toISOString(), delivery.messageId);
+      } catch (error) {
+        error.messageId = delivery.messageId;
+        throw error;
+      }
+    } catch (error) {
+      const definitiveFailure = error?.definitive === true;
+      await this.store.enqueueOwnerException?.({
+        entitlementId,
+        paymentReference: retry.paymentReference,
+        exceptionType: definitiveFailure
+          ? "learner_access_email_recovery_failed"
+          : "learner_access_email_recovery_delivery_unknown",
+        detail: { errorClass: error?.name || "NotificationError", messageId: error?.messageId || null },
+        createdAt: this.clock().toISOString(),
+      });
+      if (definitiveFailure) {
+        await this.store.markNotificationFailed(entitlementId, this.clock().toISOString());
+        return { status: "RECOVERY_FAILED_OWNER_QUEUE", entitlementId };
+      }
+      return { status: "RECOVERY_STATE_UNKNOWN_OWNER_QUEUE", entitlementId };
+    }
+
+
+    try {
+      await this.store.resolveOwnerException?.(entitlementId, this.clock().toISOString());
+    } catch {
+      return { status: "RECOVERY_EMAIL_SENT_OWNER_REVIEW", entitlementId };
+    }
+    return { status: "RECOVERY_EMAIL_SENT", entitlementId };
   }
 
-  async activate({ email, activationCode }) {
+  async activate({ email, activationCode, learnerUserId }) {
     if (!validEmail(email) || typeof activationCode !== "string" || !/^\d{12}$/.test(activationCode)) {
       return { activated: false, reason: "INVALID_CODE" };
+    }
+    if (typeof learnerUserId !== "string" || !learnerUserId.trim()) {
+      return { activated: false, reason: "LEARNER_AUTH_REQUIRED" };
     }
     const activated = await this.store.consumeActivationCode({
       email: email.toLowerCase(),
       activationCodeHash: digest(activationCode, this.pepper),
+      learnerUserId,
       now: this.clock().toISOString(),
       maxAttempts: 5,
     });
     return activated ? { activated: true } : { activated: false, reason: "INVALID_OR_EXPIRED_CODE" };
   }
-
   async revokeForRefund(paymentReference, reason = "payment_refunded") {
     if (typeof paymentReference !== "string" || !paymentReference.trim()) {
       throw new Error("Payment reference is required for entitlement revocation");

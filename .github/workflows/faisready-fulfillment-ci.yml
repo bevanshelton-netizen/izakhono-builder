@@ -5,6 +5,32 @@ on:
     paths:
       - "products/faisready-v1/fulfillment-engine.mjs"
       - "products/faisready-v1/fulfillment-engine.test.mjs"
+      - "products/faisready-v1/faisready-mail-notifier.mjs"
+      - "products/faisready-v1/faisready-mail-notifier.test.mjs"
+      - "products/faisready-v1/faisready-production-runtime.mjs"
+      - "products/faisready-v1/faisready-production-runtime.test.mjs"
+      - "products/faisready-v1/faisready-payment-release.mjs"
+      - "products/faisready-v1/faisready-payment-release.test.mjs"
+      - "products/faisready-v1/faisready-core-learner-auth.mjs"
+      - "products/faisready-v1/faisready-core-learner-auth.test.mjs"
+      - "products/faisready-v1/faisready-learner-portal.mjs"
+      - "products/faisready-v1/faisready-learner-portal.test.mjs"
+      - "products/faisready-v1/faisready-customer-journey.test.mjs"
+      - "products/faisready-v1/faisready-notification-reconciler.mjs"
+      - "products/faisready-v1/faisready-notification-reconciler.test.mjs"
+      - "products/faisready-v1/learner-portal-server.mjs"
+      - "products/faisready-v1/learner.html"
+      - "products/faisready-v1/learner.js"
+      - "products/faisready-v1/learner.css"
+      - "products/faisready-v1/course-manifest.example.json"
+      - "products/faisready-v1/Dockerfile"
+      - "products/faisready-v1/Dockerfile.learner"
+      - "products/faisready-v1/package.json"
+      - "products/faisready-v1/PROVISION-FAISREADY-OWNER.sh"
+      - "infra/mail-stack/engine/mail-api.mjs"
+      - "infra/mail-stack/engine/mail-api.test.mjs infra/mail-stack/engine/mail-worker.test.mjs"
+      - "infra/mail-stack/engine/mail-worker.mjs"
+      - "infra/mail-stack/engine/mail-worker.test.mjs"
       - "products/faisready-v1/fulfillment-schema.test.sql"
       - "products/faisready-v1/learner-access-email.mjs"
       - "products/faisready-v1/learner-access-email.test.mjs"
@@ -12,16 +38,52 @@ on:
       - "products/faisready-v1/postgres-learner-store.test.mjs"
       - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
+      - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
+      - "products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql"
+      - "products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql"
       - ".github/workflows/faisready-fulfillment-ci.yml"
   push:
-    branches: [main, "feat/faisready-paid-learner-fulfillment"]
+    branches: [main, "feat/faisready-paid-learner-fulfillment", "fix/faisready-notification-recovery"]
     paths:
       - "products/faisready-v1/fulfillment-engine.mjs"
       - "products/faisready-v1/fulfillment-engine.test.mjs"
+      - "products/faisready-v1/faisready-mail-notifier.mjs"
+      - "products/faisready-v1/faisready-mail-notifier.test.mjs"
+      - "products/faisready-v1/faisready-production-runtime.mjs"
+      - "products/faisready-v1/faisready-production-runtime.test.mjs"
+      - "products/faisready-v1/faisready-payment-release.mjs"
+      - "products/faisready-v1/faisready-payment-release.test.mjs"
+      - "products/faisready-v1/faisready-core-learner-auth.mjs"
+      - "products/faisready-v1/faisready-core-learner-auth.test.mjs"
+      - "products/faisready-v1/faisready-learner-portal.mjs"
+      - "products/faisready-v1/faisready-learner-portal.test.mjs"
+      - "products/faisready-v1/faisready-customer-journey.test.mjs"
+      - "products/faisready-v1/faisready-notification-reconciler.mjs"
+      - "products/faisready-v1/faisready-notification-reconciler.test.mjs"
+      - "products/faisready-v1/learner-portal-server.mjs"
+      - "products/faisready-v1/learner.html"
+      - "products/faisready-v1/learner.js"
+      - "products/faisready-v1/learner.css"
+      - "products/faisready-v1/course-manifest.example.json"
+      - "products/faisready-v1/Dockerfile"
+      - "products/faisready-v1/Dockerfile.learner"
+      - "products/faisready-v1/package.json"
+      - "products/faisready-v1/PROVISION-FAISREADY-OWNER.sh"
+      - "infra/mail-stack/engine/mail-api.mjs"
+      - "infra/mail-stack/engine/mail-api.test.mjs"
+      - "infra/mail-stack/engine/mail-worker.mjs"
+      - "infra/mail-stack/engine/mail-worker.test.mjs"
       - "products/faisready-v1/fulfillment-schema.test.sql"
+      - "products/faisready-v1/learner-access-email.mjs"
+      - "products/faisready-v1/learner-access-email.test.mjs"
+      - "products/faisready-v1/postgres-learner-store.mjs"
+      - "products/faisready-v1/postgres-learner-store.test.mjs"
       - "products/faisready-v1/PAID-LEARNER-FULFILMENT.md"
       - "products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql"
+      - "products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql"
+      - "products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql"
       - ".github/workflows/faisready-fulfillment-ci.yml"
+
 
 permissions:
   contents: read
@@ -55,14 +117,32 @@ jobs:
         with:
           node-version: "22"
       - name: Check module syntax
-        run: node --check products/faisready-v1/fulfillment-engine.mjs
-      - name: Run fail-closed fulfilment and email-template tests
-        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs
+        run: |
+          node --check products/faisready-v1/fulfillment-engine.mjs
+          node --check products/faisready-v1/faisready-mail-notifier.mjs
+          node --check products/faisready-v1/faisready-production-runtime.mjs
+          node --check products/faisready-v1/faisready-payment-release.mjs
+          node --check products/faisready-v1/faisready-core-learner-auth.mjs
+          node --check products/faisready-v1/faisready-learner-portal.mjs
+          node --check products/faisready-v1/learner-portal-server.mjs
+          node --check products/faisready-v1/faisready-notification-reconciler.mjs
+          bash -n products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
+          node --check infra/mail-stack/engine/mail-api.mjs
+          node --check infra/mail-stack/engine/mail-worker.mjs
+      - name: Run fail-closed fulfilment, mail adapter and status API tests
+        run: node --test products/faisready-v1/fulfillment-engine.test.mjs products/faisready-v1/learner-access-email.test.mjs products/faisready-v1/postgres-learner-store.test.mjs products/faisready-v1/faisready-mail-notifier.test.mjs products/faisready-v1/faisready-production-runtime.test.mjs products/faisready-v1/faisready-payment-release.test.mjs products/faisready-v1/faisready-core-learner-auth.test.mjs products/faisready-v1/faisready-learner-portal.test.mjs products/faisready-v1/faisready-customer-journey.test.mjs products/faisready-v1/faisready-notification-reconciler.test.mjs infra/mail-stack/engine/mail-api.test.mjs infra/mail-stack/engine/mail-worker.test.mjs
+      - name: Build static and learner API container images
+        run: |
+          docker build -f products/faisready-v1/Dockerfile -t faisready-static:ci products/faisready-v1
+          docker build -f products/faisready-v1/Dockerfile.learner -t faisready-learner-api:ci products/faisready-v1
       - name: Apply portable IZAKHONO payment schema
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/001_payment_fabric.sql
           psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/008_faisready_learner_entitlements.sql
+          psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/009_faisready_notification_recovery.sql
+          psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql
+          psql -v ON_ERROR_STOP=1 -f products/izakhono-super-engine/sql/010_faisready_learner_identity_access.sql
       - name: Test durable entitlement, activation and revocation SQL
         run: psql -v ON_ERROR_STOP=1 -f products/faisready-v1/fulfillment-schema.test.sql

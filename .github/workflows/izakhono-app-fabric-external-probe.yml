@@ -20,13 +20,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify external bridge health
+        shell: bash
         run: |
-          curl -fsS 'https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event'             | jq -e '.ok == true and .fabric_bridge == true and .mode == "hybrid-external-resilience" and .payment_confirmation == false and .public_platform_count >= 25'
+          set -euo pipefail
+          endpoint='https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event'
+          response="$(curl -fsS "$endpoint")"
+          if ! printf '%s\n' "$response" | jq -e '.ok == true and .fabric_bridge == true and .mode == "hybrid-external-resilience" and .payment_confirmation == false and .public_platform_count >= 25' >/dev/null; then
+            echo "::error::External bridge health response does not satisfy the required contract."
+            echo "Observed contract fields (no secrets or payload data):"
+            printf '%s\n' "$response" | jq '{ok, service, fabric_bridge, mode, payment_confirmation, public_platform_count}' || true
+            exit 1
+          fi
+          echo "External bridge health contract passed."
       - name: Verify FAISReady CORS preflight without writing data
         run: |
           headers="$(mktemp)"
-          curl -fsS -o /dev/null -D "$headers" -X OPTIONS             -H 'Origin: https://faisready.co.za'             'https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event'
+          curl -fsS -o /dev/null -D "$headers" -X OPTIONS \
+            -H 'Origin: https://faisready.co.za' \
+            'https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event'
           grep -qi '^access-control-allow-origin: https://faisready.co.za' "$headers"
+          rm -f "$headers"
 
       - name: Verify portfolio product CORS without writing data
         run: |

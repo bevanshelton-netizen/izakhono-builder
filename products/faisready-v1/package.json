@@ -1,0 +1,12 @@
+{
+  "name": "faisready-learner-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}

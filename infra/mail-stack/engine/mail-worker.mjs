@@ -14,7 +14,7 @@ export class MailWorker {
     this.outbox = outbox; this.runtime = runtime; this.store = store; this.events = events;
     this.clock = clock; this.visibilitySeconds = visibilitySeconds; this.retryDelaySeconds = retryDelaySeconds;
     this.maxAttempts = maxAttempts; this.isRetryable = isRetryable;
-    this.stats = { claimed: 0, accepted: 0, retried: 0, failed: 0, bounced: 0 };
+    this.stats = { claimed: 0, accepted: 0, acceptedUnrecorded: 0, queueAckFailures: 0, retried: 0, failed: 0, bounced: 0, unknown: 0 };
   }
 
   async processOne() {
@@ -25,11 +25,14 @@ export class MailWorker {
     const attempt = Number(row.read_ct || 1);
     this.stats.claimed += 1;
     await this.record(job, DELIVERY_EVENTS.sending, { attempt });
+    let smtpAccepted = false;
+    let permanentResponse = false;
 
     try {
       const transport = await this.runtime.send(job.envelope, { messageId: job.message_id, idempotencyKey: job.message_id, eventId: job.event_id, tenantId: job.tenant_id, appId: job.app_id, kind: job.kind, attempt });
       const response = normalizeDeliveryResponse(transport?.result || transport || {});
       if (response.bounced) {
+        permanentResponse = true;
         await this.record(job, DELIVERY_EVENTS.bounced, { attempt, response });
         await this.outbox.archive(row.msg_id);
         this.stats.bounced += 1;
@@ -37,14 +40,46 @@ export class MailWorker {
       }
       if (response.deferred) throw Object.assign(new Error(response.message || `SMTP ${response.status}`), { retryable: true, response });
       if (!response.accepted) throw Object.assign(new Error(response.message || `MAIL DELIVERY ${response.status}`), { retryable: false, response });
+      smtpAccepted = true;
       await this.record(job, DELIVERY_EVENTS.accepted, { attempt, transport, response });
       await this.record(job, DELIVERY_EVENTS.delivered, { attempt, response });
       await this.outbox.ack(row.msg_id); this.stats.accepted += 1;
       return { id: row.msg_id, message_id: job.message_id, state: "accepted", attempt, response };
     } catch (error) {
+      // Once the receiving MX has accepted the message, never record a
+      // definitive failure or re-send merely because event persistence or
+      // queue acknowledgement failed. Leave the delivery state ambiguous for
+      // owner reconciliation if the accepted event was not durably stored.
+      if (smtpAccepted || permanentResponse) {
+        let removed = false;
+        try { await this.outbox.archive(row.msg_id); removed = true; }
+        catch {
+          try { await this.outbox.ack(row.msg_id); removed = true; }
+          catch { this.stats.queueAckFailures += 1; }
+        }
+        if (smtpAccepted) this.stats.acceptedUnrecorded += 1;
+        else this.stats.bounced += 1;
+        return {
+          id: row.msg_id,
+          message_id: job.message_id,
+          state: smtpAccepted ? "accepted_unrecorded" : "bounced_unrecorded",
+          queue_removed: removed,
+          attempt,
+          error: String(error?.message || error),
+        };
+      }
       const retryable = error?.retryable === true || this.isRetryable(error);
       const terminal = !retryable || attempt >= this.maxAttempts;
       const data = { attempt, retryable, error: String(error?.message || error), response: error?.response || null };
+      if (terminal && retryable) {
+        // Exhausted transient SMTP/network retries are ambiguous: a remote MX
+        // may have accepted a message before the connection failed. Do not
+        // label this as a definitive failure or trigger activation-code rotation.
+        await this.record(job, DELIVERY_EVENTS.deferred, { ...data, exhausted: true, outcome: "unknown" });
+        await this.outbox.archive(row.msg_id);
+        this.stats.unknown += 1;
+        return { id: row.msg_id, message_id: job.message_id, state: "unknown", attempt, error: data.error };
+      }
       if (terminal) {
         await this.record(job, DELIVERY_EVENTS.failed, data); await this.outbox.archive(row.msg_id); this.stats.failed += 1;
         return { id: row.msg_id, message_id: job.message_id, state: "failed", attempt, error: data.error };

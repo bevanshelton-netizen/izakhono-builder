@@ -32,6 +32,15 @@ jobs:
           test -f products/faisready-v1/merch.json
           test -f products/faisready-v1/server.js
           test -f products/faisready-v1/Dockerfile
+          test -f products/faisready-v1/learner.html
+          test -f products/faisready-v1/learner.js
+          test -f products/faisready-v1/learner.css
+          test -f products/faisready-v1/learner-portal-server.mjs
+          test -f products/faisready-v1/Dockerfile.learner
+          test -f products/faisready-v1/faisready-learner-portal.mjs
+          test -f products/faisready-v1/faisready-payment-release.mjs
+          test -f products/faisready-v1/faisready-notification-reconciler.mjs
+          test -f products/faisready-v1/faisready-customer-journey.test.mjs
           test -f products/faisready-v1/.izakhono.json
           test -f products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
           test -f products/faisready-v1/owner/index.html
@@ -96,6 +105,11 @@ jobs:
         run: |
           node --check products/faisready-v1/app.js
           node --check products/faisready-v1/server.js
+          node --check products/faisready-v1/learner-portal-server.mjs
+          node --check products/faisready-v1/learner.js
+          node --check products/faisready-v1/faisready-learner-portal.mjs
+          node --check products/faisready-v1/faisready-payment-release.mjs
+          node --check products/faisready-v1/faisready-notification-reconciler.mjs
           node --check products/faisready-v1/owner/owner.js
           bash -n products/faisready-v1/PROVISION-FAISREADY-OWNER.sh
 
@@ -124,6 +138,8 @@ jobs:
           html = Path("products/faisready-v1/index.html").read_text(encoding="utf-8")
           app = Path("products/faisready-v1/app.js").read_text(encoding="utf-8")
           owner = Path("products/faisready-v1/owner/owner.js").read_text(encoding="utf-8")
+          owner_html = Path("products/faisready-v1/owner/index.html").read_text(encoding="utf-8")
+          learner_api = Path("products/faisready-v1/learner-portal-server.mjs").read_text(encoding="utf-8")
           server = Path("products/faisready-v1/server.js").read_text(encoding="utf-8")
           manifest = json.loads(Path("products/faisready-v1/.izakhono.json").read_text(encoding="utf-8"))
           merch = json.loads(Path("products/faisready-v1/merch.json").read_text(encoding="utf-8"))
@@ -135,6 +151,14 @@ jobs:
           assert 'FAISREADY_CORE_PROJECT_KEY' not in owner
           assert 'CRM_ADMIN_TOKEN' in server
           assert 'FAISREADY_CORE_PROJECT_KEY' in server
+          assert 'FAISREADY_LEARNER_API_ENDPOINT' in server
+          assert '/api/owner/fulfillment-exceptions' in owner
+          assert 'Retry email' in owner
+          assert 'deliveryStatus' in owner
+          assert 'fulfillment-exceptions' in owner_html
+          assert 'ownerAuth' in learner_api
+          assert 'activationCode' not in owner
+          assert 'messageId' not in owner
           assert manifest["infrastructure"]["policy"] == "owned-first-externally-reversible"
           assert manifest["commercial"]["readiness_required"] is True
           assert manifest["commercial"]["readiness_path"] == "/readiness"

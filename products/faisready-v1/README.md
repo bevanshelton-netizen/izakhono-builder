@@ -5,17 +5,16 @@ FAISReady v1 is a mobile-first South African regulatory-exam preparation launch 
 ## Included
 
 - RE1, RE3, RE4 and RE5 preparation sections
-- R399 launch-offer positioning
-- mobile-first blue, white and gold interface
-- learner course selection
-- interactive mock quiz with local scoring
-- readiness/progress dashboard
-- learner launch-list form
-- employer/team enquiry form
-- institutional pilot enquiry option
-- local browser lead storage
-- CSV lead export
-- payment status visibly disabled until merchant and reconciliation controls are verified
+- Mobile-first blue, white and gold interface
+- Learner course selection
+- Interactive mock quiz with local scoring
+- Readiness/progress dashboard
+- Learner launch-list form
+- Employer/team enquiry form
+- Institutional pilot enquiry option
+- Local browser lead storage and CSV lead export
+- Direct iKhokha Buy Button checkout for RE5 Complete Preparation at R299
+- Follow-up-only or gated payment routes for RE1, RE3, RE4 and the RE1 + RE5 bundle
 
 ## Local run
 
@@ -33,9 +32,19 @@ Before public production, connect the approved owner-controlled persistence laye
 
 ## Payment boundary
 
-There is no active payment collection in v1. The R399 offer is presented as a launch-list offer only.
+The RE5 Complete Preparation button links directly to the recorded iKhokha Buy Button at R299. This is a payment handoff; it is not proof that a customer has paid, and it does not currently trigger automatic learner entitlement.
 
-Do not add payment links or imply active checkout until the payment launch checklist in `PAYMENT-INTEGRATION.md` is satisfied.
+Current state:
+
+- `RE5_DIRECT_CHECKOUT_LINKED=true`
+- `AUTOMATED_ENTITLEMENT=false`
+- `OTHER_CHECKOUTS_ACTIVE=false`
+
+RE1 Complete Preparation (R399), RE1 + RE5 Bundle (R549), and RE3/RE4 preparation pathways remain follow-up-only or gated until their exact production checkout destinations and commercial controls are recorded and approved. Do not describe those routes as live checkout.
+
+The paid-learner fulfilment implementation is under controlled review in the FAISReady fulfilment pull requests. Its PostgreSQL migrations, notification recovery and tests are not yet connected to a production database or live mail service. Do not promise automatic post-payment access until iKhokha verification, settlement reconciliation, production mail, protected learner access and the full end-to-end acceptance test have passed.
+
+See `PAYMENT-INTEGRATION.md` and `PAID-LEARNER-FULFILMENT.md` for the detailed gates.
 
 ## Claims boundary
 
@@ -43,8 +52,7 @@ FAISReady is an independent preparation product. It must not imply FSCA endorsem
 
 ## Current launch purpose
 
-The goal of this version is to start generating measurable demand and leads immediately while the payment and production-service layers remain safely gated.
-
+The goal of this version is to generate demand and leads while the payment-verification and production fulfilment layers are completed safely.
 
 ## Owner portal and merchandise
 
@@ -55,8 +63,8 @@ The goal of this version is to start generating measurable demand and leads imme
 - Merchandise orders enter the FAISReady-scoped IZAKHONO CRM pipeline through the server-side ingest token.
 - A merchandise cart/order request is not payment confirmation.
 - Merchandise checkout links remain fail-closed until an exact approved iKhokha production route is recorded.
-- Run `PROVISION-FAISREADY-OWNER.sh` as root on NODE01 to create the initial owner account and fail-closed runtime environment.
+- Run `PROVISION-FAISREADY-OWNER.sh` as root on the authorised NODE01 software runtime to create the initial owner account and fail-closed runtime environment.
 
 ## Owned publication
 
-FAISReady now includes a NODE01 container contract in `.izakhono.json`. The commercial readiness endpoint is `/readiness`. It returns `commercial_ready=true` only when the NODE01 runtime has owner authentication and CRM order intake provisioned and the explicit commercial readiness flag is enabled after final acceptance.
+FAISReady includes a NODE01 container contract in `.izakhono.json`. The commercial readiness endpoint is `/readiness`. It returns `commercial_ready=true` only when the NODE01 runtime has owner authentication and CRM order intake provisioned and the explicit commercial readiness flag is enabled after final acceptance.

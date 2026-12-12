@@ -31,6 +31,41 @@ async function load(){
   if(!deals.children.length) deals.appendChild(row(["No CRM opportunities yet","","",""]));
   const list=$("ownerInsights");list.textContent="";
   (data.insights?.recommendations||["No urgent owner actions detected."]).forEach(x=>{const li=document.createElement("li");li.textContent=x;list.appendChild(li);});
+  await loadFulfillmentExceptions();
+}
+async function loadFulfillmentExceptions(){
+  const body=$("fulfillmentRows");body.textContent="";
+  try{
+    const data=await api("/api/owner/fulfillment-exceptions");
+    (data.exceptions||[]).forEach(item=>{
+      const tr=document.createElement("tr");
+      [date(item.createdAt),item.paymentReference,item.exceptionType,item.deliveryStatus].forEach(value=>{
+        const td=document.createElement("td");td.textContent=String(value||"");tr.appendChild(td);
+      });
+      const action=document.createElement("td");
+      if(item.canRetry){
+        const button=document.createElement("button");button.type="button";button.className="btn secondary";button.textContent="Retry email";
+        button.addEventListener("click",async()=>{
+          if(!window.confirm("Delivery failure is confirmed. Generate a fresh one-time code and retry the learner email?")) return;
+          button.disabled=true;
+          try{
+            const result=await api("/api/owner/fulfillment-exceptions/"+encodeURIComponent(item.entitlementId)+"/retry",{method:"POST",body:"{}"});
+            toast(result.result?.status||"Recovery submitted");
+            await loadFulfillmentExceptions();
+          }catch(error){button.disabled=false;toast(error.message);}
+        });
+        action.appendChild(button);
+      }else{
+        action.textContent="Review only";
+      }
+      tr.appendChild(action);body.appendChild(tr);
+    });
+    if(!body.children.length){
+      const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.textContent="No open learner delivery exceptions.";tr.appendChild(td);body.appendChild(tr);
+    }
+  }catch(error){
+    const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.textContent="Private fulfilment queue is not connected: "+error.message;tr.appendChild(td);body.appendChild(tr);
+  }
 }
 $("ownerLogin").addEventListener("submit",async e=>{
   e.preventDefault();$("loginStatus").textContent="Signing in…";
