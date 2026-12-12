@@ -28,7 +28,11 @@ const target = {
   async verify() { return { valid: true, sizeBytes: 12 }; },
   async cleanup() { cleaned = true; return { cleaned: true }; },
 };
-const validators = [{ name: "schema", async run() { return { valid: true, evidence: "schema-ok" }; } }];
+const validators = [
+  { name: "schema", async run() { return { valid: true, evidence: "schema-ok" }; } },
+  { name: "application-health", async run() { return { valid: true, evidence: "health-ok" }; } },
+  { name: "agent-identity-policy", async run() { return { valid: true, evidence: "identity-policy-ok" }; } },
+];
 const success = await executeIsolatedRestore({
   plan, approval, approvalPublicKey: publicKey, target, validators, evidence, now,
 });
@@ -36,6 +40,11 @@ assert.equal(success.status, "isolated-restore-validated");
 assert.equal(success.productionPromoted, false);
 assert.equal(cleaned, false);
 assert.equal(events.at(-1).type, "isolated-restore-validation-passed");
+
+await assert.rejects(() => executeIsolatedRestore({
+  plan, approval, approvalPublicKey: publicKey, target,
+  validators: [validators[0], validators[1]], evidence, now,
+}), /mandatory post-restore validators are missing: agent-identity-policy/);
 
 await assert.rejects(() => executeIsolatedRestore({
   plan, approval: { ...approval, targetId: "wrong-target" }, approvalPublicKey: publicKey,
@@ -49,7 +58,11 @@ await assert.rejects(() => executeIsolatedRestore({
 }), /isolation attestation failed/);
 
 let failedCleanup = false;
-const badValidator = [{ name: "application-health", async run() { return { valid: false }; } }];
+const badValidator = [
+  validators[0],
+  { name: "application-health", async run() { return { valid: false }; } },
+  validators[2],
+];
 await assert.rejects(() => executeIsolatedRestore({
   plan, approval, approvalPublicKey: publicKey,
   target: { ...target, async cleanup() { failedCleanup = true; return { cleaned: true }; } },
