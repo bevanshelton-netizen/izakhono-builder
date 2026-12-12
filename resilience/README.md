@@ -11,7 +11,8 @@ IRO is a software-first recovery capability. NODE01 is a logical software identi
 - Ed25519 manifest signing and verification;
 - explicit logical NODE identity, release, source revision, capture time and retention metadata;
 - per-object SHA-256 and byte-length descriptors;
-- detection of missing objects, altered payloads, invalid signatures and duplicate object identifiers.
+- detection of missing objects, altered payloads, invalid signatures and duplicate object identifiers;
+- rejection of absolute paths, traversal segments, empty path segments, backslashes and control characters in object identifiers.
 
 ### Encrypted filesystem adapter
 
@@ -46,9 +47,9 @@ Production integration must use an authorised KMS/HSM, bind encryption context t
 
 On failure after staging begins, the executor requests target cleanup and records the failure. A cleanup failure is surfaced as a distinct high-severity error. The executor never promotes to production. The target adapter must itself enforce isolation, safe path handling, atomic writes and reliable cleanup; this orchestration cannot independently prove those infrastructure properties. Validators are injected contracts: actual schema, application health and AI-agent identity/policy validators still need implementation and integration.
 
-### Low-level recovery lifecycle helper
+### Legacy direct restore path
 
-`recovery-lifecycle.mjs` currently exposes a lower-level transactional restore helper for contract tests and adapter development. It verifies the signed manifest and object integrity, then calls the supplied target transaction methods. It does **not** independently enforce the separate-actor approval and isolation-attestation controls implemented by `restore-executor.mjs`. Treat this helper as an internal low-level primitive only; do not expose it to operators or production workflows. Production orchestration must use the approved isolated restore executor. This helper must be brought behind that executor or have equivalent controls added before any production integration.
+The legacy `restoreRecoveryPoint` entry point is now deliberately disabled. It bypassed separate-actor approval, isolation attestation and mandatory post-restore validators. Calls fail closed without touching the target. All restore execution must go through `executeIsolatedRestore` until an equivalent controlled orchestration is implemented. Recovery-point creation remains available.
 
 ### FORTRESS recovery authorization boundary
 
