@@ -32,37 +32,17 @@ const created = await createRecoveryPoint({
   capturedAt: "2026-12-12T20:00:00.000Z",
 });
 
-const restored = new Map();
-let committed = false;
-let aborted = false;
+let targetTouched = false;
 const target = {
-  async begin() { return { staged: new Map() }; },
-  async put(tx, id, bytes) { tx.staged.set(id, Buffer.from(bytes)); },
-  async commit(tx) { for (const [id, bytes] of tx.staged) restored.set(id, bytes); committed = true; return { objectCount: tx.staged.size }; },
-  async abort() { aborted = true; },
+  async begin() { targetTouched = true; return {}; },
+  async put() { targetTouched = true; },
+  async commit() { targetTouched = true; },
+  async abort() { targetTouched = true; },
 };
-const result = await restoreRecoveryPoint({ manifest: created.manifest, store: sourceStore, publicKey, target });
-assert.equal(result.restored, true);
-assert.equal(result.verification.valid, true);
-assert.equal(committed, true);
-assert.equal(aborted, false);
-assert.deepEqual(restored.get("db/snapshot.bin"), Buffer.from([1, 2, 3, 4]));
+await assert.rejects(
+  () => restoreRecoveryPoint({ manifest: created.manifest, store: sourceStore, publicKey, target }),
+  /direct restore is disabled/,
+);
+assert.equal(targetTouched, false);
 
-const tamperedManifest = { ...created.manifest, release: "tampered-release" };
-const deniedTarget = {
-  async begin() { throw new Error("must not begin before integrity verification"); },
-  async put() {}, async commit() {}, async abort() {},
-};
-const denied = await restoreRecoveryPoint({ manifest: tamperedManifest, store: sourceStore, publicKey, target: deniedTarget });
-assert.equal(denied.restored, false);
-assert.equal(denied.verification.valid, false);
-
-const failingTarget = {
-  async begin() { return {}; },
-  async put() { throw new Error("synthetic restore failure"); },
-  async commit() { throw new Error("must not commit"); },
-  async abort() { aborted = true; },
-};
-await assert.rejects(() => restoreRecoveryPoint({ manifest: created.manifest, store: sourceStore, publicKey, target: failingTarget }), /synthetic restore failure/);
-assert.equal(aborted, true);
-console.log("IRO recovery lifecycle tests PASS: signed snapshot, integrity gate, staged restore, commit and abort");
+console.log("IRO recovery lifecycle tests PASS: signed snapshot creation and legacy restore bypass blocked");
