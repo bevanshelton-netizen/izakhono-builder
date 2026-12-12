@@ -70,8 +70,15 @@ export async function executeIsolatedRestore({
   requireFunction(target, "cleanup", "isolated target adapter");
   if (!Array.isArray(validators) || validators.length === 0 ||
       validators.some((item) => !item || typeof item.name !== "string" || typeof item.run !== "function")) {
-    throw new TypeError("at least one named post-restore validator is required");
+    throw new TypeError("named post-restore validators are required");
   }
+  const requiredValidators = ["schema", "application-health", "agent-identity-policy"];
+  const suppliedNames = new Set(validators.map((item) => item.name));
+  const missingValidators = requiredValidators.filter((name) => !suppliedNames.has(name));
+  if (missingValidators.length) {
+    throw new Error("mandatory post-restore validators are missing: " + missingValidators.join(", "));
+  }
+  if (suppliedNames.size !== validators.length) throw new Error("post-restore validator names must be unique");
   requireFunction(evidence, "append", "evidence adapter");
 
   const startedAt = new Date(now).toISOString();
