@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { constants } from "node:fs";
 import { mkdir, lstat, open, link, unlink, rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { sha256 } from "./manifest.mjs";
@@ -116,7 +117,7 @@ export function createIsolatedFilesystemTarget({
       const destination = resolve(base, ...parts);
       if (!destination.startsWith(base + sep)) throw new Error("staging path escapes isolated root");
       await ensureParents(base, destination);
-      const handle = await open(destination, "r");
+      const handle = await open(destination, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
       let bytes;
       try {
         if (!(await handle.stat()).isFile()) throw new Error("staged object is not a regular file");
