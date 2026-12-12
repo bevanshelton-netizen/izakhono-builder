@@ -1,0 +1,48 @@
+name: IZAKHONO OS Desktop Alpha
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-os/**"
+      - ".github/workflows/izakhono-os-desktop.yml"
+  push:
+    branches:
+      - "feat/izakhono-core-os-mainline-v1"
+    paths:
+      - "products/izakhono-os/**"
+      - ".github/workflows/izakhono-os-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install source-test prerequisites
+        run: sudo apt-get update && sudo apt-get install -y python3
+      - name: Run privacy and source checks
+        run: bash products/izakhono-os/test-source.sh
+
+  build-iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install live-image build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso
+      - name: Build the amd64 live ISO
+        working-directory: products/izakhono-os
+        run: sudo bash ./build.sh
+      - name: Upload image and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: izakhono-os-desktop-amd64-iso
+          path: |
+            products/izakhono-os/live-image-amd64.hybrid.iso
+            products/izakhono-os/live-image-amd64.hybrid.iso.sha256
+          if-no-files-found: error
+          retention-days: 7
