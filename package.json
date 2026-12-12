@@ -84,7 +84,7 @@
     "resilience:test": "node resilience/manifest.test.mjs && node resilience/encrypted-filesystem-adapter.test.mjs"
   },
   "dependencies": {
-    "wrangler": "4.127.1"
+    "wrangler": "4.135.0"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
