@@ -28,3 +28,5 @@ jobs:
         run: |
           node resilience/manifest.test.mjs
           node resilience/encrypted-filesystem-adapter.test.mjs
+          node resilience/object-store.test.mjs
+          node resilience/evidence-ledger.test.mjs
