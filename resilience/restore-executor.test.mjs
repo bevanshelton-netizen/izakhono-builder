@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import { createRestoreApproval, executeIsolatedRestore } from "./restore-executor.mjs";
+
+const now = Date.parse("2026-12-12T21:00:00.000Z");
+const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+const plan = Object.freeze({
+  planId: "asset:release:isolated-target",
+  targetId: "isolated-target",
+  requesterId: "operator-a",
+  status: "ready-for-isolated-staging",
+  executionMode: "plan-only",
+  approvedForExecution: false,
+  operations: [{ objectId: "state.json", expectedSha256: "a".repeat(64), expectedSizeBytes: 12 }],
+});
+const approval = createRestoreApproval({
+  plan, approvedBy: "approver-b",
+  approvedAt: "2026-12-12T20:59:00.000Z",
+  expiresAt: "2026-12-12T22:00:00.000Z",
+  privateKey,
+});
+const events = [];
+const evidence = { async append(type, details) { events.push({ type, details }); } };
+let cleaned = false;
+const target = {
+  async attest() { return { isolated: true, targetId: "isolated-target", productionConnected: false }; },
+  async stage(operation) { return { objectId: operation.objectId, sha256: operation.expectedSha256, sizeBytes: operation.expectedSizeBytes }; },
+  async verify() { return { valid: true, sizeBytes: 12 }; },
+  async cleanup() { cleaned = true; return { cleaned: true }; },
+};
+const validators = [{ name: "schema", async run() { return { valid: true, evidence: "schema-ok" }; } }];
+const success = await executeIsolatedRestore({
+  plan, approval, approvalPublicKey: publicKey, target, validators, evidence, now,
+});
+assert.equal(success.status, "isolated-restore-validated");
+assert.equal(success.productionPromoted, false);
+assert.equal(cleaned, false);
+assert.equal(events.at(-1).type, "isolated-restore-validation-passed");
+
+await assert.rejects(() => executeIsolatedRestore({
+  plan, approval: { ...approval, targetId: "wrong-target" }, approvalPublicKey: publicKey,
+  target, validators, evidence, now,
+}), /does not match/);
+
+await assert.rejects(() => executeIsolatedRestore({
+  plan, approval, approvalPublicKey: publicKey,
+  target: { ...target, async attest() { return { isolated: false, targetId: "isolated-target" }; } },
+  validators, evidence, now,
+}), /isolation attestation failed/);
+
+let failedCleanup = false;
+const badValidator = [{ name: "application-health", async run() { return { valid: false }; } }];
+await assert.rejects(() => executeIsolatedRestore({
+  plan, approval, approvalPublicKey: publicKey,
+  target: { ...target, async cleanup() { failedCleanup = true; return { cleaned: true }; } },
+  validators: badValidator, evidence, now,
+}), /post-restore validation failed/);
+assert.equal(failedCleanup, true);
+assert.equal(events.at(-1).type, "isolated-restore-failed");
+
+await assert.rejects(() => executeIsolatedRestore({
+  plan, approval: createRestoreApproval({
+    plan, approvedBy: "operator-a",
+    approvedAt: "2026-12-12T20:59:00.000Z",
+    expiresAt: "2026-12-12T22:00:00.000Z",
+    privateKey,
+  }),
+  approvalPublicKey: publicKey, target, validators, evidence, now,
+}), /separate actor/);
+
+console.log("IRO restore-executor tests PASS: signed separate approval, isolation attestation, staged integrity, validators and cleanup");
