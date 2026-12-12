@@ -22,12 +22,12 @@ export async function captureDatabaseSnapshot({ adapter, assetId }) {
   }
 
   const session = await adapter.beginSnapshot({ assetId });
-  if (!session || typeof session !== "object") throw new Error("database adapter did not return a snapshot session");
-  requireText(session.snapshotId, "snapshotId");
-  requireText(session.transactionId, "transactionId");
   let primaryError;
 
   try {
+    if (!session || typeof session !== "object") throw new Error("database adapter did not return a snapshot session");
+    requireText(session.snapshotId, "snapshotId");
+    requireText(session.transactionId, "transactionId");
     const exported = await adapter.exportSnapshot(session);
     if (!exported || !Array.isArray(exported.objects) || exported.objects.length === 0) {
       throw new Error("database adapter returned no snapshot objects");
