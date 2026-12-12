@@ -1,0 +1,14 @@
+{
+  "name": "@izakhono/node-control",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent IZAKHONO-owned node management and orchestration software",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "agent": "node agent.mjs",
+    "check": "node --check server.mjs && node --check agent.mjs && node --check test.mjs",
+    "test": "node test.mjs"
+  }
+}

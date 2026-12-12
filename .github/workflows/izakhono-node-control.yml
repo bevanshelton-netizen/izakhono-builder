@@ -1,0 +1,26 @@
+name: IZAKHONO NODE CONTROL
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-node-control/**"
+      - ".github/workflows/izakhono-node-control.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/izakhono-node-control/**"
+      - ".github/workflows/izakhono-node-control.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: products/izakhono-node-control
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run check
+      - run: npm test
