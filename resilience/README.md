@@ -30,6 +30,12 @@ This adapter is a reference implementation and local test substrate. It is not a
 
 `object-store.mjs` defines a small adapter contract (`put`, `get`, `verify`) and validates storage receipts. The existing encrypted filesystem adapter can be wrapped by this contract; provider-specific cloud adapters are not yet connected.
 
+### Provider-neutral key management
+
+`key-management.mjs` defines a provider contract for generating and unwrapping 256-bit data-encryption keys. It carries encrypted data-key envelopes and key-version identifiers, and supports rotation by issuing a new key while retaining the old wrapped key for controlled re-encryption or historical restore. The included test provider is synthetic and stores test keys in process memory; it is not a production KMS. No real cloud KMS, HSM or secret manager is connected.
+
+Production integration must use an authorised KMS/HSM, bind encryption context to the asset and purpose, restrict decrypt permissions, log key operations, define rotation/retirement policy, and retain old key versions for the approved recovery period. Plaintext data keys must remain short-lived and must never be logged or persisted.
+
 ### Signed evidence ledger
 
 `evidence-ledger.mjs` writes JSONL evidence records with Ed25519 signatures, sequence numbers and a SHA-256 hash chain. It serialises concurrent appends within one Node.js process and refuses to append when the existing ledger fails verification. Tests cover record modification, reordering, missing leading records and wrong signing keys.
@@ -45,6 +51,7 @@ node resilience/manifest.test.mjs
 node resilience/encrypted-filesystem-adapter.test.mjs
 node resilience/object-store.test.mjs
 node resilience/evidence-ledger.test.mjs
+node resilience/key-management.test.mjs
 ```
 
 The GitHub Actions workflow `IZAKHONO IRO Manifest CI` runs both tests on changes under `resilience/`.
@@ -77,7 +84,7 @@ The example key is intentionally an in-memory placeholder for illustration only;
 ## Next implementation gates
 
 1. Object-store interface and authorised owned/external adapters.
-2. Key-management adapter and key rotation tests.
+2. Connect an authorised KMS/HSM adapter and key rotation policy.
 3. Signed append-only evidence ledger.
 4. Isolated restore orchestration and cleanup.
 5. Schema/application/agent-policy validation after restore.
