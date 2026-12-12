@@ -35,6 +35,10 @@ assert.equal(verifyManifest(changedPayload, { publicKey, objects: { [object.obje
 const wrongKey = generateKeyPairSync("ed25519").publicKey;
 assert.equal(verifyManifest(manifest, { publicKey: wrongKey, objects: { [object.objectId]: bytes } }).valid, false);
 
+for (const objectId of ["../escape", "/absolute/path", "a//b", "a/./b", "a\\\\b", "bad\\u0000id"]) {
+  assert.throws(() => describeObject({ objectId, mediaType: "application/octet-stream", bytes }), /safe relative POSIX path/);
+}
+
 assert.throws(() => createManifest({
   assetId: "duplicate",
   sourceRevision: "b".repeat(40),
