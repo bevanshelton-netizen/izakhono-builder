@@ -42,9 +42,13 @@ Production integration must use an authorised KMS/HSM, bind encryption context t
 
 ### Approved isolated restore execution
 
-`restore-executor.mjs` accepts only a plan-only restore plan and requires a separate actor's Ed25519-signed, plan-bound, time-limited approval. Before staging, the target adapter must attest that the target is isolated, matches the plan target ID and is not production-connected. Each staged object must return the expected identifier, digest and size, then pass a second target-side verification. Named post-restore validators must all pass before a success evidence event is appended.
+`restore-executor.mjs` accepts only a plan-only restore plan and requires a separate actor's Ed25519-signed, plan-bound, time-limited approval. Before staging, the target adapter must attest that the target is isolated, matches the plan target ID and is not production-connected. Each staged object must return the expected identifier, digest and size, then pass a second target-side verification. The mandatory named post-restore validators are `schema`, `application-health` and `agent-identity-policy`; all three must be supplied and pass before a success evidence event is appended. Duplicate validator names are rejected.
 
 On failure after staging begins, the executor requests target cleanup and records the failure. A cleanup failure is surfaced as a distinct high-severity error. The executor never promotes to production. The target adapter must itself enforce isolation, safe path handling, atomic writes and reliable cleanup; this orchestration cannot independently prove those infrastructure properties. Validators are injected contracts: actual schema, application health and AI-agent identity/policy validators still need implementation and integration.
+
+### Low-level recovery lifecycle helper
+
+`recovery-lifecycle.mjs` currently exposes a lower-level transactional restore helper for contract tests and adapter development. It verifies the signed manifest and object integrity, then calls the supplied target transaction methods. It does **not** independently enforce the separate-actor approval and isolation-attestation controls implemented by `restore-executor.mjs`. Treat this helper as an internal low-level primitive only; do not expose it to operators or production workflows. Production orchestration must use the approved isolated restore executor. This helper must be brought behind that executor or have equivalent controls added before any production integration.
 
 ### Signed evidence ledger
 
