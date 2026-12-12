@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -7,6 +7,7 @@ import { createEncryptedFilesystemAdapter } from "./encrypted-filesystem-adapter
 import { sha256 } from "./manifest.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "izakhono-iro-"));
+const outside = await mkdtemp(join(tmpdir(), "izakhono-iro-outside-"));
 const key = randomBytes(32);
 const payload = Buffer.from("synthetic IRO recovery object");
 try {
@@ -24,7 +25,15 @@ try {
 
   const wrongKeyStore = createEncryptedFilesystemAdapter({ root, encryptionKey: randomBytes(32) });
   await assert.rejects(() => wrongKeyStore.get("test/asset.json"));
+
+  await writeFile(join(outside, "secret.bin"), payload);
+  await symlink(outside, join(root, "linked"), "dir");
+  await assert.rejects(() => store.get("linked/secret.bin"), /symlink/);
+  await symlink(join(outside, "secret.bin"), join(root, "file-link"));
+  await assert.rejects(() => store.get("file-link"));
+  await assert.rejects(() => store.put("linked/new.bin", payload), /symlink/);
 } finally {
   await rm(root, { recursive: true, force: true });
+  await rm(outside, { recursive: true, force: true });
 }
-console.log("IRO encrypted filesystem adapter tests PASS: AES-256-GCM round-trip, tamper authentication, path safety and no-overwrite");
+console.log("IRO encrypted filesystem adapter tests PASS: AES-256-GCM, authentication, path traversal, symlink reads/writes and no-overwrite");
