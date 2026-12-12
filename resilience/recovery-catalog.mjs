@@ -5,7 +5,7 @@ const STATES = new Set(["captured", "verified", "quarantined", "expired", "retir
 const TRANSITIONS = Object.freeze({
   captured: new Set(["verified", "quarantined", "retired"]),
   verified: new Set(["quarantined", "expired", "retired"]),
-  quarantined: new Set(["retired"]),
+  quarantined: new Set(["verified", "retired"]),
   expired: new Set(["retired"]),
   retired: new Set(),
 });
@@ -95,6 +95,10 @@ export function createRecoveryCatalog({ repository, clock = () => new Date().toI
       if (!current) throw new Error("recovery point not found: " + id);
       if (!TRANSITIONS[current.status]?.has(status)) {
         throw new Error("invalid recovery-point transition: " + current.status + " -> " + status);
+      }
+      if (current.status === "quarantined" && status === "verified" &&
+          current.history.at(-1)?.actor === actor) {
+        throw new Error("quarantine clearance requires an independent reviewer");
       }
       const nextVerification = verification ?? current.verification;
       if (!["pending", "passed", "failed"].includes(nextVerification)) throw new TypeError("invalid verification state");
