@@ -70,6 +70,15 @@ const quarantined = await catalog.transition(created.recoveryPointId, {
 });
 assert.equal(quarantined.status, "quarantined");
 assert.equal((await catalog.list({ status: "quarantined" })).length, 1);
+await assert.rejects(
+  catalog.transition(created.recoveryPointId, {
+    status: "verified",
+    verification: "passed",
+    actor: "security-reviewer",
+    reason: "same reviewer cannot clear their own quarantine",
+  }),
+  /independent reviewer/,
+);
 const reverified = await catalog.transition(created.recoveryPointId, {
   status: "verified",
   verification: "passed",
