@@ -25,4 +25,6 @@ jobs:
         with:
           node-version: 22
       - name: Run deterministic recovery manifest tests
-        run: node resilience/manifest.test.mjs
+        run: |
+          node resilience/manifest.test.mjs
+          node resilience/encrypted-filesystem-adapter.test.mjs
