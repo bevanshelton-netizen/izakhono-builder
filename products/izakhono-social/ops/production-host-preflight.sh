@@ -26,7 +26,6 @@ check "Docker daemon reachable" docker info
 check "Git available" git --version
 check "curl available" curl --version
 check "Python available" python3 --version
-check "ss available" command -v ss
 CONNECTA_HOST_PORT="${CONNECTA_PORT:-3080}"
 if ! command -v ss >/dev/null 2>&1; then
   failures+=("ss is required to inspect host ports")
