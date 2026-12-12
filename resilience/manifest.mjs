@@ -25,8 +25,16 @@ function requireString(value, field) {
   }
 }
 
+function requireSafeObjectId(value) {
+  requireString(value, "objectId");
+  if (value.startsWith("/") || value.includes("\\\\") || /[\\u0000-\\u001f\\u007f]/.test(value) ||
+      value.split("/").some((part) => part === "" || part === "." || part === "..")) {
+    throw new TypeError("objectId must be a safe relative POSIX path");
+  }
+}
+
 export function describeObject({ objectId, mediaType, bytes }) {
-  requireString(objectId, "objectId");
+  requireSafeObjectId(objectId);
   requireString(mediaType, "mediaType");
   const data = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
   return { objectId, mediaType, sizeBytes: data.byteLength, sha256: sha256(data) };
@@ -62,7 +70,7 @@ export function createManifest({
   }
   const ids = new Set();
   for (const object of objects) {
-    requireString(object.objectId, "objectId");
+    requireSafeObjectId(object.objectId);
     requireString(object.mediaType, "mediaType");
     if (!Number.isSafeInteger(object.sizeBytes) || object.sizeBytes < 0) {
       throw new TypeError("object sizeBytes must be a non-negative safe integer");
@@ -115,6 +123,12 @@ export function verifyManifest(manifest, { publicKey, objects }) {
 
   const objectMap = objects instanceof Map ? objects : new Map(Object.entries(objects ?? {}));
   for (const descriptor of payload.objects ?? []) {
+    try {
+      requireSafeObjectId(descriptor.objectId);
+    } catch {
+      failures.push("unsafe object identifier");
+      continue;
+    }
     const bytes = objectMap.get(descriptor.objectId);
     if (bytes === undefined) {
       failures.push("missing object: " + descriptor.objectId);
