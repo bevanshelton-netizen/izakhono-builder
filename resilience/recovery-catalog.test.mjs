@@ -70,9 +70,22 @@ const quarantined = await catalog.transition(created.recoveryPointId, {
 });
 assert.equal(quarantined.status, "quarantined");
 assert.equal((await catalog.list({ status: "quarantined" })).length, 1);
+const reverified = await catalog.transition(created.recoveryPointId, {
+  status: "verified",
+  verification: "passed",
+  actor: "independent-reviewer",
+  reason: "independent revalidation cleared the prior integrity alert",
+});
+assert.equal(reverified.status, "verified");
+const retired = await catalog.transition(created.recoveryPointId, {
+  status: "retired",
+  actor: "records-officer",
+  reason: "recovery retention period closed",
+});
+assert.equal(retired.status, "retired");
 await assert.rejects(
   catalog.transition(created.recoveryPointId, {
-    status: "verified", verification: "passed", actor: "operator", reason: "attempt re-enable",
+    status: "verified", verification: "passed", actor: "operator", reason: "cannot reopen retired point",
   }),
   /invalid recovery-point transition/,
 );
