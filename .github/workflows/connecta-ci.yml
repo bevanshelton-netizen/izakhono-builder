@@ -87,6 +87,7 @@ jobs:
           bash -n products/izakhono-social/ops/prove-edge-tls-evidence.sh
           bash -n products/izakhono-social/ops/prove-external-https-evidence.sh
           bash products/izakhono-social/ops/readiness-state.test.sh
+          bash products/izakhono-social/ops/write-readiness-evidence.test.sh
 
 
       - name: Validate CONNECTA four-node K3s runtime manifest

@@ -26,7 +26,15 @@ check "Docker daemon reachable" docker info
 check "Git available" git --version
 check "curl available" curl --version
 check "Python available" python3 --version
-check "Port 3000 available or owned by CONNECTA" bash -c '! ss -ltn 2>/dev/null | grep -qE ":3000[[:space:]]" || docker ps --format "{{.Ports}}" | grep -q "3000"'
+CONNECTA_HOST_PORT="${CONNECTA_PORT:-3080}"
+if ! command -v ss >/dev/null 2>&1; then
+  failures+=("ss is required to inspect host ports")
+elif ss -ltnH 2>/dev/null | awk -v port=":${CONNECTA_HOST_PORT}" '$4 ~ (port "$") { found=1 } END { exit !found }'; then
+  printf '[FAIL] CONNECTA host port %s is already in use\n' "$CONNECTA_HOST_PORT"
+  failures+=("CONNECTA host port $CONNECTA_HOST_PORT is available")
+else
+  printf '[PASS] CONNECTA host port %s is available\n' "$CONNECTA_HOST_PORT"
+fi
 
 if [[ -n "${CONNECTA_DB_PASSWORD:-}" ]]; then
   printf '[PASS] CONNECTA_DB_PASSWORD supplied through environment\n'
@@ -56,10 +64,10 @@ else
   failures+=("CONNECTA compose configuration valid")
 fi
 
-python3 - "$REPORT" "${failures[*]:-}" <<'PY'
-import json, os, platform, socket, sys, time
+python3 - "$REPORT" "${failures[@]}" <<'PY'
+import json, platform, socket, sys, time
 path=sys.argv[1]
-failures=[x for x in sys.argv[2].split('\n') if x] if len(sys.argv)>2 and sys.argv[2] else []
+failures=sys.argv[2:]
 status='PASS' if not failures else 'NOT_READY'
 report={
   'schema':'izakhono.connecta.gate.production-host-preflight.v1',

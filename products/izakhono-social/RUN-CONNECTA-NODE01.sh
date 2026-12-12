@@ -58,7 +58,15 @@ bash "$ROOT/products/izakhono-node/deploy.sh" "$JOB" 2>&1 | tee -a "$REPORT" || 
 
 log "[5/7] Verifying full web + engine + database health and persistence smoke..."
 curl -fsS http://127.0.0.1:3080/health | tee "$TMP_DIR/health.json" | tee -a "$REPORT" >/dev/null || stop "CONNECTA full-stack health failed after deployment."
-CONNECTA_WEB_URL=http://127.0.0.1:3080 node "$ROOT/products/izakhono-social/scripts/smoke-web-runtime.mjs" 2>&1 | tee -a "$REPORT" || stop "CONNECTA registration/login/persistence smoke failed."
+CONNECTA_WEB_URL=http://127.0.0.1:3080 node "$ROOT/products/izakhono-social/scripts/smoke-web-runtime.mjs" 2>&1 | tee "$TMP_DIR/persistence.log" | tee -a "$REPORT" || stop "CONNECTA registration/login/persistence smoke failed."
+PERSISTENCE_JSON="$TMP_DIR/persistence.json"
+tail -n 1 "$TMP_DIR/persistence.log" > "$PERSISTENCE_JSON"
+python3 - "$PERSISTENCE_JSON" <<'PY' || stop "Persistence smoke did not produce valid machine-readable evidence."
+import json, sys
+with open(sys.argv[1], encoding='utf-8') as f:
+    data=json.load(f)
+assert data.get('ok') is True and data.get('tokenLeak') is False
+PY
 
 log "[6/7] Creating recovery backup and proving non-destructive restore..."
 export CONNECTA_COMPOSE_PROJECT=izakhono-connecta
@@ -83,7 +91,7 @@ CONNECTA_EVIDENCE_COMMIT="$REF" \
 CONNECTA_RUNTIME_ID="$RUNTIME_ID" \
 CONNECTA_RUNTIME_PROVIDER="$RUNTIME_PROVIDER" \
 bash "$ROOT/products/izakhono-social/ops/write-readiness-evidence.sh" \
-  "$TMP_DIR/health.json" "$RESTORE_JSON" "$BACKUP" 2>&1 | tee -a "$REPORT" \
+  "$TMP_DIR/health.json" "$RESTORE_JSON" "$BACKUP" "$PERSISTENCE_JSON" 2>&1 | tee -a "$REPORT" \
   || stop "CONNECTA readiness evidence generation failed. Public cutover remains blocked."
 
 log "============================================================"
