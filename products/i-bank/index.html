@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111d">
+<meta name="description" content="I-BANK — proposed digital-first banking experience. Demonstration only.">
+<title>I-BANK — Banking, Reimagined</title>
+<style>
+:root{color-scheme:dark;--bg:#07111d;--panel:#101f30;--line:#263d50;--gold:#d9b56d;--mint:#75e0c0;--ink:#f5f7f8;--muted:#9db0bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#1a3b4a 0,transparent 42%),var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}.shell{max-width:1180px;margin:auto;padding:0 24px}.top{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.brand{font-size:25px;font-weight:900;letter-spacing:.12em}.brand span{color:var(--gold)}.nav{display:flex;gap:24px;color:var(--muted);font-size:13px}.tag{border:1px solid #725f3d;color:var(--gold);border-radius:30px;padding:7px 12px;font-size:11px;letter-spacing:.08em}
+.hero{padding:56px 0 28px;display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:stretch}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:.2em;font-weight:800}.hero h1{font-size:clamp(42px,6vw,72px);line-height:1.02;letter-spacing:-.05em;margin:14px 0}.hero p{color:var(--muted);font-size:17px;max-width:620px}.panel{background:linear-gradient(145deg,rgba(24,47,65,.96),rgba(12,26,40,.96));border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 24px 70px #0004}.balance{display:flex;justify-content:space-between;align-items:center}.balance small,.muted{color:var(--muted)}.amount{font-size:38px;font-weight:800;letter-spacing:-.04em;margin:8px 0}.currency{color:var(--gold);font-size:12px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.btn{border:1px solid var(--line);padding:11px 16px;border-radius:11px;background:#172d40;color:var(--ink);cursor:pointer;font:inherit}.btn.primary{background:var(--gold);color:#1b1b18;border-color:var(--gold);font-weight:800}.notice{margin:20px 0;padding:12px 14px;border:1px solid #80683e;background:#302819;color:#e9d4a5;border-radius:12px;font-size:12px}.section{padding:28px 0}.head{display:flex;justify-content:space-between;align-items:end;margin-bottom:16px}.head h2{font-size:25px;margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.tile{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:19px}.tile b{display:block;font-size:18px;margin:8px 0}.tile p{color:var(--muted);font-size:13px;margin:0}.icon{color:var(--gold);font-size:22px}.transactions{width:100%;border-collapse:collapse}.transactions td{padding:13px 8px;border-bottom:1px solid var(--line);font-size:13px}.transactions td:last-child{text-align:right}.state{color:var(--mint);font-size:11px}.footer{border-top:1px solid var(--line);padding:24px 0 50px;color:var(--muted);font-size:12px}.modal{display:none;position:fixed;inset:0;background:#000a;place-items:center;padding:20px}.modal.open{display:grid}.dialog{max-width:430px;width:100%;background:#102235;border:1px solid var(--line);border-radius:18px;padding:24px}.dialog h3{margin-top:0}.dialog p{color:var(--muted);font-size:13px}.close{float:right}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.nav{display:none}.grid{grid-template-columns:1fr}.shell{padding:0 16px}.hero{padding-top:36px}}
+</style>
+</head>
+<body>
+<header class="shell top"><a class="brand" href="#"><span>I</span>-BANK</a><nav class="nav"><a href="#accounts">Accounts</a><a href="#payments">Payments</a><a href="#activity">Activity</a></nav><span class="tag">DEMONSTRATION</span></header>
+<main class="shell">
+<section class="hero">
+<div><div class="eyebrow">A NEW BANKING EXPERIENCE</div><h1>Your money.<br><span style="color:var(--gold)">Your momentum.</span></h1><p>A proposed digital-first banking experience, designed for people, entrepreneurs and businesses across Africa.</p><div class="actions"><a class="btn primary" href="#accounts">Explore dashboard</a><a class="btn" href="#payments">Explore I-PAY</a></div><div class="notice"><strong>Prototype only.</strong> I-BANK is not currently presented here as a licensed bank. All balances and activity are synthetic examples. No accounts, deposits, transfers or payments are connected.</div></div>
+<div class="panel"><div class="balance"><small>DEMO ACCOUNT · EVERYDAY</small><span class="currency">ZAR</span></div><div class="amount">R 24,850.00</div><small class="muted">Illustrative available balance</small><div class="actions"><button class="btn primary" data-action="pay">Pay with I-PAY</button><button class="btn" data-action="transfer">Transfer</button></div><div class="notice">Sample account data — not a real bank balance.</div></div>
+</section>
+<section class="section" id="accounts"><div class="head"><h2>One view of your finances</h2><span class="muted">Sample products</span></div><div class="grid">
+<article class="tile"><div class="icon">◈</div><b>Everyday Account</b><p>Daily banking experience, account activity and service requests.</p></article>
+<article class="tile"><div class="icon">▤</div><b>Business Account</b><p>Business cash-flow visibility, payment tools and merchant services.</p></article>
+<article class="tile"><div class="icon">↗</div><b>Savings Goals</b><p>Goal tracking and savings insights. No deposit product is offered by this prototype.</p></article>
+</div></section>
+<section class="section" id="payments"><div class="head"><h2>I-PAY, built into the experience</h2><span class="tag">INTEGRATION PROPOSED</span></div><div class="grid">
+<article class="tile"><div class="icon">⇄</div><b>Payments & transfers</b><p>Payment initiation and status display through approved providers, once integrated and authorised.</p></article>
+<article class="tile"><div class="icon">▣</div><b>Merchant checkout</b><p>I-PAY payment links, checkout and merchant tools through its versioned API.</p></article>
+<article class="tile"><div class="icon">⌁</div><b>Cross-border trade</b><p>Future NexTradeFinX workflows subject to authorised FX and payment partners.</p></article>
+</div></section>
+<section class="section" id="activity"><div class="head"><h2>Recent activity</h2><span class="muted">Synthetic demonstration entries</span></div><div class="panel"><table class="transactions"><tbody>
+<tr><td><strong>Merchant purchase</strong><br><span class="muted">I-PAY demo checkout</span></td><td>R 450.00</td><td><span class="state">SIMULATED</span></td></tr>
+<tr><td><strong>Salary credit</strong><br><span class="muted">Example transaction</span></td><td>R 18,500.00</td><td><span class="state">SIMULATED</span></td></tr>
+<tr><td><strong>Mobile transfer</strong><br><span class="muted">Example transaction</span></td><td>R 250.00</td><td><span class="state">SIMULATED</span></td></tr>
+</tbody></table></div></section>
+</main>
+<footer class="shell footer">I-BANK is a proposed banking proposition. This prototype is not a bank, does not open accounts and cannot receive deposits or move money. All displayed data is fictional. Regulated services require an appropriately authorised banking partner and applicable regulatory approvals.</footer>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog"><button class="btn close" id="close">Close</button><h3 id="dialog-title">Demonstration only</h3><p id="dialog-copy">This interaction is a non-functional prototype. No transaction will be submitted and no money will move.</p><button class="btn primary" id="ok">Understood</button></div></div>
+<script>
+const modal=document.getElementById('modal');function show(title){document.getElementById('dialog-title').textContent=title;modal.classList.add('open')}document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.action==='pay'?'I-PAY connection not active':'Bank transfer simulation only')));document.getElementById('close').onclick=()=>modal.classList.remove('open');document.getElementById('ok').onclick=()=>modal.classList.remove('open');modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
+</script>
+</body></html>

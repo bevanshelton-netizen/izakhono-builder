@@ -1,0 +1,147 @@
+openapi: 3.1.0
+info:
+  title: IZAKHONO I-BANK to I-PAY Internal Contract
+  version: 0.1.0
+  description: Draft internal contract only. Not a live payment API or provider authorisation.
+servers:
+  - url: https://internal.invalid
+    description: Placeholder; replace only after approved runtime deployment.
+security:
+  - serviceBearer: []
+paths:
+  /v1/banking/payment-intents:
+    post:
+      operationId: createBankingPaymentIntent
+      summary: Request a payment intent from I-PAY
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentIntentRequest'
+      responses:
+        '202':
+          description: Intent accepted for processing; not proof of payment or settlement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '400': { description: Invalid request }
+        '401': { description: Unauthenticated service }
+        '403': { description: Service scope or policy denied }
+        '409': { description: Idempotency conflict }
+        '503': { description: Risk, provider or dependency unavailable; fail closed }
+  /v1/banking/payment-intents/{id}:
+    get:
+      operationId: getBankingPaymentIntent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Current verified intent state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentIntent' }
+        '404': { description: Intent not found }
+        '401': { description: Unauthenticated service }
+  /v1/banking/payment-intents/{id}/cancel:
+    post:
+      operationId: cancelBankingPaymentIntent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '202': { description: Cancellation requested; final state must be confirmed by I-PAY/provider }
+        '409': { description: Intent cannot be cancelled in its current state }
+        '401': { description: Unauthenticated service }
+  /v1/banking/provider-events:
+    post:
+      operationId: receiveVerifiedProviderEvent
+      description: Accept only authenticated, signed, replay-protected I-PAY events. Browser redirects are never authoritative.
+      parameters:
+        - name: X-Event-Id
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 160 }
+        - name: X-Event-Signature
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 2048 }
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderEvent' }
+      responses:
+        '202': { description: Event accepted after verification and deduplication }
+        '400': { description: Invalid event }
+        '401': { description: Signature or service identity invalid }
+        '409': { description: Duplicate or replayed event }
+components:
+  securitySchemes:
+    serviceBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: short-lived scoped service token
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+  schemas:
+    PaymentIntentRequest:
+      type: object
+      additionalProperties: false
+      required: [request_id, customer_reference, merchant_reference, amount_minor, currency, purpose, consent_reference, idempotency_key, created_at]
+      properties:
+        request_id: { type: string, minLength: 8, maxLength: 128 }
+        customer_reference: { type: string, minLength: 1, maxLength: 128 }
+        merchant_reference: { type: string, minLength: 1, maxLength: 128 }
+        amount_minor: { type: integer, minimum: 1, maximum: 100000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        purpose: { type: string, minLength: 1, maxLength: 240 }
+        consent_reference: { type: string, minLength: 8, maxLength: 128 }
+        idempotency_key: { type: string, minLength: 16, maxLength: 128 }
+        created_at: { type: string, format: date-time }
+    PaymentIntent:
+      type: object
+      additionalProperties: false
+      required: [payment_intent_id, status, amount_minor, currency, created_at, updated_at, status_source]
+      properties:
+        payment_intent_id: { type: string }
+        status: { type: string, enum: [created, pending, requires_action, processing, provider_confirmed, failed, cancelled, expired] }
+        amount_minor: { type: integer, minimum: 1 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        provider_reference: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        status_source: { type: string, enum: [ipay_verified, sponsor_bank_verified, internal] }
+    ProviderEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, payment_intent_id, event_type, occurred_at, provider_reference]
+      properties:
+        event_id: { type: string, minLength: 8, maxLength: 160 }
+        payment_intent_id: { type: string, minLength: 1, maxLength: 128 }
+        event_type: { type: string, enum: [payment.pending, payment.confirmed, payment.failed, payment.cancelled, settlement.reported] }
+        occurred_at: { type: string, format: date-time }
+        provider_reference: { type: string, minLength: 1, maxLength: 160 }
+        settlement_reference: { type: [string, 'null'], maxLength: 160 }
