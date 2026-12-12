@@ -94,8 +94,19 @@ await assert.rejects(
   /FORTRESS denied/,
 );
 
+const regulatedManifest = createManifest({
+  assetId: "builder-project-01",
+  sourceRevision: "0123456789abcdef0123456789abcdef01234567",
+  release: "release-42",
+  objects: [descriptor],
+  retentionPolicy: "90-days",
+  signerId: "iro-recovery-signer",
+  privateKey: manifestKeys.privateKey,
+  classification: "regulated",
+  capturedAt: "2026-12-12T00:00:00.000Z",
+});
 const blocked = adapter.planRollback({
-  manifest: { ...manifest, classification: "regulated" },
+  manifest: regulatedManifest,
   publicKey: manifestKeys.publicKey,
   objects,
   targetId: "isolated-builder-stage-01",
