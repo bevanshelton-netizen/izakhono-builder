@@ -58,14 +58,11 @@ await assert.rejects(() => executeIsolatedRestore({
 assert.equal(failedCleanup, true);
 assert.equal(events.at(-1).type, "isolated-restore-failed");
 
-await assert.rejects(() => executeIsolatedRestore({
-  plan, approval: createRestoreApproval({
-    plan, approvedBy: "operator-a",
-    approvedAt: "2026-12-12T20:59:00.000Z",
-    expiresAt: "2026-12-12T22:00:00.000Z",
-    privateKey,
-  }),
-  approvalPublicKey: publicKey, target, validators, evidence, now,
+assert.throws(() => createRestoreApproval({
+  plan, approvedBy: "operator-a",
+  approvedAt: "2026-12-12T20:59:00.000Z",
+  expiresAt: "2026-12-12T22:00:00.000Z",
+  privateKey,
 }), /separate actor/);
 
 console.log("IRO restore-executor tests PASS: signed separate approval, isolation attestation, staged integrity, validators and cleanup");
