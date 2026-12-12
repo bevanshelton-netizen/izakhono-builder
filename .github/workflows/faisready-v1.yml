@@ -134,6 +134,9 @@ jobs:
           assert 'CRM_ADMIN_TOKEN' not in owner
           assert 'FAISREADY_CORE_PROJECT_KEY' not in owner
           assert 'CRM_ADMIN_TOKEN' in server
+          csp = next(line for line in server.splitlines() if '"content-security-policy"' in line)
+          assert "connect-src 'self' https://yfawrenhudjomhnglfhq.supabase.co https://fabric.izakhonoafrica.co.za;" in csp
+          assert "connect-src 'self';" not in csp
           assert 'FAISREADY_CORE_PROJECT_KEY' in server
           assert manifest["infrastructure"]["policy"] == "owned-first-externally-reversible"
           assert manifest["commercial"]["readiness_required"] is True
