@@ -72,3 +72,15 @@ const mismatch = parseNumberedRows("1. Only One Row", {
 assert.equal(mismatch.checks.count_matches, false);
 
 console.log("GLOBAL_CAMPUS_DHET_REGISTER_IMPORT_TESTS=PASS");
+
+const wrappedRegistration = parseNumberedRows("1. Wrapped Number Provider\n2024 / HE07 /\n001\nGauteng", {
+  sourceId: "fixture-wrapped-number",
+  sourceUrl: "https://example.gov.za/register.pdf",
+  sourceUpdatedAt: "2026-12-02",
+  sourceType: "private-higher-education",
+  registrationStatus: "registered",
+  expectedCount: 1,
+  requireRegistrationNumber: true
+});
+assert.equal(wrappedRegistration.rows[0].registration_number, "2024/HE07/001");
+assert.equal(wrappedRegistration.checks.all_rows_have_registration_numbers, true);
