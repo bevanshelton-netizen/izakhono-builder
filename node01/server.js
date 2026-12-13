@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MAX_BODY = 16 * 1024;
 const MAX_LOGS = 100;
+const MAX_JOBS = 2000;
 const SAFE_TASKS = new Set(['node.inspect', 'workspace.create']);
 
 function json(res, status, value) {
@@ -117,11 +118,11 @@ export async function createNode01Server({ root = './node01-data', token = proce
       const url = new URL(req.url, 'http://localhost');
       if (req.method === 'GET' && url.pathname === '/health') {
         const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
-        return json(res, 200, { ok: true, ...nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length) });
+        return json(res, 200, { ok: true, node: 'NODE01-SW', version: '0.2.0', status: 'ready' });
       }
       const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!token || !sameSecret(supplied, token)) return json(res, 401, { ok: false, error: 'authentication_required' });
-      if (req.method === 'GET' && url.pathname === '/api/v1/node') {
+      if (req.method === 'GET' && url.pathname === '/api/v1/tasks') return json(res, 200, { tasks: [\n        { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },\n        { id: 'workspace.create', risk: 'low', description: 'Create an isolated project workspace.' }\n      ] });\n      if (req.method === 'GET' && url.pathname === '/api/v1/node') {
         const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
         return json(res, 200, nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length));
       }
