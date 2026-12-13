@@ -5,27 +5,27 @@ export function createOutboundHeartbeatAgent({baseUrl,nodeId,token,revision=proc
  const base=clean(baseUrl).replace(/\/+$/,''); const id=clean(nodeId,120); const secret=String(token||'');
  if(!base||!id||secret.length<32||typeof fetchImpl!=='function'||typeof executeTask!=='function')throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
  let controlPlane;try{controlPlane=new URL(base);}catch{throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');}
- if(controlPlane.protocol!=='https:'||controlPlane.username||controlPlane.password||controlPlane.search||controlPlane.hash||!/^[a-zA-Z0-9._-]{1,120}$/.test(id))throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
- const heartbeatUrl=new URL(`/api/nodes/${encodeURIComponent(id)}/heartbeat`,controlPlane);
- const claimUrl=new URL(`/api/nodes/${encodeURIComponent(id)}/jobs/claim`,controlPlane);
+ if(controlPlane.protocol!=='https:'||controlPlane.username||controlPlane.password||controlPlane.search||controlPlane.hash||!controlPlane.pathname.endsWith('/functions/v1/izakhono-one-api')||!/^[a-zA-Z0-9._-]{1,120}$/.test(id))throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
+ const heartbeatPath=`/api/nodes/${encodeURIComponent(id)}/heartbeat`;
+ const claimPath=`/api/nodes/${encodeURIComponent(id)}/jobs/claim`;
  let timer=null,pollTimer=null,stopped=false,running=false,heartbeatInFlight=false,pollInFlight=false,failures=0,heartbeatFresh=false;
  const agentInstance=crypto.randomUUID();
  const headers={authorization:`Bearer ${secret}`,'content-type':'application/json','x-node-agent-instance':agentInstance};
- async function post(url,body,timeoutMs=8_000){return fetchImpl(url,{method:'POST',redirect:'error',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(timeoutMs)});}
+ async function post(path,body,timeoutMs=8_000){return fetchImpl(controlPlane.toString(),{method:'POST',redirect:'error',headers,body:JSON.stringify({action:'node_control',path,method:'POST',payload:body}),signal:AbortSignal.timeout(timeoutMs)});}
  async function heartbeat(){
   if(stopped||heartbeatInFlight)return {ok:false,skipped:true};heartbeatInFlight=true;
-  try{const response=await post(heartbeatUrl,{node_id:id,health:'healthy',revision:clean(revision,120),runtime:'NODE01-SW',runtime_version:'0.2.0',platform:os.platform(),arch:os.arch(),capabilities:['node.inspect','workspace.create','jobs.durable','jobs.remote']});
+  try{const response=await post(heartbeatPath,{node_id:id,health:'healthy',revision:clean(revision,120),runtime:'NODE01-SW',runtime_version:'0.2.0',platform:os.platform(),arch:os.arch(),capabilities:['node.inspect','workspace.create','jobs.durable','jobs.remote']});
    if(!response.ok){heartbeatFresh=false;failures++;const result={ok:false,status:response.status,failures};onState({type:'heartbeat',...result});return result;}
    heartbeatFresh=true;failures=0;const result={ok:true,status:response.status,failures:0};onState({type:'heartbeat',...result});return result;
   }catch{heartbeatFresh=false;failures++;const result={ok:false,reason:'control_plane_unreachable',failures};onState({type:'heartbeat',...result});return result;}finally{heartbeatInFlight=false;}
  }
  async function complete(job,status,result,errorCode){
-  const url=new URL(`/api/nodes/${encodeURIComponent(id)}/jobs/${encodeURIComponent(job.id)}/complete`,controlPlane);
-  try{const response=await post(url,{node_id:id,agent_instance:agentInstance,status,result,error_code:errorCode},20_000);return {ok:response.ok,status:response.status};}catch{return {ok:false,reason:'completion_unreachable'};}
+  const path=`/api/nodes/${encodeURIComponent(id)}/jobs/${encodeURIComponent(job.id)}/complete`;
+  try{const response=await post(path,{node_id:id,agent_instance:agentInstance,status,result,error_code:errorCode},20_000);return {ok:response.ok,status:response.status};}catch{return {ok:false,reason:'completion_unreachable'};}
  }
  async function poll(){
   if(stopped||pollInFlight||!heartbeatFresh)return {ok:false,skipped:true};pollInFlight=true;
-  try{const claim=await post(claimUrl,{node_id:id,agent_instance:agentInstance});if(!claim.ok){if(claim.status===401||claim.status===409)heartbeatFresh=false;const result={ok:false,status:claim.status,reason:'job_claim_rejected'};onState({type:'poll',...result});return result;}
+  try{const claim=await post(claimPath,{node_id:id,agent_instance:agentInstance});if(!claim.ok){if(claim.status===401||claim.status===409)heartbeatFresh=false;const result={ok:false,status:claim.status,reason:'job_claim_rejected'};onState({type:'poll',...result});return result;}
    const payload=await claim.json();const job=payload?.job;if(!job)return {ok:true,idle:true};
    if(!['node.inspect','workspace.create'].includes(job.task)){await complete(job,'failed',null,'task_not_allowlisted');return {ok:false,reason:'task_not_allowlisted'};}
    try{const result=await executeTask(job.task,job.input||{},{jobId:job.id,correlationId:job.correlation_id});const finished=await complete(job,'succeeded',result,null);if(!finished.ok)return {ok:false,reason:'completion_rejected'};onState({type:'job',ok:true,jobId:job.id,status:'succeeded'});return {ok:true,jobId:job.id,status:'succeeded'};}
