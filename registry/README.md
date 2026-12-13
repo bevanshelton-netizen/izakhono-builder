@@ -32,6 +32,16 @@ The persistent registry worker exposes authenticated `GET /control-plane/status`
 
 Both endpoints fail closed with HTTP 503 until `REGISTRY_TOKEN_SHA256` is configured and require bearer authentication. The report sender must use the same token-protected internal channel. Apply migration 0032 before using the endpoints. This integration does not provision object storage, create backups, or run a restore by itself.
 
+## Production activation
+
+The persistent registry worker has a separately gated GitHub Actions workflow at `.github/workflows/deploy-registry-production.yml`. It is manual-dispatch only and applies the D1 migrations, configures the token digest, and deploys the worker in that order. It requires these GitHub Actions secrets in the `production` environment:
+
+- `CLOUDFLARE_API_TOKEN` — scoped to the target account and Worker/D1 deployment operations.
+- `CLOUDFLARE_ACCOUNT_ID` — the account containing the configured D1 database and Worker.
+- `REGISTRY_TOKEN` — a high-entropy internal API token; the workflow stores only its SHA-256 digest in the Worker as `REGISTRY_TOKEN_SHA256`.
+
+Use the same `REGISTRY_TOKEN` in the trusted IRO diagnostics publisher environment. Never commit it or place it in a URL. The deployment workflow does not create storage buckets, configure independent replicas, or certify disaster recovery. After deployment, verify the public HTTPS worker route, authenticated status endpoint, D1 migration state, and an end-to-end diagnostics publish/read cycle before marking the control plane operational.
+
 ## Authority boundary
 
 A self-built registry does not automatically become a public TLD authority. Public .co.za service requires the applicable authoritative registry/registrar relationship and successful end-to-end transaction verification. A future IZAKHONO-controlled gTLD would additionally require the applicable ICANN/IANA process and root-zone delegation.
