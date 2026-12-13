@@ -36,27 +36,25 @@ def main():
             cur.execute(MIGRATION.read_text(encoding="utf-8"))
         connection.commit()
 
-        with connection.cursor() as cur:
-            cur.execute("BEGIN")
-            cur.execute("SET LOCAL ROLE service_role")
-            cur.execute("SELECT * FROM public.iz_one_service_runtime_read()")
-            rows = cur.fetchall()
-            assert len(rows) == 2, rows
-            assert [row[0] for row in rows] == ["nav", "search"], rows
-            assert all(len(row) == 5 for row in rows), rows
-            cur.execute("ROLLBACK")
+        with connection.transaction():
+            with connection.cursor() as cur:
+                cur.execute("SET LOCAL ROLE service_role")
+                cur.execute("SELECT * FROM public.iz_one_service_runtime_read()")
+                rows = cur.fetchall()
+                assert len(rows) == 2, rows
+                assert [row[0] for row in rows] == ["nav", "search"], rows
+                assert all(len(row) == 5 for row in rows), rows
 
         for role in ("anon", "authenticated"):
-            with connection.cursor() as cur:
-                cur.execute("BEGIN")
-                cur.execute(f"SET LOCAL ROLE {role}")
-                try:
-                    cur.execute("SELECT * FROM public.iz_one_service_runtime_read()")
-                except psycopg.errors.InsufficientPrivilege:
-                    cur.execute("ROLLBACK")
-                else:
-                    cur.execute("ROLLBACK")
-                    raise AssertionError(f"{role} unexpectedly executed the runtime RPC")
+            try:
+                with connection.transaction():
+                    with connection.cursor() as cur:
+                        cur.execute(f"SET LOCAL ROLE {role}")
+                        cur.execute("SELECT * FROM public.iz_one_service_runtime_read()")
+            except psycopg.errors.InsufficientPrivilege:
+                pass
+            else:
+                raise AssertionError(f"{role} unexpectedly executed the runtime RPC")
 
         with connection.cursor() as cur:
             cur.execute("""
