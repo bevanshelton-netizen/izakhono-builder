@@ -11,7 +11,8 @@ const store={
  async cancelJob(id){const j=jobs.get(id);if(!j||!['submitted','awaiting_approval','queued'].includes(j.status))return {ok:true,job:null};j.status='cancelled';return {ok:true,job:j};},
  async listJobs(){return {ok:true,jobs:[...jobs.values()]}},
  async getJob(id){return {ok:true,job:jobs.get(id)||null}},
- async appendJobEvent(e){events.push(e);return {ok:true}}
+ async appendJobEvent(e){events.push(e);return {ok:true}},
+ async claimJob(nodeId,owner){const j=[...jobs.values()].find(x=>x.node_id===nodeId&&x.status==='queued');if(!j)return {ok:true,job:null};j.status='running';j.lease_owner=owner;j.attempts=1;return {ok:true,job:j}}
 };
 const api=createPersistentNodeJobs({store,controlToken:'owner-secret'});
 const auth={authorization:'Bearer owner-secret'};
@@ -31,6 +32,10 @@ const badName=await api.submit(auth,{node_id:'node-a',task:'workspace.create',in
 assert.equal(badName.status,400);
 const offline=await api.submit(auth,{node_id:'missing',task:'node.inspect'});
 assert.equal(offline.status,409);
+const unauthorizedClaim=await api.claim({}, {node_id:'node-a'}); assert.equal(unauthorizedClaim.status,401);
+const claimed=await api.claim({authorization:'Bearer node-agent-secret'},{node_id:'node-a'}); assert.equal(claimed.status,401);
+const nodeApi=createPersistentNodeJobs({store,controlToken:'owner-secret',nodeTokens:JSON.stringify({'node-a':'node-agent-secret'})});
+const lease=await nodeApi.claim({authorization:'Bearer node-agent-secret'},{node_id:'node-a',agent_instance:'agent-1'}); assert.equal(lease.ok,true); assert.equal(lease.job.status,'running');
 const listed=await api.list(auth,{}); assert.equal(listed.jobs.length,2);
 const fetched=await api.get(auth,{job_id:'1'}); assert.equal(fetched.job.task,'node.inspect');
 assert.ok(events.some(e=>e.event_type==='job.approved'));
