@@ -249,3 +249,8 @@ Credential lifecycle controls are also present in the owner Edge Function and Co
 - Supabase verification confirmed the RPC can list the private queue as `service_role`; a transaction-scoped integration probe exercised job creation, activation, lease claim, completion, approval, cancellation and agent-credential rotation/revocation, then rolled back all probe records.
 - Hosted `izakhono-one-api` Edge Function is ACTIVE at version 24, with `verify_jwt=false` matching the existing function configuration. The handler performs its own verified owner-session or node-agent credential authentication.
 - No node is currently registered; the registry and queue are empty. No production node token has been issued and no remote task has run.
+
+
+## 17. Existing managed NODE01 heartbeat is not a worker
+
+The project also has a pre-existing scheduled `node01-control-plane-heartbeat` job running every minute. At the time of inspection, its latest worker heartbeat was healthy and ten observations had been recorded in the preceding ten minutes. The corresponding control-state record explicitly reports `role=software-defined-control-plane`, `host_dependency=none`, `execution_status=control-plane-only`, `worker_status=not-attached`, and `public_status=not-live`. This is valid managed control-plane liveness, but it must not be conflated with a connected NODE01-SW execution agent. The new `one.node_registry` remains empty until an independently commissioned software runtime registers and authenticates.
