@@ -171,7 +171,7 @@ The repository currently contains a software-defined NODE01-SW v0.1 service with
 
 - A dedicated GitHub Actions workflow now runs runtime tests, builds the non-root image and performs a container smoke test.
 - The first CI attempts exposed a task-catalogue source-formatting error and a container data-root environment handoff error. Both were corrected.
-- GitHub Actions run `49102955988`: **NODE01-SW durable runtime tests, non-root image build and container smoke test all passed**. The separate legacy `internal/node01-runtime` build and canary checks are running in the same workflow; they are not evidence of NODE01-SW failure.
+- GitHub Actions run `49102955988`: **NODE01-SW durable runtime tests, non-root image build and container smoke test all passed**. The separate legacy `internal/node01-runtime` contract tests, image build and canary also passed in the same workflow.
 - The live Supabase `one.node_registry` and `one.node_events` tables exist, but the node registry and node-agent credential tables currently contain no enrolled agent records. No production node is therefore claimed as connected.
 - No production deployment, DNS change, service restart, node enrolment or credential rotation has been performed by this source-code work.
 
