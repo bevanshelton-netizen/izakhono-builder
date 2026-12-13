@@ -162,7 +162,7 @@ For a non-loopback runtime bind, `NODE01_CONTROL_TOKEN` must contain at least 32
 
 ## Connect the software runtime to IZAKHONO ONE
 
-Set the outbound endpoint to the deployed Edge Function URL (do not add a trailing slash):
+Copy `.env.example` to `.env`, then set the local administrator token and the node identity/agent token issued by the owner Command Centre. Generate the local token with `openssl rand -hex 32`; do not generate the agent token yourself. Set the outbound endpoint to the deployed Edge Function URL (do not add a trailing slash):
 
 ```dotenv
 IZAKHONO_CONTROL_PLANE_URL=https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api
