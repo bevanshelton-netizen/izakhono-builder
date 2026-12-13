@@ -94,6 +94,8 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     const existing = current.node;
     if (existing.state === 'draining' || existing.state === 'offline') return { ok: false, status: 409, reason: 'node_not_deployable', node: existing, gate };
     if (existing.health !== 'healthy') return { ok: false, status: 409, reason: 'node_not_healthy', node: existing, gate };
+    const heartbeatTtl = Math.max(30_000, Number(process.env.NODE01_HEARTBEAT_TTL_MS || 90_000));
+    if (!existing.last_seen_at || Date.now() - Date.parse(existing.last_seen_at) > heartbeatTtl) return { ok:false,status:409,reason:'node_heartbeat_expired',node:existing,gate };
     if (existing.security_posture !== 'ready') return { ok: false, status: 409, reason: 'node_security_posture_not_ready', node: existing, gate };
     const desired = normalizeNode({ ...existing, desired_workload: { revision, authorized_at: now() } });
     const saved = await store.upsert(desired);
