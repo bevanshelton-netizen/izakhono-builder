@@ -46,8 +46,9 @@ function nodeStatus(startedAt, workspaces) {
 }
 
 export async function createNode01Server({ root = './node01-data', token = process.env.NODE01_CONTROL_TOKEN || '', signingSecret = process.env.NODE01_TOKEN_SIGNING_SECRET || '', nodeId = process.env.NODE01_NODE_ID || '', host = '127.0.0.1', port = 8940 } = {}) {
-  if (host !== '127.0.0.1' && host !== '::1' && host !== 'localhost' && !token) {
-    throw new Error('NODE01_CONTROL_TOKEN_REQUIRED_FOR_NON_LOOPBACK_BIND');
+  if (host !== '127.0.0.1' && host !== '::1' && host !== 'localhost') {
+    if (!token) throw new Error('NODE01_CONTROL_TOKEN_REQUIRED_FOR_NON_LOOPBACK_BIND');
+    if (Buffer.byteLength(token, 'utf8') < 32) throw new Error('NODE01_CONTROL_TOKEN_MIN_32_BYTES_REQUIRED');
   }
   const dataRoot = path.resolve(root);
   const workspaceRoot = path.join(dataRoot, 'workspaces');
