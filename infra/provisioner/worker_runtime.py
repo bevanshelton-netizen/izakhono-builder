@@ -67,10 +67,10 @@ class ProvisionerWorker:
                                            {"error_code": code, "message": message}))
         return WorkerResult(job.job_id, job.state, "blocked", message)
 
-    def _failure(self, job: StoredJob, code: str, message: str, operation_id: str) -> WorkerResult:
+    def _failure(self, job: StoredJob, code: str, message: str, operation_id: str, failed_state: str | None = None) -> WorkerResult:
         job.attempts += 1
         if self.recovery is not None:
-            recovered = self.recovery.recover(job, job.state, operation_id, message)
+            recovered = self.recovery.recover(job, failed_state or job.state, operation_id, message)
             if not recovered.ok:
                 return self._block(job, "RECOVERY_FAILED", recovered.reason)
             self.store.append_audit(AuditEvent(f"evt_{job.job_id}_recovery_resume_{job.attempts}", job.job_id,
@@ -104,12 +104,6 @@ class ProvisionerWorker:
             return self._block(job, "STATE_UNSUPPORTED", job.state)
         operation = self.registry.get("bindings", {}).get(capability, {}).get("operation", capability)
         operation_id = f"op_{job.job_id}_{job.attempts + 1}_{capability}"
-        try:
-            request = self._request(job, capability, operation, operation_id)
-            result = self._executor().execute(request)
-            validate_result(result, request)
-        except Exception as exc:
-            return self._failure(job, "ADAPTER_EXECUTION_FAILED", str(exc), operation_id)
         next_state = {
             "tenant": State.TENANT_CREATED.value,
             "domain": State.DOMAIN_READY.value,
@@ -120,6 +114,12 @@ class ProvisionerWorker:
             "crm_whatsapp": State.INTEGRATIONS_READY.value,
             "acceptance": State.ACCEPTANCE_PASSED.value,
         }[capability]
+        try:
+            request = self._request(job, capability, operation, operation_id)
+            result = self._executor().execute(request)
+            validate_result(result, request)
+        except Exception as exc:
+            return self._failure(job, "ADAPTER_EXECUTION_FAILED", str(exc), operation_id, failed_state=next_state)
         job.state = next_state
         job.evidence[next_state] = dict(result.evidence)
         self.store.save(job)
