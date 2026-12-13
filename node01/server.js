@@ -200,7 +200,7 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve
 if (isMain) {
   const host = process.env.NODE01_HOST || '127.0.0.1';
   const port = Number(process.env.NODE01_PORT || 8940);
-  const runtime = await createNode01Server({ host, port });
+  const runtime = await createNode01Server({ root: process.env.NODE01_ROOT || './node01-data', host, port });
   console.log('NODE01_SW=READY');
   console.log('NODE01_VERSION=0.2.0');
   console.log('NODE01_EXECUTION=ALLOWLISTED_TASKS_ONLY');
