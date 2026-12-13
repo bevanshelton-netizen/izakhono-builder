@@ -7,6 +7,11 @@ const publisher = await readFile(new URL("publish-command-centre.mjs", root), "u
 assert.ok(html.includes("IZAKHONO ONE"));
 assert.ok(html.includes("command_overview"));
 assert.ok(html.includes("owner_session"));
+assert.ok(html.includes("NODE01 operations"));
+assert.ok(html.includes("node-register-form"));
+assert.ok(html.includes("job-submit-form"));
+assert.ok(html.includes("agent-token/revoke"));
+assert.ok(html.includes("Complete security review"));
 assert.ok(html.includes("https://yfawrenhudjomhnglfhq.supabase.co"));
 assert.ok(html.includes("Content-Security-Policy"));
 assert.ok(!html.includes('href="./styles.css"'));
