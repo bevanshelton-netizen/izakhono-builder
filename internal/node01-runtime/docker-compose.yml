@@ -4,7 +4,7 @@ services:
     container_name: izakhono-node01
     restart: unless-stopped
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     environment:
       NODE_ID: NODE01
       PORT: 8090
