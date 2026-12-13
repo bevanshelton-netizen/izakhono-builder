@@ -92,3 +92,10 @@ To enrol a previously registered NODE01-SW runtime for outbound health reporting
 The runtime initiates outbound HTTPS heartbeats; no inbound management port is needed. Do not put tokens in source files, Docker images, command-line arguments, or logs. The gateway must already be deployed with the exact node ID/token mapping, and the node must be registered by an authorised control-plane operator. Supplying only some of the required variables is a configuration error. Without these variables, the local runtime operates independently and does not contact the control plane.
 
 The current heartbeat reports liveness and revision only. It does not accept remote jobs or execute commands from the gateway.
+
+
+## Shared IZAKHONO ONE job queue — development status
+
+NODE01-SW source now has a corresponding IZAKHONO ONE durable job queue design. The control plane stores typed jobs centrally, uses a database-backed atomic lease for node claims, and records job events. Only the currently reviewed tasks `node.inspect` and `workspace.create` are accepted; workspace creation requires owner approval. No arbitrary shell commands are accepted.
+
+The shared queue schema is supplied as a migration under `supabase/migrations/`. It is not automatically applied by this runtime and must be reviewed and applied through the authorised Supabase migration process. A dedicated node token and a fresh node heartbeat are required before a node can claim a job. The node-agent polling/execution/completion loop is still a separate integration step; a claim API alone does not mean remote work is being executed.
