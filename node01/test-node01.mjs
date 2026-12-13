@@ -58,6 +58,9 @@ try {
     const recoveredJob = await response.json();
     assert.equal(recoveredJob.status, 'succeeded');
     assert.ok(recoveredJob.recovered_at);
+    const remoteA = await recovered.executeRemoteTask('workspace.create',{name:'remote-workspace'},{jobId:'remote-job-idempotency-1'});
+    const remoteB = await recovered.executeRemoteTask('workspace.create',{name:'remote-workspace'},{jobId:'remote-job-idempotency-1'});
+    assert.equal(remoteA.id,remoteB.id,'replayed shared jobs must return the same workspace');
     console.log('NODE01_RESTART_RECOVERY_TEST=PASS');
   } finally { await recovered.close(); }
 } finally {
