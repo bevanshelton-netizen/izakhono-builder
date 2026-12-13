@@ -8,6 +8,8 @@ on:
       - "tsconfig.json"
       - "registry/wrangler.jsonc"
       - ".github/workflows/registry-ci.yml"
+      - ".github/workflows/deploy-registry-production.yml"
+      - "scripts/validate-iro-deploy-config.mjs"
   pull_request:
     paths:
       - "registry/**"
@@ -33,6 +35,8 @@ jobs:
       - run: npm run registry:github-verifier-test
       - run: npm run registry:test
       - run: npm run registry:dry
+      - name: Validate IRO production deployment configuration
+        run: node scripts/validate-iro-deploy-config.mjs
       - name: Validate IRO D1 migration schema
         run: |
           python3 - <<'PY'
