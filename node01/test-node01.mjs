@@ -45,7 +45,9 @@ try {
   assert.equal(duplicate.job.id, created.job.id);
 
   const saved = JSON.parse(await fs.readFile(path.join(root, 'jobs.json'), 'utf8'));
-  assert.equal(saved[0].status, 'succeeded');
+  assert.equal(saved.version, 2);
+  assert.equal(saved.jobs[0].status, 'succeeded');
+  assert.equal(saved.idempotency[0].key, 'workspace-1');
   console.log('NODE01_DURABLE_JOBS_TEST=PASS');
 
   const corruptRoots = [
@@ -53,6 +55,7 @@ try {
     { name:'invalid-record', content:JSON.stringify([{id:'bad',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) },
     { name:'unknown-task', content:JSON.stringify([{id:'11111111-1111-4111-8111-111111111111',task:'shell.exec',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) },
     { name:'invalid-log', content:JSON.stringify([{id:'22222222-2222-4222-8222-222222222222',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),logs:[{level:'debug',message:'unexpected'}]}]) },
+    { name:'invalid-idempotency-ledger', content:JSON.stringify({version:2,jobs:[],idempotency:[{key:'bad',job_id:'not-a-uuid',created_at:new Date().toISOString()}]}) },
     { name:'duplicate-idempotency-key', content:JSON.stringify([
       {id:'33333333-3333-4333-8333-333333333333',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),idempotency_key:'duplicate-key',logs:[]},
       {id:'44444444-4444-4444-8444-444444444444',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),idempotency_key:'duplicate-key',logs:[]}
@@ -68,6 +71,43 @@ try {
     );
   }
   console.log('NODE01_JOB_STORE_VALIDATION_TEST=PASS');
+
+
+  const boundedRoot = path.join(root, 'bounded-history');
+  await fs.mkdir(boundedRoot, { recursive: true });
+  const seededJobs = Array.from({ length: 2000 }, (_, index) => ({
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-' + String(index).padStart(12, '0'),
+    task: 'node.inspect', input: {}, status: 'succeeded',
+    created_at: new Date(Date.now() - (2000 - index) * 1000).toISOString(), logs: []
+  }));
+  const retainedId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const retainedKey = { key: 'retained-after-prune', job_id: retainedId, created_at: new Date().toISOString() };
+  await fs.writeFile(path.join(boundedRoot, 'jobs.json'), JSON.stringify({
+    version: 2, jobs: seededJobs, idempotency: [retainedKey]
+  }));
+  const bounded = await createNode01Server({ root: boundedRoot, token, host: '127.0.0.1', port: 0 });
+  try {
+    const boundedBase = 'http://127.0.0.1:' + bounded.address.port;
+    response = await fetch(boundedBase + '/api/v1/jobs', {
+      method: 'POST', headers: { ...auth, 'idempotency-key': 'new-key' },
+      body: JSON.stringify({ task: 'node.inspect' })
+    });
+    assert.equal(response.status, 202);
+    const afterPrune = JSON.parse(await fs.readFile(path.join(boundedRoot, 'jobs.json'), 'utf8'));
+    assert.equal(afterPrune.jobs.length, 2000);
+    assert.equal(afterPrune.jobs.some(job => job.id === seededJobs[0].id), false, 'oldest terminal job should be pruned first');
+    assert.equal(afterPrune.idempotency.some(entry => entry.key === 'retained-after-prune'), true);
+    response = await fetch(boundedBase + '/api/v1/jobs', {
+      method: 'POST', headers: { ...auth, 'idempotency-key': 'retained-after-prune' },
+      body: JSON.stringify({ task: 'node.inspect' })
+    });
+    const retainedDuplicate = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(retainedDuplicate.duplicate, true);
+    assert.equal(retainedDuplicate.job.id, retainedId);
+    assert.equal(retainedDuplicate.job.status, 'expired');
+    console.log('NODE01_BOUNDED_HISTORY_IDEMPOTENCY_TEST=PASS');
+  } finally { await bounded.close(); }
 
   const recoveryRoot = path.join(root, 'recovery');
   await fs.mkdir(recoveryRoot, { recursive: true });
