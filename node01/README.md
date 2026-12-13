@@ -143,3 +143,10 @@ This source implementation requires the shared queue migration to be applied and
 
 
 The IZAKHONO ONE owner registration workflow stores only a SHA-256 hash of the dedicated node-agent token. The outbound agent presents the one-time-issued token over HTTPS; the gateway verifies it against the active, non-revoked database credential record. Do not copy the raw token into source control or reuse a control-plane secret. The JSON node-token environment map is retained only for test/legacy adapters; the production Supabase adapter uses database-backed verification.
+
+
+## Owner Command Centre
+
+The owner Command Centre now contains source-level registration and operations controls for NODE01, including one-time token display, fleet state, owner security attestation, and the durable shared queue. It calls the authenticated IZAKHONO ONE Edge Function; the browser never receives the service-role key. Registration and job submission are blocked by owner/FORTRESS checks and node readiness. Security posture becomes ready only after the owner completes the explicit baseline checklist; that status is labelled owner-attested, not independently verified.
+
+These UI and Edge Function changes remain source-only until their approved deployment. The durable queue schema migration must be applied before queue reads or writes can work in production.
