@@ -2,7 +2,8 @@
 """Deterministic end-to-end Provisioner service and acceptance smoke tests."""
 from __future__ import annotations
 
-from adapter_catalog import CAPABILITY_TO_ADAPTER, build_catalog
+from adapter_catalog import CAPABILITY_TO_ADAPTER
+from test_adapter_fixtures import build_verified_test_adapters
 from job_queue import JobQueue
 from job_store import MemoryJobStore
 from service import CreateJobRequest, ProvisionerService, ServiceError
@@ -24,7 +25,7 @@ def registry():
 def main() -> None:
     store = MemoryJobStore()
     queue = JobQueue(store)
-    service = ProvisionerService(store, queue, build_catalog(), registry())
+    service = ProvisionerService(store, queue, build_verified_test_adapters(), registry())
     request = CreateJobRequest(
         "tenant-smoke", "order-001",
         {"payment_id": "pay-1", "amount": 548, "currency": "ZAR", "verified": True},
@@ -56,7 +57,7 @@ def main() -> None:
     failed_store = MemoryJobStore()
     failed_queue = JobQueue(failed_store)
     failing = ProvisionerService(
-        failed_store, failed_queue, build_catalog(), registry()
+        failed_store, failed_queue, build_verified_test_adapters(), registry()
     )
     created = failing.create_job(CreateJobRequest(
         "tenant-fail", "order-003",
