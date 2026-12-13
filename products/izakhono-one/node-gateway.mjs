@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { createNodeControlApi } from './services/node-control-api.mjs';
 
 const internalPort = Number(process.env.PORT || 8781);
@@ -28,7 +29,11 @@ const readJson = async req => {
   for await (const chunk of req) { size += chunk.length; if (size > 65536) return {ok:false,status:413,error:'payload_too_large'}; chunks.push(chunk); }
   try { return {ok:true,value:JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')}; } catch { return {ok:false,status:400,error:'invalid_json'}; }
 };
-const controlAuth = headers => String(headers.authorization || '').trim() === `Bearer ${controlToken}`;
+const controlAuth = headers => {
+  const supplied=Buffer.from(String(headers.authorization || '').replace(/^Bearer\\s+/i,''));
+  const expected=Buffer.from(controlToken);
+  return expected.length>0 && supplied.length===expected.length && crypto.timingSafeEqual(supplied,expected);
+};
 const forward = async (req,res) => {
   try {
     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await new Promise((resolve,reject)=>{ const chunks=[]; req.on('data',c=>chunks.push(c)); req.on('end',()=>resolve(Buffer.concat(chunks))); req.on('error',reject); });
