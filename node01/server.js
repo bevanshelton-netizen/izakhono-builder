@@ -127,7 +127,10 @@ export async function createNode01Server({ root = './node01-data', token = proce
         return json(res, 200, { ok: true, node: 'NODE01-SW', version: '0.2.0', status: 'ready' });
       }
       const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      if (!token || !sameSecret(supplied, token)) return json(res, 401, { ok: false, error: 'authentication_required' });
+      const scoped = verifyScopedToken(supplied, { secret: signingSecret, nodeId });
+      const isAdmin = Boolean(token && sameSecret(supplied, token));
+      if (!scoped && !isAdmin) return json(res, 401, { ok: false, error: 'authentication_required' });
+      const requireScope = scope => isAdmin || hasScope(scoped, scope);
       if (!requireScope('node.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'GET' && url.pathname === '/api/v1/tasks') return json(res, 200, { tasks: [
         { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },
