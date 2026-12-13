@@ -77,3 +77,18 @@ Jobs and workspaces are stored under `NODE01_ROOT` (default `./node01-data`). Do
 ## Current scope and next gates
 
 This is a single-runtime durable task foundation, not yet a multi-node fleet orchestrator. Next gates are signed node enrolment, scoped node identity, mTLS/short-lived credentials, policy-controlled task adapters, a durable shared queue for multi-instance operation, fleet rollout controls, and integration with IZAKHONO ONE Operations. Do not describe fleet control or production remote execution as live until those gates are implemented and verified.
+
+
+## Outbound IZAKHONO ONE heartbeat (optional)
+
+To enrol a previously registered NODE01-SW runtime for outbound health reporting, configure all of these values in its protected runtime environment:
+
+- `IZAKHONO_CONTROL_PLANE_URL=https://<owned-gateway-host>`
+- `NODE01_NODE_ID=<pre-registered-node-id>`
+- `NODE01_AGENT_TOKEN=<dedicated-node-token>`
+- Optional: `NODE01_HEARTBEAT_INTERVAL_MS=30000`
+- Optional: `GIT_COMMIT_SHA=<deployed-source-revision>`
+
+The runtime initiates outbound HTTPS heartbeats; no inbound management port is needed. Do not put tokens in source files, Docker images, command-line arguments, or logs. The gateway must already be deployed with the exact node ID/token mapping, and the node must be registered by an authorised control-plane operator. Supplying only some of the required variables is a configuration error. Without these variables, the local runtime operates independently and does not contact the control plane.
+
+The current heartbeat reports liveness and revision only. It does not accept remote jobs or execute commands from the gateway.
