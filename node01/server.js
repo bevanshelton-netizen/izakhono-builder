@@ -58,17 +58,25 @@ export async function createNode01Server({ root = './node01-data', token = proce
     const saved = JSON.parse(await fs.readFile(jobsFile, 'utf8'));
     if (!Array.isArray(saved) || saved.length > MAX_JOBS) throw new Error('invalid_job_store');
     const seenIds = new Set();
+    const seenIdempotencyKeys = new Set();
     for (const job of saved) {
       if (!job || typeof job !== 'object' || Array.isArray(job) ||
           typeof job.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(job.id) || seenIds.has(job.id) ||
           !SAFE_TASKS.has(job.task) ||
           !['queued', 'running', 'succeeded', 'failed', 'cancelled'].includes(job.status) ||
           !job.input || typeof job.input !== 'object' || Array.isArray(job.input) ||
-          typeof job.created_at !== 'string' ||
-          (job.logs !== undefined && (!Array.isArray(job.logs) || job.logs.length > MAX_LOGS))) {
+          typeof job.created_at !== 'string' || !job.created_at ||
+          (job.idempotency_key !== undefined && job.idempotency_key !== null &&
+            (typeof job.idempotency_key !== 'string' || !job.idempotency_key || job.idempotency_key.length > 120 ||
+             seenIdempotencyKeys.has(job.idempotency_key))) ||
+          (job.logs !== undefined && (!Array.isArray(job.logs) || job.logs.length > MAX_LOGS ||
+            job.logs.some(log => !log || typeof log !== 'object' || Array.isArray(log) ||
+              typeof log.at !== 'string' || !['info', 'warn', 'error'].includes(log.level) ||
+              typeof log.message !== 'string' || log.message.length > 500)))) {
         throw new Error('invalid_job_record');
       }
       seenIds.add(job.id);
+      if (job.idempotency_key) seenIdempotencyKeys.add(job.idempotency_key);
     }
     jobs = saved;
   } catch (error) {
