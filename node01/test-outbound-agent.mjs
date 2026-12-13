@@ -17,6 +17,7 @@ assert.equal(result.ok, true);
 assert.equal(calls.length, 1);
 assert.equal(calls[0].url, 'https://control.example.test/api/nodes/node01-sw-prod/heartbeat');
 assert.equal(calls[0].options.method, 'POST');
+assert.equal(calls[0].options.redirect, 'error');
 assert.equal(calls[0].options.headers.authorization, 'Bearer test-agent-secret');
 const body = JSON.parse(calls[0].options.body);
 assert.equal(body.node_id, 'node01-sw-prod');
