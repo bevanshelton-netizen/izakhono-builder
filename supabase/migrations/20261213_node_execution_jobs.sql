@@ -74,6 +74,7 @@ begin
   select id into claimed_id
   from one.node_jobs
   where node_id = p_node_id
+    and exists (select 1 from one.node_registry n where n.node_id = p_node_id and n.state = 'ready' and n.health = 'healthy' and n.security_posture = 'ready')
     and (
       status = 'queued'
       or (status = 'running' and lease_expires_at < now() and attempts < max_attempts)
