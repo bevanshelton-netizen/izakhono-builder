@@ -18,7 +18,13 @@ export function createOutboundHeartbeatAgent({
   if (!base || !id || !secret || typeof fetchImpl !== 'function') {
     throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
   }
-  const target = new URL(`/api/nodes/${encodeURIComponent(id)}/heartbeat`, base);
+  let controlPlane;
+  try { controlPlane = new URL(base); } catch { throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID'); }
+  if (controlPlane.protocol !== 'https:' || controlPlane.username || controlPlane.password ||
+      controlPlane.search || controlPlane.hash || !/^[a-zA-Z0-9._-]{1,120}$/.test(id)) {
+    throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
+  }
+  const target = new URL(`/api/nodes/${encodeURIComponent(id)}/heartbeat`, controlPlane);
   let timer = null;
   let stopped = false;
   let running = false;
