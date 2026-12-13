@@ -1,5 +1,6 @@
 const base = process.env.NODE01_URL || 'http://127.0.0.1:8940';
-const auth = process.env.NODE01_TOKEN ? { authorization: `Bearer ${process.env.NODE01_TOKEN}` } : {};
+if (!process.env.NODE01_TOKEN) throw new Error('NODE01_TOKEN is required for authenticated smoke tests');
+const auth = { authorization: `Bearer ${process.env.NODE01_TOKEN}` };
 
 async function request(path, options = {}) {
   const response = await fetch(`${base}${path}`, {
