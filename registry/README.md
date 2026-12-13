@@ -42,6 +42,8 @@ The persistent registry worker has a separately gated GitHub Actions workflow at
 
 Use the same `REGISTRY_TOKEN` in the trusted IRO diagnostics publisher environment. Never commit it or place it in a URL. The deployment workflow does not create storage buckets, configure independent replicas, or certify disaster recovery. After deployment, verify the public HTTPS worker route, authenticated status endpoint, D1 migration state, and an end-to-end diagnostics publish/read cycle before marking the control plane operational.
 
+The public `GET /healthz` endpoint is intentionally minimal and contains no customer data or secret material. It verifies D1 reachability and confirms that the IRO status table exists. The production deployment workflow checks this endpoint over HTTPS and verifies that unauthenticated control-plane status requests are rejected while authenticated requests succeed.
+
 ## Authority boundary
 
 A self-built registry does not automatically become a public TLD authority. Public .co.za service requires the applicable authoritative registry/registrar relationship and successful end-to-end transaction verification. A future IZAKHONO-controlled gTLD would additionally require the applicable ICANN/IANA process and root-zone delegation.
