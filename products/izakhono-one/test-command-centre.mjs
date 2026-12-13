@@ -11,10 +11,10 @@ const authConfig = await readFile(new URL("public/supabase-config.js", root), "u
 const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8"));
 if (!html.includes("Content-Security-Policy") || !html.includes("script-src 'self'")) throw new Error("strict owner workspace CSP missing");
 if (/<script>/.test(html)) throw new Error("inline scripts are not allowed in the owner workspace");
-for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verify-form", "owner-content", "owner-auth-ui.js", "owner-claim-form", "supabase-config.js", "pillar-grid", "refresh-command", "command.js", "command.css"]) {
+for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verify-form", "owner-content", "owner-auth-ui.js", "owner-claim-form", "supabase-config.js", "pillar-grid", "refresh-command", "command.js", "command.css", "node-register-form", "node-list", "job-submit-form", "job-list", "node-token-panel"]) {
   if (!html.includes(marker)) throw new Error("command page missing " + marker);
 }
-for (const marker of ["/functions/v1/izakhono-one-api", "command_overview", "izakhono-one:owner-session:v1", "No service has been marked ready"]) {
+for (const marker of ["/functions/v1/izakhono-one-api", "command_overview", "izakhono-one:owner-session:v1", "No service has been marked ready", "node_fleet", "job_queue", "nodeControl(\"/api/jobs\""]) {
   if (!js.includes(marker)) throw new Error("command client missing " + marker);
 }
 new Function(js);
