@@ -69,6 +69,12 @@ The token is entered in a masked prompt; do not paste it into chat, shell
 arguments, Git, issue trackers or logs. The script stores it in the protected
 runtime environment file and restarts the service.
 
+After the service starts, return to the Owner Command Centre, verify that the
+node has a fresh healthy heartbeat, and complete the explicit owner security
+attestation against the actual runtime configuration. The attestation is
+labelled owner-attested, not independently verified. The node must report
+healthy and security-ready before the control plane will release jobs to it.
+
 ## Verify
 
 ~~~bash
