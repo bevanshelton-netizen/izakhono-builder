@@ -35,6 +35,15 @@ try {
     headers:{authorization:'Bearer ' + issue(['jobs.read'])}
   });
   assert.equal(response.status,200);
+  response = await fetch(base + '/api/v1/tasks', {
+    headers:{authorization:'Bearer ' + issue(['node.read'])}
+  });
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).tasks.length,2);
+  response = await fetch(base + '/api/v1/not-a-route', {
+    headers:{authorization:'Bearer ' + issue(['node.read'])}
+  });
+  assert.equal(response.status,404);
   response = await fetch(base + '/api/v1/node', {
     headers:{authorization:'Bearer ' + issue(['node.read'],now-1)}
   });
