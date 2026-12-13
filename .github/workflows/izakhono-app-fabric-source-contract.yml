@@ -1,0 +1,37 @@
+name: IZAKHONO APP FABRIC Gateway Source Contract
+
+on:
+  pull_request:
+    paths:
+      - "infra/app-fabric-runtime/external/izakhono-gateway-event.ts"
+      - ".github/workflows/izakhono-app-fabric-source-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check gateway source
+        run: deno check infra/app-fabric-runtime/external/izakhono-gateway-event.ts
+      - name: Assert payment boundary and preserved live services
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs');
+          const s = fs.readFileSync('infra/app-fabric-runtime/external/izakhono-gateway-event.ts', 'utf8');
+          const guard = s.indexOf("if(incomingEventType==='payment.confirmed')");
+          const bridge = s.indexOf("if(body?.fabric_bridge===true");
+          if (guard < 0 || bridge < 0 || guard > bridge) throw new Error('Public payment-confirmation guard missing or misplaced');
+          for (const token of ['SUPABASE_SECRET_KEYS.default','CALLBACK_HTML','callbackRequest','fortressRoute','fortressHealth','fortressReplay','faisready_professional_exam_leads','izakhono_fabric_external_events','izakhono_fabric_external_opportunities']) {
+            if (!s.includes(token)) throw new Error('Required reconciled capability missing: ' + token);
+          }
+          const map = s.match(/const fabricPlatforms:[\\s\\S]*?const exactFabricOrigins/);
+          if (!map || (map[0].match(/^\\s{2}"[^"]+"\\s*:/gm) || []).length < 25) throw new Error('Public platform allowlist is incomplete');
+          console.log('Gateway source contract checks passed');
+          NODE
