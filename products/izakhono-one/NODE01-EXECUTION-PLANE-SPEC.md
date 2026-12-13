@@ -227,3 +227,12 @@ Tests now cover heartbeat payloads, outbound job claim, typed execution, complet
 ## 14. Credential handoff alignment
 
 The NODE01 gateway's agent-authentication path now verifies the SHA-256 hash of the presented node token against the active, non-revoked `one.node_agent_credentials` record using the Supabase service-role adapter and a constant-time hash comparison. This aligns the standalone gateway with the existing owner registration flow in the `izakhono-one-api` Edge Function, which returns a newly generated node token once and persists only its hash. The old JSON environment token map remains a compatibility fallback only for stores without the database credential verifier; the production Supabase store uses the database verifier. The gateway no longer requires a raw node-token map at startup.
+
+
+## 15. Owner Command Centre integration
+
+The IZAKHONO ONE owner Command Centre source now includes node registration, a one-time agent-token display/copy panel, node health and security posture, a typed job submission form, queued-job visibility, approval and cancellation actions. The browser calls the owner-authenticated `izakhono-one-api` Edge Function; it does not receive the Supabase service-role key. The Edge Function performs server-side owner authentication, FORTRESS checks, node freshness checks, job allowlisting, audit-before-activation and approval gates. The Edge Function overview reports node fleet and job queue availability separately so an unapplied queue migration is shown as unavailable rather than as an empty healthy queue.
+
+A separate owner security review action requires all nine baseline controls to be explicitly attested before the node's security posture can be marked ready. The resulting metadata is labelled `owner_attested` and `independent_verification:false`; it is an owner attestation, not proof from an independent assessor. Only after a fresh agent heartbeat and ready security posture will the node appear as a job target.
+
+The UI and Edge Function changes are in source control. They are not yet deployed to the hosted Edge Function or public owner shell. The queue migration is not applied to Supabase. Do not treat the Command Centre UI as live until those deployment and database gates are completed and independently checked.
