@@ -130,7 +130,8 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
     async finishJob(jobId,nodeId,leaseOwner,outcome = {}) {
       const status=outcome.status==='succeeded'?'succeeded':'failed';
       const payload={status,result:outcome.result||null,error_code:outcome.error_code||null,finished_at:new Date().toISOString(),updated_at:new Date().toISOString(),lease_expires_at:null};
-      const target=`${jobs}?id=eq.${encodeURIComponent(jobId)}&node_id=eq.${encodeURIComponent(nodeId)}&lease_owner=eq.${encodeURIComponent(leaseOwner)}&status=eq.running`;
+      const leaseValidAfter=encodeURIComponent(new Date().toISOString());
+      const target=`${jobs}?id=eq.${encodeURIComponent(jobId)}&node_id=eq.${encodeURIComponent(nodeId)}&lease_owner=eq.${encodeURIComponent(leaseOwner)}&status=eq.running&lease_expires_at=gt.${leaseValidAfter}`;
       const result=await request(target,{method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify(payload)});
       if(!result.ok) return {ok:false,reason:result.reason,status:result.status};
       return {ok:true,job:result.body?.[0]||null};
