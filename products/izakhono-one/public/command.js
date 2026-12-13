@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 let pendingJobIdempotencyKey = null;
+let pendingJobFingerprint = null;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 const pillarNames = {
   search: ["IZAKHONO SEARCH", "African-first discovery and search", "⌕"],
@@ -226,11 +227,14 @@ $("#job-submit-form").addEventListener("submit",async event=>{
  $("#job-submit-message").textContent="Submitting typed job to the shared queue…";
  try{
   const task=$("#job-task-select").value;
-  const payload={node_id:$("#job-node-select").value,task,input:task==="workspace.create"?{name:$("#job-workspace-name").value.trim()}: {},idempotency_key:pendingJobIdempotencyKey||(pendingJobIdempotencyKey=crypto.randomUUID())};
+  const payload={node_id:$("#job-node-select").value,task,input:task==="workspace.create"?{name:$("#job-workspace-name").value.trim()}: {}};
+  const fingerprint=JSON.stringify(payload);
+  if(fingerprint!==pendingJobFingerprint){pendingJobFingerprint=fingerprint;pendingJobIdempotencyKey=crypto.randomUUID();}
+  payload.idempotency_key=pendingJobIdempotencyKey;
   const result=await nodeControl("/api/jobs","POST",payload);
   $("#job-submit-message").textContent=result.duplicate?"Existing idempotent job returned.":"Job "+result.job.id+" submitted as "+result.job.status+".";
   await refresh();
-  pendingJobIdempotencyKey=null;
+  pendingJobIdempotencyKey=null;pendingJobFingerprint=null;
  }catch(error){$("#job-submit-message").textContent=String(error.message||error);}
  finally{button.disabled=false;}
 });
