@@ -50,7 +50,12 @@ try {
   const corruptRoots = [
     { name:'invalid-json', content:'{"not":"an array"}' },
     { name:'invalid-record', content:JSON.stringify([{id:'bad',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) },
-    { name:'unknown-task', content:JSON.stringify([{id:'11111111-1111-4111-8111-111111111111',task:'shell.exec',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) }
+    { name:'unknown-task', content:JSON.stringify([{id:'11111111-1111-4111-8111-111111111111',task:'shell.exec',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) },
+    { name:'invalid-log', content:JSON.stringify([{id:'22222222-2222-4222-8222-222222222222',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),logs:[{level:'debug',message:'unexpected'}]}]) },
+    { name:'duplicate-idempotency-key', content:JSON.stringify([
+      {id:'33333333-3333-4333-8333-333333333333',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),idempotency_key:'duplicate-key',logs:[]},
+      {id:'44444444-4444-4444-8444-444444444444',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),idempotency_key:'duplicate-key',logs:[]}
+    ]) }
   ];
   for (const fixture of corruptRoots) {
     const corruptRoot = path.join(root, fixture.name);
