@@ -314,6 +314,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method==='GET' && p==='/control-center') return html(res,'control-center.html');
     if (req.method==='GET' && p==='/broadcast') return html(res,'broadcast.html');
     if (req.method==='GET' && p==='/creator') return html(res,'creator.html');
+    if (req.method==='GET' && p==='/library') return html(res,'library.html');
     if (req.method==='GET' && p==='/advertise') return html(res,'advertise.html');
     return json(res,404,{ok:false,error:'not_found'});
   } catch (err) { return json(res,err?.statusCode||400,{ok:false,error:err?.message||'bad_request'}); }
