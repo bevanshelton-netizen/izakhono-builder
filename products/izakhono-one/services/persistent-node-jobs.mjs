@@ -78,10 +78,14 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     if(!jobId) return {ok:false,status:400,reason:'job_id_required'};
     const gate=authorizeRequest({principal:{id:'izakhono-control',role:'owner',type:'control-plane',authenticated:true,verified:true},action:'approve',resource:`service:node-jobs:${jobId}`,sensitive:true});
     if(gate.decision!=='allow') return {ok:false,status:gate.decision==='review'?202:403,reason:`fortress_${gate.decision}`,gate};
+    const current=await store.getJob(jobId);
+    if(!current.ok) return {ok:false,status:503,reason:current.reason};
+    if(!current.job || current.job.status!=='awaiting_approval') return {ok:false,status:409,reason:'job_not_awaiting_approval'};
+    const audit=await store.appendJobEvent({job_id:jobId,node_id:current.job.node_id,event_type:'job.approval_authorized',correlation_id:current.job.correlation_id,payload:{approved_by:'izakhono-owner'}});
+    if(!audit?.ok) return {ok:false,status:503,reason:'job_audit_persistence_failed'};
     const result=await store.approveJob(jobId,'izakhono-owner');
     if(!result.ok) return {ok:false,status:503,reason:result.reason};
     if(!result.job) return {ok:false,status:409,reason:'job_not_awaiting_approval'};
-    await store.appendJobEvent({job_id:jobId,node_id:result.job.node_id,event_type:'job.approved',correlation_id:result.job.correlation_id,payload:{approved_by:result.job.approved_by}});
     return {ok:true,job:result.job,gate};
   }
 
@@ -89,10 +93,14 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
     const jobId=clean(input.job_id,64);
     if(!jobId) return {ok:false,status:400,reason:'job_id_required'};
+    const current=await store.getJob(jobId);
+    if(!current.ok) return {ok:false,status:503,reason:current.reason};
+    if(!current.job || !['submitted','awaiting_approval','queued'].includes(current.job.status)) return {ok:false,status:409,reason:'job_not_cancellable'};
+    const audit=await store.appendJobEvent({job_id:jobId,node_id:current.job.node_id,event_type:'job.cancel_requested',correlation_id:current.job.correlation_id,payload:{}});
+    if(!audit?.ok) return {ok:false,status:503,reason:'job_audit_persistence_failed'};
     const result=await store.cancelJob(jobId);
     if(!result.ok) return {ok:false,status:503,reason:result.reason};
     if(!result.job) return {ok:false,status:409,reason:'job_not_cancellable'};
-    await store.appendJobEvent({job_id:jobId,node_id:result.job.node_id,event_type:'job.cancelled',correlation_id:result.job.correlation_id,payload:{}});
     return {ok:true,job:result.job};
   }
 
