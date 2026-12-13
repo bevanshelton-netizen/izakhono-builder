@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { startOutboundAgentFromEnv } from './outbound-agent.js';
 
 const MAX_BODY = 16 * 1024;
 const MAX_LOGS = 100;
@@ -206,4 +207,5 @@ if (isMain) {
   console.log('NODE01_EXECUTION=ALLOWLISTED_TASKS_ONLY');
   console.log('NODE01_PERSISTENT_JOBS=READY');
   console.log('NODE01_PORT=' + port);
+  startOutboundAgentFromEnv();
 }
