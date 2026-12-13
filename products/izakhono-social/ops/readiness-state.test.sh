@@ -61,3 +61,15 @@ set -e
 [[ "$state_code" -eq 4 && "$promotion_code" -eq 2 ]] || { echo "mismatched runtime evidence was not rejected" >&2; exit 1; }
 
 echo '[PASS] readiness gates reject cross-runtime evidence'
+
+python3 - "$CONNECTA_EVIDENCE_ROOT/runtime.ok" <<'PY'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p,encoding='utf-8')); d['evidence_source']='software-runtime-execution-untrusted'
+open(p,'w',encoding='utf-8').write(json.dumps(d))
+PY
+set +e
+bash "$EVIDENCE" >/dev/null 2>&1
+spoof_code=$?
+set -e
+[[ "$spoof_code" -eq 4 ]] || { echo "spoofed evidence source was not rejected" >&2; exit 1; }
+echo '[PASS] readiness gates require exact evidence-source identity'
