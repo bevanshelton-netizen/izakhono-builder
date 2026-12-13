@@ -1,0 +1,31 @@
+name: IZAKHONO CLOUD CI
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-cloud/**"
+      - ".github/workflows/izakhono-cloud-ci.yml"
+  push:
+    branches:
+      - main
+      - "feat/izakhono-cloud-provider-platform-v1"
+    paths:
+      - "products/izakhono-cloud/**"
+      - ".github/workflows/izakhono-cloud-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run deterministic cloud foundation tests
+        run: node --test products/izakhono-cloud/test/*.test.mjs
