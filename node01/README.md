@@ -99,3 +99,23 @@ The current heartbeat reports liveness and revision only. It does not accept rem
 NODE01-SW source now has a corresponding IZAKHONO ONE durable job queue design. The control plane stores typed jobs centrally, uses a database-backed atomic lease for node claims, and records job events. Only the currently reviewed tasks `node.inspect` and `workspace.create` are accepted; workspace creation requires owner approval. No arbitrary shell commands are accepted.
 
 The shared queue schema is supplied as a migration under `supabase/migrations/`. It is not automatically applied by this runtime and must be reviewed and applied through the authorised Supabase migration process. A dedicated node token and a fresh node heartbeat are required before a node can claim a job. The node-agent polling/execution/completion loop is still a separate integration step; a claim API alone does not mean remote work is being executed.
+
+
+## Short-lived scoped access tokens
+
+The runtime supports HMAC-SHA256 signed access tokens in addition to the static administrative bearer token used for local bootstrap and break-glass administration. Configure `NODE01_TOKEN_SIGNING_SECRET` with at least 32 random bytes and set the exact `NODE01_NODE_ID` expected in token claims. Never commit the signing secret.
+
+A token has the form `v1.<base64url-json-claims>.<base64url-hmac>`. Claims must include:
+- `aud: "node01-sw"`
+- `sub: <exact NODE01_NODE_ID>`
+- `jti: <unique token identifier, at least 12 characters>`
+- `iat` and `exp` as Unix seconds; maximum lifetime is 15 minutes
+- `scopes`, containing only approved scopes: `node.read`, `workspace.read`, `workspace.write`, `jobs.read`, `jobs.write`, `jobs.cancel`
+
+The runtime rejects expired, not-yet-valid, incorrectly signed, wrong-node, overlong, unknown-scope and revoked tokens. Insufficient scope returns HTTP 403; invalid or expired credentials return HTTP 401.
+
+### Revocation
+
+To revoke a scoped token, add its `jti` to the JSON array in `NODE01_ROOT/revoked-token-ids.json`. The runtime checks this file on each authenticated request, so the change takes effect without restarting the service. Keep this file writable only by trusted host administrators and include it in protected backups. If the revocation file exists but is malformed or unreadable, scoped authentication fails closed with HTTP 503.
+
+The existing `NODE01_CONTROL_TOKEN` remains a full-administrator compatibility credential. Protect it as a break-glass secret, rotate it through the host secret manager, and do not issue it to routine workloads. Scoped-token support does not yet provide a token-issuance service; an authorised control-plane issuer must sign tokens with the matching secret. No remote task execution is enabled by this change.
