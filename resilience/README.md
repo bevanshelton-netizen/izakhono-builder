@@ -81,6 +81,10 @@ The adapter is provider-neutral and dependency-injected. A production host must 
 
 The gate is an injected integration component: the host must supply the authenticated principal and a durable FORTRESS audit store. It does not create user identities, authenticate sessions, or itself execute a restore.
 
+### Read-only recovery readiness diagnostics
+
+`recovery-diagnostics.mjs` runs provider-neutral checks for independently attested storage, two-domain replication identity, KMS health, signed evidence-ledger integrity, database snapshot-adapter readiness, and selected recovery-object checksums. It returns a structured `ready`, `degraded` or `unconfigured` result with per-check outcomes. It is deliberately read-only: it does not repair storage, unwrap keys, trigger restores or change recovery-point state. Providers must implement explicit health/attestation contracts; absent contracts are reported as failed checks rather than inferred healthy.
+
 ### Database consistency snapshot contract
 
 `database-consistency.mjs` defines a provider-neutral snapshot orchestration contract. An adapter must begin a database-native consistent snapshot, export one or more objects, verify the export against the same snapshot and transaction identifiers, and close the snapshot session. The contract rejects empty exports, failed verification, mismatched transaction identity and invalid capture metadata. It always attempts to close the snapshot, including after export or verification failures.
