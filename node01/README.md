@@ -50,6 +50,20 @@ curl -X POST http://127.0.0.1:8940/api/v1/jobs \
   -d '{"task":"workspace.create","name":"project-alpha"}'
 ```
 
+## Outbound IZAKHONO ONE connection
+
+When the node has been registered in IZAKHONO ONE and a dedicated node-agent token has been issued, configure these environment variables in the deployment secret store:
+
+- `IZAKHONO_CONTROL_PLANE_URL`: the public HTTPS base URL of the IZAKHONO ONE node gateway.
+- `NODE01_NODE_ID`: the exact registered node identifier.
+- `NODE01_AGENT_TOKEN`: the dedicated credential for this node only.
+- `NODE01_HEARTBEAT_INTERVAL_MS`: defaults to 30 seconds.
+- `NODE01_JOB_POLL_INTERVAL_MS`: defaults to 5 seconds.
+
+The agent initiates outbound HTTPS requests only. It reports heartbeats, claims one centrally queued job at a time, executes only the reviewed typed task allowlist, and reports the result while it still owns the database lease. It never opens an inbound management port on the node. A retried `workspace.create` uses the shared job ID as its idempotency key, so an interrupted completion report does not create duplicate workspaces.
+
+Do not populate the node-agent token from another integration or reuse a control-plane credential. The gateway must already have the node registered and the dedicated token provisioned; otherwise the agent will remain disconnected and will not claim jobs.
+
 ## Run with Docker Compose
 
 Set `NODE01_CONTROL_TOKEN` in the deployment environment, then:
