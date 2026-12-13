@@ -138,6 +138,6 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     authorizeWorkload,
     recordDeployment,
     drain,
-    async listReady() { return store.listReady(); }
+    async listNodes() { return typeof store.listNodes === 'function' ? store.listNodes() : { ok: false, reason: 'node_list_not_supported' }; },\n    async listReady() { return store.listReady(); }
   };
 }
