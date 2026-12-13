@@ -55,8 +55,8 @@ function renderNodeOperations(fleet,queue) {
     const attestation=node.metadata?.security_attestation;
     if(attestation?.status==="owner_attested")details.textContent+=" · Owner-attested; not independently verified";
     card.append(title,details);
+    const actions=document.createElement("div");actions.className="ops-card-actions";
     if(node.security_posture!=="ready"&&!["draining","offline"].includes(node.state)){
-      const actions=document.createElement("div");actions.className="ops-card-actions";
       const attest=document.createElement("button");attest.type="button";attest.textContent="Complete security review";
       attest.addEventListener("click",async()=>{
         const confirmed=window.confirm("Confirm that this node has been checked for: non-root runtime; strong control token; dedicated node token; HTTPS-only outbound agent; loopback-only inbound binding; typed task allowlist; no shell execution; persistent data volume; bounded logs. This records an owner attestation, not independent verification.");
@@ -64,8 +64,28 @@ function renderNodeOperations(fleet,queue) {
         try{await nodeControl("/api/nodes/"+encodeURIComponent(node.node_id)+"/security","POST",{attestation:{non_root_runtime:true,strong_node_control_token:true,dedicated_agent_token:true,https_outbound_only:true,loopback_ingress:true,typed_task_allowlist:true,no_shell_execution:true,persistent_volume:true,bounded_logs:true}});await refresh();}
         catch(error){$("#node-register-message").textContent=String(error.message||error);attest.disabled=false;}
       });
-      actions.append(attest);card.append(actions);
+      actions.append(attest);
     }
+    const rotate=document.createElement("button");rotate.type="button";rotate.textContent="Rotate agent token";
+    rotate.addEventListener("click",async()=>{
+      const confirmed=window.confirm("Rotate the node's credential now? The currently installed token will stop working immediately. You must update NODE01_AGENT_TOKEN in the node's secret store.");
+      if(!confirmed)return;rotate.disabled=true;
+      try{
+        const result=await nodeControl("/api/nodes/"+encodeURIComponent(node.node_id)+"/agent-token","POST",{});
+        $("#node-token-value").value=result.node_token||"";$("#node-token-panel").hidden=!result.node_token;
+        $("#node-register-message").textContent="New token issued once. Update this node's secret store before its next heartbeat.";
+      }catch(error){$("#node-register-message").textContent=String(error.message||error);rotate.disabled=false;}
+    });
+    actions.append(rotate);
+    const revoke=document.createElement("button");revoke.type="button";revoke.textContent="Revoke agent token";
+    revoke.addEventListener("click",async()=>{
+      const confirmed=window.confirm("Revoke this node's active agent token? It will immediately lose gateway access until a new token is issued.");
+      if(!confirmed)return;revoke.disabled=true;
+      try{await nodeControl("/api/nodes/"+encodeURIComponent(node.node_id)+"/agent-token/revoke","POST",{});$("#node-register-message").textContent="Agent token revoked. The node can no longer authenticate.";await refresh();}
+      catch(error){$("#node-register-message").textContent=String(error.message||error);revoke.disabled=false;}
+    });
+    actions.append(revoke);
+    if(actions.childNodes.length)card.append(actions);
     nodeList.append(card);
     const fresh=node.last_seen_at&&Date.now()-Date.parse(node.last_seen_at)<90_000;
     if(node.state==="ready"&&node.health==="healthy"&&node.security_posture==="ready"&&fresh){
