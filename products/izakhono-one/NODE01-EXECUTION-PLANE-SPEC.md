@@ -236,3 +236,6 @@ The IZAKHONO ONE owner Command Centre source now includes node registration, a o
 A separate owner security review action requires all nine baseline controls to be explicitly attested before the node's security posture can be marked ready. The resulting metadata is labelled `owner_attested` and `independent_verification:false`; it is an owner attestation, not proof from an independent assessor. Only after a fresh agent heartbeat and ready security posture will the node appear as a job target.
 
 The UI and Edge Function changes are in source control. They are not yet deployed to the hosted Edge Function or public owner shell. The queue migration is not applied to Supabase. Do not treat the Command Centre UI as live until those deployment and database gates are completed and independently checked.
+
+
+Credential lifecycle controls are also present in the owner Edge Function and Command Centre: owners can rotate a node's agent token (new raw token displayed once) or revoke it. Rotation updates the active hash in `one.node_agent_credentials`; the prior token immediately stops authenticating. No SFG control credential is reused.
