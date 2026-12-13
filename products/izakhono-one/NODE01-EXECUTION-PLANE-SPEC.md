@@ -212,16 +212,16 @@ Current allowlist is deliberately narrow: `node.inspect` (queued without a mutat
 
 ### Important promotion boundary
 
-The migration is committed to source control but has **not** been applied to the live Supabase project. The API's queue adapter therefore remains unactivated against production until the migration is reviewed/applied and dedicated IZAKHONO credentials are provisioned. The NODE01 outbound agent now has a source implementation for heartbeat → claim → typed local execution → lease-owner completion. It reuses the local runtime's authenticated job API, forwards only allowlisted task IDs, uses the shared job ID as an idempotency key, and stops polling when the local runtime token is absent. A dedicated test exercises this complete request sequence. This is not yet production-verified end-to-end because the migration has not been applied, no node is enrolled, and dedicated credentials are not provisioned. The CI workflow has been extended to run the queue/control adapter tests; its current result must be checked before calling this stage verified.
+The queue and private-schema RPC bridge migrations are applied to the live Supabase project. The `izakhono-one-api` Edge Function is deployed at version 24. The NODE01 outbound agent uses the deployed Edge Function's authenticated `node_control` envelope for heartbeat, job claim and lease-owner completion. It reuses the local runtime's typed task executor, forwards only allowlisted task IDs, uses the shared job ID as an idempotency key, and does not open an inbound management port. The queue schema remains in private schema `one`; service-role-only SECURITY INVOKER RPCs are the only PostgREST bridge. CI passed for the NODE01-SW runtime and sovereign NODE01 contracts. Production execution is not yet end-to-end verified: the node registry is empty, no dedicated node-agent credential is provisioned, and no heartbeat has been received.
 
 
 ## 13. NODE01 outbound execution agent — implementation added
 
-The NODE01-SW runtime now starts an outbound-only agent when all three deployment settings are supplied: `IZAKHONO_CONTROL_PLANE_URL` (HTTPS only), `NODE01_NODE_ID`, and the node-specific `NODE01_AGENT_TOKEN`. The agent sends authenticated heartbeats, polls the shared queue through `POST /api/nodes/{node_id}/jobs/claim`, executes one leased job at a time through the local typed executor, and reports completion through `POST /api/nodes/{node_id}/jobs/{job_id}/complete`. The agent uses a unique process instance ID as its lease owner and refuses redirects. Heartbeats and polling use separate intervals; no inbound remote-management port is opened.
+The NODE01-SW runtime starts an outbound-only agent when `IZAKHONO_CONTROL_PLANE_URL` (the deployed HTTPS Edge Function URL), `NODE01_NODE_ID`, and the node-specific `NODE01_AGENT_TOKEN` are supplied. It sends authenticated heartbeats, claims one shared job at a time, executes it through the local typed executor, and reports completion using its unique process-instance lease owner. Requests are sent to the Edge Function as `action: node_control` envelopes carrying the internal `/api/nodes/{node_id}/...` route; no inbound remote-management port is opened.
 
 The shared task executor currently supports only `node.inspect` and `workspace.create`. Workspace creation derives a stable workspace suffix from the shared job UUID, making retry after a lost completion response idempotent. The agent does not execute shell commands or accept arbitrary scripts. Compose and README now expose the optional outbound settings without requiring them for local-only operation.
 
-Tests now cover heartbeat payloads, outbound job claim, typed execution, completion reporting and deterministic workspace replay. CI must pass on the resulting commit before this integration is treated as verified. Production still requires the reviewed migration to be applied, the node to be registered, and a dedicated node token to be issued. Those steps have not been performed.
+Tests now cover heartbeat payloads, outbound job claim, typed execution, completion reporting and deterministic workspace replay. CI passed on commit `2dd65ffdc978dbfa0551d466d13bec6f84e50a8b`. The migrations and Edge Function are deployed. Production still requires a real software node to be registered, a dedicated node token to be issued, the runtime secret to be installed, and a fresh heartbeat to be independently observed.
 
 
 ## 14. Credential handoff alignment
@@ -235,7 +235,17 @@ The IZAKHONO ONE owner Command Centre source now includes node registration, a o
 
 A separate owner security review action requires all nine baseline controls to be explicitly attested before the node's security posture can be marked ready. The resulting metadata is labelled `owner_attested` and `independent_verification:false`; it is an owner attestation, not proof from an independent assessor. Only after a fresh agent heartbeat and ready security posture will the node appear as a job target.
 
-The UI and Edge Function changes are in source control. They are not yet deployed to the hosted Edge Function or public owner shell. The queue migration is not applied to Supabase. Do not treat the Command Centre UI as live until those deployment and database gates are completed and independently checked.
+The Command Centre and Edge Function are deployed. The owner shell is served at `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api?command_centre=1`. The durable queue and private RPC bridge migrations are applied. Do not treat remote execution as live until a software node is registered, its dedicated credential is installed, and a fresh heartbeat and real job round-trip are verified.
 
 
 Credential lifecycle controls are also present in the owner Edge Function and Command Centre: owners can rotate a node's agent token (new raw token displayed once) or revoke it. Rotation updates the active hash in `one.node_agent_credentials`; the prior token immediately stops authenticating. No SFG control credential is reused.
+
+
+## 16. Database and Edge Function release evidence
+
+- Applied migrations: `node_execution_jobs`, `node_execution_jobs_private_rpc`, and `node_execution_jobs_private_rpc_fix`.
+- Queue tables `one.node_jobs` and `one.node_job_events` have RLS enabled; `anon` and `authenticated` have no table access.
+- `public.iz_one_node_jobs_control` is `SECURITY INVOKER`; execute is revoked from `PUBLIC`, `anon` and `authenticated`, and granted only to `service_role`. Its actions are explicitly allowlisted.
+- Supabase verification confirmed the RPC can list the private queue as `service_role`; a transaction-scoped integration probe exercised job creation, activation, lease claim, completion, approval, cancellation and agent-credential rotation/revocation, then rolled back all probe records.
+- Hosted `izakhono-one-api` Edge Function is ACTIVE at version 24, with `verify_jwt=false` matching the existing function configuration. The handler performs its own verified owner-session or node-agent credential authentication.
+- No node is currently registered; the registry and queue are empty. No production node token has been issued and no remote task has run.
