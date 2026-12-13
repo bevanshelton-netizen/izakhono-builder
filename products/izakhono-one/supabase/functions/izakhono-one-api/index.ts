@@ -561,6 +561,26 @@ async function nodeControl(req,b){
   if(!r.ok)return json({ok:false,reason:r.reason},r.status);
   return json({ok:true,nodes:Array.isArray(r.data)?r.data:[]});
  }
+ if(parts.length===4&&parts[0]==="api"&&parts[1]==="nodes"&&parts[3]==="security"&&method==="POST"){
+  const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
+  const nodeId=decodeURIComponent(parts[2]);
+  const gate=nodeFortress("manage","service:node-control:"+nodeId,true,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const checks=["non_root_runtime","strong_node_control_token","dedicated_agent_token","https_outbound_only","loopback_ingress","typed_task_allowlist","no_shell_execution","persistent_volume","bounded_logs"];
+  const attestation=payload.attestation&&typeof payload.attestation==="object"&&!Array.isArray(payload.attestation)?payload.attestation:{};
+  if(!checks.every(key=>attestation[key]===true))return json({ok:false,reason:"security_attestation_incomplete",required_checks:checks},400);
+  const current=await nodeControlNode(nodeId);
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  if(!current.node)return json({ok:false,reason:"node_not_registered"},404);
+  const timestamp=new Date().toISOString();
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.security.owner_attested",{checks,actor:principal.id,attested_at:timestamp});
+  if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
+  const metadata={...(current.node.metadata||{}),security_attestation:{status:"owner_attested",checks,actor:principal.id,attested_at:timestamp,independent_verification:false}};
+  const state=["draining","offline"].includes(String(current.node.state))?current.node.state:(current.node.health==="healthy"&&current.node.last_seen_at&&Date.now()-Date.parse(current.node.last_seen_at)<90000?"ready":"registered");
+  const saved=await nodeControlSave({...current.node,security_posture:"ready",state,metadata});
+  if(!saved.ok)return json({ok:false,reason:saved.reason},saved.status);
+  return json({ok:true,node:saved.node,security_attestation:"owner_attested_not_independently_verified",audit_event_recorded:true,gate});
+ }
  if(parts.length===3&&parts[0]==="api"&&parts[1]==="nodes"&&parts[2]==="register"&&method==="POST"){
   const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
   const gate=nodeFortress("manage","service:node-control:registry",true,principal);
