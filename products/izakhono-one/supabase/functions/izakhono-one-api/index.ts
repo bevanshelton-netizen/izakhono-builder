@@ -392,12 +392,38 @@ async function nodeDb(path,method="GET",body,prefer){
 async function nodeJobsDb(path,method="GET",body,prefer){
  if(!base||!secret)return{ok:false,status:503,data:null,reason:"node_jobs_database_not_configured"};
  try{
-  const headers={apikey:secret,authorization:"Bearer "+secret,"Content-Type":"application/json","Accept":"application/json","Accept-Profile":"one"};
-  if(method!=="GET")headers["Content-Profile"]="one";
-  if(prefer)headers.Prefer=prefer;
-  const r=await fetch(base+"/rest/v1/"+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+  const [resource,query=""]=String(path).split("?");
+  const params=new URLSearchParams(query);
+  const eq=value=>typeof value==="string"&&value.startsWith("eq.")?value.slice(3):null;
+  let action="",nodeId=eq(params.get("node_id")),jobId=eq(params.get("id")),payload=body&&typeof body==="object"?body:{};
+  if(resource==="node_registry"&&method==="GET")action="node_list_all";
+  else if(resource==="node_job_events"&&method==="POST")action="job_event_insert";
+  else if(resource==="node_jobs"&&method==="GET"){
+   if(jobId)action="job_get";
+   else if(params.has("idempotency_key")){action="job_find_idempotency";payload={idempotency_key:eq(params.get("idempotency_key"))};}
+   else action="job_list";
+  }else if(resource==="node_jobs"&&method==="POST")action="job_create";
+  else if(resource==="node_jobs"&&method==="PATCH"){
+   const status=params.get("status")||"";
+   if(status==="eq.submitted")action="job_activate";
+   else if(status==="eq.awaiting_approval")action="job_approve";
+   else if(status.startsWith("in."))action="job_cancel";
+  }else if(resource==="rpc/claim_node_job"&&method==="POST"){
+   action="job_claim";nodeId=payload.p_node_id||null;payload={lease_owner:payload.p_lease_owner,lease_seconds:payload.p_lease_seconds};
+  }else if(resource==="rpc/finish_node_job"&&method==="POST"){
+   action="job_finish";nodeId=payload.p_node_id||null;jobId=payload.p_job_id||null;
+   payload={lease_owner:payload.p_lease_owner,status:payload.p_status,result:payload.p_result,error_code:payload.p_error_code};
+  }else if(resource==="node_agent_credentials"&&method==="PATCH"){
+   action=payload.active===false?"agent_credential_revoke":"agent_credential_rotate";
+  }else if(resource==="node_agent_credentials"&&method==="POST")action="agent_credential_rotate";
+  if(!action)return{ok:false,status:400,data:null,reason:"node_jobs_operation_not_supported"};
+  const r=await fetch(base+"/rest/v1/rpc/iz_one_node_jobs_control",{
+   method:"POST",
+   headers:{apikey:secret,authorization:"Bearer "+secret,"Content-Type":"application/json"},
+   body:JSON.stringify({p_action:action,p_node_id:nodeId,p_job_id:jobId,p_payload:payload})
+  });
   const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}
-  return{ok:r.ok,status:r.status,data:d,reason:r.ok?null:"node_jobs_database_request_failed"};
+  return{ok:r.ok,status:r.status,data:d,reason:r.ok?null:"node_jobs_rpc_failed"};
  }catch{return{ok:false,status:502,data:null,reason:"node_jobs_database_unreachable"}}
 }
 async function nodeJobEvent(job,eventType,payload={}){
