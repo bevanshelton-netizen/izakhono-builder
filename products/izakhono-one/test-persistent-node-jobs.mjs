@@ -6,6 +6,7 @@ const jobs=new Map(); const events=[];
 const store={
  contract:{persistence:'supabase'},
  async read(id){return {ok:true,node:nodes.get(id)||null};},
+ async activateJob(id,status){const j=jobs.get(id);if(!j||j.status!=='submitted')return {ok:true,job:null};j.status=status;return {ok:true,job:j}},
  async createJob(row){const existing=[...jobs.values()].find(j=>j.node_id===row.node_id&&row.idempotency_key&&j.idempotency_key===row.idempotency_key);if(existing)return {ok:true,job:existing,duplicate:true};const job={...row,id:String(jobs.size+1),created_at:new Date().toISOString()};jobs.set(job.id,job);return {ok:true,job,duplicate:false};},
  async approveJob(id,actor){const j=jobs.get(id);if(!j||j.status!=='awaiting_approval')return {ok:true,job:null};j.status='queued';j.approved_by=actor;return {ok:true,job:j};},
  async cancelJob(id){const j=jobs.get(id);if(!j||!['submitted','awaiting_approval','queued'].includes(j.status))return {ok:true,job:null};j.status='cancelled';return {ok:true,job:j};},
