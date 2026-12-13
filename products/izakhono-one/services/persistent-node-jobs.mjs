@@ -92,7 +92,6 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     const leaseOwner=clean(input.agent_instance,120)||nodeId;
     const result=await store.claimJob(nodeId,leaseOwner,60);
     if(!result.ok) return {ok:false,status:503,reason:result.reason};
-    if(result.job) await store.appendJobEvent({job_id:result.job.id,node_id:nodeId,event_type:'job.leased',correlation_id:result.job.correlation_id,payload:{attempt:result.job.attempts,lease_owner:leaseOwner}});
     return {ok:true,job:result.job||null};
   }
 
@@ -106,7 +105,6 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     const result=await store.finishJob(jobId,nodeId,leaseOwner,{status:outcome,result:resultValue,error_code:clean(input.error_code,80)||null});
     if(!result.ok) return {ok:false,status:503,reason:result.reason};
     if(!result.job) return {ok:false,status:409,reason:'job_lease_not_owned_or_not_running'};
-    await store.appendJobEvent({job_id:jobId,node_id:nodeId,event_type:outcome==='succeeded'?'job.succeeded':'job.failed',correlation_id:result.job.correlation_id,payload:{attempts:result.job.attempts,error_code:result.job.error_code}});
     return {ok:true,job:result.job};
   }
 
