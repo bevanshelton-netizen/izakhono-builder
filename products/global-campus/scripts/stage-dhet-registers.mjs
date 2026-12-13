@@ -9,7 +9,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const productRoot = resolve(here, "..");
 const manifestPath = join(productRoot, "data", "za-regulatory-register-source-manifest-2026-12.json");
 
-const REGISTRATION_NUMBER = /\b\d{4}\/(?:HE|S?FE)\d{2}\/\d{3,4}[A-Z]?\b/i;
+const REGISTRATION_NUMBER = /\b\d{4}\s*\/\s*(?:HE|S?FE)\s*\d{2}\s*\/\s*\d{3,4}[A-Z]?\b/i;
 const PROVINCES = [
   "Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal",
   "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape"
@@ -69,7 +69,8 @@ export function parseNumberedRows(sectionText, options = {}) {
       .filter(line => !/^(CONTACT PERSON|CONTACT PERSONS|CONTACT DETAILS|CONTACT INFORMATION|CONTACT|WEBSITE|EMAIL|EMAIL ADDRESS|TEL|TELEPHONE|FAX|CELL|MOBILE|PO BOX|PRIVATE BAG)\b/i.test(line))
       .filter(line => !/^\d{1,3}\.$/.test(line));
     const candidateName = nameCandidates[0] || null;
-    const registrationNumber = rawText.match(REGISTRATION_NUMBER)?.[0] || null;
+    const normalizedText = rawText.replace(/\s+/g, " ");
+    const registrationNumber = normalizedText.match(REGISTRATION_NUMBER)?.[0]?.replace(/\s+/g, "").toUpperCase() || null;
     const provinceCandidate = PROVINCES.find(province =>
       new RegExp("\\b" + province + "\\b", "i").test(rawText)
     ) || null;
@@ -103,6 +104,7 @@ export function parseNumberedRows(sectionText, options = {}) {
       numbering_sequential_from_one: sequential,
       all_rows_have_candidate_names: rows.every(row => Boolean(row.institution_name_candidate)),
       all_rows_have_registration_numbers: rows.every(row => Boolean(row.registration_number)),
+      missing_registration_number_examples: rows.filter(row => !row.registration_number).slice(0, 5).map(row => ({ row: row.source_row_number, name: row.institution_name_candidate, page: row.source_page_candidate })),
       registration_numbers_required: requireRegistrationNumber
     }
   };

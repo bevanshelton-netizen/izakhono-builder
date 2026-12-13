@@ -38,11 +38,12 @@ The complete source metadata and status rules are recorded in `data/za-regulator
 - A review-only PDF staging importer now downloads the two official DHET registers, extracts numbered rows with `pdftotext`, records source-file SHA-256 hashes and absolute page candidates, and checks expected section counts and sequential numbering.
 - The importer stores only candidate institution names, registration numbers, province candidates and row hashes; it does not copy contact-person details or raw PDF row text into the staging output.
 - All staged records are `needs-review`, `discoverable: false`, with programme accreditation and curriculum verification left `not_assessed`.
-- A monthly/manual GitHub Actions workflow uploads the staging JSON as a 30-day artifact. The first real PDF extraction run has not yet been executed; parser unit tests pass, but row-level import remains pending.
+- A monthly/manual GitHub Actions workflow uploads the staging JSON as a 30-day artifact. The first real PDF run downloaded both registers and matched all four numbered section counts (85, 58, 80 and 56), sequential numbering and candidate-name checks. It failed closed because the PHEI registration-number column was not matched by the original strict pattern; the artifact was uploaded and no records were published. The parser now normalizes whitespace around registration numbers and logs missing-number examples for the rerun.
 
 ## Next execution steps
 
-1. Run the official DHET PDF staging workflow and reconcile any count/parse mismatches before importing rows. from the 2 December 2026 DHET private higher education register into a review-only staging dataset, preserving registration number, status section, qualification list, campus/site, source page and source version.
+1. Rerun the official DHET PDF staging workflow after the registration-number parser fix; inspect the artifact and reconcile any remaining row-level mismatches before importing rows.
+2. Stage the PHEI cancelled, de-registered and fake-provider alert sections separately; the current importer stages registered/provisional PHEIs and registered/cancelled private colleges only. from the 2 December 2026 DHET private higher education register into a review-only staging dataset, preserving registration number, status section, qualification list, campus/site, source page and source version.
 2. Import the 19 May 2026 private-college register into separate registered/cancelled staging sets, preserving all NC(V)/AET qualification scopes and sites.
 3. Add QCTO and delegated SETA provider/accreditation sources as separate registers; do not infer their status from DHET private-college data.
 4. Reconcile the 26 public universities and 50 TVET colleges against the current DHET directories and institution-owned websites.
