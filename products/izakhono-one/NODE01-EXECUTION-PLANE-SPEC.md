@@ -222,3 +222,8 @@ The NODE01-SW runtime now starts an outbound-only agent when all three deploymen
 The shared task executor currently supports only `node.inspect` and `workspace.create`. Workspace creation derives a stable workspace suffix from the shared job UUID, making retry after a lost completion response idempotent. The agent does not execute shell commands or accept arbitrary scripts. Compose and README now expose the optional outbound settings without requiring them for local-only operation.
 
 Tests now cover heartbeat payloads, outbound job claim, typed execution, completion reporting and deterministic workspace replay. CI must pass on the resulting commit before this integration is treated as verified. Production still requires the reviewed migration to be applied, the node to be registered, and a dedicated node token to be issued. Those steps have not been performed.
+
+
+## 14. Credential handoff alignment
+
+The NODE01 gateway's agent-authentication path now verifies the SHA-256 hash of the presented node token against the active, non-revoked `one.node_agent_credentials` record using the Supabase service-role adapter and a constant-time hash comparison. This aligns the standalone gateway with the existing owner registration flow in the `izakhono-one-api` Edge Function, which returns a newly generated node token once and persists only its hash. The old JSON environment token map remains a compatibility fallback only for stores without the database credential verifier; the production Supabase store uses the database verifier. The gateway no longer requires a raw node-token map at startup.
