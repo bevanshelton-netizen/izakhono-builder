@@ -111,6 +111,12 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
       }
       return { ok:false, reason:'job_insert_not_returned', sideEffects:false };
     },
+    async activateJob(jobId,status) {
+      if(!['queued','awaiting_approval'].includes(status)) return {ok:false,reason:'invalid_activation_status'};
+      const result=await request(`${jobs}?id=eq.${encodeURIComponent(jobId)}&status=eq.submitted`,{method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify({status,updated_at:new Date().toISOString()})});
+      if(!result.ok) return {ok:false,reason:result.reason,status:result.status};
+      return {ok:true,job:result.body?.[0]||null};
+    },
     async getJobByIdempotency(nodeId, key) {
       const result = await request(`${jobs}?select=*&node_id=eq.${encodeURIComponent(nodeId)}&idempotency_key=eq.${encodeURIComponent(key)}&limit=1`);
       if (!result.ok) return { ok:false, reason:result.reason, status:result.status };
