@@ -63,7 +63,12 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
       if (!result.ok) return { ok: false, reason: result.reason, status: result.status, sideEffects: false };
       return { ok: true, node: result.body?.[0] || null, sideEffects: false };
     },
-    async listNodes() {\n      const result = await request(`${nodes}?select=*&order=node_id.asc`);\n      if (!result.ok) return { ok: false, reason: result.reason, status: result.status, sideEffects: false };\n      return { ok: true, nodes: Array.isArray(result.body) ? result.body : [], sideEffects: false };\n    },\n    async listReady() {
+    async listNodes() {
+      const result = await request(`${nodes}?select=*&order=node_id.asc`);
+      if (!result.ok) return { ok: false, reason: result.reason, status: result.status, sideEffects: false };
+      return { ok: true, nodes: Array.isArray(result.body) ? result.body : [], sideEffects: false };
+    },
+    async listReady() {
       const result = await request(`${nodes}?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&order=node_id.asc`);
       if (!result.ok) return { ok: false, reason: result.reason, status: result.status, sideEffects: false };
       return { ok: true, nodes: Array.isArray(result.body) ? result.body : [], sideEffects: false };
