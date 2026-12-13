@@ -157,8 +157,8 @@ export function validateRegulatoryRegisterRecord(record) {
       errors.push("private-college NC(V)/AET register status must be registered or cancelled");
     }
   }
-  if (record.registration_status === "unregistered_alert" && record.discoverable === true) {
-    errors.push("regulatory alert records cannot be discoverable as active institutions");
+  if (record.registration_status !== "registered" && record.discoverable === true) {
+    errors.push("non-registered status records cannot be discoverable as active institutions");
   }
   return errors;
 }
