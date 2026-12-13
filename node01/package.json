@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test-node01.mjs"
+    "test": "node test-node01.mjs && node test-outbound-agent.mjs"
   },
   "engines": {
     "node": ">=20"
