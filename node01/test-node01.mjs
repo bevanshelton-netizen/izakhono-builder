@@ -109,6 +109,31 @@ try {
     console.log('NODE01_BOUNDED_HISTORY_IDEMPOTENCY_TEST=PASS');
   } finally { await bounded.close(); }
 
+
+  const expiredRoot = path.join(root, 'expired-idempotency');
+  await fs.mkdir(expiredRoot, { recursive: true });
+  const expiredAt = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString();
+  const expiredJobId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  await fs.writeFile(path.join(expiredRoot, 'jobs.json'), JSON.stringify({
+    version: 2,
+    jobs: [{ id: expiredJobId, task: 'node.inspect', input: {}, status: 'succeeded',
+      created_at: expiredAt, idempotency_key: 'reusable-after-retention', logs: [] }],
+    idempotency: [{ key: 'reusable-after-retention', job_id: expiredJobId, created_at: expiredAt }]
+  }));
+  const expired = await createNode01Server({ root: expiredRoot, token, host: '127.0.0.1', port: 0 });
+  try {
+    const expiredBase = 'http://127.0.0.1:' + expired.address.port;
+    const expiredStore = JSON.parse(await fs.readFile(path.join(expiredRoot, 'jobs.json'), 'utf8'));
+    assert.equal(expiredStore.idempotency.length, 0);
+    assert.equal(expiredStore.jobs[0].idempotency_key, undefined);
+    response = await fetch(expiredBase + '/api/v1/jobs', {
+      method: 'POST', headers: { ...auth, 'idempotency-key': 'reusable-after-retention' },
+      body: JSON.stringify({ task: 'node.inspect' })
+    });
+    assert.equal(response.status, 202, 'a key may be reused after the documented retention period');
+    console.log('NODE01_IDEMPOTENCY_EXPIRY_TEST=PASS');
+  } finally { await expired.close(); }
+
   const recoveryRoot = path.join(root, 'recovery');
   await fs.mkdir(recoveryRoot, { recursive: true });
   const interruptedId = '11111111-1111-4111-8111-111111111111';
