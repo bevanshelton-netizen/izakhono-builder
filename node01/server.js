@@ -103,12 +103,24 @@ export async function createNode01Server({ root = './node01-data', token = proce
         key: job.idempotency_key, job_id: job.id, created_at: job.created_at
       }));
     }
+    if (!legacy) {
+      for (const job of jobs) {
+        if (job.idempotency_key) {
+          const ledgerEntry = idempotencyLedger.find(entry => entry.key === job.idempotency_key);
+          if (!ledgerEntry || ledgerEntry.job_id !== job.id) throw new Error('job_idempotency_ledger_mismatch');
+        }
+      }
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error('NODE01_JOB_STORE_INVALID');
   }
   // Keep duplicate-submission protection for 30 days, independently of visible job history.
   const retentionCutoff = Date.now() - IDEMPOTENCY_RETENTION_MS;
   idempotencyLedger = idempotencyLedger.filter(entry => Date.parse(entry.created_at) > retentionCutoff);
+  const retainedIdempotencyKeys = new Set(idempotencyLedger.map(entry => entry.key));
+  for (const job of jobs) {
+    if (job.idempotency_key && !retainedIdempotencyKeys.has(job.idempotency_key)) delete job.idempotency_key;
+  }
   // Recover interrupted jobs safely: only registered, idempotent task types are re-queued.
   for (const job of jobs) {
     if (job.status === 'running' && SAFE_TASKS.has(job.task)) {
