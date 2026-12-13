@@ -27,5 +27,7 @@ jobs:
         run: npm run contracts
       - name: Policy validation
         run: npm run policy
+      - name: Portfolio project registry validation
+        run: npm run project-registry
       - name: Smoke validation
         run: npm run test
