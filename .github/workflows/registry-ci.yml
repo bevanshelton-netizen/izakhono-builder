@@ -11,10 +11,11 @@ on:
   pull_request:
     paths:
       - "registry/**"
-      - "migrations/0008_registry_core.sql"
+      - "migrations/**"
       - "package.json"
       - "tsconfig.json"
       - "registry/wrangler.jsonc"
+      - ".github/workflows/registry-ci.yml"
 jobs:
   registry:
     runs-on: ubuntu-latest
@@ -32,3 +33,34 @@ jobs:
       - run: npm run registry:github-verifier-test
       - run: npm run registry:test
       - run: npm run registry:dry
+      - name: Validate IRO D1 migration schema
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(":memory:")
+          migration = Path("migrations/0032_iro_recovery_status.sql").read_text()
+          db.executescript(migration)
+          columns = {row[1]: row for row in db.execute("PRAGMA table_info(iro_recovery_status)")}
+          expected = {"id", "report_json", "checked_at", "received_at", "status"}
+          assert expected.issubset(columns), f"Missing columns: {expected - set(columns)}"
+          db.execute(
+              "INSERT INTO iro_recovery_status (id, report_json, checked_at, received_at, status) VALUES (1, '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 'ready')"
+          )
+          try:
+              db.execute(
+                  "INSERT INTO iro_recovery_status (id, report_json, checked_at, received_at, status) VALUES (2, '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 'ready')"
+              )
+              raise AssertionError("Singleton constraint did not reject a second row")
+          except sqlite3.IntegrityError:
+              pass
+          try:
+              db.execute(
+                  "UPDATE iro_recovery_status SET status='verified' WHERE id=1"
+              )
+              raise AssertionError("Status constraint accepted an unsupported value")
+          except sqlite3.IntegrityError:
+              pass
+          print("IRO D1 migration schema and constraints validated.")
+          PY
