@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           wrangler deploy --config registry/wrangler.jsonc 2>&1 | tee deploy.log
-          WORKER_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+workers\\.dev' deploy.log | tail -n 1)"
+          WORKER_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+workers\.dev' deploy.log | tail -n 1)"
           test -n "$WORKER_URL"
           echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
 
