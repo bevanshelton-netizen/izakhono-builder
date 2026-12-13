@@ -1,0 +1,84 @@
+# NODE01-SW: owned Linux runtime deployment
+
+This deployment target is an IZAKHONO-owned or otherwise explicitly authorised
+Linux server. NODE01 remains software; it is not tied to a laptop, workstation,
+cloud brand or physical host identity.
+
+## What this package provides
+
+- Rootless Podman build and systemd Quadlet service.
+- Non-root container process using the existing NODE01 Dockerfile.
+- Read-only container filesystem, dropped Linux capabilities, no-new-privileges,
+  bounded memory/process count and a persistent named data volume.
+- No published host ports. The node initiates outbound HTTPS to the existing
+  IZAKHONO ONE Edge Function endpoint.
+- Separate local administrator token and per-node agent token.
+- A separate credential-connection script that reads the agent token silently
+  and writes it only to a mode-600 local environment file.
+
+## Requirements
+
+- Linux server with systemd and rootless Podman configured for the runtime user.
+- Node.js is not required on the host; it runs inside the OCI image.
+- Outbound HTTPS and DNS access to the configured IZAKHONO ONE endpoint.
+- Persistent storage for the Podman named volume node01-data.
+
+## Install
+
+Run as the dedicated, non-root NODE01 service account from a checkout of this
+repository:
+
+~~~bash
+cd node01
+bash deploy/install-owned-node.sh
+~~~
+
+The script builds the existing runtime image and installs a rootless Quadlet.
+It does not open an inbound management port, provision a cloud account, alter
+DNS, or purchase infrastructure.
+
+For boot-time startup after logout, an administrator may need to enable user
+lingering for the dedicated service account:
+
+~~~bash
+sudo loginctl enable-linger RUNTIME_USER
+~~~
+
+## Connect to IZAKHONO ONE
+
+1. Sign in to the IZAKHONO ONE Owner Command Centre using the authorised owner
+   account and complete its required owner/FORTRESS checks.
+2. Register this execution node. Record the node ID and issue its dedicated
+   one-time agent token through that owner workflow.
+3. On the server, run:
+
+~~~bash
+cd node01
+bash deploy/connect-owned-node.sh
+~~~
+
+The token is entered in a masked prompt; do not paste it into chat, shell
+arguments, Git, issue trackers or logs. The script stores it in the protected
+runtime environment file and restarts the service.
+
+## Verify
+
+~~~bash
+bash deploy/verify-owned-node.sh
+~~~
+
+This verifies the local container health and confirms no host ports are
+published. A fresh heartbeat must still be confirmed in the Owner Command
+Centre before remote job execution is considered connected. The owner security
+attestation is an operational gate, not independent security certification.
+
+## Security and operating boundaries
+
+- Never run the runtime as root or expose its local control API directly.
+- Never reuse the local administrator token as the node-agent token.
+- The remote agent only accepts the task allowlist implemented in NODE01-SW.
+- No arbitrary shell, remote shell, model-generated scripts or root execution.
+- Back up the node01-data Podman volume using the approved IZAKHONO backup
+  process and test restoration before production workloads.
+- This package does not create a physical server. It makes the existing
+  software runtime deployable to an authorised IZAKHONO-owned Linux host.

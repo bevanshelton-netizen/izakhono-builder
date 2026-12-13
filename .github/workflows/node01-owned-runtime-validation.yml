@@ -1,0 +1,31 @@
+name: NODE01 Owned Runtime Validation
+
+on:
+  pull_request:
+    paths:
+      - "node01/**"
+      - ".github/workflows/node01-owned-runtime-validation.yml"
+  push:
+    paths:
+      - "node01/**"
+      - ".github/workflows/node01-owned-runtime-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Runtime and owned-node deployment checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate deployment shell scripts
+        run: bash -n node01/deploy/install-owned-node.sh node01/deploy/connect-owned-node.sh node01/deploy/verify-owned-node.sh
+      - name: Run NODE01 test suite
+        working-directory: node01
+        run: npm test
