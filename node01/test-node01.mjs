@@ -13,6 +13,8 @@ try {
   let response = await fetch(base + '/health');
   assert.equal(response.status, 200);
   assert.equal((await response.json()).version, '0.2.0');
+  const health = await (await fetch(base + '/health')).json();
+  assert.equal(health.host, undefined);\n  response = await fetch(base + '/api/v1/tasks', { headers: auth });\n  assert.equal(response.status, 200);\n  assert.equal((await response.json()).tasks.length, 2);
 
   response = await fetch(base + '/api/v1/node');
   assert.equal(response.status, 401);
