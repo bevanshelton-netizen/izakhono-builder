@@ -10,20 +10,22 @@ function parseBody(text) {
 export function createSupabaseRuntimeStore({
   url = process.env.SUPABASE_URL,
   key = process.env.SUPABASE_SERVICE_ROLE_KEY,
-  schema = 'one',
+  rpc = 'iz_one_service_runtime_read',
   fetchImpl = globalThis.fetch
 } = {}) {
   const base = cleanBase(url);
   const secret = String(key || '').trim();
   const available = Boolean(base && secret && typeof fetchImpl === 'function');
-  const target = `${base}/rest/v1/service_runtime_state`;
+  const target = `${base}/rest/v1/rpc/${rpc}`;
 
   return {
     contract: {
       available,
       persistence: 'supabase',
-      schema,
-      table: 'service_runtime_state',
+      schema: 'public',
+      table: 'one.service_runtime_state',
+      rpc,
+      transport: 'restricted-service-role-rpc',
       access: 'read-only',
       secretConfigured: Boolean(secret)
     },
@@ -31,15 +33,19 @@ export function createSupabaseRuntimeStore({
       if (!available) return { ok: false, reason: 'supabase_runtime_store_not_configured', rows: [] };
       const headers = {
         accept: 'application/json',
+        'content-type': 'application/json',
         apikey: secret,
         authorization: `Bearer ${secret}`,
-        'accept-profile': schema
+        'content-profile': 'public',
+        'accept-profile': 'public'
       };
       try {
-        const response = await fetchImpl(
-          `${target}?select=service_slug,state,health,version,last_check_at&order=service_slug.asc`,
-          { method: 'GET', headers, signal: AbortSignal.timeout(5000) }
-        );
+        const response = await fetchImpl(target, {
+          method: 'POST',
+          headers,
+          body: '{}',
+          signal: AbortSignal.timeout(5000)
+        });
         const text = await response.text();
         const body = parseBody(text);
         if (!response.ok || !Array.isArray(body)) {
