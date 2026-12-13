@@ -57,18 +57,33 @@ export function createReplicatedObjectStore({ primary, replica, now = () => Date
       const data = Buffer.isBuffer(bytes) ? Buffer.from(bytes) : Buffer.from(bytes);
       const sha256 = digest(data);
       await assertIndependentDomains();
-      const [a, b] = await Promise.allSettled([
-        primary.put(objectId, data),
-        replica.put(objectId, data),
+
+      async function ensureCopy(store, label) {
+        let existing;
+        try {
+          existing = await store.verify(objectId, sha256);
+        } catch {
+          existing = { valid: false };
+        }
+        if (existing?.valid === true) return;
+        const receipt = await store.put(objectId, data);
+        if (!receipt || receipt.objectId !== objectId ||
+            receipt.sizeBytes !== data.byteLength || receipt.sha256 !== sha256) {
+          throw new Error(label + " storage receipt does not match object digest and size");
+        }
+        const verified = await store.verify(objectId, sha256);
+        if (!verified || verified.valid !== true) {
+          throw new Error(label + " copy failed post-write integrity verification");
+        }
+      }
+
+      const results = await Promise.allSettled([
+        ensureCopy(primary, "primary"),
+        ensureCopy(replica, "replica"),
       ]);
-      const failures = [a, b].filter((x) => x.status === "rejected");
+      const failures = results.filter((x) => x.status === "rejected");
       if (failures.length) {
         throw new Error("replicated write failed closed: " + failures.map(x => x.reason?.message ?? "unknown storage error").join("; "));
-      }
-      for (const receipt of [a.value, b.value]) {
-        if (receipt.objectId !== objectId || receipt.sizeBytes !== data.byteLength || receipt.sha256 !== sha256) {
-          throw new Error("replicated storage receipt does not match object digest and size");
-        }
       }
       return Object.freeze({
         objectId,
