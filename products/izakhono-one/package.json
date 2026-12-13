@@ -13,7 +13,7 @@
     "dispatch": "node test-dispatch.mjs",
     "runtime": "node test-runtime.mjs",
     "database-security": "node test-database-security.mjs",
-    "node-control": "node test-node-control.mjs && node test-supabase-node-store.mjs && node test-persistent-node-control.mjs && node test-persistent-node-jobs.mjs && node test-node-control-api.mjs",
+    "node-control": "node test-node-control.mjs && node test-supabase-node-store.mjs && node test-persistent-node-control.mjs && node test-persistent-node-jobs.mjs && node test-node-job-edge-contract.mjs && node test-node-control-api.mjs",
     "adapter-routes": "node test-adapter-routes.mjs",
     "fortress": "node test-fortress.mjs",
     "fortress-routes": "node test-fortress-routes.mjs",
