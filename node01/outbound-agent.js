@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 function clean(value,max=200){return String(value??'').trim().slice(0,max);}
 export function createOutboundHeartbeatAgent({baseUrl,nodeId,token,revision=process.env.GIT_COMMIT_SHA||'unknown',intervalMs=30_000,pollIntervalMs=5_000,fetchImpl=globalThis.fetch,executeTask=async()=>{throw new Error('remote_task_executor_unavailable');},onState=()=>{}}={}){
  const base=clean(baseUrl).replace(/\/+$/,''); const id=clean(nodeId,120); const secret=String(token||'');
- if(!base||!id||!secret||typeof fetchImpl!=='function'||typeof executeTask!=='function')throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
+ if(!base||!id||secret.length<32||typeof fetchImpl!=='function'||typeof executeTask!=='function')throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
  let controlPlane;try{controlPlane=new URL(base);}catch{throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');}
  if(controlPlane.protocol!=='https:'||controlPlane.username||controlPlane.password||controlPlane.search||controlPlane.hash||!/^[a-zA-Z0-9._-]{1,120}$/.test(id))throw new Error('NODE01_OUTBOUND_AGENT_CONFIGURATION_INVALID');
  const heartbeatUrl=new URL(`/api/nodes/${encodeURIComponent(id)}/heartbeat`,controlPlane);
