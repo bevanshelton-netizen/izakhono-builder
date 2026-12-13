@@ -85,6 +85,12 @@ The gate is an injected integration component: the host must supply the authenti
 
 `recovery-diagnostics.mjs` runs provider-neutral checks for independently attested storage, two-domain replication identity, KMS health, signed evidence-ledger integrity, database snapshot-adapter readiness, and selected recovery-object checksums. It returns a structured `ready`, `degraded` or `unconfigured` result with per-check outcomes. It is deliberately read-only: it does not repair storage, unwrap keys, trigger restores or change recovery-point state. Providers must implement explicit health/attestation contracts; absent contracts are reported as failed checks rather than inferred healthy.
 
+### Independently witnessed evidence checkpoints
+
+`evidence-checkpoint.mjs` signs the current evidence-ledger head and publishes the signed sequence/hash checkpoint to a separately attested witness-store contract. It rejects a witness in the same declared failure domain as the ledger, validates witness freshness, verifies the signed ledger before publishing, enforces monotonic/idempotent checkpoints, and detects ledger truncation or replacement that conflicts with the externally witnessed head.
+
+This is a provider-neutral contract with synthetic tests. It does not make a local ledger immutable and does not prove independent storage until a real witness service, separately controlled credentials, retention controls and its failure domain are connected and independently verified.
+
 ### Database consistency snapshot contract
 
 `database-consistency.mjs` defines a provider-neutral snapshot orchestration contract. An adapter must begin a database-native consistent snapshot, export one or more objects, verify the export against the same snapshot and transaction identifiers, and close the snapshot session. The contract rejects empty exports, failed verification, mismatched transaction identity and invalid capture metadata. It always attempts to close the snapshot, including after export or verification failures.
