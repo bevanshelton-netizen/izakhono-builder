@@ -2,6 +2,12 @@ name: Global Campus DHET Register Staging
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "products/global-campus/data/za-regulatory-register-source-manifest-2026-12.json"
+      - "products/global-campus/scripts/stage-dhet-registers.mjs"
+      - ".github/workflows/global-campus-dhet-register-staging.yml"
   schedule:
     - cron: "0 6 1 * *"
 
