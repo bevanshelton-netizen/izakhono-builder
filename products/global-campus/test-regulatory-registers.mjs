@@ -36,7 +36,15 @@ const base = {
 };
 assert.deepEqual(validateRegulatoryRegisterRecord(base), []);
 assert.deepEqual(validateRegulatoryRegisterRecord({ ...base, registration_status: "provisionally_registered" }), []);
+assert.deepEqual(validateRegulatoryRegisterRecord({
+  ...base,
+  discoverable: true,
+  review_status: "verified",
+  programme_accreditation_status: "verified"
+}), []);
 assert.ok(validateRegulatoryRegisterRecord({ ...base, registration_status: "provisionally_registered", discoverable: true }).includes("non-registered status records cannot be discoverable as active institutions"));
+assert.ok(validateRegulatoryRegisterRecord({ ...base, discoverable: true }).includes("regulatory register records require human verification before discovery"));
+assert.ok(validateRegulatoryRegisterRecord({ ...base, discoverable: true }).includes("programme accreditation must be verified before discovery"));
 assert.ok(validateRegulatoryRegisterRecord({ ...base, registration_status: "cancelled", discoverable: true }).includes("non-registered status records cannot be discoverable as active institutions"));
 assert.ok(validateRegulatoryRegisterRecord({ ...base, registration_status: "unregistered_alert", discoverable: true }).includes("non-registered status records cannot be discoverable as active institutions"));
 assert.ok(validateRegulatoryRegisterRecord({ ...base, registration_status: "unknown" }).includes("invalid registration_status"));
