@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { authorizeRequest } from './fortress.mjs';
 import { normalizeNode } from './node-control.mjs';
 
@@ -8,6 +9,12 @@ function bearer(headers = {}) {
   const value = headers.authorization || headers.Authorization || '';
   const match = String(value).match(/^Bearer\s+(.+)$/i);
   return match ? match[1].trim() : '';
+}
+
+function constantTimeEqual(left, right) {
+  const a = Buffer.from(String(left || ''));
+  const b = Buffer.from(String(right || ''));
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 function tokenMap(raw) {
@@ -26,14 +33,14 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
 
   function controlPrincipal(headers = {}) {
     const supplied = bearer(headers);
-    if (!configuredControlToken || supplied !== configuredControlToken) return null;
+    if (!constantTimeEqual(supplied, configuredControlToken)) return null;
     return { id: 'izakhono-control', role: 'owner', type: 'control-plane', authenticated: true, verified: true };
   }
 
   function nodePrincipal(headers = {}, nodeId) {
     const supplied = bearer(headers);
     const expected = text(configuredNodeTokens[nodeId]);
-    if (!expected || supplied !== expected) return null;
+    if (!constantTimeEqual(supplied, expected)) return null;
     return { id: nodeId, role: 'operator', type: 'owned-node' };
   }
 
