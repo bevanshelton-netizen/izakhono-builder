@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'internal/node01-runtime/**'
+      - 'node01/**'
       - '.github/workflows/node01-runtime-ci.yml'
   pull_request:
     branches: [main]
@@ -14,6 +15,44 @@ on:
   workflow_dispatch:
 
 jobs:
+  node01-software-runtime:
+    name: Validate NODE01-SW durable runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run durable runtime tests
+        working-directory: node01
+        run: npm test
+
+      - name: Build non-root NODE01 container
+        run: docker build -t izakhono-node01-sw:ci ./node01
+
+      - name: Container smoke test
+        shell: bash
+        run: |
+          docker run -d --name izakhono-node01-sw-ci \
+            -e NODE01_CONTROL_TOKEN=ci-node01-token \
+            -p 127.0.0.1:18940:8940 \
+            izakhono-node01-sw:ci
+          trap 'docker rm -f izakhono-node01-sw-ci >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18940/health >/tmp/node01-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18940/api/v1/tasks -H 'authorization: Bearer ci-node01-token' >/tmp/node01-tasks.json
+          node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/node01-health.json')); const t=JSON.parse(fs.readFileSync('/tmp/node01-tasks.json')); if(h.version!=='0.2.0'||t.tasks.length!==2) process.exit(1)"
+          if curl -fsS http://127.0.0.1:18940/api/v1/node; then exit 1; fi
+
   validate:
     name: Validate sovereign NODE01
     runs-on: ubuntu-latest
