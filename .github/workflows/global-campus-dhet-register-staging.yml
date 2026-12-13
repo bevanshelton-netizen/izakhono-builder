@@ -1,0 +1,41 @@
+name: Global Campus DHET Register Staging
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  stage-registers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install PDF text extraction utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes poppler-utils
+      - name: Download and stage official DHET registers
+        id: stage
+        continue-on-error: true
+        run: |
+          node products/global-campus/scripts/stage-dhet-registers.mjs \
+            --output-dir "$RUNNER_TEMP/global-campus-dhet-stage"
+      - name: Upload review-only staging artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: global-campus-dhet-register-staging
+          path: ${{ runner.temp }}/global-campus-dhet-stage/*.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Fail workflow if source counts or parsing checks fail
+        if: steps.stage.outcome == 'failure'
+        run: |
+          echo "DHET register staging failed closed. Review the workflow logs and source version."
+          exit 1
