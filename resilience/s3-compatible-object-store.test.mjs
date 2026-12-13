@@ -72,4 +72,37 @@ const wrongAttestor = createS3CompatibleObjectStore({
 });
 await assert.rejects(wrongAttestor.attest(), /does not match configured/);
 
+
+const expiredAttestor = createS3CompatibleObjectStore({
+  endpoint: "https://minio.owned.example",
+  bucket: "izakhono-recovery",
+  accessKey: "fixture-access",
+  secretKey: "fixture-secret",
+  providerId: "IZAKHONO-MINIO-A",
+  failureDomainId: "owned-zone-a",
+  attestStorage: async ({ providerId, failureDomainId }) => ({
+    independent: true, providerId, failureDomainId,
+    attestedAt: "2026-12-13T06:00:00.000Z",
+    expiresAt: "2026-12-13T07:59:59.000Z",
+  }),
+  retentionDays: 30, fetchImpl, clock,
+});
+await assert.rejects(expiredAttestor.attest(), /invalid, expired/);
+
+const futureAttestor = createS3CompatibleObjectStore({
+  endpoint: "https://minio.owned.example",
+  bucket: "izakhono-recovery",
+  accessKey: "fixture-access",
+  secretKey: "fixture-secret",
+  providerId: "IZAKHONO-MINIO-A",
+  failureDomainId: "owned-zone-a",
+  attestStorage: async ({ providerId, failureDomainId }) => ({
+    independent: true, providerId, failureDomainId,
+    attestedAt: "2026-12-13T08:00:01.000Z",
+    expiresAt: "2026-12-13T09:00:00.000Z",
+  }),
+  retentionDays: 30, fetchImpl, clock,
+});
+await assert.rejects(futureAttestor.attest(), /invalid, expired/);
+
 console.log("S3-compatible object-store adapter tests: PASS");
