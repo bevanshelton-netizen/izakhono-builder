@@ -452,6 +452,95 @@ async function nodeControlSave(node){
  if(!r.ok)return{ok:false,status:r.status,reason:r.reason};
  return{ok:true,node:Array.isArray(r.data)?r.data[0]||node:node};
 }
+async function nodeJobsControl(req,parts,method,payload){
+ const principal=await nodeControlAuth(req);
+ if(!principal)return json({ok:false,error:"control_authentication_required"},401);
+ const root=parts.length===2&&parts[0]==="api"&&parts[1]==="jobs";
+ if(root&&method==="GET"){
+  const gate=nodeFortress("read","service:node-jobs:queue",false,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:gate.reason,gate},403);
+  let query="node_jobs?select=*&order=created_at.desc&limit=100";
+  if(payload.node_id)query+="&node_id=eq."+encodeURIComponent(txt(payload.node_id,120));
+  const r=await nodeJobsDb(query);
+  return r.ok?json({ok:true,jobs:Array.isArray(r.data)?r.data:[]}):json({ok:false,reason:r.reason},r.status);
+ }
+ if(root&&method==="POST"){
+  const nodeId=txt(payload.node_id,120),task=txt(payload.task,60);
+  if(!nodeId||!["node.inspect","workspace.create"].includes(task))return json({ok:false,reason:"invalid_node_or_task"},400);
+  const gate=nodeFortress("execute","service:node-jobs:"+nodeId,true,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const current=await nodeControlNode(nodeId);
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  const node=current.node;
+  if(!node||node.state!=="ready"||node.health!=="healthy"||node.security_posture!=="ready")return json({ok:false,reason:"node_not_ready"},409);
+  if(!node.last_seen_at||Date.now()-Date.parse(node.last_seen_at)>90000)return json({ok:false,reason:"node_heartbeat_expired"},409);
+  const raw=payload.input&&typeof payload.input==="object"&&!Array.isArray(payload.input)?payload.input:{};
+  let input={};
+  if(task==="workspace.create"){
+   const name=txt(raw.name,60);
+   if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$/.test(name))return json({ok:false,reason:"invalid_workspace_name"},400);
+   input={name};
+  }
+  const approvalRequired=task==="workspace.create";
+  const row={node_id:nodeId,task,input,status:"submitted",approval_required:approvalRequired,idempotency_key:txt(payload.idempotency_key,120)||null,correlation_id:txt(payload.correlation_id,120)||null,max_attempts:3};
+  const created=await nodeJobsDb("node_jobs?on_conflict=node_id,idempotency_key","POST",row,"resolution=ignore-duplicates,return=representation");
+  if(!created.ok)return json({ok:false,reason:created.reason},created.status);
+  let job=Array.isArray(created.data)?created.data[0]||null:null,duplicate=false;
+  if(!job&&row.idempotency_key){
+   const existing=await nodeJobsDb("node_jobs?select=*&node_id=eq."+encodeURIComponent(nodeId)+"&idempotency_key=eq."+encodeURIComponent(row.idempotency_key)+"&limit=1");
+   if(!existing.ok)return json({ok:false,reason:existing.reason},existing.status);
+   job=Array.isArray(existing.data)?existing.data[0]||null:null;duplicate=!!job;
+  }
+  if(!job)return json({ok:false,reason:"job_insert_not_returned"},503);
+  if(!duplicate||job.status==="submitted"){
+   if(!await nodeJobEvent(job,"job.submitted",{task,approval_required:approvalRequired}))return json({ok:false,reason:"job_audit_persistence_failed",job_id:job.id},503);
+   if(job.status==="submitted"){
+    const activated=await nodeJobsDb("node_jobs?id=eq."+encodeURIComponent(job.id)+"&status=eq.submitted","PATCH",{status:approvalRequired?"awaiting_approval":"queued",updated_at:new Date().toISOString()},"return=representation");
+    if(!activated.ok)return json({ok:false,reason:"job_activation_failed",job_id:job.id},activated.status);
+    if(Array.isArray(activated.data)&&activated.data[0])job=activated.data[0];
+    else {
+     const currentJob=await nodeJobsDb("node_jobs?select=*&id=eq."+encodeURIComponent(job.id)+"&limit=1");
+     if(!currentJob.ok)return json({ok:false,reason:"job_activation_state_unknown",job_id:job.id},503);
+     job=Array.isArray(currentJob.data)?currentJob.data[0]||job:job;
+    }
+   }
+  }
+  return json({ok:true,job,duplicate,gate},202);
+ }
+ const match=parts.length>=3&&parts[0]==="api"&&parts[1]==="jobs"?parts[2].match(/^[0-9a-f-]{36}$/i):null;
+ if(!match)return json({ok:false,error:"job_route_not_found"},404);
+ const jobId=parts[2],action=parts[3]||"get";
+ if(action==="get"&&parts.length===3&&method==="GET"){
+  const gate=nodeFortress("read","service:node-jobs:"+jobId,false,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:gate.reason,gate},403);
+  const r=await nodeJobsDb("node_jobs?select=*&id=eq."+encodeURIComponent(jobId)+"&limit=1");
+  if(!r.ok)return json({ok:false,reason:r.reason},r.status);
+  const job=Array.isArray(r.data)?r.data[0]||null:null;
+  return job?json({ok:true,job}):json({ok:false,reason:"job_not_found"},404);
+ }
+ if(action==="approve"&&parts.length===4&&method==="POST"){
+  const gate=nodeFortress("approve","service:node-jobs:"+jobId,true,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const r=await nodeJobsDb("node_jobs?id=eq."+encodeURIComponent(jobId)+"&status=eq.awaiting_approval","PATCH",{status:"queued",approved_at:new Date().toISOString(),approved_by:principal.id,updated_at:new Date().toISOString()},"return=representation");
+  if(!r.ok)return json({ok:false,reason:r.reason},r.status);
+  const job=Array.isArray(r.data)?r.data[0]||null:null;
+  if(!job)return json({ok:false,reason:"job_not_awaiting_approval"},409);
+  if(!await nodeJobEvent(job,"job.approved",{approved_by:principal.id}))return json({ok:false,reason:"job_audit_persistence_failed"},503);
+  return json({ok:true,job,gate});
+ }
+ if(action==="cancel"&&parts.length===4&&method==="POST"){
+  const gate=nodeFortress("manage","service:node-jobs:"+jobId,true,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const r=await nodeJobsDb("node_jobs?id=eq."+encodeURIComponent(jobId)+"&status=in.(submitted,awaiting_approval,queued)","PATCH",{status:"cancelled",finished_at:new Date().toISOString(),updated_at:new Date().toISOString()},"return=representation");
+  if(!r.ok)return json({ok:false,reason:r.reason},r.status);
+  const job=Array.isArray(r.data)?r.data[0]||null:null;
+  if(!job)return json({ok:false,reason:"job_not_cancellable"},409);
+  if(!await nodeJobEvent(job,"job.cancelled",{}))return json({ok:false,reason:"job_audit_persistence_failed"},503);
+  return json({ok:true,job,gate});
+ }
+ return json({ok:false,error:"method_not_allowed"},405);
+}
+
 async function nodeControl(req,b){
  const path=txt(b.path,240),method=txt(b.method,8).toUpperCase(),payload=b.payload&&typeof b.payload==="object"&&!Array.isArray(b.payload)?b.payload:{};
  const parts=path.split("/").filter(Boolean);
