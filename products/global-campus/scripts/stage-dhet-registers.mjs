@@ -31,30 +31,28 @@ function cleanLine(value) {
 
 export function extractSectionInfo(text, startPattern, endPattern = null) {
   const start = startPattern.exec(text);
-  if (!start) throw new Error(`REGISTER_SECTION_START_NOT_FOUND:${startPattern}`);
+  if (!start) throw new Error("REGISTER_SECTION_START_NOT_FOUND:" + startPattern);
   const contentStart = start.index + start[0].length;
   const remaining = text.slice(contentStart);
   const end = endPattern ? endPattern.exec(remaining) : null;
-  if (endPattern && !end) throw new Error(`REGISTER_SECTION_END_NOT_FOUND:${endPattern}`);
+  if (endPattern && !end) throw new Error("REGISTER_SECTION_END_NOT_FOUND:" + endPattern);
   return {
     text: end ? remaining.slice(0, end.index) : remaining,
-    pageOffset: text.slice(0, start.index).split("\\f").length - 1
+    pageOffset: text.slice(0, start.index).split("\f").length - 1
   };
 }
 
-export function extractSection(text, startPattern, endPattern = null) {
-  return extractSectionInfo(text, startPattern, endPattern).text;
-}
-
-export function parseNumberedRows(sectionText, {
-  sourceId,
-  sourceUrl,
-  sourceUpdatedAt,
-  sourceType,
-  registrationStatus,
-  expectedCount,
-  pageOffset = 0
-}) {
+export function parseNumberedRows(sectionText, options = {}) {
+  const {
+    sourceId,
+    sourceUrl,
+    sourceUpdatedAt,
+    sourceType,
+    registrationStatus,
+    expectedCount = null,
+    pageOffset = 0,
+    requireRegistrationNumber = false
+  } = options;
   const lines = sectionText.split(/\r?\n/);
   const starts = [];
   for (let index = 0; index < lines.length; index += 1) {
@@ -73,16 +71,18 @@ export function parseNumberedRows(sectionText, {
       .filter(line => !/^\d{1,3}\.$/.test(line));
     const candidateName = nameCandidates[0] || null;
     const registrationNumber = rawText.match(REGISTRATION_NUMBER)?.[0] || null;
-    const provinceCandidate = PROVINCES.find(province => new RegExp(`\\b${province.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\b`, "i").test(rawText)) || null;
-    const page = sectionText.slice(0, lines.slice(0, start.index).join("\n").length).split("\f").length;
+    const provinceCandidate = PROVINCES.find(province =>
+      new RegExp("\\b" + province + "\\b", "i").test(rawText)
+    ) || null;
+    const localPage = sectionText.slice(0, lines.slice(0, start.index).join("\n").length).split("\f").length;
     return {
       source_id: sourceId,
       source_url: sourceUrl,
       source_updated_at: sourceUpdatedAt,
       source_type: sourceType,
-      source_section_status: registrationStatus,
+      registration_status: registrationStatus,
       source_row_number: start.number,
-      source_page_candidate: page,
+      source_page_candidate: pageOffset + localPage,
       institution_name_candidate: candidateName,
       registration_number: registrationNumber,
       province_candidate: provinceCandidate,
@@ -98,23 +98,24 @@ export function parseNumberedRows(sectionText, {
   return {
     rows,
     checks: {
-      expected_count: expectedCount ?? null,
+      expected_count: expectedCount,
       actual_count: rows.length,
       count_matches: countMatches,
       numbering_sequential_from_one: sequential,
       all_rows_have_candidate_names: rows.every(row => Boolean(row.institution_name_candidate)),
-      all_rows_have_registration_numbers: rows.every(row => Boolean(row.registration_number))
+      all_rows_have_registration_numbers: rows.every(row => Boolean(row.registration_number)),
+      registration_numbers_required: requireRegistrationNumber
     }
   };
 }
 
 async function download(url, destination) {
   const response = await fetch(url, { signal: AbortSignal.timeout(120000), redirect: "follow" });
-  if (!response.ok) throw new Error(`REGISTER_DOWNLOAD_FAILED:${response.status}:${url}`);
+  if (!response.ok) throw new Error("REGISTER_DOWNLOAD_FAILED:" + response.status + ":" + url);
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length < 1000) throw new Error(`REGISTER_DOWNLOAD_TOO_SMALL:${url}`);
+  if (bytes.length < 1000) throw new Error("REGISTER_DOWNLOAD_TOO_SMALL:" + url);
   await writeFile(destination, bytes);
-  return { bytes, sha256: sha256(bytes) };
+  return { sha256: sha256(bytes) };
 }
 
 function pdfText(path) {
@@ -137,24 +138,49 @@ export async function stageRegisters({ outputDir = join(productRoot, "data", "st
       download(phei.url, pheiPath),
       download(fet.url, fetPath)
     ]);
-    const [pheiText, fetText] = [pdfText(pheiPath), pdfText(fetPath)];
+    const pheiText = pdfText(pheiPath);
+    const fetText = pdfText(fetPath);
 
-    const pheiRegistered = parseNumberedRows(
-      extractSection(pheiText, /^\s*1\.\s*REGISTERED INSTITUTIONS\s*$/im, /^\s*2\.\s*PROVISIONALLY REGISTERED INSTITUTIONS\s*$/im),
-      { sourceId: phei.source_id, sourceUrl: phei.url, sourceUpdatedAt: phei.updated_at, sourceType: "private-higher-education", registrationStatus: "registered", expectedCount: 85 }
+    const pheiRegisteredSection = extractSectionInfo(
+      pheiText,
+      /^\s*1\.\s*REGISTERED INSTITUTIONS\s*$/im,
+      /^\s*2\.\s*PROVISIONALLY REGISTERED INSTITUTIONS\s*$/im
     );
-    const pheiProvisional = parseNumberedRows(
-      extractSection(pheiText, /^\s*2\.\s*PROVISIONALLY REGISTERED INSTITUTIONS\s*$/im, /^\s*3\.\s*THE REGISTRATION OF THE FOLLOWING INSTITUTIONS ARE CANCELLED/im),
-      { sourceId: phei.source_id, sourceUrl: phei.url, sourceUpdatedAt: phei.updated_at, sourceType: "private-higher-education", registrationStatus: "provisionally_registered", expectedCount: 58 }
+    const pheiProvisionalSection = extractSectionInfo(
+      pheiText,
+      /^\s*2\.\s*PROVISIONALLY REGISTERED INSTITUTIONS\s*$/im,
+      /^\s*3\.\s*THE REGISTRATION OF THE FOLLOWING INSTITUTIONS ARE CANCELLED/im
     );
-    const fetCancelled = parseNumberedRows(
-      extractSection(fetText, /^\s*SECTION A\s*:/im, /^\s*SECTION B\s*:\s*REGISTERED PRIVATE COLLEGES/im),
-      { sourceId: fet.source_id, sourceUrl: fet.url, sourceUpdatedAt: fet.updated_at, sourceType: "private-college-ncv-aet", registrationStatus: "cancelled", expectedCount: 80 }
+    const fetCancelledSection = extractSectionInfo(
+      fetText,
+      /^\s*SECTION A\s*:/im,
+      /^\s*SECTION B\s*:\s*REGISTERED PRIVATE COLLEGES/im
     );
-    const fetRegistered = parseNumberedRows(
-      extractSection(fetText, /^\s*SECTION B\s*:\s*REGISTERED PRIVATE COLLEGES/im),
-      { sourceId: fet.source_id, sourceUrl: fet.url, sourceUpdatedAt: fet.updated_at, sourceType: "private-college-ncv-aet", registrationStatus: "registered", expectedCount: 56 }
+    const fetRegisteredSection = extractSectionInfo(
+      fetText,
+      /^\s*SECTION B\s*:\s*REGISTERED PRIVATE COLLEGES/im
     );
+
+    const pheiRegistered = parseNumberedRows(pheiRegisteredSection.text, {
+      sourceId: phei.source_id, sourceUrl: phei.url, sourceUpdatedAt: phei.updated_at,
+      sourceType: "private-higher-education", registrationStatus: "registered",
+      expectedCount: 85, pageOffset: pheiRegisteredSection.pageOffset, requireRegistrationNumber: true
+    });
+    const pheiProvisional = parseNumberedRows(pheiProvisionalSection.text, {
+      sourceId: phei.source_id, sourceUrl: phei.url, sourceUpdatedAt: phei.updated_at,
+      sourceType: "private-higher-education", registrationStatus: "provisionally_registered",
+      expectedCount: 58, pageOffset: pheiProvisionalSection.pageOffset, requireRegistrationNumber: true
+    });
+    const fetCancelled = parseNumberedRows(fetCancelledSection.text, {
+      sourceId: fet.source_id, sourceUrl: fet.url, sourceUpdatedAt: fet.updated_at,
+      sourceType: "private-college-ncv-aet", registrationStatus: "cancelled",
+      expectedCount: 80, pageOffset: fetCancelledSection.pageOffset
+    });
+    const fetRegistered = parseNumberedRows(fetRegisteredSection.text, {
+      sourceId: fet.source_id, sourceUrl: fet.url, sourceUpdatedAt: fet.updated_at,
+      sourceType: "private-college-ncv-aet", registrationStatus: "registered",
+      expectedCount: 56, pageOffset: fetRegisteredSection.pageOffset
+    });
 
     const groups = [
       { name: "phei_registered", ...pheiRegistered },
@@ -165,7 +191,8 @@ export async function stageRegisters({ outputDir = join(productRoot, "data", "st
     const checksPassed = groups.every(group =>
       group.checks.count_matches &&
       group.checks.numbering_sequential_from_one &&
-      group.checks.all_rows_have_candidate_names
+      group.checks.all_rows_have_candidate_names &&
+      (!group.checks.registration_numbers_required || group.checks.all_rows_have_registration_numbers)
     );
     const output = {
       dataset_id: "za-dhet-register-staging",
@@ -176,12 +203,22 @@ export async function stageRegisters({ outputDir = join(productRoot, "data", "st
         { source_id: phei.source_id, url: phei.url, sha256: pheiDownload.sha256 },
         { source_id: fet.source_id, url: fet.url, sha256: fetDownload.sha256 }
       ],
-      groups: groups.map(({ name, rows, checks }) => ({ name, count: rows.length, checks, rows })),
+      groups: groups.map(group => ({
+        name: group.name,
+        count: group.rows.length,
+        checks: group.checks,
+        rows: group.rows
+      })),
       publication_policy: "Staging only. No row is verified or student-discoverable. Human review must compare each candidate with the official register and confirm programme and site scope."
     };
-    const outputPath = join(outputDir, `za-dhet-register-staging-${new Date().toISOString().slice(0,10)}.json`);
+    const date = new Date().toISOString().slice(0, 10);
+    const outputPath = join(outputDir, "za-dhet-register-staging-" + date + ".json");
     await writeFile(outputPath, JSON.stringify(output, null, 2) + "\n");
-    return { outputPath, checksPassed, counts: groups.map(group => ({ name: group.name, count: group.rows.length, checks: group.checks })) };
+    return {
+      outputPath,
+      checksPassed,
+      counts: groups.map(group => ({ name: group.name, count: group.rows.length, checks: group.checks }))
+    };
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
