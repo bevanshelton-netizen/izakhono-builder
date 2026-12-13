@@ -133,3 +133,10 @@ The runtime rejects expired, not-yet-valid, incorrectly signed, wrong-node, over
 To revoke a scoped token, add its `jti` to the JSON array in `NODE01_ROOT/revoked-token-ids.json`. The runtime checks this file on each authenticated request, so the change takes effect without restarting the service. Keep this file writable only by trusted host administrators and include it in protected backups. If the revocation file exists but is malformed or unreadable, scoped authentication fails closed with HTTP 503.
 
 The existing `NODE01_CONTROL_TOKEN` remains a full-administrator compatibility credential. Protect it as a break-glass secret, rotate it through the host secret manager, and do not issue it to routine workloads. Scoped-token support does not yet provide a token-issuance service; an authorised control-plane issuer must sign tokens with the matching secret. No remote task execution is enabled by this change.
+
+
+### Shared job polling bridge (development)
+
+When the outbound control-plane URL, node ID, node-agent token **and** local `NODE01_CONTROL_TOKEN` are configured, the agent also claims at most one shared job after a successful heartbeat. It submits the same allowlisted task to the local authenticated runtime API using the shared job ID as an idempotency key, polls the local durable job record, and reports a bounded result through the lease-owner completion endpoint. If the local runtime token is absent, the agent sends heartbeats only and does not claim work. The current tasks remain `node.inspect` and approval-gated `workspace.create`; arbitrary shell execution is not supported.
+
+This source implementation requires the shared queue migration to be applied and the gateway to be deployed with dedicated credentials before it can operate. It has not been promoted or verified against an enrolled production node.
