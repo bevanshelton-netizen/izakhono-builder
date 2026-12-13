@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,7 +33,16 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function authorized(req) { return !TOKEN || req.headers.authorization === `Bearer ${TOKEN}`; }
+function authorized(req) {
+  if (!TOKEN) return false;
+  const supplied = req.headers.authorization?.startsWith('Bearer ')
+    ? req.headers.authorization.slice(7)
+    : '';
+  const expectedBytes = Buffer.from(TOKEN);
+  const suppliedBytes = Buffer.from(supplied);
+  return suppliedBytes.length > 0 && suppliedBytes.length === expectedBytes.length &&
+    timingSafeEqual(suppliedBytes, expectedBytes);
+}
 
 async function body(req) {
   let raw = '';
