@@ -150,3 +150,6 @@ The IZAKHONO ONE owner registration workflow stores only a SHA-256 hash of the d
 The owner Command Centre now contains source-level registration and operations controls for NODE01, including one-time token display, fleet state, owner security attestation, and the durable shared queue. It calls the authenticated IZAKHONO ONE Edge Function; the browser never receives the service-role key. Registration and job submission are blocked by owner/FORTRESS checks and node readiness. Security posture becomes ready only after the owner completes the explicit baseline checklist; that status is labelled owner-attested, not independently verified.
 
 These UI and Edge Function changes remain source-only until their approved deployment. The durable queue schema migration must be applied before queue reads or writes can work in production.
+
+
+The owner Command Centre supports token rotation and revocation. Rotation replaces the active token hash and displays the new raw token once; update the node's `NODE01_AGENT_TOKEN` secret immediately. Revocation disables the active credential. The old token is not recoverable.
