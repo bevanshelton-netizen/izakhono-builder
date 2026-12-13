@@ -38,7 +38,7 @@ export function extractSectionInfo(text, startPattern, endPattern = null) {
   if (endPattern && !end) throw new Error("REGISTER_SECTION_END_NOT_FOUND:" + endPattern);
   return {
     text: end ? remaining.slice(0, end.index) : remaining,
-    pageOffset: text.slice(0, start.index).split("\f").length - 1
+    pageOffset: text.slice(0, start.index + start[0].length).split("\f").length - 1
   };
 }
 
