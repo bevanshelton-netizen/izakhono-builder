@@ -38,7 +38,7 @@ The complete source metadata and status rules are recorded in `data/za-regulator
 - A review-only PDF staging importer now downloads the two official DHET registers, extracts numbered rows with `pdftotext`, records source-file SHA-256 hashes and absolute page candidates, and checks expected section counts and sequential numbering.
 - The importer stores only candidate institution names, registration numbers, province candidates and row hashes; it does not copy contact-person details or raw PDF row text into the staging output.
 - All staged records are `needs-review`, `discoverable: false`, with programme accreditation and curriculum verification left `not_assessed`.
-- A monthly/manual GitHub Actions workflow uploads the staging JSON as a 30-day artifact. The first real PDF run downloaded both registers and matched all four numbered section counts (85, 58, 80 and 56), sequential numbering and candidate-name checks. It failed closed because the PHEI registration-number column was wrapped across extracted PDF text lines; the artifact was uploaded and no records were published. The parser now normalizes whitespace around registration numbers and logs missing-number examples for the rerun.
+- A monthly/manual GitHub Actions workflow uploads the staging JSON as a 30-day artifact. The first real PDF run downloaded both registers and matched all four numbered section counts (85, 58, 80 and 56), sequential numbering and candidate-name checks. It failed closed because the PHEI registration-number column was not matched by the original strict pattern; the artifact was uploaded and no records were published. The parser now normalizes whitespace around registration numbers and logs missing-number examples for the rerun.
 
 ## Next execution steps
 
