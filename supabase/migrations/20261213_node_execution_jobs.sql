@@ -1,0 +1,98 @@
+-- IZAKHONO ONE: durable, node-scoped execution queue.
+-- Apply only through the reviewed Supabase migration workflow.
+create table if not exists one.node_jobs (
+  id uuid primary key default gen_random_uuid(),
+  node_id text not null references one.node_registry(node_id) on delete restrict,
+  task text not null check (task in ('node.inspect','workspace.create')),
+  input jsonb not null default '{}'::jsonb,
+  status text not null default 'submitted'
+    check (status in ('submitted','awaiting_approval','queued','running','succeeded','failed','cancelled','expired')),
+  approval_required boolean not null default false,
+  approved_at timestamptz,
+  approved_by text,
+  idempotency_key text,
+  correlation_id text,
+  attempts integer not null default 0 check (attempts >= 0),
+  max_attempts integer not null default 3 check (max_attempts between 1 and 10),
+  lease_owner text,
+  lease_expires_at timestamptz,
+  result jsonb,
+  error_code text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  started_at timestamptz,
+  finished_at timestamptz,
+  constraint node_jobs_idempotency_unique unique (node_id,idempotency_key)
+);
+create index if not exists node_jobs_claim_idx
+  on one.node_jobs(node_id,status,created_at)
+  where status in ('queued','running');
+create index if not exists node_jobs_created_idx on one.node_jobs(created_at desc);
+
+create table if not exists one.node_job_events (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references one.node_jobs(id) on delete restrict,
+  node_id text not null references one.node_registry(node_id) on delete restrict,
+  event_type text not null,
+  correlation_id text,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists node_job_events_job_idx
+  on one.node_job_events(job_id,created_at);
+
+alter table one.node_jobs enable row level security;
+alter table one.node_job_events enable row level security;
+revoke all on one.node_jobs from anon, authenticated;
+revoke all on one.node_job_events from anon, authenticated;
+grant select,insert,update,delete on one.node_jobs to service_role;
+grant select,insert on one.node_job_events to service_role;
+
+create or replace function one.claim_node_job(p_node_id text, p_lease_owner text default 'node-agent', p_lease_seconds integer default 60)
+returns setof one.node_jobs
+language plpgsql
+security definer
+set search_path = pg_catalog, one
+as $$
+declare
+  claimed_id uuid;
+begin
+  if p_node_id is null or length(trim(p_node_id)) = 0
+     or p_lease_owner is null or length(trim(p_lease_owner)) = 0 then
+    raise exception 'invalid_claim_arguments' using errcode = '22023';
+  end if;
+  if p_lease_seconds < 15 or p_lease_seconds > 300 then
+    raise exception 'invalid_lease_duration' using errcode = '22023';
+  end if;
+
+  select id into claimed_id
+  from one.node_jobs
+  where node_id = p_node_id
+    and (
+      status = 'queued'
+      or (status = 'running' and lease_expires_at < now() and attempts < max_attempts)
+    )
+  order by created_at asc
+  for update skip locked
+  limit 1;
+
+  if claimed_id is null then
+    return;
+  end if;
+
+  update one.node_jobs
+  set status = 'running',
+      attempts = attempts + 1,
+      lease_owner = p_lease_owner,
+      lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+      started_at = coalesce(started_at, now()),
+      updated_at = now()
+  where id = claimed_id
+  returning * into strict claimed_id;
+
+  return query select * from one.node_jobs where id = claimed_id;
+end;
+$$;
+
+revoke all on function one.claim_node_job(text,text,integer) from public, anon, authenticated;
+grant execute on function one.claim_node_job(text,text,integer) to service_role;
