@@ -15,6 +15,7 @@ function safeEqual(left, right) {
 export function verifyScopedToken(token, {
   secret,
   nodeId,
+  revokedIds = new Set(),
   now = Math.floor(Date.now() / 1000)
 } = {}) {
   if (!secret || Buffer.byteLength(secret) < 32 || !nodeId || typeof token !== 'string' || token.length > 4096) return null;
