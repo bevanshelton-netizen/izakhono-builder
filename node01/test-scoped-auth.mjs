@@ -43,6 +43,21 @@ try {
     headers:{authorization:'Bearer ' + issue(['node.read']).slice(0,-1) + 'x'}
   });
   assert.equal(response.status,401);
+  response = await fetch(base + '/api/v1/workspaces', {
+    headers:{authorization:'Bearer ' + issue(['node.read'])}
+  });
+  assert.equal(response.status,403);
+  response = await fetch(base + '/api/v1/workspaces', {
+    method:'POST',
+    headers:{authorization:'Bearer ' + issue(['workspace.write']), 'content-type':'application/json'},
+    body:JSON.stringify({name:'scope-test'})
+  });
+  assert.equal(response.status,201);
+  response = await fetch(base + '/api/v1/workspaces', {
+    headers:{authorization:'Bearer ' + issue(['workspace.read'])}
+  });
+  assert.equal(response.status,200);
+  assert.ok((await response.json()).workspaces.some(name => name.startsWith('scope-test-')));
   const revokedId = 'revoked-token-identifier';
   await fs.writeFile(path.join(root,'revoked-token-ids.json'),JSON.stringify([revokedId]));
   response = await fetch(base + '/api/v1/node', {
