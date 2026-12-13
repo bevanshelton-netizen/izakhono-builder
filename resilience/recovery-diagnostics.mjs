@@ -25,6 +25,18 @@ export async function runRecoveryDiagnostics({
   recoveryPoints = [],
 } = {}) {
   const checks = [];
+  const configured = stores.length > 0 || Boolean(keyProvider) || Boolean(evidenceLedger) ||
+    databaseAdapters.length > 0 || recoveryPoints.length > 0;
+  if (!configured) {
+    return Object.freeze({
+      schema: "izakhono.iro.diagnostics",
+      version: 1,
+      status: "unconfigured",
+      checkedAt: new Date().toISOString(),
+      summary: Object.freeze({ total: 0, passed: 0, failed: 0 }),
+      checks: Object.freeze([]),
+    });
+  }
 
   for (const entry of stores) {
     const { name, store } = entry ?? {};
@@ -91,8 +103,19 @@ export async function runRecoveryDiagnostics({
     }));
   }
 
+  const required = [
+    ["storage", stores.length > 0],
+    ["key-management", Boolean(keyProvider)],
+    ["evidence-ledger", Boolean(evidenceLedger)],
+    ["database-adapter", databaseAdapters.length > 0],
+    ["recovery-point", recoveryPoints.length > 0],
+  ];
+  for (const [name, present] of required) {
+    if (!present) checks.push(result("required:" + name, "fail", { error: "required recovery capability is not configured" }));
+  }
+
   const failed = checks.filter((item) => item.status === "fail").length;
-  const status = failed ? "degraded" : checks.length ? "ready" : "unconfigured";
+  const status = failed ? "degraded" : "ready";
   return Object.freeze({
     schema: "izakhono.iro.diagnostics",
     version: 1,
