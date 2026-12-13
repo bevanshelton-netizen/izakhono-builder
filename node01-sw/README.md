@@ -109,14 +109,14 @@ npm install
 npm start
 ```
 
-Default port: `8940`.
+Default port: `8940`, bound to `127.0.0.1` by default.
 
-Set `NODE01_TOKEN` to require bearer authentication for `/v1/*` endpoints.
+`NODE01_TOKEN` is mandatory. The private `/v1/*` API fails closed with HTTP 401 when the token is missing or incorrect. Keep the service bound to loopback by default and expose it externally only through an authenticated, TLS-terminating IZAKHONO edge.
 
 ## Docker
 
 ```bash
-docker compose up --build -d
+NODE01_TOKEN='use-a-long-random-secret' docker compose up --build -d
 ```
 
 Persistent state is stored in `/data`.
