@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { authorizeRequest } from './fortress.mjs';
 
 const ALLOWED = new Set(['node.inspect','workspace.create']);
@@ -12,14 +13,7 @@ function bearer(headers = {}) {
 function sameSecret(a,b) {
   const x = Buffer.from(String(a || ''));
   const y = Buffer.from(String(b || ''));
-  return x.length > 0 && x.length === y.length && (awaitlessTimingSafeEqual(x,y));
-}
-function awaitlessTimingSafeEqual(a,b) {
-  // Node's timingSafeEqual is synchronous; isolate import-free byte comparison is not constant-time.
-  // Use equal-length XOR accumulation to avoid early-exit comparisons.
-  let diff = 0;
-  for (let i=0;i<a.length;i++) diff |= a[i] ^ b[i];
-  return diff === 0;
+  return x.length > 0 && x.length === y.length && crypto.timingSafeEqual(x,y);
 }
 
 export function createPersistentNodeJobs({ store, controlToken = process.env.IZAKHONO_CONTROL_TOKEN, nodeTokens = process.env.IZAKHONO_NODE_TOKENS_JSON } = {}) {
