@@ -51,7 +51,7 @@ grant select,insert on one.node_job_events to service_role;
 create or replace function one.claim_node_job(p_node_id text, p_lease_owner text default 'node-agent', p_lease_seconds integer default 60)
 returns setof one.node_jobs
 language plpgsql
-security definer
+security invoker
 set search_path = pg_catalog, one
 as $$
 declare
