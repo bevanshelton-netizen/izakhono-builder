@@ -127,6 +127,14 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
       if (!result.ok) return { ok:false, reason:result.reason, status:result.status };
       return { ok:true, job:result.body?.[0] || null };
     },
+    async finishJob(jobId,nodeId,leaseOwner,outcome = {}) {
+      const status=outcome.status==='succeeded'?'succeeded':'failed';
+      const payload={status,result:outcome.result||null,error_code:outcome.error_code||null,finished_at:new Date().toISOString(),updated_at:new Date().toISOString(),lease_expires_at:null};
+      const target=`${jobs}?id=eq.${encodeURIComponent(jobId)}&node_id=eq.${encodeURIComponent(nodeId)}&lease_owner=eq.${encodeURIComponent(leaseOwner)}&status=eq.running`;
+      const result=await request(target,{method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify(payload)});
+      if(!result.ok) return {ok:false,reason:result.reason,status:result.status};
+      return {ok:true,job:result.body?.[0]||null};
+    },
     async claimJob(nodeId, leaseOwner, leaseSeconds = 60) {
       const result = await request(`${base}/rest/v1/rpc/claim_node_job`, { method:'POST', body:JSON.stringify({ p_node_id:nodeId, p_lease_owner:leaseOwner, p_lease_seconds:leaseSeconds }) });
       if (!result.ok) return { ok:false, reason:result.reason, status:result.status };
