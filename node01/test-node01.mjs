@@ -66,7 +66,17 @@ try {
   const recoveryRoot = path.join(root, 'recovery');
   await fs.mkdir(recoveryRoot, { recursive: true });
   const interruptedId = '11111111-1111-4111-8111-111111111111';
-  await fs.writeFile(path.join(recoveryRoot, 'jobs.json'), JSON.stringify([{ id: interruptedId, task: 'node.inspect', input: {}, status: 'running', logs: [] }]));
+  const initialRecoveryRuntime = await createNode01Server({ root: recoveryRoot, token, host: '127.0.0.1', port: 0 });
+  let originalWorkspace;
+  try {
+    originalWorkspace = await initialRecoveryRuntime.executeRemoteTask(
+      'workspace.create', { name: 'recovered-workspace' }, { jobId: interruptedId }
+    );
+  } finally { await initialRecoveryRuntime.close(); }
+  await fs.writeFile(path.join(recoveryRoot, 'jobs.json'), JSON.stringify([{
+    id: interruptedId, task: 'workspace.create', input: { name: 'recovered-workspace' },
+    status: 'running', created_at: new Date().toISOString(), logs: []
+  }]));
   const recovered = await createNode01Server({ root: recoveryRoot, token, host: '127.0.0.1', port: 0 });
   try {
     await recovered.idle();
@@ -74,6 +84,7 @@ try {
     const recoveredJob = await response.json();
     assert.equal(recoveredJob.status, 'succeeded');
     assert.ok(recoveredJob.recovered_at);
+    assert.equal(recoveredJob.result.id, originalWorkspace.id, 'restart replay must reuse the workspace created before interruption');
     const remoteA = await recovered.executeRemoteTask('workspace.create',{name:'remote-workspace'},{jobId:'remote-job-idempotency-1'});
     const remoteB = await recovered.executeRemoteTask('workspace.create',{name:'remote-workspace'},{jobId:'remote-job-idempotency-1'});
     assert.equal(remoteA.id,remoteB.id,'replayed shared jobs must return the same workspace');
