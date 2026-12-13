@@ -45,7 +45,7 @@ assert.deepEqual(await store.get("recovery/app.bin"), payload);
 primary.get = async () => { throw new Error("primary unavailable"); };
 assert.deepEqual(await store.get("recovery/app.bin"), payload);
 
-const sameDomain = makeStore("IZAKHONO-OWNED-STORE-C", "failure-domain-b");
+const sameDomain = makeStore("IZAKHONO-OWNED-STORE-C", "same");
 const unsafe = createReplicatedObjectStore({ primary: makeStore("STORE-X", "same"), replica: sameDomain, now: () => instant });
 await assert.rejects(unsafe.attest(), /distinct providers and failure domains/);
 
