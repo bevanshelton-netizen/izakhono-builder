@@ -56,7 +56,21 @@ export async function createNode01Server({ root = './node01-data', token = proce
   let jobs = [];
   try {
     const saved = JSON.parse(await fs.readFile(jobsFile, 'utf8'));
-    if (Array.isArray(saved)) jobs = saved;
+    if (!Array.isArray(saved) || saved.length > MAX_JOBS) throw new Error('invalid_job_store');
+    const seenIds = new Set();
+    for (const job of saved) {
+      if (!job || typeof job !== 'object' || Array.isArray(job) ||
+          typeof job.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(job.id) || seenIds.has(job.id) ||
+          !SAFE_TASKS.has(job.task) ||
+          !['queued', 'running', 'succeeded', 'failed', 'cancelled'].includes(job.status) ||
+          !job.input || typeof job.input !== 'object' || Array.isArray(job.input) ||
+          typeof job.created_at !== 'string' ||
+          (job.logs !== undefined && (!Array.isArray(job.logs) || job.logs.length > MAX_LOGS))) {
+        throw new Error('invalid_job_record');
+      }
+      seenIds.add(job.id);
+    }
+    jobs = saved;
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error('NODE01_JOB_STORE_INVALID');
   }
@@ -73,7 +87,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
     persistence = persistence.then(async () => {
       const temporary = jobsFile + '.tmp';
       const handle = await fs.open(temporary, 'w', 0o600);
-      try { await handle.writeFile(JSON.stringify(jobs, null, 2)); await handle.sync(); }
+      try { await handle.chmod(0o600); await handle.writeFile(JSON.stringify(jobs, null, 2)); await handle.sync(); }
       finally { await handle.close(); }
       await fs.rename(temporary, jobsFile);
     });
