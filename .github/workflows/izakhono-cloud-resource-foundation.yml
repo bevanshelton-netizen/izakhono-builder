@@ -1,0 +1,48 @@
+name: IZAKHONO CLOUD Resource Foundation CI
+
+on:
+  push:
+    branches:
+      - feat/izakhono-cloud-resource-foundation-v1
+    paths:
+      - 'products/izakhono-cloud/**'
+      - '.github/workflows/izakhono-cloud-resource-foundation.yml'
+      - 'package.json'
+  pull_request:
+    paths:
+      - 'products/izakhono-cloud/**'
+      - '.github/workflows/izakhono-cloud-resource-foundation.yml'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  resource-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install repository dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Typecheck CLOUD foundation
+        run: >-
+          npx --yes -p typescript@5.9.2 tsc --noEmit
+          --target ES2022
+          --lib ES2022,DOM
+          --module ESNext
+          --moduleResolution Bundler
+          --types node
+          products/izakhono-cloud/src/resource-contract.ts
+          products/izakhono-cloud/src/provider-adapter.ts
+          products/izakhono-cloud/src/inventory.ts
+          products/izakhono-cloud/src/authorization.ts
+          products/izakhono-cloud/src/resource-contract.test.ts
+          products/izakhono-cloud/src/authorization.test.ts
+      - name: Run resource contract tests
+        run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/resource-contract.test.ts
+      - name: Run authorization contract tests
+        run: npx --yes tsx@4.20.3 products/izakhono-cloud/src/authorization.test.ts
