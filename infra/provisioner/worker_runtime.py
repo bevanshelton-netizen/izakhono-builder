@@ -137,10 +137,12 @@ class ProvisionerWorker:
         if job is None:
             return None
         result = self.process_job(job)
-        if result.status in {"verified", "accepted", "blocked", "terminal"}:
-            self.queue.complete(item.lease_id)
-        else:
-            self.queue.release(item.lease_id, retry_at=utc_now())
+        if result.status == "verified":
+            self.queue.enqueue(job)
+        elif result.status == "retry":
+            self.queue.retry(job, retryable=True, error_code=result.message or result.state)
+        # Accepted, blocked and already-terminal jobs are deliberately not
+        # re-enqueued. The in-memory queue drops the claimed item on claim.
         return result
 
 if __name__ == "__main__":
