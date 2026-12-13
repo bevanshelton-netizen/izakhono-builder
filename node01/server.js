@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startOutboundAgentFromEnv } from './outbound-agent.js';
+import { verifyScopedToken, hasScope } from './scoped-token.js';
 
 const MAX_BODY = 16 * 1024;
 const MAX_LOGS = 100;
@@ -44,7 +45,7 @@ function nodeStatus(startedAt, workspaces) {
   };
 }
 
-export async function createNode01Server({ root = './node01-data', token = process.env.NODE01_CONTROL_TOKEN || '', host = '127.0.0.1', port = 8940 } = {}) {
+export async function createNode01Server({ root = './node01-data', token = process.env.NODE01_CONTROL_TOKEN || '', signingSecret = process.env.NODE01_TOKEN_SIGNING_SECRET || '', nodeId = process.env.NODE01_NODE_ID || '', host = '127.0.0.1', port = 8940 } = {}) {
   if (host !== '127.0.0.1' && host !== '::1' && host !== 'localhost' && !token) {
     throw new Error('NODE01_CONTROL_TOKEN_REQUIRED_FOR_NON_LOOPBACK_BIND');
   }
@@ -127,25 +128,31 @@ export async function createNode01Server({ root = './node01-data', token = proce
       }
       const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!token || !sameSecret(supplied, token)) return json(res, 401, { ok: false, error: 'authentication_required' });
+      if (!requireScope('node.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'GET' && url.pathname === '/api/v1/tasks') return json(res, 200, { tasks: [
         { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },
         { id: 'workspace.create', risk: 'low', description: 'Create an isolated project workspace.' }
       ] });
+      if (!requireScope('node.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'GET' && url.pathname === '/api/v1/node') {
         const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
         return json(res, 200, nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length));
       }
+      if (!requireScope('workspace.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'GET' && url.pathname === '/api/v1/workspaces') {
         const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
         return json(res, 200, { workspaces: entries.filter(entry => entry.isDirectory()).map(entry => entry.name) });
       }
+      if (!requireScope('jobs.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'GET' && url.pathname === '/api/v1/jobs') return json(res, 200, { jobs });
       const match = url.pathname.match(/^\/api\/v1\/jobs\/([a-f0-9-]+)(?:\/(logs|cancel))?$/i);
       if (req.method === 'GET' && match) {
+        if (!requireScope('jobs.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
         const job = jobs.find(item => item.id === match[1]);
         if (!job) return json(res, 404, { ok: false, error: 'job_not_found' });
         return json(res, 200, match[2] === 'logs' ? { id: job.id, logs: job.logs || [] } : job);
       }
+      if (!requireScope('jobs.write')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'POST' && url.pathname === '/api/v1/jobs') {
         const parsed = await readBody(req);
         if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.error });
@@ -166,6 +173,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
         setImmediate(() => { processQueue().catch(() => {}); });
         return json(res, 202, { ok: true, job });
       }
+      if (!requireScope('jobs.cancel')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'POST' && match && match[2] === 'cancel') {
         const job = jobs.find(item => item.id === match[1]);
         if (!job) return json(res, 404, { ok: false, error: 'job_not_found' });
@@ -175,6 +183,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
         await persist();
         return json(res, 200, { ok: true, job });
       }
+      if (!requireScope('workspace.write')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'POST' && url.pathname === '/api/v1/workspaces') {
         const parsed = await readBody(req);
         if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.error });
