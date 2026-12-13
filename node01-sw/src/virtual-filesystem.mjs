@@ -5,7 +5,7 @@ import path from 'node:path';
 export function createVirtualFilesystem(root) {
   const base = path.resolve(root);
   function lexical(input = '/') {
-    const relative = String(input).replace(/^\\/+/, '');
+    const relative = String(input).replace(/^\/+/, '');
     const target = path.resolve(base, relative);
     if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error('path escapes workspace');
     return target;
