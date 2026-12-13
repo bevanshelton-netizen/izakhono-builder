@@ -30,7 +30,10 @@ async function call(path:string,method="GET",body?:unknown,bearer=token){
   ...(body?{body:JSON.stringify(body)}:{})
  }),env as never);
 }
-const health=await call("/healthz");\nassert.equal(health.status,200);\nassert.equal((await health.json() as any).iroStatusStore,"ready");\nconst unauthorized=await call("/control-plane/status","GET",undefined,"wrong-token");
+const health=await call("/healthz");
+assert.equal(health.status,200);
+assert.equal((await health.json() as any).iroStatusStore,"ready");
+const unauthorized=await call("/control-plane/status","GET",undefined,"wrong-token");
 assert.equal(unauthorized.status,401);
 const empty=await call("/control-plane/status");
 assert.equal(empty.status,200);
