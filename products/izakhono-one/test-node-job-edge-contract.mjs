@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const edge=await readFile(new URL('./supabase/functions/izakhono-one-api/index.ts',import.meta.url),'utf8');
-const migration=await readFile(new URL('../../supabase/migrations/20261213_node_execution_jobs.sql',import.meta.url),'utf8');
+const migration=await readFile(new URL('../../supabase/migrations/20261213123136_node_execution_jobs.sql',import.meta.url),'utf8');
 for(const marker of [
  'async function nodeJobsDb','async function nodeJobsControl','job_audit_persistence_failed',
  'job.approval_authorized','job.cancel_requested','node_agent_credentials',
