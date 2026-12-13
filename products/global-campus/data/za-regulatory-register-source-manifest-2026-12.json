@@ -18,7 +18,8 @@
         {
           "name": "provisionally_registered",
           "registration_status": "provisionally_registered",
-          "last_numbered_entry": 58
+          "last_numbered_entry": 58,
+          "definition": "The register states that provisionally registered institutions have not yet fulfilled all registration requirements; preserve this as a distinct status and do not present it as full registration."
         },
         {
           "name": "cancelled",
