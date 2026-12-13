@@ -3,131 +3,198 @@ import os from 'node:os';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const HOST = process.env.NODE01_HOST || '127.0.0.1';
-const PORT = Number(process.env.NODE01_PORT || 8940);
-const ROOT = path.resolve(process.env.NODE01_ROOT || './node01-data');
-const WORKSPACES = path.join(ROOT, 'workspaces');
-const JOBS = new Map();
-const startedAt = Date.now();
+const MAX_BODY = 16 * 1024;
+const MAX_LOGS = 100;
+const SAFE_TASKS = new Set(['node.inspect', 'workspace.create']);
 
-await fs.mkdir(WORKSPACES, { recursive: true });
-
-function json(res, status, body) {
-  const data = JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
-  res.end(data);
+function json(res, status, value) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(JSON.stringify(value));
 }
-
-function nodeStatus() {
-  const load = os.loadavg();
+function clean(value, max = 120) { return String(value ?? '').trim().slice(0, max); }
+function sameSecret(a, b) {
+  const left = Buffer.from(String(a || ''));
+  const right = Buffer.from(String(b || ''));
+  return left.length > 0 && left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+async function readBody(req) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) return { ok: false, status: 413, error: 'payload_too_large' };
+    chunks.push(chunk);
+  }
+  try { return { ok: true, value: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') }; }
+  catch { return { ok: false, status: 400, error: 'invalid_json' }; }
+}
+function nodeStatus(startedAt, workspaces) {
   return {
-    node: 'NODE01-SW',
-    version: '0.1.0',
-    mode: 'software-defined',
-    status: 'ready',
-    uptime_seconds: Math.floor((Date.now() - startedAt) / 1000),
-    host: os.hostname(),
-    platform: process.platform,
-    arch: process.arch,
-    cpu_count: os.cpus().length,
-    memory_total_bytes: os.totalmem(),
-    memory_free_bytes: os.freemem(),
-    load_average: load,
-    workspace_root: WORKSPACES,
+    node: 'NODE01-SW', version: '0.2.0', mode: 'software-defined', status: 'ready',
+    uptime_seconds: Math.floor((Date.now() - startedAt) / 1000), host: os.hostname(),
+    platform: process.platform, arch: process.arch, cpu_count: os.cpus().length,
+    memory_total_bytes: os.totalmem(), memory_free_bytes: os.freemem(),
+    load_average: os.loadavg(), workspace_count: workspaces,
     runtime: 'nodejs',
-    adapters: {
-      local_process: true,
-      docker: false,
-      remote: false
-    }
+    capabilities: ['node.inspect', 'workspace.create', 'jobs.durable', 'jobs.cancel', 'jobs.logs'],
+    execution_policy: 'typed-tasks-only'
   };
 }
 
-async function body(req) {
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-}
-
-async function createWorkspace(name = 'project') {
-  const safe = String(name).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 60) || 'project';
-  const id = `${safe}-${crypto.randomBytes(4).toString('hex')}`;
-  const dir = path.join(WORKSPACES, id);
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, 'NODE01_WORKSPACE.json'), JSON.stringify({ id, created_at: new Date().toISOString() }, null, 2));
-  return { id, path: dir };
-}
-
-async function runJob(payload) {
-  const id = crypto.randomUUID();
-  const job = { id, type: payload.type || 'build', status: 'queued', created_at: new Date().toISOString() };
-  JOBS.set(id, job);
-  setImmediate(async () => {
-    job.status = 'running';
-    job.started_at = new Date().toISOString();
-    try {
-      // Deliberately no arbitrary shell execution in v0.1.
-      // Execution adapters will be added behind explicit policy controls.
-      if (payload.type === 'workspace') {
-        job.result = await createWorkspace(payload.name);
-      } else {
-        job.result = { message: 'Job accepted by NODE01-SW', next: 'attach a reviewed runtime adapter' };
-      }
-      job.status = 'completed';
-    } catch (error) {
-      job.status = 'failed';
-      job.error = error.message;
-    }
-    job.finished_at = new Date().toISOString();
-  });
-  return job;
-}
-
-const server = http.createServer(async (req, res) => {
-  try {
-    const url = new URL(req.url, `http://${req.headers.host || HOST}`);
-
-    if (req.method === 'GET' && url.pathname === '/health') {
-      return json(res, 200, { ok: true, ...nodeStatus() });
-    }
-
-    if (req.method === 'GET' && url.pathname === '/api/v1/node') {
-      return json(res, 200, nodeStatus());
-    }
-
-    if (req.method === 'GET' && url.pathname === '/api/v1/jobs') {
-      return json(res, 200, { jobs: [...JOBS.values()] });
-    }
-
-    if (req.method === 'GET' && url.pathname.startsWith('/api/v1/jobs/')) {
-      const id = url.pathname.split('/').pop();
-      const job = JOBS.get(id);
-      return job ? json(res, 200, job) : json(res, 404, { error: 'job_not_found' });
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/v1/jobs') {
-      const payload = await body(req);
-      return json(res, 202, await runJob(payload));
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/v1/workspaces') {
-      const payload = await body(req);
-      return json(res, 201, await createWorkspace(payload.name));
-    }
-
-    if (req.method === 'GET' && url.pathname === '/api/v1/workspaces') {
-      const entries = await fs.readdir(WORKSPACES, { withFileTypes: true });
-      return json(res, 200, { workspaces: entries.filter(e => e.isDirectory()).map(e => e.name) });
-    }
-
-    return json(res, 404, { error: 'not_found' });
-  } catch (error) {
-    return json(res, 500, { error: 'internal_error', message: error.message });
+export async function createNode01Server({ root = './node01-data', token = process.env.NODE01_CONTROL_TOKEN || '', host = '127.0.0.1', port = 8940 } = {}) {
+  if (host !== '127.0.0.1' && host !== '::1' && host !== 'localhost' && !token) {
+    throw new Error('NODE01_CONTROL_TOKEN_REQUIRED_FOR_NON_LOOPBACK_BIND');
   }
-});
+  const dataRoot = path.resolve(root);
+  const workspaceRoot = path.join(dataRoot, 'workspaces');
+  const jobsFile = path.join(dataRoot, 'jobs.json');
+  await fs.mkdir(workspaceRoot, { recursive: true });
+  let jobs = [];
+  try {
+    const saved = JSON.parse(await fs.readFile(jobsFile, 'utf8'));
+    if (Array.isArray(saved)) jobs = saved;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw new Error('NODE01_JOB_STORE_INVALID');
+  }
+  // Recover interrupted jobs safely: only registered, idempotent task types are re-queued.
+  for (const job of jobs) {
+    if (job.status === 'running' && SAFE_TASKS.has(job.task)) {
+      job.status = 'queued';
+      job.recovered_at = new Date().toISOString();
+      job.logs = [...(job.logs || []), { at: job.recovered_at, level: 'warn', message: 'Recovered after runtime restart.' }].slice(-MAX_LOGS);
+    }
+  }
+  async function persist() {
+    const temporary = jobsFile + '.tmp';
+    const handle = await fs.open(temporary, 'w', 0o600);
+    try { await handle.writeFile(JSON.stringify(jobs, null, 2)); await handle.sync(); }
+    finally { await handle.close(); }
+    await fs.rename(temporary, jobsFile);
+  }
+  async function createWorkspace(name) {
+    const safe = clean(name || 'project', 60).replace(/[^a-zA-Z0-9_-]/g, '-') || 'project';
+    const id = safe + '-' + crypto.randomBytes(4).toString('hex');
+    const dir = path.join(workspaceRoot, id);
+    await fs.mkdir(dir, { recursive: false });
+    await fs.writeFile(path.join(dir, 'NODE01_WORKSPACE.json'), JSON.stringify({ id, created_at: new Date().toISOString() }, null, 2), { mode: 0o600 });
+    return { id };
+  }
+  let processing = false;
+  async function processQueue() {
+    if (processing) return;
+    processing = true;
+    try {
+      while (true) {
+        const job = jobs.find(item => item.status === 'queued');
+        if (!job) break;
+        job.status = 'running'; job.started_at = new Date().toISOString();
+        job.logs = [...(job.logs || []), { at: job.started_at, level: 'info', message: 'Task started.' }].slice(-MAX_LOGS);
+        await persist();
+        try {
+          if (job.task === 'node.inspect') {
+            const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
+            job.result = nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length);
+          } else if (job.task === 'workspace.create') {
+            job.result = await createWorkspace(job.input?.name);
+          } else {
+            throw new Error('task_not_supported');
+          }
+          job.status = 'succeeded';
+          job.logs = [...job.logs, { at: new Date().toISOString(), level: 'info', message: 'Task completed.' }].slice(-MAX_LOGS);
+        } catch (error) {
+          job.status = 'failed'; job.error = clean(error.message, 160);
+          job.logs = [...job.logs, { at: new Date().toISOString(), level: 'error', message: job.error }].slice(-MAX_LOGS);
+        }
+        job.finished_at = new Date().toISOString();
+        await persist();
+      }
+    } finally { processing = false; }
+  }
+  const startedAt = Date.now();
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && url.pathname === '/health') {
+        const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
+        return json(res, 200, { ok: true, ...nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length) });
+      }
+      const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      if (!token || !sameSecret(supplied, token)) return json(res, 401, { ok: false, error: 'authentication_required' });
+      if (req.method === 'GET' && url.pathname === '/api/v1/node') {
+        const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
+        return json(res, 200, nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length));
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/workspaces') {
+        const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
+        return json(res, 200, { workspaces: entries.filter(entry => entry.isDirectory()).map(entry => entry.name) });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/jobs') return json(res, 200, { jobs });
+      const match = url.pathname.match(/^\/api\/v1\/jobs\/([a-f0-9-]+)(?:\/(logs|cancel))?$/i);
+      if (req.method === 'GET' && match) {
+        const job = jobs.find(item => item.id === match[1]);
+        if (!job) return json(res, 404, { ok: false, error: 'job_not_found' });
+        return json(res, 200, match[2] === 'logs' ? { id: job.id, logs: job.logs || [] } : job);
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/jobs') {
+        const parsed = await readBody(req);
+        if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.error });
+        const task = clean(parsed.value.task, 60);
+        if (!SAFE_TASKS.has(task)) return json(res, 400, { ok: false, error: 'task_not_allowlisted', allowed_tasks: [...SAFE_TASKS] });
+        const idempotencyKey = clean(req.headers['idempotency-key'] || parsed.value.idempotency_key, 120);
+        if (idempotencyKey) {
+          const existing = jobs.find(item => item.idempotency_key === idempotencyKey);
+          if (existing) return json(res, 200, { ok: true, duplicate: true, job: existing });
+        }
+        const job = {
+          id: crypto.randomUUID(), task, input: task === 'workspace.create' ? { name: clean(parsed.value.input?.name || parsed.value.name, 60) } : {},
+          status: 'queued', idempotency_key: idempotencyKey || null,
+          created_at: new Date().toISOString(), logs: [{ at: new Date().toISOString(), level: 'info', message: 'Accepted by NODE01-SW.' }]
+        };
+        jobs.push(job);
+        await persist();
+        setImmediate(() => { processQueue().catch(() => {}); });
+        return json(res, 202, { ok: true, job });
+      }
+      if (req.method === 'POST' && match && match[2] === 'cancel') {
+        const job = jobs.find(item => item.id === match[1]);
+        if (!job) return json(res, 404, { ok: false, error: 'job_not_found' });
+        if (job.status !== 'queued') return json(res, 409, { ok: false, error: 'job_not_cancellable', status: job.status });
+        job.status = 'cancelled'; job.finished_at = new Date().toISOString();
+        job.logs = [...(job.logs || []), { at: job.finished_at, level: 'warn', message: 'Cancelled before execution.' }].slice(-MAX_LOGS);
+        await persist();
+        return json(res, 200, { ok: true, job });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/workspaces') {
+        const parsed = await readBody(req);
+        if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.error });
+        const workspace = await createWorkspace(parsed.value.name);
+        return json(res, 201, workspace);
+      }
+      return json(res, 404, { ok: false, error: 'not_found' });
+    } catch (error) {
+      return json(res, 500, { ok: false, error: 'internal_error', message: clean(error.message, 160) });
+    }
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+  await persist();
+  setImmediate(() => { processQueue().catch(() => {}); });
+  return {
+    server,
+    address: server.address(),
+    async close() { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); },
+    async idle() { while (processing || jobs.some(job => job.status === 'queued')) await new Promise(resolve => setTimeout(resolve, 5)); }
+  };
+}
 
-server.listen(PORT, HOST, () => {
-  console.log(`NODE01-SW listening on http://${HOST}:${PORT}`);
-});
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
+  const host = process.env.NODE01_HOST || '127.0.0.1';
+  const port = Number(process.env.NODE01_PORT || 8940);
+  const runtime = await createNode01Server({ host, port });
+  console.log('NODE01_SW=READY');
+  console.log('NODE01_VERSION=0.2.0');
+  console.log('NODE01_EXECUTION=ALLOWLISTED_TASKS_ONLY');
+  console.log('NODE01_PERSISTENT_JOBS=READY');
+  console.log('NODE01_PORT=' + port);
+}
