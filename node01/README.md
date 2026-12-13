@@ -153,3 +153,8 @@ These UI and Edge Function changes remain source-only until their approved deplo
 
 
 The owner Command Centre supports token rotation and revocation. Rotation replaces the active token hash and displays the new raw token once; update the node's `NODE01_AGENT_TOKEN` secret immediately. Revocation disables the active credential. The old token is not recoverable.
+
+
+## Secret strength
+
+For a non-loopback runtime bind, `NODE01_CONTROL_TOKEN` must contain at least 32 bytes; the runtime refuses weaker values. The outbound agent also refuses a `NODE01_AGENT_TOKEN` shorter than 32 characters. Generate independent secrets (for example, `openssl rand -hex 32`) and keep both in the authorised secret manager. Do not use the same value for both tokens.
