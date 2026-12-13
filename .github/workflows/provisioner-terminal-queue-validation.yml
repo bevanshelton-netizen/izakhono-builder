@@ -1,0 +1,26 @@
+name: Provisioner Terminal Queue Validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/provisioner/**"
+      - ".github/workflows/provisioner-terminal-queue-validation.yml"
+  push:
+    paths:
+      - "infra/provisioner/**"
+      - ".github/workflows/provisioner-terminal-queue-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  queue-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test durable queue terminal and requeue semantics
+        working-directory: infra/provisioner
+        run: python test_postgres_job_queue_terminal.py
