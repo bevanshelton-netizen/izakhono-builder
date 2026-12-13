@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createPersistentNodeJobs } from './services/persistent-node-jobs.mjs';
 
-const nodes=new Map([['node-a',{node_id:'node-a',state:'ready',health:'healthy',security_posture:'ready'}]]);
+const nodes=new Map([['node-a',{node_id:'node-a',state:'ready',health:'healthy',security_posture:'ready',last_seen_at:new Date().toISOString()}]]);
 const jobs=new Map(); const events=[];
 const store={
  contract:{persistence:'supabase'},
