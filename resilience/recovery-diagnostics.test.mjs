@@ -34,6 +34,12 @@ assert.ok(degraded.checks.some((check) => check.name === "required:evidence-ledg
 assert.ok(degraded.checks.some((check) => check.name === "required:database-adapter"));
 assert.ok(degraded.checks.some((check) => check.name === "required:recovery-point"));
 
+const singleReplica = await runRecoveryDiagnostics({
+  stores: [{ name: "single-copy", store: { async attest() { return { independent: true, replicaCount: 1 }; } } }],
+});
+assert.equal(singleReplica.status, "degraded");
+assert.ok(singleReplica.checks.some((check) => check.name === "storage:single-copy" && check.status === "fail"));
+
 const empty = await runRecoveryDiagnostics();
 assert.equal(empty.status, "unconfigured");
 console.log("Recovery diagnostics tests: PASS");
