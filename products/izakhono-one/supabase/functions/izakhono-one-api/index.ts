@@ -552,6 +552,38 @@ async function nodeJobsControl(req,parts,method,payload){
 async function nodeControl(req,b){
  const path=txt(b.path,240),method=txt(b.method,8).toUpperCase(),payload=b.payload&&typeof b.payload==="object"&&!Array.isArray(b.payload)?b.payload:{};
  const parts=path.split("/").filter(Boolean);
+ if(parts.length===5&&parts[0]==="api"&&parts[1]==="nodes"&&parts[3]==="jobs"&&parts[4]==="claim"&&method==="POST"){
+  const nodeId=decodeURIComponent(parts[2]);
+  if(!(await nodeAgentAuth(req,nodeId)))return json({ok:false,error:"node_authentication_required"},401);
+  const agentInstance=txt(payload.agent_instance,120);
+  if(!/^[a-f0-9-]{36}$/i.test(agentInstance))return json({ok:false,reason:"invalid_agent_instance"},400);
+  const current=await nodeControlNode(nodeId);
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  const node=current.node;
+  if(!node||node.state!=="ready"||node.health!=="healthy"||node.security_posture!=="ready")return json({ok:false,reason:"node_not_ready"},409);
+  if(!node.last_seen_at||Date.now()-Date.parse(node.last_seen_at)>90000)return json({ok:false,reason:"node_heartbeat_expired"},409);
+  const claimed=await nodeJobsDb("rpc/claim_node_job","POST",{p_node_id:nodeId,p_lease_owner:agentInstance,p_lease_seconds:60});
+  if(!claimed.ok)return json({ok:false,reason:claimed.reason},claimed.status);
+  const job=Array.isArray(claimed.data)?claimed.data[0]||null:null;
+  return json({ok:true,job});
+ }
+ if(parts.length===6&&parts[0]==="api"&&parts[1]==="nodes"&&parts[3]==="jobs"&&parts[5]==="complete"&&method==="POST"){
+  const nodeId=decodeURIComponent(parts[2]),jobId=parts[4];
+  if(!/^[0-9a-f-]{36}$/i.test(jobId))return json({ok:false,reason:"invalid_job_id"},400);
+  if(!(await nodeAgentAuth(req,nodeId)))return json({ok:false,error:"node_authentication_required"},401);
+  if(txt(payload.node_id,120)!==nodeId||!/^[a-f0-9-]{36}$/i.test(txt(payload.agent_instance,120)))return json({ok:false,reason:"invalid_agent_completion"},400);
+  const status=txt(payload.status,20);
+  if(!["succeeded","failed"].includes(status))return json({ok:false,reason:"invalid_job_outcome"},400);
+  const result=payload.result===undefined?null:payload.result;
+  let resultSize=0;try{resultSize=new TextEncoder().encode(JSON.stringify(result)).length;}catch{return json({ok:false,reason:"invalid_job_result"},400);}
+  if(resultSize>32768)return json({ok:false,reason:"job_result_too_large"},413);
+  const errorCode=txt(payload.error_code,80).replace(/[^a-zA-Z0-9_.-]/g,"_")||null;
+  const finished=await nodeJobsDb("rpc/finish_node_job","POST",{p_job_id:jobId,p_node_id:nodeId,p_lease_owner:txt(payload.agent_instance,120),p_status:status,p_result:result,p_error_code:errorCode});
+  if(!finished.ok)return json({ok:false,reason:finished.reason},finished.status);
+  const job=Array.isArray(finished.data)?finished.data[0]||null:null;
+  if(!job)return json({ok:false,reason:"job_lease_invalid_or_expired"},409);
+  return json({ok:true,job});
+ }
  if(parts[0]==="api"&&parts[1]==="jobs")return await nodeJobsControl(req,parts,method,payload);
  if(parts.length===2&&parts[0]==="api"&&parts[1]==="nodes"&&method==="GET"){
   const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
