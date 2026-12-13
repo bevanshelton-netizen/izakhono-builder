@@ -17,7 +17,7 @@ if (!controlToken || !nodeTokens || !supabaseUrl || !supabaseKey) {
 }
 
 await import('./server.mjs');
-const { control } = createNodeControlApi({ url: supabaseUrl, key: supabaseKey, schema: process.env.SUPABASE_SCHEMA || 'one', controlToken, nodeTokens });
+const { control, jobs } = createNodeControlApi({ url: supabaseUrl, key: supabaseKey, schema: process.env.SUPABASE_SCHEMA || 'one', controlToken, nodeTokens });
 
 const json = (res, status, body) => {
   res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
@@ -42,6 +42,32 @@ const forward = async (req,res) => {
 const server = http.createServer(async (req,res) => {
   const url = new URL(req.url || '/', 'http://localhost');
   const headers = req.headers;
+  if (url.pathname === '/api/jobs' && req.method === 'GET') {
+    const result = await jobs.list(headers,{node_id:url.searchParams.get('node_id'),limit:url.searchParams.get('limit')});
+    return json(res,result.ok?200:(result.status||503),result);
+  }
+  if (url.pathname === '/api/jobs' && req.method === 'POST') {
+    const parsed=await readJson(req);
+    if(!parsed.ok) return json(res,parsed.status,{ok:false,error:parsed.error});
+    const result=await jobs.submit(headers,parsed.value);
+    return json(res,result.ok?202:(result.status||503),result);
+  }
+  const jobParts=url.pathname.match(/^\/api\/jobs\/([a-f0-9-]+)(?:\/(approve|cancel))?$/i);
+  if(jobParts) {
+    const jobId=jobParts[1], action=jobParts[2]||'get';
+    if(action==='get'&&req.method==='GET') {
+      const result=await jobs.get(headers,{job_id:jobId});
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+    if(action==='approve'&&req.method==='POST') {
+      const result=await jobs.approve(headers,{job_id:jobId});
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+    if(action==='cancel'&&req.method==='POST') {
+      const result=await jobs.cancel(headers,{job_id:jobId});
+      return json(res,result.ok?200:(result.status||503),result);
+    }
+  }
   const isNodeRoute = url.pathname === '/api/nodes' || url.pathname.startsWith('/api/nodes/');
   if (!isNodeRoute) return forward(req,res);
   if (!controlAuth(headers) && !url.pathname.endsWith('/heartbeat')) return json(res,401,{ok:false,error:'control_authentication_required'});
