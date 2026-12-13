@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import worker from "./worker-persistent";
 import {sha256} from "./security";
 
+async function main(){
+
 const token="test-iro-control-plane-bearer-token";
 let row:{report_json:string;checked_at:string;received_at:string;status:string}|null=null;
 class Statement{
@@ -44,3 +46,6 @@ assert.equal(rejected.status,400);
 const noSecret=await worker.fetch(new Request("https://registry.example.test/control-plane/status"),{DB:env.DB,APP_ENV:"test"} as never);
 assert.equal(noSecret.status,503);
 console.log("IRO persistent control-plane API tests: PASS");
+
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
