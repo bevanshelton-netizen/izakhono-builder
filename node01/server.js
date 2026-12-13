@@ -69,7 +69,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
     if (jobs.length > MAX_JOBS || idempotencyLedger.length > MAX_IDEMPOTENCY_KEYS) throw new Error('invalid_job_store');
     const seenIds = new Set();
     const seenIdempotencyKeys = new Set();
-    for (const job of saved) {
+    for (const job of jobs) {
       if (!job || typeof job !== 'object' || Array.isArray(job) ||
           typeof job.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(job.id) || seenIds.has(job.id) ||
           !SAFE_TASKS.has(job.task) ||
