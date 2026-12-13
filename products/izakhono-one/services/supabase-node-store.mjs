@@ -71,7 +71,8 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
       return { ok: true, nodes: Array.isArray(result.body) ? result.body : [], sideEffects: false };
     },
     async listReady() {
-      const result = await request(`${nodes}?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&order=node_id.asc`);
+      const cutoff = encodeURIComponent(new Date(Date.now() - 90_000).toISOString());
+      const result = await request(`${nodes}?select=*&state=eq.ready&health=eq.healthy&security_posture=eq.ready&last_seen_at=gte.${cutoff}&order=node_id.asc`);
       if (!result.ok) return { ok: false, reason: result.reason, status: result.status, sideEffects: false };
       return { ok: true, nodes: Array.isArray(result.body) ? result.body : [], sideEffects: false };
     },
