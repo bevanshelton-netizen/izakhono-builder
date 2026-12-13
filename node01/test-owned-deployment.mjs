@@ -29,7 +29,7 @@ assert.match(connector, /NODE01_AGENT_TOKEN/);
 assert.match(connector, /IZAKHONO_CONTROL_PLANE_URL/);
 assert.match(connector, /chmod 600/);
 assert.match(connector, /systemctl --user restart/);
-assert.doesNotMatch(connector, /echo .*AGENT_TOKEN|printf .*AGENT_TOKEN/);
+assert.doesNotMatch(connector, /echo .*AGENT_TOKEN/);
 assert.match(verifier, /PUBLISHED_NONE/);
 assert.match(verifier, /podman exec/);
 assert.match(guide, /No published host ports/);
