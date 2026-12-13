@@ -33,6 +33,13 @@ jobs:
         working-directory: node01
         run: npm test
 
+      - name: Validate IZAKHONO ONE node control and job orchestration
+        run: |
+          node products/izakhono-one/test-persistent-node-control.mjs
+          node products/izakhono-one/test-persistent-node-jobs.mjs
+          node products/izakhono-one/test-node-control-api.mjs
+          node products/izakhono-one/test-supabase-node-store.mjs
+
       - name: Build non-root NODE01 container
         run: docker build -t izakhono-node01-sw:ci ./node01
 
