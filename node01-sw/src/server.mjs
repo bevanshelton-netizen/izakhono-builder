@@ -15,18 +15,34 @@ const UI_FILE = path.join(process.cwd(), 'public', 'computer.html');
 const TOKEN = process.env.NODE01_TOKEN || '';
 const NODE_ID = process.env.NODE_ID || 'NODE01-SW';
 const state = { workspaces: [], jobs: [] };
+let persistChain = Promise.resolve();
 
 async function loadState() {
   await mkdir(DATA_DIR, { recursive: true });
   await mkdir(WORKSPACE_ROOT, { recursive: true });
-  try { Object.assign(state, JSON.parse(await readFile(STATE_FILE, 'utf8'))); }
-  catch { await persist(); }
+  try {
+    const parsed = JSON.parse(await readFile(STATE_FILE, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+        !Array.isArray(parsed.workspaces) || !Array.isArray(parsed.jobs)) {
+      throw new Error('invalid NODE01 state schema');
+    }
+    state.workspaces = parsed.workspaces;
+    state.jobs = parsed.jobs;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw new Error('NODE01 state is unreadable or invalid; refusing to overwrite it');
+    await persist();
+  }
 }
 
 async function persist() {
-  const tmp = `${STATE_FILE}.tmp`;
-  await writeFile(tmp, JSON.stringify(state, null, 2));
-  await rename(tmp, STATE_FILE);
+  const snapshot = JSON.stringify(state, null, 2);
+  const write = persistChain.then(async () => {
+    const tmp = `${STATE_FILE}.${process.pid}.${randomUUID()}.tmp`;
+    await writeFile(tmp, snapshot, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    await rename(tmp, STATE_FILE);
+  });
+  persistChain = write.catch(() => {});
+  return write;
 }
 
 function json(res, status, body) {
@@ -156,9 +172,12 @@ async function route(req, res) {
     const type = String(input.type || '').toUpperCase();
     const allowed = new Set(['BUILD', 'TEST', 'RUN', 'DEPLOY', 'PROVISION']);
     if (!allowed.has(type)) return json(res, 400, { error: 'unsupported job type', allowed: [...allowed] });
-    const required = type === 'BUILD' || type === 'TEST' ? ['build'] : type === 'RUN' ? ['run'] : type === 'DEPLOY' ? ['deploy'] : ['provision'];
-    const provider = providers.get(input.provider_id) || providers.select(required);
-    if (!provider || typeof provider.execute !== 'function') return json(res, 503, { error: 'no executable compute provider satisfies job requirements', required_capabilities: required });
+    const required = type === 'BUILD' ? ['build'] : type === 'TEST' ? ['test'] : type === 'RUN' ? ['run'] : type === 'DEPLOY' ? ['deploy'] : ['provision'];
+    const provider = input.provider_id ? providers.get(input.provider_id) : providers.select(required);
+    if (!provider || typeof provider.execute !== 'function' || !required.every((capability) => provider.capabilities?.includes(capability))) {
+      return json(res, 503, { error: 'no executable compute provider satisfies job requirements', required_capabilities: required });
+    }
+    if (['BUILD', 'TEST'].includes(type) && !safeWorkspace(input.workspace_id)) return json(res, 404, { error: 'workspace not found' });
     const job = { id: randomUUID(), type, workspace_id: input.workspace_id || null, provider_id: provider.id, status: 'QUEUED', payload: input.payload || {}, created_at: new Date().toISOString() };
     state.jobs.push(job); await persist();
     const completed = await executeJob(job, provider);
