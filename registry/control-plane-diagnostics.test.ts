@@ -1,6 +1,8 @@
 import {strict as assert} from 'node:assert';
 import {diagnoseControlPlane} from './control-plane-diagnostics';
 
+async function main(){
+
 const originalFetch=globalThis.fetch;
 let calls:string[]=[];
 globalThis.fetch=async(input:RequestInfo|URL)=>{
@@ -18,3 +20,6 @@ assert.equal(calls.length,4);
 await assert.rejects(()=>diagnoseControlPlane('127.0.0.1'),/literal IP targets/);
 globalThis.fetch=originalFetch;
 console.log('IZAKHONO control-plane diagnostics tests passed');
+
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
