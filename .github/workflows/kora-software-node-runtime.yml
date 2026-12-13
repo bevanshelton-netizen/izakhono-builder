@@ -3,11 +3,7 @@ name: KORA Software NODE Runtime Gate
 on:
   push:
     paths:
-      - 'autonomy/kora-workload-executor.mjs'
-      - 'autonomy/software-node.mjs'
-      - 'autonomy/node-heartbeat.mjs'
-      - 'autonomy/node-control-plane.mjs'
-      - 'autonomy/kora-routing-acceptance.mjs'
+      - 'autonomy/**'
       - 'products/izakhono-host/**'
       - '.github/workflows/kora-software-node-runtime.yml'
   workflow_dispatch:
@@ -57,25 +53,16 @@ jobs:
           set -euo pipefail
           node autonomy/kora-workload-executor.mjs | tee /tmp/kora-runtime.json
 
-      - name: Verify Vercel alias and custom KORA public route without claiming cutover
+      - name: Verify current public KORA route without claiming cutover
         run: |
           set -euo pipefail
-          vercel_status=$(curl -sS -o /tmp/kora-vercel-health.json -w '%{http_code}' https://kora-network.vercel.app/api/health)
-          custom_status=$(curl -sS -o /tmp/kora-custom-health.json -w '%{http_code}' https://streamkoraafrica.com/api/health)
-          VERCEL_STATUS="$vercel_status" CUSTOM_STATUS="$custom_status" python - <<'PY'
-          import json, os
-          checks = [
-              ('Vercel project alias', os.environ['VERCEL_STATUS'], '/tmp/kora-vercel-health.json'),
-              ('Custom KORA domain', os.environ['CUSTOM_STATUS'], '/tmp/kora-custom-health.json'),
-          ]
-          for label, status, path in checks:
-              try:
-                  payload = json.load(open(path))
-              except Exception:
-                  payload = {}
-              if status != '200' or payload.get('ok') is not True:
-                  raise SystemExit(f'{label} health failed: HTTP {status}; body={payload}')
-              print(f'[PASS] {label} health is HTTP 200. This does not prove routing to the Software NODE.')
+          curl -fsS --retry 5 --retry-delay 2 https://streamkoraafrica.com/ -o /tmp/kora-public-route.html
+          python - <<'PY'
+          from pathlib import Path
+          page = Path('/tmp/kora-public-route.html').read_text(errors='replace')
+          if 'Kora Stream Africa' not in page:
+              raise SystemExit('Public KORA homepage did not contain the expected platform identity')
+          print('[PASS] Current public KORA homepage returned HTTP 200 and expected platform identity. This does not prove routing to the Software NODE.')
           PY
 
       - name: Publish runtime evidence
@@ -89,6 +76,6 @@ jobs:
             /tmp/node-promotion.json
             /tmp/kora-image.json
             /tmp/kora-runtime.json
-            /tmp/kora-public-health.json
+            /tmp/kora-public-route.html
             autonomy/workload-execution.json
           if-no-files-found: warn

@@ -15,13 +15,15 @@ const id = prefix => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
 async function state() {
   await fs.mkdir(DATA_DIR, { recursive: true });
   try { return JSON.parse(await fs.readFile(STATE_FILE, 'utf8')); }
-  catch {
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
     return { version: 1, tenants: [], projects: [], environments: [], regions: [], workloads: [], deployments: [], domains: [], events: [], nodes: [] };
   }
 }
 async function save(value) {
   const tmp = `${STATE_FILE}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(value, null, 2), 'utf8');
+  await fs.writeFile(tmp, JSON.stringify(value, null, 2), { encoding: 'utf8', mode: 0o600 });
+  await fs.chmod(tmp, 0o600);
   await fs.rename(tmp, STATE_FILE);
 }
 function json(res, status, value) {
@@ -60,7 +62,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/v1/supervisor/')) {
     if (!SUPERVISOR_TOKEN) return json(res, 503, { ok: false, error: 'Supervisor endpoint is not configured' });
     if (!supervisorAuth(req)) return json(res, 401, { ok: false, error: 'Unauthorized' });
-    const supervisorState = await state();
+    let supervisorState;
+    try { supervisorState = await state(); }
+    catch { return json(res, 503, { ok: false, error: 'state_unavailable' }); }
     supervisorState.nodes ||= [];
     if (req.method === 'GET' && url.pathname === '/v1/supervisor/status') {
       const cutoff = Date.now() - 90_000;
@@ -95,7 +99,9 @@ const server = http.createServer(async (req, res) => {
 
   if (!auth(req)) return json(res, 401, { ok: false, error: 'Unauthorized' });
 
-  const s = await state();
+  let s;
+  try { s = await state(); }
+  catch { return json(res, 503, { ok: false, error: 'state_unavailable' }); }
   try {
     if (req.method === 'GET' && url.pathname === '/v1/regions') return json(res, 200, { ok: true, regions: s.regions });
     if (req.method === 'GET' && url.pathname === '/v1/capacity') {
