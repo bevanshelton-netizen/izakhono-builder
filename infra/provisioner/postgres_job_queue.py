@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Any, Optional
 from uuid import uuid4
-from job_store import StoredJob
+from job_store import StoredJob, TERMINAL_STATES
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS provisioner_queue (
@@ -29,6 +29,8 @@ class PostgresJobQueue:
         self.connection.commit()
 
     def enqueue(self, job: StoredJob, available_at: Optional[str] = None) -> None:
+        if job.state in TERMINAL_STATES:
+            raise ValueError("TERMINAL_JOB_CANNOT_BE_ENQUEUED")
         with self.connection.cursor() as cur:
             cur.execute(
                 """INSERT INTO provisioner_queue(job_id,available_at,attempts)
@@ -46,11 +48,13 @@ class PostgresJobQueue:
         with self.connection.cursor() as cur:
             cur.execute(
                 """WITH candidate AS (
-                     SELECT job_id FROM provisioner_queue
-                     WHERE available_at <= NOW()
-                       AND (lease_until IS NULL OR lease_until <= NOW())
-                     ORDER BY available_at, job_id
-                     FOR UPDATE SKIP LOCKED LIMIT 1
+                     SELECT q.job_id FROM provisioner_queue AS q
+                     JOIN provisioner_jobs AS j ON j.job_id=q.job_id
+                     WHERE j.state NOT IN ('HANDOVER_READY','BLOCKED')
+                       AND q.available_at <= NOW()
+                       AND (q.lease_until IS NULL OR q.lease_until <= NOW())
+                     ORDER BY q.available_at, q.job_id
+                     FOR UPDATE OF q SKIP LOCKED LIMIT 1
                    )
                    UPDATE provisioner_queue q
                    SET lease_id=%s, lease_until=NOW()+%s::interval,
@@ -76,7 +80,31 @@ class PostgresJobQueue:
         return PostgresJobStore._row_to_job(job_row), lease_id
 
     def complete(self, job_id: str, lease_id: str) -> None:
-        self._lease_update(job_id, lease_id, available_at=None, error_code=None)
+        """Delete a terminal queue item only when the supplied lease still owns it."""
+        with self.connection.cursor() as cur:
+            cur.execute(
+                """DELETE FROM provisioner_queue
+                   WHERE job_id=%s AND lease_id=%s""",
+                (job_id, lease_id),
+            )
+            if cur.rowcount != 1:
+                raise RuntimeError("QUEUE_LEASE_LOST")
+        self.connection.commit()
+
+    def requeue(self, job_id: str, lease_id: str, available_at: Optional[str] = None) -> None:
+        """Atomically release a verified nonterminal job for its next stage."""
+        with self.connection.cursor() as cur:
+            cur.execute(
+                """UPDATE provisioner_queue
+                   SET lease_id=NULL, lease_until=NULL,
+                       available_at=COALESCE(%s::timestamptz,NOW()),
+                       last_error_code=NULL, updated_at=NOW()
+                   WHERE job_id=%s AND lease_id=%s""",
+                (available_at, job_id, lease_id),
+            )
+            if cur.rowcount != 1:
+                raise RuntimeError("QUEUE_LEASE_LOST")
+        self.connection.commit()
 
     def release(self, job_id: str, lease_id: str, available_at: Optional[str] = None, error_code: Optional[str] = None) -> None:
         self._lease_update(job_id, lease_id, available_at=available_at, error_code=error_code)
