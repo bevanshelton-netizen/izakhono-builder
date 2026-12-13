@@ -173,3 +173,8 @@ NODE01_ROOT=/data/node01
 ```
 
 Keep the agent token and local control token separate. Store them only in the authorised runtime secret manager. Do not put either value in Git, chat, container image layers or public environment configuration. The node becomes eligible to claim jobs only after registration, an active agent credential, a fresh heartbeat and the owner security attestation are all present. The owner attestation is not independent security certification.
+
+
+## Existing managed NODE01 control heartbeat
+
+The Supabase project already runs the scheduled `node01-control-plane-heartbeat` every minute. Its managed heartbeat has been observed healthy, but the authoritative `public.node01_control_state` row still reports `execution_status=control-plane-only`, `worker_status=not-attached`, `public_status=not-live`, and `host_dependency=none`. This is a managed control-plane heartbeat, not evidence of a remote execution worker. It is deliberately kept separate from the new `one.node_registry` worker enrollment and shared job queue.
