@@ -8,7 +8,7 @@ test('counts page views and player starts while deduplicating tab sessions per d
   recordAnalyticsEvent(data, { event: 'page_view', sessionId: 'session-identifier-0001', now });
   recordAnalyticsEvent(data, { event: 'player_start', sessionId: 'session-identifier-0001', now });
   recordAnalyticsEvent(data, { event: 'page_view', sessionId: 'session-identifier-0002', now });
-  const result = analyticsSummary(data, 30);
+  const result = analyticsSummary(data, 30, now);
   assert.equal(result.pageViews, 2);
   assert.equal(result.playerStarts, 1);
   assert.equal(result.daily[0].sessionCount, 2);
