@@ -70,7 +70,7 @@ const server = http.createServer(async (req,res) => {
   }
   const isNodeRoute = url.pathname === '/api/nodes' || url.pathname.startsWith('/api/nodes/');
   if (!isNodeRoute) return forward(req,res);
-  if (!controlAuth(headers) && !url.pathname.endsWith('/heartbeat')) return json(res,401,{ok:false,error:'control_authentication_required'});
+  if (!controlAuth(headers) && !url.pathname.endsWith('/heartbeat') && !url.pathname.endsWith('/jobs/claim')) return json(res,401,{ok:false,error:'control_authentication_required'});
   if (url.pathname === '/api/nodes' && req.method === 'GET') {
     const result = await control.listNodes();
     return json(res,result.ok ? 200 : 503,result);
