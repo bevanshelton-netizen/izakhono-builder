@@ -28,7 +28,6 @@ if [[ ! -f "$ENV_FILE" ]]; then
   LOCAL_TOKEN="$(openssl rand -hex 32)"
   {
     printf 'NODE01_CONTROL_TOKEN=%s\n' "$LOCAL_TOKEN"
-    printf 'IZAKHONO_CONTROL_PLANE_URL=https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api\n'
   } > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   unset LOCAL_TOKEN
