@@ -7,12 +7,13 @@ import { createComputerApi } from './computer-api.mjs';
 import { createComputeRegistry } from './compute-provider.mjs';
 
 const PORT = Number(process.env.PORT || 8940);
+const HOST = process.env.NODE01_HOST || '127.0.0.1';
 const DATA_DIR = process.env.NODE01_DATA_DIR || path.join(process.cwd(), 'data');
 const WORKSPACE_ROOT = process.env.NODE01_WORKSPACE_ROOT || path.join(DATA_DIR, 'workspaces');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const UI_FILE = path.join(process.cwd(), 'public', 'computer.html');
 const TOKEN = process.env.NODE01_TOKEN || '';
-const NODE_ID = process.env.NODE_ID || `NODE01-SW-${os.hostname()}`;
+const NODE_ID = process.env.NODE_ID || 'NODE01-SW';
 const state = { workspaces: [], jobs: [] };
 
 async function loadState() {
@@ -29,7 +30,7 @@ async function persist() {
 }
 
 function json(res, status, body) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' });
   res.end(JSON.stringify(body));
 }
 
@@ -45,11 +46,19 @@ function authorized(req) {
 }
 
 async function body(req) {
-  let raw = '';
-  for await (const chunk of req) raw += chunk;
-  if (!raw) return {};
-  if (raw.length > 1024 * 1024) throw new Error('payload too large');
-  return JSON.parse(raw);
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > 1024 * 1024) {
+      const error = new Error('payload too large');
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  if (bytes === 0) return {};
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
 function capabilities() {
@@ -95,7 +104,7 @@ async function route(req, res) {
     return res.end(await readFile(UI_FILE, 'utf8'));
   }
   if (req.method === 'GET' && pathname === '/health') {
-    return json(res, 200, { ok: true, node_id: NODE_ID, service: 'NODE01-SW', version: '0.4.1', portable_compute: true });
+    return json(res, 200, { ok: true, service: 'NODE01-SW', version: '0.4.1', portable_compute: true });
   }
   if (pathname.startsWith('/v1/') && !authorized(req)) return json(res, 401, { error: 'unauthorized' });
 
@@ -165,5 +174,5 @@ async function route(req, res) {
 }
 
 await loadState();
-const server = createServer((req, res) => route(req, res).catch((err) => json(res, 400, { error: err.message || 'request failed' })));
-server.listen(PORT, '0.0.0.0', () => console.log(`IZAKHONO NODE01-SW listening on :${PORT}`));
+const server = createServer((req, res) => route(req, res).catch((err) => json(res, err.status || 400, { error: err.message || 'request failed' })));
+server.listen(PORT, HOST, () => console.log(`IZAKHONO NODE01-SW listening on ${HOST}:${PORT}`));
