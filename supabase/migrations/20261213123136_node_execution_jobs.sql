@@ -120,7 +120,7 @@ create or replace function one.finish_node_job(
 )
 returns setof one.node_jobs
 language plpgsql
-security definer
+security invoker
 set search_path = pg_catalog, one
 as $$
 declare
