@@ -52,7 +52,8 @@ export function createVirtualFilesystem(root) {
       await mkdir(parent, { recursive: true });
       await assertNoSymlinks(parent);
       await assertNoSymlinks(target, true);
-      const handle = await open(target, 'w', 0o600);
+      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW || 0);
+      const handle = await open(target, flags, 0o600);
       try { await handle.writeFile(String(content), 'utf8'); } finally { await handle.close(); }
     },
     async info(input) {
