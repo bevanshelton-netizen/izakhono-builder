@@ -22,6 +22,26 @@ export function createVirtualFilesystem(root) {
     if (info.isSymbolicLink()) throw new Error('symbolic links are not allowed in workspaces');
     return contained(target);
   }
+  async function ensureDirectory(target) {
+    const relative = path.relative(base, target);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('path escapes workspace');
+    await contained(base);
+    let cursor = base;
+    for (const part of relative ? relative.split(path.sep) : []) {
+      cursor = path.join(cursor, part);
+      try {
+        const info = await lstat(cursor);
+        if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('workspace parent must be a real directory');
+        await contained(cursor);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        await mkdir(cursor);
+        const created = await lstat(cursor);
+        if (created.isSymbolicLink() || !created.isDirectory()) throw new Error('workspace parent must be a real directory');
+        await contained(cursor);
+      }
+    }
+  }
   return {
     async init() { await mkdir(base, { recursive: true }); await contained(base); },
     async list(input = '/') {
@@ -32,10 +52,7 @@ export function createVirtualFilesystem(root) {
     async read(input) { return readFile(await existing(input), 'utf8'); },
     async write(input, content) {
       const target = lexical(input);
-      await mkdir(path.dirname(target), { recursive: true });
-      const parent = await contained(path.dirname(target));
-      const parentInfo = await lstat(parent);
-      if (parentInfo.isSymbolicLink() || !parentInfo.isDirectory()) throw new Error('workspace parent must be a real directory');
+      await ensureDirectory(path.dirname(target));
       try {
         const info = await lstat(target);
         if (info.isSymbolicLink()) throw new Error('symbolic links are not allowed in workspaces');
