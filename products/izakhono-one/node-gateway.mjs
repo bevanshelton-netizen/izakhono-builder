@@ -12,8 +12,8 @@ const nodeTokens = String(process.env.IZAKHONO_NODE_TOKENS_JSON || '').trim();
 const supabaseUrl = String(process.env.SUPABASE_URL || '').trim();
 const supabaseKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
-if (!controlToken || !supabaseUrl || !supabaseKey) {
-  console.error('IZAKHONO_ONE_START_BLOCKED=CONTROL_CREDENTIALS_OR_DATABASE_MISSING');
+if (!supabaseUrl || !supabaseKey) {
+  console.error('IZAKHONO_ONE_START_BLOCKED=SUPABASE_DATABASE_CREDENTIALS_MISSING');
   process.exit(78);
 }
 
