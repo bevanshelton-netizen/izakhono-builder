@@ -30,7 +30,7 @@ const readJson = async req => {
   try { return {ok:true,value:JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')}; } catch { return {ok:false,status:400,error:'invalid_json'}; }
 };
 const controlAuth = headers => {
-  const supplied=Buffer.from(String(headers.authorization || '').replace(/^Bearer\\s+/i,''));
+  const supplied=Buffer.from(String(headers.authorization || '').replace(/^Bearer\s+/i,''));
   const expected=Buffer.from(controlToken);
   return expected.length>0 && supplied.length===expected.length && crypto.timingSafeEqual(supplied,expected);
 };
