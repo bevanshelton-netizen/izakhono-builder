@@ -153,3 +153,33 @@ AI may explain, plan and prepare a task. The policy engine—not the model—aut
 ## 9. Current implementation truth
 
 The repository currently contains a software-defined NODE01-SW v0.1 service with health, node identity, workspace registration and a lightweight in-memory job placeholder. Its own README explicitly defers persistent queues, authentication, observability and policy-controlled runtime adapters. This specification defines the upgrade path; it does not claim those capabilities have already been implemented.
+
+## 10. Implementation progress — 13 December 2026
+
+### Implemented in source (not yet promoted to production)
+
+- NODE01-SW runtime upgraded to v0.2.0.
+- Durable local job state written atomically to the mounted NODE01 data volume.
+- Interrupted allowlisted jobs are recovered after process restart.
+- Idempotency keys, job status, bounded logs and queued-job cancellation are supported.
+- Task allowlist currently contains read-only `node.inspect` and low-risk `workspace.create`.
+- Every API route except minimal readiness requires a bearer token; non-loopback binding is blocked without a token.
+- Container runs as the unprivileged Node user, with a health check and loopback-only host port mapping.
+- IZAKHONO ONE persistent node store and gateway now expose authenticated node registration and full/ready node listing routes.
+
+### Verification and promotion status
+
+- A dedicated GitHub Actions workflow now runs runtime tests, builds the non-root image and performs a container smoke test.
+- The first CI attempt exposed a source-formatting syntax error in the task catalogue; that was corrected and the workflow was triggered again. Do not treat CI as passing until a completed successful run is recorded.
+- The separate legacy `internal/node01-runtime` validation currently fails an existing contract assertion. It is a different runtime component and was not changed by this NODE01-SW implementation.
+- The live Supabase `one.node_registry` and `one.node_events` tables exist, but the node registry and node-agent credential tables currently contain no enrolled agent records. No production node is therefore claimed as connected.
+- No production deployment, DNS change, service restart, node enrolment or credential rotation has been performed by this source-code work.
+
+### Remaining gates
+
+1. Obtain a successful CI result for NODE01-SW v0.2.0.
+2. Provision a dedicated IZAKHONO control credential and a node-specific credential; do not reuse credentials belonging to other integrations or businesses.
+3. Connect the gateway to the authorised NODE01-SW agent through a reviewed, outbound-first protocol.
+4. Add persistent shared job orchestration, approvals, node heartbeat expiry, revocation and audit evidence.
+5. Add the IZAKHONO ONE Operations interface and verify read-only fleet operations.
+6. Add reviewed execution adapters and staged deployment controls only after the security and recovery tests pass.
