@@ -20,7 +20,8 @@ export function createOutboundHeartbeatAgent({
   }
   const target = new URL(`/api/nodes/${encodeURIComponent(id)}/heartbeat`, base);
   let timer = null;
-  let stopped = true;
+  let stopped = false;
+  let running = false;
   let inFlight = false;
   let failures = 0;
   const agentInstance = crypto.randomUUID();
@@ -70,20 +71,22 @@ export function createOutboundHeartbeatAgent({
 
   return {
     async start() {
-      if (!stopped) return;
+      if (running) return;
       stopped = false;
+      running = true;
       await heartbeat();
       timer = setInterval(() => { heartbeat().catch(() => {}); }, Math.max(10_000, intervalMs));
       timer.unref?.();
     },
     async stop() {
       stopped = true;
+      running = false;
       if (timer) clearInterval(timer);
       timer = null;
       while (inFlight) await new Promise(resolve => setTimeout(resolve, 5));
     },
     heartbeat,
-    getState() { return { running: !stopped, failures, in_flight: inFlight }; }
+    getState() { return { running, failures, in_flight: inFlight }; }
   };
 }
 
