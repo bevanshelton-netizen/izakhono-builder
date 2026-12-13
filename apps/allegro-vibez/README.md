@@ -1,29 +1,24 @@
 # ALLEGRO VIBEZ
 
-**THE MUSICIAN'S BUSINESS MANUAL + ARTIST PLATFORM**
+**A musicians' website and music, creator and culture platform.**
 
-A sovereign-first music business platform for African and global creators.
+ALLEGRO VIBEZ is an African-born, global-by-design platform for musicians, artists, creators, music discovery, live entertainment and the wider music economy.
 
-## Product pillars
-- Artist registration and creator profiles
-- Music upload and discovery
-- Release moderation and rights metadata
-- Royalty ledger, wallet and payout records
-- Fan subscriptions and creator monetisation
-- Career/business education based on *ALLEGRO-VIBEZ — THE MUSICIAN'S BUSINESS MANUAL*
-- Messaging and creator/fan engagement
-- Public discovery catalogue
+## Product scope
 
-## Sovereign architecture
-The application is designed to run on IZAKHONO-owned infrastructure. External hosting/services are reversible fallbacks only.
+- Public music and culture website
+- Artist and creator profiles and discovery
+- Music catalogue, releases, tracks, credits and rights metadata
+- Creator OS catalogue preparation and publishing-review workflow
+- ALLEGRO Live for artist profiles, bookings, venues, concerts, festivals, production, ticketing readiness and sponsorship opportunities
+- Creator and fan engagement, subject to the relevant service being implemented and verified
 
-## Revenue model
-- Creator subscriptions
-- Fan subscriptions
-- Music/creator transactions
-- Royalty administration
-- Education/manual sales
-- Platform services
+## Independent product boundary
 
-## Build acceptance
-A release is not called LIVE until public reachability, registration, upload/discovery, payment, royalty/wallet recording, onboarding and transaction evidence have all passed.
+ALLEGRO VIBEZ remains an independently deployable product with its own music-platform identity and engine. IZAKHONO ONE may provide shared identity, infrastructure, commerce, AI and operational capabilities through versioned adapters; it does not turn ALLEGRO VIBEZ into a book, manual or generic sub-page.
+
+**THE BUSINESS OF MUSIC is a separate publication and must not be represented as an ALLEGRO VIBEZ manual or merged into this product's identity.**
+
+## Release integrity
+
+A feature is not described as live merely because a page or source directory exists. Public reachability, registration, catalogue workflows, payment, rights records, onboarding and any external distribution or settlement capability must each be verified before being represented as operational.
