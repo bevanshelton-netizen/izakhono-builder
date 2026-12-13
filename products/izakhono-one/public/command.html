@@ -77,6 +77,51 @@
       </div>
     </section>
 
+
+    <section class="command-section node-operations" aria-labelledby="node-operations-title">
+      <div class="section-heading"><div><span class="section-kicker">OWNED EXECUTION FABRIC</span><h2 id="node-operations-title">NODE01 operations</h2></div><span class="section-note">Outbound-first · typed tasks · owner-gated</span></div>
+      <p class="ops-intro">Register software-defined nodes, inspect their reported posture and manage the shared durable job queue. A node must be online, healthy and security-approved before it can receive work.</p>
+      <div class="node-ops-grid">
+        <article class="ops-panel">
+          <h3>Register a software node</h3>
+          <form id="node-register-form" class="ops-form">
+            <label for="register-node-id">Node identifier</label>
+            <input id="register-node-id" name="node_id" maxlength="120" pattern="[A-Za-z0-9][A-Za-z0-9._:-]{2,127}" placeholder="node01-sw-prod" required>
+            <label for="register-node-environment">Environment</label>
+            <select id="register-node-environment" name="environment"><option value="production">Production</option><option value="staging">Staging</option><option value="development">Development</option></select>
+            <label for="register-node-version">Runtime version</label>
+            <input id="register-node-version" name="runtime_version" value="0.2.0" maxlength="80" required>
+            <button class="auth-submit" type="submit">Register node</button>
+          </form>
+          <p id="node-register-message" class="ops-message" role="status" aria-live="polite">Registration requires an authenticated owner session.</p>
+          <div id="node-token-panel" class="token-panel" hidden>
+            <strong>One-time node-agent token</strong>
+            <p>Copy this now and place it in the authorised node's secret store. It will not be shown again.</p>
+            <input id="node-token-value" type="password" readonly autocomplete="off">
+            <button id="copy-node-token" class="refresh-button" type="button">Copy token</button>
+          </div>
+        </article>
+        <article class="ops-panel">
+          <h3>Registered nodes</h3>
+          <div id="node-list" class="ops-list" aria-live="polite"><p class="loading-state">Loading node registry…</p></div>
+        </article>
+      </div>
+      <div class="ops-panel queue-panel">
+        <div class="section-heading"><div><h3>Shared job queue</h3><p>Only reviewed typed tasks are accepted. Workspace creation waits for owner approval.</p></div></div>
+        <form id="job-submit-form" class="ops-form job-submit-form">
+          <label for="job-node-select">Target node</label>
+          <select id="job-node-select" required><option value="">No ready nodes</option></select>
+          <label for="job-task-select">Task</label>
+          <select id="job-task-select"><option value="node.inspect">Inspect node · read-only</option><option value="workspace.create">Create workspace · approval required</option></select>
+          <label for="job-workspace-name" id="job-workspace-label" hidden>Workspace name</label>
+          <input id="job-workspace-name" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,59}" placeholder="project-workspace" hidden>
+          <button class="auth-submit" type="submit">Submit job</button>
+        </form>
+        <p id="job-submit-message" class="ops-message" role="status" aria-live="polite">No job has been submitted from this session.</p>
+        <div id="job-list" class="ops-list" aria-live="polite"><p class="loading-state">Loading job queue…</p></div>
+      </div>
+    </section>
+
     <section class="command-section">
       <div class="section-heading"><div><span class="section-kicker">RELEASE GATES</span><h2>What is still required</h2></div></div>
       <div class="gate-list">
