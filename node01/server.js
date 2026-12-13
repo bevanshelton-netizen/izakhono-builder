@@ -10,6 +10,8 @@ import { verifyScopedToken, hasScope } from './scoped-token.js';
 const MAX_BODY = 16 * 1024;
 const MAX_LOGS = 100;
 const MAX_JOBS = 2000;
+const MAX_IDEMPOTENCY_KEYS = 10000;
+const IDEMPOTENCY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const SAFE_TASKS = new Set(['node.inspect', 'workspace.create']);
 
 function json(res, status, value) {
@@ -55,9 +57,16 @@ export async function createNode01Server({ root = './node01-data', token = proce
   const jobsFile = path.join(dataRoot, 'jobs.json');
   await fs.mkdir(workspaceRoot, { recursive: true });
   let jobs = [];
+  let idempotencyLedger = [];
   try {
     const saved = JSON.parse(await fs.readFile(jobsFile, 'utf8'));
-    if (!Array.isArray(saved) || saved.length > MAX_JOBS) throw new Error('invalid_job_store');
+    const legacy = Array.isArray(saved);
+    if (legacy) jobs = saved;
+    else if (saved && saved.version === 2 && Array.isArray(saved.jobs) && Array.isArray(saved.idempotency)) {
+      jobs = saved.jobs;
+      idempotencyLedger = saved.idempotency;
+    } else throw new Error('invalid_job_store');
+    if (jobs.length > MAX_JOBS || idempotencyLedger.length > MAX_IDEMPOTENCY_KEYS) throw new Error('invalid_job_store');
     const seenIds = new Set();
     const seenIdempotencyKeys = new Set();
     for (const job of saved) {
@@ -79,10 +88,27 @@ export async function createNode01Server({ root = './node01-data', token = proce
       seenIds.add(job.id);
       if (job.idempotency_key) seenIdempotencyKeys.add(job.idempotency_key);
     }
-    jobs = saved;
+    const ledgerKeys = new Set();
+    for (const entry of idempotencyLedger) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+          typeof entry.key !== 'string' || !entry.key || entry.key.length > 120 || ledgerKeys.has(entry.key) ||
+          typeof entry.job_id !== 'string' || !/^[a-f0-9-]{36}$/i.test(entry.job_id) ||
+          typeof entry.created_at !== 'string' || !Number.isFinite(Date.parse(entry.created_at))) {
+        throw new Error('invalid_idempotency_record');
+      }
+      ledgerKeys.add(entry.key);
+    }
+    if (Array.isArray(saved)) {
+      idempotencyLedger = jobs.filter(job => job.idempotency_key).map(job => ({
+        key: job.idempotency_key, job_id: job.id, created_at: job.created_at
+      }));
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error('NODE01_JOB_STORE_INVALID');
   }
+  // Keep duplicate-submission protection for 30 days, independently of visible job history.
+  const retentionCutoff = Date.now() - IDEMPOTENCY_RETENTION_MS;
+  idempotencyLedger = idempotencyLedger.filter(entry => Date.parse(entry.created_at) > retentionCutoff);
   // Recover interrupted jobs safely: only registered, idempotent task types are re-queued.
   for (const job of jobs) {
     if (job.status === 'running' && SAFE_TASKS.has(job.task)) {
@@ -96,7 +122,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
     persistence = persistence.then(async () => {
       const temporary = jobsFile + '.tmp';
       const handle = await fs.open(temporary, 'w', 0o600);
-      try { await handle.chmod(0o600); await handle.writeFile(JSON.stringify(jobs, null, 2)); await handle.sync(); }
+      try { await handle.chmod(0o600); await handle.writeFile(JSON.stringify({ version: 2, jobs, idempotency: idempotencyLedger }, null, 2)); await handle.sync(); }
       finally { await handle.close(); }
       await fs.rename(temporary, jobsFile);
     });
@@ -205,22 +231,33 @@ export async function createNode01Server({ root = './node01-data', token = proce
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/jobs') {
         if (!requireScope('jobs.write')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
-        if (jobs.length >= MAX_JOBS) return json(res, 503, { ok: false, error: 'job_capacity_reached' });
         const parsed = await readBody(req);
         if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.error });
         const task = clean(parsed.value.task, 60);
         if (!SAFE_TASKS.has(task)) return json(res, 400, { ok: false, error: 'task_not_allowlisted', allowed_tasks: [...SAFE_TASKS] });
         const idempotencyKey = clean(req.headers['idempotency-key'] || parsed.value.idempotency_key, 120);
+        const now = new Date().toISOString();
+        idempotencyLedger = idempotencyLedger.filter(entry => Date.parse(entry.created_at) > Date.now() - IDEMPOTENCY_RETENTION_MS);
         if (idempotencyKey) {
-          const existing = jobs.find(item => item.idempotency_key === idempotencyKey);
-          if (existing) return json(res, 200, { ok: true, duplicate: true, job: existing });
+          const existingKey = idempotencyLedger.find(entry => entry.key === idempotencyKey);
+          if (existingKey) {
+            const existingJob = jobs.find(item => item.id === existingKey.job_id);
+            return json(res, 200, { ok: true, duplicate: true, job: existingJob || { id: existingKey.job_id, status: 'expired' } });
+          }
+          if (idempotencyLedger.length >= MAX_IDEMPOTENCY_KEYS) return json(res, 503, { ok: false, error: 'idempotency_capacity_reached' });
+        }
+        while (jobs.length >= MAX_JOBS) {
+          const oldestTerminal = jobs.findIndex(item => ['succeeded', 'failed', 'cancelled'].includes(item.status));
+          if (oldestTerminal < 0) return json(res, 503, { ok: false, error: 'job_capacity_reached' });
+          jobs.splice(oldestTerminal, 1);
         }
         const job = {
           id: crypto.randomUUID(), task, input: task === 'workspace.create' ? { name: clean(parsed.value.input?.name || parsed.value.name, 60) } : {},
           status: 'queued', idempotency_key: idempotencyKey || null,
-          created_at: new Date().toISOString(), logs: [{ at: new Date().toISOString(), level: 'info', message: 'Accepted by NODE01-SW.' }]
+          created_at: now, logs: [{ at: now, level: 'info', message: 'Accepted by NODE01-SW.' }]
         };
         jobs.push(job);
+        if (idempotencyKey) idempotencyLedger.push({ key: idempotencyKey, job_id: job.id, created_at: now });
         await persist();
         setImmediate(() => { processQueue().catch(() => {}); });
         return json(res, 202, { ok: true, job });
