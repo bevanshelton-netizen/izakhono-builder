@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           docker run -d --name izakhono-node01-sw-ci \
-            -e NODE01_CONTROL_TOKEN=ci-node01-token \
+            -e NODE01_CONTROL_TOKEN=ci-node01-token-0123456789abcdef-0123456789abcdef \
             -p 127.0.0.1:18940:8940 \
             izakhono-node01-sw:ci
           trap 'docker rm -f izakhono-node01-sw-ci >/dev/null 2>&1 || true' EXIT
