@@ -29,7 +29,10 @@ const degraded = await runRecoveryDiagnostics({
   keyProvider: { async health() { return { ready: false }; } },
 });
 assert.equal(degraded.status, "degraded");
-assert.equal(degraded.summary.failed, 2);
+assert.equal(degraded.summary.failed, 5);
+assert.ok(degraded.checks.some((check) => check.name === "required:evidence-ledger"));
+assert.ok(degraded.checks.some((check) => check.name === "required:database-adapter"));
+assert.ok(degraded.checks.some((check) => check.name === "required:recovery-point"));
 
 const empty = await runRecoveryDiagnostics();
 assert.equal(empty.status, "unconfigured");
