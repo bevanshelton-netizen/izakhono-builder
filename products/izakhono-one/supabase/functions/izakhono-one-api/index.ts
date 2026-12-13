@@ -674,7 +674,7 @@ Deno.serve(async req=>{
      const snapshot=await nodeDb("service_overview");
      if(!snapshot.ok||!snapshot.data)return json({ok:false,error:"command_overview_unavailable"},503);
      const [nodes,jobs]=await Promise.all([
-       nodeJobsDb("node_registry?select=node_id,environment,state,health,security_posture,last_seen_at,revision,registered_at&order=node_id.asc"),
+       nodeJobsDb("node_registry?select=node_id,environment,state,health,security_posture,last_seen_at,revision,registered_at,metadata&order=node_id.asc"),
        nodeJobsDb("node_jobs?select=id,node_id,task,status,approval_required,attempts,max_attempts,created_at,started_at,finished_at,error_code,correlation_id&order=created_at.desc&limit=100")
      ]);
      return json({
