@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#252b30"/>
+      <stop offset=".52" stop-color="#090d10"/>
+      <stop offset="1" stop-color="#3e474d"/>
+    </linearGradient>
+    <linearGradient id="platinum" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".18" stop-color="#929da4"/>
+      <stop offset=".42" stop-color="#f7fbff"/>
+      <stop offset=".67" stop-color="#78848c"/>
+      <stop offset="1" stop-color="#e8edf0"/>
+    </linearGradient>
+    <linearGradient id="hope" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff4f78"/>
+      <stop offset=".18" stop-color="#ffad45"/>
+      <stop offset=".36" stop-color="#ffe45b"/>
+      <stop offset=".54" stop-color="#65df9a"/>
+      <stop offset=".72" stop-color="#55c9ff"/>
+      <stop offset=".88" stop-color="#9a83ff"/>
+      <stop offset="1" stop-color="#f17be8"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="98" fill="none" stroke="url(#platinum)" stroke-opacity=".78" stroke-width="4"/>
+  <path d="M374 142C340 111 301 96 251 96C151 96 83 164 83 256s68 160 168 160c51 0 92-17 126-51" fill="none" stroke="#050709" stroke-width="65" stroke-linecap="round"/>
+  <path d="M374 142C340 111 301 96 251 96C151 96 83 164 83 256s68 160 168 160c51 0 92-17 126-51" fill="none" stroke="url(#platinum)" stroke-width="48" stroke-linecap="round"/>
+  <path d="M355 153C326 129 292 117 251 117C164 117 104 174 104 256s60 139 147 139c43 0 79-14 108-43" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>
+  <text x="250" y="274" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="55" font-weight="800" letter-spacing="1.5" fill="url(#hope)" stroke="#11171b" stroke-width="5" paint-order="stroke" filter="url(#glow)">ONNECTA</text>
+  <path d="M373 142l28 0" stroke="#f4d69b" stroke-width="9" stroke-linecap="round"/>
+  <path d="M377 369l22 0" stroke="#f4d69b" stroke-width="9" stroke-linecap="round"/>
+</svg>
