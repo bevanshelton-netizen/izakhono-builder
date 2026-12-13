@@ -5,9 +5,9 @@ const edge=await readFile(new URL('./supabase/functions/izakhono-one-api/index.t
 const migration=await readFile(new URL('../../supabase/migrations/20261213123136_node_execution_jobs.sql',import.meta.url),'utf8');
 for(const marker of [
  'async function nodeJobsDb','async function nodeJobsControl','job_audit_persistence_failed',
- 'job.approval_authorized','job.cancel_requested','node_agent_credentials','node.agent_credential.rotation_requested','node.agent_credential.revocation_requested','agent-token','agent-token/revoke',
+ 'job.approval_authorized','job.cancel_requested','node_agent_credentials','node.agent_credential.rotation_requested','node.agent_credential.revocation_requested','agent-token','agent-token/revoke','jobs/claim','/complete',
  'security_attestation_incomplete','owner_attested_not_independently_verified',
- 'node_jobs?select=id,node_id,task,status'
+ 'node_jobs?select=id,node_id,task,status','rpc/claim_node_job','rpc/finish_node_job','node_authentication_required','job_lease_invalid_or_expired'
 ]) assert.ok(edge.includes(marker),'Edge Function contract missing '+marker);
 for(const marker of [
  'create table if not exists one.node_jobs','create table if not exists one.node_job_events',
