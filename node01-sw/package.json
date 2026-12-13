@@ -10,6 +10,6 @@
     "start": "node src/server.mjs",
     "check": "node --check src/server.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "test": "node src/server.test.mjs"
+    "test": "node src/server.test.mjs && node src/virtual-filesystem.test.mjs"
   }
 }
