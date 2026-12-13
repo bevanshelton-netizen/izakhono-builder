@@ -27,7 +27,7 @@ assert.throws(()=>createOutboundHeartbeatAgent({baseUrl:'https://control.example
 const remoteCalls=[];
 let claimed=false,executed=0;
 const remoteAgent=createOutboundHeartbeatAgent({
- baseUrl:'https://control.example.test',nodeId:'node01-sw-prod',token:'node-agent-secret-0123456789abcdef-0123456789abcdef',
+ baseUrl:'https://control.example.test/functions/v1/izakhono-one-api',nodeId:'node01-sw-prod',token:'node-agent-secret-0123456789abcdef-0123456789abcdef',
  fetchImpl:async(url,options)=>{
   const envelope=JSON.parse(options.body),path=envelope.path;remoteCalls.push({path,options,envelope});
   if(path.endsWith('/heartbeat'))return {ok:true,status:200};
