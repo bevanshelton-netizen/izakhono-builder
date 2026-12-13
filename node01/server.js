@@ -188,7 +188,6 @@ export async function createNode01Server({ root = './node01-data', token = proce
         setImmediate(() => { processQueue().catch(() => {}); });
         return json(res, 202, { ok: true, job });
       }
-      if (!requireScope('jobs.cancel')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
       if (req.method === 'POST' && match && match[2] === 'cancel') {
         if (!requireScope('jobs.cancel')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
         const job = jobs.find(item => item.id === match[1]);
