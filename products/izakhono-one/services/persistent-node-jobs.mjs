@@ -52,14 +52,23 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     const approvalRequired=task==='workspace.create';
     const job=await store.createJob({
       node_id:nodeId,task,input:taskInput,
-      status:approvalRequired?'awaiting_approval':'queued',
+      status:'submitted',
       approval_required:approvalRequired,
       idempotency_key:clean(input.idempotency_key,120)||null,
       correlation_id:clean(input.correlation_id,120)||null,
       max_attempts:3
     });
     if(!job.ok) return {ok:false,status:job.status||503,reason:job.reason};
-    if(!job.duplicate) await store.appendJobEvent({job_id:job.job.id,node_id:nodeId,event_type:'job.submitted',correlation_id:job.job.correlation_id,payload:{task,status:job.job.status,approval_required:approvalRequired}});
+    if(!job.duplicate || job.job.status==='submitted') {
+      const audit=await store.appendJobEvent({job_id:job.job.id,node_id:nodeId,event_type:'job.submitted',correlation_id:job.job.correlation_id,payload:{task,approval_required:approvalRequired}});
+      if(!audit?.ok) return {ok:false,status:503,reason:'job_audit_persistence_failed',job_id:job.job.id};
+      if(job.job.status==='submitted') {
+        const activated=await store.activateJob(job.job.id,approvalRequired?'awaiting_approval':'queued');
+        if(!activated.ok) return {ok:false,status:503,reason:activated.reason,job_id:job.job.id};
+        if(activated.job) job.job=activated.job;
+        else {const current=await store.getJob(job.job.id);if(!current.ok||!current.job)return {ok:false,status:503,reason:'job_activation_state_unknown'};job.job=current.job;}
+      }
+    }
     return {ok:true,job:job.job,duplicate:Boolean(job.duplicate),gate};
   }
 
