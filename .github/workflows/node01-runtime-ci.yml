@@ -6,6 +6,8 @@ on:
     paths:
       - 'internal/node01-runtime/**'
       - 'node01/**'
+      - 'products/izakhono-one/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/node01-runtime-ci.yml'
   pull_request:
     branches: [main]
