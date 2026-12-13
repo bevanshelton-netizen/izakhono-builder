@@ -42,5 +42,5 @@ const completed=await nodeApi.complete({authorization:'Bearer node-agent-secret'
 const wrongLease=await nodeApi.complete({authorization:'Bearer node-agent-secret'},{node_id:'node-a',job_id:lease.job.id,agent_instance:'other-agent',status:'succeeded'}); assert.equal(wrongLease.status,409);
 const listed=await api.list(auth,{}); assert.equal(listed.jobs.length,2);
 const fetched=await api.get(auth,{job_id:'1'}); assert.equal(fetched.job.task,'node.inspect');
-assert.ok(events.some(e=>e.event_type==='job.approved'));
+assert.ok(events.some(e=>e.event_type==='job.approval_authorized'));
 console.log('PERSISTENT_NODE_JOBS_TEST=PASS');
