@@ -12,7 +12,7 @@ const fetchImpl = async (url, options = {}) => {
     const body=JSON.parse(options.body);
     return new Response(JSON.stringify([{ id:'job-1', ...body }]), { status:201, headers:{'content-type':'application/json'} });
   }
-  if (String(url).includes('/rpc/claim_node_job')) return new Response('[]',{status:200,headers:{'content-type':'application/json'}});
+  if (String(url).includes('/rpc/')) return new Response('[]',{status:200,headers:{'content-type':'application/json'}});
   if (!options.method || options.method === 'GET') return new Response('[]', { status:200, headers:{'content-type':'application/json'} });
   if (options.method === 'PATCH') return new Response('[]',{status:200,headers:{'content-type':'application/json'}});
   return new Response('', { status:201 });
@@ -56,6 +56,9 @@ const event = await store.appendEvent({
 assert.equal(event.ok, true);
 const queued=await store.createJob({node_id:'node-a',task:'node.inspect',status:'queued',idempotency_key:'once'});
 assert.equal(queued.ok,true); assert.equal(queued.job.id,'job-1');
+const finished=await store.finishJob('job-1','node-a','agent-a',{status:'succeeded',result:{ok:true}});
+assert.equal(finished.ok,true); assert.equal(finished.job,null);
+assert.ok(calls.some(call=>call.url.includes('/rpc/finish_node_job')));
 const claimed=await store.claimJob('node-a','agent-a',60);
 assert.equal(claimed.ok,true); assert.equal(claimed.job,null);
 const finished=await store.finishJob('job-1','node-a','agent-a',{status:'succeeded',result:{ok:true}});
