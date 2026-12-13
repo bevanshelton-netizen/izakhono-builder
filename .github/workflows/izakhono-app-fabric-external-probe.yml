@@ -22,6 +22,18 @@ jobs:
       - name: Verify external bridge health
         run: |
           curl -fsS 'https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event'             | jq -e '.ok == true and .fabric_bridge == true and .mode == "hybrid-external-resilience" and .payment_confirmation == false and .public_platform_count >= 25'
+      - name: Verify public payment confirmation is rejected without writing
+        run: |
+          body="$(mktemp)"
+          status="$(curl -sS -o "$body" -w '%{http_code}' -X POST \
+            -H 'Origin: https://faisready.co.za' \
+            -H 'Content-Type: application/json' \
+            --data '{"fabric_bridge":true,"platform_id":"faisready","event_type":"payment.confirmed","subject_ref":"ci-payment-boundary-probe"}' \
+            'https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event')"
+          test "$status" = "403"
+          jq -e '.error == "payment_confirmation_not_accepted_on_public_intake"' "$body"
+          rm -f "$body"
+
       - name: Verify FAISReady CORS preflight without writing data
         run: |
           headers="$(mktemp)"
