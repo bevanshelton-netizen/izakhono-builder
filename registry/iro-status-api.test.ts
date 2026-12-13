@@ -12,6 +12,8 @@ class Statement{
  bind(...values:unknown[]){this.values=values;return this;}
  async first(){
   if(this.sql.includes("SELECT report_json"))return row;
+  if(this.sql.includes("SELECT 1 AS ok"))return {ok:1};
+  if(this.sql.includes("sqlite_master")&&this.sql.includes("iro_recovery_status"))return {name:"iro_recovery_status"};
   return null;
  }
  async run(){
@@ -28,7 +30,7 @@ async function call(path:string,method="GET",body?:unknown,bearer=token){
   ...(body?{body:JSON.stringify(body)}:{})
  }),env as never);
 }
-const unauthorized=await call("/control-plane/status","GET",undefined,"wrong-token");
+const health=await call("/healthz");\nassert.equal(health.status,200);\nassert.equal((await health.json() as any).iroStatusStore,"ready");\nconst unauthorized=await call("/control-plane/status","GET",undefined,"wrong-token");
 assert.equal(unauthorized.status,401);
 const empty=await call("/control-plane/status");
 assert.equal(empty.status,200);
