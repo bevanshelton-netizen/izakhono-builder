@@ -37,8 +37,12 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
     return { id: 'izakhono-control', role: 'owner', type: 'control-plane', authenticated: true, verified: true };
   }
 
-  function nodePrincipal(headers = {}, nodeId) {
+  async function nodePrincipal(headers = {}, nodeId) {
     const supplied = bearer(headers);
+    if (typeof store.verifyAgentCredential === 'function') {
+      const verified = await store.verifyAgentCredential(nodeId, supplied);
+      return verified.ok && verified.valid ? { id: nodeId, role: 'operator', type: 'owned-node' } : null;
+    }
     const expected = text(configuredNodeTokens[nodeId]);
     if (!constantTimeEqual(supplied, expected)) return null;
     return { id: nodeId, role: 'operator', type: 'owned-node' };
