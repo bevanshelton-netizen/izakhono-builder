@@ -3,19 +3,20 @@ import { createOutboundHeartbeatAgent } from './outbound-agent.js';
 
 const calls=[];
 const agent=createOutboundHeartbeatAgent({
- baseUrl:'https://control.example.test/',nodeId:'node01-sw-prod',token:'test-agent-secret-0123456789abcdef-0123456789abcdef-0123456789abcdef-0123456789abcdef',revision:'abc123',
+ baseUrl:'https://control.example.test/',nodeId:'node01-sw-prod',token:'node-agent-secret-0123456789abcdef-0123456789abcdef',revision:'abc123',
  fetchImpl:async(url,options)=>{calls.push({url:String(url),options});return {ok:true,status:200};}
 });
 const beat=await agent.heartbeat();
 assert.equal(beat.ok,true);
 assert.equal(calls[0].url,'https://control.example.test/api/nodes/node01-sw-prod/heartbeat');
-assert.equal(calls[0].options.headers.authorization,'Bearer test-agent-secret-0123456789abcdef-0123456789abcdef-0123456789abcdef-0123456789abcdef');
+assert.equal(calls[0].options.headers.authorization,'Bearer node-agent-secret-0123456789abcdef-0123456789abcdef');
 const heartbeatBody=JSON.parse(calls[0].options.body);
 assert.equal(heartbeatBody.runtime,'NODE01-SW');
 assert.equal(heartbeatBody.revision,'abc123');
 await agent.stop();
 assert.equal(agent.getState().running,false);
 assert.throws(()=>createOutboundHeartbeatAgent({}),/CONFIGURATION_INVALID/);
+assert.throws(()=>createOutboundHeartbeatAgent({baseUrl:'https://control.example.test',nodeId:'node01',token:'short-agent-token'}),/CONFIGURATION_INVALID/);
 assert.throws(()=>createOutboundHeartbeatAgent({baseUrl:'http://control.example.test',nodeId:'node01',token:'secret'}),/CONFIGURATION_INVALID/);
 assert.throws(()=>createOutboundHeartbeatAgent({baseUrl:'https://user:password@control.example.test',nodeId:'node01',token:'secret'}),/CONFIGURATION_INVALID/);
 assert.throws(()=>createOutboundHeartbeatAgent({baseUrl:'https://control.example.test',nodeId:'../other-node',token:'secret'}),/CONFIGURATION_INVALID/);
@@ -23,7 +24,7 @@ assert.throws(()=>createOutboundHeartbeatAgent({baseUrl:'https://control.example
 const remoteCalls=[];
 let claimed=false,executed=0;
 const remoteAgent=createOutboundHeartbeatAgent({
- baseUrl:'https://control.example.test',nodeId:'node01-sw-prod',token:'test-agent-secret-0123456789abcdef-0123456789abcdef-0123456789abcdef-0123456789abcdef',
+ baseUrl:'https://control.example.test',nodeId:'node01-sw-prod',token:'node-agent-secret-0123456789abcdef-0123456789abcdef',
  fetchImpl:async(url,options)=>{
   const path=new URL(String(url)).pathname;remoteCalls.push({path,options});
   if(path.endsWith('/heartbeat'))return {ok:true,status:200};
