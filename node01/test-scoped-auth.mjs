@@ -9,9 +9,9 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'node01-scoped-'));
 const secret = 'ci-signing-secret-must-be-at-least-32-bytes';
 const nodeId = 'node01-ci-01';
 const now = Math.floor(Date.now() / 1000);
-function issue(scopes, exp = now + 300) {
+function issue(scopes, exp = now + 300, jti = crypto.randomUUID()) {
   const payload = Buffer.from(JSON.stringify({
-    aud:'node01-sw', sub:nodeId, jti:crypto.randomUUID(),
+    aud:'node01-sw', sub:nodeId, jti,
     iat:now, exp, scopes
   })).toString('base64url');
   const unsigned = 'v1.' + payload;
@@ -41,6 +41,12 @@ try {
   assert.equal(response.status,401);
   response = await fetch(base + '/api/v1/node', {
     headers:{authorization:'Bearer ' + issue(['node.read']).slice(0,-1) + 'x'}
+  });
+  assert.equal(response.status,401);
+  const revokedId = 'revoked-token-identifier';
+  await fs.writeFile(path.join(root,'revoked-token-ids.json'),JSON.stringify([revokedId]));
+  response = await fetch(base + '/api/v1/node', {
+    headers:{authorization:'Bearer ' + issue(['node.read'],now+300,revokedId)}
   });
   assert.equal(response.status,401);
   console.log('NODE01_SCOPED_AUTH_INTEGRATION_TEST=PASS');
