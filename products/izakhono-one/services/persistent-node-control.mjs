@@ -145,7 +145,7 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
   }
 
   return {
-    contract: { persistence: store?.contract?.persistence || 'unknown', controlAuthConfigured: Boolean(configuredControlToken), nodeAuthConfigured: Object.keys(configuredNodeTokens).length > 0 },
+    contract: { persistence: store?.contract?.persistence || 'unknown', controlAuthConfigured: Boolean(configuredControlToken), nodeAuthConfigured: typeof store?.verifyAgentCredential === 'function' || Object.keys(configuredNodeTokens).length > 0 },
     register,
     heartbeat,
     authorizeWorkload,
