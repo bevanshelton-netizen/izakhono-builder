@@ -1,4 +1,5 @@
-import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, readdir, readFile, realpath, stat, open } from 'node:fs/promises';
 import path from 'node:path';
 
 export function createVirtualFilesystem(root) {
@@ -42,7 +43,9 @@ export function createVirtualFilesystem(root) {
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
       }
-      await writeFile(target, String(content), { encoding: 'utf8', flag: 'w' });
+      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW || 0);
+      const handle = await open(target, flags, 0o600);
+      try { await handle.writeFile(String(content), 'utf8'); } finally { await handle.close(); }
     },
     async info(input) {
       const result = await stat(await existing(input));
