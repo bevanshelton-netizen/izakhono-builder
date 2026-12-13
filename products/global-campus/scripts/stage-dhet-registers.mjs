@@ -64,9 +64,8 @@ export function parseNumberedRows(sectionText, options = {}) {
     const rawLines = lines.slice(start.index, end);
     const rawText = rawLines.join("\n");
     const nameCandidates = [start.firstLine, ...rawLines.slice(1)]
-      .map(cleanLine)
+      .map(line => cleanLine(line).replace(REGISTRATION_NUMBER, "").trim())
       .filter(Boolean)
-      .filter(line => !REGISTRATION_NUMBER.test(line))
       .filter(line => !/^(CONTACT PERSON|CONTACT PERSONS|CONTACT DETAILS|CONTACT INFORMATION|CONTACT|WEBSITE|EMAIL|EMAIL ADDRESS|TEL|TELEPHONE|FAX|CELL|MOBILE|PO BOX|PRIVATE BAG)\b/i.test(line))
       .filter(line => !/^\d{1,3}\.$/.test(line));
     const candidateName = nameCandidates[0] || null;
