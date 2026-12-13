@@ -70,7 +70,7 @@ The bridges never copy administrator secrets into IZAKHONO ONE and never convert
 
 ## Persistent runtime state
 
-The runtime API contains a server-side, read-only adapter for the canonical `one.service_runtime_state` table. The service-role credential is never returned to clients. **Current integration blocker:** the active Supabase PostgREST configuration does not expose the `one` schema, so the live API read is not yet available. Until the owner approves a secure API-exposure change or an alternative backend-only database transport, the API explicitly reports `foundation-fallback` and keeps all services at the non-executable foundation state; a database read failure never upgrades a service's status. No Supabase API settings have been changed.
+The runtime API contains a server-side, read-only adapter for the canonical `one.service_runtime_state` table. It calls the public RPC `iz_one_service_runtime_read`, which runs as `SECURITY INVOKER`, is executable only by `service_role`, and returns public state fields without private metadata. The `one` schema is not exposed through PostgREST. The service-role credential is never returned to clients. If the RPC is unavailable or the service credential is absent, the API explicitly reports `foundation-fallback` and keeps services non-executable; a read failure never upgrades a service's status. This read adapter does not itself verify node workloads or make any service publicly live.
 
 ## Owned runtime architecture
 
