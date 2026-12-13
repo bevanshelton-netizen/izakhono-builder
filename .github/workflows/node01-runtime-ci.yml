@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'internal/node01-runtime/**'
+      - 'node01/**'
       - '.github/workflows/node01-runtime-ci.yml'
   workflow_dispatch:
 
