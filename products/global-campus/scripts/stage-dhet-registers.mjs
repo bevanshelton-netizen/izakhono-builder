@@ -29,15 +29,21 @@ function cleanLine(value) {
     .trim();
 }
 
-export function extractSection(text, startPattern, endPattern = null) {
+export function extractSectionInfo(text, startPattern, endPattern = null) {
   const start = startPattern.exec(text);
   if (!start) throw new Error(`REGISTER_SECTION_START_NOT_FOUND:${startPattern}`);
   const contentStart = start.index + start[0].length;
   const remaining = text.slice(contentStart);
-  if (!endPattern) return remaining;
-  const end = endPattern.exec(remaining);
-  if (!end) throw new Error(`REGISTER_SECTION_END_NOT_FOUND:${endPattern}`);
-  return remaining.slice(0, end.index);
+  const end = endPattern ? endPattern.exec(remaining) : null;
+  if (endPattern && !end) throw new Error(`REGISTER_SECTION_END_NOT_FOUND:${endPattern}`);
+  return {
+    text: end ? remaining.slice(0, end.index) : remaining,
+    pageOffset: text.slice(0, start.index).split("\\f").length - 1
+  };
+}
+
+export function extractSection(text, startPattern, endPattern = null) {
+  return extractSectionInfo(text, startPattern, endPattern).text;
 }
 
 export function parseNumberedRows(sectionText, {
@@ -46,7 +52,8 @@ export function parseNumberedRows(sectionText, {
   sourceUpdatedAt,
   sourceType,
   registrationStatus,
-  expectedCount
+  expectedCount,
+  pageOffset = 0
 }) {
   const lines = sectionText.split(/\r?\n/);
   const starts = [];
