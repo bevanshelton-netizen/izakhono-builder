@@ -30,7 +30,7 @@ if (!pkg.scripts?.test) throw new Error('missing npm test script');
 if (!pkg.scripts?.['runtime-store']?.includes('test-supabase-runtime-store.mjs')) throw new Error('runtime store tests missing from npm suite');
 if (!pkg.scripts?.['node-control']?.includes('test-persistent-node-control.mjs')) throw new Error('persistent node control test missing from node-control suite');
 if (!dockerfile.includes('COPY services ./services')) throw new Error('owned container must include services runtime');
-if (!dockerfile.includes('COPY server-entry.mjs ./server-entry.mjs')) throw new Error('owned container missing startup entrypoint');
+if (!dockerfile.includes('COPY package.json server.mjs server-entry.mjs ./')) throw new Error('owned container missing startup entrypoint');
 if (!dockerfile.includes('CMD ["node","server-entry.mjs"]')) throw new Error('owned container entrypoint mismatch');
 if (!server.includes('createSupabaseRuntimeStore') || !server.includes('runtimeSnapshot')) throw new Error('canonical runtime state adapter is not integrated');
 if (!entry.includes('./services/supabase-runtime-store.mjs')) throw new Error('startup gate does not verify runtime store integration');
