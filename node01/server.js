@@ -66,12 +66,16 @@ export async function createNode01Server({ root = './node01-data', token = proce
       job.logs = [...(job.logs || []), { at: job.recovered_at, level: 'warn', message: 'Recovered after runtime restart.' }].slice(-MAX_LOGS);
     }
   }
-  async function persist() {
-    const temporary = jobsFile + '.tmp';
-    const handle = await fs.open(temporary, 'w', 0o600);
-    try { await handle.writeFile(JSON.stringify(jobs, null, 2)); await handle.sync(); }
-    finally { await handle.close(); }
-    await fs.rename(temporary, jobsFile);
+  let persistence = Promise.resolve();
+  function persist() {
+    persistence = persistence.then(async () => {
+      const temporary = jobsFile + '.tmp';
+      const handle = await fs.open(temporary, 'w', 0o600);
+      try { await handle.writeFile(JSON.stringify(jobs, null, 2)); await handle.sync(); }
+      finally { await handle.close(); }
+      await fs.rename(temporary, jobsFile);
+    });
+    return persistence;
   }
   async function createWorkspace(name) {
     const safe = clean(name || 'project', 60).replace(/[^a-zA-Z0-9_-]/g, '-') || 'project';
