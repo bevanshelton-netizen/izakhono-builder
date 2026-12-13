@@ -65,10 +65,10 @@ function body(req) {
 
 function plan(image, name = 'izakhono-super-seo', port = 8097, health = '/health') {
   if (typeof image !== 'string' || !image.startsWith(ALLOWED_PREFIX)) throw new Error('image_not_allowed');
-  if (!/^ghcr\\.io\\/[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$/.test(image)) throw new Error('invalid_image_reference');
+  if (!/^ghcr\.io\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$/.test(image)) throw new Error('invalid_image_reference');
   if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(name)) throw new Error('invalid_container_name');
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('invalid_port');
-  if (typeof health !== 'string' || !/^\\/(?:[A-Za-z0-9_-]+\\/?)*$/.test(health) || health.includes('..')) throw new Error('invalid_health_path');
+  if (typeof health !== 'string' || !/^\/(?:[A-Za-z0-9_-]+\/?)*$/.test(health) || health.includes('..')) throw new Error('invalid_health_path');
   return { node: NODE_ID, image, container: name, port, health, action: 'host-docker-execute', createdAt: new Date().toISOString() };
 }
 
