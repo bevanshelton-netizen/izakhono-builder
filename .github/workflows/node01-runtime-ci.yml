@@ -44,12 +44,19 @@ jobs:
             -p 127.0.0.1:18940:8940 \
             izakhono-node01-sw:ci
           trap 'docker rm -f izakhono-node01-sw-ci >/dev/null 2>&1 || true' EXIT
+          ready=false
           for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18940/health >/tmp/node01-health.json; then
+              ready=true
               break
             fi
             sleep 1
           done
+          if [ "$ready" != "true" ]; then
+            docker ps -a
+            docker logs izakhono-node01-sw-ci || true
+            exit 1
+          fi
           curl -fsS http://127.0.0.1:18940/api/v1/tasks -H 'authorization: Bearer ci-node01-token' >/tmp/node01-tasks.json
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/node01-health.json')); const t=JSON.parse(fs.readFileSync('/tmp/node01-tasks.json')); if(h.version!=='0.2.0'||t.tasks.length!==2) process.exit(1)"
           if curl -fsS http://127.0.0.1:18940/api/v1/node; then exit 1; fi
