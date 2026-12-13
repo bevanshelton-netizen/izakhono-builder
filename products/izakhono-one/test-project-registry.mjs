@@ -16,7 +16,7 @@ for (const project of registry.projects) {
   if (project.state === 'owned_live' && !project.cutover_evidence) throw new Error(project.id + ': owned_live requires explicit cutover evidence');
 }
 const allegro = registry.projects.find(project => project.id === 'allegro-vibez');
-if (!allegro || allegro.kind !== 'musicians-website' || allegro.notes?.some(note => /manual|book/i.test(note))) throw new Error('ALLEGRO VIBEZ identity boundary failed');
+if (!allegro || allegro.kind !== 'musicians-website' || !allegro.notes?.includes('Not a manual or book') || !allegro.notes?.includes('THE BUSINESS OF MUSIC is a separate publication')) throw new Error('ALLEGRO VIBEZ identity boundary failed');
 const nextrade = registry.projects.find(project => project.id === 'nextradefinx');
 if (!nextrade || nextrade.state !== 'hold') throw new Error('NexTradeFinX security hold must remain active');
 const eduBuild = registry.projects.find(project => project.id === 'edu-build-ecd360');
