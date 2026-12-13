@@ -388,6 +388,23 @@ async function nodeDb(path,method="GET",body,prefer){
   return{ok:r.ok,status:r.status,data:d,reason:r.ok?null:"node_control_database_request_failed"};
  }catch{return{ok:false,status:502,data:null,reason:"node_control_database_unreachable"}}
 }
+
+async function nodeJobsDb(path,method="GET",body,prefer){
+ if(!base||!secret)return{ok:false,status:503,data:null,reason:"node_jobs_database_not_configured"};
+ try{
+  const headers={apikey:secret,authorization:"Bearer "+secret,"Content-Type":"application/json","Accept":"application/json","Accept-Profile":"one"};
+  if(method!=="GET")headers["Content-Profile"]="one";
+  if(prefer)headers.Prefer=prefer;
+  const r=await fetch(base+"/rest/v1/"+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+  const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}
+  return{ok:r.ok,status:r.status,data:d,reason:r.ok?null:"node_jobs_database_request_failed"};
+ }catch{return{ok:false,status:502,data:null,reason:"node_jobs_database_unreachable"}}
+}
+async function nodeJobEvent(job,eventType,payload={}){
+ const r=await nodeJobsDb("node_job_events","POST",{job_id:job.id,node_id:job.node_id,event_type:eventType,correlation_id:job.correlation_id||null,payload},"return=minimal");
+ return r.ok;
+}
+
 function nodeBearer(req){
  const parts=(req.headers.get("authorization")||"").trim().split(/\s+/);
  return parts.length===2&&parts[0].toLowerCase()==="bearer"?parts[1]:"";
@@ -438,6 +455,7 @@ async function nodeControlSave(node){
 async function nodeControl(req,b){
  const path=txt(b.path,240),method=txt(b.method,8).toUpperCase(),payload=b.payload&&typeof b.payload==="object"&&!Array.isArray(b.payload)?b.payload:{};
  const parts=path.split("/").filter(Boolean);
+ if(parts[0]==="api"&&parts[1]==="jobs")return await nodeJobsControl(req,parts,method,payload);
  if(parts.length===2&&parts[0]==="api"&&parts[1]==="nodes"&&method==="GET"){
   const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
   const gate=nodeFortress("read","service:node-control:registry",false,principal);
