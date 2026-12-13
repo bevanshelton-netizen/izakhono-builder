@@ -123,7 +123,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
             const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
             job.result = nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length);
           } else if (job.task === 'workspace.create') {
-            job.result = await createWorkspace(job.input?.name);
+            job.result = await createWorkspace(job.input?.name, job.id);
           } else {
             throw new Error('task_not_supported');
           }
