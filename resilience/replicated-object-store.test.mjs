@@ -50,9 +50,22 @@ const unsafe = createReplicatedObjectStore({ primary: makeStore("STORE-X", "same
 await assert.rejects(unsafe.attest(), /distinct providers and failure domains/);
 
 const unavailableReplica = makeStore("STORE-D", "failure-domain-d");
-unavailableReplica.put = async () => { throw new Error("replica write unavailable"); };
-const failClosed = createReplicatedObjectStore({ primary: makeStore("STORE-C", "failure-domain-c"), replica: unavailableReplica, now: () => instant });
+const replicaPut = unavailableReplica.put.bind(unavailableReplica);
+let rejectReplicaWrite = true;
+unavailableReplica.put = async (...args) => {
+  if (rejectReplicaWrite) throw new Error("replica write unavailable");
+  return replicaPut(...args);
+};
+const partialPrimary = makeStore("STORE-C", "failure-domain-c");
+const failClosed = createReplicatedObjectStore({ primary: partialPrimary, replica: unavailableReplica, now: () => instant });
 await assert.rejects(failClosed.put("recovery/app.bin", payload), /failed closed/);
+assert.equal(partialPrimary.objects.has("recovery/app.bin"), true);
+assert.equal(unavailableReplica.objects.has("recovery/app.bin"), false);
+rejectReplicaWrite = false;
+const retried = await failClosed.put("recovery/app.bin", payload);
+assert.equal(retried.replicated, true);
+assert.equal(unavailableReplica.objects.has("recovery/app.bin"), true);
+assert.equal((await failClosed.verify("recovery/app.bin", hash)).valid, true);
 
 const expired = makeStore("STORE-E", "failure-domain-e");
 expired.attest = async () => ({
