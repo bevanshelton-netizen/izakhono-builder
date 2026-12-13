@@ -1,3 +1,6 @@
+import type {IroRecoveryStatus} from "./iro-status";
+import {evaluateIroRecoveryStatus} from "./iro-status";
+
 export type ControlPlaneCapability={id:string;name:string;purpose:string;ownedBoundary:string;externalAdapters:string[];reversible:boolean;liveClaimRequires:string[];status:'planned'|'ready'|'verified'|'blocked'};
 
 export const CONTROL_PLANE_CAPABILITIES:ControlPlaneCapability[]=[
@@ -13,4 +16,12 @@ export const CONTROL_PLANE_CAPABILITIES:ControlPlaneCapability[]=[
 {id:'provisioning',name:'Payment-to-Provisioning',purpose:'Verified payment creates an idempotent provisioning job.',ownedBoundary:'IZAKHONO provisioner',externalAdapters:['iKhokha','PayFast'],reversible:true,liveClaimRequires:['payment_verified','job_created','provisioning_verified'],status:'planned'}
 ];
 
-export function controlPlaneStatus(){const counts={planned:0,ready:0,verified:0,blocked:0};for(const c of CONTROL_PLANE_CAPABILITIES)counts[c.status]++;return {ownedFirst:true,noLiveClaimsWithoutEvidence:true,counts,capabilities:CONTROL_PLANE_CAPABILITIES};}
+export function controlPlaneStatus(recoveryInput?:IroRecoveryStatus){
+ const recovery=recoveryInput??evaluateIroRecoveryStatus(null);
+ const capabilities=CONTROL_PLANE_CAPABILITIES.map(capability=>capability.id==='backup'
+  ? {...capability,status:recovery.status==='ready'?'ready':recovery.status==='degraded'?'blocked':'planned' as const}
+  : {...capability});
+ const counts={planned:0,ready:0,verified:0,blocked:0};
+ for(const capability of capabilities)counts[capability.status]++;
+ return {ownedFirst:true,noLiveClaimsWithoutEvidence:true,counts,capabilities,recovery};
+}
