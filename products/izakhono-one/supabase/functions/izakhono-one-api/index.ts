@@ -521,21 +521,29 @@ async function nodeJobsControl(req,parts,method,payload){
  if(action==="approve"&&parts.length===4&&method==="POST"){
   const gate=nodeFortress("approve","service:node-jobs:"+jobId,true,principal);
   if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const current=await nodeJobsDb("node_jobs?select=*&id=eq."+encodeURIComponent(jobId)+"&status=eq.awaiting_approval&limit=1");
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  const existing=Array.isArray(current.data)?current.data[0]||null:null;
+  if(!existing)return json({ok:false,reason:"job_not_awaiting_approval"},409);
+  if(!await nodeJobEvent(existing,"job.approval_authorized",{approved_by:principal.id}))return json({ok:false,reason:"job_audit_persistence_failed"},503);
   const r=await nodeJobsDb("node_jobs?id=eq."+encodeURIComponent(jobId)+"&status=eq.awaiting_approval","PATCH",{status:"queued",approved_at:new Date().toISOString(),approved_by:principal.id,updated_at:new Date().toISOString()},"return=representation");
   if(!r.ok)return json({ok:false,reason:r.reason},r.status);
   const job=Array.isArray(r.data)?r.data[0]||null:null;
   if(!job)return json({ok:false,reason:"job_not_awaiting_approval"},409);
-  if(!await nodeJobEvent(job,"job.approved",{approved_by:principal.id}))return json({ok:false,reason:"job_audit_persistence_failed"},503);
   return json({ok:true,job,gate});
  }
  if(action==="cancel"&&parts.length===4&&method==="POST"){
   const gate=nodeFortress("manage","service:node-jobs:"+jobId,true,principal);
   if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const current=await nodeJobsDb("node_jobs?select=*&id=eq."+encodeURIComponent(jobId)+"&status=in.(submitted,awaiting_approval,queued)&limit=1");
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  const existing=Array.isArray(current.data)?current.data[0]||null:null;
+  if(!existing)return json({ok:false,reason:"job_not_cancellable"},409);
+  if(!await nodeJobEvent(existing,"job.cancel_requested",{}))return json({ok:false,reason:"job_audit_persistence_failed"},503);
   const r=await nodeJobsDb("node_jobs?id=eq."+encodeURIComponent(jobId)+"&status=in.(submitted,awaiting_approval,queued)","PATCH",{status:"cancelled",finished_at:new Date().toISOString(),updated_at:new Date().toISOString()},"return=representation");
   if(!r.ok)return json({ok:false,reason:r.reason},r.status);
   const job=Array.isArray(r.data)?r.data[0]||null:null;
   if(!job)return json({ok:false,reason:"job_not_cancellable"},409);
-  if(!await nodeJobEvent(job,"job.cancelled",{}))return json({ok:false,reason:"job_audit_persistence_failed"},503);
   return json({ok:true,job,gate});
  }
  return json({ok:false,error:"method_not_allowed"},405);
