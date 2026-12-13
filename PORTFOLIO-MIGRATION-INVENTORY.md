@@ -93,3 +93,30 @@ ONE AI currently defaults to a loopback Ollama endpoint (`127.0.0.1:11434`) when
 - `CUTOVER_APPROVED`: owner-approved production cutover completed with rollback retained.
 
 **Current portfolio status:** source repositories and substantial ONE monorepo foundations are identified. Portfolio-wide source reconciliation, production data migration and cutover are not yet evidenced.
+
+## Second-pass source reconciliation — 2026-12-13
+
+### Confirmed corrections and boundaries
+
+- **ALLEGRO VIBEZ:** the independent `allegro-vibez` repository describes a music, creator and culture platform. The ONE monorepo's `apps/allegro-vibez/README.md` incorrectly described it as a musician's business manual and referenced a non-existent ALLEGRO manual. That README has now been corrected in commit `b50a261dfa4eb3f1f5b721133bbfa38a11fdf498`. The corrected copy explicitly separates THE BUSINESS OF MUSIC as a distinct publication. This is a documentation correction, not a source-code or data migration.
+- **EDU-BUILD / ECD360:** the independent `edubuild-ecd360` repository is a multi-centre ECD operating platform with child/family, safeguarding, finance, guardian, tenant and privacy controls. The ONE monorepo's `apps/edubuild-public` is a public programme/admissions gateway, not evidence that the complete ECD360 application or learner database has been migrated. Keep Edu-Build's legal, accreditation and student-data boundaries separate.
+- **FORTRESS:** the independent `SHELTON-FORTRESS` repository contains API, Windows agent, simulator, deployment and security-control components. The ONE monorepo contains several distinct FORTRESS-related roots (`products/fortress`, `products/fortress-identity`, `products/fortress-intelligence`, `products/fortress-security`, plus integrations). Treat these as a mapping exercise, not as proof that all standalone components or their operational evidence have been reconciled.
+- **ALLEGRO / EDU-BUILD / FORTRESS:** independent default-branch trees were inspected. The inspection confirms source footprints, but no file-by-file parity, production database transfer, domain cutover, or deployment cutover has been established.
+
+### ONE AI runtime reconciliation
+
+- The repository contains an owner-controlled Ollama runtime definition at `products/izakhono-ai-runtime`. Its Compose file binds port 11434 to loopback only and provisions `qwen2.5-coder:3b`; the provisioning script requires a real Docker runtime and a successful `/api/tags` model check.
+- The ONE chat service also defaults to `http://127.0.0.1:11434/api/chat` and `qwen2.5-coder:3b`. That loopback default is not a reachable hosted model endpoint unless the model runtime runs in the same execution environment.
+- The separate SUPER AI gateway documentation names `qwen3:4b` as its default chat model. The model/runtime selection therefore needs one explicit, tested configuration before ONE AI can be considered connected. Do not silently substitute a third-party provider.
+- The local runtime README documents that a separate Software NODE must use an authenticated private overlay and explicit host allowlisting; the Ollama port must not be exposed directly to public ingress.
+- No successful live model health check, generated response, or production node commissioning is evidenced by this source review. Repository configuration and mock tests are not runtime proof.
+
+### Status labels after second pass
+
+| Workstream | Evidence state | Next gate |
+|---|---|---|
+| ALLEGRO identity documentation | Corrected and commit recorded | Reconcile source code, runtime, catalogue data and live services |
+| EDU-BUILD source mapping | Independent source and public gateway distinguished | Map full ECD360 app and data services without crossing entity boundaries |
+| FORTRESS source mapping | Independent source and multiple ONE product roots identified | Component-by-component source and evidence mapping |
+| ONE AI model definition | Local runtime and gateway definitions located; model defaults differ | Select one owner runtime/model configuration and verify on a connected node |
+| Portfolio-wide migration | Not complete | Per-project backup, parity, data reconciliation, deployment verification and approved cutover |
