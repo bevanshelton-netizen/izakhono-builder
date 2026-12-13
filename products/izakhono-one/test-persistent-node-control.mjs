@@ -62,5 +62,13 @@ result = await api.heartbeat({}, { node_id:'node-01', health:'healthy' });
 assert.equal(result.ok, false);
 assert.equal(result.status, 401);
 
+result = await api.heartbeat({ authorization:'Bearer wrong-secret' }, { node_id:'node-01', health:'healthy' });
+assert.equal(result.ok, false);
+assert.equal(result.status, 401);
+
+result = await api.heartbeat({ authorization:'Bearer node-secret' }, { node_id:'node-unknown', health:'healthy' });
+assert.equal(result.ok, false);
+assert.equal(result.status, 401);
+
 assert.ok(store.events.some(event => event.event_type === 'deployment.verified'));
 console.log('PERSISTENT_NODE_CONTROL_TEST=PASS');
