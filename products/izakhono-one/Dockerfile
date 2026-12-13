@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY package.json server.mjs ./
+COPY package.json server.mjs server-entry.mjs ./
 COPY services ./services
 COPY public ./public
 ENV NODE_ENV=production
