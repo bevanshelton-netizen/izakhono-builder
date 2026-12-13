@@ -9,7 +9,7 @@ const guide = await fs.readFile(new URL('./deploy/README.md', import.meta.url), 
 
 assert.match(quadlet, /Image=localhost\/izakhono-node01:local/);
 assert.match(quadlet, /EnvironmentFile=%h\/\.config\/izakhono\/node01\/node01\.env/);
-assert.match(quadlet, /Volume=node01-data:\/data\/node01/);
+assert.match(quadlet, /Volume=node01-data:\/data\/node01:U/);
 assert.match(quadlet, /ReadOnly=true/);
 assert.match(quadlet, /NoNewPrivileges=true/);
 assert.match(quadlet, /DropCapability=all/);
