@@ -141,11 +141,13 @@ export async function createNode01Server({ root = './node01-data', token = proce
       const isAdmin = Boolean(token && sameSecret(supplied, token));
       if (!scoped && !isAdmin) return json(res, 401, { ok: false, error: 'authentication_required' });
       const requireScope = scope => isAdmin || hasScope(scoped, scope);
-      if (req.method === 'GET' && url.pathname === '/api/v1/tasks')
-        if (!requireScope('node.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' }); return json(res, 200, { tasks: [
-        { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },
-        { id: 'workspace.create', risk: 'low', description: 'Create an isolated project workspace.' }
-      ] });
+      if (req.method === 'GET' && url.pathname === '/api/v1/tasks') {
+        if (!requireScope('node.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
+        return json(res, 200, { tasks: [
+          { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },
+          { id: 'workspace.create', risk: 'low', description: 'Create an isolated project workspace.' }
+        ] });
+      }
       if (req.method === 'GET' && url.pathname === '/api/v1/node') {
         if (!requireScope('node.read')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
         const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
@@ -169,6 +171,7 @@ export async function createNode01Server({ root = './node01-data', token = proce
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/jobs') {
         if (!requireScope('jobs.write')) return json(res, 403, { ok: false, error: 'insufficient_scope' });
+        if (jobs.length >= MAX_JOBS) return json(res, 503, { ok: false, error: 'job_capacity_reached' });
         const parsed = await readBody(req);
         if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.error });
         const task = clean(parsed.value.task, 60);
