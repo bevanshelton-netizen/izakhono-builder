@@ -1,0 +1,352 @@
+{
+  "schema_version": "1.0.0",
+  "registry": "IZAKHONO ONE Portfolio Project Registry",
+  "generated_at": "2026-12-13",
+  "authority": "Source inventory only; this file does not grant execution, deployment, payment, data, or domain authority.",
+  "lifecycle": [
+    "discovered",
+    "source_found",
+    "reconciliation_required",
+    "staging",
+    "verified",
+    "owned_live",
+    "hold"
+  ],
+  "promotion_policy": {
+    "default_state": "reconciliation_required",
+    "require_independent_engine": true,
+    "require_backup_and_restore_test_before_data_migration": true,
+    "require_source_parity_before_cutover": true,
+    "require_health_and_security_verification_before_owned_live": true,
+    "require_owner_approval_for_cutover": true,
+    "unknown_or_missing_evidence_fails_closed": true,
+    "no_implicit_execution": true
+  },
+  "projects": [
+    {
+      "id": "izakhono-one",
+      "name": "IZAKHONO ONE",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "portfolio-control-plane",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/izakhono-one"
+      },
+      "engine": "independent",
+      "migration_scope": "portfolio registry, owner command centre, service orchestration",
+      "blockers": [
+        "ONE AI model runtime not commissioned",
+        "portfolio project records not yet integrated into Command Centre"
+      ],
+      "cutover_authority": "owner-approval-required"
+    },
+    {
+      "id": "allegro-vibez",
+      "name": "ALLEGRO VIBEZ",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "musicians-website",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/allegro-vibez",
+        "path": "apps/allegro-vibez"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "apps/allegro-vibez"
+      },
+      "engine": "independent",
+      "migration_scope": "music website, artist/creator discovery, catalogue and rights metadata",
+      "blockers": [
+        "source-code parity and runtime/data reconciliation not verified"
+      ],
+      "notes": [
+        "Not a manual or book",
+        "THE BUSINESS OF MUSIC is a separate publication"
+      ]
+    },
+    {
+      "id": "faisready",
+      "name": "FAISReady",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "regulated-exam-preparation",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/Downloads",
+        "path": "FAISReady"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/faisready-v1"
+      },
+      "engine": "independent",
+      "migration_scope": "learning platform, exam content, payment handoff and learner access",
+      "blockers": [
+        "two source versions require controlled reconciliation",
+        "automated entitlement and non-RE5 checkout routes remain gated"
+      ],
+      "notes": [
+        "Preserve RE5 R299 direct iKhokha handoff",
+        "No FSCA endorsement or pass guarantee claims"
+      ]
+    },
+    {
+      "id": "fortress",
+      "name": "FORTRESS",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "security-and-trust-platform",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/SHELTON-FORTRESS",
+        "path": "/"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/fortress"
+      },
+      "engine": "independent",
+      "migration_scope": "risk engine, API, agents, security controls and audit",
+      "blockers": [
+        "standalone components and ONE product roots require file-level mapping"
+      ]
+    },
+    {
+      "id": "kora",
+      "name": "KORA Network / KORA TV",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "digital-television-and-media-network",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/Downloads",
+        "path": "kora-network"
+      },
+      "related_sources": [
+        {
+          "repository": "bevanshelton-netizen/Downloads",
+          "path": "KORA-TV"
+        },
+        {
+          "repository": "bevanshelton-netizen/Downloads",
+          "path": "KORA-AI"
+        }
+      ],
+      "engine": "independent",
+      "migration_scope": "media application, channel control, creator studio, playback and monetisation",
+      "domain": "streamkoraafrica.com",
+      "blockers": [
+        "source transfer, data parity, owned runtime and public HTTPS cutover not verified"
+      ]
+    },
+    {
+      "id": "cashflow-guardian",
+      "name": "CashFlow Guardian",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "cashflow-management",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/cashflow-guardian"
+      },
+      "engine": "independent",
+      "migration_scope": "customer workflows, tenant data, payment and reporting",
+      "blockers": [
+        "launch checklist identifies incomplete customer activation, persistent data, payment and HTTPS gates"
+      ]
+    },
+    {
+      "id": "izakhono-nav",
+      "name": "IZAKHONO NAV",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "navigation-and-mobility",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/izakhono-nav"
+      },
+      "engine": "independent",
+      "migration_scope": "navigation, safety, fleet and offline capabilities",
+      "blockers": [
+        "production map/routing providers and live safety verification not established"
+      ]
+    },
+    {
+      "id": "izakhono-node",
+      "name": "IZAKHONO NODE",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "owned-execution-infrastructure",
+      "state": "hold",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/izakhono-one"
+      },
+      "engine": "independent",
+      "migration_scope": "node registration, security posture, workload deployment and attestation",
+      "blockers": [
+        "no connected execution host currently verified",
+        "production node commissioning not evidenced"
+      ]
+    },
+    {
+      "id": "the-business-of-music",
+      "name": "THE BUSINESS OF MUSIC",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "publication",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "apps/business-of-music"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/the-business-of-music-site"
+      },
+      "engine": "independent",
+      "migration_scope": "publication site, editions, checkout, audio and translation workflows",
+      "blockers": [
+        "publication assets, checkout and edition delivery require verification"
+      ],
+      "notes": [
+        "Keep separate from ALLEGRO VIBEZ"
+      ]
+    },
+    {
+      "id": "edu-build-ecd360",
+      "name": "EDU-BUILD / ECD360",
+      "division": "Edu-Build Institute Shelton Campuses",
+      "kind": "education-and-ecd-platform",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/edubuild-ecd360",
+        "path": "/"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "apps/edubuild-public"
+      },
+      "engine": "independent",
+      "migration_scope": "ECD operations, learner/family records, safeguarding, finance and public admissions",
+      "blockers": [
+        "public admissions gateway is not evidence of full ECD360 app or learner-data migration"
+      ],
+      "notes": [
+        "Separate legal, accreditation and student-data boundaries from IZAKHONO"
+      ]
+    },
+    {
+      "id": "the-chancellor",
+      "name": "The Chancellor",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "business-growth-desk",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/the-chancellor",
+        "path": "/"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/the-chancellor"
+      },
+      "engine": "independent",
+      "migration_scope": "business growth desk, client portal and operations dashboard",
+      "blockers": [
+        "application-source parity not established",
+        "legacy external AI dependency requires policy review"
+      ]
+    },
+    {
+      "id": "legacymart-makers",
+      "name": "LegacyMart Makers",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "marketplace",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/bevanshelton-netizen-legacymart",
+        "path": "/"
+      },
+      "secondary_source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "public/legacymart"
+      },
+      "engine": "independent",
+      "migration_scope": "marketplace, sellers, moderation, authentication, orders and payout controls",
+      "blockers": [
+        "ONE copy is currently a landing-page footprint; marketplace/data parity unverified",
+        "seller payout verification required"
+      ]
+    },
+    {
+      "id": "nextradefinx",
+      "name": "NexTradeFinX",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "financial-technology",
+      "state": "hold",
+      "source": {
+        "repository": "bevanshelton-netizen/nextradefinx",
+        "path": "/"
+      },
+      "engine": "independent",
+      "migration_scope": "source security and controlled beta readiness",
+      "blockers": [
+        "repository visibility security hold: standalone repository is public despite SECURITY-HOLD.md instruction to make private before beta seed data",
+        "regulated financial scope and customer-money activation remain disabled"
+      ],
+      "notes": [
+        "No secrets or beta seed data in public repository",
+        "Do not activate live trading or customer-money features"
+      ]
+    },
+    {
+      "id": "izakhono-builder",
+      "name": "IZAKHONO BUILDER",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "independent-build-engine",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "/"
+      },
+      "engine": "independent",
+      "migration_scope": "owned source generation, validation and controlled deployment",
+      "blockers": [
+        "production owned-node execution and public deployment verification remain separate gates"
+      ]
+    },
+    {
+      "id": "izakhono-flow",
+      "name": "IZAKHONO FLOW",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "workflow-engine",
+      "state": "reconciliation_required",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/izakhono-flow"
+      },
+      "engine": "independent",
+      "migration_scope": "workflow orchestration and integrations",
+      "blockers": [
+        "adapter and production execution verification required"
+      ]
+    },
+    {
+      "id": "izakhono-super-ai",
+      "name": "IZAKHONO SUPER AI",
+      "division": "IZAKHONO AFRICA (PTY) LTD",
+      "kind": "ai-orchestration",
+      "state": "hold",
+      "source": {
+        "repository": "bevanshelton-netizen/izakhono-builder",
+        "path": "products/izakhono-ai-runtime"
+      },
+      "engine": "independent",
+      "migration_scope": "owner-controlled model runtime and provider-neutral gateway",
+      "blockers": [
+        "model runtime not connected to a commissioned owned node",
+        "gateway and chat model defaults differ",
+        "no successful live model response verified"
+      ],
+      "notes": [
+        "No silent third-party model fallback"
+      ]
+    }
+  ]
+}
