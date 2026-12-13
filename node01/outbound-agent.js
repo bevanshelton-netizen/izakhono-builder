@@ -12,21 +12,23 @@ export function createOutboundHeartbeatAgent({baseUrl,nodeId,token,revision=proc
  const agentInstance=crypto.randomUUID();
  const headers={authorization:`Bearer ${secret}`,'content-type':'application/json','x-node-agent-instance':agentInstance};
  async function post(path,body,timeoutMs=8_000){return fetchImpl(controlPlane.toString(),{method:'POST',redirect:'error',headers,body:JSON.stringify({action:'node_control',path,method:'POST',payload:body}),signal:AbortSignal.timeout(timeoutMs)});}
+ async function responseJson(response){try{return await response.json();}catch{return null;}}
  async function heartbeat(){
   if(stopped||heartbeatInFlight)return {ok:false,skipped:true};heartbeatInFlight=true;
   try{const response=await post(heartbeatPath,{node_id:id,health:'healthy',revision:clean(revision,120),runtime:'NODE01-SW',runtime_version:'0.2.0',platform:os.platform(),arch:os.arch(),capabilities:['node.inspect','workspace.create','jobs.durable','jobs.remote']});
-   if(!response.ok){heartbeatFresh=false;failures++;const result={ok:false,status:response.status,failures};onState({type:'heartbeat',...result});return result;}
+   const body=await responseJson(response);
+   if(!response.ok||body?.ok!==true||body?.node?.node_id!==id){heartbeatFresh=false;failures++;const result={ok:false,status:response.status,reason:'heartbeat_not_acknowledged',failures};onState({type:'heartbeat',...result});return result;}
    heartbeatFresh=true;failures=0;const result={ok:true,status:response.status,failures:0};onState({type:'heartbeat',...result});return result;
   }catch{heartbeatFresh=false;failures++;const result={ok:false,reason:'control_plane_unreachable',failures};onState({type:'heartbeat',...result});return result;}finally{heartbeatInFlight=false;}
  }
  async function complete(job,status,result,errorCode){
   const path=`/api/nodes/${encodeURIComponent(id)}/jobs/${encodeURIComponent(job.id)}/complete`;
-  try{const response=await post(path,{node_id:id,agent_instance:agentInstance,status,result,error_code:errorCode},20_000);return {ok:response.ok,status:response.status};}catch{return {ok:false,reason:'completion_unreachable'};}
+  try{const response=await post(path,{node_id:id,agent_instance:agentInstance,status,result,error_code:errorCode},20_000);const body=await responseJson(response);return {ok:response.ok&&body?.ok===true&&body?.job?.id===job.id,status:response.status,reason:response.ok&&body?.ok===true&&body?.job?.id===job.id?undefined:'completion_not_acknowledged'};}catch{return {ok:false,reason:'completion_unreachable'};}
  }
  async function poll(){
   if(stopped||pollInFlight||!heartbeatFresh)return {ok:false,skipped:true};pollInFlight=true;
-  try{const claim=await post(claimPath,{node_id:id,agent_instance:agentInstance});if(!claim.ok){if(claim.status===401||claim.status===409)heartbeatFresh=false;const result={ok:false,status:claim.status,reason:'job_claim_rejected'};onState({type:'poll',...result});return result;}
-   const payload=await claim.json();const job=payload?.job;if(!job)return {ok:true,idle:true};
+  try{const claim=await post(claimPath,{node_id:id,agent_instance:agentInstance});const payload=await responseJson(claim);if(!claim.ok||payload?.ok!==true){if(claim.status===401||claim.status===409)heartbeatFresh=false;const result={ok:false,status:claim.status,reason:'job_claim_rejected'};onState({type:'poll',...result});return result;}
+   const job=payload.job;if(!job)return {ok:true,idle:true};
    if(!['node.inspect','workspace.create'].includes(job.task)){await complete(job,'failed',null,'task_not_allowlisted');return {ok:false,reason:'task_not_allowlisted'};}
    try{const result=await executeTask(job.task,job.input||{},{jobId:job.id,correlationId:job.correlation_id});const finished=await complete(job,'succeeded',result,null);if(!finished.ok)return {ok:false,reason:'completion_rejected'};onState({type:'job',ok:true,jobId:job.id,status:'succeeded'});return {ok:true,jobId:job.id,status:'succeeded'};}
    catch(error){const code=clean(error?.code||error?.message||'task_failed',80).replace(/[^a-zA-Z0-9_.-]/g,'_');const finished=await complete(job,'failed',null,code);onState({type:'job',ok:false,jobId:job.id,status:finished.ok?'failed':'completion_rejected'});return {ok:false,jobId:job.id,status:finished.ok?'failed':'completion_rejected'};}
