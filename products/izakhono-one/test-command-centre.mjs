@@ -14,7 +14,7 @@ if (/<script>/.test(html)) throw new Error("inline scripts are not allowed in th
 for (const marker of ["owner-lock", "owner-auth", "otp-request-form", "otp-verify-form", "owner-content", "owner-auth-ui.js", "owner-claim-form", "supabase-config.js", "pillar-grid", "refresh-command", "command.js", "command.css", "node-register-form", "node-list", "job-submit-form", "job-list", "node-token-panel"]) {
   if (!html.includes(marker)) throw new Error("command page missing " + marker);
 }
-for (const marker of ["/functions/v1/izakhono-one-api", "command_overview", "izakhono-one:owner-session:v1", "No service has been marked ready", "node_fleet", "job_queue", "nodeControl(\"/api/jobs\""]) {
+for (const marker of ["/functions/v1/izakhono-one-api", "command_overview", "izakhono-one:owner-session:v1", "No service has been marked ready", "node_fleet", "job_queue", "nodeControl(\"/api/jobs\"", "agent-token", "agent-token/revoke", "Complete security review"]) {
   if (!js.includes(marker)) throw new Error("command client missing " + marker);
 }
 new Function(js);
