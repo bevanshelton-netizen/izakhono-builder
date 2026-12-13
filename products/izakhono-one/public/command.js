@@ -19,31 +19,73 @@ function displayState(state) {
   if (state === "failed" || state === "unhealthy" || state === "offline") return "failed";
   return "pending";
 }
-async function getJson() {
+async function edgeRequest(body) {
   const config = window.IZAKHONO_SUPABASE_CONFIG || {};
   const sessionKey = "izakhono-one:owner-session:v1";
   let session = null;
   try { session = JSON.parse(sessionStorage.getItem(sessionKey) || "null"); } catch {}
-  if (!config.url || !config.publishableKey || !session?.access_token) {
-    throw new Error("A verified owner session and Supabase configuration are required.");
-  }
+  if (!config.url || !config.publishableKey || !session?.access_token) throw new Error("A verified owner session and Supabase configuration are required.");
   let root = String(config.url || "");
   while (root.endsWith("/")) root = root.slice(0, -1);
   const response = await fetch(root + "/functions/v1/izakhono-one-api", {
-    method: "POST",
-    headers: {
-      apikey: config.publishableKey,
-      authorization: "Bearer " + session.access_token,
-      "content-type": "application/json",
-      accept: "application/json"
-    },
-    body: JSON.stringify({ action: "command_overview" }),
-    cache: "no-store"
+    method:"POST",
+    headers:{apikey:config.publishableKey,authorization:"Bearer "+session.access_token,"content-type":"application/json",accept:"application/json"},
+    body:JSON.stringify(body),cache:"no-store"
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.ok) throw new Error(data.error || "Owner overview returned " + response.status);
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok) throw new Error(data.error||data.reason||"Owner API returned "+response.status);
   return data;
 }
+async function getJson() { return edgeRequest({action:"command_overview"}); }
+async function nodeControl(path,method="GET",payload={}) { return edgeRequest({action:"node_control",path,method,payload}); }
+
+function renderNodeOperations(fleet,queue) {
+  const nodeList=$("#node-list"),jobList=$("#job-list"),select=$("#job-node-select");
+  nodeList.replaceChildren();jobList.replaceChildren();select.replaceChildren();
+  const nodesAvailable=!!fleet?.available,queueAvailable=!!queue?.available;
+  const nodes=Array.isArray(fleet?.nodes)?fleet.nodes:[];
+  if(!nodesAvailable){const p=document.createElement("p");p.className="ops-empty";p.textContent="Node registry unavailable. Confirm the node-control database migration and backend access.";nodeList.append(p);}
+  else if(!nodes.length){const p=document.createElement("p");p.className="ops-empty";p.textContent="No software nodes are registered yet. Register an authorised node, install its one-time agent token and complete its security review.";nodeList.append(p);}
+  for(const node of nodes){
+    const card=document.createElement("article");card.className="ops-card";
+    const title=document.createElement("strong");title.textContent=node.node_id;
+    const details=document.createElement("p");
+    const seen=node.last_seen_at?new Date(node.last_seen_at).toLocaleString():"No heartbeat received";
+    details.textContent="State: "+(node.state||"unknown")+" · Health: "+(node.health||"unknown")+" · Security: "+(node.security_posture||"unknown")+" · Last heartbeat: "+seen;
+    card.append(title,details);nodeList.append(card);
+    const fresh=node.last_seen_at&&Date.now()-Date.parse(node.last_seen_at)<90_000;
+    if(node.state==="ready"&&node.health==="healthy"&&node.security_posture==="ready"&&fresh){
+      const option=document.createElement("option");option.value=node.node_id;option.textContent=node.node_id;select.append(option);
+    }
+  }
+  if(!select.options.length){const option=document.createElement("option");option.value="";option.textContent="No healthy, security-approved nodes";select.append(option);}
+  $("#job-submit-form").querySelector("button").disabled=!queueAvailable||!select.value;
+  if(!queueAvailable){const p=document.createElement("p");p.className="ops-empty";p.textContent="Shared job queue is not available. Apply the reviewed NODE01 job migration before submitting work.";jobList.append(p);}
+  else {
+    const jobs=Array.isArray(queue?.jobs)?queue.jobs:[];
+    if(!jobs.length){const p=document.createElement("p");p.className="ops-empty";p.textContent="No shared jobs have been submitted.";jobList.append(p);}
+    for(const job of jobs){
+      const card=document.createElement("article");card.className="ops-card";
+      const title=document.createElement("strong");title.textContent=job.task+" · "+job.status;
+      const details=document.createElement("p");details.textContent="Node: "+job.node_id+" · Job: "+job.id+" · Attempts: "+(job.attempts||0)+"/"+(job.max_attempts||3);
+      card.append(title,details);
+      const actions=document.createElement("div");actions.className="ops-card-actions";
+      if(job.status==="awaiting_approval"){
+        const approve=document.createElement("button");approve.type="button";approve.textContent="Approve job";
+        approve.addEventListener("click",async()=>{approve.disabled=true;try{await nodeControl("/api/jobs/"+job.id+"/approve","POST",{});await refresh();}catch(e){$("#job-submit-message").textContent=String(e.message||e);approve.disabled=false;}});
+        actions.append(approve);
+      }
+      if(["submitted","awaiting_approval","queued"].includes(job.status)){
+        const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";
+        cancel.addEventListener("click",async()=>{cancel.disabled=true;try{await nodeControl("/api/jobs/"+job.id+"/cancel","POST",{});await refresh();}catch(e){$("#job-submit-message").textContent=String(e.message||e);cancel.disabled=false;}});
+        actions.append(cancel);
+      }
+      if(actions.childNodes.length)card.append(actions);
+      jobList.append(card);
+    }
+  }
+}
+
 function renderPillars(runtimeRows, contractRows) {
   const grid = $("#pillar-grid");
   grid.replaceChildren();
@@ -84,6 +126,7 @@ async function refresh() {
   try {
     const overview = await getJson();
     const { health, contracts, runtime, builder, flow, fortress } = overview;
+    renderNodeOperations(overview.node_fleet,overview.job_queue);
     $("#core-status").textContent = health.status === "ok" ? "REACHABLE" : "UNHEALTHY";
     $("#core-detail").textContent = health.status === "ok" ? "ONE health endpoint responded" : "Health response needs review";
     $("#pillar-count").textContent = String(contracts.contracts?.length ?? 0);
@@ -119,6 +162,42 @@ async function refresh() {
     $("#refresh-command").disabled = false;
   }
 }
+
+$("#node-register-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const button=event.currentTarget.querySelector("button");button.disabled=true;
+ $("#node-register-message").textContent="Registering node and issuing its one-time credential…";
+ $("#node-token-panel").hidden=true;$("#node-token-value").value="";
+ try{
+  const payload={node_id:$("#register-node-id").value.trim(),environment:$("#register-node-environment").value,runtime_version:$("#register-node-version").value.trim(),capabilities:["node.inspect","workspace.create","jobs.durable","jobs.remote"]};
+  const result=await nodeControl("/api/nodes/register","POST",payload);
+  $("#node-register-message").textContent="Node registered. Its security posture remains pending until an authorised review is completed.";
+  if(result.node_token){$("#node-token-value").value=result.node_token;$("#node-token-panel").hidden=false;}
+  await refresh();
+ }catch(error){$("#node-register-message").textContent=String(error.message||error);}
+ finally{button.disabled=false;}
+});
+$("#copy-node-token").addEventListener("click",async()=>{
+ const token=$("#node-token-value").value;if(!token)return;
+ try{await navigator.clipboard.writeText(token);$("#node-register-message").textContent="One-time token copied. Store it in the node's secret manager now.";}
+ catch{$("#node-register-message").textContent="Copy was blocked by the browser. Select the token field and copy it manually.";}
+});
+$("#job-task-select").addEventListener("change",()=>{
+ const workspace=$("#job-task-select").value==="workspace.create";
+ $("#job-workspace-label").hidden=!workspace;$("#job-workspace-name").hidden=!workspace;$("#job-workspace-name").required=workspace;
+});
+$("#job-submit-form").addEventListener("submit",async event=>{
+ event.preventDefault();const button=event.currentTarget.querySelector("button");button.disabled=true;
+ $("#job-submit-message").textContent="Submitting typed job to the shared queue…";
+ try{
+  const task=$("#job-task-select").value;
+  const payload={node_id:$("#job-node-select").value,task,input:task==="workspace.create"?{name:$("#job-workspace-name").value.trim()}: {},idempotency_key:crypto.randomUUID()};
+  const result=await nodeControl("/api/jobs","POST",payload);
+  $("#job-submit-message").textContent=result.duplicate?"Existing idempotent job returned.":"Job "+result.job.id+" submitted as "+result.job.status+".";
+  await refresh();
+ }catch(error){$("#job-submit-message").textContent=String(error.message||error);}
+ finally{button.disabled=false;}
+});
 $("#refresh-command").addEventListener("click", refresh);
 window.refreshCommandCentre = refresh;
 window.addEventListener("one-owner-authenticated", refresh);
