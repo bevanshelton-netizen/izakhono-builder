@@ -95,6 +95,7 @@ const server = http.createServer(async (req,res) => {
   let result;
   if (action === 'heartbeat' && req.method === 'POST') result = await control.heartbeat(headers,value);
   else if (action === 'jobs' && parts[4] === 'claim' && req.method === 'POST') result = await jobs.claim(headers,value);
+  else if (action === 'jobs' && parts[4] && parts[4] !== 'claim' && parts[5] === 'complete' && req.method === 'POST') result = await jobs.complete(headers,{...value,job_id:parts[4]});
   else if (action === 'workload' && req.method === 'POST') result = await control.authorizeWorkload(headers,value);
   else if (action === 'deploy' && req.method === 'POST') result = await control.recordDeployment(headers,value);
   else if (action === 'drain' && req.method === 'POST') result = await control.drain(headers,value);
