@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+
+const quadlet = await fs.readFile(new URL('./deploy/izakhono-node01.container', import.meta.url), 'utf8');
+const installer = await fs.readFile(new URL('./deploy/install-owned-node.sh', import.meta.url), 'utf8');
+const connector = await fs.readFile(new URL('./deploy/connect-owned-node.sh', import.meta.url), 'utf8');
+const verifier = await fs.readFile(new URL('./deploy/verify-owned-node.sh', import.meta.url), 'utf8');
+const guide = await fs.readFile(new URL('./deploy/README.md', import.meta.url), 'utf8');
+
+assert.match(quadlet, /Image=localhost\/izakhono-node01:local/);
+assert.match(quadlet, /EnvironmentFile=%h\/\.config\/izakhono\/node01\/node01\.env/);
+assert.match(quadlet, /Volume=node01-data:\/data\/node01/);
+assert.match(quadlet, /ReadOnly=true/);
+assert.match(quadlet, /NoNewPrivileges=true/);
+assert.match(quadlet, /DropCapability=all/);
+assert.match(quadlet, /Memory=1g/);
+assert.match(quadlet, /PidsLimit=128/);
+assert.doesNotMatch(quadlet, /^PublishPort=/m);
+assert.doesNotMatch(quadlet, /^Network=host$/m);
+assert.doesNotMatch(quadlet, /^Privileged=true$/m);
+assert.match(installer, /EUID.*-eq 0/);
+assert.match(installer, /podman build/);
+assert.match(installer, /chmod 600/);
+assert.match(installer, /izakhono-node01\.service/);
+assert.doesNotMatch(installer, /PublishPort|--privileged|sudo podman/);
+assert.match(connector, /read -r -s/);
+assert.match(connector, /NODE01_AGENT_TOKEN/);
+assert.match(connector, /chmod 600/);
+assert.match(connector, /systemctl --user restart/);
+assert.doesNotMatch(connector, /echo .*AGENT_TOKEN|printf .*AGENT_TOKEN/);
+assert.match(verifier, /PUBLISHED_NONE/);
+assert.match(verifier, /podman exec/);
+assert.match(guide, /No published host ports/);
+assert.match(guide, /one-time agent token/);
+console.log('NODE01_OWNED_ROOTLESS_DEPLOYMENT_TEST=PASS');
