@@ -100,7 +100,7 @@ async function route(req, res) {
     res.writeHead(302, { location: '/computer' }); return res.end();
   }
   if (req.method === 'GET' && pathname === '/computer') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' });
     return res.end(await readFile(UI_FILE, 'utf8'));
   }
   if (req.method === 'GET' && pathname === '/health') {
