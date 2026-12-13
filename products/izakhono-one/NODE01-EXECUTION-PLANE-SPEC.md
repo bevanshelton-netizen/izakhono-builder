@@ -200,3 +200,16 @@ The agent does not self-register, create credentials, execute remote workloads, 
 ### Verification boundary
 
 The outbound client and its request contract have dedicated automated tests included in `npm test`. This is an agent transport foundation only. It is not yet a durable shared job queue, remote task delivery, mTLS identity, token rotation service, or a production-enrolled node. Do not enable the environment variables on production until dedicated credentials are provisioned and the gateway route is deployed and verified.
+
+
+## 12. Durable shared job queue — source implementation
+
+A dedicated migration has been added at `supabase/migrations/20261213_node_execution_jobs.sql`. It defines `one.node_jobs` and `one.node_job_events`, enables RLS, revokes browser-role access and grants table/function access only to `service_role`. Its `one.claim_node_job` function uses `FOR UPDATE SKIP LOCKED`, node readiness and a fresh 90-second heartbeat check, a bounded lease, and a maximum-attempt policy. Expired leases can be reclaimed; exhausted attempts become expired.
+
+The Supabase adapter now supports job creation, lookup, listing, approval, cancellation, event recording and atomic claim RPC. The IZAKHONO ONE service adds authenticated owner submission/list/get/approve/cancel operations and a node-token-authenticated claim operation. The gateway exposes `POST /api/jobs`, `GET /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/{id}/approve`, `POST /api/jobs/{id}/cancel`, and `POST /api/nodes/{id}/jobs/claim`.
+
+Current allowlist is deliberately narrow: `node.inspect` (queued without a mutation approval) and `workspace.create` (held in `awaiting_approval` until owner approval). The workspace name is validated against a conservative identifier pattern. No arbitrary shell task exists.
+
+### Important promotion boundary
+
+The migration is committed to source control but has **not** been applied to the live Supabase project. The API's queue adapter therefore remains unactivated against production until the migration is reviewed/applied and dedicated IZAKHONO credentials are provisioned. The node claim route is implemented, but the NODE01 agent does not yet poll and execute claimed shared jobs or report completion. This is not yet end-to-end remote execution. The CI workflow has been extended to run the queue/control adapter tests; its current result must be checked before calling this stage verified.
