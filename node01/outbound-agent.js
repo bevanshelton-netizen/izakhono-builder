@@ -38,6 +38,7 @@ export function createOutboundHeartbeatAgent({
     try {
       const response = await fetchImpl(target, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           authorization: `Bearer ${secret}`,
           'content-type': 'application/json',
