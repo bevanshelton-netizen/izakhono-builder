@@ -6,6 +6,7 @@ import { createNode01Server } from './server.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'node01-test-'));
 await assert.rejects(() => createNode01Server({ root: path.join(root, 'unsafe'), host: '0.0.0.0', port: 0 }), /NODE01_CONTROL_TOKEN_REQUIRED/);
+await assert.rejects(() => createNode01Server({ root: path.join(root, 'weak'), host: '0.0.0.0', port: 0, token: 'too-short' }), /NODE01_CONTROL_TOKEN_MIN_32_BYTES_REQUIRED/);
 const token = 'test-node01-token';
 const app = await createNode01Server({ root, token, host: '127.0.0.1', port: 0 });
 const base = 'http://127.0.0.1:' + app.address.port;
