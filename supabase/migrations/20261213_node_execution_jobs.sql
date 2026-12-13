@@ -80,8 +80,8 @@ begin
       or (status = 'running' and lease_expires_at < now() and attempts < max_attempts)
     )
   order by created_at asc
-  for update skip locked
-  limit 1;
+  limit 1
+  for update skip locked;
 
   if claimed_id is null then
     return;
