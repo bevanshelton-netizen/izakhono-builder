@@ -58,7 +58,37 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: wrangler deploy --config registry/wrangler.jsonc
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler deploy --config registry/wrangler.jsonc 2>&1 | tee deploy.log
+          WORKER_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+workers\\.dev' deploy.log | tail -n 1)"
+          test -n "$WORKER_URL"
+          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
+
+      - name: Verify public HTTPS health and D1 migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "$WORKER_URL/healthz" -o health.json; then
+              break
+            fi
+            sleep 5
+          done
+          node -e 'const h=require("./health.json"); if(h.ok!==true || h.database!=="reachable" || h.iroStatusStore!=="ready") { console.error(h); process.exit(1); } console.log("Production HTTPS health and IRO D1 migration verified.");'
+
+      - name: Verify authenticated control-plane boundary
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error -o /dev/null -w '%{http_code}' "$WORKER_URL/control-plane/status")"
+          test "$code" = "401"
+          code="$(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $REGISTRY_TOKEN" "$WORKER_URL/control-plane/status")"
+          test "$code" = "200"
+          echo "Unauthenticated access denied; authenticated control-plane status accepted."
 
       - name: Record deployment revision
         run: echo "Registry production deployment completed for commit $GITHUB_SHA"
