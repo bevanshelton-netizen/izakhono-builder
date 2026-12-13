@@ -27,6 +27,12 @@ IRO is a software-first recovery capability. NODE01 is a logical software identi
 This adapter is a reference implementation and local test substrate. It is not an independent off-site backup, managed key service, immutable vault, production restore service or proof of disaster-recovery readiness.
 
 
+### Independently attested replicated object store
+
+`replicated-object-store.mjs` composes two object-store adapters into a fail-closed two-domain replication contract. Each store must provide a current independence attestation with distinct provider and failure-domain identities. Writes are acknowledged only when both stores return matching digest and size receipts; reads verify integrity and can fall back to the replica when the primary is unavailable; explicit verification checks both copies. Expired attestations, shared failure domains and partial writes are rejected.
+
+This is an integration-ready replication orchestrator, not a connected IZAKHONO storage deployment. The provider adapters and their attestations must be implemented against actual authorised storage, and the separate failure domains must be independently verified. Test fixtures use in-memory stores and do not prove off-site durability, immutability, retention or disaster recovery.
+
 ### Provider-neutral object-store contract
 
 `object-store.mjs` defines a small adapter contract (`put`, `get`, `verify`) and validates storage receipts. The existing encrypted filesystem adapter can be wrapped by this contract; provider-specific cloud adapters are not yet connected.
@@ -95,6 +101,7 @@ Requires Node.js 22 or later. No third-party package is required.
 node resilience/manifest.test.mjs
 node resilience/encrypted-filesystem-adapter.test.mjs
 node resilience/object-store.test.mjs
+node resilience/replicated-object-store.test.mjs
 node resilience/evidence-ledger.test.mjs
 node resilience/key-management.test.mjs
 node resilience/restore-plan.test.mjs
