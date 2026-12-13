@@ -66,6 +66,15 @@ async function nativeBuilderFetch(request:Request,env:Env){
 export default{async fetch(request:Request,env:Env){
  const authorized=Boolean(env.REGISTRY_TOKEN_SHA256)&&await bearerValid(request.headers.get('authorization')||undefined,env.REGISTRY_TOKEN_SHA256!);
  const url=new URL(request.url),path=url.pathname;
+ if(path==='/healthz'&&request.method==='GET'){
+  try{
+   await env.DB.prepare('SELECT 1 AS ok').first();
+   const migration=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='iro_recovery_status'").first<{name:string}>();
+   return json({ok:true,service:'izakhono-registry',database:'reachable',iroStatusStore:migration?'ready':'pending'},migration?200:503);
+  }catch{
+   return json({ok:false,service:'izakhono-registry',database:'unavailable',iroStatusStore:'unknown'},503);
+  }
+ }
  if(path.startsWith('/native-builder/'))return nativeBuilderFetch(request,env);
  if(path==='/control-plane/status'&&request.method==='GET'){
   if(!env.REGISTRY_TOKEN_SHA256)return json({ok:false,error:'control-plane authentication is not configured'},503);
