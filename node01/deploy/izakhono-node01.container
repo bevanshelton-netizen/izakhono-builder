@@ -11,7 +11,7 @@ Environment=NODE01_HOST=0.0.0.0
 Environment=NODE01_PORT=8940
 Environment=NODE01_ROOT=/data/node01
 EnvironmentFile=%h/.config/izakhono/node01/node01.env
-Volume=node01-data:/data/node01
+Volume=node01-data:/data/node01:U
 ReadOnly=true
 NoNewPrivileges=true
 DropCapability=all
