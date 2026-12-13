@@ -47,7 +47,10 @@ begin
 
     when 'job_get' then
       select coalesce(jsonb_agg(to_jsonb(j)), '[]'::jsonb)
-        into v_result from one.node_jobs as j where j.id = p_job_id;
+        into v_result from one.node_jobs as j where j.id = p_job_id
+         and (p_payload->>'status_filter' is null
+           or p_payload->>'status_filter' = 'eq.' || j.status
+           or (p_payload->>'status_filter' like 'in.(%' and j.status = any(string_to_array(replace(replace(p_payload->>'status_filter','in.(',''),')',''),','))));
 
     when 'job_find_idempotency' then
       select coalesce(jsonb_agg(to_jsonb(j)), '[]'::jsonb)
@@ -70,7 +73,7 @@ begin
       )
       on conflict (node_id,idempotency_key) do nothing
       returning to_jsonb(j) into v_result;
-      if v_result is null then v_result := '[]'::jsonb; end if;
+      if v_result is null then v_result := '[]'::jsonb; else v_result := jsonb_build_array(v_result); end if;
 
     when 'job_activate' then
       v_status := p_payload->>'status';
@@ -81,7 +84,7 @@ begin
          set status = v_status, updated_at = coalesce(nullif(p_payload->>'updated_at','')::timestamptz,now())
        where j.id = p_job_id and j.status = 'submitted'
       returning to_jsonb(j) into v_result;
-      if v_result is null then v_result := '[]'::jsonb; end if;
+      if v_result is null then v_result := '[]'::jsonb; else v_result := jsonb_build_array(v_result); end if;
 
     when 'job_approve' then
       update one.node_jobs as j
@@ -91,7 +94,7 @@ begin
              updated_at = coalesce(nullif(p_payload->>'updated_at','')::timestamptz,now())
        where j.id = p_job_id and j.status = 'awaiting_approval'
       returning to_jsonb(j) into v_result;
-      if v_result is null then v_result := '[]'::jsonb; end if;
+      if v_result is null then v_result := '[]'::jsonb; else v_result := jsonb_build_array(v_result); end if;
 
     when 'job_cancel' then
       update one.node_jobs as j
@@ -100,7 +103,7 @@ begin
              updated_at = coalesce(nullif(p_payload->>'updated_at','')::timestamptz,now())
        where j.id = p_job_id and j.status in ('submitted','awaiting_approval','queued')
       returning to_jsonb(j) into v_result;
-      if v_result is null then v_result := '[]'::jsonb; end if;
+      if v_result is null then v_result := '[]'::jsonb; else v_result := jsonb_build_array(v_result); end if;
 
     when 'job_claim' then
       v_lease_owner := p_payload->>'lease_owner';
@@ -122,14 +125,14 @@ begin
       on conflict (node_id) do update
         set token_hash=excluded.token_hash,active=true,revoked_at=null
       returning jsonb_build_object('node_id',c.node_id,'active',c.active) into v_result;
-      if v_result is null then v_result := '[]'::jsonb; end if;
+      if v_result is null then v_result := '[]'::jsonb; else v_result := jsonb_build_array(v_result); end if;
 
     when 'agent_credential_revoke' then
       update one.node_agent_credentials as c
          set active=false,revoked_at=coalesce(nullif(p_payload->>'revoked_at','')::timestamptz,now())
        where c.node_id=p_node_id and c.active is true
       returning jsonb_build_object('node_id',c.node_id,'active',c.active) into v_result;
-      if v_result is null then v_result := '[]'::jsonb; end if;
+      if v_result is null then v_result := '[]'::jsonb; else v_result := jsonb_build_array(v_result); end if;
 
     else
       raise invalid_parameter_value using message = 'unsupported_node_jobs_action';
