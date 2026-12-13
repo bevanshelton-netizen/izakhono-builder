@@ -31,13 +31,15 @@ export function createVirtualFilesystem(root) {
       cursor = path.join(cursor, part);
       try {
         const info = await lstat(cursor);
-        if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('workspace parent must be a real directory');
+        if (info.isSymbolicLink()) throw new Error('symbolic links are not allowed in workspaces');
+        if (!info.isDirectory()) throw new Error('workspace parent must be a real directory');
         await contained(cursor);
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
         await mkdir(cursor);
         const created = await lstat(cursor);
-        if (created.isSymbolicLink() || !created.isDirectory()) throw new Error('workspace parent must be a real directory');
+        if (created.isSymbolicLink()) throw new Error('symbolic links are not allowed in workspaces');
+        if (!created.isDirectory()) throw new Error('workspace parent must be a real directory');
         await contained(cursor);
       }
     }
