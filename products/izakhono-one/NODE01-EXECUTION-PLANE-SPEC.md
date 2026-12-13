@@ -204,7 +204,7 @@ The outbound client and its request contract have dedicated automated tests incl
 
 ## 12. Durable shared job queue — source implementation
 
-A dedicated migration has been added at `supabase/migrations/20261213_node_execution_jobs.sql`. It defines `one.node_jobs` and `one.node_job_events`, enables RLS, revokes browser-role access and grants table/function access only to `service_role`. Its `one.claim_node_job` function uses `FOR UPDATE SKIP LOCKED`, node readiness and a fresh 90-second heartbeat check, a bounded lease, and a maximum-attempt policy. Expired leases can be reclaimed; exhausted attempts become expired.
+A dedicated migration has been added at `supabase/migrations/20261213123136_node_execution_jobs.sql`. It defines `one.node_jobs` and `one.node_job_events`, enables RLS, revokes browser-role access and grants table/function access only to `service_role`. Its `one.claim_node_job` function uses `FOR UPDATE SKIP LOCKED`, node readiness and a fresh 90-second heartbeat check, a bounded lease, and a maximum-attempt policy. Expired leases can be reclaimed; exhausted attempts become expired.
 
 The Supabase adapter now supports job creation, lookup, listing, approval, cancellation, event recording and atomic claim RPC. The IZAKHONO ONE service adds authenticated owner submission/list/get/approve/cancel operations and node-token-authenticated claim/completion operations. The gateway exposes `POST /api/jobs`, `GET /api/jobs`, `GET /api/jobs/{id}`, `POST /api/jobs/{id}/approve`, `POST /api/jobs/{id}/cancel`, `POST /api/nodes/{id}/jobs/claim`, and `POST /api/nodes/{id}/jobs/{job_id}/complete`. Completion requires the same node identity and lease owner that claimed the job; result payloads are bounded.
 
