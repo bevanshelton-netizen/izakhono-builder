@@ -561,6 +561,42 @@ async function nodeControl(req,b){
   if(!r.ok)return json({ok:false,reason:r.reason},r.status);
   return json({ok:true,nodes:Array.isArray(r.data)?r.data:[]});
  }
+ if(parts.length===4&&parts[0]==="api"&&parts[1]==="nodes"&&parts[3]==="agent-token"&&method==="POST"){
+  const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
+  const nodeId=decodeURIComponent(parts[2]);
+  const gate=nodeFortress("manage","service:node-control:"+nodeId,true,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const current=await nodeControlNode(nodeId);
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  if(!current.node)return json({ok:false,reason:"node_not_registered"},404);
+  const token=rand(32),tokenHash=await sha(token);
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.agent_credential.rotation_requested",{actor:principal.id});
+  if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
+  const updated=await nodeJobsDb("node_agent_credentials?node_id=eq."+encodeURIComponent(nodeId),"PATCH",{token_hash:tokenHash,active:true,revoked_at:null},"return=representation");
+  if(!updated.ok)return json({ok:false,reason:"node_agent_credential_rotation_failed"},updated.status);
+  let credential=Array.isArray(updated.data)?updated.data[0]||null:null;
+  if(!credential){
+   const inserted=await nodeJobsDb("node_agent_credentials","POST",{node_id:nodeId,token_hash:tokenHash,active:true,revoked_at:null},"return=representation");
+   if(!inserted.ok)return json({ok:false,reason:"node_agent_credential_rotation_failed"},inserted.status);
+   credential=Array.isArray(inserted.data)?inserted.data[0]||null:null;
+  }
+  if(!credential)return json({ok:false,reason:"node_agent_credential_state_unknown"},503);
+  return json({ok:true,node_id:nodeId,node_token:token,token_delivery:"one_time_only",audit_event_recorded:true,gate});
+ }
+ if(parts.length===5&&parts[0]==="api"&&parts[1]==="nodes"&&parts[3]==="agent-token"&&parts[4]==="revoke"&&method==="POST"){
+  const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
+  const nodeId=decodeURIComponent(parts[2]);
+  const gate=nodeFortress("manage","service:node-control:"+nodeId,true,principal);
+  if(gate.decision!=="allow")return json({ok:false,reason:"fortress_"+gate.decision,gate},gate.decision==="review"?202:403);
+  const current=await nodeControlNode(nodeId);
+  if(!current.ok)return json({ok:false,reason:current.reason},current.status);
+  if(!current.node)return json({ok:false,reason:"node_not_registered"},404);
+  const audit_event_recorded=await nodeControlEvent(nodeId,"node.agent_credential.revocation_requested",{actor:principal.id});
+  if(!audit_event_recorded)return json({ok:false,reason:"audit_persistence_failed"},503);
+  const revoked=await nodeJobsDb("node_agent_credentials?node_id=eq."+encodeURIComponent(nodeId),"PATCH",{active:false,revoked_at:new Date().toISOString()},"return=representation");
+  if(!revoked.ok)return json({ok:false,reason:"node_agent_credential_revocation_failed"},revoked.status);
+  return json({ok:true,node_id:nodeId,revoked:Array.isArray(revoked.data)&&revoked.data.length>0,audit_event_recorded:true,gate});
+ }
  if(parts.length===4&&parts[0]==="api"&&parts[1]==="nodes"&&parts[3]==="security"&&method==="POST"){
   const principal=await nodeControlAuth(req);if(!principal)return json({ok:false,error:"control_authentication_required"},401);
   const nodeId=decodeURIComponent(parts[2]);
