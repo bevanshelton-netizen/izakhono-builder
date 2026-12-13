@@ -12,7 +12,8 @@ const store={
  async listJobs(){return {ok:true,jobs:[...jobs.values()]}},
  async getJob(id){return {ok:true,job:jobs.get(id)||null}},
  async appendJobEvent(e){events.push(e);return {ok:true}},
- async claimJob(nodeId,owner){const j=[...jobs.values()].find(x=>x.node_id===nodeId&&x.status==='queued');if(!j)return {ok:true,job:null};j.status='running';j.lease_owner=owner;j.attempts=1;return {ok:true,job:j}}
+ async claimJob(nodeId,owner){const j=[...jobs.values()].find(x=>x.node_id===nodeId&&x.status==='queued');if(!j)return {ok:true,job:null};j.status='running';j.lease_owner=owner;j.attempts=1;return {ok:true,job:j}},
+ async finishJob(id,nodeId,owner,outcome){const j=jobs.get(id);if(!j||j.node_id!==nodeId||j.lease_owner!==owner||j.status!=='running')return {ok:true,job:null};Object.assign(j,outcome);return {ok:true,job:j}}
 };
 const api=createPersistentNodeJobs({store,controlToken:'owner-secret'});
 const auth={authorization:'Bearer owner-secret'};
@@ -36,6 +37,8 @@ const unauthorizedClaim=await api.claim({}, {node_id:'node-a'}); assert.equal(un
 const claimed=await api.claim({authorization:'Bearer node-agent-secret'},{node_id:'node-a'}); assert.equal(claimed.status,401);
 const nodeApi=createPersistentNodeJobs({store,controlToken:'owner-secret',nodeTokens:JSON.stringify({'node-a':'node-agent-secret'})});
 const lease=await nodeApi.claim({authorization:'Bearer node-agent-secret'},{node_id:'node-a',agent_instance:'agent-1'}); assert.equal(lease.ok,true); assert.equal(lease.job.status,'running');
+const completed=await nodeApi.complete({authorization:'Bearer node-agent-secret'},{node_id:'node-a',job_id:lease.job.id,agent_instance:'agent-1',status:'succeeded',result:{ok:true}}); assert.equal(completed.ok,true); assert.equal(completed.job.status,'succeeded');
+const wrongLease=await nodeApi.complete({authorization:'Bearer node-agent-secret'},{node_id:'node-a',job_id:lease.job.id,agent_instance:'other-agent',status:'succeeded'}); assert.equal(wrongLease.status,409);
 const listed=await api.list(auth,{}); assert.equal(listed.jobs.length,2);
 const fetched=await api.get(auth,{job_id:'1'}); assert.equal(fetched.job.task,'node.inspect');
 assert.ok(events.some(e=>e.event_type==='job.approved'));
