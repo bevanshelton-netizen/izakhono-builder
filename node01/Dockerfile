@@ -2,6 +2,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --chown=node:node package.json ./
 COPY --chown=node:node server.js ./
+COPY --chown=node:node outbound-agent.js ./
 RUN mkdir -p /data/node01 /app/node01-data && chown -R node:node /data/node01 /app/node01-data
 ENV NODE01_HOST=0.0.0.0
 ENV NODE01_PORT=8940
