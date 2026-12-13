@@ -7,7 +7,8 @@ function fakeStore() {
   return {
     contract: { persistence: 'supabase' },
     async read(id) { return { ok: true, node: nodes.get(id) || null }; },
-    async listNodes() { return { ok: true, nodes: [...nodes.values()] }; },\n    async listReady() { return { ok: true, nodes: [...nodes.values()].filter(n => n.state === 'ready' && n.health === 'healthy' && n.security_posture === 'ready') }; },
+    async listNodes() { return { ok: true, nodes: [...nodes.values()] }; },
+    async listReady() { return { ok: true, nodes: [...nodes.values()].filter(n => n.state === 'ready' && n.health === 'healthy' && n.security_posture === 'ready') }; },
     async upsert(node) { nodes.set(node.node_id, structuredClone(node)); return { ok: true, node }; },
     async appendEvent(event) { events.push(event); return { ok: true }; },
     events,
