@@ -21,7 +21,14 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
   let tokenMap = {};
   try { const parsed=JSON.parse(nodeTokens || '{}'); if(parsed && typeof parsed==='object' && !Array.isArray(parsed)) tokenMap=parsed; } catch {}
   const controlAuth = headers => sameSecret(bearer(headers), configuredControl);
-  const nodeAuth = (headers,id) => sameSecret(bearer(headers), tokenMap[id]);
+  const nodeAuth = async (headers,id) => {
+    const supplied=bearer(headers);
+    if(typeof store.verifyAgentCredential==='function'){
+      const verified=await store.verifyAgentCredential(id,supplied);
+      return verified.ok&&verified.valid;
+    }
+    return sameSecret(supplied,tokenMap[id]);
+  }
 
   async function submit(headers, input = {}) {
     if (!controlAuth(headers)) return { ok:false,status:401,reason:'control_authentication_required' };
@@ -82,7 +89,7 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
 
   async function claim(headers,input={}) {
     const nodeId=clean(input.node_id,120);
-    if(!nodeId || !nodeAuth(headers,nodeId)) return {ok:false,status:401,reason:'node_authentication_required'};
+    if(!nodeId || !(await nodeAuth(headers,nodeId))) return {ok:false,status:401,reason:'node_authentication_required'};
     const nodeResult=await store.read(nodeId);
     if(!nodeResult.ok) return {ok:false,status:503,reason:nodeResult.reason};
     const node=nodeResult.node;
@@ -97,7 +104,7 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
 
   async function complete(headers,input={}) {
     const nodeId=clean(input.node_id,120),jobId=clean(input.job_id,64),leaseOwner=clean(input.agent_instance,120);
-    if(!nodeId || !jobId || !leaseOwner || !nodeAuth(headers,nodeId)) return {ok:false,status:401,reason:'node_authentication_required'};
+    if(!nodeId || !jobId || !leaseOwner || !(await nodeAuth(headers,nodeId))) return {ok:false,status:401,reason:'node_authentication_required'};
     const outcome=input.status==='succeeded'?'succeeded':input.status==='failed'?'failed':'';
     if(!outcome) return {ok:false,status:400,reason:'invalid_job_outcome'};
     const resultValue=input.result && typeof input.result==='object' && !Array.isArray(input.result)?input.result:null;
