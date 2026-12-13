@@ -3,6 +3,7 @@ import {workerControl,pumpWorkers} from './worker-supervisor';
 import {createWorkerHandlers} from './worker-handlers';
 import {createGitHubReadOnlyBuildVerifier} from './github-build-verifier';
 import {controlPlaneStatus} from './control-plane';
+import {evaluateIroRecoveryStatus,validateIroDiagnosticsReport} from './iro-status';
 import {diagnoseControlPlane} from './control-plane-diagnostics';
 import {bearerValid} from './security';
 import {D1RegistryStore,D1Database} from './d1-store';
@@ -62,4 +63,45 @@ async function nativeBuilderFetch(request:Request,env:Env){
   return json({ok:false,error:message},status);
  }
 }
-export default{async fetch(request:Request,env:Env){const authorized=!env.REGISTRY_TOKEN_SHA256||await bearerValid(request.headers.get('authorization')||undefined,env.REGISTRY_TOKEN_SHA256);const url=new URL(request.url);const path=url.pathname;if(path.startsWith('/native-builder/'))return nativeBuilderFetch(request,env);if(path==='/control-plane/status'){if(!authorized)return json({ok:false,error:'unauthorized'},401);return json({ok:true,...controlPlaneStatus()});}if(path==='/control-plane/diagnose'&&request.method==='GET'){if(!authorized)return json({ok:false,error:'unauthorized'},401);const domain=url.searchParams.get('domain');if(!domain)return json({ok:false,error:'domain required'},400);try{return json({ok:true,diagnostic:await diagnoseControlPlane(domain)});}catch(error){return json({ok:false,error:error instanceof Error?error.message:String(error)},400);}}if(path.startsWith('/workers/'))return workerControl(request,authorized,env.DB,buildHandlers(env));const store=new D1RegistryStore(env.DB);const idempotency=new D1IdempotencyStore(env.DB as D1IdempotencyDb);const registrars=new D1RegistrarStore(env.DB as D1RegistrarDb);const orders=new D1RegistrationOrderStore(env.DB);return registryFetch(request,store,env,idempotency,registrars,orders);},async scheduled(_event:unknown,env:Env){await pumpWorkers(env.DB,buildHandlers(env));}};
+export default{async fetch(request:Request,env:Env){
+ const authorized=Boolean(env.REGISTRY_TOKEN_SHA256)&&await bearerValid(request.headers.get('authorization')||undefined,env.REGISTRY_TOKEN_SHA256!);
+ const url=new URL(request.url),path=url.pathname;
+ if(path.startsWith('/native-builder/'))return nativeBuilderFetch(request,env);
+ if(path==='/control-plane/status'&&request.method==='GET'){
+  if(!env.REGISTRY_TOKEN_SHA256)return json({ok:false,error:'control-plane authentication is not configured'},503);
+  if(!authorized)return json({ok:false,error:'unauthorized'},401);
+  try{
+   const row=await env.DB.prepare('SELECT report_json,checked_at,received_at FROM iro_recovery_status WHERE id=1').first<{report_json:string;checked_at:string;received_at:string}>();
+   if(!row)return json({ok:true,...controlPlaneStatus(evaluateIroRecoveryStatus(null))});
+   const stored=JSON.parse(row.report_json);
+   const report=validateIroDiagnosticsReport(stored,new Date(Date.parse(String(stored.checkedAt))+1000));
+   const recovery=evaluateIroRecoveryStatus(report,row.received_at);
+   return json({ok:true,...controlPlaneStatus(recovery)});
+  }catch(error){
+   const recovery={status:'degraded' as const,summary:{total:0,passed:0,failed:0},checks:[],stale:true,reason:'stored_report_unreadable'};
+   return json({ok:true,...controlPlaneStatus(recovery)});
+  }
+ }
+ if(path==='/control-plane/recovery-status'&&request.method==='POST'){
+  if(!env.REGISTRY_TOKEN_SHA256)return json({ok:false,error:'control-plane authentication is not configured'},503);
+  if(!authorized)return json({ok:false,error:'unauthorized'},401);
+  let input:unknown;try{input=await request.json();}catch{return json({ok:false,error:'invalid JSON'},400);}
+  try{
+   const report=validateIroDiagnosticsReport(input);
+   const receivedAt=new Date().toISOString();
+   await env.DB.prepare('INSERT INTO iro_recovery_status (id,report_json,checked_at,received_at,status) VALUES (1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET report_json=excluded.report_json,checked_at=excluded.checked_at,received_at=excluded.received_at,status=excluded.status')
+    .bind(JSON.stringify(report),report.checkedAt,receivedAt,report.status).run();
+   const recovery=evaluateIroRecoveryStatus(report,receivedAt);
+   return json({ok:true,accepted:true,...controlPlaneStatus(recovery)});
+  }catch(error){return json({ok:false,error:error instanceof Error?error.message:'invalid IRO report'},400);}
+ }
+ if(path==='/control-plane/diagnose'&&request.method==='GET'){
+  if(!env.REGISTRY_TOKEN_SHA256)return json({ok:false,error:'control-plane authentication is not configured'},503);
+  if(!authorized)return json({ok:false,error:'unauthorized'},401);
+  const domain=url.searchParams.get('domain');if(!domain)return json({ok:false,error:'domain required'},400);
+  try{return json({ok:true,diagnostic:await diagnoseControlPlane(domain)});}catch(error){return json({ok:false,error:error instanceof Error?error.message:String(error)},400);}
+ }
+ if(path.startsWith('/workers/'))return workerControl(request,authorized,env.DB,buildHandlers(env));
+ const store=new D1RegistryStore(env.DB);const idempotency=new D1IdempotencyStore(env.DB as D1IdempotencyDb);const registrars=new D1RegistrarStore(env.DB as D1RegistrarDb);const orders=new D1RegistrationOrderStore(env.DB);
+ return registryFetch(request,store,env,idempotency,registrars,orders);
+},async scheduled(_event:unknown,env:Env){await pumpWorkers(env.DB,buildHandlers(env));}};
