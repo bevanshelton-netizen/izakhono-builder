@@ -81,6 +81,10 @@ The adapter is provider-neutral and dependency-injected. A production host must 
 
 The gate is an injected integration component: the host must supply the authenticated principal and a durable FORTRESS audit store. It does not create user identities, authenticate sessions, or itself execute a restore.
 
+### Publishing readiness to the portfolio control plane
+
+`publish-diagnostics.mjs` sends a fresh diagnostics JSON report to the authenticated registry worker endpoint `/control-plane/recovery-status`. Configure `IRO_DIAGNOSTICS_FILE`, `IRO_CONTROL_PLANE_URL`, and `REGISTRY_TOKEN` in the trusted runner environment; never commit the token or place it in the URL. The publisher enforces HTTPS (except local test hosts), blocks redirects, checks report freshness and consistency, and fails if the control plane does not accept the report. The persistent worker stores the accepted report in D1 and serves it through `GET /control-plane/status`. This is a report transport utility, not a live adapter bootstrap: it does not create evidence or make an unconfigured storage system healthy.
+
 ### Read-only recovery readiness diagnostics
 
 `recovery-diagnostics.mjs` runs provider-neutral checks for independently attested storage, two-domain replication identity, KMS health, signed evidence-ledger integrity, database snapshot-adapter readiness, and selected recovery-object checksums. It returns a structured `ready`, `degraded` or `unconfigured` result with per-check outcomes. It is deliberately read-only: it does not repair storage, unwrap keys, trigger restores or change recovery-point state. Providers must implement explicit health/attestation contracts; absent contracts are reported as failed checks rather than inferred healthy.
