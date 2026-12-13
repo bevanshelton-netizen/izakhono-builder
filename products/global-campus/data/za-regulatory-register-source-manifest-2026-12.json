@@ -1,0 +1,100 @@
+{
+  "dataset_id": "za-regulatory-register-source-manifest-2026-12",
+  "captured_at": "2026-12-13",
+  "status": "official-register-versions-captured-row-level-import-pending",
+  "sources": [
+    {
+      "source_id": "za-dhet-private-higher-education-register-2026-12-02",
+      "authority": "DHET",
+      "document_title": "Register of Private Higher Education Institutions",
+      "updated_at": "2026-12-02",
+      "url": "https://www.dhet.gov.za/Registers_DocLib/Register%20Private%20Higher%20Education%20Institutions%2002122026.pdf",
+      "sections": [
+        {
+          "name": "registered",
+          "registration_status": "registered",
+          "last_numbered_entry": 85
+        },
+        {
+          "name": "provisionally_registered",
+          "registration_status": "provisionally_registered",
+          "last_numbered_entry": 58,
+          "definition": "The register states that provisionally registered institutions have not yet fulfilled all registration requirements; preserve this as a distinct status and do not present it as full registration."
+        },
+        {
+          "name": "cancelled",
+          "registration_status": "cancelled",
+          "last_numbered_entry": null
+        },
+        {
+          "name": "deregistered",
+          "registration_status": "deregistered",
+          "last_numbered_entry": null
+        },
+        {
+          "name": "unregistered_or_fake_alerts",
+          "registration_status": "unregistered_alert",
+          "last_numbered_entry": null
+        }
+      ],
+      "row_level_import": "pending",
+      "policy": "Keep each status section distinct. Preserve institution registration number, qualification scope, delivery site and source page. Do not infer programme accreditation from institution registration."
+    },
+    {
+      "source_id": "za-dhet-private-colleges-register-2026-05-19",
+      "authority": "DHET",
+      "document_title": "Register of Private Colleges",
+      "updated_at": "2026-05-19",
+      "url": "https://www.dhet.gov.za/Registers_DocLib/Register%20of%20Private%20Colleges%20%2019%20May%202026.pdf",
+      "sections": [
+        {
+          "name": "A_cancelled",
+          "registration_status": "cancelled",
+          "last_numbered_entry": 80
+        },
+        {
+          "name": "B_registered",
+          "registration_status": "registered",
+          "last_numbered_entry": 56
+        }
+      ],
+      "scope": [
+        "National Certificate: Vocational (NC(V))",
+        "Adult Education and Training (AET)"
+      ],
+      "excluded_scope_note": "Occupational qualifications and skills-development programmes are outside this register and require QCTO or delegated SETA accreditation. N1-N3 has been phased out.",
+      "row_level_import": "pending",
+      "policy": "Preserve qualification and approved site-of-delivery scope for every provider."
+    },
+    {
+      "source_id": "za-dhet-public-universities-directory",
+      "authority": "DHET",
+      "document_title": "Universities in South Africa",
+      "updated_at": null,
+      "accessed_at": "2026-12-13",
+      "url": "https://www.dhet.gov.za/SitePages/UniversitiesinSouthAfrica.aspx",
+      "numbered_institutions": 26,
+      "row_level_reconciliation": "pending",
+      "policy": "Verify legal name, official domain, campus and current public status against institution-owned sources."
+    },
+    {
+      "source_id": "za-dhet-public-tvet-directory",
+      "authority": "DHET",
+      "document_title": "TVET Colleges",
+      "updated_at": null,
+      "accessed_at": "2026-12-13",
+      "url": "https://www.dhet.gov.za/SitePages/TVETColleges.aspx",
+      "numbered_institutions": 50,
+      "row_level_reconciliation": "pending",
+      "policy": "Verify current name, official domain, campus and delivery sites; preserve official directory provenance."
+    }
+  ],
+  "classification_rules": [
+    "Registration status, programme accreditation and curriculum verification are independent fields.",
+    "Provisional registration is not equivalent to registered status.",
+    "Cancelled and de-registered providers are not active enrolment options.",
+    "Regulatory-alert records are not active institution records and require exact source wording.",
+    "Absence from the DHET private-college register does not establish that an occupational provider is unaccredited; check QCTO or delegated SETA sources.",
+    "Only institution and module records with human-reviewed verified status may appear in student discovery."
+  ]
+}

@@ -1,5 +1,12 @@
 const VERIFIED = "verified";
 const ALIGNMENT_LEVELS = new Set(["exact", "strong", "supplementary", "adjacent"]);
+const REGISTER_STATUSES = new Set([
+  "registered",
+  "provisionally_registered",
+  "cancelled",
+  "deregistered",
+  "unregistered_alert"
+]);
 
 export function normalize(value = "") {
   return String(value)
@@ -124,4 +131,42 @@ export function getStudentDisclosure({ institutionEndorsed = false } = {}) {
   return institutionEndorsed
     ? "Institutional endorsement is recorded separately and must be supported by written evidence."
     : "Independent supplementary learning resource. Not prescribed, approved or endorsed by the institution unless explicitly stated with documented permission.";
+}
+
+
+/**
+ * Validate a source-versioned regulatory register record. Registration status
+ * is deliberately separate from curriculum verification and programme
+ * accreditation; a listed institution is not automatically approved to offer
+ * every qualification it advertises.
+ */
+export function validateRegulatoryRegisterRecord(record) {
+  const errors = [];
+  if (!record || typeof record !== "object") return ["regulatory register record must be an object"];
+  for (const key of ["source_id", "authority", "institution_name", "registration_status"]) {
+    if (!String(record[key] ?? "").trim()) errors.push(`missing ${key}`);
+  }
+  if (!REGISTER_STATUSES.has(record.registration_status)) {
+    errors.push("invalid registration_status");
+  }
+  if (!record.source?.url) errors.push("missing authoritative register source URL");
+  if (!record.source?.updated_at) errors.push("missing source register update date");
+  if (!record.source?.accessed_at) errors.push("missing source access date");
+  if (record.authority === "DHET" && record.register_scope === "private-college-ncv-aet") {
+    if (!["registered", "cancelled"].includes(record.registration_status)) {
+      errors.push("private-college NC(V)/AET register status must be registered or cancelled");
+    }
+  }
+  if (record.discoverable === true) {
+    if (record.registration_status !== "registered") {
+      errors.push("non-registered status records cannot be discoverable as active institutions");
+    }
+    if (record.review_status !== "verified") {
+      errors.push("regulatory register records require human verification before discovery");
+    }
+    if (record.programme_accreditation_status !== "verified") {
+      errors.push("programme accreditation must be verified before discovery");
+    }
+  }
+  return errors;
 }
