@@ -46,10 +46,18 @@ sudo loginctl enable-linger RUNTIME_USER
 
 ## Connect to IZAKHONO ONE
 
-1. Sign in to the IZAKHONO ONE Owner Command Centre using the authorised owner
-   account and complete its required owner/FORTRESS checks.
-2. Register this execution node. Record the node ID and issue its dedicated
-   one-time agent token through that owner workflow.
+Open the [IZAKHONO ONE Owner Command Centre](https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api?command_centre=1)
+and sign in with the authorised owner account. Complete the required owner and
+FORTRESS checks.
+
+Register the execution node with:
+- Suggested node ID: node01-sw-prod-za-01
+- Environment: production
+- Runtime version: 0.2.0
+
+The registration workflow issues a dedicated one-time agent token and displays
+it once. Copy it directly into the masked connection script below. Do not put
+the token in chat, Git, command-line arguments or logs.
 3. On the server, run:
 
 ~~~bash
