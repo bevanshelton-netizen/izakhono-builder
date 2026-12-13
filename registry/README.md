@@ -34,7 +34,7 @@ Both endpoints fail closed with HTTP 503 until `REGISTRY_TOKEN_SHA256` is config
 
 ## Production activation
 
-The persistent registry worker has a separately gated GitHub Actions workflow at `.github/workflows/deploy-registry-production.yml`. It is manual-dispatch only and applies the D1 migrations, configures the token digest, and deploys the worker in that order. It requires these GitHub Actions secrets in the `production` environment:
+The persistent registry worker has a separately gated GitHub Actions workflow at `.github/workflows/deploy-registry-production.yml`. It supports manual dispatch and an explicitly tagged push to `main` (the commit message must contain `[deploy-registry]`). Ordinary pushes do not deploy. It applies the D1 migrations, configures the token digest, deploys the worker, and then verifies public HTTPS health and the authenticated control-plane boundary. It requires these GitHub Actions secrets in the `production` environment:
 
 - `CLOUDFLARE_API_TOKEN` — scoped to the target account and Worker/D1 deployment operations.
 - `CLOUDFLARE_ACCOUNT_ID` — the account containing the configured D1 database and Worker.
