@@ -57,7 +57,7 @@ class QueueLifecycleTests(unittest.TestCase):
         self.assertIsNone(PostgresJobQueue(connection).claim("worker-a"))
         sql = connection.cur.sql[0][0]
         self.assertIn("JOIN provisioner_jobs AS j", sql)
-        self.assertIn("j.state NOT IN ('HANDOVER_READY', 'BLOCKED')", sql)
+        self.assertIn("j.state NOT IN ('HANDOVER_READY','BLOCKED')", sql)
 
     def test_terminal_jobs_cannot_be_enqueued_again(self):
         connection = FakeConnection()
