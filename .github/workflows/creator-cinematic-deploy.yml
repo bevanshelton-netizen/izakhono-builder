@@ -41,10 +41,11 @@ jobs:
 
       - name: Validate Creator source and tests
         run: |
-          npx tsc --noEmit --skipLibCheck --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution bundler products/izakhono-creator/src/index.ts products/izakhono-creator/src/cinematic-production-graph.ts products/izakhono-creator/src/cinematic-brief-compiler.ts products/izakhono-creator/src/cinematic-api.ts
+          npx tsc --noEmit --skipLibCheck --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution bundler products/izakhono-creator/src/index.ts products/izakhono-creator/src/cinematic-production-graph.ts products/izakhono-creator/src/cinematic-brief-compiler.ts products/izakhono-creator/src/cinematic-api.ts products/izakhono-creator/src/youtube-studio.ts
           npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-production-graph.test.ts
           npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-brief-compiler.test.ts
           npx --yes tsx@4.20.3 products/izakhono-creator/src/cinematic-api.test.ts
+          npx --yes tsx@4.20.3 products/izakhono-creator/src/youtube-studio.test.ts
           npx --yes tsx@4.20.3 products/izakhono-creator/src/one-workflow.test.ts
 
       - name: Create deployment config from approved bindings
