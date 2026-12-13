@@ -18,7 +18,7 @@ export const CONTROL_PLANE_CAPABILITIES:ControlPlaneCapability[]=[
 
 export function controlPlaneStatus(recoveryInput?:IroRecoveryStatus){
  const recovery=recoveryInput??evaluateIroRecoveryStatus(null);
- const capabilities=CONTROL_PLANE_CAPABILITIES.map(capability=>capability.id==='backup'
+ const capabilities:ControlPlaneCapability[]=CONTROL_PLANE_CAPABILITIES.map(capability=>capability.id==='backup'
   ? {...capability,status:recovery.status==='ready'?'ready':recovery.status==='degraded'?'blocked':'planned' as const}
   : {...capability});
  const counts={planned:0,ready:0,verified:0,blocked:0};
