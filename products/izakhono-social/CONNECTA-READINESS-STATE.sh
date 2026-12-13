@@ -49,7 +49,7 @@ for name in required:
             "edge_tls": "prove-edge-tls-evidence.sh:approved-runtime-edge-verification",
             "external_https": "prove-external-https-evidence.sh:independent-external-execution",
         }
-        if not isinstance(source, str) or not source.startswith(expected_sources[name]):
+        if not isinstance(source, str) or source != expected_sources[name]:
             failures.append(f"untrusted-evidence-source:{name}")
         checked = data.get("checked_at_epoch")
         if not isinstance(checked, int) or isinstance(checked, bool):
