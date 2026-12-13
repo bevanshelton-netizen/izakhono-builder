@@ -17,7 +17,7 @@ export function verifyScopedToken(token, {
   nodeId,
   now = Math.floor(Date.now() / 1000)
 } = {}) {
-  if (!secret || !nodeId || typeof token !== 'string' || token.length > 4096) return null;
+  if (!secret || Buffer.byteLength(secret) < 32 || !nodeId || typeof token !== 'string' || token.length > 4096) return null;
   const parts = token.split('.');
   if (parts.length !== 3 || parts[0] !== 'v1') return null;
   const unsigned = parts.slice(0, 2).join('.');
@@ -27,7 +27,7 @@ export function verifyScopedToken(token, {
   try { claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); }
   catch { return null; }
   if (!claims || claims.aud !== 'node01-sw' || claims.sub !== nodeId ||
-      typeof claims.jti !== 'string' || claims.jti.length < 12 ||
+      typeof claims.jti !== 'string' || claims.jti.length < 12 || revokedIds.has(claims.jti) ||
       !Number.isInteger(claims.iat) || !Number.isInteger(claims.exp) ||
       claims.iat > now + 30 || claims.exp <= now ||
       claims.exp <= claims.iat || claims.exp - claims.iat > MAX_TTL_SECONDS ||
