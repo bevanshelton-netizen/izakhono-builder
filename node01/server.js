@@ -79,13 +79,19 @@ export async function createNode01Server({ root = './node01-data', token = proce
     });
     return persistence;
   }
-  async function createWorkspace(name) {
+  async function createWorkspace(name, idempotencyKey = null) {
     const safe = clean(name || 'project', 60).replace(/[^a-zA-Z0-9_-]/g, '-') || 'project';
-    const id = safe + '-' + crypto.randomBytes(4).toString('hex');
+    const suffix = idempotencyKey ? crypto.createHash('sha256').update(String(idempotencyKey)).digest('hex').slice(0,12) : crypto.randomBytes(4).toString('hex');
+    const id = safe + '-' + suffix;
     const dir = path.join(workspaceRoot, id);
-    await fs.mkdir(dir, { recursive: false });
-    await fs.writeFile(path.join(dir, 'NODE01_WORKSPACE.json'), JSON.stringify({ id, created_at: new Date().toISOString() }, null, 2), { mode: 0o600 });
-    return { id };
+    await fs.mkdir(dir, { recursive: true });
+    const marker = path.join(dir, 'NODE01_WORKSPACE.json');
+    try { return JSON.parse(await fs.readFile(marker, 'utf8')); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const workspace = { id, created_at: new Date().toISOString() };
+    try { await fs.writeFile(marker, JSON.stringify(workspace, null, 2), { mode: 0o600, flag: 'wx' }); }
+    catch (error) { if (error.code !== 'EEXIST') throw error; return JSON.parse(await fs.readFile(marker, 'utf8')); }
+    return workspace;
   }
   let processing = false;
   async function processQueue() {
@@ -119,6 +125,11 @@ export async function createNode01Server({ root = './node01-data', token = proce
     } finally { processing = false; }
   }
   const startedAt = Date.now();
+  async function executeRemoteTask(task, input = {}, context = {}) {
+    if (task === 'node.inspect') { const entries = await fs.readdir(workspaceRoot, { withFileTypes: true }); return nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length); }
+    if (task === 'workspace.create') { const name = clean(input.name,60); if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$/.test(name)) throw Object.assign(new Error('invalid_workspace_name'),{code:'invalid_workspace_name'}); return createWorkspace(name, context.jobId); }
+    throw Object.assign(new Error('task_not_allowlisted'),{code:'task_not_allowlisted'});
+  }
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -220,7 +231,8 @@ export async function createNode01Server({ root = './node01-data', token = proce
     server,
     address: server.address(),
     async close() { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); },
-    async idle() { while (processing || jobs.some(job => job.status === 'queued')) await new Promise(resolve => setTimeout(resolve, 5)); }
+    async idle() { while (processing || jobs.some(job => job.status === 'queued')) await new Promise(resolve => setTimeout(resolve, 5)); },
+    executeRemoteTask
   };
 }
 
@@ -234,5 +246,5 @@ if (isMain) {
   console.log('NODE01_EXECUTION=ALLOWLISTED_TASKS_ONLY');
   console.log('NODE01_PERSISTENT_JOBS=READY');
   console.log('NODE01_PORT=' + port);
-  startOutboundAgentFromEnv();
+  startOutboundAgentFromEnv(process.env, runtime.executeRemoteTask);
 }
