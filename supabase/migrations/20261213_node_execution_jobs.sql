@@ -97,6 +97,10 @@ begin
   where id = claimed_id
   returning * into strict claimed_row;
 
+  insert into one.node_job_events(job_id,node_id,event_type,correlation_id,payload)
+  values (claimed_row.id,claimed_row.node_id,'job.leased',claimed_row.correlation_id,
+    jsonb_build_object('attempt',claimed_row.attempts,'lease_owner',p_lease_owner));
+
   return next claimed_row;
 end;
 $$;
@@ -143,6 +147,12 @@ begin
   if not found then
     return;
   end if;
+
+  insert into one.node_job_events(job_id,node_id,event_type,correlation_id,payload)
+  values (finished_row.id,finished_row.node_id,
+    case when p_status='succeeded' then 'job.succeeded' else 'job.failed' end,
+    finished_row.correlation_id,
+    jsonb_build_object('attempts',finished_row.attempts,'error_code',finished_row.error_code));
 
   return next finished_row;
 end;
