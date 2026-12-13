@@ -1,0 +1,102 @@
+import { authorizeRequest } from './fortress.mjs';
+
+const ALLOWED = new Set(['node.inspect','workspace.create']);
+const clean = (value, max = 160) => String(value ?? '').trim().slice(0,max);
+const now = () => new Date().toISOString();
+
+function bearer(headers = {}) {
+  const raw = headers.authorization || headers.Authorization || '';
+  const match = String(raw).match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : '';
+}
+function sameSecret(a,b) {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
+  return x.length > 0 && x.length === y.length && (awaitlessTimingSafeEqual(x,y));
+}
+function awaitlessTimingSafeEqual(a,b) {
+  // Node's timingSafeEqual is synchronous; isolate import-free byte comparison is not constant-time.
+  // Use equal-length XOR accumulation to avoid early-exit comparisons.
+  let diff = 0;
+  for (let i=0;i<a.length;i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+export function createPersistentNodeJobs({ store, controlToken = process.env.IZAKHONO_CONTROL_TOKEN, nodeTokens = process.env.IZAKHONO_NODE_TOKENS_JSON } = {}) {
+  const configuredControl = String(controlToken || '').trim();
+  let tokenMap = {};
+  try { const parsed=JSON.parse(nodeTokens || '{}'); if(parsed && typeof parsed==='object' && !Array.isArray(parsed)) tokenMap=parsed; } catch {}
+  const controlAuth = headers => sameSecret(bearer(headers), configuredControl);
+  const nodeAuth = (headers,id) => sameSecret(bearer(headers), tokenMap[id]);
+
+  async function submit(headers, input = {}) {
+    if (!controlAuth(headers)) return { ok:false,status:401,reason:'control_authentication_required' };
+    const nodeId=clean(input.node_id,120), task=clean(input.task,60);
+    if (!nodeId || !ALLOWED.has(task)) return { ok:false,status:400,reason:'invalid_node_or_task' };
+    const nodeResult=await store.read(nodeId);
+    if (!nodeResult.ok) return { ok:false,status:503,reason:nodeResult.reason };
+    const node=nodeResult.node;
+    if (!node || node.state!=='ready' || node.health!=='healthy' || node.security_posture!=='ready') return { ok:false,status:409,reason:'node_not_ready' };
+    const gate=authorizeRequest({principal:{id:'izakhono-control',role:'owner',type:'control-plane',authenticated:true,verified:true},action:'execute',resource:`service:node-jobs:${nodeId}`,sensitive:true});
+    if (gate.decision!=='allow') return {ok:false,status:gate.decision==='review'?202:403,reason:`fortress_${gate.decision}`,gate};
+    const raw=input.input && typeof input.input==='object' && !Array.isArray(input.input) ? input.input : {};
+    let taskInput={};
+    if(task==='workspace.create') {
+      const name=clean(raw.name,60);
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$/.test(name)) return {ok:false,status:400,reason:'invalid_workspace_name'};
+      taskInput={name};
+    }
+    const approvalRequired=task==='workspace.create';
+    const job=await store.createJob({
+      node_id:nodeId,task,input:taskInput,
+      status:approvalRequired?'awaiting_approval':'queued',
+      approval_required:approvalRequired,
+      idempotency_key:clean(input.idempotency_key,120)||null,
+      correlation_id:clean(input.correlation_id,120)||null,
+      max_attempts:3
+    });
+    if(!job.ok) return {ok:false,status:job.status||503,reason:job.reason};
+    if(!job.duplicate) await store.appendJobEvent({job_id:job.job.id,node_id:nodeId,event_type:'job.submitted',correlation_id:job.job.correlation_id,payload:{task,status:job.job.status,approval_required:approvalRequired}});
+    return {ok:true,job:job.job,duplicate:Boolean(job.duplicate),gate};
+  }
+
+  async function approve(headers,input={}) {
+    if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
+    const jobId=clean(input.job_id,64);
+    if(!jobId) return {ok:false,status:400,reason:'job_id_required'};
+    const gate=authorizeRequest({principal:{id:'izakhono-control',role:'owner',type:'control-plane',authenticated:true,verified:true},action:'approve',resource:`service:node-jobs:${jobId}`,sensitive:true});
+    if(gate.decision!=='allow') return {ok:false,status:gate.decision==='review'?202:403,reason:`fortress_${gate.decision}`,gate};
+    const result=await store.approveJob(jobId,'izakhono-owner');
+    if(!result.ok) return {ok:false,status:503,reason:result.reason};
+    if(!result.job) return {ok:false,status:409,reason:'job_not_awaiting_approval'};
+    await store.appendJobEvent({job_id:jobId,node_id:result.job.node_id,event_type:'job.approved',correlation_id:result.job.correlation_id,payload:{approved_by:result.job.approved_by}});
+    return {ok:true,job:result.job,gate};
+  }
+
+  async function cancel(headers,input={}) {
+    if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
+    const jobId=clean(input.job_id,64);
+    if(!jobId) return {ok:false,status:400,reason:'job_id_required'};
+    const result=await store.cancelJob(jobId);
+    if(!result.ok) return {ok:false,status:503,reason:result.reason};
+    if(!result.job) return {ok:false,status:409,reason:'job_not_cancellable'};
+    await store.appendJobEvent({job_id:jobId,node_id:result.job.node_id,event_type:'job.cancelled',correlation_id:result.job.correlation_id,payload:{}});
+    return {ok:true,job:result.job};
+  }
+
+  async function list(headers,input={}) {
+    if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
+    const result=await store.listJobs({nodeId:clean(input.node_id,120)||null,limit:input.limit});
+    return result.ok?{ok:true,jobs:result.jobs}:{ok:false,status:503,reason:result.reason};
+  }
+
+  async function get(headers,input={}) {
+    if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
+    const id=clean(input.job_id,64);
+    if(!id) return {ok:false,status:400,reason:'job_id_required'};
+    const result=await store.getJob(id);
+    return !result.ok?{ok:false,status:503,reason:result.reason}:result.job?{ok:true,job:result.job}:{ok:false,status:404,reason:'job_not_found'};
+  }
+
+  return {submit,approve,cancel,list,get,contract:{persistence:store?.contract?.persistence||'unknown',allowlistedTasks:[...ALLOWED]}};
+}
