@@ -17,6 +17,7 @@
 | Repository | Visibility | Role / evidence from source |
 |---|---|---|
 | `bevanshelton-netizen/izakhono-builder` | Public | ONE control plane, product source tree, apps and products directories |
+| `bevanshelton-netizen/Downloads` | Public | KORA Network, KORA TV and related KORA domain modules; FAISReady source tree |
 | `bevanshelton-netizen/allegro-vibez` | Public | Independent music and creator platform; Creator OS and ALLEGRO Live |
 | `bevanshelton-netizen/edubuild-ecd360` | Private | Independent ECD360 multi-centre education platform |
 | `bevanshelton-netizen/SHELTON-FORTRESS` | Private | FORTRESS security, identity, host and control-plane engines |
@@ -120,3 +121,29 @@ ONE AI currently defaults to a loopback Ollama endpoint (`127.0.0.1:11434`) when
 | FORTRESS source mapping | Independent source and multiple ONE product roots identified | Component-by-component source and evidence mapping |
 | ONE AI model definition | Local runtime and gateway definitions located; model defaults differ | Select one owner runtime/model configuration and verify on a connected node |
 | Portfolio-wide migration | Not complete | Per-project backup, parity, data reconciliation, deployment verification and approved cutover |
+
+
+## Third-pass portfolio reconciliation — 2026-12-13
+
+### Additional canonical sources identified
+
+- **KORA Network / KORA TV:** the previously unlisted `bevanshelton-netizen/Downloads` repository is the canonical source location identified by the ONE workload manifest. Its `kora-network` directory contains the Next.js KORA Network application; `KORA-TV` and `KORA-AI` contain separate channel and intelligence contracts. The ONE monorepo contains a KORA workload manifest and KORA release/infrastructure assets, but the manifest still points to the external `Downloads/kora-network` source. This is not a completed source transfer or production cutover.
+- **FAISReady:** the same `Downloads/FAISReady` source tree documents RE5 R299 direct iKhokha checkout, with RE1, RE3, RE4 and bundle routes gated as applicable. The ONE monorepo's `products/faisready-v1` is a separate launch build whose own payment contract also records RE5 direct checkout only and no automated entitlement. These are related source versions that need a controlled merge/reconciliation; do not overwrite the current verified payment handoff or open gated routes.
+- **The Chancellor:** the independent repository contains the actual business-growth desk application, client portal and operations dashboard. The ONE monorepo currently exposes deployment profiles and runtime-fabric records, not an evidenced complete application-source copy. Its README still documents an OpenAI API key for genuine open-ended adviser conversation; that must be treated as a legacy external-provider dependency to review against IZAKHONO's owned-first AI policy before integration.
+- **LegacyMart Makers:** the independent repository contains the marketplace foundation, while the ONE monorepo currently shows a public LegacyMart landing-page footprint and a Node01 deployment profile. That does not prove parity for marketplace data, seller moderation, authentication, orders or payout controls. Preserve the rule that third-party seller payouts remain blocked until full verification.
+- **NexTradeFinX:** the standalone repository is public, while both its README and `SECURITY-HOLD.md` state that it must be made private before controlled-beta seed data is populated. This is an unresolved repository-visibility security hold. No visibility change has been made in this migration work. Keep secrets, production credentials, customer-money activation and live trading disabled; owner action is required to resolve repository visibility.
+- **CashFlow Guardian:** the ONE monorepo contains the product launch checklist and interface, but its checklist explicitly leaves customer activation, payment, persistent tenant data, webhook verification and production HTTPS gates incomplete. No separate canonical repository was established in the repository set inspected.
+- **KORA source boundary:** the `kora-workload.json` manifest points to `bevanshelton-netizen/Downloads` / `kora-network`, with `streamkoraafrica.com` and an owned-software-node target. The manifest is configuration evidence only; it is not proof of a healthy container, public route, trusted HTTPS or service connectivity.
+
+### Updated reconciliation status
+
+| Project | Canonical source / footprint | Current evidence state |
+|---|---|---|
+| KORA Network / KORA TV | `Downloads/kora-network`, `Downloads/KORA-TV`, `Downloads/KORA-AI`; ONE KORA workload/release assets | Canonical source located; full source transfer, runtime and domain cutover unverified |
+| FAISReady | `Downloads/FAISReady` and `products/faisready-v1` | Two related source versions found; reconcile without changing verified RE5 handoff or gated routes |
+| The Chancellor | Standalone repo complete source; ONE deployment profiles/runtime records | App-source parity not established; replace/review external AI dependency before integration |
+| LegacyMart Makers | Standalone marketplace repo; ONE public landing page and deployment profile | Landing-page presence only; marketplace/auth/data/payout parity unverified |
+| NexTradeFinX | Standalone public repository; no matching NexTrade source root found in ONE monorepo | Security hold unresolved; private visibility required before controlled-beta data |
+| CashFlow Guardian | ONE product root and launch checklist | Product source footprint present; production activation gates remain open |
+
+No repository visibility, customer data, payment configuration, domain routing or production deployment was changed in this pass.
