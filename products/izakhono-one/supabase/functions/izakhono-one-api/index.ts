@@ -399,7 +399,7 @@ async function nodeJobsDb(path,method="GET",body,prefer){
   if(resource==="node_registry"&&method==="GET")action="node_list_all";
   else if(resource==="node_job_events"&&method==="POST")action="job_event_insert";
   else if(resource==="node_jobs"&&method==="GET"){
-   if(jobId)action="job_get";
+   if(jobId){action="job_get";payload={status_filter:params.get("status")||null};}
    else if(params.has("idempotency_key")){action="job_find_idempotency";payload={idempotency_key:eq(params.get("idempotency_key"))};}
    else action="job_list";
   }else if(resource==="node_jobs"&&method==="POST")action="job_create";
