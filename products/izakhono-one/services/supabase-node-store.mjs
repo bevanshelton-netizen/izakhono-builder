@@ -129,12 +129,19 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
     },
     async finishJob(jobId,nodeId,leaseOwner,outcome = {}) {
       const status=outcome.status==='succeeded'?'succeeded':'failed';
-      const payload={status,result:outcome.result||null,error_code:outcome.error_code||null,finished_at:new Date().toISOString(),updated_at:new Date().toISOString(),lease_expires_at:null};
-      const leaseValidAfter=encodeURIComponent(new Date().toISOString());
-      const target=`${jobs}?id=eq.${encodeURIComponent(jobId)}&node_id=eq.${encodeURIComponent(nodeId)}&lease_owner=eq.${encodeURIComponent(leaseOwner)}&status=eq.running&lease_expires_at=gt.${leaseValidAfter}`;
-      const result=await request(target,{method:'PATCH',headers:{prefer:'return=representation'},body:JSON.stringify(payload)});
+      const result=await request(`${base}/rest/v1/rpc/finish_node_job`,{
+        method:'POST',
+        body:JSON.stringify({
+          p_job_id:jobId,
+          p_node_id:nodeId,
+          p_lease_owner:leaseOwner,
+          p_status:status,
+          p_result:outcome.result||null,
+          p_error_code:outcome.error_code||null
+        })
+      });
       if(!result.ok) return {ok:false,reason:result.reason,status:result.status};
-      return {ok:true,job:result.body?.[0]||null};
+      return {ok:true,job:Array.isArray(result.body)?result.body[0]||null:result.body};
     },
     async claimJob(nodeId, leaseOwner, leaseSeconds = 60) {
       const result = await request(`${base}/rest/v1/rpc/claim_node_job`, { method:'POST', body:JSON.stringify({ p_node_id:nodeId, p_lease_owner:leaseOwner, p_lease_seconds:leaseSeconds }) });
