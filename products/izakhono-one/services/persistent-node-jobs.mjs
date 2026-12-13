@@ -78,6 +78,20 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     return {ok:true,job:result.job};
   }
 
+  async function claim(headers,input={}) {
+    const nodeId=clean(input.node_id,120);
+    if(!nodeId || !nodeAuth(headers,nodeId)) return {ok:false,status:401,reason:'node_authentication_required'};
+    const nodeResult=await store.read(nodeId);
+    if(!nodeResult.ok) return {ok:false,status:503,reason:nodeResult.reason};
+    const node=nodeResult.node;
+    if(!node || node.state!=='ready' || node.health!=='healthy' || node.security_posture!=='ready') return {ok:false,status:409,reason:'node_not_ready'};
+    const leaseOwner=clean(input.agent_instance,120)||nodeId;
+    const result=await store.claimJob(nodeId,leaseOwner,60);
+    if(!result.ok) return {ok:false,status:503,reason:result.reason};
+    if(result.job) await store.appendJobEvent({job_id:result.job.id,node_id:nodeId,event_type:'job.leased',correlation_id:result.job.correlation_id,payload:{attempt:result.job.attempts,lease_owner:leaseOwner}});
+    return {ok:true,job:result.job||null};
+  }
+
   async function list(headers,input={}) {
     if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
     const result=await store.listJobs({nodeId:clean(input.node_id,120)||null,limit:input.limit});
@@ -92,5 +106,5 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     return !result.ok?{ok:false,status:503,reason:result.reason}:result.job?{ok:true,job:result.job}:{ok:false,status:404,reason:'job_not_found'};
   }
 
-  return {submit,approve,cancel,list,get,contract:{persistence:store?.contract?.persistence||'unknown',allowlistedTasks:[...ALLOWED]}};
+  return {submit,approve,cancel,claim,list,get,contract:{persistence:store?.contract?.persistence||'unknown',allowlistedTasks:[...ALLOWED]}};
 }
