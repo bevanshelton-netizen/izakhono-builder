@@ -15,4 +15,5 @@ assert.throws(()=>validateIroDiagnosticsReport({...ready,checkedAt:"2026-12-13T0
 assert.throws(()=>validateIroDiagnosticsReport({...ready,summary:{total:2,passed:1,failed:0}},now),/inconsistent/);
 assert.throws(()=>validateIroDiagnosticsReport({...ready,status:"degraded"},now),/does not match/);
 assert.equal(evaluateIroRecoveryStatus(null,undefined,now).status,"unconfigured");
+assert.throws(()=>validateIroDiagnosticsReport({...ready,checks:[ready.checks[0],ready.checks[0]]},now),/duplicate/);
 console.log("IRO control-plane status contract tests: PASS");
