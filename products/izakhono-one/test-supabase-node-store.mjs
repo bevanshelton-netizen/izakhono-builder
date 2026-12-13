@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { createSupabaseNodeStore } from './services/supabase-node-store.mjs';
 
 const unavailable = createSupabaseNodeStore({ url: '', key: '' });
@@ -6,8 +7,10 @@ assert.equal(unavailable.contract.available, false);
 assert.equal((await unavailable.read('node-a')).reason, 'supabase_node_store_not_configured');
 
 const calls = [];
+const validAgentHash=crypto.createHash('sha256').update('agent-secret').digest('hex');
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url, method: options.method || 'GET' });
+  if (String(url).includes('/node_agent_credentials')) return new Response(JSON.stringify([{token_hash:validAgentHash}]),{status:200,headers:{'content-type':'application/json'}});
   if (String(url).includes('/node_jobs') && options.method === 'POST') {
     const body=JSON.parse(options.body);
     return new Response(JSON.stringify([{ id:'job-1', ...body }]), { status:201, headers:{'content-type':'application/json'} });
@@ -61,9 +64,11 @@ assert.equal(finished.ok,true); assert.equal(finished.job,null);
 assert.ok(calls.some(call=>call.url.includes('/rpc/finish_node_job')));
 const claimed=await store.claimJob('node-a','agent-a',60);
 assert.equal(claimed.ok,true); assert.equal(claimed.job,null);
-const finished=await store.finishJob('job-1','node-a','agent-a',{status:'succeeded',result:{ok:true}});
-assert.equal(finished.ok,true); assert.equal(finished.job,null);
-assert.ok(calls.some(call=>call.url.includes('lease_expires_at=gt.')));
+const credential=await store.verifyAgentCredential('node-a','agent-secret');
+assert.equal(credential.ok,true); assert.equal(credential.valid,true);
+const rejectedCredential=await store.verifyAgentCredential('node-a','wrong-secret');
+assert.equal(rejectedCredential.ok,true); assert.equal(rejectedCredential.valid,false);
+assert.ok(calls.some(call=>call.url.includes('/node_agent_credentials')));
 const jobList=await store.listJobs({nodeId:'node-a'});
 assert.equal(jobList.ok,true); assert.deepEqual(jobList.jobs,[]);
 assert.ok(calls.some(call=>call.url.includes('/rpc/claim_node_job')));
