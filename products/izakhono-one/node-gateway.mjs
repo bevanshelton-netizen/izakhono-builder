@@ -46,8 +46,18 @@ const server = http.createServer(async (req,res) => {
   if (!isNodeRoute) return forward(req,res);
   if (!controlAuth(headers) && !url.pathname.endsWith('/heartbeat')) return json(res,401,{ok:false,error:'control_authentication_required'});
   if (url.pathname === '/api/nodes' && req.method === 'GET') {
+    const result = await control.listNodes();
+    return json(res,result.ok ? 200 : 503,result);
+  }
+  if (url.pathname === '/api/nodes/ready' && req.method === 'GET') {
     const result = await control.listReady();
     return json(res,result.ok ? 200 : 503,result);
+  }
+  if (url.pathname === '/api/nodes/register' && req.method === 'POST') {
+    const parsed = await readJson(req);
+    if (!parsed.ok) return json(res,parsed.status,{ok:false,error:parsed.error});
+    const result = await control.register(headers,parsed.value);
+    return json(res,result.ok ? 201 : (result.status || 500),result);
   }
   const parts = url.pathname.split('/').filter(Boolean);
   const nodeId = parts[2] ? decodeURIComponent(parts[2]) : '';
