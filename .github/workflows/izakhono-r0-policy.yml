@@ -1,0 +1,66 @@
+name: IZAKHONO R0 Zero-Spend Policy
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/r0-cloud-foundation/**"
+      - ".github/workflows/izakhono-r0-policy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/r0-cloud-foundation/**"
+      - ".github/workflows/izakhono-r0-policy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-zero-spend-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate strict R0 invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("infra/r0-cloud-foundation/policy.json")
+          policy = json.loads(path.read_text(encoding="utf-8"))
+
+          required = {
+              "schema": "izakhono.zero-spend-policy/v1",
+              "mode": "R0_ZERO_SPEND",
+              "currency": "ZAR",
+              "maximumMonthlySpend": 0,
+              "maximumOneTimeSpend": 0,
+              "paidProvisioningAllowed": False,
+              "freeTrialAsProductionAllowed": False,
+              "automaticUpgradeAllowed": False,
+              "paidFallbackAllowed": False,
+              "paymentMethodRequiredAllowed": False,
+              "publicTrafficEnabled": False,
+              "livePaymentProcessingEnabled": False,
+              "productionVmProvisioned": False,
+              "requiresVerifiedProviderTerms": True,
+              "requiresPersistenceAndCapacityEvidence": True,
+              "requiresRecoveryTest": True,
+              "requiresExplicitUserApprovalForAnyChangeToSpendLimit": True,
+          }
+
+          for key, expected in required.items():
+              actual = policy.get(key)
+              if actual != expected or type(actual) is not type(expected):
+                  raise SystemExit(
+                      f"R0 policy violation: {key} expected {expected!r}, got {actual!r}"
+                  )
+
+          print("[PASS] IZAKHONO R0 policy is valid: spend is zero and paid provisioning is disabled.")
+          PY
