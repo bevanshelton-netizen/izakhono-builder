@@ -47,6 +47,22 @@ try {
   assert.equal(saved[0].status, 'succeeded');
   console.log('NODE01_DURABLE_JOBS_TEST=PASS');
 
+  const corruptRoots = [
+    { name:'invalid-json', content:'{"not":"an array"}' },
+    { name:'invalid-record', content:JSON.stringify([{id:'bad',task:'node.inspect',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) },
+    { name:'unknown-task', content:JSON.stringify([{id:'11111111-1111-4111-8111-111111111111',task:'shell.exec',status:'queued',input:{},created_at:new Date().toISOString(),logs:[]}]) }
+  ];
+  for (const fixture of corruptRoots) {
+    const corruptRoot = path.join(root, fixture.name);
+    await fs.mkdir(corruptRoot, { recursive:true });
+    await fs.writeFile(path.join(corruptRoot,'jobs.json'),fixture.content);
+    await assert.rejects(
+      () => createNode01Server({ root:corruptRoot, token, host:'127.0.0.1', port:0 }),
+      /NODE01_JOB_STORE_INVALID/
+    );
+  }
+  console.log('NODE01_JOB_STORE_VALIDATION_TEST=PASS');
+
   const recoveryRoot = path.join(root, 'recovery');
   await fs.mkdir(recoveryRoot, { recursive: true });
   const interruptedId = '11111111-1111-4111-8111-111111111111';
