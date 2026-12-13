@@ -44,14 +44,19 @@ export async function runRecoveryDiagnostics({
       if (!store || typeof store.attest !== "function") throw new Error("storage adapter must expose attest()");
       const attestation = await store.attest();
       if (!attestation || attestation.independent !== true) throw new Error("storage independence is not attested");
-      if (attestation.replicaCount === 2 && (!attestation.primary || !attestation.replica ||
+      if (!Number.isInteger(attestation.replicaCount) || attestation.replicaCount < 2 ||
+          !attestation.primary || !attestation.replica ||
+          typeof attestation.primary.providerId !== "string" || !attestation.primary.providerId ||
+          typeof attestation.replica.providerId !== "string" || !attestation.replica.providerId ||
+          typeof attestation.primary.failureDomainId !== "string" || !attestation.primary.failureDomainId ||
+          typeof attestation.replica.failureDomainId !== "string" || !attestation.replica.failureDomainId ||
           attestation.primary.failureDomainId === attestation.replica.failureDomainId ||
-          attestation.primary.providerId === attestation.replica.providerId)) {
-        throw new Error("replicated store does not prove distinct provider and failure domains");
+          attestation.primary.providerId === attestation.replica.providerId) {
+        throw new Error("replicated store does not prove two distinct providers and failure domains");
       }
       return {
         independent: true,
-        replicaCount: Number.isInteger(attestation.replicaCount) ? attestation.replicaCount : 1,
+        replicaCount: attestation.replicaCount,
       };
     }));
   }
@@ -93,7 +98,9 @@ export async function runRecoveryDiagnostics({
           !/^[a-f0-9]{64}$/.test(sha256)) throw new Error("recovery-point verification input is incomplete");
       const verification = await store.verify(objectId, sha256);
       if (verification?.valid !== true) throw new Error("recovery object is missing or failed integrity verification");
-      if (verification.replicated === false) throw new Error("recovery object is not fully replicated");
+      if (verification.replicated !== true || verification.primaryValid !== true || verification.replicaValid !== true) {
+        throw new Error("recovery object is not verified on both independent replicas");
+      }
       return {
         valid: true,
         replicated: verification.replicated === true,
