@@ -1,12 +1,13 @@
 {
   "name": "izakhono-node01",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Software-defined IZAKHONO NODE01 control plane and runtime agent",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node test-node01.mjs"
   },
   "engines": {
     "node": ">=20"
