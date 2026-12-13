@@ -122,11 +122,14 @@ export function createS3CompatibleObjectStore({
   return Object.freeze({
     async attest() {
       const attestation = await attestStorage({ endpoint: base.origin, bucket, providerId, failureDomainId });
+      const attestedAt = Date.parse(attestation?.attestedAt);
+      const expiresAt = Date.parse(attestation?.expiresAt);
+      const now = clock().getTime();
       if (!attestation || attestation.independent !== true ||
           attestation.providerId !== providerId || attestation.failureDomainId !== failureDomainId ||
-          !Number.isFinite(Date.parse(attestation.attestedAt)) ||
-          !Number.isFinite(Date.parse(attestation.expiresAt))) {
-        throw new Error("independent storage attestation does not match configured provider and failure domain");
+          !Number.isFinite(attestedAt) || !Number.isFinite(expiresAt) ||
+          attestedAt > now || expiresAt <= now || expiresAt <= attestedAt) {
+        throw new Error("independent storage attestation is invalid, expired or does not match configured provider and failure domain");
       }
       return attestation;
     },
