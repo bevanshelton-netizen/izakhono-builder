@@ -139,7 +139,7 @@ The existing `NODE01_CONTROL_TOKEN` remains a full-administrator compatibility c
 
 When the outbound control-plane URL, node ID, node-agent token **and** local `NODE01_CONTROL_TOKEN` are configured, the agent also claims at most one shared job after a successful heartbeat. It submits the same allowlisted task to the local authenticated runtime API using the shared job ID as an idempotency key, polls the local durable job record, and reports a bounded result through the lease-owner completion endpoint. If the local runtime token is absent, the agent sends heartbeats only and does not claim work. The current tasks remain `node.inspect` and approval-gated `workspace.create`; arbitrary shell execution is not supported.
 
-This source implementation requires the shared queue migration to be applied and the gateway to be deployed with dedicated credentials before it can operate. It has not been promoted or verified against an enrolled production node.
+The durable queue schema and private-schema RPC bridge have been applied to the IZAKHONO Supabase project. The `izakhono-one-api` Edge Function is deployed at version 24 and now serves the owner Command Centre and authenticated node-control routes. The outbound agent calls that HTTPS function directly using the `node_control` action envelope; it does not need an inbound port or a separate public node gateway. The code is CI-tested, but remote execution is not yet production-verified because no node is enrolled, no dedicated node-agent credential has been issued, and no agent heartbeat has been received.
 
 
 The IZAKHONO ONE owner registration workflow stores only a SHA-256 hash of the dedicated node-agent token. The outbound agent presents the one-time-issued token over HTTPS; the gateway verifies it against the active, non-revoked database credential record. Do not copy the raw token into source control or reuse a control-plane secret. The JSON node-token environment map is retained only for test/legacy adapters; the production Supabase adapter uses database-backed verification.
@@ -149,7 +149,7 @@ The IZAKHONO ONE owner registration workflow stores only a SHA-256 hash of the d
 
 The owner Command Centre now contains source-level registration and operations controls for NODE01, including one-time token display, fleet state, owner security attestation, and the durable shared queue. It calls the authenticated IZAKHONO ONE Edge Function; the browser never receives the service-role key. Registration and job submission are blocked by owner/FORTRESS checks and node readiness. Security posture becomes ready only after the owner completes the explicit baseline checklist; that status is labelled owner-attested, not independently verified.
 
-These UI and Edge Function changes remain source-only until their approved deployment. The durable queue schema migration must be applied before queue reads or writes can work in production.
+The owner Command Centre is served by the deployed Edge Function at `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api?command_centre=1`. Queue reads and writes use the service-role-only `public.iz_one_node_jobs_control` RPC bridge; the `one` schema remains private and is not exposed directly through PostgREST. Owner operations still require verified owner authentication and FORTRESS approval.
 
 
 The owner Command Centre supports token rotation and revocation. Rotation replaces the active token hash and displays the new raw token once; update the node's `NODE01_AGENT_TOKEN` secret immediately. Revocation disables the active credential. The old token is not recoverable.
@@ -158,3 +158,18 @@ The owner Command Centre supports token rotation and revocation. Rotation replac
 ## Secret strength
 
 For a non-loopback runtime bind, `NODE01_CONTROL_TOKEN` must contain at least 32 bytes; the runtime refuses weaker values. The outbound agent also refuses a `NODE01_AGENT_TOKEN` shorter than 32 characters. Generate independent secrets (for example, `openssl rand -hex 32`) and keep both in the authorised secret manager. Do not use the same value for both tokens.
+
+
+## Connect the software runtime to IZAKHONO ONE
+
+Set the outbound endpoint to the deployed Edge Function URL (do not add a trailing slash):
+
+```dotenv
+IZAKHONO_CONTROL_PLANE_URL=https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api
+NODE01_NODE_ID=<the node_id returned by owner registration>
+NODE01_AGENT_TOKEN=<the one-time token shown by the owner Command Centre>
+NODE01_CONTROL_TOKEN=<independent local runtime administrator token, at least 32 bytes>
+NODE01_ROOT=/data/node01
+```
+
+Keep the agent token and local control token separate. Store them only in the authorised runtime secret manager. Do not put either value in Git, chat, container image layers or public environment configuration. The node becomes eligible to claim jobs only after registration, an active agent credential, a fresh heartbeat and the owner security attestation are all present. The owner attestation is not independent security certification.
