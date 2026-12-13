@@ -56,8 +56,10 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
     depends_on:
       - engine
+    # Keep the web tier private by default; FORTRESS/EDGE is the public ingress.
+    # Override CONNECTA_BIND_ADDRESS only for an explicitly approved topology.
     ports:
-      - "${CONNECTA_PORT:-3080}:3000"
+      - "${CONNECTA_BIND_ADDRESS:-127.0.0.1}:${CONNECTA_PORT:-3080}:3000"
     networks:
       - connecta_private
 
