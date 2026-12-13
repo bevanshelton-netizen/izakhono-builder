@@ -12,6 +12,12 @@ services:
       NODE01_CONTROL_TOKEN: ${NODE01_CONTROL_TOKEN:?Set NODE01_CONTROL_TOKEN before starting NODE01}
     volumes:
       - node01-data:/data/node01
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8940/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   node01-data:
