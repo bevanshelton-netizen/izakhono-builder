@@ -4,22 +4,26 @@ import { createPersistentNodeControl } from './services/persistent-node-control.
 function fakeStore() {
   const nodes = new Map();
   const events = [];
+  const agentCredentials = new Map();
   return {
     contract: { persistence: 'supabase' },
     async read(id) { return { ok: true, node: nodes.get(id) || null }; },
+    async verifyAgentCredential(id, token) { return { ok:true, valid:agentCredentials.get(id)===token }; },
     async listNodes() { return { ok: true, nodes: [...nodes.values()] }; },
     async listReady() { return { ok: true, nodes: [...nodes.values()].filter(n => n.state === 'ready' && n.health === 'healthy' && n.security_posture === 'ready') }; },
     async upsert(node) { nodes.set(node.node_id, structuredClone(node)); return { ok: true, node }; },
     async appendEvent(event) { events.push(event); return { ok: true }; },
     events,
-    nodes
+    nodes,
+    agentCredentials
   };
 }
 
 const store = fakeStore();
 const controlToken = 'control-secret';
 const nodeToken = 'node-secret';
-const api = createPersistentNodeControl({ store, controlToken, nodeTokens: JSON.stringify({ 'node-01': nodeToken }) });
+store.agentCredentials.set('node-01',nodeToken);
+const api = createPersistentNodeControl({ store, controlToken, nodeTokens: '{}' });
 const controlHeaders = { authorization: `Bearer ${controlToken}` };
 const nodeHeaders = { authorization: `Bearer ${nodeToken}` };
 
