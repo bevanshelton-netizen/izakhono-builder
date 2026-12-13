@@ -31,6 +31,8 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     if (!nodeResult.ok) return { ok:false,status:503,reason:nodeResult.reason };
     const node=nodeResult.node;
     if (!node || node.state!=='ready' || node.health!=='healthy' || node.security_posture!=='ready') return { ok:false,status:409,reason:'node_not_ready' };
+    const heartbeatTtl=Math.max(30_000,Number(process.env.NODE01_HEARTBEAT_TTL_MS||90_000));
+    if(!node.last_seen_at || Date.now()-Date.parse(node.last_seen_at)>heartbeatTtl) return {ok:false,status:409,reason:'node_heartbeat_expired'};
     const gate=authorizeRequest({principal:{id:'izakhono-control',role:'owner',type:'control-plane',authenticated:true,verified:true},action:'execute',resource:`service:node-jobs:${nodeId}`,sensitive:true});
     if (gate.decision!=='allow') return {ok:false,status:gate.decision==='review'?202:403,reason:`fortress_${gate.decision}`,gate};
     const raw=input.input && typeof input.input==='object' && !Array.isArray(input.input) ? input.input : {};
@@ -85,6 +87,8 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     if(!nodeResult.ok) return {ok:false,status:503,reason:nodeResult.reason};
     const node=nodeResult.node;
     if(!node || node.state!=='ready' || node.health!=='healthy' || node.security_posture!=='ready') return {ok:false,status:409,reason:'node_not_ready'};
+    const heartbeatTtl=Math.max(30_000,Number(process.env.NODE01_HEARTBEAT_TTL_MS||90_000));
+    if(!node.last_seen_at || Date.now()-Date.parse(node.last_seen_at)>heartbeatTtl) return {ok:false,status:409,reason:'node_heartbeat_expired'};
     const leaseOwner=clean(input.agent_instance,120)||nodeId;
     const result=await store.claimJob(nodeId,leaseOwner,60);
     if(!result.ok) return {ok:false,status:503,reason:result.reason};
