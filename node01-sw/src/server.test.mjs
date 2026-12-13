@@ -54,6 +54,8 @@ const unconfigured = await start(undefined);
 try {
   const health = await fetch(`${unconfigured.base}/health`);
   assert.equal(health.status, 200, 'public health endpoint remains available');
+  const healthBody = await health.json();
+  assert.equal(healthBody.node_id, undefined, 'public health must not disclose node identity');
   const privateResponse = await fetch(`${unconfigured.base}/v1/node`);
   assert.equal(privateResponse.status, 401, 'private API must fail closed without a configured token');
 } finally {
@@ -70,6 +72,12 @@ try {
     headers: { authorization: 'Bearer test-control-token-01' }
   });
   assert.equal(accepted.status, 200, 'correct token must authorize private API');
+  const oversized = await fetch(`${configured.base}/v1/workspaces`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer test-control-token-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'oversized', data: 'x'.repeat(1024 * 1024 + 10) })
+  });
+  assert.equal(oversized.status, 413, 'request bodies above one MiB must be rejected');
   const node = await accepted.json();
   assert.equal(node.node_id, 'NODE01-SW');
 } finally {
