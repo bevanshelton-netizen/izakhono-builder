@@ -58,6 +58,9 @@ const queued=await store.createJob({node_id:'node-a',task:'node.inspect',status:
 assert.equal(queued.ok,true); assert.equal(queued.job.id,'job-1');
 const claimed=await store.claimJob('node-a','agent-a',60);
 assert.equal(claimed.ok,true); assert.equal(claimed.job,null);
+const finished=await store.finishJob('job-1','node-a','agent-a',{status:'succeeded',result:{ok:true}});
+assert.equal(finished.ok,true); assert.equal(finished.job,null);
+assert.ok(calls.some(call=>call.url.includes('lease_expires_at=gt.')));
 const jobList=await store.listJobs({nodeId:'node-a'});
 assert.equal(jobList.ok,true); assert.deepEqual(jobList.jobs,[]);
 assert.ok(calls.some(call=>call.url.includes('/rpc/claim_node_job')));
