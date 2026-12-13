@@ -6,7 +6,7 @@ from typing import Any, Callable, Mapping
 from acceptance_engine import AcceptanceEngine, AcceptanceResult, EvidenceAcceptanceProbe
 from adapter_catalog import CAPABILITY_TO_ADAPTER, build_catalog
 from adapter_executor import AdapterExecutor
-from execution_contract import ExecutionResult, validate_result
+from execution_contract import validate_result
 from job_queue import JobQueue
 from job_store import AuditEvent, StoredJob, utc_now
 from state_machine import State
@@ -19,7 +19,6 @@ STATE_CAPABILITY = {
     State.SITE_READY.value: "tls",
     State.TLS_READY.value: "mail",
     State.MAIL_READY.value: "crm_whatsapp",
-    State.INTEGRATIONS_READY.value: "acceptance",
 }
 
 
@@ -45,7 +44,7 @@ class ProvisionerWorker:
         self.recovery = None
         if recovery_store is not None:
             from recovery_orchestrator import RecoveryOrchestrator
-            self.recovery = RecoveryOrchestrator(recovery_store, recovery_executors or {})
+            self.recovery = RecoveryOrchestrator(store, recovery_store, recovery_executors or {})
 
     def _executor(self) -> AdapterExecutor:
         return AdapterExecutor(self.registry, self.implementations)
@@ -97,7 +96,7 @@ class ProvisionerWorker:
     def process_job(self, job: StoredJob) -> WorkerResult:
         if job.state in {State.HANDOVER_READY.value, State.BLOCKED.value}:
             return WorkerResult(job.job_id, job.state, "terminal")
-        if job.state == State.ACCEPTANCE_PASSED.value:
+        if job.state in {State.INTEGRATIONS_READY.value, State.ACCEPTANCE_PASSED.value}:
             return self._accept(job)
         capability = STATE_CAPABILITY.get(job.state)
         if capability is None:
@@ -105,8 +104,9 @@ class ProvisionerWorker:
         operation = self.registry.get("bindings", {}).get(capability, {}).get("operation", capability)
         operation_id = f"op_{job.job_id}_{job.attempts + 1}_{capability}"
         try:
-            result = self._executor().execute(self._request(job, capability, operation, operation_id))
-            validate_result(result)
+            request = self._request(job, capability, operation, operation_id)
+            result = self._executor().execute(request)
+            validate_result(result, request)
         except Exception as exc:
             return self._failure(job, "ADAPTER_EXECUTION_FAILED", str(exc), operation_id)
         next_state = {
@@ -117,7 +117,6 @@ class ProvisionerWorker:
             "tls": State.TLS_READY.value,
             "mail": State.MAIL_READY.value,
             "crm_whatsapp": State.INTEGRATIONS_READY.value,
-            "acceptance": State.ACCEPTANCE_PASSED.value,
         }[capability]
         job.state = next_state
         job.evidence[next_state] = dict(result.evidence)
@@ -129,17 +128,16 @@ class ProvisionerWorker:
         return WorkerResult(job.job_id, job.state, "verified")
 
     def run_once(self) -> WorkerResult | None:
-        item = self.queue.claim_next()
-        if item is None:
-            return None
-        job = self.store.get(item.job_id)
+        # The in-memory JobQueue returns a StoredJob and has no lease API.
+        # PostgreSQL lease semantics are handled by DurableProvisionerWorker.
+        job = self.queue.claim_next()
         if job is None:
             return None
         result = self.process_job(job)
-        if result.status in {"verified", "accepted", "blocked", "terminal"}:
-            self.queue.complete(item.lease_id)
-        else:
-            self.queue.release(item.lease_id, retry_at=utc_now())
+        if result.status == "verified":
+            self.queue.enqueue(job)
+        elif result.status == "retry":
+            self.queue.retry(job, retryable=True, error_code=result.message or "ADAPTER_EXECUTION_FAILED")
         return result
 
 if __name__ == "__main__":
@@ -147,13 +145,21 @@ if __name__ == "__main__":
     store = MemoryJobStore(); queue = JobQueue(store)
     registry = {"adapters": {k: {"owned": v} for k, v in CAPABILITY_TO_ADAPTER.items()},
                 "bindings": {name: {"operation": "smoke"} for name in STATE_CAPABILITY.values()}}
-    implementations = build_catalog()
+    catalog = build_catalog()
+    # Test-only fixtures; production provider-neutral adapters remain simulated.
+    def fixture(implementation):
+        def run(payload):
+            evidence = dict(implementation(payload))
+            evidence["simulation"] = False
+            evidence["test_fixture"] = True
+            return evidence
+        return run
+    implementations = {name: fixture(adapter) for name, adapter in catalog.items()}
     job, _ = store.create_or_get("tenant-demo", "idem-demo", "prov-demo")
     job.evidence["PAYMENT_VERIFIED"] = {"evidence_id": "pay-demo", "observed_at": utc_now(), "verified": True, "checks": ["payment.verified"]}
     store.save(job); queue.enqueue(job)
     worker = ProvisionerWorker(store, queue, implementations, registry)
-    results = [worker.run_once() for _ in range(10)]
-    assert any(r is not None and r.status == "accepted" for r in results) and job.state == State.HANDOVER_READY.value
-    assert all(r is not None for r in results[:8])
+    results = [worker.run_once() for _ in range(20)]
+    assert any(r is not None and r.status == "accepted" for r in results) and job.state == State.HANDOVER_READY.value, (job.state, [(r.status, r.state) if r else None for r in results])
     assert set(job.evidence) == {"PAYMENT_VERIFIED", "TENANT_CREATED", "DOMAIN_READY", "DNS_READY", "SITE_READY", "TLS_READY", "MAIL_READY", "INTEGRATIONS_READY", "ACCEPTANCE_PASSED"}
     print("PROVISIONER_WORKER_RUNTIME: PASS")

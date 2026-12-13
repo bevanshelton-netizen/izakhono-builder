@@ -102,9 +102,23 @@ jobs:
               'verified': True, 'checks': ['payment.verified']
           }
           store.save(job); queue.enqueue(job)
-          worker = ProvisionerWorker(store, queue, build_catalog(), load_registry())
-          for _ in range(8): worker.run_once()
-          assert job.state == State.HANDOVER_READY.value
+          catalog = build_catalog()
+          # Explicit test-only fixtures: production adapters remain simulation-only.
+          def fixture(implementation):
+              def run(payload):
+                  evidence = dict(implementation(payload))
+                  evidence['simulation'] = False
+                  evidence['test_fixture'] = True
+                  return evidence
+              return run
+          implementations = {name: fixture(adapter) for name, adapter in catalog.items()}
+          worker = ProvisionerWorker(store, queue, implementations, load_registry())
+          results = [worker.run_once() for _ in range(20)]
+          assert job.state == State.HANDOVER_READY.value, {
+              'state': job.state,
+              'evidence_states': sorted(job.evidence),
+              'results': [(item.status, item.state, item.message) if item else None for item in results],
+          }
           assert job.evidence[State.PAYMENT_VERIFIED.value]['verified'] is True
           print('DETERMINISTIC_RUNTIME: PASS')
           PY

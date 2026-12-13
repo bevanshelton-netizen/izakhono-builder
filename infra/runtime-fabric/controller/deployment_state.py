@@ -36,6 +36,9 @@ class MemoryDeploymentStore:
         self.records: MutableMapping[str, DeploymentRecord] = {}
     def get(self, deployment_id: str) -> Optional[DeploymentRecord]:
         return self.records.get(deployment_id)
+    def list_active(self) -> list[DeploymentRecord]:
+        """Return non-terminal deployments for the recovery worker."""
+        return [record for record in self.records.values() if record.state not in TERMINAL]
     def put(self, record: DeploymentRecord) -> DeploymentRecord:
         self.records[record.deployment_id] = record
         return record
