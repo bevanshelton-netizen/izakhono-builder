@@ -157,8 +157,16 @@ export function validateRegulatoryRegisterRecord(record) {
       errors.push("private-college NC(V)/AET register status must be registered or cancelled");
     }
   }
-  if (record.registration_status !== "registered" && record.discoverable === true) {
-    errors.push("non-registered status records cannot be discoverable as active institutions");
+  if (record.discoverable === true) {
+    if (record.registration_status !== "registered") {
+      errors.push("non-registered status records cannot be discoverable as active institutions");
+    }
+    if (record.review_status !== "verified") {
+      errors.push("regulatory register records require human verification before discovery");
+    }
+    if (record.programme_accreditation_status !== "verified") {
+      errors.push("programme accreditation must be verified before discovery");
+    }
   }
   return errors;
 }
