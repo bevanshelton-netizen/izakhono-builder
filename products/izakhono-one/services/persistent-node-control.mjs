@@ -69,7 +69,7 @@ export function createPersistentNodeControl({ store, controlToken = process.env.
 
   async function heartbeat(headers, input = {}) {
     const nodeId = text(input.node_id);
-    const principal = nodePrincipal(headers, nodeId);
+    const principal = await nodePrincipal(headers, nodeId);
     if (!principal) return { ok: false, status: 401, reason: 'node_authentication_required' };
     if (!nodeId) return { ok: false, status: 400, reason: 'node_id_required' };
     const current = await store.read(nodeId);
