@@ -556,8 +556,14 @@ Deno.serve(async req=>{
      await owner("",req);
      const snapshot=await nodeDb("service_overview");
      if(!snapshot.ok||!snapshot.data)return json({ok:false,error:"command_overview_unavailable"},503);
+     const [nodes,jobs]=await Promise.all([
+       nodeJobsDb("node_registry?select=node_id,environment,state,health,security_posture,last_seen_at,revision,registered_at&order=node_id.asc"),
+       nodeJobsDb("node_jobs?select=id,node_id,task,status,approval_required,attempts,max_attempts,created_at,started_at,finished_at,error_code,correlation_id&order=created_at.desc&limit=100")
+     ]);
      return json({
        ok:true,
+       node_fleet:{available:nodes.ok,nodes:nodes.ok&&Array.isArray(nodes.data)?nodes.data:[],reason:nodes.ok?null:nodes.reason},
+       job_queue:{available:jobs.ok,jobs:jobs.ok&&Array.isArray(jobs.data)?jobs.data:[],reason:jobs.ok?null:jobs.reason},
        health:{status:"ok"},
        contracts:{contracts:Array.isArray(snapshot.data.contracts)?snapshot.data.contracts:[]},
        runtime:{runtime:Array.isArray(snapshot.data.runtime)?snapshot.data.runtime:[]},
