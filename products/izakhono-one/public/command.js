@@ -83,7 +83,7 @@ function renderNodeOperations(fleet,queue) {
     revoke.addEventListener("click",async()=>{
       const confirmed=window.confirm("Revoke this node's active agent token? It will immediately lose gateway access until a new token is issued.");
       if(!confirmed)return;revoke.disabled=true;
-      try{await nodeControl("/api/nodes/"+encodeURIComponent(node.node_id)+"/agent-token/revoke","POST",{});$("#node-register-message").textContent="Agent token revoked. The node can no longer authenticate.";await refresh();}
+      try{const result=await nodeControl("/api/nodes/"+encodeURIComponent(node.node_id)+"/agent-token/revoke","POST",{});$("#node-register-message").textContent=result.revoked?"Agent token revoked. The node can no longer authenticate.":"No active agent credential was found for this node.";await refresh();}
       catch(error){$("#node-register-message").textContent=String(error.message||error);revoke.disabled=false;}
     });
     actions.append(revoke);
