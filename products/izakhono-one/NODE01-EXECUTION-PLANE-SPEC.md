@@ -183,3 +183,20 @@ The repository currently contains a software-defined NODE01-SW v0.1 service with
 4. Add persistent shared job orchestration, approvals, node heartbeat expiry, revocation and audit evidence.
 5. Add the IZAKHONO ONE Operations interface and verify read-only fleet operations.
 6. Add reviewed execution adapters and staged deployment controls only after the security and recovery tests pass.
+
+
+## 11. Outbound-first agent heartbeat — implementation progress
+
+The root `node01/` runtime now includes an outbound heartbeat agent. When all three environment variables are present, the runtime initiates HTTPS-capable outbound POST requests to the IZAKHONO ONE gateway; no inbound management port is required on the node. The agent reports node ID, health, source revision, runtime version, platform, architecture and its typed capability list. It uses the node-specific bearer token, request timeouts, bounded retry cadence and logs only acknowledgement/retry state (never credentials or host payloads).
+
+Required runtime configuration:
+- `IZAKHONO_CONTROL_PLANE_URL`: base URL of the IZAKHONO ONE gateway.
+- `NODE01_NODE_ID`: previously registered node ID.
+- `NODE01_AGENT_TOKEN`: dedicated token mapped to that exact node in the gateway's node-token configuration.
+- Optional `NODE01_HEARTBEAT_INTERVAL_MS` (minimum effective interval 10 seconds) and `GIT_COMMIT_SHA`.
+
+The agent does not self-register, create credentials, execute remote workloads, or fetch jobs. An owner must first register the node and provision a dedicated node token through an authorised secret-management process. The gateway must be reachable over outbound HTTPS. The existing gateway heartbeat handler currently persists health and revision; reported runtime/capability fields are informational until the registry schema and validation contract are extended.
+
+### Verification boundary
+
+The outbound client and its request contract have dedicated automated tests included in `npm test`. This is an agent transport foundation only. It is not yet a durable shared job queue, remote task delivery, mTLS identity, token rotation service, or a production-enrolled node. Do not enable the environment variables on production until dedicated credentials are provisioned and the gateway route is deployed and verified.
