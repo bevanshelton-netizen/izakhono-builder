@@ -122,7 +122,11 @@ export async function createNode01Server({ root = './node01-data', token = proce
       }
       const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (!token || !sameSecret(supplied, token)) return json(res, 401, { ok: false, error: 'authentication_required' });
-      if (req.method === 'GET' && url.pathname === '/api/v1/tasks') return json(res, 200, { tasks: [\n        { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },\n        { id: 'workspace.create', risk: 'low', description: 'Create an isolated project workspace.' }\n      ] });\n      if (req.method === 'GET' && url.pathname === '/api/v1/node') {
+      if (req.method === 'GET' && url.pathname === '/api/v1/tasks') return json(res, 200, { tasks: [
+        { id: 'node.inspect', risk: 'read-only', description: 'Inspect NODE01 health and resource capacity.' },
+        { id: 'workspace.create', risk: 'low', description: 'Create an isolated project workspace.' }
+      ] });
+      if (req.method === 'GET' && url.pathname === '/api/v1/node') {
         const entries = await fs.readdir(workspaceRoot, { withFileTypes: true });
         return json(res, 200, nodeStatus(startedAt, entries.filter(entry => entry.isDirectory()).length));
       }
