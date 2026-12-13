@@ -70,6 +70,9 @@ def main() -> None:
     failed_job = failed_store.get(created["job_id"])
     failed_job.evidence.pop(State.SITE_READY.value, None)
     failed_store.save(failed_job)
+    # First advance through the acceptance adapter, then let the independent
+    # acceptance engine reject the deliberately incomplete evidence record.
+    failing.worker_once()
     result = failing.worker_once()
     assert result["state"] == State.BLOCKED.value
     try:
