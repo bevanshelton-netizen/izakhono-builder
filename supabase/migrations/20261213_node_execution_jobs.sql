@@ -103,3 +103,50 @@ $$;
 
 revoke all on function one.claim_node_job(text,text,integer) from public, anon, authenticated;
 grant execute on function one.claim_node_job(text,text,integer) to service_role;
+
+
+-- Complete only while the caller still owns an unexpired lease.
+create or replace function one.finish_node_job(
+  p_job_id uuid,
+  p_node_id text,
+  p_lease_owner text,
+  p_status text,
+  p_result jsonb default null,
+  p_error_code text default null
+)
+returns setof one.node_jobs
+language plpgsql
+security definer
+set search_path = pg_catalog, one
+as $$
+declare
+  finished_row one.node_jobs%rowtype;
+begin
+  if p_status not in ('succeeded','failed') then
+    raise exception 'invalid_job_outcome' using errcode = '22023';
+  end if;
+
+  update one.node_jobs
+  set status = p_status,
+      result = p_result,
+      error_code = nullif(left(trim(coalesce(p_error_code, '')), 80), ''),
+      finished_at = now(),
+      updated_at = now(),
+      lease_expires_at = null
+  where id = p_job_id
+    and node_id = p_node_id
+    and lease_owner = p_lease_owner
+    and status = 'running'
+    and lease_expires_at > now()
+  returning * into finished_row;
+
+  if not found then
+    return;
+  end if;
+
+  return next finished_row;
+end;
+$$;
+
+revoke all on function one.finish_node_job(uuid,text,text,text,jsonb,text) from public, anon, authenticated;
+grant execute on function one.finish_node_job(uuid,text,text,text,jsonb,text) to service_role;
