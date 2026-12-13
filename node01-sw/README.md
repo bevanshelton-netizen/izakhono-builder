@@ -109,7 +109,7 @@ npm install
 npm start
 ```
 
-Default port: `8940`, bound to `127.0.0.1` by default.
+Default port: `8940`, bound to `127.0.0.1` by default. The Docker Compose profile explicitly binds inside its isolated container while publishing only to host loopback.
 
 `NODE01_TOKEN` is mandatory. The private `/v1/*` API fails closed with HTTP 401 when the token is missing or incorrect. Keep the service bound to loopback by default and expose it externally only through an authenticated, TLS-terminating IZAKHONO edge.
 
