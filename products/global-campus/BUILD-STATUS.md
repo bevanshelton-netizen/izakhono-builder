@@ -1,49 +1,47 @@
-# Global Campus Build Status — 26 November 2026
+# Global Campus Knowledge Network — build status
 
-## Implemented in the current branch
+**Status:** institutional and curriculum foundation in progress  
+**Last reviewed:** 13 December 2026
 
-- Programme architecture and execution plan.
-- South African public university and TVET institution seed register (76 records), all explicitly marked for record-level verification.
-- Data-source notes covering the DHET private higher-education and private-college registers, the current DHET university directory, and official sector statistics.
-- Corrected 2024 DHET private higher-education institution baseline: 138 (not 137).
-- Global academic subject taxonomy starter set.
-- Node.js catalogue engine for multilingual text normalization, institution/module validation, verified-only student search, relevance ranking, curriculum alignment validation and publication release gates.
-- Automated tests for catalogue validation, verified-only discovery, endorsement evidence, rights/editorial gates, CSV staging import and curriculum source-capture integrity.
-- Initial official curriculum source capture: 17 module records across a 2026 UCT BCom Financial Accounting pathway and a UNISA BEd Financial Accounting subject combination; all remain needs-review pending human academic verification.
-- PostgreSQL schema baseline for institutions, campuses, faculties, departments, qualifications, modules, learning outcomes, subject taxonomy, source provenance, publications, translations, alignments, reviews and change history.
-- Student discovery front-end prototype with a clearly labelled fictional demo dataset.
-- GitHub Actions test workflow for the catalogue engine.
-- IZAKHONO Builder root README updated to include Global Campus.
+## Existing foundation
 
-## Verification state
+- 76 South African public institution seed records: 26 public universities and 50 public TVET colleges.
+- The institution catalog requires an authoritative source URL and an explicit verification state.
+- Curriculum capture includes 17 module records across UCT and UNISA for the 2026 academic year. All remain `needs-review`.
+- Student discovery returns only modules whose institution and module records are explicitly verified.
+- Publication/alignment policy keeps independent supplementary resources separate from institution-endorsed curriculum.
 
-The code and tests are committed to the feature branch. GitHub Actions run 7 (Global Campus CI) completed successfully on 26 November 2026. After adding the source-capture dataset and its tests, GitHub Actions Global Campus CI run 12 completed successfully on 26 November 2026. The catalogue, importer and source-capture test suite passed. Broader repository workflows were also still running.
+## Current official regulatory sources
 
-The front-end is a local static prototype, not a deployed production website. The PostgreSQL schema is a migration file only; it has not been applied to any database. No production endpoint, payment integration, institution partnership or live curriculum catalogue has been activated.
+The earlier source snapshot was superseded by the following official register versions:
 
-## Data integrity state
+| Register | Latest source version captured | Source row counts / sections | Current treatment |
+|---|---|---|---|
+| DHET private higher education institutions | 2 December 2026 | 85 registered; 58 provisionally registered; separate cancelled, de-registered and regulatory-alert sections | Import into separate registration-status classes; do not merge provisional, cancelled or alert entries into active registered institutions |
+| DHET private colleges | 19 May 2026 | Section A: 80 cancelled; Section B: 56 registered | Scope is NC(V) and AET only; retain each qualification and delivery site separately |
+| DHET public universities directory | Current official directory captured 13 December 2026 | 26 public universities | Verify current names, legal identity, campuses and official domains |
+| DHET public TVET directory | Current official directory captured 13 December 2026 | 50 public TVET colleges | Verify current names, campuses, delivery sites and official domains |
 
-The 76 public institution rows are seed records. They are not individually verified. The DHET 2024 PSET statistical report records 26 public HEIs, 138 private HEIs, 50 public TVET colleges, 146 private colleges and 9 CET colleges. The 2024 report is a dated sector baseline, not a current registration register.
+The complete source metadata and status rules are recorded in `data/za-regulatory-register-source-manifest-2026-12.json`.
 
-DHET's private higher-education register is updated 28 February 2026. The private-college register is updated 19 May 2026. These should be ingested with each institution's registration status, delivery sites and registered qualifications preserved. Cancelled registrations must not be surfaced as currently approved providers.
+## Regulatory distinctions that must remain explicit
 
-The DHET university directory is an official starting point but contains legacy names and stale entries. Use the latest statutory registers and direct institution confirmation to reconcile names and status.
+1. **Institution registration is not programme accreditation.** A private institution's DHET registration does not imply every qualification or campus is currently authorised. Capture qualification-level status and delivery-site scope separately.
+2. **Provisional registration is not full registration.** It must remain a distinct status and must never be presented as fully registered.
+3. **Cancelled and de-registered providers are not active enrolment options.** Preserve these records for historical and student-protection lookups, but exclude them from active discovery.
+4. **Regulatory-alert/fake-provider lists are separate alert records.** Do not silently merge them into the institution catalog or make an accusation beyond the regulator's exact published wording and date.
+5. **The DHET private-college register covers NC(V) and AET.** The Department states that occupational qualifications and skills-development programmes are outside this register and require QCTO or delegated SETA accreditation. N1–N3 is phased out and must not be advertised as a current offer.
+6. **QCTO/SETA accreditation is a separate provider and programme source family.** Absence from the DHET private-college register is not, by itself, proof that an occupational provider is unregistered.
 
-## Remaining work before controlled pilot
+## Next execution steps
 
-1. Import the full current private higher-education and private-college registers with registration statuses and qualification scope.
-2. Obtain and verify the current CET institution directory and applicable occupational provider/accreditation lists.
-3. Verify all public university and TVET seed rows against current authoritative records.
-4. Capture official programme, prospectus, module handbook and module learning-outcome sources institution by institution.
-5. Populate the catalogue with verified curriculum records and review dates.
-6. Connect the catalogue engine to the approved IZAKHONO data service and identity/authorization layer.
-7. Implement the public API, administrative verification console, and production student discovery interface.
-8. Complete accessibility, security, privacy, load, backup/restore and end-to-end acceptance testing.
-9. Complete rights clearance, academic editing, qualified specialist review and language review for each publication edition.
-10. Confirm payment, refund, tax and consumer-law readiness before accepting purchases.
-11. Obtain written agreements before claiming institutional endorsement or integrating with any institution's LMS.
-12. Complete public HTTPS, DNS, TLS and production monitoring verification before announcing a live service.
+1. Import all rows from the 2 December 2026 DHET private higher education register into a review-only staging dataset, preserving registration number, status section, qualification list, campus/site, source page and source version.
+2. Import the 19 May 2026 private-college register into separate registered/cancelled staging sets, preserving all NC(V)/AET qualification scopes and sites.
+3. Add QCTO and delegated SETA provider/accreditation sources as separate registers; do not infer their status from DHET private-college data.
+4. Reconcile the 26 public universities and 50 TVET colleges against the current DHET directories and institution-owned websites.
+5. Expand official curriculum captures across public universities and TVET colleges. Every module/qualification remains `needs-review` until a human reviewer checks the source and record-level accuracy.
+6. Keep all student-facing discovery verified-only. Do not publish unverified curriculum, programme equivalencies or institutional endorsement claims.
 
-## Non-negotiable release rule
+## Quality gate
 
-No unverified curriculum or institution record appears as an authoritative student result. No publication is released as module-aligned until its source evidence, rights, editorial review and required specialist review have passed. No institution is described as a partner or endorser without written evidence.
+No institution or module becomes `verified` merely because it appears in a government register or an institution website. Registration, programme accreditation, campus delivery authority, curriculum currency, and human review are separate evidence checks.
