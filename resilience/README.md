@@ -27,6 +27,12 @@ IRO is a software-first recovery capability. NODE01 is a logical software identi
 This adapter is a reference implementation and local test substrate. It is not an independent off-site backup, managed key service, immutable vault, production restore service or proof of disaster-recovery readiness.
 
 
+### IZAKHONO-owned MinIO / S3-compatible object-store adapter
+
+`s3-compatible-object-store.mjs` is a native Node.js S3-compatible client intended for the owned MinIO service defined in `infrastructure/owned-first/docker-compose.owned.yml`. It signs S3 requests with AWS Signature Version 4, restricts object keys to safe relative paths, performs immutable conditional writes, verifies SHA-256 and size receipts, and requests S3 Object Lock COMPLIANCE retention on every uploaded object. The adapter requires a separate attestor callback; endpoint configuration and a provider label alone are not accepted as proof of storage independence.
+
+The target bucket must be created with Object Lock enabled, credentials must be scoped to the recovery bucket, TLS must be enabled, and the attestor must independently verify the actual host, cluster, zone, access boundary and failure domain. The code has been contract-tested with a simulated S3 endpoint. No live MinIO endpoint, credentials, bucket, object-lock policy or off-site replica has been connected or verified in this repository session.
+
 ### Independently attested replicated object store
 
 `replicated-object-store.mjs` composes two object-store adapters into a fail-closed two-domain replication contract. Each store must provide a current independence attestation with distinct provider and failure-domain identities. Writes are acknowledged only when both stores return matching digest and size receipts; reads verify integrity and can fall back to the replica when the primary is unavailable; explicit verification checks both copies. Expired attestations, shared failure domains and partial writes are rejected.
@@ -102,6 +108,7 @@ node resilience/manifest.test.mjs
 node resilience/encrypted-filesystem-adapter.test.mjs
 node resilience/object-store.test.mjs
 node resilience/replicated-object-store.test.mjs
+node resilience/s3-compatible-object-store.test.mjs
 node resilience/evidence-ledger.test.mjs
 node resilience/key-management.test.mjs
 node resilience/restore-plan.test.mjs
