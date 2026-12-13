@@ -147,10 +147,12 @@ class ProvisionerWorker:
 
 if __name__ == "__main__":
     from job_store import MemoryJobStore
+    from test_adapter_fixtures import build_verified_test_adapters
     store = MemoryJobStore(); queue = JobQueue(store)
     registry = {"adapters": {k: {"owned": v} for k, v in CAPABILITY_TO_ADAPTER.items()},
                 "bindings": {name: {"operation": "smoke"} for name in STATE_CAPABILITY.values()}}
-    implementations = build_catalog()
+    # Explicit test fixtures exercise the software state machine without claiming live provider evidence.
+    implementations = build_verified_test_adapters()
     job, _ = store.create_or_get("tenant-demo", "idem-demo", "prov-demo")
     job.evidence["PAYMENT_VERIFIED"] = {"evidence_id": "pay-demo", "observed_at": utc_now(), "verified": True, "checks": ["payment.verified"]}
     store.save(job); queue.enqueue(job)
