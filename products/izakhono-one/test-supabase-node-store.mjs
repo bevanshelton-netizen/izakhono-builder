@@ -8,10 +8,14 @@ assert.equal((await unavailable.read('node-a')).reason, 'supabase_node_store_not
 const calls = [];
 const fetchImpl = async (url, options = {}) => {
   calls.push({ url, method: options.method || 'GET' });
-  if (!options.method || options.method === 'GET') {
-    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+  if (String(url).includes('/node_jobs') && options.method === 'POST') {
+    const body=JSON.parse(options.body);
+    return new Response(JSON.stringify([{ id:'job-1', ...body }]), { status:201, headers:{'content-type':'application/json'} });
   }
-  return new Response('', { status: 201 });
+  if (String(url).includes('/rpc/claim_node_job')) return new Response('[]',{status:200,headers:{'content-type':'application/json'}});
+  if (!options.method || options.method === 'GET') return new Response('[]', { status:200, headers:{'content-type':'application/json'} });
+  if (options.method === 'PATCH') return new Response('[]',{status:200,headers:{'content-type':'application/json'}});
+  return new Response('', { status:201 });
 };
 
 const store = createSupabaseNodeStore({
@@ -50,6 +54,13 @@ const event = await store.appendEvent({
   payload: { revision: 'abc' }
 });
 assert.equal(event.ok, true);
-assert.deepEqual(calls.map(call => call.method), ['GET', 'GET', 'POST', 'POST']);
+const queued=await store.createJob({node_id:'node-a',task:'node.inspect',status:'queued',idempotency_key:'once'});
+assert.equal(queued.ok,true); assert.equal(queued.job.id,'job-1');
+const claimed=await store.claimJob('node-a','agent-a',60);
+assert.equal(claimed.ok,true); assert.equal(claimed.job,null);
+const jobList=await store.listJobs({nodeId:'node-a'});
+assert.equal(jobList.ok,true); assert.deepEqual(jobList.jobs,[]);
+assert.ok(calls.some(call=>call.url.includes('/rpc/claim_node_job')));
+assert.ok(calls.some(call=>call.url.includes('/node_jobs')));
 
 console.log('supabase node store adapter tests passed');
