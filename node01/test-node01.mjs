@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createNode01Server } from './server.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'node01-test-'));
+await assert.rejects(() => createNode01Server({ root: path.join(root, 'unsafe'), host: '0.0.0.0', port: 0 }), /NODE01_CONTROL_TOKEN_REQUIRED/);
 const token = 'test-node01-token';
 const app = await createNode01Server({ root, token, host: '127.0.0.1', port: 0 });
 const base = 'http://127.0.0.1:' + app.address.port;
@@ -45,6 +46,20 @@ try {
   const saved = JSON.parse(await fs.readFile(path.join(root, 'jobs.json'), 'utf8'));
   assert.equal(saved[0].status, 'succeeded');
   console.log('NODE01_DURABLE_JOBS_TEST=PASS');
+
+  const recoveryRoot = path.join(root, 'recovery');
+  await fs.mkdir(recoveryRoot, { recursive: true });
+  const interruptedId = '11111111-1111-4111-8111-111111111111';
+  await fs.writeFile(path.join(recoveryRoot, 'jobs.json'), JSON.stringify([{ id: interruptedId, task: 'node.inspect', input: {}, status: 'running', logs: [] }]));
+  const recovered = await createNode01Server({ root: recoveryRoot, token, host: '127.0.0.1', port: 0 });
+  try {
+    await recovered.idle();
+    response = await fetch('http://127.0.0.1:' + recovered.address.port + '/api/v1/jobs/' + interruptedId, { headers: auth });
+    const recoveredJob = await response.json();
+    assert.equal(recoveredJob.status, 'succeeded');
+    assert.ok(recoveredJob.recovered_at);
+    console.log('NODE01_RESTART_RECOVERY_TEST=PASS');
+  } finally { await recovered.close(); }
 } finally {
   await app.close();
   await fs.rm(root, { recursive: true, force: true });
