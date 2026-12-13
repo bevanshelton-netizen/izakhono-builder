@@ -52,7 +52,21 @@ function renderNodeOperations(fleet,queue) {
     const details=document.createElement("p");
     const seen=node.last_seen_at?new Date(node.last_seen_at).toLocaleString():"No heartbeat received";
     details.textContent="State: "+(node.state||"unknown")+" · Health: "+(node.health||"unknown")+" · Security: "+(node.security_posture||"unknown")+" · Last heartbeat: "+seen;
-    card.append(title,details);nodeList.append(card);
+    const attestation=node.metadata?.security_attestation;
+    if(attestation?.status==="owner_attested")details.textContent+=" · Owner-attested; not independently verified";
+    card.append(title,details);
+    if(node.security_posture!=="ready"&&!["draining","offline"].includes(node.state)){
+      const actions=document.createElement("div");actions.className="ops-card-actions";
+      const attest=document.createElement("button");attest.type="button";attest.textContent="Complete security review";
+      attest.addEventListener("click",async()=>{
+        const confirmed=window.confirm("Confirm that this node has been checked for: non-root runtime; strong control token; dedicated node token; HTTPS-only outbound agent; loopback-only inbound binding; typed task allowlist; no shell execution; persistent data volume; bounded logs. This records an owner attestation, not independent verification.");
+        if(!confirmed)return;attest.disabled=true;
+        try{await nodeControl("/api/nodes/"+encodeURIComponent(node.node_id)+"/security","POST",{attestation:{non_root_runtime:true,strong_node_control_token:true,dedicated_agent_token:true,https_outbound_only:true,loopback_ingress:true,typed_task_allowlist:true,no_shell_execution:true,persistent_volume:true,bounded_logs:true}});await refresh();}
+        catch(error){$("#node-register-message").textContent=String(error.message||error);attest.disabled=false;}
+      });
+      actions.append(attest);card.append(actions);
+    }
+    nodeList.append(card);
     const fresh=node.last_seen_at&&Date.now()-Date.parse(node.last_seen_at)<90_000;
     if(node.state==="ready"&&node.health==="healthy"&&node.security_posture==="ready"&&fresh){
       const option=document.createElement("option");option.value=node.node_id;option.textContent=node.node_id;select.append(option);
