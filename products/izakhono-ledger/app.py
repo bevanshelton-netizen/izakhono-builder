@@ -32,14 +32,24 @@ def clean_text(value,field,maxlen=180):
     if not s or len(s)>maxlen: raise ValueError(f"invalid_{field}")
     return s
 
-def money_to_minor(value):
+CURRENCY_MINOR_UNITS = {
+    "ZAR": 2, "USD": 2, "EUR": 2, "GBP": 2,
+    "JPY": 0, "KRW": 0,
+    "BHD": 3, "KWD": 3, "OMR": 3,
+}
+
+def money_to_minor(value, currency="ZAR"):
+    exponent=CURRENCY_MINOR_UNITS.get(str(currency or "").upper())
+    if exponent is None: raise ValueError("unsupported_currency")
     try:
         d=Decimal(str(value))
-    except InvalidOperation:
+    except (InvalidOperation, ValueError):
         raise ValueError("invalid_amount")
     if not d.is_finite(): raise ValueError("invalid_amount")
-    minor=(d*100).quantize(Decimal("1"))
-    if minor != d*100: raise ValueError("amount_must_have_max_2_decimals")
+    scale=Decimal(10) ** exponent
+    scaled=d*scale
+    minor=scaled.quantize(Decimal("1"))
+    if minor != scaled: raise ValueError(f"amount_exceeds_currency_precision:{exponent}")
     n=int(minor)
     if n<=0 or n>10**15: raise ValueError("invalid_amount")
     return n
@@ -91,6 +101,7 @@ def create_account(db,entity_id,code,name,account_type,currency="ZAR"):
     name=clean_text(name,"name")
     account_type=clean_slug(account_type,"account_type")
     currency=clean_text(currency,"currency",3).upper()
+    if currency not in CURRENCY_MINOR_UNITS: raise ValueError("unsupported_currency")
     if account_type not in {"asset","liability","equity","income","expense"}:
         raise ValueError("invalid_account_type")
     account_id="acct_"+uuid.uuid4().hex
@@ -104,6 +115,7 @@ def post_transaction(db,entity_id,reference,description,currency,lines):
     reference=clean_text(reference,"reference",120)
     description=clean_text(description,"description",240)
     currency=clean_text(currency or "ZAR","currency",3).upper()
+    if currency not in CURRENCY_MINOR_UNITS: raise ValueError("unsupported_currency")
     if not isinstance(lines,list) or len(lines)<2:
         raise ValueError("at_least_two_postings_required")
 
@@ -113,7 +125,7 @@ def post_transaction(db,entity_id,reference,description,currency,lines):
         account_code=clean_slug(line.get("account_code"),"account_code")
         side=str(line.get("side") or "").strip().lower()
         if side not in {"debit","credit"}: raise ValueError("invalid_posting_side")
-        amount_minor=money_to_minor(line.get("amount"))
+        amount_minor=money_to_minor(line.get("amount"),currency)
         account=db.execute("SELECT * FROM accounts WHERE entity_id=? AND code=? AND status='active'",
                            (entity_id,account_code)).fetchone()
         if not account: raise ValueError(f"account_not_found:{account_code}")
@@ -130,6 +142,10 @@ def post_transaction(db,entity_id,reference,description,currency,lines):
         rows=db.execute("""SELECT p.id,p.account_id,p.side,p.amount_minor,a.code AS account_code
                            FROM postings p JOIN accounts a ON a.id=p.account_id
                            WHERE p.transaction_id=? ORDER BY p.id""",(existing["id"],)).fetchall()
+        requested=sorted((account["code"],side,amount_minor) for account,side,amount_minor in normalized)
+        recorded=sorted((row["account_code"],row["side"],int(row["amount_minor"])) for row in rows)
+        if existing["description"]!=description or existing["currency"]!=currency or requested!=recorded:
+            raise ValueError("idempotency_reference_conflict")
         return existing,rows,True
 
     txid="txn_"+uuid.uuid4().hex; ts=now_iso()

@@ -1,11 +1,42 @@
 export const CREATOR_PLATFORM_FEE_BPS=1000;
+export const PERMITTED_CREATOR_DEDUCTION_TYPES=new Set([
+  'refund','chargeback','processor_fee','tax_remitted','third_party_rights_licence'
+]);
 
-export function creatorSplit(grossMinor,{feeBps=CREATOR_PLATFORM_FEE_BPS}={}){
+export function creatorSplit(grossMinor,{deductions=[],feeBps=CREATOR_PLATFORM_FEE_BPS,agreementReference,approvedOverride=false}={}){
   const gross=Number(grossMinor),bps=Number(feeBps);
-  if(!Number.isInteger(gross)||gross<0)throw new Error('grossMinor must be a non-negative integer');
+  if(!Number.isSafeInteger(gross)||gross<0)throw new Error('grossMinor must be a non-negative safe integer');
   if(!Number.isInteger(bps)||bps<0||bps>10000)throw new Error('feeBps must be between 0 and 10000');
-  const platform=Math.round(gross*bps/10000);
-  return {gross_minor:gross,platform_fee_minor:platform,creator_minor:gross-platform,fee_bps:bps};
+  if(bps!==CREATOR_PLATFORM_FEE_BPS&&!canOverrideCreatorFee({agreementReference,approved:approvedOverride})) {
+    throw new Error('creator_fee_override_requires_approved_written_agreement');
+  }
+  if(!Array.isArray(deductions))throw new Error('deductions must be an array');
+  let deductionTotal=0n;
+  const normalized=deductions.map((item)=>{
+    if(!item||typeof item!=='object')throw new Error('invalid_deduction');
+    const type=String(item.type||'').trim();
+    const amount=Number(item.amount_minor);
+    const reference=String(item.reference||'').trim();
+    if(!PERMITTED_CREATOR_DEDUCTION_TYPES.has(type))throw new Error('unpermitted_creator_deduction');
+    if(!Number.isSafeInteger(amount)||amount<0)throw new Error('deduction_amount_must_be_a_non_negative_safe_integer');
+    if(!reference)throw new Error('deduction_reference_required');
+    deductionTotal+=BigInt(amount);
+    return {type,amount_minor:amount,reference};
+  });
+  if(deductionTotal>BigInt(gross))throw new Error('deductions_exceed_gross_receipts');
+  const distributable=BigInt(gross)-deductionTotal;
+  // Round the platform fee to the nearest minor unit; the creator receives the exact remainder.
+  const platform=(distributable*BigInt(bps)+5000n)/10000n;
+  const creator=distributable-platform;
+  return {
+    gross_minor:gross,
+    permitted_deductions_minor:Number(deductionTotal),
+    deductions:normalized,
+    distributable_minor:Number(distributable),
+    platform_fee_minor:Number(platform),
+    creator_minor:Number(creator),
+    fee_bps:bps
+  };
 }
 
 export function classifyRevenue(input={}){
