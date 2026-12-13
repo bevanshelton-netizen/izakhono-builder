@@ -83,4 +83,23 @@ jobs:
           git config user.name 'IZAKHONO Continuous Execution'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'chore(autonomy): persist continuous execution state'
-          git push
+          # Other authorised workflows may advance main while this run executes.
+          # Rebase this state-only commit onto the newest main before publishing.
+          published=false
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git rebase -X theirs origin/main; then
+              git rebase --abort
+              echo 'Execution-state rebase conflicted; refusing to overwrite main.'
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              published=true
+              break
+            fi
+            sleep $((attempt * 2))
+          done
+          if [ "$published" != "true" ]; then
+            echo 'Could not publish execution state after three safe attempts.'
+            exit 1
+          fi
