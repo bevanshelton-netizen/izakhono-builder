@@ -26,15 +26,18 @@ trap 'rm -f "$tmp"; unset AGENT_TOKEN' EXIT
 {
   seen_id=0
   seen_token=0
+  seen_endpoint=0
   while IFS= read -r line || [[ -n "$line" ]]; do
     case "$line" in
       NODE01_NODE_ID=*) printf 'NODE01_NODE_ID=%s\n' "$NODE_ID"; seen_id=1 ;;
       NODE01_AGENT_TOKEN=*) printf 'NODE01_AGENT_TOKEN=%s\n' "$AGENT_TOKEN"; seen_token=1 ;;
+      IZAKHONO_CONTROL_PLANE_URL=*) printf 'IZAKHONO_CONTROL_PLANE_URL=https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api\n'; seen_endpoint=1 ;;
       *) printf '%s\n' "$line" ;;
     esac
   done < "$ENV_FILE"
   [[ "$seen_id" -eq 1 ]] || printf 'NODE01_NODE_ID=%s\n' "$NODE_ID"
   [[ "$seen_token" -eq 1 ]] || printf 'NODE01_AGENT_TOKEN=%s\n' "$AGENT_TOKEN"
+  [[ "$seen_endpoint" -eq 1 ]] || printf 'IZAKHONO_CONTROL_PLANE_URL=https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api\n'
 } > "$tmp"
 chmod 600 "$tmp"
 mv "$tmp" "$ENV_FILE"
