@@ -96,6 +96,20 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     return {ok:true,job:result.job||null};
   }
 
+  async function complete(headers,input={}) {
+    const nodeId=clean(input.node_id,120),jobId=clean(input.job_id,64),leaseOwner=clean(input.agent_instance,120);
+    if(!nodeId || !jobId || !leaseOwner || !nodeAuth(headers,nodeId)) return {ok:false,status:401,reason:'node_authentication_required'};
+    const outcome=input.status==='succeeded'?'succeeded':input.status==='failed'?'failed':'';
+    if(!outcome) return {ok:false,status:400,reason:'invalid_job_outcome'};
+    const resultValue=input.result && typeof input.result==='object' && !Array.isArray(input.result)?input.result:null;
+    if(resultValue && Buffer.byteLength(JSON.stringify(resultValue),'utf8')>16_384) return {ok:false,status:413,reason:'job_result_too_large'};
+    const result=await store.finishJob(jobId,nodeId,leaseOwner,{status:outcome,result:resultValue,error_code:clean(input.error_code,80)||null});
+    if(!result.ok) return {ok:false,status:503,reason:result.reason};
+    if(!result.job) return {ok:false,status:409,reason:'job_lease_not_owned_or_not_running'};
+    await store.appendJobEvent({job_id:jobId,node_id:nodeId,event_type:outcome==='succeeded'?'job.succeeded':'job.failed',correlation_id:result.job.correlation_id,payload:{attempts:result.job.attempts,error_code:result.job.error_code}});
+    return {ok:true,job:result.job};
+  }
+
   async function list(headers,input={}) {
     if(!controlAuth(headers)) return {ok:false,status:401,reason:'control_authentication_required'};
     const result=await store.listJobs({nodeId:clean(input.node_id,120)||null,limit:input.limit});
@@ -110,5 +124,5 @@ export function createPersistentNodeJobs({ store, controlToken = process.env.IZA
     return !result.ok?{ok:false,status:503,reason:result.reason}:result.job?{ok:true,job:result.job}:{ok:false,status:404,reason:'job_not_found'};
   }
 
-  return {submit,approve,cancel,claim,list,get,contract:{persistence:store?.contract?.persistence||'unknown',allowlistedTasks:[...ALLOWED]}};
+  return {submit,approve,cancel,claim,complete,list,get,contract:{persistence:store?.contract?.persistence||'unknown',allowlistedTasks:[...ALLOWED]}};
 }
