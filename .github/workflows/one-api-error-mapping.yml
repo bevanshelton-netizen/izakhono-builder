@@ -1,0 +1,23 @@
+name: IZAKHONO ONE API Error Mapping
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/izakhono-one-api/**"
+      - ".github/workflows/one-api-error-mapping.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/izakhono-one-api/**"
+      - ".github/workflows/one-api-error-mapping.yml"
+permissions:
+  contents: read
+jobs:
+  error-mapping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run API error classification tests
+        run: node --test supabase/functions/izakhono-one-api/tests/error-mapping.test.mjs
