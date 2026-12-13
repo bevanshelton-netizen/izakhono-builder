@@ -27,4 +27,13 @@ assert.equal(agent.getState().failures, 0);
 await agent.stop();
 assert.equal(agent.getState().running, false);
 assert.throws(() => createOutboundHeartbeatAgent({}), /CONFIGURATION_INVALID/);
+assert.throws(() => createOutboundHeartbeatAgent({
+  baseUrl: 'http://control.example.test', nodeId: 'node01', token: 'secret'
+}), /CONFIGURATION_INVALID/);
+assert.throws(() => createOutboundHeartbeatAgent({
+  baseUrl: 'https://user:password@control.example.test', nodeId: 'node01', token: 'secret'
+}), /CONFIGURATION_INVALID/);
+assert.throws(() => createOutboundHeartbeatAgent({
+  baseUrl: 'https://control.example.test', nodeId: '../other-node', token: 'secret'
+}), /CONFIGURATION_INVALID/);
 console.log('NODE01_OUTBOUND_HEARTBEAT_TEST=PASS');
