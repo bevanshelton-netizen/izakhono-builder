@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 function cleanBase(value) {
   return String(value || '').trim().replace(/\/+$/, '');
 }
@@ -58,6 +60,15 @@ export function createSupabaseNodeStore({ url = process.env.SUPABASE_URL, key = 
 
   return {
     contract: { available, persistence: 'supabase', schema, sideEffects: 'explicit_adapter_only', secretConfigured: Boolean(secret) },
+    async verifyAgentCredential(nodeId, token) {
+      if (!nodeId || !token) return { ok:true, valid:false };
+      const result = await request(`${base}/rest/v1/node_agent_credentials?select=token_hash&node_id=eq.${encodeURIComponent(nodeId)}&active=eq.true&revoked_at=is.null&limit=1`);
+      if (!result.ok) return { ok:false, valid:false, reason:result.reason, status:result.status };
+      const stored=String(result.body?.[0]?.token_hash||'');
+      const supplied=crypto.createHash('sha256').update(String(token)).digest('hex');
+      const a=Buffer.from(stored),b=Buffer.from(supplied);
+      return {ok:true,valid:a.length===b.length&&a.length>0&&crypto.timingSafeEqual(a,b)};
+    },
     async read(nodeId) {
       const id = encodeURIComponent(String(nodeId || '').trim());
       if (!id) return { ok: false, reason: 'node_id_required', sideEffects: false };
