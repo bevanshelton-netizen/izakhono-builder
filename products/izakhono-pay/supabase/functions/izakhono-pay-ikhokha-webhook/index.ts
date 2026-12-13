@@ -187,6 +187,7 @@ Deno.serve(async (req: Request) => {
       event_id: eventRecordId,
       transaction_id: processed.transaction_id || null,
       payment_status: processed.payment_status || authoritative.status,
+      activation: processed.activation || { status: "not_applicable" },
       webhook_status: paymentStatus,
       authoritative_status: authoritative.status,
       response_code: responseCode,
