@@ -22,7 +22,10 @@ const store = createSupabaseRuntimeStore({
   fetchImpl
 });
 assert.equal(store.contract.available, true);
-assert.equal(store.contract.table, 'service_runtime_state');
+assert.equal(store.contract.table, 'one.service_runtime_state');
+assert.equal(store.contract.schema, 'public');
+assert.equal(store.contract.transport, 'restricted-service-role-rpc');
+assert.equal(store.contract.rpc, 'iz_one_service_runtime_read');
 assert.equal(store.contract.access, 'read-only');
 
 const result = await store.list();
@@ -33,8 +36,10 @@ assert.equal(result.rows[1].service_slug, 'nav');
 assert.equal(result.rows[1].state, 'verified');
 assert.deepEqual(result.rows[2].metadata, {});
 assert.equal(calls.length, 1);
-assert.equal(calls[0].options.method, 'GET');
-assert.equal(calls[0].options.headers['accept-profile'], 'one');
+assert.equal(calls[0].options.method, 'POST');
+assert.equal(calls[0].options.headers['accept-profile'], 'public');
+assert.equal(calls[0].options.headers['content-profile'], 'public');
+assert.equal(calls[0].options.body, '{}');
 assert.equal(calls[0].options.headers.apikey, 'test-service-role-key');
 assert.match(calls[0].url, /service_runtime_state\?select=/);
 
