@@ -31,7 +31,7 @@ jobs:
           for (const token of ['SUPABASE_SECRET_KEYS.default','CALLBACK_HTML','callbackRequest','fortressRoute','fortressHealth','fortressReplay','faisready_professional_exam_leads','izakhono_fabric_external_events','izakhono_fabric_external_opportunities']) {
             if (!s.includes(token)) throw new Error('Required reconciled capability missing: ' + token);
           }
-          const map = s.match(/const fabricPlatforms:[\\s\\S]*?const exactFabricOrigins/);
-          if (!map || (map[0].match(/^\\s{2}"[^"]+"\\s*:/gm) || []).length < 25) throw new Error('Public platform allowlist is incomplete');
+          const map = s.match(/const fabricPlatforms:[\s\S]*?const exactFabricOrigins/);
+          if (!map || (map[0].match(/^\s{2}"[^"]+"\s*:/gm) || []).length < 25) throw new Error('Public platform allowlist is incomplete');
           console.log('Gateway source contract checks passed');
           NODE
