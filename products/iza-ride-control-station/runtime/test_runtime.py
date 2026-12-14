@@ -35,7 +35,7 @@ class RuntimeTests(unittest.TestCase):
  def test_handler_applies_idle_socket_timeout(self):
   left,right=socket.socketpair()
   try:
-   handler=server.Handler.__new__(server.Handler); handler.connection=left; handler.setup()
+   handler=server.Handler.__new__(server.Handler); handler.request=left; handler.setup()
    self.assertEqual(left.gettimeout(),server.REQUEST_SOCKET_TIMEOUT_SECONDS)
    handler.rfile.close(); handler.wfile.close()
   finally:
