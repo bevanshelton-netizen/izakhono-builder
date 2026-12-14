@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/node-runtime-heartbeat.schema.json",
+  "title": "IZAKHONO Logical Node Runtime Heartbeat",
+  "description": "A signed, short-lived readiness report from a replaceable execution host for a logical software node. This report never establishes ownership or grants deployment authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "logicalNodeId", "bindingId", "hostResourceId", "observedAt", "sequence", "releaseId", "runtime", "checks"],
+  "properties": {
+    "schema": { "const": "izakhono.node-runtime-heartbeat/v1" },
+    "logicalNodeId": { "enum": ["NODE01", "NODE02", "NODE03", "NODE04"] },
+    "bindingId": { "type": "string", "minLength": 8, "maxLength": 128 },
+    "hostResourceId": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "observedAt": { "type": "string", "format": "date-time" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "releaseId": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["containerRuntime", "runtimeVersion", "architecture"],
+      "properties": {
+        "containerRuntime": { "enum": ["docker", "podman", "other"] },
+        "runtimeVersion": { "type": "string", "minLength": 1 },
+        "architecture": { "enum": ["amd64", "arm64", "other"] },
+        "uptimeSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent", "runtime", "storage", "network", "serviceHealth"],
+      "properties": {
+        "agent": { "enum": ["pass", "fail"] },
+        "runtime": { "enum": ["pass", "fail"] },
+        "storage": { "enum": ["pass", "fail"] },
+        "network": { "enum": ["pass", "fail"] },
+        "serviceHealth": { "enum": ["pass", "fail"] }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["keyId", "algorithm", "value"],
+      "properties": {
+        "keyId": { "type": "string", "minLength": 1 },
+        "algorithm": { "enum": ["ed25519"] },
+        "value": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
