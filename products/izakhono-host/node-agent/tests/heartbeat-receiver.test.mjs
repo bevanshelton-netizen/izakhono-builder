@@ -113,11 +113,14 @@ test('health endpoint reports receiver availability', async () => {
 test('accepts a valid signed heartbeat and writes an audit record', async () => {
   const response = await signedRequest(validPayload());
   assert.equal(response.status, 202);
-  assert.equal((await response.json()).accepted, true);
+  const acknowledgement = await response.json();
+  assert.equal(acknowledgement.accepted, true);
+  assert.equal(acknowledgement.readiness, 'READY');
   const lines = fs.readFileSync(auditPath, 'utf8').trim().split('\n');
   const event = JSON.parse(lines.at(-1));
   assert.equal(event.logicalNodeId, 'NODE01');
   assert.equal(event.hostResourceId, approvedBinding.hostResourceId);
+  assert.equal(event.readiness, 'READY');
   assert.match(event.payloadSha256, /^[a-f0-9]{64}$/);
 });
 
@@ -147,4 +150,13 @@ test('rejects stale heartbeat payloads', async () => {
   const response = await signedRequest(payload);
   assert.equal(response.status, 422);
   assert.equal((await response.json()).error, 'stale heartbeat payload');
+});
+
+test('accepts a degraded heartbeat as NOT_READY, not READY', async () => {
+  const payload = validPayload();
+  payload.health = 'degraded';
+  payload.checks.persistentStorageReady = false;
+  const response = await signedRequest(payload);
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).readiness, 'NOT_READY');
 });
