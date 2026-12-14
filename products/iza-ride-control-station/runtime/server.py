@@ -21,7 +21,7 @@ ROLE_SECRETS={
  "dispatch":os.getenv("IZA_RIDE_DISPATCH_HMAC_SECRET",""),
  "scanner":os.getenv("IZA_RIDE_SCANNER_HMAC_SECRET",""),
 }
-MAX_BODY=256*1024; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
+MAX_BODY=256*1024; REQUEST_SOCKET_TIMEOUT_SECONDS=15; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
 SAFE_AUTOMATIC_ACTIONS={"notify_requester_of_unavailability","queue_for_safe_retry","close_expired_offer","record_dispatch_decision","announce_navigation_unavailable","record_route_change","hold_financial_posting","request_trip_state_reconciliation","preserve_event","preserve_relevant_evidence","restrict_sensitive_data_access","pause_affected_workflow","disable_affected_capability","retry_with_backoff","notify_duty_channel","classify_request","send_policy_approved_response","create_case_if_unresolved","refresh_provider_eligibility_cache","record_provider_status","block_provider_from_new_assignments","notify_provider_and_operations"}
 ID_RE=re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
 SCHEMA="""
@@ -50,6 +50,9 @@ def require_worker_identity(worker):
 def canonical_signature(secret,timestamp,nonce,method,path,body):
  digest=hashlib.sha256(body).hexdigest(); msg=f"{timestamp}.{nonce}.{method.upper()}.{path}.{digest}".encode(); return hmac.new(secret.encode(),msg,hashlib.sha256).hexdigest()
 class Handler(BaseHTTPRequestHandler):
+ def setup(self):
+  super().setup()
+  self.connection.settimeout(REQUEST_SOCKET_TIMEOUT_SECONDS)
  server_version="IZAKHONO-ControlStation/0.1"
  def log_message(self,fmt,*args): print(f"{self.log_date_time_string()} {self.command} {self.path.split('?')[0]}")
  def send_json(self,status,value):
