@@ -80,7 +80,7 @@
       "slug": "people",
       "name": "PEOPLE",
       "category": "People & Discovery",
-      "description": "Discover public people profiles, creators and professionals through CONNECTA. Search profiles, view introductions and portfolios, and build relationships by choice.",
+      "description": "Discover public people profiles, creators and professionals through CONNECTA. Search profiles, read introductions and bios, and build relationships by choice.",
       "status": "external-resilience",
       "publicUrl": "../connecta/?panel=people",
       "featured": true,
