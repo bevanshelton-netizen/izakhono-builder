@@ -279,9 +279,19 @@ class Handler(BaseHTTPRequestHandler):
    c.execute("UPDATE jobs SET status=?,available_at=?,lease_owner=NULL,lease_until=NULL,last_error=?,updated_at=? WHERE id=?",(status,now if dead else now+delay,error,now,jid))
    audit(c,row["entity_id"],row["event_id"],worker,"JOB_DEAD_LETTERED" if dead else "JOB_RETRY_SCHEDULED",{"job_id":jid,"attempt":row["attempts"],"delay_seconds":0 if dead else delay,"error":error}); c.commit()
   self.send_json(200,{"retried":not dead,"dead_lettered":dead,"delay_seconds":0 if dead else delay})
+def validate_role_secrets(secrets):
+ required=("ingress","policy","worker","registry","reviewer","dispatch","scanner")
+ if not isinstance(secrets,dict) or any(not isinstance(secrets.get(role),str) or len(secrets[role])<32 for role in required):
+  raise ValueError("all seven role HMAC secrets must be present and at least 32 characters")
+ values=[secrets[role] for role in required]
+ if len(set(values))!=len(required):
+  raise ValueError("each runtime role must use a distinct HMAC secret")
+ return True
 def main():
- if any(not secret or len(secret)<32 for secret in ROLE_SECRETS.values()):
-  raise SystemExit("Set all seven separate ingress, policy, worker, registry, reviewer, dispatch and scanner HMAC secrets (each at least 32 characters).")
+ try:
+  validate_role_secrets(ROLE_SECRETS)
+ except ValueError as e:
+  raise SystemExit(str(e))
  if not valid_id(WORKER_ID):
   raise SystemExit("Set IZA_RIDE_WORKER_ID to the one worker principal authorized on this runtime.")
  initialize(); print(f"IZA RIDE private runtime listening on {HOST}:{PORT}"); ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
