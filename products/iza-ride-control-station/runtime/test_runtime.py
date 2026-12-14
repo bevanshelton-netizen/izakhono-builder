@@ -32,6 +32,15 @@ class RuntimeTests(unittest.TestCase):
   except HTTPError as e: return e.code,json.loads(e.read())
  def event(self,eid):
   return {"entity_id":"iza-ride","event_id":eid,"event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}
+ def test_runtime_requires_seven_distinct_role_secrets(self):
+  valid={role:(role+"-secret-")*4 for role in ("ingress","policy","worker","registry","reviewer","dispatch","scanner")}
+  self.assertTrue(server.validate_role_secrets(valid))
+  duplicate=dict(valid); duplicate["scanner"]=duplicate["dispatch"]
+  with self.assertRaisesRegex(ValueError,"distinct HMAC secret"):
+   server.validate_role_secrets(duplicate)
+  short=dict(valid); short["reviewer"]="too-short"
+  with self.assertRaisesRegex(ValueError,"at least 32 characters"):
+   server.validate_role_secrets(short)
  def test_health(self):
   with urlopen(self.base+"/healthz") as r: self.assertEqual(r.status,200)
  def test_ingress_idempotency(self):
