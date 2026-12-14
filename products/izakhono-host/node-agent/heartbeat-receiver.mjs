@@ -19,39 +19,38 @@ function json(res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': body.length });
   res.end(body);
 }
-
 function loadBindings() {
   const parsed = JSON.parse(fs.readFileSync(BINDINGS_FILE, 'utf8'));
   if (!Array.isArray(parsed.bindings)) throw new Error('bindings must be an array');
   return new Map(parsed.bindings.map(item => [item.logicalNodeId, item]));
 }
-
 function safeEqualHex(actual, expected) {
   if (!/^[a-f0-9]{64}$/i.test(actual || '') || !/^[a-f0-9]{64}$/i.test(expected || '')) return false;
   return crypto.timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
 }
-
 function appendAudit(event) {
   fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true, mode: 0o750 });
   fs.appendFileSync(AUDIT_FILE, JSON.stringify(event) + '\n', { mode: 0o640 });
 }
-
 function validatePayload(payload, binding) {
   if (!payload || payload.contract !== 'izakhono.node-heartbeat/v1') return 'unsupported heartbeat contract';
   if (payload.node?.id !== binding.logicalNodeId) return 'logical node identity mismatch';
   if (!['healthy', 'degraded'].includes(payload.health)) return 'invalid health state';
-  if (!payload.checks || typeof payload.checks !== 'object') return 'missing health checks';
+  if (!payload.node?.hostname || !payload.node?.architecture || !payload.node?.platform || !payload.node?.agentRuntime) return 'incomplete runtime identity';
+  if (!Number.isInteger(payload.node?.uptimeSeconds) || payload.node.uptimeSeconds < 0) return 'invalid node uptime';
+  if (!payload.runtime || typeof payload.runtime.ready !== 'boolean' || typeof payload.runtime.containerRuntime !== 'string') return 'invalid runtime status';
+  const requiredChecks = ['nodeReachable', 'persistentStorageReady', 'containerRuntimeReady', 'monitoringOnline'];
+  if (!payload.checks || requiredChecks.some(key => typeof payload.checks[key] !== 'boolean')) return 'invalid health checks';
   if (typeof payload.timestamp !== 'string' || !Number.isFinite(Date.parse(payload.timestamp))) return 'invalid observed timestamp';
-  const age = Math.abs(Date.now() - Date.parse(payload.timestamp)) / 1000;
-  if (age > MAX_SKEW_SECONDS) return 'stale heartbeat payload';
-  if (!payload.node?.hostname || !payload.node?.architecture) return 'incomplete runtime identity';
+  if (Math.abs(Date.now() - Date.parse(payload.timestamp)) / 1000 > MAX_SKEW_SECONDS) return 'stale heartbeat payload';
+  if (!binding.hostResourceId || typeof binding.hostResourceId !== 'string') return 'binding has no verified host resource ID';
   return null;
 }
 
 const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/healthz') return json(res, 200, { ok: true, service: 'izakhono-node-heartbeat-receiver' });
   if (req.method !== 'POST' || req.url !== '/v1/heartbeats') return json(res, 404, { error: 'not_found' });
-  if (!SECRET) return json(res, 503, { error: 'receiver_secret_not_configured' });
+  if (!SECRET || Buffer.byteLength(SECRET) < 32) return json(res, 503, { error: 'receiver_secret_not_configured' });
 
   const chunks = [];
   let size = 0;
