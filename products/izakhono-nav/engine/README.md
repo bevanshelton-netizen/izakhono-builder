@@ -24,3 +24,8 @@ curl http://127.0.0.1:8788/health
 ```
 
 It can run on any approved Runtime Fabric target. NODE01 is not required.
+
+
+## Browser-origin security
+
+CORS is default-deny. Browser origins are accepted only when they exactly match an entry in `NAV_ALLOWED_ORIGINS`; an empty or missing allowlist grants no cross-origin browser access. Do not use wildcard origins. Same-origin requests remain available through the NAV edge. The engine test suite covers empty allowlists, exact matches, and rejected origins.
