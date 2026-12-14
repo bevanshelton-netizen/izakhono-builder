@@ -77,6 +77,27 @@
       "publicUrl": "../faisready/"
     },
     {
+      "slug": "people",
+      "name": "PEOPLE",
+      "category": "People & Discovery",
+      "description": "Discover public people profiles, creators and professionals through CONNECTA. Search profiles, view introductions and portfolios, and build relationships by choice.",
+      "status": "external-resilience",
+      "publicUrl": "../connecta/?panel=people",
+      "featured": true,
+      "integration": {
+        "mode": "connecta-feature-route",
+        "endpoint": "../connecta/?panel=people",
+        "engineIndependent": true,
+        "sourceOfTruth": "products/izakhono-social",
+        "publicRouteStatus": "not-yet-verified",
+        "privacy": {
+          "tracking": false,
+          "profiling": false,
+          "advertisingIdentifiers": false
+        }
+      }
+    },
+    {
       "slug": "connecta",
       "name": "CONNECTA",
       "category": "Community",
