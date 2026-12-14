@@ -53,7 +53,7 @@ function signedRequest(payload, { nonce = crypto.randomBytes(24).toString('hex')
   const body = Buffer.from(JSON.stringify(payload));
   const timestamp = String(Math.floor(Date.now() / 1000));
   const signature = crypto.createHmac('sha256', secret)
-    .update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.'), body])).digest('hex');
+    .update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'), body])).digest('hex');
   return fetch(baseUrl + '/v1/heartbeats', {
     method: 'POST',
     headers: {
