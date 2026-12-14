@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const PORT = Number(process.env.IZAKHONO_HEARTBEAT_RECEIVER_PORT || 9192);
+const HOST = process.env.IZAKHONO_HEARTBEAT_RECEIVER_HOST || '127.0.0.1';
+const SECRET = process.env.IZAKHONO_HEARTBEAT_HMAC_SECRET || '';
+const BINDINGS_FILE = process.env.IZAKHONO_NODE_BINDINGS_FILE || '/etc/izakhono/node-bindings.json';
+const AUDIT_FILE = process.env.IZAKHONO_HEARTBEAT_AUDIT_FILE || '/var/lib/izakhono-node/heartbeat-audit.jsonl';
+const MAX_SKEW_SECONDS = Number(process.env.IZAKHONO_HEARTBEAT_MAX_SKEW_SECONDS || 120);
+const MAX_BODY_BYTES = 32768;
+const seenNonces = new Map();
+
+function json(res, status, value) {
+  const body = Buffer.from(JSON.stringify(value));
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': body.length });
+  res.end(body);
+}
+
+function loadBindings() {
+  const parsed = JSON.parse(fs.readFileSync(BINDINGS_FILE, 'utf8'));
+  if (!Array.isArray(parsed.bindings)) throw new Error('bindings must be an array');
+  return new Map(parsed.bindings.map(item => [item.logicalNodeId, item]));
+}
+
+function safeEqualHex(actual, expected) {
+  if (!/^[a-f0-9]{64}$/i.test(actual || '') || !/^[a-f0-9]{64}$/i.test(expected || '')) return false;
+  return crypto.timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
+}
+
+function appendAudit(event) {
+  fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true, mode: 0o750 });
+  fs.appendFileSync(AUDIT_FILE, JSON.stringify(event) + '\n', { mode: 0o640 });
+}
+
+function validatePayload(payload, binding) {
+  if (!payload || payload.contract !== 'izakhono.node-heartbeat/v1') return 'unsupported heartbeat contract';
+  if (payload.node?.id !== binding.logicalNodeId) return 'logical node identity mismatch';
+  if (!['healthy', 'degraded'].includes(payload.health)) return 'invalid health state';
+  if (!payload.checks || typeof payload.checks !== 'object') return 'missing health checks';
+  if (typeof payload.timestamp !== 'string' || !Number.isFinite(Date.parse(payload.timestamp))) return 'invalid observed timestamp';
+  const age = Math.abs(Date.now() - Date.parse(payload.timestamp)) / 1000;
+  if (age > MAX_SKEW_SECONDS) return 'stale heartbeat payload';
+  if (!payload.node?.hostname || !payload.node?.architecture) return 'incomplete runtime identity';
+  return null;
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === '/healthz') return json(res, 200, { ok: true, service: 'izakhono-node-heartbeat-receiver' });
+  if (req.method !== 'POST' || req.url !== '/v1/heartbeats') return json(res, 404, { error: 'not_found' });
+  if (!SECRET) return json(res, 503, { error: 'receiver_secret_not_configured' });
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) return json(res, 413, { error: 'body_too_large' });
+    chunks.push(chunk);
+  }
+  const body = Buffer.concat(chunks);
+  const timestamp = req.headers['x-izakhono-timestamp'];
+  const nonce = req.headers['x-izakhono-nonce'];
+  const signature = req.headers['x-izakhono-signature'];
+  const nodeId = req.headers['x-izakhono-node-id'];
+  const bindingId = req.headers['x-izakhono-binding-id'];
+  const stamp = Number(timestamp);
+
+  if (!Number.isInteger(stamp) || Math.abs(Date.now() / 1000 - stamp) > MAX_SKEW_SECONDS) return json(res, 401, { error: 'request_timestamp_invalid' });
+  if (typeof nonce !== 'string' || !/^[a-f0-9]{32,128}$/i.test(nonce)) return json(res, 401, { error: 'request_nonce_invalid' });
+  for (const [key, expiry] of seenNonces) if (expiry < Date.now()) seenNonces.delete(key);
+  if (seenNonces.has(nonce)) return json(res, 401, { error: 'request_replayed' });
+
+  const expected = crypto.createHmac('sha256', SECRET).update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.'), body])).digest('hex');
+  if (!safeEqualHex(signature, expected)) return json(res, 401, { error: 'signature_invalid' });
+
+  let payload;
+  try { payload = JSON.parse(body.toString('utf8')); } catch { return json(res, 400, { error: 'invalid_json' }); }
+  let bindings;
+  try { bindings = loadBindings(); } catch { return json(res, 503, { error: 'binding_registry_unavailable' }); }
+  const binding = bindings.get(nodeId);
+  if (!binding || binding.status !== 'APPROVED' || binding.bindingId !== bindingId) return json(res, 403, { error: 'binding_not_approved' });
+  const problem = validatePayload(payload, binding);
+  if (problem) return json(res, 422, { error: problem });
+
+  seenNonces.set(nonce, Date.now() + MAX_SKEW_SECONDS * 1000);
+  const event = {
+    schema: 'izakhono.node-heartbeat-acceptance/v1',
+    acceptedAt: new Date().toISOString(),
+    logicalNodeId: binding.logicalNodeId,
+    bindingId: binding.bindingId,
+    hostResourceId: binding.hostResourceId,
+    reportedHostname: payload.node.hostname,
+    releaseId: payload.releaseId || null,
+    health: payload.health,
+    checks: payload.checks,
+    payloadSha256: crypto.createHash('sha256').update(body).digest('hex'),
+    receiver: os.hostname()
+  };
+  try { appendAudit(event); } catch { return json(res, 500, { error: 'audit_write_failed' }); }
+  return json(res, 202, { accepted: true, logicalNodeId: binding.logicalNodeId, bindingId: binding.bindingId, acceptedAt: event.acceptedAt, payloadSha256: event.payloadSha256 });
+});
+
+server.listen(PORT, HOST, () => process.stdout.write(`IZAKHONO heartbeat receiver listening on ${HOST}:${PORT}\n`));
