@@ -85,6 +85,8 @@ const server = http.createServer(async (req, res) => {
   if (problem) return json(res, 422, { error: problem });
 
   seenNonces.set(nonce, Date.now() + MAX_SKEW_SECONDS * 1000);
+  const requiredChecks = ['nodeReachable', 'persistentStorageReady', 'containerRuntimeReady', 'monitoringOnline'];
+  const readiness = payload.health === 'healthy' && payload.runtime.ready && requiredChecks.every(key => payload.checks[key] === true) ? 'READY' : 'NOT_READY';
   const event = {
     schema: 'izakhono.node-heartbeat-acceptance/v1',
     acceptedAt: new Date().toISOString(),
@@ -94,12 +96,13 @@ const server = http.createServer(async (req, res) => {
     reportedHostname: payload.node.hostname,
     releaseId: payload.releaseId || null,
     health: payload.health,
+    readiness,
     checks: payload.checks,
     payloadSha256: crypto.createHash('sha256').update(body).digest('hex'),
     receiver: os.hostname()
   };
   try { appendAudit(event); } catch { return json(res, 500, { error: 'audit_write_failed' }); }
-  return json(res, 202, { accepted: true, logicalNodeId: binding.logicalNodeId, bindingId: binding.bindingId, acceptedAt: event.acceptedAt, payloadSha256: event.payloadSha256 });
+  return json(res, 202, { accepted: true, logicalNodeId: binding.logicalNodeId, bindingId: binding.bindingId, readiness, acceptedAt: event.acceptedAt, payloadSha256: event.payloadSha256 });
 });
 
 server.listen(PORT, HOST, () => process.stdout.write(`IZAKHONO heartbeat receiver listening on ${HOST}:${PORT}\n`));
