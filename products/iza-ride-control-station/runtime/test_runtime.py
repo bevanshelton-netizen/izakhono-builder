@@ -1,4 +1,4 @@
-import json,os,tempfile,time,unittest
+import json,os,socket,tempfile,time,unittest
 from pathlib import Path
 from threading import Thread
 from http.server import ThreadingHTTPServer
@@ -32,6 +32,15 @@ class RuntimeTests(unittest.TestCase):
   except HTTPError as e: return e.code,json.loads(e.read())
  def event(self,eid):
   return {"entity_id":"iza-ride","event_id":eid,"event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}
+ def test_handler_applies_idle_socket_timeout(self):
+  left,right=socket.socketpair()
+  try:
+   handler=server.Handler.__new__(server.Handler); handler.connection=left; handler.setup()
+   self.assertEqual(left.gettimeout(),server.REQUEST_SOCKET_TIMEOUT_SECONDS)
+   handler.rfile.close(); handler.wfile.close()
+  finally:
+   left.close(); right.close()
+
  def test_runtime_requires_seven_distinct_role_secrets(self):
   valid={role:(role+"-secret-")*4 for role in ("ingress","policy","worker","registry","reviewer","dispatch","scanner")}
   self.assertTrue(server.validate_role_secrets(valid))
