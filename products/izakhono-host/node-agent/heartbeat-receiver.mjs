@@ -72,7 +72,7 @@ const server = http.createServer(async (req, res) => {
   for (const [key, expiry] of seenNonces) if (expiry < Date.now()) seenNonces.delete(key);
   if (seenNonces.has(nonce)) return json(res, 401, { error: 'request_replayed' });
 
-  const expected = crypto.createHmac('sha256', SECRET).update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.'), body])).digest('hex');
+  const expected = crypto.createHmac('sha256', SECRET).update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'), body])).digest('hex');
   if (!safeEqualHex(signature, expected)) return json(res, 401, { error: 'signature_invalid' });
 
   let payload;
