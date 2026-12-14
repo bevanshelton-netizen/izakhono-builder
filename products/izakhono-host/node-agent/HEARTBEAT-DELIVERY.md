@@ -28,6 +28,6 @@ The suite starts a temporary loopback receiver and checks health, valid signed a
 
 ## Delivery semantics and limitations
 
-The existing heartbeat-runner invokes the sender with JSON on stdin. The sender signs the exact bytes with HMAC-SHA256 and sends them over HTTPS. The receiver validates freshness, nonce uniqueness, signature, approved binding and payload shape before appending an audit record.
+The existing heartbeat-runner invokes the sender with JSON on stdin. The sender signs the timestamp, nonce, logical NODE ID, binding ID and exact body bytes with HMAC-SHA256, then sends them over HTTPS. The receiver validates freshness, nonce uniqueness, signature, approved binding and payload shape before appending an audit record.
 
 A local heartbeat is not a control-plane heartbeat. A successful HTTP 202 acknowledgement proves receiver acceptance, not production certification or deployment authority. Nonce replay memory is process-local; multi-instance and restart-safe deployments require a shared durable TTL store. Production use additionally requires approved TLS edge, rate limiting, durable audit retention, key rotation, monitoring and backup.
