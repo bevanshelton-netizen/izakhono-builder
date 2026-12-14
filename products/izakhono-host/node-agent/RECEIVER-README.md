@@ -11,7 +11,9 @@ A small, independently deployable Node.js HTTP receiver for authenticated NODE h
 - Validates the existing `izakhono.node-heartbeat/v1` payload produced by `autonomy/node-heartbeat.mjs`.
 - Writes an append-only JSONL acceptance audit containing a payload digest, never the shared secret.
 - Binds to loopback by default. Put it behind an approved TLS edge before remote use.
-- Does not provision hosts, create bindings, deploy releases, or mark a NODE production-ready.
+- Reports READY only when health is healthy, container runtime is ready and every required check is true; otherwise accepted reports are NOT_READY.
+- Rejected, missing or stale reports never become ready evidence.
+- Does not provision hosts, create bindings, deploy releases, or certify a NODE for production.
 
 ## Configure
 
