@@ -30,7 +30,7 @@ if (payload?.node?.id !== nodeId) {
 const timestamp = String(Math.floor(Date.now() / 1000));
 const nonce = crypto.randomBytes(24).toString('hex');
 const signature = crypto.createHmac('sha256', secret)
-  .update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.'), Buffer.from(body)]))
+  .update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'), Buffer.from(body)]))
   .digest('hex');
 
 try {
