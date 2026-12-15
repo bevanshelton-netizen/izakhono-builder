@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - 'products/izakhono-host/node-agent/heartbeat-receiver.mjs'
-      - 'products/izakhono-host/node-agent/heartbeat-receiver.test.mjs'
+      - 'products/izakhono-host/node-agent/heartbeat-send.mjs'
       - 'products/izakhono-host/node-agent/tests/heartbeat-receiver.test.mjs'
       - '.github/workflows/node-heartbeat-receiver.yml'
   push:
@@ -12,7 +12,8 @@ on:
       - main
     paths:
       - 'products/izakhono-host/node-agent/heartbeat-receiver.mjs'
-      - 'products/izakhono-host/node-agent/heartbeat-receiver.test.mjs'
+      - 'products/izakhono-host/node-agent/heartbeat-send.mjs'
+      - 'products/izakhono-host/node-agent/tests/heartbeat-receiver.test.mjs'
       - '.github/workflows/node-heartbeat-receiver.yml'
 
 permissions:
@@ -29,4 +30,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run isolated receiver security tests
-        run: node --test products/izakhono-host/node-agent/heartbeat-receiver.test.mjs
+        run: node --test products/izakhono-host/node-agent/tests/heartbeat-receiver.test.mjs
