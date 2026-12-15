@@ -38,6 +38,20 @@ A heartbeat is operational evidence only. It is not proof of ownership, approval
 - Heartbeat reports do not contain secrets, environment variables, customer data, IP credentials or private keys.
 - The receiver records the payload digest, key ID, observed time, decision and rejection reason in an append-only audit log.
 
+## Prototype implementation boundary
+
+The current receiver/sender implementation is a tested prototype and is deliberately narrower than the target contract above:
+
+- Request authentication currently uses a unique per-binding HMAC-SHA256 secret, not Ed25519 agent certificates.
+- Replay protection currently uses a local fsynced nonce JSONL ledger with restart reload; it does not yet enforce a monotonic per-binding sequence and is not a multi-instance shared store.
+- The approved binding registry's host resource ID is an owner-verified assertion. The receiver does not yet obtain cloud-provider attestation proving that the sender is running on that resource.
+- The existing heartbeat payload reports the hostname and runtime checks; those values are not cryptographic host identity.
+- The receiver is not yet deployed on an approved owned host, and no production binding is active.
+
+Therefore the receiver's acceptance response means only that a correctly authenticated report matched a manually approved registry entry and passed the prototype validation. It does not certify physical-host identity, production readiness, or deployment authority. Do not promote a NODE based on this prototype response alone.
+
+The remaining steps to reach the target protocol are: host-bound enrollment or provider attestation, asymmetric signing, monotonic sequence enforcement, shared atomic replay protection for clustered receivers, key rotation/revocation, receiver deployment on an approved host, and independent external health/failover certification.
+
 ## Required adapter operations
 
 Every provider/host adapter exposes the following operations with explicit results:
