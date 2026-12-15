@@ -158,7 +158,7 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.equal(audit[0].hostResourceId, binding.hostResourceId);
   assert.equal(audit[0].readiness, 'READY');
   assert.equal('secret' in audit[0], false);
-  const nonceLedger = fs.readFileSync(nonceLedgerFile, 'utf8').trim().split('\\n').map(line => JSON.parse(line));
+  const nonceLedger = fs.readFileSync(nonceLedgerFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
   assert.equal(nonceLedger.length, 1);
   assert.equal(nonceLedger[0].nonce, nonce);
 });
