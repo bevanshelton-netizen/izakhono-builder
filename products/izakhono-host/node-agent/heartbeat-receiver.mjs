@@ -50,9 +50,10 @@ function loadBindings() {
   const result = new Map();
   for (const item of parsed.bindings) {
     if (!item || !allowedNodeIds.has(item.logicalNodeId)) throw new Error('binding has an invalid logical NODE identity');
-    if (typeof item.bindingId !== 'string' || !item.bindingId.trim()) throw new Error('binding ID is missing');
-    if (typeof item.hostResourceId !== 'string' || !item.hostResourceId.trim() || /placeholder|replace[-_ ]?me|example/i.test(item.hostResourceId)) throw new Error('binding host resource ID is missing or a placeholder');
     if (!['PENDING', 'APPROVED'].includes(item.status)) throw new Error('binding status is invalid');
+    if (typeof item.bindingId !== 'string' || !item.bindingId.trim()) throw new Error('binding ID is missing');
+    if (item.status === 'APPROVED' && /placeholder|replace[-_ ]?me|example/i.test(item.bindingId)) throw new Error('approved binding ID is a placeholder');
+    if (item.status === 'APPROVED' && (typeof item.hostResourceId !== 'string' || !item.hostResourceId.trim() || /placeholder|replace[-_ ]?me|example/i.test(item.hostResourceId))) throw new Error('approved binding host resource ID is missing or a placeholder');
     if (result.has(item.logicalNodeId)) throw new Error('duplicate logical NODE binding');
     result.set(item.logicalNodeId, item);
   }
