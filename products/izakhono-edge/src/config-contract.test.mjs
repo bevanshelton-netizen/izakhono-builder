@@ -5,6 +5,7 @@ import { canonicalJson, validateEdgeConfig, configDigest, signEdgeConfig, verify
 
 const config = {
   schemaVersion: 1,
+  revision: 1,
   tenantId: "tenant_kora",
   zone: "streamkoraafrica.com",
   createdAt: "2026-12-15T12:00:00.000Z",
