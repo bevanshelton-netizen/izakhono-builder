@@ -10,9 +10,33 @@ const HOST = process.env.IZAKHONO_HEARTBEAT_RECEIVER_HOST || '127.0.0.1';
 const KEYS_FILE = process.env.IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE || '/etc/izakhono/heartbeat-keys.json';
 const BINDINGS_FILE = process.env.IZAKHONO_NODE_BINDINGS_FILE || '/etc/izakhono/node-bindings.json';
 const AUDIT_FILE = process.env.IZAKHONO_HEARTBEAT_AUDIT_FILE || '/var/lib/izakhono-node/heartbeat-audit.jsonl';
+const NONCE_LEDGER_FILE = process.env.IZAKHONO_HEARTBEAT_NONCE_LEDGER_FILE || '/var/lib/izakhono-node/heartbeat-nonces.jsonl';
 const MAX_SKEW_SECONDS = Number(process.env.IZAKHONO_HEARTBEAT_MAX_SKEW_SECONDS || 120);
 const MAX_BODY_BYTES = 32768;
 const seenNonces = new Map();
+
+function loadNonceLedger() {
+  if (!fs.existsSync(NONCE_LEDGER_FILE)) return;
+  const lines = fs.readFileSync(NONCE_LEDGER_FILE, 'utf8').split('\\n');
+  const now = Date.now();
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    try {
+      const item = JSON.parse(line);
+      if (typeof item.nonce === 'string' && Number.isFinite(item.expiresAt) && item.expiresAt >= now) {
+        seenNonces.set(item.nonce, item.expiresAt);
+      }
+    } catch { throw new Error('nonce ledger contains invalid JSON; refusing startup'); }
+  }
+}
+function persistNonce(nonce, expiresAt) {
+  fs.mkdirSync(path.dirname(NONCE_LEDGER_FILE), { recursive: true, mode: 0o750 });
+  const fd = fs.openSync(NONCE_LEDGER_FILE, 'a', 0o600);
+  try {
+    fs.writeSync(fd, JSON.stringify({ nonce, expiresAt }) + '\\n');
+    fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+}
 
 function json(res, status, value) {
   const body = Buffer.from(JSON.stringify(value));
@@ -91,7 +115,9 @@ const server = http.createServer(async (req, res) => {
   const problem = validatePayload(payload, binding);
   if (problem) return json(res, 422, { error: problem });
 
-  seenNonces.set(nonce, Date.now() + MAX_SKEW_SECONDS * 1000);
+  const nonceExpiry = Date.now() + MAX_SKEW_SECONDS * 1000;
+  try { persistNonce(nonce, nonceExpiry); } catch { return json(res, 503, { error: 'nonce_ledger_write_failed' }); }
+  seenNonces.set(nonce, nonceExpiry);
   const requiredChecks = ['nodeReachable', 'persistentStorageReady', 'containerRuntimeReady', 'monitoringOnline'];
   const readiness = payload.health === 'healthy' && payload.runtime.ready && requiredChecks.every(key => payload.checks[key] === true) ? 'READY' : 'NOT_READY';
   const event = {
