@@ -15,6 +15,13 @@ const binding = {
   hostResourceId: 'test-provider-resource-001',
   status: 'APPROVED'
 };
+const secondBinding = {
+  logicalNodeId: 'NODE02',
+  bindingId: 'binding-test-002',
+  hostResourceId: 'test-provider-resource-002',
+  status: 'APPROVED'
+};
+const secondSecret = crypto.randomBytes(48).toString('hex');
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -60,7 +67,7 @@ async function signedPost(base, payload, options = {}) {
   const nonce = options.nonce ?? crypto.randomBytes(24).toString('hex');
   const nodeId = options.nodeId ?? 'NODE01';
   const bindingId = options.bindingId ?? binding.bindingId;
-  const signature = crypto.createHmac('sha256', secret)
+  const signature = crypto.createHmac('sha256', options.secret ?? secret)
     .update(Buffer.concat([
       Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'),
       Buffer.from(body)
@@ -86,8 +93,8 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   const auditFile = path.join(dir, 'audit.jsonl');
   const nonceLedgerFile = path.join(dir, 'nonces.jsonl');
   const keysFile = path.join(dir, 'heartbeat-keys.json');
-  fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding] }));
-  fs.writeFileSync(keysFile, JSON.stringify({ keys: { [binding.bindingId]: secret } }), { mode: 0o600 });
+  fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding, secondBinding] }));
+  fs.writeFileSync(keysFile, JSON.stringify({ keys: { [binding.bindingId]: secret, [secondBinding.bindingId]: secondSecret } }), { mode: 0o600 });
   const receiverEnv = {
       ...process.env,
       IZAKHONO_HEARTBEAT_RECEIVER_HOST: '127.0.0.1',
@@ -128,6 +135,13 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.equal(acceptedBody.accepted, true);
   assert.equal(acceptedBody.readiness, 'READY');
 
+  const secondPayload = heartbeat({ node: { ...heartbeat().node, id: 'NODE02', hostname: 'node02-test' } });
+  const wrongBindingKey = await signedPost(base, secondPayload, { nodeId: 'NODE02', bindingId: secondBinding.bindingId });
+  assert.equal(wrongBindingKey.status, 401);
+  assert.equal((await wrongBindingKey.json()).error, 'signature_invalid');
+  const correctBindingKey = await signedPost(base, secondPayload, { nodeId: 'NODE02', bindingId: secondBinding.bindingId, secret: secondSecret });
+  assert.equal(correctBindingKey.status, 202);
+
   child.kill('SIGTERM');
   await new Promise(resolve => child.once('exit', resolve));
   stderr = '';
@@ -166,12 +180,12 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.match((await mismatch.json()).error, /identity mismatch/);
 
   const audit = fs.readFileSync(auditFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  assert.equal(audit.length, 1);
+  assert.equal(audit.length, 2);
   assert.equal(audit[0].logicalNodeId, 'NODE01');
   assert.equal(audit[0].hostResourceId, binding.hostResourceId);
   assert.equal(audit[0].readiness, 'READY');
   assert.equal('secret' in audit[0], false);
   const nonceLedger = fs.readFileSync(nonceLedgerFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  assert.equal(nonceLedger.length, 1);
-  assert.equal(nonceLedger[0].nonce, nonce);
+  assert.equal(nonceLedger.length, 2);
+  assert.ok(nonceLedger.some(item => item.nonce === nonce));
 });
