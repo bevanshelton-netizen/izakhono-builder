@@ -28,4 +28,4 @@ jobs:
         with:
           node-version: "20"
       - name: Test signed tenant configuration contract
-        run: node --test products/izakhono-edge/src/config-contract.test.mjs
+        run: node --test products/izakhono-edge/src/*.test.mjs
