@@ -10,6 +10,8 @@ The IZAKHONO ONE HUB Edge Function was extended in-place to version 25. This was
 - Direct workspace: `/functions/v1/izakhono-one`
 - Gateway workspace route: `?app=one`
 - Gateway overview route: `?app=one-overview`
+- Gateway professional partner route: `?app=one-partners`
+- Professional partner network: `/functions/v1/izakhono-partners`
 - Founding 1,000 interest registration: `/functions/v1/izakhono-one-interest`
 - Health: `/functions/v1/izakhono-one-hub/health`
 - Portfolio manifest: `/functions/v1/izakhono-one-hub/manifest`
