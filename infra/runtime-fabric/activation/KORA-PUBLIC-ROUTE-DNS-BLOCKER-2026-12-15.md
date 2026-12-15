@@ -17,6 +17,12 @@
   - `misconfigured: true`
   - no DNS conflicts reported by the Vercel domain configuration response.
 
+## Latest portable runtime evidence
+
+The KORA Software NODE Runtime Gate on 15 December 2026 built the portable image, started the workload in the CI Software NODE harness, passed the local runtime health check at `http://127.0.0.1:3000/api/health`, and passed service connectivity. Its public-route stage then failed because `https://streamkoraafrica.com/api/health` returned HTTP 404, while `https://kora-network.vercel.app/api/health` returned HTTP 200. The artifact records public route, trusted HTTPS, critical-error-free and rollback-ready as pending production evidence.
+
+This validates the workload inside an ephemeral GitHub-hosted test runner only. It does not certify an IZAKHONO-owned production host or public traffic routing to one.
+
 ## Interpretation
 
 The custom domain is registered against the Vercel project, but its current DNS configuration does not match Vercel's expected configuration and the public health route is not reaching the same application response as the verified Vercel alias. The Cloudflare nameservers and current A values indicate that DNS is managed through Cloudflare; Cloudflare-side proxy, Worker, redirect, or origin rules have not been inspected. Do not assume which Cloudflare feature is responsible without checking that account.
