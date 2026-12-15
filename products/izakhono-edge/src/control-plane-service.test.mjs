@@ -24,6 +24,7 @@ function mockPool({ failOnInsert = false } = {}) {
     async query(sql, params) {
       calls.push({ sql, params });
       if (sql === "SELECT gen_random_uuid() AS id") return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+      if (sql.includes("FROM edge.zones z")) return { rows: [{ fqdn: "example.org", policy_status: "active" }] };
       if (sql.includes("INSERT INTO edge.audit_events")) return { rows: [] };
       if (sql.includes("INSERT INTO edge.zones")) {
         if (failOnInsert) throw new Error("db insert failed");
@@ -110,4 +111,16 @@ test("viewer can list zones but cannot request an excessive page size", async ()
     (error) => error.code === "INVALID_INPUT"
   );
   assert.ok(calls.some((c) => c.sql?.includes("FROM edge.zones")));
+});
+
+test("rejects a route hostname outside its tenant zone before audit or insert", async () => {
+  const { pool, calls } = mockPool();
+  const db = await contextFor();
+  const result = await createRoute({
+    pool, tenantContext: db, zoneId: tenantId, hostname: "example.org.attacker.net",
+    originUrl: "https://origin.example.net", wafPolicyId: tenantId
+  }).catch((error) => error);
+  assert.equal(result.code, "INVALID_REFERENCE");
+  assert.equal(calls.some((c) => c.sql?.includes("INSERT INTO edge.audit_events")), false);
+  assert.equal(calls.some((c) => c.sql?.includes("INSERT INTO edge.routes")), false);
 });
