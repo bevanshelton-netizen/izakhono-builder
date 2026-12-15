@@ -23,6 +23,7 @@ command -v git >/dev/null || stop "Git is not available."
 command -v docker >/dev/null || stop "Docker is not available."
 command -v curl >/dev/null || stop "curl is not available."
 command -v python3 >/dev/null || stop "Python 3 is not available."
+command -v node >/dev/null || stop "Node.js is not available for the runtime persistence smoke test."
 
 REF="$(git -C "$ROOT" rev-parse HEAD)"
 [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || stop "Could not determine immutable repository commit."
