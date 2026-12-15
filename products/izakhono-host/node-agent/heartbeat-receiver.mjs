@@ -17,7 +17,7 @@ const seenNonces = new Map();
 
 function loadNonceLedger() {
   if (!fs.existsSync(NONCE_LEDGER_FILE)) return;
-  const lines = fs.readFileSync(NONCE_LEDGER_FILE, 'utf8').split('\\n');
+  const lines = fs.readFileSync(NONCE_LEDGER_FILE, 'utf8').split('\n');
   const now = Date.now();
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -33,7 +33,7 @@ function persistNonce(nonce, expiresAt) {
   fs.mkdirSync(path.dirname(NONCE_LEDGER_FILE), { recursive: true, mode: 0o750 });
   const fd = fs.openSync(NONCE_LEDGER_FILE, 'a', 0o600);
   try {
-    fs.writeSync(fd, JSON.stringify({ nonce, expiresAt }) + '\\n');
+    fs.writeSync(fd, JSON.stringify({ nonce, expiresAt }) + '\n');
     fs.fsyncSync(fd);
   } finally { fs.closeSync(fd); }
 }
