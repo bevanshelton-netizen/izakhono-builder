@@ -88,8 +88,7 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   const keysFile = path.join(dir, 'heartbeat-keys.json');
   fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding] }));
   fs.writeFileSync(keysFile, JSON.stringify({ keys: { [binding.bindingId]: secret } }), { mode: 0o600 });
-  const child = spawn(process.execPath, [receiver.pathname], {
-    env: {
+  const receiverEnv = {
       ...process.env,
       IZAKHONO_HEARTBEAT_RECEIVER_HOST: '127.0.0.1',
       IZAKHONO_HEARTBEAT_RECEIVER_PORT: String(port),
@@ -97,10 +96,9 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
       IZAKHONO_NODE_BINDINGS_FILE: bindingsFile,
       IZAKHONO_HEARTBEAT_AUDIT_FILE: auditFile,
       IZAKHONO_HEARTBEAT_NONCE_LEDGER_FILE: nonceLedgerFile
-    },
-    stdio: ['ignore', 'ignore', 'pipe']
-  });
+  };
   let stderr = '';
+  let child = spawn(process.execPath, [receiver.pathname], { env: receiverEnv, stdio: ['ignore', 'ignore', 'pipe'] });
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
   const base = 'http://127.0.0.1:' + port;
   t.after(async () => {
@@ -130,6 +128,21 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.equal(acceptedBody.accepted, true);
   assert.equal(acceptedBody.readiness, 'READY');
 
+  child.kill('SIGTERM');
+  await new Promise(resolve => child.once('exit', resolve));
+  stderr = '';
+  child = spawn(process.execPath, [receiver.pathname], { env: receiverEnv, stdio: ['ignore', 'ignore', 'pipe'] });
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  let restarted = false;
+  for (let i = 0; i < 100; i++) {
+    if (child.exitCode !== null) throw new Error('receiver restart failed: ' + stderr);
+    try {
+      const response = await fetch(base + '/healthz');
+      if (response.ok) { restarted = true; break; }
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(restarted, true, 'receiver did not restart: ' + stderr);
   const replay = await signedPost(base, acceptedPayload, { nonce });
   assert.equal(replay.status, 401);
   assert.equal((await replay.json()).error, 'request_replayed');
