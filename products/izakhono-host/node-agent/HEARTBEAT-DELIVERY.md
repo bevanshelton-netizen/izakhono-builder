@@ -16,7 +16,7 @@ Keep the environment file root-owned and mode 0640 or stricter. Never commit cre
 
 ## Receiver configuration
 
-Configure IZAKHONO_HEARTBEAT_HMAC_SECRET, IZAKHONO_NODE_BINDINGS_FILE and IZAKHONO_HEARTBEAT_AUDIT_FILE on the control-plane host. Bindings must include the logical NODE ID, unique binding ID, independently verified provider resource ID and APPROVED status. Keep every example or unverified binding at PENDING.
+Configure IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE, IZAKHONO_NODE_BINDINGS_FILE, IZAKHONO_HEARTBEAT_AUDIT_FILE and IZAKHONO_HEARTBEAT_NONCE_LEDGER_FILE on the control-plane host. The key file must be root-owned, group-readable by the receiver service group, and not readable by other users. It maps each approved binding ID to its own unique random secret. Bindings must include the logical NODE ID, unique binding ID, owner-verified provider resource ID and APPROVED status. Keep every example or unverified binding at PENDING.
 
 ## Test
 
@@ -28,6 +28,6 @@ The suite starts a temporary loopback receiver and checks health, valid signed a
 
 ## Delivery semantics and limitations
 
-The existing heartbeat-runner invokes the sender with JSON on stdin. The sender signs the timestamp, nonce, logical NODE ID, binding ID and exact body bytes with HMAC-SHA256, then sends them over HTTPS. The receiver validates freshness, nonce uniqueness, signature, approved binding and payload shape before appending an audit record.
+The existing heartbeat-runner invokes the sender with JSON on stdin. The sender signs the timestamp, nonce, logical NODE ID, binding ID and exact body bytes with the binding-specific HMAC-SHA256 secret, then sends them over HTTPS. The receiver validates freshness, durable nonce uniqueness, signature, approved binding and payload shape before appending an audit record.
 
-A local heartbeat is not a control-plane heartbeat. A successful HTTP 202 acknowledgement proves receiver acceptance, not production certification or deployment authority. Nonce replay memory is process-local; multi-instance and restart-safe deployments require a shared durable TTL store. Production use additionally requires approved TLS edge, rate limiting, durable audit retention, key rotation, monitoring and backup.
+A local heartbeat is not a control-plane heartbeat. A successful HTTP 202 acknowledgement proves receiver acceptance, not production certification or deployment authority. Accepted nonces are persisted to a local fsynced JSONL ledger and reloaded on restart. This is restart-safe for a single receiver instance; multi-instance deployments require a shared atomic TTL/uniqueness store. Production use additionally requires approved TLS edge, rate limiting, durable audit retention, key rotation, monitoring and backup.
