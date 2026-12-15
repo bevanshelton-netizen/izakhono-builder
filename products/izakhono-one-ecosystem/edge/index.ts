@@ -10,7 +10,7 @@ Deno.serve(async(req:Request)=>{
  const u=new URL(req.url); const marker="/functions/v1/izakhono-one-hub"; const raw=u.pathname; const requested=u.searchParams.get("route"); const path=requested?(requested.startsWith("/")?requested:"/"+requested):(raw.includes(marker)?(raw.split(marker)[1]||"/"):raw);
  if(req.method!=="GET"&&req.method!=="HEAD")return json({error:"Method not allowed"},405);
  if(req.method==="HEAD")return new Response(null,{status:200,headers});
- if(path==="/health")return json({ok:true,service:"IZAKHONO ONE HUB",status:"control-plane-active",serviceHealth:"unverified",runtime:"IZAKHONO-owned-first",registeredPillars:7,version:"29",note:"Hub responds; pillar workload health and full production acceptance remain unverified."});
+ if(path==="/health")return json({ok:true,service:"IZAKHONO ONE HUB",status:"control-plane-active",serviceHealth:"unverified",runtime:"IZAKHONO-owned-first",registeredPillars:7,version:"31",note:"Hub responds; pillar workload health and full production acceptance remain unverified."});
  if(path==="/ecosystem")return new Response(page,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","x-frame-options":"DENY","content-security-policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
  if(path==="/manifest")return json({ok:true,version:"v2",architecture,pillars,commercialModules,market,principle:"One identity. One intelligence. One ecosystem."});
  if(path==="/api/search"){const q=(u.searchParams.get("q")||"").toLowerCase().trim();const results=[...pillars,...commercialModules].filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q));return json({ok:true,q,results});}
@@ -18,5 +18,5 @@ Deno.serve(async(req:Request)=>{
  if(path==="/api/route")return json({ok:true,routes:[...pillars,...commercialModules].map(p=>({path:"/"+p.slug,slug:p.slug,status:p.status||p.maturity,health:"unverified"}))});
  if(path==="/api/foundation")return json({ok:true,version:"v2",identity:{provider:"Supabase Auth",userStore:"auth.users",mode:"shared-identity-foundation"},serviceBus:{status:"registered",pattern:"ONE HUB service dispatch"},data:{status:"registered",registry:"one.service_registry",events:"one.service_events",audit:"one.audit_events"},security:{headers:true,rls:true,privateSchema:true},parallelPillars:7,commercialModules:commercialModules.length,serviceHealth:"unverified"});
  if(path==="/api/market-position")return json({ok:true,market});
- return json({ok:true,service:"IZAKHONO ONE HUB",version:"29",architecture,pillars,commercialModules,available:["/health","/ecosystem","/manifest","/api/search?q=","/api/route","/api/foundation","/api/market-position"]});
+ return json({ok:true,service:"IZAKHONO ONE HUB",version:"31",architecture,pillars,commercialModules,available:["/health","/ecosystem","/manifest","/api/search?q=","/api/route","/api/foundation","/api/market-position"]});
 });
