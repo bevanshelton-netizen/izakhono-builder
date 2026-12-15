@@ -73,6 +73,21 @@ export async function createRoute({
   }
 
   return withTenantTransaction({ pool, tenantContext }, async (db, context) => {
+    const parent = await db.query(
+      `SELECT z.fqdn, p.status AS policy_status
+       FROM edge.zones z
+       JOIN edge.security_policies p
+         ON p.tenant_id = z.tenant_id
+       WHERE z.tenant_id = $1::uuid AND z.id = $2::uuid AND p.id = $3::uuid`,
+      [context.tenantId, zoneId, wafPolicyId]
+    );
+    const zone = parent.rows[0];
+    if (!zone || !["draft", "active"].includes(zone.policy_status) ||
+        !(hostname === zone.fqdn || hostname.endsWith("." + zone.fqdn))) {
+      const error = new Error("route_zone_or_policy_not_eligible");
+      error.code = "INVALID_REFERENCE";
+      throw error;
+    }
     const id = (await db.query("SELECT gen_random_uuid() AS id")).rows[0].id;
     await writeAudit(db, context, "route.create.requested", "route", id, {
       zoneId, hostname, originHost: new URL(originUrl).hostname, cacheMode
