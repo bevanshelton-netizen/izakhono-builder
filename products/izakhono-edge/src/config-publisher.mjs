@@ -18,36 +18,45 @@ export async function publishSignedConfig({ config, envelope, publicKey, outputD
 
   const tenantDir = path.resolve(outputDir);
   const target = path.join(tenantDir, config.tenantId + ".json");
+  const lockPath = target + ".lock";
   await fs.mkdir(tenantDir, { recursive: true, mode: 0o700 });
 
-  let currentRevision = 0;
+  let lock;
   try {
-    const current = JSON.parse(await fs.readFile(target, "utf8"));
-    currentRevision = Number(current?.config?.revision || 0);
-    if (!Number.isSafeInteger(currentRevision) || currentRevision < 0) {
-      return { published: false, reason: "current_state_invalid" };
-    }
+    lock = await fs.open(lockPath, "wx", 0o600);
   } catch (error) {
-    if (error?.code !== "ENOENT") {
-      return { published: false, reason: "current_state_unreadable" };
-    }
+    if (error?.code === "EEXIST") return { published: false, reason: "publication_in_progress" };
+    return { published: false, reason: "publication_lock_failed" };
   }
 
-  if (config.revision <= currentRevision) {
-    return { published: false, reason: "revision_not_newer", currentRevision };
-  }
-
-  const bundle = {
-    schemaVersion: 1,
-    tenantId: config.tenantId,
-    revision: config.revision,
-    config,
-    signature: envelope,
-    publishedAt: new Date().toISOString()
-  };
   const temporary = path.join(tenantDir, "." + config.tenantId + "." + randomUUID() + ".tmp");
   let handle;
   try {
+    let currentRevision = 0;
+    try {
+      const current = JSON.parse(await fs.readFile(target, "utf8"));
+      currentRevision = Number(current?.config?.revision || 0);
+      if (!Number.isSafeInteger(currentRevision) || currentRevision < 0) {
+        return { published: false, reason: "current_state_invalid" };
+      }
+    } catch (error) {
+      if (error?.code !== "ENOENT") {
+        return { published: false, reason: "current_state_unreadable" };
+      }
+    }
+
+    if (config.revision <= currentRevision) {
+      return { published: false, reason: "revision_not_newer", currentRevision };
+    }
+
+    const bundle = {
+      schemaVersion: 1,
+      tenantId: config.tenantId,
+      revision: config.revision,
+      config,
+      signature: envelope,
+      publishedAt: new Date().toISOString()
+    };
     handle = await fs.open(temporary, "wx", 0o600);
     await handle.writeFile(JSON.stringify(bundle) + "\n", "utf8");
     await handle.sync();
@@ -66,5 +75,8 @@ export async function publishSignedConfig({ config, envelope, publicKey, outputD
     if (handle) await handle.close().catch(() => {});
     await fs.rm(temporary, { force: true }).catch(() => {});
     return { published: false, reason: "atomic_publish_failed", detail: error instanceof Error ? error.message : "unknown error" };
+  } finally {
+    await lock.close().catch(() => {});
+    await fs.rm(lockPath, { force: true }).catch(() => {});
   }
 }
