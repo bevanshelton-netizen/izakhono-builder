@@ -9,7 +9,7 @@ A small, independently deployable Node.js HTTP receiver for authenticated NODE h
 - Authenticates each raw request body with a unique HMAC-SHA256 key selected by approved binding ID; no cluster-wide shared key.
 - Enforces timestamp freshness and one-time nonces to reduce replay risk.
 - Validates the existing `izakhono.node-heartbeat/v1` payload produced by `autonomy/node-heartbeat.mjs`.
-- Writes an append-only JSONL acceptance audit containing a payload digest, never the shared secret.
+- Writes an append-only JSONL acceptance audit containing a payload digest, never the binding key.
 - Binds to loopback by default. Put it behind an approved TLS edge before remote use.
 - Reports READY only when health is healthy, container runtime is ready and every required check is true; otherwise accepted reports are NOT_READY.
 - Rejected, missing or stale reports never become ready evidence.
