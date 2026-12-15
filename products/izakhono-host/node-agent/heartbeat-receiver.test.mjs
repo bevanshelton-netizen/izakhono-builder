@@ -84,6 +84,7 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   const port = await freePort();
   const bindingsFile = path.join(dir, 'bindings.json');
   const auditFile = path.join(dir, 'audit.jsonl');
+  const nonceLedgerFile = path.join(dir, 'nonces.jsonl');
   const keysFile = path.join(dir, 'heartbeat-keys.json');
   fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding] }));
   fs.writeFileSync(keysFile, JSON.stringify({ keys: { [binding.bindingId]: secret } }), { mode: 0o600 });
@@ -94,7 +95,8 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
       IZAKHONO_HEARTBEAT_RECEIVER_PORT: String(port),
       IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE: keysFile,
       IZAKHONO_NODE_BINDINGS_FILE: bindingsFile,
-      IZAKHONO_HEARTBEAT_AUDIT_FILE: auditFile
+      IZAKHONO_HEARTBEAT_AUDIT_FILE: auditFile,
+      IZAKHONO_HEARTBEAT_NONCE_LEDGER_FILE: nonceLedgerFile
     },
     stdio: ['ignore', 'ignore', 'pipe']
   });
@@ -156,4 +158,7 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.equal(audit[0].hostResourceId, binding.hostResourceId);
   assert.equal(audit[0].readiness, 'READY');
   assert.equal('secret' in audit[0], false);
+  const nonceLedger = fs.readFileSync(nonceLedgerFile, 'utf8').trim().split('\\n').map(line => JSON.parse(line));
+  assert.equal(nonceLedger.length, 1);
+  assert.equal(nonceLedger[0].nonce, nonce);
 });
