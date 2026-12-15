@@ -49,6 +49,8 @@ function loadBindings() {
   return new Map(parsed.bindings.map(item => [item.logicalNodeId, item]));
 }
 function loadKey(bindingId) {
+  const keyFileMode = fs.statSync(KEYS_FILE).mode & 0o777;
+  if ((keyFileMode & 0o077) !== 0) throw new Error('binding key file permissions must not grant group or other access');
   const parsed = JSON.parse(fs.readFileSync(KEYS_FILE, 'utf8'));
   const key = parsed.keys?.[bindingId];
   if (typeof key !== 'string' || Buffer.byteLength(key) < 32) throw new Error('binding key unavailable');
