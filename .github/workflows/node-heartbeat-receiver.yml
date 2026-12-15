@@ -5,6 +5,7 @@ on:
     paths:
       - 'products/izakhono-host/node-agent/heartbeat-receiver.mjs'
       - 'products/izakhono-host/node-agent/heartbeat-receiver.test.mjs'
+      - 'products/izakhono-host/node-agent/tests/heartbeat-receiver.test.mjs'
       - '.github/workflows/node-heartbeat-receiver.yml'
   push:
     branches:
