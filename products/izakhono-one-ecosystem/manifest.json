@@ -1,0 +1,63 @@
+{
+  "name": "IZAKHONO ONE",
+  "version": "1.0.0",
+  "tagline": "Business. Opportunity. Intelligence. Protection.",
+  "commercial_modules": [
+    {
+      "slug": "super-account",
+      "maturity": "partner-led",
+      "regulated_services": "authorised financial providers only"
+    },
+    {
+      "slug": "growth-exchange",
+      "maturity": "pilot-design",
+      "trust": "verified counterparties and listings"
+    },
+    {
+      "slug": "business-ai",
+      "maturity": "integrated-foundation",
+      "gate": "verified model and workflow runtimes"
+    },
+    {
+      "slug": "fortress",
+      "maturity": "alpha-integration-foundation",
+      "gate": "controlled pilots and independent certification"
+    },
+    {
+      "slug": "merchant",
+      "maturity": "integrated-foundation",
+      "gate": "connected authorised payment providers"
+    },
+    {
+      "slug": "global",
+      "maturity": "roadmap",
+      "gate": "local partners and regulatory approvals"
+    }
+  ],
+  "architecture": {
+    "experience": "one workspace",
+    "engines": "independently deployable",
+    "shared": "IZAKHONO CORE, ONE HUB, ONE DATA, FORTRESS",
+    "infrastructure": "owned-first",
+    "node01": "software identity, not a physical host",
+    "privacy": {
+      "behavioural_profiling": false,
+      "advertising_ids": false,
+      "cross_site_tracking": false
+    }
+  },
+  "launch_sequence": [
+    "SME workspace and merchant workflows",
+    "curated Growth Exchange pilot",
+    "partner-led Super Account integrations",
+    "FORTRESS institutional pilots",
+    "approved African market expansion"
+  ],
+  "safeguards": [
+    "No unlicensed deposit-taking or custody",
+    "Regulated payment execution via authorised providers",
+    "Human review and appeal for high-impact risk actions",
+    "No behavioural profiling or ad IDs",
+    "No public-live claims without evidence"
+  ]
+}
