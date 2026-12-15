@@ -78,3 +78,23 @@ test("invalid configuration is rejected before filesystem publication", async (t
   assert.equal(result.reason, "invalid_config");
   assert.deepEqual(await fs.readdir(dir), []);
 });
+
+test("serializes concurrent publications for the same tenant", async (t) => {
+  const { dir, privateKey, publicKey } = await fixture(t);
+  const envelope = signEdgeConfig(baseConfig, privateKey);
+  const results = await Promise.all([
+    publishSignedConfig({ config: baseConfig, envelope, publicKey, outputDir: dir }),
+    publishSignedConfig({ config: baseConfig, envelope, publicKey, outputDir: dir })
+  ]);
+  assert.equal(results.filter((result) => result.published).length, 1);
+  assert.equal(results.filter((result) => result.reason === "publication_in_progress" || result.reason === "revision_not_newer").length, 1);
+});
+
+test("fails closed when a tenant publication lock already exists", async (t) => {
+  const { dir, privateKey, publicKey } = await fixture(t);
+  await fs.writeFile(path.join(dir, "tenant_kora.json.lock"), "held", { flag: "wx" });
+  const envelope = signEdgeConfig(baseConfig, privateKey);
+  const result = await publishSignedConfig({ config: baseConfig, envelope, publicKey, outputDir: dir });
+  assert.equal(result.published, false);
+  assert.equal(result.reason, "publication_in_progress");
+});
