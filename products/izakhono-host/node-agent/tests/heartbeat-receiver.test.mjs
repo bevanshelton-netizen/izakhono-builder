@@ -22,6 +22,7 @@ const secondBinding = {
   status: 'APPROVED'
 };
 const secondSecret = crypto.randomBytes(48).toString('hex');
+const pendingBinding = { logicalNodeId: 'NODE03', bindingId: 'PENDING_NODE03', hostResourceId: 'REPLACE_WITH_VERIFIED_PROVIDER_RESOURCE_ID', status: 'PENDING' };
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -93,7 +94,7 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   const auditFile = path.join(dir, 'audit.jsonl');
   const nonceLedgerFile = path.join(dir, 'nonces.jsonl');
   const keysFile = path.join(dir, 'heartbeat-keys.json');
-  fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding, secondBinding] }));
+  fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding, secondBinding, pendingBinding] }));
   fs.writeFileSync(keysFile, JSON.stringify({ keys: { [binding.bindingId]: secret, [secondBinding.bindingId]: secondSecret } }), { mode: 0o600 });
   const receiverEnv = {
       ...process.env,
@@ -146,6 +147,10 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.equal((await wrongBindingKey.json()).error, 'signature_invalid');
   const correctBindingKey = await signedPost(base, secondPayload, { nodeId: 'NODE02', bindingId: secondBinding.bindingId, secret: secondSecret });
   assert.equal(correctBindingKey.status, 202);
+  const pendingPayload = heartbeat({ node: { ...heartbeat().node, id: 'NODE03' } });
+  const pending = await signedPost(base, pendingPayload, { nodeId: 'NODE03', bindingId: pendingBinding.bindingId });
+  assert.equal(pending.status, 403);
+  assert.equal((await pending.json()).error, 'binding_not_approved');
 
   child.kill('SIGTERM');
   await new Promise(resolve => child.once('exit', resolve));
