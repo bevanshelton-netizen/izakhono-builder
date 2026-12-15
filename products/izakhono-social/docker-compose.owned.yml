@@ -57,7 +57,7 @@ services:
     depends_on:
       - engine
     ports:
-      - "${CONNECTA_PORT:-3080}:3000"
+      - "127.0.0.1:${CONNECTA_PORT:-3080}:3000"
     networks:
       - connecta_private
 
