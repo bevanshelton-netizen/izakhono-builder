@@ -6,15 +6,15 @@ IZAKHONO ONE is the unified customer-facing business ecosystem connecting the Su
 
 The IZAKHONO ONE HUB Edge Function was extended in-place to version 25. This was an additive update to an existing function because the Supabase project had reached its function-count limit; no paid plan upgrade or duplicate function was created.
 
-- Public ecosystem page: `/functions/v1/izakhono-one-hub/ecosystem`
+- Public ecosystem page: `/functions/v1/izakhono-one-hub?route=ecosystem`
 - Direct workspace: `/functions/v1/izakhono-one`
 - Gateway workspace route: `?app=one`
 - Gateway overview route: `?app=one-overview`
 - Gateway professional partner route: `?app=one-partners`
 - Professional partner network: `/functions/v1/izakhono-partners`
 - Founding 1,000 interest registration: `/functions/v1/izakhono-one-interest`
-- Health: `/functions/v1/izakhono-one-hub/health`
-- Portfolio manifest: `/functions/v1/izakhono-one-hub/manifest`
+- Health: `/functions/v1/izakhono-one-hub?route=health`
+- Portfolio manifest: `/functions/v1/izakhono-one-hub?route=manifest`
 - Market position: `/functions/v1/izakhono-one-hub/api/market-position`
 - Module lookup: `/functions/v1/izakhono-one-hub/api/resolve/{slug}`
 
@@ -47,3 +47,12 @@ Commercial model: flat-rate platform access, with no proprietary AI-credit walle
 ## Release truth
 
 The public portfolio surface is deployed. This does **not** mean the complete platform is production-ready. NODE01 currently reports a control-plane heartbeat, but its workload worker is not attached. Production acceptance still requires end-to-end tests, security review, backup/restore evidence, operational monitoring and customer acceptance.
+
+
+## Current readiness notes
+
+- Public HTTP smoke tests passed for the health endpoint, ecosystem HTML, direct workspace gateway route, overview gateway route, professional partner gateway route, and interest-service input validation.
+- The ONE ecosystem service remains staged with health marked unknown until module-level acceptance is complete.
+- FORTRESS activation for IZAKHONO AFRICA (PTY) LTD is not production-ready: KYB remains pending and its API key is not yet provisioned. Payment rails and ledger readiness are recorded, but this does not constitute permission to process live funds.
+- NODE01's managed database control-plane heartbeat is healthy. Its separate execution worker is not attached; no laptop dependency is intended.
+- Full production acceptance still requires the owned workload worker, module-specific security and end-to-end tests, backup/restore evidence and operational approval.
