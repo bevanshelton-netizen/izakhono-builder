@@ -7,7 +7,7 @@ const page="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 function json(data:unknown,status=200){return new Response(JSON.stringify(data),{status,headers});}
 Deno.serve(async(req:Request)=>{
- const u=new URL(req.url); const marker="/functions/v1/izakhono-one-hub"; const raw=u.pathname; const path=raw.includes(marker)?(raw.split(marker)[1]||"/"):raw;
+ const u=new URL(req.url); const marker="/functions/v1/izakhono-one-hub"; const raw=u.pathname; const requested=u.searchParams.get("route"); const path=requested?(requested.startsWith("/")?requested:"/"+requested):(raw.includes(marker)?(raw.split(marker)[1]||"/"):raw);
  if(req.method!=="GET"&&req.method!=="HEAD")return json({error:"Method not allowed"},405);
  if(req.method==="HEAD")return new Response(null,{status:200,headers});
  if(path==="/health")return json({ok:true,service:"IZAKHONO ONE HUB",status:"control-plane-active",serviceHealth:"unverified",runtime:"IZAKHONO-owned-first",registeredPillars:7,version:"29",note:"Hub responds; pillar workload health and full production acceptance remain unverified."});
