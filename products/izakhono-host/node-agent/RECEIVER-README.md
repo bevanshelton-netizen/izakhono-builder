@@ -25,6 +25,7 @@ IZAKHONO_HEARTBEAT_RECEIVER_PORT=9192
 IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE=/etc/izakhono/heartbeat-keys.json
 IZAKHONO_NODE_BINDINGS_FILE=/etc/izakhono/node-bindings.json
 IZAKHONO_HEARTBEAT_AUDIT_FILE=/var/lib/izakhono-node/heartbeat-audit.jsonl
+IZAKHONO_HEARTBEAT_NONCE_LEDGER_FILE=/var/lib/izakhono-node/heartbeat-nonces.jsonl
 ```
 
 Create `/etc/izakhono/heartbeat-keys.json` as a root-owned `0600` file with shape `{"keys":{"<approved-binding-id>":"<unique-random-secret-at-least-32-bytes>"}}`. Issue a different high-entropy secret for every binding and inject the same binding-specific secret into that NODE agent's protected environment. Never commit this file or its values. Rotate by issuing a new binding key and retiring the old one through a controlled maintenance procedure.\n\nCreate the binding registry from `node-bindings.example.json` only after owner verification. Replace every placeholder, record the actual approved host resource ID and set status to `APPROVED` only after the authority and preflight gates pass. The example intentionally remains `PENDING`.
@@ -37,8 +38,8 @@ Requires Node.js 20 or later. From the repository root:
 IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE=/etc/izakhono/heartbeat-keys.json node products/izakhono-host/node-agent/heartbeat-receiver.mjs
 ```
 
-Check local health with `GET /healthz`. Send signed JSON to `POST /v1/heartbeats` using headers `X-IZAKHONO-Timestamp`, `X-IZAKHONO-Nonce`, `X-IZAKHONO-Signature`, `X-IZAKHONO-Node-Id`, and `X-IZAKHONO-Binding-Id`. The signature is HMAC-SHA256 over `timestamp.nonce.` followed by the exact request body bytes.
+Check local health with `GET /healthz`. Send signed JSON to `POST /v1/heartbeats` using headers `X-IZAKHONO-Timestamp`, `X-IZAKHONO-Nonce`, `X-IZAKHONO-Signature`, `X-IZAKHONO-Node-Id`, and `X-IZAKHONO-Binding-Id`. The signature is HMAC-SHA256 over `timestamp.nonce.nodeId.bindingId.` followed by the exact request body bytes, using the unique key assigned to that binding.
 
 ## Limitations
 
-Nonce replay memory is process-local; for multi-instance or restart-safe replay protection, replace it with a shared TTL store before clustering. The binding registry's `hostResourceId` is an owner-verified assertion, not cloud-provider cryptographic attestation; hostname is reported by the agent and is not proof of the underlying host. This receiver is a first operational component, not complete cluster certification. Production use still requires external TLS, rate limiting, durable audit retention, key rotation, monitoring, backup, and integration tests.
+Accepted nonces are fsynced to an append-only local JSONL ledger and reloaded at receiver startup, providing restart-safe replay rejection for a single receiver process. The ledger is intentionally not a distributed coordination mechanism: do not run multiple receiver instances against independent ledgers. Multi-instance deployment requires a shared atomic TTL/uniqueness store and coordinated audit writes. Ledger compaction and retention operations must be added before long-running production use. The binding registry's `hostResourceId` is an owner-verified assertion, not cloud-provider cryptographic attestation; hostname is reported by the agent and is not proof of the underlying host. This receiver is a first operational component, not complete cluster certification. Production use still requires external TLS, rate limiting, durable audit retention, key rotation, monitoring, backup, and integration tests.
