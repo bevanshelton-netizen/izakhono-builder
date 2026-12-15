@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const PORT = Number(process.env.IZAKHONO_HEARTBEAT_RECEIVER_PORT || 9192);
 const HOST = process.env.IZAKHONO_HEARTBEAT_RECEIVER_HOST || '127.0.0.1';
-const SECRET = process.env.IZAKHONO_HEARTBEAT_HMAC_SECRET || '';
+const KEYS_FILE = process.env.IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE || '/etc/izakhono/heartbeat-keys.json';
 const BINDINGS_FILE = process.env.IZAKHONO_NODE_BINDINGS_FILE || '/etc/izakhono/node-bindings.json';
 const AUDIT_FILE = process.env.IZAKHONO_HEARTBEAT_AUDIT_FILE || '/var/lib/izakhono-node/heartbeat-audit.jsonl';
 const MAX_SKEW_SECONDS = Number(process.env.IZAKHONO_HEARTBEAT_MAX_SKEW_SECONDS || 120);
@@ -23,6 +23,12 @@ function loadBindings() {
   const parsed = JSON.parse(fs.readFileSync(BINDINGS_FILE, 'utf8'));
   if (!Array.isArray(parsed.bindings)) throw new Error('bindings must be an array');
   return new Map(parsed.bindings.map(item => [item.logicalNodeId, item]));
+}
+function loadKey(bindingId) {
+  const parsed = JSON.parse(fs.readFileSync(KEYS_FILE, 'utf8'));
+  const key = parsed.keys?.[bindingId];
+  if (typeof key !== 'string' || Buffer.byteLength(key) < 32) throw new Error('binding key unavailable');
+  return key;
 }
 function safeEqualHex(actual, expected) {
   if (!/^[a-f0-9]{64}$/i.test(actual || '') || !/^[a-f0-9]{64}$/i.test(expected || '')) return false;
@@ -50,7 +56,6 @@ function validatePayload(payload, binding) {
 const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/healthz') return json(res, 200, { ok: true, service: 'izakhono-node-heartbeat-receiver' });
   if (req.method !== 'POST' || req.url !== '/v1/heartbeats') return json(res, 404, { error: 'not_found' });
-  if (!SECRET || Buffer.byteLength(SECRET) < 32) return json(res, 503, { error: 'receiver_secret_not_configured' });
 
   const chunks = [];
   let size = 0;
@@ -72,15 +77,17 @@ const server = http.createServer(async (req, res) => {
   for (const [key, expiry] of seenNonces) if (expiry < Date.now()) seenNonces.delete(key);
   if (seenNonces.has(nonce)) return json(res, 401, { error: 'request_replayed' });
 
-  const expected = crypto.createHmac('sha256', SECRET).update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'), body])).digest('hex');
-  if (!safeEqualHex(signature, expected)) return json(res, 401, { error: 'signature_invalid' });
-
-  let payload;
-  try { payload = JSON.parse(body.toString('utf8')); } catch { return json(res, 400, { error: 'invalid_json' }); }
   let bindings;
   try { bindings = loadBindings(); } catch { return json(res, 503, { error: 'binding_registry_unavailable' }); }
   const binding = bindings.get(nodeId);
   if (!binding || binding.status !== 'APPROVED' || binding.bindingId !== bindingId) return json(res, 403, { error: 'binding_not_approved' });
+  let key;
+  try { key = loadKey(bindingId); } catch { return json(res, 503, { error: 'binding_key_unavailable' }); }
+  const expected = crypto.createHmac('sha256', key).update(Buffer.concat([Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'), body])).digest('hex');
+  if (!safeEqualHex(signature, expected)) return json(res, 401, { error: 'signature_invalid' });
+
+  let payload;
+  try { payload = JSON.parse(body.toString('utf8')); } catch { return json(res, 400, { error: 'invalid_json' }); }
   const problem = validatePayload(payload, binding);
   if (problem) return json(res, 422, { error: problem });
 
