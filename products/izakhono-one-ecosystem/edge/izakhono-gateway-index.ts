@@ -6,7 +6,7 @@ const base = "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1";
 const eventEndpoint = base + "/izakhono-gateway-event";
 const apps = {
   "one": { name: "IZAKHONO ONE", url: base + "/izakhono-one", host: "IZAKHONO ONE Workspace", status: "workspace", desc: "The unified workspace for business operations, growth opportunities, financial access and FORTRESS protection." },
-  "one-overview": { name: "IZAKHONO ONE Overview", url: base + "/izakhono-one-hub/ecosystem", host: "IZAKHONO ONE HUB", status: "launch-surface", desc: "Explore the IZAKHONO ONE ecosystem, its products, institutional positioning and partnership pathways." },
+  "one-overview": { name: "IZAKHONO ONE Overview", url: base + "/izakhono-one-hub?route=ecosystem", host: "IZAKHONO ONE HUB", status: "launch-surface", desc: "Explore the IZAKHONO ONE ecosystem, its products, institutional positioning and partnership pathways." },
   "one-partners": { name: "IZAKHONO ONE Partner Network", url: base + "/izakhono-partners", host: "IZAKHONO ONE Partners", status: "partner-onboarding", desc: "Join the professional network for accountants, bookkeepers, tax and payroll practitioners." },
   "revenue": { name: "IZAKHONO Revenue Sprint", url: "https://kora-network.vercel.app/izakhono-revenue/", host: "IZAKHONO Static Gateway", status: "live", desc:"Pay, book, reserve or start the offers that can convert now." },
   "social-command": { name: "IZAKHONO Social Command", url: base + "/social-command-live", host: "IZAKHONO / Supabase", status: "live", desc:"Plan, create and coordinate social media from one control layer." },
