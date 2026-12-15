@@ -136,6 +136,11 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   assert.equal(acceptedBody.readiness, 'READY');
 
   const secondPayload = heartbeat({ node: { ...heartbeat().node, id: 'NODE02', hostname: 'node02-test' } });
+  fs.chmodSync(keysFile, 0o644);
+  const exposedKeyFile = await signedPost(base, secondPayload, { nodeId: 'NODE02', bindingId: secondBinding.bindingId, secret: secondSecret });
+  assert.equal(exposedKeyFile.status, 503);
+  assert.equal((await exposedKeyFile.json()).error, 'binding_key_unavailable');
+  fs.chmodSync(keysFile, 0o600);
   const wrongBindingKey = await signedPost(base, secondPayload, { nodeId: 'NODE02', bindingId: secondBinding.bindingId });
   assert.equal(wrongBindingKey.status, 401);
   assert.equal((await wrongBindingKey.json()).error, 'signature_invalid');
