@@ -138,4 +138,8 @@ const server = http.createServer(async (req, res) => {
   return json(res, 202, { accepted: true, logicalNodeId: binding.logicalNodeId, bindingId: binding.bindingId, readiness, acceptedAt: event.acceptedAt, payloadSha256: event.payloadSha256 });
 });
 
+try { loadNonceLedger(); } catch (error) {
+  process.stderr.write(`IZAKHONO heartbeat receiver refused startup: ${error.message}\n`);
+  process.exit(1);
+}
 server.listen(PORT, HOST, () => process.stdout.write(`IZAKHONO heartbeat receiver listening on ${HOST}:${PORT}\n`));
