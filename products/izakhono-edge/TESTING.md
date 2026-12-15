@@ -3,7 +3,7 @@
 Run the dependency-free contract suite with Node.js 20 or later:
 
 ```sh
-node --test products/izakhono-edge/src/config-contract.test.mjs
+node --test products/izakhono-edge/src/*.test.mjs
 ```
 
 The suite verifies:
@@ -13,6 +13,7 @@ The suite verifies:
 - HTTPS-only origin URLs;
 - duplicate route rejection;
 - Ed25519 signing and verification;
+- atomic configuration publication, monotonic revisions, replay rejection and concurrent-writer exclusion;
 - tamper detection;
 - fail-closed rejection of invalid configuration.
 
