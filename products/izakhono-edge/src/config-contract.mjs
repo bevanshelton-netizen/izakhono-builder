@@ -17,6 +17,7 @@ export function validateEdgeConfig(config) {
     return { valid: false, errors: ["config must be an object"] };
   }
   if (config.schemaVersion !== 1) errors.push("schemaVersion must be 1");
+  if (!Number.isSafeInteger(config.revision) || config.revision < 1) errors.push("revision must be a positive safe integer");
   if (typeof config.tenantId !== "string" || !ID.test(config.tenantId)) errors.push("tenantId is invalid");
   if (typeof config.zone !== "string" || !HOSTNAME.test(config.zone)) errors.push("zone must be a fully-qualified domain name");
   if (typeof config.createdAt !== "string" || Number.isNaN(Date.parse(config.createdAt))) errors.push("createdAt must be a valid timestamp");
