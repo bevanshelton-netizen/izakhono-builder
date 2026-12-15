@@ -46,7 +46,17 @@ function json(res, status, value) {
 function loadBindings() {
   const parsed = JSON.parse(fs.readFileSync(BINDINGS_FILE, 'utf8'));
   if (!Array.isArray(parsed.bindings)) throw new Error('bindings must be an array');
-  return new Map(parsed.bindings.map(item => [item.logicalNodeId, item]));
+  const allowedNodeIds = new Set(['NODE01', 'NODE02', 'NODE03', 'NODE04']);
+  const result = new Map();
+  for (const item of parsed.bindings) {
+    if (!item || !allowedNodeIds.has(item.logicalNodeId)) throw new Error('binding has an invalid logical NODE identity');
+    if (typeof item.bindingId !== 'string' || !item.bindingId.trim()) throw new Error('binding ID is missing');
+    if (typeof item.hostResourceId !== 'string' || !item.hostResourceId.trim() || /placeholder|replace[-_ ]?me|example/i.test(item.hostResourceId)) throw new Error('binding host resource ID is missing or a placeholder');
+    if (!['PENDING', 'APPROVED'].includes(item.status)) throw new Error('binding status is invalid');
+    if (result.has(item.logicalNodeId)) throw new Error('duplicate logical NODE binding');
+    result.set(item.logicalNodeId, item);
+  }
+  return result;
 }
 function loadKey(bindingId) {
   const keyFileMode = fs.statSync(KEYS_FILE).mode & 0o777;
