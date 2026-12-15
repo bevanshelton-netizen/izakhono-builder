@@ -7,6 +7,10 @@ IZAKHONO ONE is the unified customer-facing business ecosystem connecting the Su
 The IZAKHONO ONE HUB Edge Function was extended in-place to version 25. This was an additive update to an existing function because the Supabase project had reached its function-count limit; no paid plan upgrade or duplicate function was created.
 
 - Public ecosystem page: `/functions/v1/izakhono-one-hub/ecosystem`
+- Direct workspace: `/functions/v1/izakhono-one`
+- Gateway workspace route: `?app=one`
+- Gateway overview route: `?app=one-overview`
+- Founding 1,000 interest registration: `/functions/v1/izakhono-one-interest`
 - Health: `/functions/v1/izakhono-one-hub/health`
 - Portfolio manifest: `/functions/v1/izakhono-one-hub/manifest`
 - Market position: `/functions/v1/izakhono-one-hub/api/market-position`
