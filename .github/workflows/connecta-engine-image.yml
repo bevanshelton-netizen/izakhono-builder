@@ -7,6 +7,8 @@ on:
       - 'products/izakhono-social/engine/**'
       - 'products/izakhono-social/db/**'
       - 'products/izakhono-social/engine/Dockerfile'
+      - 'infra/node-cluster/RENDER-CONNECTA-RUNTIME-RELEASE.sh'
+      - 'infra/node-cluster/connecta-runtime.yaml'
       - '.github/workflows/connecta-engine-image.yml'
   workflow_dispatch:
 
