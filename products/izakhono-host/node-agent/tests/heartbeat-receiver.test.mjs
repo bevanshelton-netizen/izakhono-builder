@@ -14,6 +14,8 @@ const secret = 'test-only-secret-that-is-at-least-32-bytes-long';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'izakhono-heartbeat-'));
 const bindingsPath = path.join(temp, 'bindings.json');
 const auditPath = path.join(temp, 'audit.jsonl');
+const keysPath = path.join(temp, 'keys.json');
+const nonceLedgerPath = path.join(temp, 'nonces.jsonl');
 let port;
 let child;
 let baseUrl;
@@ -72,14 +74,16 @@ before(async () => {
   port = await freePort();
   baseUrl = 'http://127.0.0.1:' + port;
   fs.writeFileSync(bindingsPath, JSON.stringify({ schema: 'izakhono.node-bindings/v1', bindings: [approvedBinding] }));
+  fs.writeFileSync(keysPath, JSON.stringify({ keys: { [approvedBinding.bindingId]: secret } }), { mode: 0o600 });
   child = spawn(process.execPath, [receiverPath], {
     env: {
       ...process.env,
       IZAKHONO_HEARTBEAT_RECEIVER_HOST: '127.0.0.1',
       IZAKHONO_HEARTBEAT_RECEIVER_PORT: String(port),
-      IZAKHONO_HEARTBEAT_HMAC_SECRET: secret,
+      IZAKHONO_HEARTBEAT_HMAC_KEYS_FILE: keysPath,
       IZAKHONO_NODE_BINDINGS_FILE: bindingsPath,
-      IZAKHONO_HEARTBEAT_AUDIT_FILE: auditPath
+      IZAKHONO_HEARTBEAT_AUDIT_FILE: auditPath,
+      IZAKHONO_HEARTBEAT_NONCE_LEDGER_FILE: nonceLedgerPath
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
