@@ -100,8 +100,10 @@ test('heartbeat receiver authenticates, gates, rejects replay and audits accepta
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
   const base = 'http://127.0.0.1:' + port;
   t.after(async () => {
-    child.kill('SIGTERM');
-    await new Promise(resolve => child.once('exit', resolve));
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM');
+      await new Promise(resolve => child.once('exit', resolve));
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
