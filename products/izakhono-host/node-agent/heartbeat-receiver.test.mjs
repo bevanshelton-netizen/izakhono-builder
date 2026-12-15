@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+
+const receiver = new URL('./heartbeat-receiver.mjs', import.meta.url);
+const secret = crypto.randomBytes(48).toString('hex');
+const binding = {
+  logicalNodeId: 'NODE01',
+  bindingId: 'binding-test-001',
+  hostResourceId: 'test-provider-resource-001',
+  status: 'APPROVED'
+};
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const socket = net.createServer();
+    socket.once('error', reject);
+    socket.listen(0, '127.0.0.1', () => {
+      const port = socket.address().port;
+      socket.close(error => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+function heartbeat(overrides = {}) {
+  return {
+    contract: 'izakhono.node-heartbeat/v1',
+    version: 1,
+    node: {
+      id: 'NODE01',
+      hostname: 'node01-test',
+      platform: 'linux',
+      architecture: 'x64',
+      agentRuntime: 'node-v22',
+      uptimeSeconds: 123
+    },
+    health: 'healthy',
+    timestamp: new Date().toISOString(),
+    capacity: { cpu: 1, memory: 50, disk: 40 },
+    runtime: { containerRuntime: 'docker', ready: true },
+    checks: {
+      nodeReachable: true,
+      persistentStorageReady: true,
+      containerRuntimeReady: true,
+      monitoringOnline: true
+    },
+    evidence: {},
+    ...overrides
+  };
+}
+
+async function signedPost(base, payload, options = {}) {
+  const body = options.rawBody ?? JSON.stringify(payload);
+  const timestamp = String(options.timestamp ?? Math.floor(Date.now() / 1000));
+  const nonce = options.nonce ?? crypto.randomBytes(24).toString('hex');
+  const nodeId = options.nodeId ?? 'NODE01';
+  const bindingId = options.bindingId ?? binding.bindingId;
+  const signature = crypto.createHmac('sha256', secret)
+    .update(Buffer.concat([
+      Buffer.from(timestamp + '.' + nonce + '.' + nodeId + '.' + bindingId + '.'),
+      Buffer.from(body)
+    ])).digest('hex');
+  return fetch(base + '/v1/heartbeats', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-izakhono-timestamp': timestamp,
+      'x-izakhono-nonce': nonce,
+      'x-izakhono-signature': options.signature ?? signature,
+      'x-izakhono-node-id': nodeId,
+      'x-izakhono-binding-id': bindingId
+    },
+    body
+  });
+}
+
+test('heartbeat receiver authenticates, gates, rejects replay and audits acceptance', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'izakhono-heartbeat-'));
+  const port = await freePort();
+  const bindingsFile = path.join(dir, 'bindings.json');
+  const auditFile = path.join(dir, 'audit.jsonl');
+  fs.writeFileSync(bindingsFile, JSON.stringify({ bindings: [binding] }));
+  const child = spawn(process.execPath, [receiver.pathname], {
+    env: {
+      ...process.env,
+      IZAKHONO_HEARTBEAT_RECEIVER_HOST: '127.0.0.1',
+      IZAKHONO_HEARTBEAT_RECEIVER_PORT: String(port),
+      IZAKHONO_HEARTBEAT_HMAC_SECRET: secret,
+      IZAKHONO_NODE_BINDINGS_FILE: bindingsFile,
+      IZAKHONO_HEARTBEAT_AUDIT_FILE: auditFile
+    },
+    stdio: ['ignore', 'ignore', 'pipe']
+  });
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  const base = 'http://127.0.0.1:' + port;
+  t.after(async () => {
+    child.kill('SIGTERM');
+    await new Promise(resolve => child.once('exit', resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    if (child.exitCode !== null) throw new Error('receiver exited: ' + stderr);
+    try {
+      const response = await fetch(base + '/healthz');
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(ready, true, 'receiver did not start: ' + stderr);
+
+  const acceptedPayload = heartbeat();
+  const nonce = crypto.randomBytes(24).toString('hex');
+  const accepted = await signedPost(base, acceptedPayload, { nonce });
+  assert.equal(accepted.status, 202);
+  const acceptedBody = await accepted.json();
+  assert.equal(acceptedBody.accepted, true);
+  assert.equal(acceptedBody.readiness, 'READY');
+
+  const replay = await signedPost(base, acceptedPayload, { nonce });
+  assert.equal(replay.status, 401);
+  assert.equal((await replay.json()).error, 'request_replayed');
+
+  const invalidSignature = await signedPost(base, heartbeat(), { signature: '0'.repeat(64) });
+  assert.equal(invalidSignature.status, 401);
+  assert.equal((await invalidSignature.json()).error, 'signature_invalid');
+
+  const stalePayload = heartbeat({ timestamp: new Date(Date.now() - 10 * 60_000).toISOString() });
+  const stale = await signedPost(base, stalePayload);
+  assert.equal(stale.status, 422);
+  assert.match((await stale.json()).error, /stale/);
+
+  const identity = await signedPost(base, heartbeat(), { nodeId: 'NODE02' });
+  assert.equal(identity.status, 403);
+  assert.equal((await identity.json()).error, 'binding_not_approved');
+
+  const mismatchedPayload = heartbeat({ node: { ...heartbeat().node, id: 'NODE02' } });
+  const mismatch = await signedPost(base, mismatchedPayload);
+  assert.equal(mismatch.status, 422);
+  assert.match((await mismatch.json()).error, /identity mismatch/);
+
+  const audit = fs.readFileSync(auditFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].logicalNodeId, 'NODE01');
+  assert.equal(audit[0].hostResourceId, binding.hostResourceId);
+  assert.equal(audit[0].readiness, 'READY');
+  assert.equal('secret' in audit[0], false);
+});
