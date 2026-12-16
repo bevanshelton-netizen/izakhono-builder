@@ -15,6 +15,13 @@ This contract defines intended server-side behaviour. It is not a deployed API. 
 - Supervisors and compliance officers may suspend accounts with a recorded reason. Reinstatement requires a completed access review. Only a compliance officer may close an account. All transitions require a unique audit event and must be persisted atomically with the account change.
 - The API must derive the actor from the authenticated session, apply `src/access-policy.ts`, and reject client-supplied actor, tenant, role or account ownership fields. This policy module is not an identity provider or a deployed authentication service.
 
+## Mandate workflow
+- Creditor administrators submit signed mandates with verified creditor identity, defined scope, effective dates and completed legal review.
+- A compliance officer approves or rejects a submitted mandate. The submitter cannot approve their own mandate; approval requires a distinct reviewer and MFA.
+- Approved mandates can be revoked or marked expired only through the compliance workflow, with a recorded reason where applicable and an immutable audit event.
+- Mandate approval alone does not authorise collections. The collection gate independently checks current registration status, mandate validity/scope, account evidence, prescription review, holds and actor authority for every proposed action.
+- The pure transition rules and tests are in `src/mandate-workflow.ts` and `src/mandate-workflow.test.ts`. Signed-document authenticity, storage integrity, database transactions and audit persistence must be enforced by the trusted runtime.
+
 ## Proposed endpoints
 - `POST /api/creditors/onboarding` — create a pending creditor organisation; no collection authority implied.
 - `POST /api/mandates` — upload mandate metadata/document; default status pending.
