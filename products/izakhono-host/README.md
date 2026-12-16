@@ -4,16 +4,16 @@ IZAKHONO HOST is the owned-first customer hosting control plane for domains, web
 
 ## Production architecture
 
-`IZAKHONO CODE → BUILDER → PROVISIONER → IZAKHONO logical node roles → execution-host capacity → CoreDNS/Caddy/TLS → native site runtime`
+`IZAKHONO CODE → BUILDER → PROVISIONER → NODE01 software control plane → IZAKHONO WebStart Edge Runtime → persistent PostgreSQL site state → public site renderer`
 
 The customer web runtime is owned by IZAKHONO. External services are bounded adapters and are not the runtime of record.
 
 ## Native runtime
 
-`runtime/control-plane` now:
+`runtime/control-plane` is the native container runtime package for a future IZAKHONO-controlled execution substrate. The currently active online application-serving path is the IZAKHONO WebStart Edge Runtime:
 - provisions a tenant site record;
 - creates the site's persistent public document root;
-- serves static site content by customer hostname;
+- serves published site HTML by stable site slug through the IZAKHONO WebStart Edge Runtime;
 - exposes `/health`;
 - exposes `/api/tls/ask` for Caddy on-demand TLS admission;
 - records acceptance evidence for HTTPS, DNS and content;
@@ -31,7 +31,9 @@ A separate physical or virtual **execution host** supplies CPU, memory, storage 
 
 ## Activation
 
-On the approved execution host designated for the initial CONTROL/EDGE/RUNTIME roles, run the preflight first:
+No developer laptop or SentinelX-managed computer is required for the active WebStart Edge Runtime. The online runtime is deployed as server-side Edge Functions and scheduled software workers. A separate container execution fabric remains a future capacity expansion, not a prerequisite for website generation or slug-based publishing.
+
+The container activation scripts below apply only when IZAKHONO explicitly provisions a separate container execution fabric; they are not a blocker for the current software runtime.
 
 ```bash
 ./NODE-PREFLIGHT.sh
