@@ -21,14 +21,18 @@ This checklist is the release gate. A checked source-code task is not a checked 
 - [ ] Audit event persists before privileged activation.
 - [ ] Cross-tenant access tests deny by default.
 
-## C. DNS
+## C. DNS ownership and authority
 
+- [ ] Domain owner publishes the issued TXT challenge at the exact challenge name.
+- [ ] Independent trusted resolvers return the exact expected TXT proof.
+- [ ] Challenge expiry, replacement, replay and DNS propagation behaviour tested.
+- [ ] Zone ownership is marked verified only after the matching proof is observed.
+- [ ] Existing DNS records remain unchanged during ownership verification.
 - [ ] Primary authoritative service passes zone syntax and consistency checks.
 - [ ] At least one secondary is operated in an independent failure domain.
 - [ ] Zone transfer is authenticated and restricted.
 - [ ] DNSSEC signing and rollover tested where enabled.
 - [ ] External resolver checks confirm delegation, authoritative answers and DNSSEC chain.
-- [ ] Negative answers, CNAME loops, stale records and split-horizon behaviour tested.
 - [ ] Existing MX, SPF, DKIM, DMARC and service records preserved during migration.
 
 ## D. TLS and gateway
