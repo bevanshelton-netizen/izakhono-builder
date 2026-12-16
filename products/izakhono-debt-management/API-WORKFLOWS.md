@@ -9,6 +9,12 @@ This contract defines intended server-side behaviour. It is not a deployed API. 
 - Require MFA for staff roles with access to debtor records, exports, payment reconciliation or compliance overrides.
 - Audit privileged actions, exports, failed access attempts and workflow overrides.
 
+## Account lifecycle
+- Invitation creation is restricted by role and binds the account to the organisation resolved from the authenticated server session. The invitation subject ID must be allocated by the trusted identity service; never accept it or a tenant ID from browser request data.
+- New accounts remain `invited`. Activation requires a verified, unexpired, single-use invitation token, verified email, successful MFA enrolment and a matching identity-provider subject. The pure policy in `src/account-lifecycle.ts` checks the transition; token generation, hashing, expiry, delivery, rate limits and identity proof belong to the trusted runtime.
+- Supervisors and compliance officers may suspend accounts with a recorded reason. Reinstatement requires a completed access review. Only a compliance officer may close an account. All transitions require a unique audit event and must be persisted atomically with the account change.
+- The API must derive the actor from the authenticated session, apply `src/access-policy.ts`, and reject client-supplied actor, tenant, role or account ownership fields. This policy module is not an identity provider or a deployed authentication service.
+
 ## Proposed endpoints
 - `POST /api/creditors/onboarding` — create a pending creditor organisation; no collection authority implied.
 - `POST /api/mandates` — upload mandate metadata/document; default status pending.
