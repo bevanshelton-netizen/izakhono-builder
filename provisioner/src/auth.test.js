@@ -14,6 +14,6 @@ test('only explicitly allowlisted authenticated user IDs are accepted', () => {
 
 test('error responses expose only safe machine codes', () => {
   assert.equal(safeErrorCode({ code: 'P0001' }), 'P0001');
-  assert.equal(safeErrorCode({ code: 'bad details\\nsecret' }), 'INTERNAL_ERROR');
+  assert.equal(safeErrorCode({ code: 'bad details secret' }), 'INTERNAL_ERROR');
   assert.equal(safeErrorCode(new Error('contains private details')), 'INTERNAL_ERROR');
 });
