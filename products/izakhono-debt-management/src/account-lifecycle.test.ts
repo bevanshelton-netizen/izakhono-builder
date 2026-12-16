@@ -5,7 +5,7 @@ const supervisor: LifecycleActor = {
   userId: "staff-1", organisationId: "tenant-a", role: "supervisor", active: true, mfaEnrolled: true,
 };
 const invited = transitionAccount(supervisor, null, {
-  type: "invite", email: " NEW.USER@example.com ", organisationId: "tenant-a",
+  type: "invite", invitedUserId: "invite-1", email: " NEW.USER@example.com ", organisationId: "tenant-a",
   role: "collector", eventId: "evt-1", occurredAt: "2026-12-16T12:00:00Z",
 });
 assert.equal(invited.ok, true);
@@ -17,18 +17,18 @@ if (invited.ok) {
 }
 assert.deepEqual(
   transitionAccount(supervisor, null, {
-    type: "invite", email: "x@example.com", organisationId: "tenant-b",
+    type: "invite", invitedUserId: "invite-1", email: "x@example.com", organisationId: "tenant-b",
     role: "collector", eventId: "evt-2", occurredAt: "2026-12-16T12:00:00Z",
   }),
   { ok: false, reason: "TENANT_SCOPE_MISMATCH" },
 );
 assert.equal(transitionAccount(
   { ...supervisor, role: "creditor_admin" }, null,
-  { type: "invite", email: "x@example.com", organisationId: "tenant-a", role: "collector", eventId: "evt-3", occurredAt: "2026-12-16T12:00:00Z" },
+  { type: "invite", invitedUserId: "invite-1", email: "x@example.com", organisationId: "tenant-a", role: "collector", eventId: "evt-3", occurredAt: "2026-12-16T12:00:00Z" },
 ).ok, false);
 assert.deepEqual(
   transitionAccount({ ...supervisor, mfaEnrolled: false }, null, {
-    type: "invite", email: "x@example.com", organisationId: "tenant-a",
+    type: "invite", invitedUserId: "invite-1", email: "x@example.com", organisationId: "tenant-a",
     role: "collector", eventId: "evt-4", occurredAt: "2026-12-16T12:00:00Z",
   }),
   { ok: false, reason: "ACTOR_NOT_AUTHORISED" },
