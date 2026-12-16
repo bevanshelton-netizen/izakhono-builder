@@ -16,4 +16,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/collection-gate.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/collection-gate.test.ts\n      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/payment-reconciliation.test.ts
