@@ -37,7 +37,7 @@ export interface LifecycleAudit {
 }
 
 export type LifecycleCommand =
-  | { type: "invite"; email: string; organisationId: string; role: LifecycleRole; eventId: string; occurredAt: string }
+  | { type: "invite"; invitedUserId: string; email: string; organisationId: string; role: LifecycleRole; eventId: string; occurredAt: string }
   | { type: "accept_invitation"; tokenVerified: boolean; emailVerified: boolean; mfaEnrolled: boolean; eventId: string; occurredAt: string }
   | { type: "suspend"; reason: string; eventId: string; occurredAt: string }
   | { type: "reinstate"; reason: string; eventId: string; eventReviewComplete: boolean; eventOccurredAt: string }
@@ -78,7 +78,7 @@ export function transitionAccount(
     const email = command.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, reason: "INVALID_INPUT" };
     const invited: LifecycleAccount = {
-      userId: "pending-invitation",
+      userId: command.invitedUserId,
       email,
       organisationId: actor.organisationId,
       role: command.role,
@@ -104,8 +104,7 @@ export function transitionAccount(
       if (!command.tokenVerified || !command.emailVerified || !command.mfaEnrolled) {
         return { ok: false, reason: "VERIFICATION_REQUIRED" };
       }
-      // The trusted identity provider must replace the placeholder with its subject ID.
-      if (!account.userId || account.userId === "pending-invitation") return { ok: false, reason: "VERIFICATION_REQUIRED" };
+      // The account subject ID is allocated by the trusted server when the invite is created.
       if (actor.userId !== account.userId) return { ok: false, reason: "ACTOR_NOT_AUTHORISED" };
       nextState = "active";
       action = "account.activated";
