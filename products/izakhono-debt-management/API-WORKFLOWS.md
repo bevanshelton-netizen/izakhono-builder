@@ -5,7 +5,7 @@ This contract defines intended server-side behaviour. It is not a deployed API. 
 ## Identity and tenancy
 - Authenticate every private route.
 - Resolve the user's organisation membership server-side; never trust an organisation ID supplied by the browser as authority.
-- Enforce role-based access and organisation-level isolation on every read, write, export and document download.
+- Enforce role-based access and organisation-level isolation on every read, write, export and document download. Resolve organisation membership from the authenticated server-side session; ignore tenant IDs supplied as authority by the browser.\n- Tenant staff identities must belong to exactly one creditor organisation in the initial model. Platform-level operators are deliberately not tenant users and must use a separately controlled platform identity and audited support workflow; do not create null-tenant staff accounts.\n- Require MFA and an active account for every private DEBT OS route. The tested policy matrix is in `src/access-policy.ts`; API handlers must enforce it server-side, not rely on hidden UI controls.
 - Require MFA for staff roles with access to debtor records, exports, payment reconciliation or compliance overrides.
 - Audit privileged actions, exports, failed access attempts and workflow overrides.
 
@@ -49,7 +49,7 @@ It must not disclose an account based on a guessable account number, ID number, 
 Use a contracted provider's hosted payment page or tokenised flow only after legal and commercial approval. Store provider transaction references, amount, currency and reconciliation status; never store PAN, CVV, online-banking credentials or card tokens unless an approved provider integration explicitly requires a safely scoped token.
 
 ## Development acceptance checklist
-- [ ] Unit tests for role permissions and tenant isolation.
+- [x] Pure unit tests for role permissions and tenant isolation (`access-policy.test.ts`).\n- [ ] API integration tests proving database RLS and composite tenant foreign keys block cross-tenant reads/writes.
 - [ ] Integration tests for mandate expiry/revocation and approval gates.
 - [ ] Tests proving disputed and uncertain-prescription accounts cannot enter contact workflow.
 - [ ] Tests for ledger immutability, reversals and reconciliation exceptions.
