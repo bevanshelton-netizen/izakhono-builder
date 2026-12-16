@@ -44,8 +44,8 @@ async function heartbeat() {
        state='ready', health='healthy', last_seen_at=now(), revision=excluded.revision,
        security_posture='ready', desired_workload=excluded.desired_workload,
        metadata=one.node_registry.metadata || excluded.metadata, updated_at=now()`,
-    [NODE_ID, JSON.stringify(capabilities), VERSION, JSON.stringify(workload),
-     JSON.stringify({ source: "node01-runtime-worker", host_dependency: "none", laptop_dependency: false })],
+    [NODE_ID, capabilities, VERSION, JSON.stringify(workload),
+     ({ source: "node01-runtime-worker", host_dependency: "none", laptop_dependency: false })],
   );
   await db.unsafe(
     `update public.node01_control_state
@@ -76,7 +76,7 @@ async function heartbeat() {
   );
   await db.unsafe(
     "insert into one.node_events (node_id,event_type,payload) values ($1,'runtime.heartbeat',$2::jsonb)",
-    [NODE_ID, JSON.stringify({ runtime_version: VERSION, health: "healthy" })],
+    [NODE_ID, ({ runtime_version: VERSION, health: "healthy" })],
   );
 }
 
@@ -106,7 +106,7 @@ async function processInspectJob() {
   };
   const finished = await db.unsafe(
     "select * from one.finish_node_job($1,$2,$3,'succeeded',$4::jsonb,null)",
-    [job.id, NODE_ID, LEASE_OWNER, JSON.stringify(result)],
+    [job.id, NODE_ID, LEASE_OWNER, result],
   );
   return { processed: finished.length, job_id: job.id, result };
 }
