@@ -6,7 +6,11 @@ import { isProvisionerOperator, safeErrorCode } from './auth.js';
 const port = Number(process.env.PORT || 8080);
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const MAX_BODY_BYTES = 1024 * 1024;\nconst operatorUserIds = (process.env.PROVISIONER_OPERATOR_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean);
+const MAX_BODY_BYTES = 1024 * 1024;
+const operatorUserIds = (process.env.PROVISIONER_OPERATOR_USER_IDS || '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
 
 const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -53,8 +57,12 @@ const readBody = async (req) => {
 
 const authenticate = async (req) => {
   if (!admin) return { ok: false, status: 503, error: 'provisioner_not_configured' };
+  if (operatorUserIds.length === 0) {
+    return { ok: false, status: 503, error: 'operator_allowlist_not_configured' };
+  }
+
   const header = req.headers.authorization || '';
-  const match = /^Bearer\\s+([^\\s]+)$/i.exec(header);
+  const match = /^Bearer\s+([^\s]+)$/i.exec(header);
   if (!match) return { ok: false, status: 401, error: 'missing_or_invalid_bearer_token' };
 
   try {
@@ -83,7 +91,7 @@ const server = http.createServer(async (req, res) => {
         service: 'izakhono-provisioner',
         status: 'ready',
         api: '/v1/provisioning',
-        version: '1.2.0',
+        version: '1.3.0',
       });
     }
 
@@ -143,4 +151,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, '0.0.0.0', () => console.log(`IZAKHONO Provisioner listening on ${port}`));
+server.listen(port, '0.0.0.0', () => console.log(\`IZAKHONO Provisioner listening on \${port}\`));
