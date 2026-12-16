@@ -9,6 +9,7 @@ on:
       - "build/izakhono-debt-management-mvp"
     paths:
       - "products/izakhono-debt-management/**"
+      - ".github/workflows/debt-management-mvp.yml"
 jobs:
   collection-gate:
     runs-on: ubuntu-latest
