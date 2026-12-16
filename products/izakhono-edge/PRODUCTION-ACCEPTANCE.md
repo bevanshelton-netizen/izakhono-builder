@@ -103,3 +103,17 @@ This checklist is the release gate. A checked source-code task is not a checked 
 - NOT_APPLICABLE — documented reason and approver.
 
 Never convert IN_PROGRESS or BLOCKED into PASS because CI succeeds.
+
+## Route verification gate (code implemented; operational proof pending)
+
+- [ ] Zone has a current ownership proof and is marked verified.
+- [ ] Route is pending and its hostname is inside the verified zone.
+- [ ] WAF policy is active and belongs to the same tenant.
+- [ ] Origin is HTTPS on the approved port, has no embedded credentials, and resolves only to approved public addresses using a trusted resolver.
+- [ ] Certificate for the exact route hostname is issued and unexpired.
+- [ ] Locked state is rechecked after origin inspection to prevent a time-of-check/time-of-use race.
+- [ ] Verification writes an audit event in the same transaction.
+- [ ] Route stops at `verified`; public activation remains a separate, explicitly approved release operation.
+- [ ] Origin resolver adapter, certificate inventory and PostgreSQL behaviour pass staging integration tests.
+
+The current implementation is a control-plane gate, not a live network probe. It does not fetch the origin, follow redirects, issue certificates, edit DNS, change gateway configuration or activate public traffic.
