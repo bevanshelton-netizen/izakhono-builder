@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "products/izakhono-debt-management/**"
+      - ".github/workflows/debt-management-mvp.yml"
   push:
     branches:
       - "build/izakhono-debt-management-mvp"
@@ -18,3 +19,4 @@ jobs:
           node-version: 22
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/collection-gate.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/payment-reconciliation.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/access-policy.test.ts
