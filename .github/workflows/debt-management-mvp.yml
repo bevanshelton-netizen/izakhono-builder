@@ -22,3 +22,4 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/payment-reconciliation.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/access-policy.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/account-lifecycle.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/mandate-workflow.test.ts
