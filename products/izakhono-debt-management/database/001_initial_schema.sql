@@ -98,7 +98,8 @@ CREATE TABLE ledger_entries (
   source_reference text NOT NULL,
   authorised_by uuid REFERENCES app_users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id)
+  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id),
+  UNIQUE (id, organisation_id)
 );
 
 CREATE TABLE disputes (
@@ -186,6 +187,10 @@ END $$;
 -- Composite tenant foreign keys prevent cross-organisation references even if an API
 -- mistakenly supplies a valid UUID belonging to another creditor.
 ALTER TABLE app_users ADD CONSTRAINT app_users_id_tenant_unique UNIQUE (id, organisation_id);
+ALTER TABLE mandates ADD CONSTRAINT mandates_approver_tenant_fk
+  FOREIGN KEY (approved_by, organisation_id) REFERENCES app_users(id, organisation_id);
+ALTER TABLE payment_receipts ADD CONSTRAINT payment_receipts_ledger_tenant_fk
+  FOREIGN KEY (ledger_entry_id, organisation_id) REFERENCES ledger_entries(id, organisation_id);
 ALTER TABLE mandates ADD CONSTRAINT mandates_id_tenant_unique UNIQUE (id, organisation_id);
 ALTER TABLE accounts ADD CONSTRAINT accounts_id_tenant_unique UNIQUE (id, organisation_id);
 ALTER TABLE account_documents ADD CONSTRAINT account_documents_uploader_tenant_fk
