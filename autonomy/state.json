@@ -203,10 +203,10 @@
     },
     "kora-workload-execution": {
       "status": "waiting",
-      "attempts": 1753,
+      "attempts": 1754,
       "action": "kora-workload-execute",
       "adapter": "deploy",
-      "updatedAt": "2026-12-16T03:54:23.392Z",
+      "updatedAt": "2026-12-16T09:58:46.099Z",
       "ownerGate": null,
       "reason": "kora-runtime-executor-not-attached-to-selected-node",
       "provider": "izakhono-node",
@@ -225,43 +225,10 @@
       ],
       "evidenceSource": null,
       "acceptance": "not-verified",
-      "retryAt": "2026-12-16T04:24:23.392Z"
+      "retryAt": "2026-12-16T10:28:46.099Z"
     }
   },
   "history": [
-    {
-      "at": "2026-12-04T04:11:04.776Z",
-      "task": "kora-workload-execution",
-      "from": "running",
-      "to": "waiting",
-      "ownerGate": null,
-      "reason": "kora-runtime-execution-requires-eligible-node",
-      "provider": "izakhono-node",
-      "selectedNode": "snode-3e4df75d-9bc",
-      "evidence": [
-        {
-          "name": "workload-definition",
-          "status": "passed",
-          "source": "/home/runner/work/izakhono-builder/izakhono-builder/products/izakhono-host/kora-workload.json"
-        },
-        {
-          "name": "image-built",
-          "status": "pending",
-          "image": "kora-network:portable"
-        }
-      ],
-      "evidenceSource": null,
-      "acceptance": "not-verified"
-    },
-    {
-      "at": "2026-12-04T04:11:04.776Z",
-      "task": "kora-workload-execution",
-      "from": "waiting",
-      "to": "running",
-      "attempts": 1505,
-      "action": "kora-workload-execute",
-      "adapter": "deploy"
-    },
     {
       "at": "2026-12-04T04:11:04.810Z",
       "task": "kora-workload-execution",
@@ -8527,6 +8494,40 @@
       "from": "running",
       "to": "waiting",
       "retryAt": "2026-12-16T04:24:23.392Z",
+      "ownerGate": null,
+      "reason": "kora-runtime-executor-not-attached-to-selected-node",
+      "provider": "izakhono-node",
+      "selectedNode": "snode-3e4df75d-9bc",
+      "evidence": [
+        {
+          "name": "workload-definition",
+          "status": "passed",
+          "source": "/home/runner/work/izakhono-builder/izakhono-builder/products/izakhono-host/kora-workload.json"
+        },
+        {
+          "name": "image-built",
+          "status": "pending",
+          "image": "kora-network:portable"
+        }
+      ],
+      "evidenceSource": null,
+      "acceptance": "not-verified"
+    },
+    {
+      "at": "2026-12-16T09:58:46.065Z",
+      "task": "kora-workload-execution",
+      "from": "waiting",
+      "to": "running",
+      "attempts": 1754,
+      "action": "kora-workload-execute",
+      "adapter": "deploy"
+    },
+    {
+      "at": "2026-12-16T09:58:46.099Z",
+      "task": "kora-workload-execution",
+      "from": "running",
+      "to": "waiting",
+      "retryAt": "2026-12-16T10:28:46.099Z",
       "ownerGate": null,
       "reason": "kora-runtime-executor-not-attached-to-selected-node",
       "provider": "izakhono-node",
