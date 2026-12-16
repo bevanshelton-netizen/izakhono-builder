@@ -13,10 +13,10 @@ CREATE TABLE organisations (
 
 CREATE TABLE app_users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organisation_id uuid REFERENCES organisations(id),
+  organisation_id uuid NOT NULL REFERENCES organisations(id),
   email text NOT NULL UNIQUE,
   display_name text NOT NULL,
-  role text NOT NULL CHECK (role IN ('platform_owner','compliance_officer','supervisor','collector','finance','auditor','creditor_admin','creditor_viewer')),
+  role text NOT NULL CHECK (role IN ('compliance_officer','supervisor','collector','finance','auditor','creditor_admin','creditor_viewer')),
   status text NOT NULL DEFAULT 'invited' CHECK (status IN ('invited','active','suspended','closed')),
   mfa_enrolled boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -158,8 +158,8 @@ CREATE POLICY organisations_tenant_policy ON organisations
   USING (id::text = current_setting('app.tenant_id', true))
   WITH CHECK (id::text = current_setting('app.tenant_id', true));
 CREATE POLICY app_users_tenant_policy ON app_users
-  USING (organisation_id IS NULL OR organisation_id::text = current_setting('app.tenant_id', true))
-  WITH CHECK (organisation_id IS NULL OR organisation_id::text = current_setting('app.tenant_id', true));
+  USING (organisation_id::text = current_setting('app.tenant_id', true))
+  WITH CHECK (organisation_id::text = current_setting('app.tenant_id', true));
 
 DO $$
 DECLARE t text;
