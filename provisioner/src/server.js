@@ -6,7 +6,7 @@ import { isProvisionerOperator, safeErrorCode } from './auth.js';
 const port = Number(process.env.PORT || 8080);
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_BODY_BYTES = 1024 * 1024;\nconst operatorUserIds = (process.env.PROVISIONER_OPERATOR_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean);
 
 const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -60,7 +60,7 @@ const authenticate = async (req) => {
   try {
     const { data, error } = await admin.auth.getUser(match[1]);
     if (error || !data?.user) return { ok: false, status: 401, error: 'invalid_token' };
-    if (!isProvisionerOperator(data.user)) {
+    if (!isProvisionerOperator(data.user, operatorUserIds)) {
       return { ok: false, status: 403, error: 'operator_access_required' };
     }
     return { ok: true, user: data.user };
