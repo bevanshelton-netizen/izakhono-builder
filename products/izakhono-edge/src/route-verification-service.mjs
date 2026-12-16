@@ -12,7 +12,8 @@ function fail(code, message = code) {
 
 function validHostname(value) {
   return typeof value === "string" && value === value.toLowerCase() &&
-    HOSTNAME.test(value) && !value.endsWith(".");
+    HOSTNAME.test(value) && value.includes(".") && !value.endsWith(".") &&
+    !value.endsWith(".localhost") && !value.endsWith(".local") && !value.endsWith(".internal");
 }
 
 function isPublicIPv4(address) {
@@ -46,7 +47,7 @@ function parseOrigin(originUrl) {
   let url;
   try { url = new URL(originUrl); } catch { fail("INVALID_ORIGIN"); }
   if (url.protocol !== "https:" || url.username || url.password || url.hash ||
-      (url.port && url.port !== "443") || !validHostname(url.hostname)) {
+      (url.port && url.port !== "443") || !validHostname(url.hostname) || isIP(url.hostname)) {
     fail("INVALID_ORIGIN");
   }
   return url;
@@ -77,7 +78,7 @@ export async function verifyRoute({
 
   const candidate = await withTenantTransaction({ pool, tenantContext }, async (db, context) => {
     const result = await db.query(
-      `SELECT r.id, r.hostname, r.origin_url, r.zone_id,
+      `SELECT r.id, r.hostname, r.origin_url, r.zone_id, r.waf_policy_id,
               z.fqdn, z.status AS zone_status, z.ownership_verified_at,
               p.status AS policy_status
        FROM edge.routes r
@@ -107,13 +108,13 @@ export async function verifyRoute({
   }
   const addresses = inspection?.addresses;
   if (!Array.isArray(addresses) || addresses.length === 0 ||
-      addresses.some((address) => !isPublicAddress(address))) {
+      addresses.some((address) => typeof address !== "string" || !isPublicAddress(address))) {
     fail("ORIGIN_ADDRESS_NOT_PUBLIC");
   }
 
   return withTenantTransaction({ pool, tenantContext }, async (db, context) => {
     const locked = await db.query(
-      `SELECT r.id, r.hostname, r.origin_url, r.status,
+      `SELECT r.id, r.hostname, r.origin_url, r.zone_id, r.waf_policy_id, r.status,
               z.fqdn, z.status AS zone_status, z.ownership_verified_at,
               p.status AS policy_status
        FROM edge.routes r
@@ -130,7 +131,8 @@ export async function verifyRoute({
         !route.ownership_verified_at) fail("ZONE_NOT_VERIFIED");
     if (route.policy_status !== "active") fail("WAF_POLICY_NOT_ACTIVE");
     if (route.hostname !== candidate.hostname || route.origin_url !== candidate.origin_url ||
-        route.fqdn !== candidate.fqdn) fail("ROUTE_CHANGED_DURING_VERIFICATION");
+        route.fqdn !== candidate.fqdn || route.zone_id !== candidate.zone_id ||
+        route.waf_policy_id !== candidate.waf_policy_id) fail("ROUTE_CHANGED_DURING_VERIFICATION");
 
     const cert = await db.query(
       `SELECT status, not_after FROM edge.certificates
@@ -139,8 +141,9 @@ export async function verifyRoute({
       [context.tenantId, route.hostname]
     );
     const certificate = cert.rows[0];
+    const certificateExpiry = certificate?.not_after ? new Date(certificate.not_after).getTime() : Number.NaN;
     if (!certificate || certificate.status !== "issued" ||
-        !certificate.not_after || new Date(certificate.not_after).getTime() <= now().getTime()) {
+        !Number.isFinite(certificateExpiry) || certificateExpiry <= now().getTime()) {
       fail("CERTIFICATE_NOT_READY");
     }
 
