@@ -19,7 +19,8 @@ CREATE TABLE app_users (
   role text NOT NULL CHECK (role IN ('compliance_officer','supervisor','collector','finance','auditor','creditor_admin','creditor_viewer')),
   status text NOT NULL DEFAULT 'invited' CHECK (status IN ('invited','active','suspended','closed')),
   mfa_enrolled boolean NOT NULL DEFAULT false,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, organisation_id)
 );
 
 CREATE TABLE mandates (
@@ -35,7 +36,8 @@ CREATE TABLE mandates (
   approved_by uuid REFERENCES app_users(id),
   approved_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organisation_id, reference)
+  UNIQUE (organisation_id, reference),
+  UNIQUE (id, organisation_id)
 );
 
 CREATE TABLE accounts (
@@ -52,7 +54,9 @@ CREATE TABLE accounts (
   prescription_review_status text NOT NULL DEFAULT 'not_reviewed' CHECK (prescription_review_status IN ('not_reviewed','review_required','reviewed_clear','uncertain','prescribed_or_barred')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organisation_id, creditor_reference)
+  UNIQUE (organisation_id, creditor_reference),
+  UNIQUE (id, organisation_id),
+  FOREIGN KEY (mandate_id, organisation_id) REFERENCES mandates(id, organisation_id)
 );
 
 CREATE TABLE cases (
@@ -65,7 +69,8 @@ CREATE TABLE cases (
   next_review_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (account_id)
+  UNIQUE (account_id),
+  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id)
 );
 
 CREATE TABLE account_documents (
@@ -79,7 +84,8 @@ CREATE TABLE account_documents (
   sha256 char(64) NOT NULL,
   classification text NOT NULL DEFAULT 'confidential',
   uploaded_by uuid NOT NULL REFERENCES app_users(id),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id)
 );
 
 CREATE TABLE ledger_entries (
@@ -91,7 +97,8 @@ CREATE TABLE ledger_entries (
   currency char(3) NOT NULL DEFAULT 'ZAR',
   source_reference text NOT NULL,
   authorised_by uuid REFERENCES app_users(id),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id)
 );
 
 CREATE TABLE disputes (
@@ -104,7 +111,8 @@ CREATE TABLE disputes (
   contact_hold boolean NOT NULL DEFAULT true,
   assigned_to uuid REFERENCES app_users(id),
   resolution_note text,
-  resolved_at timestamptz
+  resolved_at timestamptz,
+  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id)
 );
 
 CREATE TABLE payment_receipts (
@@ -118,7 +126,9 @@ CREATE TABLE payment_receipts (
   reconciliation_status text NOT NULL DEFAULT 'unmatched' CHECK (reconciliation_status IN ('unmatched','matched','exception','reversed')),
   ledger_entry_id uuid REFERENCES ledger_entries(id),
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organisation_id, provider_reference)
+  UNIQUE (organisation_id, provider_reference),
+  FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id),
+  FOREIGN KEY (ledger_entry_id) REFERENCES ledger_entries(id)
 );
 
 CREATE TABLE audit_events (
@@ -172,6 +182,32 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+-- Composite tenant foreign keys prevent cross-organisation references even if an API
+-- mistakenly supplies a valid UUID belonging to another creditor.
+ALTER TABLE app_users ADD CONSTRAINT app_users_id_tenant_unique UNIQUE (id, organisation_id);
+ALTER TABLE mandates ADD CONSTRAINT mandates_id_tenant_unique UNIQUE (id, organisation_id);
+ALTER TABLE accounts ADD CONSTRAINT accounts_id_tenant_unique UNIQUE (id, organisation_id);
+ALTER TABLE account_documents ADD CONSTRAINT account_documents_uploader_tenant_fk
+  FOREIGN KEY (uploaded_by, organisation_id) REFERENCES app_users(id, organisation_id);
+ALTER TABLE cases ADD CONSTRAINT cases_assignee_tenant_fk
+  FOREIGN KEY (assigned_to, organisation_id) REFERENCES app_users(id, organisation_id);
+ALTER TABLE disputes ADD CONSTRAINT disputes_assignee_tenant_fk
+  FOREIGN KEY (assigned_to, organisation_id) REFERENCES app_users(id, organisation_id);
+ALTER TABLE ledger_entries ADD CONSTRAINT ledger_authoriser_tenant_fk
+  FOREIGN KEY (authorised_by, organisation_id) REFERENCES app_users(id, organisation_id);
+ALTER TABLE audit_events ADD CONSTRAINT audit_actor_tenant_fk
+  FOREIGN KEY (actor_user_id, organisation_id) REFERENCES app_users(id, organisation_id);
+
+-- Ledger entries are immutable. Corrections must be represented by a new reversal
+-- or adjustment entry with its own authorisation and audit event.
+CREATE FUNCTION prevent_ledger_entry_mutation() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  RAISE EXCEPTION 'ledger_entries is append-only; use a reversal or adjustment';
+END;
+$;
+CREATE TRIGGER ledger_entries_no_update_delete BEFORE UPDATE OR DELETE ON ledger_entries
+  FOR EACH ROW EXECUTE FUNCTION prevent_ledger_entry_mutation();
 
 -- Append-only audit history. Privileged retention/export procedures must be separately reviewed.
 CREATE FUNCTION prevent_audit_event_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
