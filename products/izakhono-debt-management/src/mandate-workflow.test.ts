@@ -11,7 +11,7 @@ const draft: MandateRecord = {
 const submitted = transitionMandate(creditor, draft, { type: "submit", eventId: "m-1", occurredAt: "2026-12-16T12:00:00Z" });
 assert.equal(submitted.ok && submitted.mandate.status, "submitted");
 const submittedRecord = { ...draft, status: "submitted" as const, submittedBy: "creditor-1" };
-assert.deepEqual(transitionMandate(creditor, draft, { type: "submit", eventId: "m-2", occurredAt: "2026-12-16T12:00:00Z" }), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
+assert.deepEqual(transitionMandate({ ...creditor, role: "collector" }, draft, { type: "submit", eventId: "m-2", occurredAt: "2026-12-16T12:00:00Z" }), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
 assert.deepEqual(transitionMandate({ ...compliance, userId: "creditor-1" }, submittedRecord, { type: "approve", eventId: "m-3", occurredAt: "2026-12-16T12:00:00Z" }), { ok: false, reason: "SEPARATION_OF_DUTIES_REQUIRED" });
 assert.equal(transitionMandate(compliance, submittedRecord, { type: "approve", eventId: "m-4", occurredAt: "2026-12-16T12:00:00Z" }).ok, true);
 assert.deepEqual(transitionMandate({ ...compliance, organisationId: "tenant-b" }, submittedRecord, { type: "approve", eventId: "m-5", occurredAt: "2026-12-16T12:00:00Z" }), { ok: false, reason: "TENANT_SCOPE_MISMATCH" });
