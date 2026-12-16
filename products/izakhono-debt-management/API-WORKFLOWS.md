@@ -1,0 +1,58 @@
+# IZAKHONO DEBT OS — API and workflow contract
+
+This contract defines intended server-side behaviour. It is not a deployed API. Browser clients must never receive database credentials, provider secrets or unrestricted account search.
+
+## Identity and tenancy
+- Authenticate every private route.
+- Resolve the user's organisation membership server-side; never trust an organisation ID supplied by the browser as authority.
+- Enforce role-based access and organisation-level isolation on every read, write, export and document download.
+- Require MFA for staff roles with access to debtor records, exports, payment reconciliation or compliance overrides.
+- Audit privileged actions, exports, failed access attempts and workflow overrides.
+
+## Proposed endpoints
+- `POST /api/creditors/onboarding` — create a pending creditor organisation; no collection authority implied.
+- `POST /api/mandates` — upload mandate metadata/document; default status pending.
+- `POST /api/accounts/import/validate` — validate a synthetic or authorised creditor file; return row-level errors, do not activate cases.
+- `POST /api/accounts/:id/submit-review` — submit an account for human review.
+- `POST /api/cases/:id/decision` — record reviewer decision and evidence; enforce mandatory gates.
+- `POST /api/cases/:id/contact-hold` — place a hard contact hold.
+- `POST /api/disputes` — open dispute and place relevant case on hold.
+- `POST /api/payment-receipts/import` — import provider settlement references for reconciliation; never accept card data.
+- `POST /api/payment-receipts/:id/reconcile` — reconcile to an authorised ledger entry with dual-control approval for exceptions.
+- `GET /api/creditors/:id/reports` — creditor-scoped operational reports.
+- `GET /api/debtor-portal/accounts/:token/statement` — return a statement only after a separate identity-verification flow succeeds.
+
+## Mandatory server-side collection gate
+Before any contact, demand, arrangement, fee, legal referral or collection action, verify:
+1. Organisation active and relevant registration/authorisation checks passed.
+2. Mandate approved, in force and within scope.
+3. Account evidence complete and balance reconciled.
+4. Prescription review explicitly completed by an authorised reviewer.
+5. No unresolved dispute, wrong-party, deceased-estate, insolvency, vulnerability or contact-hold flag.
+6. Contact template/channel/time window approved.
+7. Actor has the required role and case assignment.
+8. Action and its evidence are written to the audit log.
+
+Any missing, stale or conflicting input blocks the action. No automatic legal conclusion or automated prescription calculation may release a case.
+
+## Debtor self-service design
+The future DEBT CARE portal should allow a verified debtor to:
+- request a copy of a statement;
+- raise an account query or dispute;
+- request a payment arrangement or settlement discussion;
+- submit proof of payment through a secure channel;
+- update contact details with verification.
+
+It must not disclose an account based on a guessable account number, ID number, email address or URL token alone. Do not put personal data in URLs or logs. A request does not itself admit liability or waive any rights.
+
+## Payments
+Use a contracted provider's hosted payment page or tokenised flow only after legal and commercial approval. Store provider transaction references, amount, currency and reconciliation status; never store PAN, CVV, online-banking credentials or card tokens unless an approved provider integration explicitly requires a safely scoped token.
+
+## Development acceptance checklist
+- [ ] Unit tests for role permissions and tenant isolation.
+- [ ] Integration tests for mandate expiry/revocation and approval gates.
+- [ ] Tests proving disputed and uncertain-prescription accounts cannot enter contact workflow.
+- [ ] Tests for ledger immutability, reversals and reconciliation exceptions.
+- [ ] Security tests for IDOR, CSRF, XSS, upload malware, rate limiting and session expiry.
+- [ ] Backup/restore and audit integrity verification.
+- [ ] Legal/compliance and creditor sign-off before production activation.
