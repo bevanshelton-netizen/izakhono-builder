@@ -12,7 +12,7 @@ const pending: CreditorOnboardingRecord = {
 const submitted = transitionCreditorOnboarding(applicant, pending, { type: "submit", eventId: "c-1", occurredAt: "2026-12-17T00:00:00Z" });
 assert.equal(submitted.ok && submitted.record.status, "under_review");
 const underReview = { ...pending, status: "under_review" as const, submittedBy: "client-admin" };
-assert.deepEqual(transitionCreditorOnboarding(applicant, pending, { type: "submit", eventId: "c-2", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
+assert.deepEqual(transitionCreditorOnboarding(reviewer, pending, { type: "submit", eventId: "c-2", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
 assert.deepEqual(transitionCreditorOnboarding({ ...reviewer, userId: "client-admin" }, underReview, { type: "approve_setup", eventId: "c-3", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "SEPARATION_OF_DUTIES_REQUIRED" });
 assert.equal(transitionCreditorOnboarding(reviewer, underReview, { type: "approve_setup", eventId: "c-4", occurredAt: "2026-12-17T00:00:00Z" }).ok, true);
 const setup = { ...underReview, status: "approved_for_setup" as const, approvedBy: "reviewer" };
