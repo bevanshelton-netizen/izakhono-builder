@@ -39,7 +39,7 @@ test("health endpoint exposes service readiness only", async () => {
 
 test("sync rejects missing credentials and cross-tenant scope", async () => {
   const noAuth = await fetch(base + "/api/field/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events: [] }) });
-  assert.equal(noAuth.status, 400);
+  assert.equal(noAuth.status, 401);
   const denied = await fetch(base + "/api/field/sync", { method: "POST", headers: { ...headers, "x-entity-id": "entity-b" }, body: JSON.stringify({ events: [] }) });
   assert.equal(denied.status, 403);
 });
