@@ -31,7 +31,13 @@ export type CreditorDashboardApiResult =
  * tenant, actor and role are always resolved from the authenticated session.
  * The repository must implement parameterised tenant-scoped SQL and RLS.
  */
-function isValidIsoDate(value: string): boolean {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;\n  const parsed = new Date(value + "T00:00:00.000Z");\n  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;\n}\n\nexport async function getCreditorDashboard(
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export async function getCreditorDashboard(
   input: { from: string; to: string },
   deps: CreditorReportingDependencies,
 ): Promise<CreditorDashboardApiResult> {
@@ -48,7 +54,11 @@ function isValidIsoDate(value: string): boolean {\n  if (!/^\\d{4}-\\d{2}-\\d{2}
     return { ok: false, status: 403, reason: "FORBIDDEN" };
   }
 
-  if (!isValidIsoDate(input.from) || !isValidIsoDate(input.to) || input.from > input.to) {\n    return { ok: false, status: 422, reason: "INVALID_PERIOD" };\n  }\n\n  const eventId = deps.createEventId();
+  if (!isValidIsoDate(input.from) || !isValidIsoDate(input.to) || input.from > input.to) {
+    return { ok: false, status: 422, reason: "INVALID_PERIOD" };
+  }
+
+  const eventId = deps.createEventId();
   const occurredAt = deps.now();
   let rows: readonly CreditorReportCase[];
   try {
