@@ -162,3 +162,13 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 ## Authentication and MFA implementation contract
 
 See AUTHENTICATION-AND-MFA.md for the debt-owned durable authentication design, mandatory TOTP/recovery/session requirements, five-minute step-up policy and integration acceptance tests. The current session policy is deliberately post-verification only: it does not authenticate passwords, verify TOTP or JWT signatures, persist sessions, or issue cookies. Do not mount private reporting routes until a trusted server-side resolver and the listed security controls exist.
+
+
+## PostgreSQL transactional workflow persistence
+- `database/003_transactional_workflow.sql` adds a tenant-scoped workflow state registry and append-only event store with a tenant-scoped idempotency key.
+- `src/postgres-transactional-workflow.ts` implements the transaction runner using parameterised PostgreSQL statements, transaction-local tenant/actor context derived from a verified server session, row-level `FOR UPDATE` locking, compare-and-set state updates, and atomic event insertion.
+- The policy-approved transition and its event are committed in one transaction; a database error rolls both back. Concurrent retries for the same subject serialize on the state row before the idempotency lookup. Event equality compares parsed timestamps rather than timestamp string formatting.
+- The runner rejects missing/invalid verified sessions and requires the event actor and tenant to match the resolved session. It does not accept browser-supplied actor or tenant authority.
+- The workflow registry is a persistence primitive, not yet a complete projection into the existing `cases`, `mandates` or creditor-onboarding business tables. A production integration must atomically synchronise the appropriate domain record and this registry/event stream; until then it must not be treated as the system of record for those domain entities.
+- The application database role must be non-superuser, `NOBYPASSRLS`, not a protected-table owner, and have only the required table privileges. The RLS context is not authentication and does not protect against SQL injection or compromised database credentials.
+- CI now applies migration 003 and runs a disposable PostgreSQL test for transaction rollback, append-only event enforcement and cross-tenant isolation, in addition to the TypeScript adapter contract tests. A passing CI run is required before considering this stage accepted.
