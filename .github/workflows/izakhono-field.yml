@@ -1,4 +1,4 @@
-name: IZAKHONO FIELD domain checks
+name: IZAKHONO FIELD checks
 
 on:
   push:
@@ -7,17 +7,19 @@ on:
       - feature/hercules-replacement-completion
     paths:
       - "products/izakhono-field/**"
+      - "apps/izakhono-field/**"
       - ".github/workflows/izakhono-field.yml"
   pull_request:
     paths:
       - "products/izakhono-field/**"
+      - "apps/izakhono-field/**"
       - ".github/workflows/izakhono-field.yml"
 
 permissions:
   contents: read
 
 jobs:
-  field-domain-tests:
+  field-checks:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -26,6 +28,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run IZAKHONO FIELD domain tests
+      - name: Run domain acceptance tests
         working-directory: products/izakhono-field
         run: npm test
+      - name: Check PWA JavaScript syntax
+        run: node --check apps/izakhono-field/app.js && node --check apps/izakhono-field/sw.js
+      - name: Validate web manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('apps/izakhono-field/manifest.webmanifest','utf8'))"
