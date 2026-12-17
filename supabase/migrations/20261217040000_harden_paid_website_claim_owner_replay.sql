@@ -38,6 +38,7 @@ BEGIN
  IF v_job.offer_code IS DISTINCT FROM v_order.product_code THEN RAISE EXCEPTION 'OFFER_MISMATCH'; END IF;
  IF v_job.site_id IS NOT NULL THEN
   IF v_job.owner_id IS DISTINCT FROM v_user_id THEN RAISE EXCEPTION 'ORDER_ALREADY_CLAIMED'; END IF;
+  IF v_job.tenant_id IS NULL THEN RAISE EXCEPTION 'HOST_TENANT_BINDING_MISSING'; END IF;
   RETURN jsonb_build_object('ok',true,'idempotent',true,'order_id',v_order.id,'site_id',v_job.site_id,'tenant_id',v_job.tenant_id,'status',v_job.status);
  END IF;
  IF v_job.status IS DISTINCT FROM 'queued' OR v_job.owner_id IS NOT NULL THEN RAISE EXCEPTION 'ORDER_NOT_CLAIMABLE'; END IF;
@@ -53,6 +54,7 @@ BEGIN
  -- The AFTER INSERT trigger updates the sites row separately; re-read its committed-in-transaction values.
  SELECT * INTO v_site FROM public.sites WHERE id=v_site.id;
  IF v_site.host_tenant_id IS NULL OR v_site.host_provisioner_job_id IS NULL
+ OR v_site.host_provisioning_status IS NULL
  OR v_site.host_provisioning_status NOT IN ('queued','running') THEN RAISE EXCEPTION 'HOST_TENANT_SETUP_FAILED'; END IF;
  UPDATE public.izakhono_provisioning_jobs SET owner_id=v_user_id,site_id=v_site.id,tenant_id=v_site.host_tenant_id,
  customer_setup=jsonb_build_object('business_name',trim(p_business_name),'slug',v_slug,'industry',lower(trim(p_industry)),
