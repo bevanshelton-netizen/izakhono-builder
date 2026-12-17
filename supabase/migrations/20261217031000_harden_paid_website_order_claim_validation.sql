@@ -47,6 +47,8 @@ BEGIN
  jsonb_strip_nulls(jsonb_build_object('email',v_user_email,'phone',nullif(trim(coalesce(p_phone,'')),''))),
  jsonb_build_object('source','paid_cash_order','offer_code',v_order.product_code,'setup_status','received'),'manual')
  RETURNING * INTO v_site;
+ -- The AFTER INSERT trigger updates the sites row separately; re-read its committed-in-transaction values.
+ SELECT * INTO v_site FROM public.sites WHERE id=v_site.id;
  IF v_site.host_tenant_id IS NULL OR v_site.host_provisioner_job_id IS NULL
  OR v_site.host_provisioning_status NOT IN ('queued','running') THEN RAISE EXCEPTION 'HOST_TENANT_SETUP_FAILED'; END IF;
  UPDATE public.izakhono_provisioning_jobs SET owner_id=v_user_id,site_id=v_site.id,tenant_id=v_site.host_tenant_id,
