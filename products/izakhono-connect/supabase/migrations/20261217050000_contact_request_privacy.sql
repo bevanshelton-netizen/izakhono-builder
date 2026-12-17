@@ -167,18 +167,21 @@ DECLARE v_me uuid := auth.uid();
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
   RETURN QUERY
-    SELECT r.id, 'incoming'::text, r.sender_id,
-           coalesce(p.display_name, 'CONNECT user'), p.avatar_url, r.created_at
-      FROM public.connect_contact_requests r
-      LEFT JOIN public.connect_profiles p ON p.id = r.sender_id
-     WHERE r.recipient_id = v_me AND r.status = 'pending'
-    UNION ALL
-    SELECT r.id, 'outgoing'::text, r.recipient_id,
-           coalesce(p.display_name, 'CONNECT user'), p.avatar_url, r.created_at
-      FROM public.connect_contact_requests r
-      LEFT JOIN public.connect_profiles p ON p.id = r.recipient_id
-     WHERE r.sender_id = v_me AND r.status = 'pending'
-    ORDER BY created_at DESC;
+    SELECT q.request_id, q.direction, q.contact_user_id, q.display_name, q.avatar_url, q.created_at
+      FROM (
+        SELECT r.id AS request_id, 'incoming'::text AS direction, r.sender_id AS contact_user_id,
+               coalesce(p.display_name, 'CONNECT user') AS display_name, p.avatar_url, r.created_at
+          FROM public.connect_contact_requests r
+          LEFT JOIN public.connect_profiles p ON p.id = r.sender_id
+         WHERE r.recipient_id = v_me AND r.status = 'pending'
+        UNION ALL
+        SELECT r.id AS request_id, 'outgoing'::text AS direction, r.recipient_id AS contact_user_id,
+               coalesce(p.display_name, 'CONNECT user') AS display_name, p.avatar_url, r.created_at
+          FROM public.connect_contact_requests r
+          LEFT JOIN public.connect_profiles p ON p.id = r.recipient_id
+         WHERE r.sender_id = v_me AND r.status = 'pending'
+      ) q
+     ORDER BY q.created_at DESC;
 END;
 $$;
 
@@ -194,7 +197,7 @@ DECLARE
   v_conversation uuid;
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
-  IF p_decision NOT IN ('accept','decline') THEN RAISE EXCEPTION 'Invalid decision'; END IF;
+  IF p_decision IS NULL OR p_decision NOT IN ('accept','decline') THEN RAISE EXCEPTION 'Invalid decision'; END IF;
 
   SELECT * INTO v_req
     FROM public.connect_contact_requests
@@ -384,7 +387,23 @@ USING (
        AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
   )
 )
-WITH CHECK ((SELECT auth.uid()) = sender_id);
+WITH CHECK (
+  (SELECT auth.uid()) = sender_id
+  AND EXISTS (
+    SELECT 1 FROM public.connect_members m
+    WHERE m.conversation_id = connect_messages.conversation_id
+      AND m.user_id = (SELECT auth.uid())
+  )
+  AND NOT EXISTS (
+    SELECT 1
+      FROM public.connect_conversations cv
+      JOIN public.connect_members them ON them.conversation_id = cv.id
+     WHERE cv.id = connect_messages.conversation_id
+       AND cv.kind = 'direct'
+       AND them.user_id <> (SELECT auth.uid())
+       AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
+  )
+);
 
 DROP POLICY IF EXISTS profiles_select ON public.connect_profiles;
 CREATE POLICY profiles_select ON public.connect_profiles
