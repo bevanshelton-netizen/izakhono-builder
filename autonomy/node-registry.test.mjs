@@ -31,13 +31,18 @@ const readiness = {
   monitoringOnline: true,
 };
 
-recordHeartbeat(signed({
+const freshHeartbeat = signed({
   nodeId: 'NODE-FRESH',
   status: 'healthy',
   timestamp: new Date(Date.now() - 100).toISOString(),
   checks: readiness,
   capacity: { loadAverage: [0.2] },
-}));
+});
+recordHeartbeat(freshHeartbeat);
+assert.throws(() => recordHeartbeat({
+  ...freshHeartbeat,
+  auth: { ...freshHeartbeat.auth, signature: '0'.repeat(64) },
+}), /heartbeat-signature-verification-failed/);
 
 let fresh = listNodes().find((node) => node.nodeId === 'NODE-FRESH');
 assert.equal(fresh.health, 'online');
