@@ -6,7 +6,7 @@ Production can use the IZAKHONO FORTRESS identity authority through the live ses
 
 For FORTRESS-cookie writes, the browser must send the readable `__Host-izakhono_csrf` cookie value in `X-CSRF-Token` and a same-origin HTTPS Origin. The legacy hashed bearer-token staff configuration remains available for isolated development and service accounts when the FORTRESS adapter is not configured.
 
-The sync endpoint requires a bearer token whose SHA-256 digest is stored in FIELD_STAFF_JSON. Every request must include X-Entity-ID and X-Platform-ID. The authenticated staff row must explicitly include both values in its scopes. Production must use TLS at the owned edge and a protected staff configuration; plaintext bearer tokens are not accepted in the staff file.
+When the FORTRESS adapter is configured, browser requests use the HttpOnly session cookie and FIELD resolves the entity/platform scope from the protected identity map; the client cannot choose another tenant. The bearer-token staff configuration is a development/service-account fallback only when the FORTRESS adapter is not configured. Every sync request must include X-Entity-ID and X-Platform-ID, which are checked against the authenticated scope.
 
 Example staff configuration:
 
