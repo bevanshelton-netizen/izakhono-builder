@@ -108,6 +108,8 @@ export function createPostgresCreditorReportingRuntime(
                  WHERE le.account_id = a.id
                    AND le.organisation_id = c.organisation_id
                    AND le.entry_type = 'payment'
+                   AND le.created_at >= $2::date
+                   AND le.created_at < ($3::date + INTERVAL '1 day')
                ) AS payments ON true
                WHERE c.organisation_id = $1::uuid
                  AND c.created_at >= $2::date
