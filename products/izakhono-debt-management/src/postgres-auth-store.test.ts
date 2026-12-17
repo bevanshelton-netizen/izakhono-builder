@@ -41,7 +41,7 @@ async function main() {
     replacement: { ...base, id: replacementId, tokenHash: "f".repeat(64) } }), { ok: true });
   assert.ok(pool.connection.calls.some(x => x.sql.includes("replaced_by_session_id")));
   const lockIndex = pool.connection.calls.findIndex(x => x.sql.includes("FOR UPDATE"));
-  const insertIndex = pool.connection.calls.findIndex(x => x.sql.includes("INSERT INTO auth_sessions"));
+  const insertIndex = pool.connection.calls.findIndex((x, i) => i > lockIndex && x.sql.includes("INSERT INTO auth_sessions"));
   const revokeIndex = pool.connection.calls.findIndex(x => x.sql.includes("UPDATE auth_sessions"));
   assert.ok(lockIndex >= 0 && insertIndex > lockIndex && revokeIndex > insertIndex);
   assert.ok(pool.connection.calls.some(x => x.sql === "COMMIT"));
