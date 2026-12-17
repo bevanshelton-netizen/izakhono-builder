@@ -154,3 +154,6 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - The adapter does not create or resolve authentication sessions. A production server must inject a real identity-provider session resolver, require MFA, use a dedicated non-superuser/NOBYPASSRLS/non-owner database role and keep all database credentials server-side.
 - The fake-pool tests prove adapter orchestration and SQL parameter scope only. A PostgreSQL CI integration suite with seeded tenant fixtures, cross-tenant read/write tests, rollback tests and the restricted production-like role remains required.
 - The accounting interpretation of `accounts.verified_balance` and `ledger_entries.entry_type = 'payment'` must be confirmed by finance/legal reviewers before any operational reporting is relied upon.
+
+- `src/creditor-reporting-http.ts` exposes a framework-neutral GET handler for the aggregate dashboard. It accepts only `from` and `to` query parameters, ignores tenant/actor/role values supplied in the URL, rejects other HTTP methods, and sets private no-store and basic response-hardening headers.
+- The handler is not yet mounted as a public/private production route. The hosting application must inject the trusted server session resolver and mount it behind same-origin authentication, CSRF protections appropriate to the application, rate limits and access logging.
