@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { after, before, test } from "node:test";
-import { createFieldServer } from "../src/server.mjs";
+import { createFieldServer, createFortressResolver } from "../src/server.mjs";
 
 const token = "test-field-rep-token";
 const hash = crypto.createHash("sha256").update(token).digest("hex");
@@ -203,4 +203,41 @@ test("FORTRESS-authenticated FIELD writes fail closed on missing CSRF proof", as
     });
     assert.equal(response.status, 403);
   } finally { await new Promise(resolve => authServer.close(resolve)); }
+});
+
+
+test("FORTRESS resolver validates live session and explicit principal-to-tenant mapping", async () => {
+  let requested;
+  const resolver = createFortressResolver({
+    identityUrl: "https://identity.example.test/api/fortress/session",
+    identityMap: [{ principal_id: "p-1", tenant_id: "tenant-1", entity_id: "entity-1", platform_id: "field", role: "field_rep" }],
+    fetchImpl: async (url, options) => {
+      requested = { url, options };
+      return new Response(JSON.stringify({ valid: true, principal: { id: "p-1", tenantId: "tenant-1", role: "OWNER" } }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  const actor = await resolver({ headers: { cookie: "__Host-izakhono_session=opaque-session" } });
+  assert.equal(actor.id, "p-1");
+  assert.equal(actor.role, "field_rep");
+  assert.deepEqual(actor.scopes, [{ entity_id: "entity-1", platform_id: "field" }]);
+  assert.equal(requested.url, "https://identity.example.test/api/fortress/session");
+  assert.equal(requested.options.headers.cookie, "__Host-izakhono_session=opaque-session");
+  assert.equal("authorization" in requested.options.headers, false);
+});
+
+test("FORTRESS resolver rejects tenant mismatch and invalid sessions", async () => {
+  const resolver = createFortressResolver({
+    identityUrl: "https://identity.example.test/api/fortress/session",
+    identityMap: [{ principal_id: "p-1", tenant_id: "tenant-1", entity_id: "entity-1", platform_id: "field", role: "manager" }],
+    fetchImpl: async () => new Response(JSON.stringify({ valid: true, principal: { id: "p-1", tenantId: "other-tenant" } }), { status: 200 })
+  });
+  assert.equal(await resolver({ headers: { cookie: "__Host-izakhono_session=session" } }), null);
+  const invalid = createFortressResolver({
+    identityUrl: "https://identity.example.test/api/fortress/session",
+    identityMap: [{ principal_id: "p-1", tenant_id: "tenant-1", entity_id: "entity-1", platform_id: "field", role: "manager" }],
+    fetchImpl: async () => new Response(JSON.stringify({ valid: false }), { status: 401 })
+  });
+  assert.equal(await invalid({ headers: { cookie: "__Host-izakhono_session=session" } }), null);
 });
