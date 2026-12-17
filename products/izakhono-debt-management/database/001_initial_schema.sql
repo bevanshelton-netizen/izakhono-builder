@@ -184,6 +184,20 @@ BEGIN
   END LOOP;
 END $$;
 
+-- FORCE ROW LEVEL SECURITY also subjects table owners to the tenant policies.
+-- Superusers and BYPASSRLS roles still bypass RLS; production runtime roles must not
+-- have either privilege and must not be table owners.
+ALTER TABLE organisations FORCE ROW LEVEL SECURITY;
+ALTER TABLE app_users FORCE ROW LEVEL SECURITY;
+ALTER TABLE mandates FORCE ROW LEVEL SECURITY;
+ALTER TABLE accounts FORCE ROW LEVEL SECURITY;
+ALTER TABLE cases FORCE ROW LEVEL SECURITY;
+ALTER TABLE account_documents FORCE ROW LEVEL SECURITY;
+ALTER TABLE ledger_entries FORCE ROW LEVEL SECURITY;
+ALTER TABLE disputes FORCE ROW LEVEL SECURITY;
+ALTER TABLE payment_receipts FORCE ROW LEVEL SECURITY;
+ALTER TABLE audit_events FORCE ROW LEVEL SECURITY;
+
 -- Composite tenant foreign keys prevent cross-organisation references even if an API
 -- mistakenly supplies a valid UUID belonging to another creditor.
 ALTER TABLE app_users ADD CONSTRAINT app_users_id_tenant_unique UNIQUE (id, organisation_id);
