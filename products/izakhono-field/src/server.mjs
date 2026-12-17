@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createPostgrestFieldStore } from "./postgrest-store.mjs";
 
 const ALLOWED_EVENTS = new Set(["customer.created", "visit.planned", "visit.completed", "order.draft"]);
 const MAX_BODY = 512 * 1024;
@@ -201,7 +202,10 @@ export function createFieldServer({
     identityUrl: process.env.FORTRESS_IDENTITY_SESSION_URL,
     identityMap: process.env.FIELD_IDENTITY_MAP,
     fetchImpl
-  })
+  }),
+  fieldStore = process.env.FIELD_STORAGE_DRIVER === "postgres"
+    ? createPostgrestFieldStore({ url: process.env.SUPABASE_URL, serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl })
+    : null
 } = {}) {
   const staffRows = parseStaff(staff);
   const authApi = String(fortressAuthApiUrl || "").replace(/\/+$/, "");
@@ -328,13 +332,16 @@ export function createFieldServer({
       const platformId = clean(req.headers["x-platform-id"], 120);
       if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
+      const scope = { tenant_id: clean(actor.tenant_id || actor.tenantId, 160), entity_id: entityId, platform_id: platformId };
+      if (fieldStore && !scope.tenant_id) return json(res, 403, { error: "authenticated tenant identity required for durable FIELD storage" });
       if (url.pathname === "/api/field/products") {
         if (req.method === "GET") {
           if (!["owner", "admin", "manager", "field_rep", "rep"].includes(role)) return json(res, 403, { error: "field catalogue permission required" });
-          const store = await readStore();
-          const products = store.products
-            .filter(row => row.entity_id === entityId && row.platform_id === platformId && row.active !== false)
-            .map(({ entity_id, platform_id, ...row }) => row);
+          const store = fieldStore ? null : await readStore();
+          const products = fieldStore
+            ? await fieldStore.listProducts(scope)
+            : store.products.filter(row => row.entity_id === entityId && row.platform_id === platformId && row.active !== false)
+                .map(({ entity_id, platform_id, ...row }) => row);
           return json(res, 200, { products, note: "Catalogue prices and stock quantities are maintained snapshots; no live ERP or warehouse connection is implied." });
         }
         if (req.method === "POST") {
@@ -350,19 +357,25 @@ export function createFieldServer({
           if (!/^[A-Z]{3}$/.test(currency)) return json(res, 400, { error: "currency must be a three-letter ISO code" });
           if (!Number.isSafeInteger(priceMinor) || priceMinor < 0) return json(res, 400, { error: "priceMinor must be a non-negative integer in minor currency units" });
           if (stockOnHand !== null && (!Number.isSafeInteger(stockOnHand) || stockOnHand < 0)) return json(res, 400, { error: "stockOnHand must be a non-negative integer or null" });
-          const result = await serialise(async () => {
-            const store = await readStore();
-            const duplicate = store.products.some(row => row.entity_id === entityId && row.platform_id === platformId && row.sku.toLowerCase() === sku.toLowerCase());
-            if (duplicate) return { conflict: true };
-            const product = {
-              id: crypto.randomUUID(), sku, name, currency, priceMinor, stockOnHand,
-              active: true, source: "manager-maintained",
-              createdBy: clean(actor.id || actor.name, 120), createdAt: new Date().toISOString()
-            };
-            store.products.push({ ...product, entity_id: entityId, platform_id: platformId });
-            await writeStore(store);
-            return { product };
-          });
+          const product = {
+            id: crypto.randomUUID(), sku, name, currency, priceMinor, stockOnHand,
+            active: true, source: "manager-maintained",
+            createdBy: clean(actor.id || actor.name, 120), createdAt: new Date().toISOString()
+          };
+          let result;
+          if (fieldStore) {
+            try { result = { product: await fieldStore.createProduct(scope, product) }; }
+            catch (error) { if (error.status === 409) result = { conflict: true }; else throw error; }
+          } else {
+            result = await serialise(async () => {
+              const store = await readStore();
+              const duplicate = store.products.some(row => row.entity_id === entityId && row.platform_id === platformId && row.sku.toLowerCase() === sku.toLowerCase());
+              if (duplicate) return { conflict: true };
+              store.products.push({ ...product, entity_id: entityId, platform_id: platformId });
+              await writeStore(store);
+              return { product };
+            });
+          }
           if (result.conflict) return json(res, 409, { error: "SKU already exists in this entity/platform" });
           return json(res, 201, { product: result.product });
         }
@@ -373,9 +386,12 @@ export function createFieldServer({
         const fortressWrite = actor.auth_source === "fortress" && req.method !== "GET";
         if (fortressWrite && (!sameOrigin(req) || !csrfValid(req))) return json(res, 403, { error: "same-origin CSRF validation failed" });
         if (req.method === "GET" && url.pathname === "/api/field/territories") {
-          const store = await readStore();
-          const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
-          return json(res, 200, { territories: scoped.map(({ entity_id, platform_id, ...row }) => row) });
+          const store = fieldStore ? null : await readStore();
+          const territories = fieldStore
+            ? await fieldStore.listTerritories(scope)
+            : store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId)
+                .map(({ entity_id, platform_id, ...row }) => row);
+          return json(res, 200, { territories });
         }
         if (req.method === "POST" && url.pathname === "/api/field/territories") {
           const body = await readBody(req);
@@ -395,26 +411,32 @@ export function createFieldServer({
                !Number.isFinite(start.longitude) || start.longitude < -180 || start.longitude > 180)) {
             return json(res, 400, { error: "starting location must contain valid latitude and longitude" });
           }
-          const result = await serialise(async () => {
-            const store = await readStore();
-            const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
-            if (scoped.some(row => row.name.toLowerCase() === name.toLowerCase())) return { conflict: true };
-            const territory = {
-              id: crypto.randomUUID(), name, repId, polygon,
-              startLocation: start || null, active: true,
-              createdBy: clean(actor.id || actor.name, 120),
-              createdAt: new Date().toISOString()
-            };
-            store.territories.push({ ...territory, entity_id: entityId, platform_id: platformId });
-            await writeStore(store);
-            return { territory };
-          });
+          const territory = {
+            id: crypto.randomUUID(), name, repId, polygon,
+            startLocation: start || null, active: true,
+            createdBy: clean(actor.id || actor.name, 120),
+            createdAt: new Date().toISOString()
+          };
+          let result;
+          if (fieldStore) {
+            try { result = { territory: await fieldStore.createTerritory(scope, territory) }; }
+            catch (error) { if (error.status === 409) result = { conflict: true }; else throw error; }
+          } else {
+            result = await serialise(async () => {
+              const store = await readStore();
+              const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
+              if (scoped.some(row => row.name.toLowerCase() === name.toLowerCase())) return { conflict: true };
+              store.territories.push({ ...territory, entity_id: entityId, platform_id: platformId });
+              await writeStore(store);
+              return { territory };
+            });
+          }
           if (result.conflict) return json(res, 409, { error: "territory name already exists in this scope" });
           return json(res, 201, { territory: result.territory });
         }
         const territoryId = decodeURIComponent(url.pathname.split("/").pop());
         if (req.method === "DELETE" && url.pathname !== "/api/field/territories") {
-          const deleted = await serialise(async () => {
+          const deleted = fieldStore ? await fieldStore.deleteTerritory(scope, territoryId) : await serialise(async () => {
             const store = await readStore();
             const index = store.territories.findIndex(row => row.id === territoryId && row.entity_id === entityId && row.platform_id === platformId);
             if (index < 0) return false;
@@ -429,8 +451,10 @@ export function createFieldServer({
       }
       if (req.method === "GET" && url.pathname === "/api/field/summary") {
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager reporting permission required" });
-        const store = await readStore();
-        const scoped = store.events.filter(row => row.entity_id === entityId && row.platform_id === platformId);
+        const store = fieldStore ? null : await readStore();
+        const scoped = fieldStore
+          ? await fieldStore.listEvents(scope)
+          : store.events.filter(row => row.entity_id === entityId && row.platform_id === platformId);
         const byType = Object.fromEntries([...ALLOWED_EVENTS].map(type => [type, scoped.filter(row => row.event_type === type).length]));
         const orders = scoped.filter(row => row.event_type === "order.draft");
         const orderDraftValueMinor = orders.reduce((sum, row) => {
@@ -460,40 +484,37 @@ export function createFieldServer({
       if (!Array.isArray(body.events) || body.events.length > 100) {
         return json(res, 400, { error: "events must be an array containing no more than 100 items" });
       }
-      const result = await serialise(async () => {
-        const store = await readStore();
+      const processEvents = async () => {
+        const store = fieldStore ? null : await readStore();
         const accepted = [];
         const duplicates = [];
         const rejected = [];
+        const validEvents = [];
         for (const event of body.events) {
           const valid = validateEvent(event);
           if (valid.error) {
             rejected.push({ id: clean(event?.id || event?.eventId) || null, reason: valid.error });
             continue;
           }
-          const duplicate = store.events.some(row =>
-            row.entity_id === entityId && row.platform_id === platformId && row.event_id === valid.eventId
-          );
-          if (duplicate) {
-            duplicates.push(valid.eventId);
+          if (fieldStore) {
+            validEvents.push({ id: valid.eventId, type: valid.type, payload: event.payload });
             continue;
           }
-          const record = {
-            entity_id: entityId,
-            platform_id: platformId,
-            event_id: valid.eventId,
-            event_type: valid.type,
-            actor_id: clean(actor.id || actor.name, 120),
-            payload: event.payload,
-            received_at: new Date().toISOString(),
-            state: "accepted"
-          };
-          store.events.push(record);
+          const duplicate = store.events.some(row => row.entity_id === entityId && row.platform_id === platformId && row.event_id === valid.eventId);
+          if (duplicate) { duplicates.push(valid.eventId); continue; }
+          store.events.push({ entity_id: entityId, platform_id: platformId, event_id: valid.eventId,
+            event_type: valid.type, actor_id: clean(actor.id || actor.name, 120), payload: event.payload,
+            received_at: new Date().toISOString(), state: "accepted" });
           accepted.push(valid.eventId);
         }
-        if (accepted.length) await writeStore(store);
+        if (fieldStore && validEvents.length) {
+          const inserted = await fieldStore.syncEvents(scope, validEvents, clean(actor.id || actor.name, 120));
+          const insertedIds = new Set(inserted.map(row => row.event_id));
+          for (const event of validEvents) (insertedIds.has(event.id) ? accepted : duplicates).push(event.id);
+        } else if (accepted.length) await writeStore(store);
         return { accepted, duplicates, rejected, note: "Order events are accepted as drafts only; this API does not submit orders to an ERP." };
-      });
+      };
+      const result = fieldStore ? await processEvents() : await serialise(processEvents);
       return json(res, 200, result);
     } catch (error) {
       return json(res, error.status || 500, { error: error.status ? error.message : "internal server error" });
