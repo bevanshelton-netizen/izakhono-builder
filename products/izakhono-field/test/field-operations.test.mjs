@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  captureOrder,
+  assignCustomerTerritory,\n  planTerritoryRoutes,\n  pointInTerritory,\n  captureOrder,
   createVisitEvent,
   distanceKm,
   planVisitRoute,
@@ -68,7 +68,25 @@ assert.deepEqual(sync.duplicates, ["evt-001"]);
 assert.equal(sync.accepted.length, 1);
 assert.equal(sync.rejected.length, 2);
 
-const summary = summariseFieldTeam({
+
+const westTerritory = { id: "T-WEST", active: true, polygon: [[27.9,-26.3],[28.1,-26.3],[28.1,-26.1],[27.9,-26.1]] };
+const eastTerritory = { id: "T-EAST", active: true, polygon: [[28.1,-26.3],[28.3,-26.3],[28.3,-26.1],[28.1,-26.1]] };
+assert.equal(pointInTerritory({ latitude: -26.2, longitude: 28.0 }, westTerritory.polygon), true);
+const assigned = assignCustomerTerritory({ id: "C-TERR", location: { latitude: -26.2, longitude: 28.0 } }, [westTerritory, eastTerritory]);
+assert.equal(assigned.status, "assigned");
+assert.equal(assigned.territoryId, "T-WEST");
+const unassigned = assignCustomerTerritory({ id: "C-OUT", location: { latitude: -26.2, longitude: 29.0 } }, [westTerritory]);
+assert.equal(unassigned.status, "unassigned");
+const overlapping = assignCustomerTerritory({ id: "C-OVERLAP", location: { latitude: -26.2, longitude: 28.1 } }, [westTerritory, eastTerritory]);
+assert.equal(overlapping.status, "ambiguous");
+const territoryRoutes = planTerritoryRoutes(
+  [{ customerId: "C-1", territoryId: "T-WEST", status: "assigned" }],
+  [{ customerId: "C-1", repId: "REP-1", location: nearby }],
+  { "REP-1": start }
+);
+assert.equal(territoryRoutes[0].status, "planned");
+assert.equal(territoryRoutes[0].route.stops[0].customerId, "C-1");
+\nconst summary = summariseFieldTeam({
   reps: [{ id: "REP-1" }],
   visits: [{ outcome: "completed" }, { outcome: "no_answer" }],
   orders: [goodOrder, reviewOrder],
