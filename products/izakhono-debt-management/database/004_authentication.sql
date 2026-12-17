@@ -103,7 +103,7 @@ CREATE TABLE auth_security_events (
   actor_user_id uuid,
   subject_user_id uuid,
   event_type text NOT NULL CHECK (event_type IN (
-    'auth.login_succeeded','auth.login_failed','auth.logout','auth.session_revoked',
+    'auth.login_succeeded','auth.login_failed','auth.logout','auth.session_created','auth.session_revoked',
     'auth.password_reset_requested','auth.password_reset_completed',
     'auth.mfa_enrolment_started','auth.mfa_enrolment_completed',
     'auth.mfa_recovery_used','auth.mfa_reset','auth.refresh_reuse_detected',
