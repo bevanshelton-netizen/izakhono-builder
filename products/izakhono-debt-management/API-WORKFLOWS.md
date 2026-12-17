@@ -172,3 +172,8 @@ See AUTHENTICATION-AND-MFA.md for the debt-owned durable authentication design, 
 - The workflow registry is a persistence primitive, not yet a complete projection into the existing `cases`, `mandates` or creditor-onboarding business tables. A production integration must atomically synchronise the appropriate domain record and this registry/event stream; until then it must not be treated as the system of record for those domain entities.
 - The application database role must be non-superuser, `NOBYPASSRLS`, not a protected-table owner, and have only the required table privileges. The RLS context is not authentication and does not protect against SQL injection or compromised database credentials.
 - CI now applies migration 003 and runs a disposable PostgreSQL test for transaction rollback, append-only event enforcement and cross-tenant isolation, in addition to the TypeScript adapter contract tests. A passing CI run is required before considering this stage accepted.
+
+
+## Creditor report export policy
+
+The pure policy module `src/creditor-export-policy.ts` is the mandatory authorisation gate before any export implementation is called. It allows only active creditor administrators or auditors with MFA verified within five minutes, exact server-derived tenant scope, unique approved aggregate fields, and a date range no longer than 366 days. Account-level data and unrecognised fields are rejected. The decision includes an audit-event payload; the trusted runtime must persist that event before generating or returning an export. The module does not create files, query data, or persist audit events. Export storage, encryption, expiry, download authorisation, rate limits, and audit persistence remain integration requirements.
