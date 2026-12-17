@@ -1,6 +1,7 @@
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const VERSION = '1.2.0';
@@ -61,6 +62,21 @@ export function collectHeartbeat() {
     checks
   };
 }
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  }
+  return value;
+}
+function authenticate(payload) {
+  const secret = process.env.IZAKHONO_NODE_HEARTBEAT_SECRET || '';
+  if (secret.length < 32) return null;
+  const signature = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(payload)))
+    .digest('hex');
+  return { algorithm: 'HMAC-SHA256', signature };
+}
 function persistHeartbeat(payload) {
   const directory = path.dirname(heartbeatFile);
   fs.mkdirSync(directory, { recursive: true, mode: 0o750 });
@@ -77,6 +93,8 @@ function main() {
     return;
   }
   const payload = collectHeartbeat();
+  const auth = authenticate(payload);
+  if (auth) payload.auth = auth;
   const evidencePath = persistHeartbeat(payload);
   payload.evidence = { heartbeatFile: evidencePath, persisted: true };
   if (mode === 'check') payload.status = payload.health === 'healthy' ? 'ready' : 'degraded';
