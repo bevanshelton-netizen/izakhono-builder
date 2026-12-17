@@ -40,7 +40,7 @@ before(async () => {
       return;
     }
 
-    const token = req.headers.authorization?.replace(/^Bearer\\s+/i, '');
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (token === 'operator-token') {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
         id: 'operator-1',
