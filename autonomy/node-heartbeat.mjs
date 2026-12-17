@@ -50,7 +50,9 @@ export function collectHeartbeat() {
       architecture: process.arch, agentRuntime: process.version,
       uptimeSeconds: Math.floor(os.uptime())
     },
+    nodeId,
     health: healthy ? 'healthy' : 'degraded',
+    status: healthy ? 'healthy' : 'degraded',
     timestamp: new Date().toISOString(),
     capacity: {
       cpuCount: os.cpus().length, loadAverage: os.loadavg(),
