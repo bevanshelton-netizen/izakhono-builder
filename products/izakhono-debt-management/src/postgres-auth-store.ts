@@ -9,6 +9,7 @@ export interface AuthStoreOptions {
   pool: AuthPgPool;
   resolveSession(): Promise<VerifiedAuthScope | null>;
 }
+interface SessionFamilyRow { family_id: string; session_version: number; }
 export interface NewAuthSession {
   id: string; tokenHash: string; familyId: string; sessionVersion: number;
   issuedAt: string; lastSeenAt: string; idleExpiresAt: string;
@@ -117,11 +118,16 @@ export function createPostgresAuthStore(options: AuthStoreOptions) {
       try {
         await withOwnTenant(async (client, scope) => {
           const old = await client.query(
-            "SELECT id FROM auth_sessions WHERE id = $1::uuid AND user_id = $2::uuid " +
+            "SELECT id, family_id, session_version FROM auth_sessions WHERE id = $1::uuid AND user_id = $2::uuid " +
             "AND organisation_id = $3::uuid AND revoked_at IS NULL " +
             "AND idle_expires_at > now() AND absolute_expires_at > now() FOR UPDATE",
             [input.oldSessionId,scope.actorUserId,scope.organisationId]);
-          if (old.rowCount !== 1) throw new Error("Session is not active");
+          const oldSession = old.rows[0] as SessionFamilyRow | undefined;
+          if (old.rowCount !== 1 || !oldSession ||
+              oldSession.family_id !== input.replacement.familyId ||
+              oldSession.session_version !== input.replacement.sessionVersion) {
+            throw new Error("Session family or version is not valid for rotation");
+          }
           // Insert first because replaced_by_session_id is an immediate self-FK.
           // If the guarded revocation fails, the enclosing transaction rolls this back.
           await client.query(
