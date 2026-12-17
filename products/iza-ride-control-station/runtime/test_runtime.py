@@ -5,6 +5,10 @@ from http.server import ThreadingHTTPServer
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 import server
+class FakeSocket:
+ def __init__(self): self.data=b''; self.closed=False
+ def sendall(self,data): self.data+=data
+ def close(self): self.closed=True
 class RuntimeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -32,6 +36,20 @@ class RuntimeTests(unittest.TestCase):
   except HTTPError as e: return e.code,json.loads(e.read())
  def event(self,eid):
   return {"entity_id":"iza-ride","event_id":eid,"event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}
+ def test_runtime_bounds_concurrent_http_requests(self):
+  httpd=server.BoundedThreadingHTTPServer(("127.0.0.1",0),server.Handler)
+  request=FakeSocket()
+  try:
+   for _ in range(server.MAX_CONCURRENT_REQUESTS):
+    self.assertTrue(httpd._request_slots.acquire(blocking=False))
+   httpd.process_request(request,("127.0.0.1",12345))
+   self.assertIn(b"503 Service Unavailable",request.data)
+   self.assertIn(b"Retry-After: 5",request.data)
+   self.assertTrue(request.closed)
+  finally:
+   for _ in range(server.MAX_CONCURRENT_REQUESTS):
+    httpd._request_slots.release()
+   httpd.server_close()
  def test_handler_applies_idle_socket_timeout(self):
   left,right=socket.socketpair()
   try:
