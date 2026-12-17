@@ -22,3 +22,12 @@ Never report customer provisioning as complete from payment verification or queu
 
 ## Trigger smoke test
 A transactional database smoke test inserted two synthetic cash orders, transitioned both to paid, verified that the explicitly payment-verified auto-provision manifest produced exactly one provisioning job and that a normal paid FAISReady order produced none, then deleted both synthetic orders and the generated job. The test completed without exception. Post-test live counts remain zero.
+
+## Queue access boundary and consumer prerequisites
+
+- Direct table privileges on `public.izakhono_provisioning_jobs` have been revoked from `PUBLIC`, `anon`, and `authenticated`; only the trusted service role retains queue access. RLS remains enabled and there are no client-facing policies.
+- The queue row currently contains an order ID, external transaction ID, offer code, manifest, status, current step, attempts, and timestamps. It does not contain a verified tenant ID, site ID, chosen domain, business profile, or an authenticated owner binding.
+- The current webhook manifest is a payment-verification/offer manifest, not a completed customer setup form. It deliberately marks domain, DNS, email, SSL, and handover as blocked pending verified provider/customer data.
+- A consumer must re-read and lock the source cash order, require `status='paid'`, match `external_transaction_id`, require the stored provider paylink reference, and validate the manifest against the exact allowlisted offer before any state transition or external side effect.
+- Before provisioning, the customer must supply and verify the required business identity, contact email, domain choice/ownership, and any product-specific setup data. The worker must create a durable tenant/site/owner binding from an authenticated checkout or verified customer-claim flow; it must not infer ownership from an email string.
+- Until that intake contract and a worker with idempotent, authenticated adapters exist, queue jobs must remain safely blocked/awaiting customer setup. Do not activate the cron consumer or translate these jobs into the general `provisioner_jobs` queue by guesswork.
