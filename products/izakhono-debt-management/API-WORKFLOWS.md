@@ -209,4 +209,4 @@ The retention execution orchestration is defined in `src/document-retention-exec
 
 Migration `005_document_retention.sql` adds tenant-scoped retention state and append-only retention events. The SQL integration test checks tenant isolation, blocks an unapproved claim, blocks legal-hold changes after claim, and rejects mutation of retention events.
 
-**Not yet implemented or authorised:** the concrete PostgreSQL retention repository, private storage deletion provider, retry/reconciliation worker, legal-hold administration service, and production retention schedule. The current execution module defines the contract and ordering only. CI uses synthetic data. No production documents are deleted.
+**Implemented in this development branch:** the provider-neutral orchestration service, PostgreSQL transaction adapter, migration 005, and synthetic CI tests. The PostgreSQL adapter is not connected to a live application database; the private storage deletion provider, retry/reconciliation worker, legal-hold administration service, and production retention schedule remain unimplemented or unauthorised. CI uses synthetic data. No production documents are deleted.
