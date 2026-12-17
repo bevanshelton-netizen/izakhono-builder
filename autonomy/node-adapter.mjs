@@ -12,8 +12,8 @@ const koraExecutor = path.join(root, 'autonomy', 'kora-workload-executor.mjs');
 const koraRouting = path.join(root, 'autonomy', 'kora-routing-acceptance.mjs');
 
 function evidencePath() {
-  return process.env.IZAKHONO_NODE_HEARTBEAT_EVIDENCE_PATH
-    || path.join(process.env.IZAKHONO_NODE_DATA_DIR || path.join(root, 'autonomy'), 'heartbeat.json');
+  const storagePath = process.env.IZAKHONO_NODE_STORAGE_PATH || path.join(root, '.izakhono-node');
+  return process.env.IZAKHONO_HEARTBEAT_FILE || path.join(storagePath, 'node-heartbeat.json');
 }
 
 function runProcess(script, request = null, envOverrides = {}) {
