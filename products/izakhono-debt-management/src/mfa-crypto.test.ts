@@ -7,7 +7,7 @@ import {
 
 if (!globalThis.crypto) Object.defineProperty(globalThis, "crypto", { value: webcrypto });
 
-async function main(): Promise<void> {
+const run = async (): Promise<void> => {
 const rfcSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const rfc = await verifyTotpCode(rfcSecret, "94287082", 59_000, { digits: 8, window: 0 });
 assert.deepEqual(rfc, { acceptedStep: 1 });
@@ -37,6 +37,6 @@ tampered.ciphertext[0] ^= 1;
 await assert.rejects(() => decryptTotpSecret(tampered, context, provider));
 console.log("mfa-crypto: RFC 6238 vector, malformed codes, AES-256-GCM AAD binding and tamper tests passed");
 
-}
+};
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+run().catch(error => { console.error(error); process.exitCode = 1; });
