@@ -70,8 +70,11 @@ function sameOrigin(req) {
   if (!origin) return false;
   try {
     const parsed = new URL(origin);
-    const host = String(req.headers.host || "").toLowerCase();
-    return parsed.host.toLowerCase() === host && parsed.protocol === "https:";
+    const forwardedHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    const host = String(forwardedHost || req.headers.host || "").toLowerCase();
+    const protocol = forwardedProto || parsed.protocol.replace(":", "");
+    return parsed.host.toLowerCase() === host && protocol === "https:" && parsed.protocol === "https:";
   } catch { return false; }
 }
 
