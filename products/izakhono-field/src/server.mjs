@@ -13,14 +13,15 @@ const equal = (a, b) => {
   const right = Buffer.from(String(b || ""));
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 };
-const json = (res, status, value) => {
+const json = (res, status, value, extraHeaders = {}) => {
   const body = JSON.stringify(value);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "content-length": Buffer.byteLength(body),
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
-    "referrer-policy": "no-referrer"
+    "referrer-policy": "no-referrer",
+    ...extraHeaders
   });
   res.end(body);
 };
@@ -174,12 +175,16 @@ function validateEvent(event) {
 export function createFieldServer({
   staff = process.env.FIELD_STAFF_JSON || [],
   dataFile = process.env.FIELD_DATA_FILE || path.resolve("field-events.json"),
+  fortressAuthApiUrl = process.env.FORTRESS_AUTH_API_URL || "",
+  fetchImpl = fetch,
   identityResolver = createFortressResolver({
     identityUrl: process.env.FORTRESS_IDENTITY_SESSION_URL,
-    identityMap: process.env.FIELD_IDENTITY_MAP
+    identityMap: process.env.FIELD_IDENTITY_MAP,
+    fetchImpl
   })
 } = {}) {
   const staffRows = parseStaff(staff);
+  const authApi = String(fortressAuthApiUrl || "").replace(/\/+$/, "");
   let writeChain = Promise.resolve();
   let transactionChain = Promise.resolve();
 
@@ -218,10 +223,64 @@ export function createFieldServer({
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
     const territoryItemPath = url.pathname.startsWith("/api/field/territories/") && url.pathname.slice("/api/field/territories/".length).length > 0 && !url.pathname.slice("/api/field/territories/".length).includes("/");
-    if (!["POST", "GET", "DELETE"].includes(req.method) || (!["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories"].includes(url.pathname) && !territoryItemPath)) {
+    if (!["POST", "GET", "DELETE"].includes(req.method) || (!["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories", "/api/fortress/login", "/api/fortress/logout"].includes(url.pathname) && !territoryItemPath)) {
       return json(res, 404, { error: "not found" });
     }
     try {
+      if (req.method === "POST" && url.pathname === "/api/fortress/login") {
+        if (!sameOrigin(req)) return json(res, 403, { error: "same-origin HTTPS login required" });
+        if (!authApi) return json(res, 503, { error: "FORTRESS authentication adapter is not configured" });
+        const credentials = await readBody(req);
+        if (!clean(credentials?.email, 320) || typeof credentials?.password !== "string" || !credentials.password) {
+          return json(res, 400, { error: "email and password are required" });
+        }
+        const upstream = await fetchImpl(authApi + "/api/v1/auth/login", {
+          method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ email: credentials.email, password: credentials.password, ...(credentials.mfa_code ? { mfa_code: credentials.mfa_code } : {}) }),
+          signal: AbortSignal.timeout(10000)
+        });
+        const tokens = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          const headers = upstream.status === 429 && upstream.headers.get("retry-after") ? { "retry-after": upstream.headers.get("retry-after") } : {};
+          return json(res, upstream.status, { error: tokens.detail || "FORTRESS sign-in failed" }, headers);
+        }
+        if (!tokens.access_token || !tokens.refresh_token || !tokens.refresh_token_expires_at) {
+          return json(res, 502, { error: "FORTRESS returned an incomplete session" });
+        }
+        let accessMaxAge = 900;
+        try {
+          const payload = JSON.parse(Buffer.from(tokens.access_token.split(".")[1], "base64url").toString("utf8"));
+          if (Number.isFinite(payload.exp)) accessMaxAge = Math.max(1, Math.min(86400, Math.floor(payload.exp - Date.now() / 1000)));
+        } catch {}
+        const refreshMaxAge = Math.max(1, Math.min(31536000, Math.floor((Date.parse(tokens.refresh_token_expires_at) - Date.now()) / 1000)));
+        const csrf = crypto.randomBytes(32).toString("base64url");
+        const cookies = [
+          "__Host-izakhono_session=" + encodeURIComponent(tokens.access_token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + accessMaxAge,
+          "__Host-izakhono_refresh=" + encodeURIComponent(tokens.refresh_token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + refreshMaxAge,
+          "__Host-izakhono_csrf=" + csrf + "; Path=/; Secure; SameSite=Strict; Max-Age=" + refreshMaxAge
+        ];
+        return json(res, 200, { authenticated: true }, { "set-cookie": cookies });
+      }
+      if (req.method === "POST" && url.pathname === "/api/fortress/logout") {
+        if (!sameOrigin(req) || !csrfValid(req)) return json(res, 403, { error: "same-origin CSRF validation failed" });
+        const refreshToken = cookieValue(req.headers.cookie, "__Host-izakhono_refresh");
+        let revoked = false;
+        if (refreshToken && authApi) {
+          try {
+            const upstream = await fetchImpl(authApi + "/api/v1/auth/logout", {
+              method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+              body: JSON.stringify({ refresh_token: refreshToken }), signal: AbortSignal.timeout(10000)
+            });
+            revoked = upstream.ok;
+          } catch {}
+        }
+        const cookies = [
+          "__Host-izakhono_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
+          "__Host-izakhono_refresh=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
+          "__Host-izakhono_csrf=; Path=/; Secure; SameSite=Strict; Max-Age=0"
+        ];
+        return json(res, revoked || !refreshToken ? 200 : 503, { loggedOut: true, upstreamRevoked: revoked }, { "set-cookie": cookies });
+      }
       const actor = await actorFor(req, staffRows, identityResolver);
       if (!actor) return json(res, 401, { error: "unauthorized" });
       const role = clean(actor.role, 40).toLowerCase();
