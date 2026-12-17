@@ -31,6 +31,7 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-api.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-runtime.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-creditor-reporting-adapter.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-http.test.ts
       - name: Type-check creditor reporting runtime
         run: >-
           npx --yes --package typescript@5.9.2 tsc --noEmit --strict
@@ -40,6 +41,7 @@ jobs:
           products/izakhono-debt-management/src/creditor-reporting-api.ts
           products/izakhono-debt-management/src/creditor-reporting-runtime.ts
           products/izakhono-debt-management/src/postgres-creditor-reporting-adapter.ts
+          products/izakhono-debt-management/src/creditor-reporting-http.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/transactional-workflow.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-access-policy.test.ts
 
