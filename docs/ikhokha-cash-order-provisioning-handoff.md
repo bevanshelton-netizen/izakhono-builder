@@ -40,3 +40,11 @@ A transactional database smoke test inserted two synthetic cash orders, transiti
 - Only `digital-meishi` (R499) and `business-website-starter` (R1,499) are claimable through this website setup path. Other products remain excluded.
 - The RPC creates an owner-bound WebStart site and reuses the existing site-insert host provisioning trigger. It then links the paid-order queue record to the authenticated owner, site, and host tenant. Repeat claims by the same owner are idempotent; a different owner is rejected.
 - The database function and schema migration are deployed. A transactional end-to-end claim test has not yet been completed; the queue consumer remains inactive and provider-side fulfilment is not claimed.
+
+## Checkout and customer-facing handover work in the PR
+
+- The current deployed checkout function is version 19. Its existing implementation permits blank buyer name/email, so the new required customer-details form is **source-controlled in this PR but not yet deployed**.
+- The PR adds a checkout form that requires the buyer's name and email, captures an optional phone number, and writes those details to the cash-order record before creating the iKhokha payment link.
+- For the two website-related offers, the proposed success redirect opens a dedicated claim page. The page supports account creation/sign-in, then calls the authenticated claim RPC using the checkout order reference.
+- The claim page and checkout are configured as public HTML endpoints; authorization is enforced by Supabase Auth and the database RPC, not by trusting the public page.
+- The browser journey, email-confirmation return behavior, live payment callback, and full payment-to-handover path have not yet been verified. Do not deploy these checkout changes or report them live until those tests pass.
