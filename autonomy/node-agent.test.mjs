@@ -62,6 +62,19 @@ try {
   assert.ok(report.missing.includes('backup-tested'));
   assert.ok(report.missing.includes('security-gate-passed'));
 
+  const heartbeatRun = spawnSync(process.execPath, ['autonomy/node-heartbeat.mjs', 'check'], {
+    cwd: process.cwd(),
+    env: { ...env, IZAKHONO_NODE_ID: 'NODE-HEARTBEAT-TEST' },
+    encoding: 'utf8'
+  });
+  assert.equal(heartbeatRun.status, 0, heartbeatRun.stderr);
+  const emitted = JSON.parse(heartbeatRun.stdout);
+  const unsigned = { ...emitted };
+  delete unsigned.auth;
+  const expectedSignature = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(unsigned))).digest('hex');
+  assert.equal(emitted.auth?.signature, expectedSignature, 'check-mode status must be included in the heartbeat signature');
+
   console.log('NODE agent requires signed heartbeat, backup attestation and FORTRESS security evidence.');
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
