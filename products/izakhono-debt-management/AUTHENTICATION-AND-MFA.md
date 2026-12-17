@@ -113,3 +113,12 @@ The cryptography test includes the published RFC 6238 SHA-1 test vector, drift-w
 `src/mfa-recovery.ts` generates ten default one-time recovery codes (configurable from 1 to 20), each with 128 bits of cryptographic randomness. It returns human-readable codes for a one-time enrolment display and SHA-256 hashes for persistence in `mfa_recovery_codes.code_hash`. Because the codes are randomly generated with 128 bits of entropy, a fast cryptographic digest is appropriate for stored lookup hashes; this is not a password-hashing substitute. The generator does not persist codes, send them by email, or activate MFA. The existing PostgreSQL adapter's atomic `consumeRecoveryCode` operation remains the one-time-use enforcement boundary. The raw random byte buffer is cleared after formatting.
 
 Tests cover uniqueness, code format, canonical/case-insensitive hashing, count limits and malformed input. CI now runs the recovery-code suite and strict TypeScript type-check.
+
+
+## Invitation and password-reset token primitives added
+
+`src/auth-token.ts` generates 256-bit cryptographically random URL-safe tokens and returns a SHA-256 digest for database lookup. The raw token is returned only for a one-time delivery/display path; the digest is the only value intended for persistence in `auth_one_time_tokens.token_hash`. Purpose-specific expiry is fixed at 24 hours for invitations and 30 minutes for password resets. A defensive usability policy rejects consumed, expired, future-issued, malformed and overlong-lifetime records.
+
+The tests cover token shape, digest derivation, purpose separation, expiry boundaries, consumed-token rejection and malformed input. CI runs the test suite and strict TypeScript type-check.
+
+**Integration remains outstanding:** this module does not issue database records, deliver messages, consume tokens atomically, reset credentials, activate accounts or revoke sessions. A trusted runtime must implement those operations transactionally, apply rate limits and generic responses, and invalidate sessions after successful password reset. These primitives do not constitute a live login or invitation service.
