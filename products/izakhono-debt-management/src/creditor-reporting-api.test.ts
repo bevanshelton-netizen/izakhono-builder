@@ -54,6 +54,23 @@ const auditFailure = deps({ appendAudit: async () => false });
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, auditFailure.dependencies),
   { ok: false, status: 500, reason: "AUDIT_UNAVAILABLE" });
 
+const hostileTenant = deps({
+  queryCases: async (scope) => {
+    assert.equal(scope.organisationId, "tenant-a");
+    return [...rows, { ...rows[0], id: "foreign-case", organisationId: "tenant-b", outstandingMinor: 999999 }];
+  },
+});
+const hostileResult = await getCreditorDashboard(
+  { from: "2026-12-01", to: "2026-12-31", organisationId: "tenant-b" } as { from: string; to: string },
+  hostileTenant.dependencies,
+);
+assert.equal(hostileResult.ok, true);
+if (hostileResult.ok) {
+  assert.equal(hostileResult.dashboard.metrics.find((metric) => metric.key === "cases")?.value, 1);
+  assert.deepEqual(hostileResult.dashboard.metrics.find((metric) => metric.key === "outstanding")?.value,
+    [{ currency: "ZAR", minorUnits: 5000 }]);
+}
+
 const queryFailure = deps({ queryCases: async () => { throw new Error("db unavailable"); } });
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, queryFailure.dependencies),
   { ok: false, status: 500, reason: "REPORT_FAILED" });
