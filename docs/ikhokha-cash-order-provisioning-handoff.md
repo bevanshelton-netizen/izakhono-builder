@@ -31,3 +31,12 @@ A transactional database smoke test inserted two synthetic cash orders, transiti
 - A consumer must re-read and lock the source cash order, require `status='paid'`, match `external_transaction_id`, require the stored provider paylink reference, and validate the manifest against the exact allowlisted offer before any state transition or external side effect.
 - Before provisioning, the customer must supply and verify the required business identity, contact email, domain choice/ownership, and any product-specific setup data. The worker must create a durable tenant/site/owner binding from an authenticated checkout or verified customer-claim flow; it must not infer ownership from an email string.
 - Until that intake contract and a worker with idempotent, authenticated adapters exist, queue jobs must remain safely blocked/awaiting customer setup. Do not activate the cron consumer or translate these jobs into the general `provisioner_jobs` queue by guesswork.
+
+## Authenticated paid-order customer claim
+
+- Added `claim_paid_website_order`, callable by authenticated users only; anonymous execution is revoked.
+- The caller must have a confirmed Supabase Auth email matching the email recorded on the paid cash order.
+- The RPC rechecks the paid state, paid timestamp, iKhokha provider, provider transaction reference, exact product code, exact ZAR price, and payment-verified manifest before accepting a claim.
+- Only `digital-meishi` (R499) and `business-website-starter` (R1,499) are claimable through this website setup path. Other products remain excluded.
+- The RPC creates an owner-bound WebStart site and reuses the existing site-insert host provisioning trigger. It then links the paid-order queue record to the authenticated owner, site, and host tenant. Repeat claims by the same owner are idempotent; a different owner is rejected.
+- The database function and schema migration are deployed. A transactional end-to-end claim test has not yet been completed; the queue consumer remains inactive and provider-side fulfilment is not claimed.
