@@ -31,7 +31,7 @@ export type CreditorDashboardApiResult =
  * tenant, actor and role are always resolved from the authenticated session.
  * The repository must implement parameterised tenant-scoped SQL and RLS.
  */
-export async function getCreditorDashboard(
+function isValidIsoDate(value: string): boolean {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;\n  const parsed = new Date(value + "T00:00:00.000Z");\n  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;\n}\n\nexport async function getCreditorDashboard(
   input: { from: string; to: string },
   deps: CreditorReportingDependencies,
 ): Promise<CreditorDashboardApiResult> {
@@ -48,7 +48,7 @@ export async function getCreditorDashboard(
     return { ok: false, status: 403, reason: "FORBIDDEN" };
   }
 
-  const eventId = deps.createEventId();
+  if (!isValidIsoDate(input.from) || !isValidIsoDate(input.to) || input.from > input.to) {\n    return { ok: false, status: 422, reason: "INVALID_PERIOD" };\n  }\n\n  const eventId = deps.createEventId();
   const occurredAt = deps.now();
   let rows: readonly CreditorReportCase[];
   try {
