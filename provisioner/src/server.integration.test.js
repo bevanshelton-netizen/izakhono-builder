@@ -174,3 +174,29 @@ test('unknown routes remain unavailable', async () => {
   assert.equal(response.status, 404);
   assert.equal((await response.json()).error, 'not_found');
 });
+
+test('authenticated requests reject malformed JSON without exposing parser details', async () => {
+  const response = await fetch(`${baseUrl}/v1/provisioning/start`, {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer operator-token',
+      'content-type': 'application/json',
+    },
+    body: '{invalid-json',
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'invalid_json' });
+});
+
+test('authenticated requests reject bodies larger than one MiB', async () => {
+  const response = await fetch(`${baseUrl}/v1/provisioning/start`, {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer operator-token',
+      'content-type': 'application/json',
+    },
+    body: 'x'.repeat(1024 * 1024 + 1),
+  });
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: 'payload_too_large' });
+});
