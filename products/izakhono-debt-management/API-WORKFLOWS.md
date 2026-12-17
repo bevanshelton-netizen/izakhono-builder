@@ -126,3 +126,12 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - The event tables have forced row-level security and mutation-blocking triggers. Corrections are represented by subsequent events, not edits or deletion.
 - The migration depends on `001_initial_schema.sql` and is included in the PostgreSQL CI integration job.
 - Application services must update the current-state row and insert the corresponding event in one database transaction. The database tables alone do not provide that transaction orchestration; a trusted server repository adapter and integration tests are still required.
+
+
+## Transaction-safe workflow persistence contract
+- `src/transactional-workflow.ts` defines the server-side unit-of-work boundary for policy-approved state transitions. It checks the current status, applies a compare-and-set transition, and appends the corresponding immutable event in one transaction.
+- Repeated submissions with the same event ID and identical event payload are treated as idempotent replays. Reuse of an event ID with a different payload is rejected.
+- A stale expected status is rejected to prevent concurrent reviewers overwriting each other's decisions. The repository must lock the subject row or use an equivalent serializable/optimistic concurrency strategy.
+- The concrete adapter must implement `WorkflowTransactionRunner.run` with a real database transaction and rollback every state write if event persistence fails. It must set the verified tenant context inside that transaction, parameterise all SQL, and use the restricted runtime database role described above.
+- The policy decision must be computed from the freshly locked state inside the same transaction boundary or revalidated against that state immediately before persistence. Never trust a browser-supplied next status, actor, tenant or audit payload.
+- The current module is a framework-neutral contract with an in-memory transactional test double. It is not a PostgreSQL adapter or deployed endpoint. Production acceptance still requires real PostgreSQL integration tests for rollback, idempotency under concurrent requests, row locks, tenant isolation and immutable history.
