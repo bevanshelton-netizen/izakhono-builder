@@ -18,7 +18,7 @@ BEGIN
  IF p_theme NOT IN ('bold','classic','minimal') THEN RAISE EXCEPTION 'INVALID_THEME'; END IF;
  IF p_industry IS NULL OR length(trim(p_industry)) NOT BETWEEN 2 AND 80 THEN RAISE EXCEPTION 'INVALID_INDUSTRY'; END IF;
  IF p_phone IS NOT NULL AND length(trim(p_phone)) > 32 THEN RAISE EXCEPTION 'INVALID_PHONE'; END IF;
- SELECT * INTO v_order FROM public.izakhono_cash_orders WHERE external_transaction_id=trim(p_external_transaction_id) FOR KEY SHARE;
+ SELECT * INTO v_order FROM public.izakhono_cash_orders WHERE external_transaction_id=trim(p_external_transaction_id) FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'PAID_ORDER_NOT_FOUND'; END IF;
  IF v_order.status <> 'paid' OR v_order.paid_at IS NULL OR v_order.payment_provider <> 'ikhokha'
  OR v_order.provider_transaction_id IS NULL OR lower(trim(coalesce(v_order.customer_email,''))) <> v_user_email
