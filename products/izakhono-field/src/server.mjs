@@ -217,7 +217,7 @@ export function createFieldServer({
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
-    if (!["POST", "GET"].includes(req.method) || !["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories"].includes(url.pathname) && !/^\\/api\\/field\\/territories\\/[^/]+$/.test(url.pathname)) {
+    if (!["POST", "GET", "DELETE"].includes(req.method) || !["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories"].includes(url.pathname) && !/^\\/api\\/field\\/territories\\/[^/]+$/.test(url.pathname)) {
       return json(res, 404, { error: "not found" });
     }
     try {
@@ -241,9 +241,9 @@ export function createFieldServer({
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager territory permission required" });
         const fortressWrite = actor.auth_source === "fortress" && req.method !== "GET";
         if (fortressWrite && (!sameOrigin(req) || !csrfValid(req))) return json(res, 403, { error: "same-origin CSRF validation failed" });
-        const store = await readStore();
-        const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
         if (req.method === "GET" && url.pathname === "/api/field/territories") {
+          const store = await readStore();
+          const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
           return json(res, 200, { territories: scoped.map(({ entity_id, platform_id, ...row }) => row) });
         }
         if (req.method === "POST" && url.pathname === "/api/field/territories") {
@@ -264,23 +264,34 @@ export function createFieldServer({
                !Number.isFinite(start.longitude) || start.longitude < -180 || start.longitude > 180)) {
             return json(res, 400, { error: "starting location must contain valid latitude and longitude" });
           }
-          if (scoped.some(row => row.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { error: "territory name already exists in this scope" });
-          const territory = {
-            id: crypto.randomUUID(), name, repId, polygon,
-            startLocation: start || null, active: true,
-            createdBy: clean(actor.id || actor.name, 120),
-            createdAt: new Date().toISOString()
-          };
-          store.territories.push({ ...territory, entity_id: entityId, platform_id: platformId });
-          await serialise(async () => writeStore(store));
-          return json(res, 201, { territory });
+          const result = await serialise(async () => {
+            const store = await readStore();
+            const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
+            if (scoped.some(row => row.name.toLowerCase() === name.toLowerCase())) return { conflict: true };
+            const territory = {
+              id: crypto.randomUUID(), name, repId, polygon,
+              startLocation: start || null, active: true,
+              createdBy: clean(actor.id || actor.name, 120),
+              createdAt: new Date().toISOString()
+            };
+            store.territories.push({ ...territory, entity_id: entityId, platform_id: platformId });
+            await writeStore(store);
+            return { territory };
+          });
+          if (result.conflict) return json(res, 409, { error: "territory name already exists in this scope" });
+          return json(res, 201, { territory: result.territory });
         }
         const territoryId = decodeURIComponent(url.pathname.split("/").pop());
         if (req.method === "DELETE" && url.pathname !== "/api/field/territories") {
-          const index = store.territories.findIndex(row => row.id === territoryId && row.entity_id === entityId && row.platform_id === platformId);
-          if (index < 0) return json(res, 404, { error: "territory not found" });
-          store.territories.splice(index, 1);
-          await serialise(async () => writeStore(store));
+          const deleted = await serialise(async () => {
+            const store = await readStore();
+            const index = store.territories.findIndex(row => row.id === territoryId && row.entity_id === entityId && row.platform_id === platformId);
+            if (index < 0) return false;
+            store.territories.splice(index, 1);
+            await writeStore(store);
+            return true;
+          });
+          if (!deleted) return json(res, 404, { error: "territory not found" });
           return json(res, 200, { deleted: true, territoryId });
         }
         return json(res, 405, { error: "method not allowed" });
