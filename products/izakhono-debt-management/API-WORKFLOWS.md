@@ -31,6 +31,14 @@ This contract defines intended server-side behaviour. It is not a deployed API. 
 - Accepted rows remain in a quarantined staging batch until an authorised creditor confirms the import and a separate reviewer verifies source evidence, ownership, balance and mandate scope. Rejected rows are retained only as needed for correction under the approved retention schedule.
 - Do not import national identity numbers, bank credentials, card details or unstructured sensitive notes into the MVP. Any later need for additional personal information requires a documented necessity/lawful-basis assessment and access/retention controls.
 
+
+## Staged case review queue
+- Creditor administrators submit staged accounts for review; compliance officers or supervisors independently approve, reject or place a case on hold.
+- Approval requires complete source evidence, an approved creditor mandate, reconciled balance, explicit reviewed-clear prescription status and verified debtor identity. Missing evidence fails closed.
+- The submitter cannot approve their own case. Every transition requires an active MFA-enrolled actor, exact tenant match, event ID and valid timestamp; the runtime must persist the returned audit event atomically.
+- Approval is only `approved_for_eligibility_check`. It is not permission to contact a debtor, issue a demand, charge a fee, make a legal referral, post a ledger entry or process a payment. The separate collection gate must still be evaluated for each proposed action.
+- The policy and test suite are `src/case-review.ts` and `src/case-review.test.ts`. These are pure rules, not a deployed queue or API implementation.
+
 ## Proposed endpoints
 - `POST /api/creditors/onboarding` — create a pending creditor organisation; no collection authority implied.
 - `POST /api/mandates` — upload mandate metadata/document; default status pending.
