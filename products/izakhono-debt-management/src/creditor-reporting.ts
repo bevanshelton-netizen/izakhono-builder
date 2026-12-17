@@ -65,16 +65,16 @@ export function buildCreditorReport(
     row.openedOn >= request.from && row.openedOn <= request.to);
   for (const row of scoped) {
     if (!row.id || !isIsoDate(row.openedOn) || !/^[A-Z]{3}$/.test(row.currency) ||
-        !row.status.trim() || !Number.isSafeInteger(row.outstandingMinor) ||
+        !/^[a-z][a-z0-9_]{0,47}$/.test(row.status) || !Number.isSafeInteger(row.outstandingMinor) ||
         row.outstandingMinor < 0 || !Number.isSafeInteger(row.paidMinor) || row.paidMinor < 0) {
       return { ok: false, reason: "INVALID_REPORT_DATA" };
     }
   }
 
-  const countsByStatus: Record<string, number> = {};
+  const counts = new Map<string, number>();
   const balancesByCurrency: Record<string, { outstandingMinor: number; paidMinor: number }> = {};
   for (const row of scoped) {
-    countsByStatus[row.status] = (countsByStatus[row.status] ?? 0) + 1;
+    counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
     const balance = balancesByCurrency[row.currency] ?? { outstandingMinor: 0, paidMinor: 0 };
     balance.outstandingMinor += row.outstandingMinor;
     balance.paidMinor += row.paidMinor;
