@@ -15,16 +15,21 @@ class FakeRepository implements RetentionExecutionRepository {
   approveResult: Awaited<ReturnType<RetentionExecutionRepository["approveAndPersist"]>> = { ok: true, approval };
   claimResult: Awaited<ReturnType<RetentionExecutionRepository["claimDeletion"]>> = { ok: true, claim };
   outcomeResult = true;
+  storageDeleted = false;
   async approveAndPersist() { this.events.push("approval-audit-committed"); return this.approveResult; }
   async claimDeletion() { this.events.push("deletion-intent-audit-committed-after-hold-recheck"); return this.claimResult; }
-  async recordDeletionOutcome(input: { outcome: "deleted" | "failed" }) { this.events.push("outcome-audit-"+input.outcome); return this.outcomeResult; }
+  async recordDeletionOutcome(input: { outcome: "deleted" | "failed" }) {
+    if (input.outcome === "deleted") assert.equal(this.storageDeleted, true, "storage must be deleted before success audit");
+    this.events.push("outcome-audit-"+input.outcome);
+    return this.outcomeResult;
+  }
 }
 async function main() {
   const repository = new FakeRepository();
   const calls: string[] = [];
   const result = await executeDocumentRetentionExpiry({
     repository,
-    storage: { async deleteObject(input) { assert.equal(input.objectKey, claim.objectKey); calls.push("storage-delete"); repository.events.push("storage-delete"); } },
+    storage: { async deleteObject(input) { assert.equal(input.objectKey, claim.objectKey); calls.push("storage-delete"); repository.storageDeleted = true; repository.events.push("storage-delete"); } },
     createId: () => "approval-1",
     now: () => new Date("2026-12-17T00:00:00.000Z"),
   }, actor, doc, "Retention elapsed");
