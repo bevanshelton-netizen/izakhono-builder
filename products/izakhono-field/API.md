@@ -2,6 +2,10 @@
 
 ## Authentication and tenant scope
 
+Production can use the IZAKHONO FORTRESS identity authority through the live session introspection endpoint. Configure `FORTRESS_IDENTITY_SESSION_URL` to the same-origin `/api/fortress/session` route and `FIELD_IDENTITY_MAP` as a protected JSON array mapping `principal_id`, `tenant_id`, `entity_id`, `platform_id`, and FIELD `role`. FIELD sends only the HttpOnly `__Host-izakhono_session` cookie to FORTRESS for live session validation; it does not read or persist access tokens in browser storage. Unknown principals, tenant mismatches, unavailable identity service and unmapped roles fail closed. FORTRESS roles must be explicitly mapped to FIELD permissions; they are not implicitly interchangeable.
+
+For FORTRESS-cookie writes, the browser must send the readable `__Host-izakhono_csrf` cookie value in `X-CSRF-Token` and a same-origin HTTPS Origin. The legacy hashed bearer-token staff configuration remains available for isolated development and service accounts when the FORTRESS adapter is not configured.
+
 The sync endpoint requires a bearer token whose SHA-256 digest is stored in FIELD_STAFF_JSON. Every request must include X-Entity-ID and X-Platform-ID. The authenticated staff row must explicitly include both values in its scopes. Production must use TLS at the owned edge and a protected staff configuration; plaintext bearer tokens are not accepted in the staff file.
 
 Example staff configuration:
