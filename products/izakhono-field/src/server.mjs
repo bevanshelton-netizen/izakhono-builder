@@ -214,7 +214,7 @@ export function createFieldServer({
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
-    if (!["POST", "GET"].includes(req.method) || !["/api/field/sync", "/api/field/summary"].includes(url.pathname)) {
+    if (!["POST", "GET"].includes(req.method) || !["/api/field/sync", "/api/field/summary", "/api/field/session"].includes(url.pathname)) {
       return json(res, 404, { error: "not found" });
     }
     try {
@@ -225,6 +225,15 @@ export function createFieldServer({
       if (!actor) return json(res, 401, { error: "unauthorized" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
       const role = clean(actor.role, 40).toLowerCase();
+      if (req.method === "GET" && url.pathname === "/api/field/session") {
+        if (actor.auth_source !== "fortress") return json(res, 401, { error: "IZAKHONO ONE session required" });
+        const scope = (Array.isArray(actor.scopes) ? actor.scopes : [])[0] || {};
+        return json(res, 200, {
+          authenticated: true, principalId: actor.id, tenantId: actor.tenant_id,
+          role, entityId: scope.entity_id, platformId: scope.platform_id,
+          authSource: "FORTRESS"
+        });
+      }
       if (req.method === "GET" && url.pathname === "/api/field/summary") {
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager reporting permission required" });
         const store = await readStore();
