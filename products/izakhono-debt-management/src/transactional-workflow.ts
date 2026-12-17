@@ -54,18 +54,20 @@ export async function persistWorkflowDecision(
 
   try {
     return await runner.run(async (tx) => {
+      // Lock the subject before checking idempotency. Concurrent retries for the
+      // same subject now serialize: the second transaction sees the committed
+      // event and replays it instead of incorrectly returning STATE_CONFLICT.
+      const current = await tx.lockState(event.organisationId, event.subjectId);
+      if (!current) return { ok: false, reason: "STATE_NOT_FOUND" } as const;
+      if (current.organisationId !== event.organisationId) return { ok: false, reason: "TENANT_MISMATCH" } as const;
+
       const prior = await tx.findEvent(event.organisationId, event.eventId);
       if (prior) {
         const same = JSON.stringify(prior) === JSON.stringify(event);
         if (!same) return { ok: false, reason: "IDEMPOTENCY_CONFLICT" } as const;
-        const state = await tx.lockState(event.organisationId, event.subjectId);
-        if (!state) return { ok: false, reason: "STATE_NOT_FOUND" } as const;
-        return { ok: true, replayed: true, state, event: prior } as const;
+        return { ok: true, replayed: true, state: current, event: prior } as const;
       }
 
-      const current = await tx.lockState(event.organisationId, event.subjectId);
-      if (!current) return { ok: false, reason: "STATE_NOT_FOUND" } as const;
-      if (current.organisationId !== event.organisationId) return { ok: false, reason: "TENANT_MISMATCH" } as const;
       if (current.status !== input.expectedStatus) return { ok: false, reason: "STATE_CONFLICT" } as const;
 
       const updated = await tx.compareAndSetState({
