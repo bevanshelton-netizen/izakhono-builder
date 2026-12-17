@@ -34,7 +34,7 @@ export type CreditorReportResult =
   | { ok: false; reason: "ACTOR_NOT_AUTHORISED" | "TENANT_SCOPE_MISMATCH" | "INVALID_PERIOD" | "INVALID_REPORT_DATA" | "AUDIT_REQUIRED" };
 
 function isIsoDate(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
@@ -90,7 +90,7 @@ export function buildCreditorReport(
       organisationId: actor.organisationId,
       period: { from: request.from, to: request.to },
       caseCount: scoped.length,
-      countsByStatus,
+      countsByStatus: Object.fromEntries(counts),
       balancesByCurrency,
       audit: {
         eventId: request.eventId,
