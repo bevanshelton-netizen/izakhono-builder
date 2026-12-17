@@ -24,7 +24,7 @@ denied({ ...valid, sessionVersion: 3 }, "SESSION_VERSION_MISMATCH");
 denied({ ...valid, expiresAt: now }, "SESSION_EXPIRED");
 denied({ ...valid, accountStatus: "suspended" }, "ACCOUNT_NOT_ACTIVE");
 denied({ ...valid, mfaVerifiedAt: null }, "MFA_REQUIRED");
-denied({ ...valid, mfaVerifiedAt: valid.issuedAt - 1 }, "SESSION_INVALID");
+denied({ ...valid, mfaVerifiedAt: now + 120_000 }, "SESSION_INVALID");
 denied({ ...valid, mfaVerifiedAt: now - 13 * 60 * 60_000 }, "MFA_STALE", { requireFreshMfa: true });
 denied({ ...valid, mfaVerifiedAt: now - 6 * 60_000 }, "STEP_UP_REQUIRED", { requireStepUp: true });
 console.log("auth-session-policy: 18 assertions passed");
