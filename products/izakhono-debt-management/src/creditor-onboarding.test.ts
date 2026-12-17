@@ -15,7 +15,7 @@ const underReview = { ...pending, status: "under_review" as const, submittedBy: 
 assert.deepEqual(transitionCreditorOnboarding(applicant, pending, { type: "submit", eventId: "c-2", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
 assert.deepEqual(transitionCreditorOnboarding({ ...reviewer, userId: "client-admin" }, underReview, { type: "approve_setup", eventId: "c-3", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "SEPARATION_OF_DUTIES_REQUIRED" });
 assert.equal(transitionCreditorOnboarding(reviewer, underReview, { type: "approve_setup", eventId: "c-4", occurredAt: "2026-12-17T00:00:00Z" }).ok, true);
-const setup = { ...underReview, status: "approved_for_setup" as const };
+const setup = { ...underReview, status: "approved_for_setup" as const, approvedBy: "reviewer" };
 assert.deepEqual(transitionCreditorOnboarding(reviewer, setup, { type: "activate", eventId: "c-5", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "SEPARATION_OF_DUTIES_REQUIRED" });
 assert.deepEqual(transitionCreditorOnboarding({ ...reviewer, userId: "reviewer-2" }, { ...setup, legalReviewComplete: false }, { type: "activate", eventId: "c-6", occurredAt: "2026-12-17T00:00:00Z" }), { ok: false, reason: "EVIDENCE_INCOMPLETE" });
 assert.equal(transitionCreditorOnboarding({ ...reviewer, userId: "reviewer-2" }, setup, { type: "activate", eventId: "c-7", occurredAt: "2026-12-17T00:00:00Z" }).ok, true);
