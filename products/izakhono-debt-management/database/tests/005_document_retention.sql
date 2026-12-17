@@ -59,6 +59,10 @@ BEGIN
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     'retention.approved','approval-test-1','synthetic test'
   );
+  UPDATE account_documents
+     SET retention_approval_id='approval-test-1', deletion_state='approved_pending'
+   WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
   INSERT INTO document_retention_events (
     organisation_id, document_id, actor_user_id, event_type, approval_id, claim_id, reason
   ) VALUES (
@@ -68,8 +72,7 @@ BEGIN
     'retention.deletion_claimed','approval-test-1','claim-test-1','synthetic test'
   );
   UPDATE account_documents
-     SET retention_approval_id='approval-test-1', deletion_claim_id='claim-test-1',
-         deletion_state='deleting'
+     SET deletion_claim_id='claim-test-1', deletion_state='deleting'
    WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
   -- A legal hold cannot race a committed deletion claim.
