@@ -113,7 +113,7 @@ SET LOCAL app.tenant_id = '11111111-1111-4111-8111-111111111111';
 SET LOCAL app.actor_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 -- History cannot be edited or deleted, even by an otherwise authorised tenant role.
-DO $
+DO $$
 DECLARE denied boolean := false;
 BEGIN
   BEGIN
