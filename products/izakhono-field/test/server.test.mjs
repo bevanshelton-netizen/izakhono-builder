@@ -548,3 +548,47 @@ test("field representative can read active catalogue but cannot create products"
     assert.equal(write.status, 403);
   } finally { await new Promise(resolve => managerServer.close(resolve)); }
 });
+
+
+test("FIELD server routes authenticated tenant scope through the shared PostgreSQL store", async () => {
+  const token = "postgres-backed-field-token";
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const calls = [];
+  const fieldStore = {
+    async listProducts(scope) {
+      calls.push({ operation: "listProducts", scope });
+      return [{ id: "product-1", sku: "P-1", name: "Widget", currency: "ZAR", priceMinor: 2500, stockOnHand: 3 }];
+    },
+    async syncEvents(scope, events, actorId) {
+      calls.push({ operation: "syncEvents", scope, events, actorId });
+      return events.map(event => ({ event_id: event.id }));
+    }
+  };
+  const api = createFieldServer({
+    dataFile: path.join(tempDir, "postgres-adapter-routing.json"),
+    staff: [{
+      id: "rep-postgres", role: "field_rep", tenant_id: "fortress-tenant-01",
+      token_sha256: tokenHash,
+      scopes: [{ entity_id: "entity-01", platform_id: "field" }]
+    }],
+    fieldStore
+  });
+  await new Promise(resolve => api.listen(0, "127.0.0.1", resolve));
+  try {
+    const root = "http://127.0.0.1:" + api.address().port;
+    const headers = { authorization: "Bearer " + token, "x-entity-id": "entity-01", "x-platform-id": "field", "content-type": "application/json" };
+    const catalogue = await fetch(root + "/api/field/products", { headers });
+    assert.equal(catalogue.status, 200);
+    assert.equal((await catalogue.json()).products[0].sku, "P-1");
+    const sync = await fetch(root + "/api/field/sync", {
+      method: "POST", headers,
+      body: JSON.stringify({ events: [{ id: "evt-postgres-1", type: "visit.planned", payload: { customerId: "customer-1" } }] })
+    });
+    assert.equal(sync.status, 200);
+    assert.deepEqual((await sync.json()).accepted, ["evt-postgres-1"]);
+    assert.equal(calls[0].scope.tenant_id, "fortress-tenant-01");
+    assert.equal(calls[0].scope.entity_id, "entity-01");
+    assert.equal(calls[0].scope.platform_id, "field");
+    assert.equal(calls[1].actorId, "rep-postgres");
+  } finally { await new Promise(resolve => api.close(resolve)); }
+});
