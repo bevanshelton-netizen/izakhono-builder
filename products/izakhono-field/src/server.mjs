@@ -50,7 +50,66 @@ function parseStaff(staff) {
   return [];
 }
 
-function actorFor(req, staff) {
+function cookieValue(header, name) {
+  for (const part of String(header || "").split(";")) {
+    const index = part.indexOf("=");
+    if (index >= 0 && part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+  }
+  return "";
+}
+
+function parseIdentityMap(value) {
+  if (!value) return [];
+  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  if (!Array.isArray(parsed)) throw new Error("FIELD_IDENTITY_MAP must be a JSON array");
+  return parsed;
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = String(req.headers.host || "").toLowerCase();
+    return parsed.host.toLowerCase() === host && parsed.protocol === "https:";
+  } catch { return false; }
+}
+
+function csrfValid(req) {
+  const cookie = cookieValue(req.headers.cookie, "__Host-izakhono_csrf");
+  const header = req.headers["x-csrf-token"] || "";
+  return Boolean(cookie && header && equal(cookie, header));
+}
+
+function createFortressResolver({ identityUrl, identityMap, fetchImpl = fetch }) {
+  const mappings = parseIdentityMap(identityMap);
+  if (!identityUrl) return null;
+  return async req => {
+    const sessionCookie = cookieValue(req.headers.cookie, "__Host-izakhono_session");
+    if (!sessionCookie) return null;
+    const response = await fetchImpl(identityUrl, {
+      method: "GET",
+      headers: { cookie: "__Host-izakhono_session=" + encodeURIComponent(sessionCookie), accept: "application/json" },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!response.ok) return null;
+    const result = await response.json();
+    const principal = result?.valid === true ? result.principal : null;
+    if (!principal?.id || !principal.tenantId) return null;
+    const mapping = mappings.find(row => row.principal_id === principal.id && row.tenant_id === principal.tenantId);
+    if (!mapping || !mapping.entity_id || !mapping.platform_id || !mapping.role) return null;
+    return {
+      id: principal.id,
+      role: String(mapping.role).toLowerCase(),
+      scopes: [{ entity_id: mapping.entity_id, platform_id: mapping.platform_id }],
+      auth_source: "fortress",
+      tenant_id: principal.tenantId
+    };
+  };
+}
+
+async function actorFor(req, staff, identityResolver) {
+  if (identityResolver) return identityResolver(req);
   const authorization = req.headers.authorization || "";
   if (!authorization.startsWith("Bearer ")) return null;
   const tokenHash = sha256(authorization.slice(7));
@@ -109,7 +168,14 @@ function validateEvent(event) {
   return { eventId, type };
 }
 
-export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], dataFile = process.env.FIELD_DATA_FILE || path.resolve("field-events.json") } = {}) {
+export function createFieldServer({
+  staff = process.env.FIELD_STAFF_JSON || [],
+  dataFile = process.env.FIELD_DATA_FILE || path.resolve("field-events.json"),
+  identityResolver = createFortressResolver({
+    identityUrl: process.env.FORTRESS_IDENTITY_SESSION_URL,
+    identityMap: process.env.FIELD_IDENTITY_MAP
+  })
+} = {}) {
   const staffRows = parseStaff(staff);
   let writeChain = Promise.resolve();
   let transactionChain = Promise.resolve();
@@ -155,7 +221,7 @@ export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], 
       const entityId = clean(req.headers["x-entity-id"], 120);
       const platformId = clean(req.headers["x-platform-id"], 120);
       if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
-      const actor = actorFor(req, staffRows);
+      const actor = await actorFor(req, staffRows, identityResolver);
       if (!actor) return json(res, 401, { error: "unauthorized" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
       const role = clean(actor.role, 40).toLowerCase();
@@ -182,6 +248,9 @@ export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], 
         });
       }
       if (req.method !== "POST" || url.pathname !== "/api/field/sync") return json(res, 404, { error: "not found" });
+      if (actor.auth_source === "fortress" && (!sameOrigin(req) || !csrfValid(req))) {
+        return json(res, 403, { error: "same-origin CSRF validation failed" });
+      }
       if (!["owner", "admin", "manager", "field_rep", "rep"].includes(role)) {
         return json(res, 403, { error: "field sync permission denied" });
       }
