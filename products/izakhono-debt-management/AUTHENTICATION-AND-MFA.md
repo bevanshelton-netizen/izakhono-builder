@@ -59,3 +59,17 @@ Build a debt-product-owned authentication adapter backed by durable PostgreSQL s
 ## Release boundary
 
 Until the above is implemented and independently tested, the private DEBT OS remains non-operational. Do not import real debtor data, send collection communications, accept payments, or activate collection actions. A passing pure-policy test is not proof of production authentication or regulatory approval.
+
+## Durable PostgreSQL foundation added
+
+Migration `database/004_authentication.sql` now defines tenant-scoped storage for:
+- Password credential hashes, password-change timestamps, lockout counters and credential versions.
+- Encrypted TOTP factor ciphertext, 12-byte nonce, external key-version identifier, confirmation timestamp and last accepted time-step.
+- Hashed one-time recovery codes with atomic-consumption state.
+- Hashed opaque session tokens, refresh family identifiers, session versions, idle/absolute expiry, MFA verification time, revocation and rotation linkage.
+- Hashed password-reset and invitation tokens with expiry and one-time consumption.
+- Append-only authentication security events.
+
+All six authentication tables have forced RLS and tenant policies. Authentication security events cannot be updated or deleted. Migration test `database/tests/004_authentication.sql` uses synthetic fixtures to verify inserts, tenant isolation and append-only security history. CI applies this migration after the workflow migrations and runs the restricted-role integration test.
+
+**This is durable storage, not an operational authentication service.** The database does not generate credentials, hash passwords, encrypt MFA secrets, verify TOTP, issue cookies or validate sessions. Those operations must be implemented in a trusted IZAKHONO runtime using vetted cryptographic dependencies and an external secret/key facility. Do not enable this schema against production data until migration review, restricted-role validation, backup/restore testing and security review are complete.
