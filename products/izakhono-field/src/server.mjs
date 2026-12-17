@@ -96,6 +96,16 @@ function validateEvent(event) {
 export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], dataFile = process.env.FIELD_DATA_FILE || path.resolve("field-events.json") } = {}) {
   const staffRows = parseStaff(staff);
   let writeChain = Promise.resolve();
+  let transactionChain = Promise.resolve();
+
+  async function serialise(operation) {
+    const previous = transactionChain;
+    let release;
+    transactionChain = new Promise(resolve => { release = resolve; });
+    await previous;
+    try { return await operation(); }
+    finally { release(); }
+  }
 
   async function readStore() {
     try {
@@ -139,38 +149,41 @@ export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], 
       if (!Array.isArray(body.events) || body.events.length > 100) {
         return json(res, 400, { error: "events must be an array containing no more than 100 items" });
       }
-      const store = await readStore();
-      const accepted = [];
-      const duplicates = [];
-      const rejected = [];
-      for (const event of body.events) {
-        const valid = validateEvent(event);
-        if (valid.error) {
-          rejected.push({ id: clean(event?.id || event?.eventId) || null, reason: valid.error });
-          continue;
+      const result = await serialise(async () => {
+        const store = await readStore();
+        const accepted = [];
+        const duplicates = [];
+        const rejected = [];
+        for (const event of body.events) {
+          const valid = validateEvent(event);
+          if (valid.error) {
+            rejected.push({ id: clean(event?.id || event?.eventId) || null, reason: valid.error });
+            continue;
+          }
+          const duplicate = store.events.some(row =>
+            row.entity_id === entityId && row.platform_id === platformId && row.event_id === valid.eventId
+          );
+          if (duplicate) {
+            duplicates.push(valid.eventId);
+            continue;
+          }
+          const record = {
+            entity_id: entityId,
+            platform_id: platformId,
+            event_id: valid.eventId,
+            event_type: valid.type,
+            actor_id: clean(actor.id || actor.name, 120),
+            payload: event.payload,
+            received_at: new Date().toISOString(),
+            state: "accepted"
+          };
+          store.events.push(record);
+          accepted.push(valid.eventId);
         }
-        const duplicate = store.events.some(row =>
-          row.entity_id === entityId && row.platform_id === platformId && row.event_id === valid.eventId
-        );
-        if (duplicate) {
-          duplicates.push(valid.eventId);
-          continue;
-        }
-        const record = {
-          entity_id: entityId,
-          platform_id: platformId,
-          event_id: valid.eventId,
-          event_type: valid.type,
-          actor_id: clean(actor.id || actor.name, 120),
-          payload: event.payload,
-          received_at: new Date().toISOString(),
-          state: "accepted"
-        };
-        store.events.push(record);
-        accepted.push(valid.eventId);
-      }
-      if (accepted.length) await writeStore(store);
-      return json(res, 200, { accepted, duplicates, rejected, note: "Order events are accepted as drafts only; this API does not submit orders to an ERP." });
+        if (accepted.length) await writeStore(store);
+        return { accepted, duplicates, rejected, note: "Order events are accepted as drafts only; this API does not submit orders to an ERP." };
+      });
+      return json(res, 200, result);
     } catch (error) {
       return json(res, error.status || 500, { error: error.status ? error.message : "internal server error" });
     }
