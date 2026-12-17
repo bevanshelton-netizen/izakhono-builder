@@ -195,3 +195,18 @@ The pure policy module `src/creditor-export-policy.ts` is the mandatory authoris
 - `src/document-retention-policy.ts` permits only an active MFA-enrolled compliance officer to approve a retention-expiry candidate in the exact tenant, after the retention date has passed and a reason is recorded. Legal hold always blocks expiry approval.
 - This module returns an auditable approval payload only. It does not delete objects, metadata or audit records. A production lifecycle worker must persist the approval event first, re-check legal hold and tenant scope transactionally immediately before deletion, preserve immutable audit evidence, and handle backups and statutory retention obligations.
 - Tests cover legal hold, premature expiry, tenant mismatch, role restrictions, invalid dates and missing rationale.
+
+
+## Document retention expiry — two-phase audited deletion contract
+
+The retention execution orchestration is defined in `src/document-retention-execution.ts`. It is a provider-neutral service contract, not a deployed storage integration.
+
+1. A verified, active, MFA-enrolled compliance officer requests expiry for a document in their own tenant. The pure retention policy checks the requested document snapshot, expiry date, reason and actor.
+2. The repository must independently lock and re-read the document in a PostgreSQL transaction, re-check tenant scope, current retention date, legal hold and document state, append an immutable `retention.approved` event, set `approved_pending`, and commit before returning.
+3. A second transaction must lock and re-read the row again. It must re-check tenant, hold and due date, append `retention.deletion_claimed`, set a unique claim identifier and `deleting` state, then commit before storage is called. Migration 005 blocks a new legal hold after a committed deletion claim.
+4. The storage adapter receives only the server-resolved immutable object key and claim ID as an idempotency key. It must delete that exact private object, safely retry, and verify the provider's result.
+5. A final transaction appends `retention.storage_deleted` or `retention.storage_delete_failed` and records the outcome. If outcome persistence fails after storage deletion, reconciliation must use the same claim ID; never silently treat it as complete.
+
+Migration `005_document_retention.sql` adds tenant-scoped retention state and append-only retention events. The SQL integration test checks tenant isolation, blocks an unapproved claim, blocks legal-hold changes after claim, and rejects mutation of retention events.
+
+**Not yet implemented or authorised:** the concrete PostgreSQL retention repository, private storage deletion provider, retry/reconciliation worker, legal-hold administration service, and production retention schedule. The current execution module defines the contract and ordering only. CI uses synthetic data. No production documents are deleted.
