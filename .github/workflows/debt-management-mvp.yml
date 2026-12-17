@@ -128,7 +128,7 @@ jobs:
           GRANT SELECT, INSERT ON organisations, app_users, mandates, accounts, cases, ledger_entries, audit_events TO debt_rls_test;
           GRANT SELECT ON creditor_onboarding, creditor_onboarding_events, mandate_workflow_events, case_review_events TO debt_rls_test;
           GRANT SELECT, INSERT, UPDATE ON workflow_subject_states TO debt_rls_test;
-          GRANT SELECT, INSERT ON workflow_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON workflow_events TO debt_rls_test;
           GRANT SELECT, INSERT, UPDATE ON user_credentials, mfa_factors, mfa_recovery_codes, auth_sessions, auth_one_time_tokens TO debt_rls_test;
           GRANT SELECT, INSERT ON auth_security_events TO debt_rls_test;
           GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
