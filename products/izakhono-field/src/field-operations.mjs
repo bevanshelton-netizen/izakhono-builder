@@ -169,7 +169,7 @@ export function syncOfflineEvents(existingEventIds, incomingEvents) {
       duplicates.push(eventId);
       continue;
     }
-    if (!["visit.completed", "order.draft"].includes(event.eventType)) {
+    if (!["customer.created", "visit.planned", "visit.completed", "order.draft"].includes(event.eventType)) {
       rejected.push({ eventId, reason: "Unsupported eventType" });
       continue;
     }
