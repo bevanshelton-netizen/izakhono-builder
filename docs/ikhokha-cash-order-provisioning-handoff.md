@@ -1,11 +1,12 @@
 # iKhokha cash-order provisioning handoff — 17 December 2026
 
-The deployed Supabase Edge Function `izakhono-core-ikhokha-webhook` is version 15.
+The deployed Supabase Edge Function `izakhono-core-ikhokha-webhook` is version 16.
 
 ## Corrections
 - Cash-order updates no longer write `fulfilment_status` to `public.izakhono_cash_orders`; that column does not exist in the live table.
 - Payment success still requires a valid signed callback and a provider-status lookup confirming `PAID` and the exact expected amount.
 - Provider status must return the same paylink ID as the callback, and the returned amount must be a positive safe integer.
+- Cash offer resolution matches the longest configured product-code prefix, so multi-part offers such as `business-website-starter`, `digital-meishi`, and `faisready-re1-re5` are parsed without truncation. The stored order `product_code` must match the resolved offer before payment is accepted.
 - For the two auto-provision offers, the verified provisioning manifest is stored in `metadata.provisioning`; the database trigger queues only records transitioning to `paid` with `payment_verified=true` and `state=queued`.
 - Other paid cash products do not enter the hosting provisioning queue.
 - Queue insertion is idempotent on `external_transaction_id`.
