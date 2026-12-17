@@ -120,9 +120,10 @@ export async function runNodeAdapter(action, input = {}) {
 }
 
 function registerAndSummarize(result, source) {
-  const nodeId = result.nodeId || result.node?.id;
+  const { exitCode, stderr, ...payload } = result;
+  const nodeId = payload.nodeId || payload.node?.id;
   const heartbeat = {
-    ...result,
+    ...payload,
     nodeId,
     node: result.node || { id: nodeId },
     status: result.health || result.status,
