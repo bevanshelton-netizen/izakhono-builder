@@ -34,7 +34,7 @@ class FakeConnection implements RetentionPgConnection {
       return { rows: [snapshot as Row], rowCount: 1 };
     }
     if (sql.includes("INSERT INTO document_retention_events")) {
-      const eventType = sql.match(/retention\.[a-z_]+/)?.[0] ?? "unknown";
+      const eventType = sql.match(/retention\.[a-z_]+/)?.[0] ?? String(values?.[3] ?? "unknown");
       this.events.push(eventType);
       return { rows: [], rowCount: 1 };
     }
