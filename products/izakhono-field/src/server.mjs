@@ -221,12 +221,8 @@ export function createFieldServer({
       return json(res, 404, { error: "not found" });
     }
     try {
-      const entityId = clean(req.headers["x-entity-id"], 120);
-      const platformId = clean(req.headers["x-platform-id"], 120);
-      if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
       const actor = await actorFor(req, staffRows, identityResolver);
       if (!actor) return json(res, 401, { error: "unauthorized" });
-      if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
       const role = clean(actor.role, 40).toLowerCase();
       if (req.method === "GET" && url.pathname === "/api/field/session") {
         if (actor.auth_source !== "fortress") return json(res, 401, { error: "IZAKHONO ONE session required" });
@@ -237,6 +233,10 @@ export function createFieldServer({
           authSource: "FORTRESS"
         });
       }
+      const entityId = clean(req.headers["x-entity-id"], 120);
+      const platformId = clean(req.headers["x-platform-id"], 120);
+      if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
+      if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
       if (req.method === "GET" && url.pathname === "/api/field/summary") {
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager reporting permission required" });
         const store = await readStore();
