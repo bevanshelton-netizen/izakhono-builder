@@ -144,14 +144,16 @@ test("authenticated staff with an unrecognised role cannot sync", async () => {
 test("manager summary counts accepted events without returning customer payloads", async () => {
   const customer = { id: "evt-summary-customer", type: "customer.created", payload: { id: "cust-private", name: "Private Customer", phone: "0000000000" } };
   const visit = { id: "evt-summary-visit", type: "visit.planned", payload: { customerId: "cust-private" } };
-  await fetch(base + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [customer, visit] }) });
+  const summaryFile = path.join(tempDir, "summary-events.json");
   const manager = createFieldServer({
-    dataFile,
+    dataFile: summaryFile,
     staff: [{ id: "manager-summary", role: "admin", token_sha256: hash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }]
   });
   await new Promise(resolve => manager.listen(0, "127.0.0.1", resolve));
   try {
-    const response = await fetch("http://127.0.0.1:" + manager.address().port + "/api/field/summary", { headers });
+    const managerBase = "http://127.0.0.1:" + manager.address().port;
+    await fetch(managerBase + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [customer, visit] }) });
+    const response = await fetch(managerBase + "/api/field/summary", { headers });
     assert.equal(response.status, 200);
     const body = await response.text();
     const summary = JSON.parse(body);
