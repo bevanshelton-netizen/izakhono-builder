@@ -20,7 +20,7 @@ if (result.ok) {
   assert.equal(result.report.audit.action, "creditor.report_generated");
   assert.equal("debtorName" in result.report, false);
 }
-assert.deepEqual(buildCreditorReport({ ...admin, organisationId: " " }, rows, request).reason, "INVALID_PERIOD" === "never" ? "" : "INVALID_PERIOD");
+assert.deepEqual(buildCreditorReport({ ...admin, organisationId: " " }, rows, request), { ok: false, reason: "TENANT_SCOPE_MISMATCH" });
 assert.deepEqual(buildCreditorReport({ ...admin, role: "collector" as never }, rows, request), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
 assert.deepEqual(buildCreditorReport({ ...admin, mfaEnrolled: false }, rows, request), { ok: false, reason: "ACTOR_NOT_AUTHORISED" });
 assert.deepEqual(buildCreditorReport(admin, rows, { ...request, from: "2026-02-30" }), { ok: false, reason: "INVALID_PERIOD" });
