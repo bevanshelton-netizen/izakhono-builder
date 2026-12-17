@@ -180,10 +180,11 @@ test("FORTRESS session identity maps a live tenant principal to FIELD scope", as
   await new Promise(resolve => authServer.listen(0, "127.0.0.1", resolve));
   try {
     const url = "http://127.0.0.1:" + authServer.address().port + "/api/field/sync";
+    const origin = "https://127.0.0.1:" + authServer.address().port;
     const response = await fetch(url, { method: "POST", headers: {
       "content-type": "application/json", "x-entity-id": "entity-auth", "x-platform-id": "platform-field",
       cookie: "__Host-izakhono_session=session-token; __Host-izakhono_csrf=csrf-value",
-      "x-csrf-token": "csrf-value", origin: "https://field.example.test", host: "field.example.test"
+      "x-csrf-token": "csrf-value", origin
     }, body: JSON.stringify({ events: [] }) });
     assert.equal(response.status, 200);
     assert.equal(calls, 1);
