@@ -12,6 +12,8 @@ IZAKHONO FIELD is an original IZAKHONO-owned, offline-first field sales PWA for 
 - Secure, HttpOnly session and refresh cookies; a separate CSRF cookie for protected browser mutations.
 - Tenant-scoped FIELD sync and manager summary endpoints.
 - Manager territory creation, assignment, listing and deletion, with locally calculated representative route previews.
+- Tenant-scoped product catalogue browsing for signed-in representatives and manager-only product creation.
+- Order drafts can select a catalogue SKU and capture its current manager-maintained price and optional stock snapshot; offline/local mode retains manual draft capture.
 - Role and entity/platform scope checks; idempotent event acceptance.
 
 ## Local development
@@ -44,7 +46,7 @@ The identity mapping is server-side configuration, not browser data. Only explic
 - Offline records remain on the device until an authenticated sync is accepted by the server. A successful local save is not a server confirmation.
 - The current server store is an atomic JSON file. Production operation requires an IZAKHONO-owned persistent volume or database, backups, restore testing, monitoring and a tested recovery procedure.
 - Order records remain drafts. FIELD does not create ERP sales orders, reserve stock, promise delivery, issue invoices or accept payments.
-- Stock and price values captured in the PWA are user-entered snapshots, not a live ERP catalogue or stock feed.
+- Catalogue prices and optional stock values are manager-maintained snapshots, not a live ERP catalogue or stock feed. Order capture records the selected snapshot; it does not reserve inventory.
 - Territory route previews use available customer coordinates and straight-line distance. They are not road routes, traffic-aware ETAs or continuous GPS tracking.
 - No production deployment is claimed. Production requires an IZAKHONO-owned HTTPS route, same-origin API proxy, live FORTRESS integration tests, persistent storage and operational acceptance.
 
