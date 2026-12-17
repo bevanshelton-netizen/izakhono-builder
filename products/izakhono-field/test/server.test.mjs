@@ -480,3 +480,71 @@ test("FIELD refresh rotates FORTRESS cookies server-side before returning sessio
     assert.match(cookies, /__Host-izakhono_csrf=csrf-refresh/);
   } finally { await new Promise(resolve => refreshServer.close(resolve)); }
 });
+
+
+test("manager product catalogue is tenant-scoped, validates money and exposes only active products", async () => {
+  const managerToken = "field-manager-catalogue-token";
+  const managerHash = crypto.createHash("sha256").update(managerToken).digest("hex");
+  const managerServer = createFieldServer({
+    dataFile: path.join(tempDir, "catalogue-events.json"),
+    staff: [{ id: "manager-01", role: "manager", token_sha256: managerHash,
+      scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }]
+  });
+  await new Promise(resolve => managerServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = "http://127.0.0.1:" + managerServer.address().port + "/api/field/products";
+    const managerHeaders = {
+      authorization: "Bearer " + managerToken,
+      "content-type": "application/json",
+      "x-entity-id": "entity-a",
+      "x-platform-id": "platform-a"
+    };
+    const invalid = await fetch(url, { method: "POST", headers: managerHeaders,
+      body: JSON.stringify({ sku: "SKU-1", name: "Widget", priceMinor: 12.5, stockOnHand: 10 }) });
+    assert.equal(invalid.status, 400);
+    const created = await fetch(url, { method: "POST", headers: managerHeaders,
+      body: JSON.stringify({ sku: "SKU-1", name: "Widget", priceMinor: 1250, currency: "ZAR", stockOnHand: 10 }) });
+    assert.equal(created.status, 201);
+    const product = (await created.json()).product;
+    assert.equal(product.priceMinor, 1250);
+    assert.equal(product.stockOnHand, 10);
+    assert.equal(product.source, "manager-maintained");
+    const duplicate = await fetch(url, { method: "POST", headers: managerHeaders,
+      body: JSON.stringify({ sku: "sku-1", name: "Duplicate", priceMinor: 100 }) });
+    assert.equal(duplicate.status, 409);
+    const listing = await fetch(url, { headers: managerHeaders });
+    assert.equal(listing.status, 200);
+    const result = await listing.json();
+    assert.equal(result.products.length, 1);
+    assert.equal(result.products[0].sku, "SKU-1");
+    assert.match(result.note, /no live ERP or warehouse connection/);
+    const otherTenant = await fetch(url, { headers: { ...managerHeaders, "x-entity-id": "entity-other" } });
+    assert.equal(otherTenant.status, 403);
+  } finally { await new Promise(resolve => managerServer.close(resolve)); }
+});
+
+test("field representative can read active catalogue but cannot create products", async () => {
+  const managerToken = "field-manager-seed-catalogue-token";
+  const repToken = "field-rep-read-catalogue-token";
+  const managerHash = crypto.createHash("sha256").update(managerToken).digest("hex");
+  const repHash = crypto.createHash("sha256").update(repToken).digest("hex");
+  const managerServer = createFieldServer({
+    dataFile: path.join(tempDir, "catalogue-read-events.json"),
+    staff: [
+      { id: "manager-02", role: "manager", token_sha256: managerHash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] },
+      { id: "rep-02", role: "field_rep", token_sha256: repHash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }
+    ]
+  });
+  await new Promise(resolve => managerServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = "http://127.0.0.1:" + managerServer.address().port + "/api/field/products";
+    const managerHeaders = { authorization: "Bearer " + managerToken, "content-type": "application/json", "x-entity-id": "entity-a", "x-platform-id": "platform-a" };
+    await fetch(url, { method: "POST", headers: managerHeaders, body: JSON.stringify({ sku: "FIELD-100", name: "Sample product", priceMinor: 999 }) });
+    const repHeaders = { ...managerHeaders, authorization: "Bearer " + repToken };
+    const read = await fetch(url, { headers: repHeaders });
+    assert.equal(read.status, 200);
+    assert.equal((await read.json()).products.length, 1);
+    const write = await fetch(url, { method: "POST", headers: repHeaders, body: JSON.stringify({ sku: "FIELD-101", name: "Not allowed", priceMinor: 100 }) });
+    assert.equal(write.status, 403);
+  } finally { await new Promise(resolve => managerServer.close(resolve)); }
+});
