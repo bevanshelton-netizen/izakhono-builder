@@ -65,3 +65,11 @@ test("order sync cannot promote a draft into a confirmed order", async () => {
   const result = await response.json();
   assert.equal(result.rejected.length, 1);
 });
+
+test("concurrent duplicate submissions remain idempotent", async () => {
+  const event = { id: "evt-concurrent", type: "visit.planned", payload: { customerId: "cust-1" } };
+  const send = () => fetch(base + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [event] }) }).then(response => response.json());
+  const results = await Promise.all([send(), send()]);
+  assert.equal(results.reduce((sum, result) => sum + result.accepted.length, 0), 1);
+  assert.equal(results.reduce((sum, result) => sum + result.duplicates.length, 0), 1);
+});
