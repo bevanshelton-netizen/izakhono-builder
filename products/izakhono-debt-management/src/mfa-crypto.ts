@@ -65,6 +65,7 @@ export async function verifyTotpCode(
   try { secret = decodeBase32(secretBase32); } catch { return null; }
   if (secret.length < 16 || secret.length > 64) return null;
   const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  secret.fill(0);
   const currentStep = Math.floor(nowMs / 1000 / stepSeconds);
   let matched: number | null = null;
   for (let offset = -window; offset <= window; offset++) {
@@ -129,8 +130,11 @@ export async function decryptTotpSecret(
       key,
       encrypted.ciphertext,
     );
-    const secret = new TextDecoder("utf-8", { fatal: true }).decode(clear);
-    decodeBase32(secret);
-    return secret;
+    const clearBytes = new Uint8Array(clear);
+    try {
+      const secret = new TextDecoder("utf-8", { fatal: true }).decode(clearBytes);
+      decodeBase32(secret);
+      return secret;
+    } finally { clearBytes.fill(0); }
   } finally { keyBytes.fill(0); }
 }
