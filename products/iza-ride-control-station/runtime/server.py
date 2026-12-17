@@ -3,6 +3,7 @@
 import hashlib,hmac,json,os,re,sqlite3,time,uuid
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from threading import BoundedSemaphore
 from pathlib import Path
 from urllib.parse import urlparse
 import provider_registry
@@ -21,7 +22,7 @@ ROLE_SECRETS={
  "dispatch":os.getenv("IZA_RIDE_DISPATCH_HMAC_SECRET",""),
  "scanner":os.getenv("IZA_RIDE_SCANNER_HMAC_SECRET",""),
 }
-MAX_BODY=256*1024; REQUEST_SOCKET_TIMEOUT_SECONDS=15; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
+MAX_BODY=256*1024; REQUEST_SOCKET_TIMEOUT_SECONDS=15; MAX_CONCURRENT_REQUESTS=64; CLOCK_SKEW_SECONDS=300; MAX_ATTEMPTS=8; LEASE_SECONDS=60
 SAFE_AUTOMATIC_ACTIONS={"notify_requester_of_unavailability","queue_for_safe_retry","close_expired_offer","record_dispatch_decision","announce_navigation_unavailable","record_route_change","hold_financial_posting","request_trip_state_reconciliation","preserve_event","preserve_relevant_evidence","restrict_sensitive_data_access","pause_affected_workflow","disable_affected_capability","retry_with_backoff","notify_duty_channel","classify_request","send_policy_approved_response","create_case_if_unresolved","refresh_provider_eligibility_cache","record_provider_status","block_provider_from_new_assignments","notify_provider_and_operations"}
 ID_RE=re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
 SCHEMA="""
@@ -49,6 +50,28 @@ def require_worker_identity(worker):
   raise ValueError("worker_id is not authorized for this runtime")
 def canonical_signature(secret,timestamp,nonce,method,path,body):
  digest=hashlib.sha256(body).hexdigest(); msg=f"{timestamp}.{nonce}.{method.upper()}.{path}.{digest}".encode(); return hmac.new(secret.encode(),msg,hashlib.sha256).hexdigest()
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+ def __init__(self,server_address,handler_class):
+  self._request_slots=BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
+  super().__init__(server_address,handler_class)
+ def process_request(self,request,client_address):
+  if not self._request_slots.acquire(blocking=False):
+   try:
+    request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\nRetry-After: 5\r\n\r\n")
+   except OSError:
+    pass
+   self.shutdown_request(request)
+   return
+  try:
+   super().process_request(request,client_address)
+  except Exception:
+   self._request_slots.release()
+   raise
+ def process_request_thread(self,request,client_address):
+  try:
+   super().process_request_thread(request,client_address)
+  finally:
+   self._request_slots.release()
 class Handler(BaseHTTPRequestHandler):
  def setup(self):
   super().setup()
@@ -297,5 +320,5 @@ def main():
   raise SystemExit(str(e))
  if not valid_id(WORKER_ID):
   raise SystemExit("Set IZA_RIDE_WORKER_ID to the one worker principal authorized on this runtime.")
- initialize(); print(f"IZA RIDE private runtime listening on {HOST}:{PORT}"); ThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
+ initialize(); print(f"IZA RIDE private runtime listening on {HOST}:{PORT}"); BoundedThreadingHTTPServer((HOST,PORT),Handler).serve_forever()
 if __name__=="__main__": main()
