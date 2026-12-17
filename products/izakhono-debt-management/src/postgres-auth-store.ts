@@ -117,12 +117,13 @@ export function createPostgresAuthStore(options: AuthStoreOptions) {
       try {
         await withOwnTenant(async (client, scope) => {
           const old = await client.query(
-            "UPDATE auth_sessions SET revoked_at = now(), revoke_reason = 'refresh_rotated', " +
-            "replaced_by_session_id = $4::uuid WHERE id = $1::uuid AND user_id = $2::uuid " +
+            "SELECT id FROM auth_sessions WHERE id = $1::uuid AND user_id = $2::uuid " +
             "AND organisation_id = $3::uuid AND revoked_at IS NULL " +
-            "AND idle_expires_at > now() AND absolute_expires_at > now() RETURNING id",
-            [input.oldSessionId,scope.actorUserId,scope.organisationId,input.replacement.id]);
+            "AND idle_expires_at > now() AND absolute_expires_at > now() FOR UPDATE",
+            [input.oldSessionId,scope.actorUserId,scope.organisationId]);
           if (old.rowCount !== 1) throw new Error("Session is not active");
+          // Insert first because replaced_by_session_id is an immediate self-FK.
+          // If the guarded revocation fails, the enclosing transaction rolls this back.
           await client.query(
             "INSERT INTO auth_sessions (id,user_id,organisation_id,token_hash,family_id,session_version," +
             "issued_at,last_seen_at,idle_expires_at,absolute_expires_at,mfa_verified_at) " +
@@ -132,6 +133,12 @@ export function createPostgresAuthStore(options: AuthStoreOptions) {
              input.replacement.familyId,input.replacement.sessionVersion,input.replacement.issuedAt,
              input.replacement.lastSeenAt,input.replacement.idleExpiresAt,
              input.replacement.absoluteExpiresAt,input.replacement.mfaVerifiedAt]);
+          const revoked = await client.query(
+            "UPDATE auth_sessions SET revoked_at = now(), revoke_reason = 'refresh_rotated', " +
+            "replaced_by_session_id = $4::uuid WHERE id = $1::uuid AND user_id = $2::uuid " +
+            "AND organisation_id = $3::uuid AND revoked_at IS NULL RETURNING id",
+            [input.oldSessionId,scope.actorUserId,scope.organisationId,input.replacement.id]);
+          if (revoked.rowCount !== 1) throw new Error("Session rotation lost its lock");
           await client.query(
             "INSERT INTO auth_security_events (organisation_id,actor_user_id,subject_user_id,event_type,outcome) " +
             "VALUES ($1::uuid,$2::uuid,$2::uuid,'auth.session_revoked','success')",
