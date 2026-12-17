@@ -53,7 +53,7 @@ export function buildCreditorReport(
       !["creditor_admin", "creditor_viewer", "auditor"].includes(actor.role)) {
     return { ok: false, reason: "ACTOR_NOT_AUTHORISED" };
   }
-  if (!actor.organisationId) return { ok: false, reason: "TENANT_SCOPE_MISMATCH" };
+  if (!actor.organisationId.trim()) return { ok: false, reason: "TENANT_SCOPE_MISMATCH" };
   if (!isIsoDate(request.from) || !isIsoDate(request.to) || request.from > request.to) {
     return { ok: false, reason: "INVALID_PERIOD" };
   }
