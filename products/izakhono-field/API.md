@@ -24,7 +24,7 @@ Example staff configuration:
 - GET /health — process health only; does not claim database or dependency readiness.
 - POST /api/field/sync — accepts up to 100 offline events per request.\n- GET /api/field/summary — manager/admin/owner-only, tenant-scoped aggregate reporting; returns counts and order-draft value without exposing customer payloads.
 
-The sync endpoint returns accepted event IDs, duplicates and rejected events. The summary endpoint aggregates accepted event metadata for the authenticated entity/platform only; field representatives cannot access manager reporting. Idempotency is scoped to the legal entity and platform. Accepted events are durably written to an atomic JSON store with entity/platform/actor metadata.
+The sync endpoint returns accepted event IDs, duplicates and rejected events. The summary endpoint aggregates accepted event metadata for the authenticated entity/platform only; field representatives cannot access manager reporting. Idempotency is scoped to the legal entity and platform. In development, accepted events can use the local atomic JSON store. Production shared deployments must set `FIELD_STORAGE_DRIVER=postgres` and use the IZAKHONO PostgreSQL-backed adapter described below; do not use the JSON store across multiple service instances.
 
 Supported event types: customer.created, visit.planned, visit.completed, order.draft.
 
@@ -32,7 +32,7 @@ An order.draft remains a draft. This API does not create an ERP sales order, res
 
 ## Run
 
-Set FIELD_STAFF_JSON and FIELD_DATA_FILE, then run:
+For isolated local development, set FIELD_STAFF_JSON and FIELD_DATA_FILE, then run:
 
     node products/izakhono-field/src/server.mjs
 
@@ -66,3 +66,16 @@ Sign-out calls same-origin `/api/fortress/logout`, asks FORTRESS to revoke the r
 SKUs are unique within an entity/platform. Price values are stored in minor currency units (for example, R125.00 is `12500` ZAR cents). Product writes from FORTRESS sessions require same-origin HTTPS and CSRF validation. Field representatives have read-only catalogue access.
 
 This first catalogue is manager-maintained reference data. Stock quantities are snapshots, not reservations or live warehouse inventory. No ERP, accounting or e-commerce connector is active by virtue of these endpoints. Product updates, stock movements, purchase orders and ERP synchronisation are separate future capabilities and must be permissioned and tested before use.
+
+## Durable multi-instance PostgreSQL storage
+
+The migration `db/migrations/0001_field_tenant_store.sql` creates `field_events`, `field_territories`, and `field_products` in the existing IZAKHONO PostgreSQL project. Every row is scoped by the FORTRESS tenant ID, legal entity ID, and platform ID. Database uniqueness constraints enforce event idempotency and prevent duplicate product SKUs or territory names inside that scope.
+
+Production configuration:
+- `FIELD_STORAGE_DRIVER=postgres` — explicitly selects shared database storage; the process fails at startup if the database URL or service-role key is missing.
+- `SUPABASE_URL` — IZAKHONO PostgreSQL project's HTTPS API origin.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only secret. Never expose it to the PWA, public HTML, logs, or browser environment.
+
+The adapter uses PostgREST from the FIELD server and never connects the browser directly to the database. The three FIELD tables have RLS enabled and forced, no browser-facing policies, and grants revoked from `public`, `anon`, and `authenticated`; only the server's service-role credential can access them. The application also applies tenant/entity/platform filters on every read, write, and delete. FORTRESS must supply a stable tenant ID in the authenticated principal mapping. If tenant scope is missing, durable storage rejects the request.
+
+The database migration is applied to the IZAKHONO project. The repository migration is the reproducible schema source. Runtime credentials and the FORTRESS-to-FIELD identity map must be provisioned in the private service environment before switching production to PostgreSQL. The JSON file adapter remains for isolated tests/development only and is not suitable for replicated production.
