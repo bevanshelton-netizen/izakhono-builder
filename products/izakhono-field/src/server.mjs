@@ -81,7 +81,7 @@ function csrfValid(req) {
   return Boolean(cookie && header && equal(cookie, header));
 }
 
-function createFortressResolver({ identityUrl, identityMap, fetchImpl = fetch }) {
+export function createFortressResolver({ identityUrl, identityMap, fetchImpl = fetch }) {
   const mappings = parseIdentityMap(identityMap);
   if (!identityUrl) return null;
   return async req => {
