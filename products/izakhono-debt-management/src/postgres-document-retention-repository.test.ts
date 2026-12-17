@@ -70,7 +70,7 @@ async function main() {
     repository,
     storage: { async deleteObject(input) {
       assert.equal(input.objectKey, "private/tenant/doc");
-      assert.equal(input.idempotencyKey, "id-2");
+      assert.equal(input.idempotencyKey, "claim-1");
       storageOrder.push("storage");
     } },
     createId: () => "id-1",
