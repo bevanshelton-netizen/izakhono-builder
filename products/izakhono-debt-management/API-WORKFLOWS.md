@@ -22,6 +22,13 @@ This contract defines intended server-side behaviour. It is not a deployed API. 
 - Mandate approval alone does not authorise collections. The collection gate independently checks current registration status, mandate validity/scope, account evidence, prescription review, holds and actor authority for every proposed action.
 - The pure transition rules and tests are in `src/mandate-workflow.ts` and `src/mandate-workflow.test.ts`. Signed-document authenticity, storage integrity, database transactions and audit persistence must be enforced by the trusted runtime.
 
+## Creditor onboarding and account import
+- Onboarding creates a `pending` creditor organisation only. Verify legal identity, company status, authorised representatives, bank/payment instructions and required CFDC registration evidence through documented human checks before an organisation can become active. Do not infer collection authority from CIPC registration or an onboarding submission.
+- A creditor account import is a staging operation. The server validates file type/size, malware scans it, parses it using a strict schema, rejects formula-leading spreadsheet cells on export, and minimises personal information before invoking `src/account-import-validation.ts`.
+- The import validator requires an opaque debtor reference token, creditor account reference, original creditor, ISO currency code, positive integer minor-unit balance, balance-as-of date and secure evidence reference. It flags duplicates and row-level errors. It does not create accounts, open cases, calculate prescription or activate collection.
+- Accepted rows remain in a quarantined staging batch until an authorised creditor confirms the import and a separate reviewer verifies source evidence, ownership, balance and mandate scope. Rejected rows are retained only as needed for correction under the approved retention schedule.
+- Do not import national identity numbers, bank credentials, card details or unstructured sensitive notes into the MVP. Any later need for additional personal information requires a documented necessity/lawful-basis assessment and access/retention controls.
+
 ## Proposed endpoints
 - `POST /api/creditors/onboarding` — create a pending creditor organisation; no collection authority implied.
 - `POST /api/mandates` — upload mandate metadata/document; default status pending.
