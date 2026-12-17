@@ -4,7 +4,7 @@ import { authoriseCreditorExport, type CreditorExportActor, type CreditorExportR
 const now = Date.parse("2026-12-17T06:00:00Z");
 const actor: CreditorExportActor = { userId: "user-a", organisationId: "tenant-a", role: "creditor_admin", active: true, mfaVerifiedAt: now - 60_000 };
 const request: CreditorExportRequest = {
-  requestId: "export-001", organisationId: "tenant-a", from: "2026-01-01", to: "2026-12-17",
+  requestId: "export-001", organisationId: "tenant-a", from: "2026-12-01", to: "2026-12-17",
   format: "csv", fields: ["caseCount", "outstandingByCurrency"], containsAccountLevelData: false,
 };
 async function main() {
