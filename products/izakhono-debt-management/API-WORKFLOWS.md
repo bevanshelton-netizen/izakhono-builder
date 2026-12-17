@@ -188,3 +188,10 @@ The pure policy module `src/creditor-export-policy.ts` is the mandatory authoris
 - The upload orchestration now independently computes SHA-256 from the supplied bytes using Web Crypto, compares it with the storage adapter's reported digest, enforces a 15 MiB maximum, and checks PDF/JPEG/PNG magic signatures against the declared MIME type before persisting metadata. These checks reduce accidental/mislabelled content but do not replace provider-side re-reading and checksum verification of the stored object or full malware/content-disarm controls.
 
 - This is a tested orchestration contract, not a production storage provider. A real adapter must implement private bucket policies, server-side encryption, TLS, checksum verification against bytes actually stored, content sniffing (not just declared MIME type), upload size limits, malware scanner isolation, safe object promotion, signed URL revocation/expiry, backup/retention/legal-hold enforcement, and tenant-scoped database access. Provider credentials remain server-side. Do not enable real uploads until these controls and an independent security review are complete.
+
+
+## Document retention and legal holds
+
+- `src/document-retention-policy.ts` permits only an active MFA-enrolled compliance officer to approve a retention-expiry candidate in the exact tenant, after the retention date has passed and a reason is recorded. Legal hold always blocks expiry approval.
+- This module returns an auditable approval payload only. It does not delete objects, metadata or audit records. A production lifecycle worker must persist the approval event first, re-check legal hold and tenant scope transactionally immediately before deletion, preserve immutable audit evidence, and handle backups and statutory retention obligations.
+- Tests cover legal hold, premature expiry, tenant mismatch, role restrictions, invalid dates and missing rationale.
