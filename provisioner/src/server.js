@@ -124,4 +124,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, '0.0.0.0', () => console.log(\`IZAKHONO Provisioner listening on \${port}\`));
+server.listen(port, '0.0.0.0', () => console.log('IZAKHONO Provisioner listening on ' + port));
