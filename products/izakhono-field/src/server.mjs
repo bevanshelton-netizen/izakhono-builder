@@ -148,7 +148,7 @@ export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], 
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
-    if (req.method !== "POST" || url.pathname !== "/api/field/sync") {
+    if (!["POST", "GET"].includes(req.method) || !["/api/field/sync", "/api/field/summary"].includes(url.pathname)) {
       return json(res, 404, { error: "not found" });
     }
     try {
@@ -158,7 +158,31 @@ export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], 
       const actor = actorFor(req, staffRows);
       if (!actor) return json(res, 401, { error: "unauthorized" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
-      if (!["owner", "admin", "manager", "field_rep", "rep"].includes(clean(actor.role, 40).toLowerCase())) {
+      const role = clean(actor.role, 40).toLowerCase();
+      if (req.method === "GET" && url.pathname === "/api/field/summary") {
+        if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager reporting permission required" });
+        const store = await readStore();
+        const scoped = store.events.filter(row => row.entity_id === entityId && row.platform_id === platformId);
+        const byType = Object.fromEntries([...ALLOWED_EVENTS].map(type => [type, scoped.filter(row => row.event_type === type).length]));
+        const orders = scoped.filter(row => row.event_type === "order.draft");
+        const orderDraftValueMinor = orders.reduce((sum, row) => {
+          const amount = Number(row.payload?.totalMinor);
+          return Number.isSafeInteger(amount) && amount >= 0 && Number.isSafeInteger(sum + amount) ? sum + amount : sum;
+        }, 0);
+        const reps = new Set(scoped.map(row => row.actor_id).filter(Boolean));
+        return json(res, 200, {
+          entityId, platformId, generatedAt: new Date().toISOString(),
+          eventCount: scoped.length, activeRepCount: reps.size,
+          plannedVisitCount: byType["visit.planned"],
+          completedVisitCount: byType["visit.completed"],
+          customerCreatedCount: byType["customer.created"],
+          orderDraftCount: orders.length, orderDraftValueMinor,
+          eventCounts: byType,
+          note: "Figures reflect events accepted by FIELD only; order drafts are not confirmed sales."
+        });
+      }
+      if (req.method !== "POST" || url.pathname !== "/api/field/sync") return json(res, 404, { error: "not found" });
+      if (!["owner", "admin", "manager", "field_rep", "rep"].includes(role)) {
         return json(res, 403, { error: "field sync permission denied" });
       }
       const body = await readBody(req);
