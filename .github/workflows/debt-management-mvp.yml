@@ -53,7 +53,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/001_initial_schema.sql
-      - name: Grant limited test-role access
+      - name: Apply workflow history migration\n        env:\n          PGPASSWORD: postgres\n        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/002_workflow_history.sql\n      - name: Grant limited test-role access
         env:
           PGPASSWORD: postgres
         run: |
