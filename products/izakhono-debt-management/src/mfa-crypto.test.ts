@@ -12,10 +12,11 @@ const rfc = await verifyTotpCode(rfcSecret, "94287082", 59_000, { digits: 8, win
 assert.deepEqual(rfc, { acceptedStep: 1 });
 assert.equal(await verifyTotpCode(rfcSecret, "94287081", 59_000, { digits: 8, window: 0 }), null);
 assert.equal(await verifyTotpCode(rfcSecret, "94287082", 59_000, { digits: 8, window: 0, stepSeconds: 0 }), null);
+assert.deepEqual(await verifyTotpCode(rfcSecret, "94287082", 89_000, { digits: 8, window: 1 }), { acceptedStep: 1 });
 assert.equal(await verifyTotpCode(rfcSecret, "bad", 59_000), null);
 const secret = generateTotpSecret();
 assert.equal(secret.length, 32);
-assert.ok(await verifyTotpCode(secret, "000000", 1_700_000_000_000) === null || true);
+assert.equal(await verifyTotpCode(secret, "bad", 1_700_000_000_000), null);
 
 const keyBytes = webcrypto.getRandomValues(new Uint8Array(32));
 const provider: MfaKeyProvider = {
