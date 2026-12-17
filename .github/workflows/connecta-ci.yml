@@ -58,6 +58,9 @@ jobs:
       - name: Install engine dependencies
         run: npm install --prefix products/izakhono-social/engine --ignore-scripts --no-audit --no-fund
 
+      - name: Test CONNECTA external bridge v10 cookie-auth regression guard
+        run: node products/izakhono-social/docs/external-resilience/connecta-external-v10-auth.test.mjs
+
       - name: Typecheck CONNECTA web
         run: npm run typecheck --prefix products/izakhono-social
 
