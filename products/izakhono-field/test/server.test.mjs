@@ -400,3 +400,83 @@ test("expired FORTRESS session rotates credentials and returns a renewed FIELD s
     assert.deepEqual(JSON.parse(calls[0].options.body), { refresh_token: oldValue });
   } finally { await new Promise(resolve => authServer.close(resolve)); }
 });
+
+
+test("FORTRESS login proxies credentials and sets protected browser cookies without returning tokens", async () => {
+  const loginServer = createFieldServer({
+    dataFile: path.join(tempDir, "login-events.json"),
+    fortressAuthApiUrl: "https://fortress.example.test",
+    identityResolver: async () => null,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "https://fortress.example.test/api/v1/auth/login");
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { email: "rep@example.test", password: "secret", mfa_code: "123456" });
+      return new Response(JSON.stringify({
+        access_token: "access-token-value",
+        refresh_token: "refresh-token-value",
+        refresh_token_expires_at: new Date(Date.now() + 3600000).toISOString()
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  await new Promise(resolve => loginServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + loginServer.address().port + "/api/fortress/login", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://field.example.test",
+        "x-forwarded-host": "field.example.test",
+        "x-forwarded-proto": "https"
+      },
+      body: JSON.stringify({ email: "rep@example.test", password: "secret", mfa_code: "123456" })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body, { authenticated: true });
+    const cookies = response.headers.get("set-cookie") || "";
+    assert.match(cookies, /__Host-izakhono_session=access-token-value/);
+    assert.match(cookies, /__Host-izakhono_refresh=refresh-token-value/);
+    assert.match(cookies, /HttpOnly/);
+    assert.match(cookies, /Secure/);
+    assert.match(cookies, /SameSite=Strict/);
+    assert.equal(JSON.stringify(body).includes("access-token-value"), false);
+  } finally { await new Promise(resolve => loginServer.close(resolve)); }
+});
+
+test("FIELD refresh rotates FORTRESS cookies server-side before returning session scope", async () => {
+  let refreshCalls = 0;
+  const refreshServer = createFieldServer({
+    dataFile: path.join(tempDir, "refresh-events.json"),
+    fortressAuthApiUrl: "https://fortress.example.test",
+    identityResolver: async req => req.headers.cookie?.includes("__Host-izakhono_session=new-access")
+      ? { id: "p-refresh", tenant_id: "tenant-refresh", role: "field_rep", auth_source: "fortress",
+          scopes: [{ entity_id: "entity-refresh", platform_id: "field" }] }
+      : null,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "https://fortress.example.test/api/v1/auth/refresh");
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { refresh_token: "old-refresh" });
+      refreshCalls++;
+      return new Response(JSON.stringify({
+        access_token: "new-access",
+        refresh_token: "new-refresh",
+        refresh_token_expires_at: new Date(Date.now() + 3600000).toISOString()
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  await new Promise(resolve => refreshServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + refreshServer.address().port + "/api/field/session", {
+      headers: { cookie: "__Host-izakhono_refresh=old-refresh; __Host-izakhono_csrf=csrf-refresh" }
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.authenticated, true);
+    assert.equal(body.entityId, "entity-refresh");
+    assert.equal(refreshCalls, 1);
+    const cookies = response.headers.get("set-cookie") || "";
+    assert.match(cookies, /__Host-izakhono_session=new-access/);
+    assert.match(cookies, /__Host-izakhono_refresh=new-refresh/);
+    assert.match(cookies, /__Host-izakhono_csrf=csrf-refresh/);
+  } finally { await new Promise(resolve => refreshServer.close(resolve)); }
+});
