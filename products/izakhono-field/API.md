@@ -18,9 +18,9 @@ Example staff configuration:
 ## Endpoints
 
 - GET /health — process health only; does not claim database or dependency readiness.
-- POST /api/field/sync — accepts up to 100 offline events per request.
+- POST /api/field/sync — accepts up to 100 offline events per request.\n- GET /api/field/summary — manager/admin/owner-only, tenant-scoped aggregate reporting; returns counts and order-draft value without exposing customer payloads.
 
-The sync endpoint returns accepted event IDs, duplicates and rejected events. Idempotency is scoped to the legal entity and platform. Accepted events are durably written to an atomic JSON store with entity/platform/actor metadata.
+The sync endpoint returns accepted event IDs, duplicates and rejected events. The summary endpoint aggregates accepted event metadata for the authenticated entity/platform only; field representatives cannot access manager reporting. Idempotency is scoped to the legal entity and platform. Accepted events are durably written to an atomic JSON store with entity/platform/actor metadata.
 
 Supported event types: customer.created, visit.planned, visit.completed, order.draft.
 
