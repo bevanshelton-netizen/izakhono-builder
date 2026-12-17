@@ -85,6 +85,26 @@ function csrfValid(req) {
   return Boolean(cookie && header && equal(cookie, header));
 }
 
+function browserSessionCookies(tokens, csrfValue = crypto.randomBytes(32).toString("base64url")) {
+  let accessMaxAge = 900;
+  try {
+    const payload = JSON.parse(Buffer.from(tokens.access_token.split(".")[1], "base64url").toString("utf8"));
+    if (Number.isFinite(payload.exp)) accessMaxAge = Math.max(1, Math.min(86400, Math.floor(payload.exp - Date.now() / 1000)));
+  } catch {}
+  const refreshMaxAge = Math.max(1, Math.min(31536000, Math.floor((Date.parse(tokens.refresh_token_expires_at) - Date.now()) / 1000)));
+  return [
+    "__Host-izakhono_session=" + encodeURIComponent(tokens.access_token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + accessMaxAge,
+    "__Host-izakhono_refresh=" + encodeURIComponent(tokens.refresh_token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + refreshMaxAge,
+    "__Host-izakhono_csrf=" + csrfValue + "; Path=/; Secure; SameSite=Strict; Max-Age=" + refreshMaxAge
+  ];
+}
+
+const CLEAR_BROWSER_SESSION_COOKIES = [
+  "__Host-izakhono_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
+  "__Host-izakhono_refresh=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
+  "__Host-izakhono_csrf=; Path=/; Secure; SameSite=Strict; Max-Age=0"
+];
+
 export function createFortressResolver({ identityUrl, identityMap, fetchImpl = fetch }) {
   const mappings = parseIdentityMap(identityMap);
   if (!identityUrl) return null;
@@ -247,18 +267,7 @@ export function createFieldServer({
         if (!tokens.access_token || !tokens.refresh_token || !tokens.refresh_token_expires_at) {
           return json(res, 502, { error: "FORTRESS returned an incomplete session" });
         }
-        let accessMaxAge = 900;
-        try {
-          const payload = JSON.parse(Buffer.from(tokens.access_token.split(".")[1], "base64url").toString("utf8"));
-          if (Number.isFinite(payload.exp)) accessMaxAge = Math.max(1, Math.min(86400, Math.floor(payload.exp - Date.now() / 1000)));
-        } catch {}
-        const refreshMaxAge = Math.max(1, Math.min(31536000, Math.floor((Date.parse(tokens.refresh_token_expires_at) - Date.now()) / 1000)));
-        const csrf = crypto.randomBytes(32).toString("base64url");
-        const cookies = [
-          "__Host-izakhono_session=" + encodeURIComponent(tokens.access_token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + accessMaxAge,
-          "__Host-izakhono_refresh=" + encodeURIComponent(tokens.refresh_token) + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + refreshMaxAge,
-          "__Host-izakhono_csrf=" + csrf + "; Path=/; Secure; SameSite=Strict; Max-Age=" + refreshMaxAge
-        ];
+        const cookies = browserSessionCookies(tokens);
         return json(res, 200, { authenticated: true }, { "set-cookie": cookies });
       }
       if (req.method === "POST" && url.pathname === "/api/fortress/logout") {
@@ -274,14 +283,37 @@ export function createFieldServer({
             revoked = upstream.ok;
           } catch {}
         }
-        const cookies = [
-          "__Host-izakhono_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
-          "__Host-izakhono_refresh=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
-          "__Host-izakhono_csrf=; Path=/; Secure; SameSite=Strict; Max-Age=0"
-        ];
+        const cookies = CLEAR_BROWSER_SESSION_COOKIES;
         return json(res, revoked || !refreshToken ? 200 : 503, { loggedOut: true, upstreamRevoked: revoked }, { "set-cookie": cookies });
       }
-      const actor = await actorFor(req, staffRows, identityResolver);
+      let refreshedCookies = null;
+      let actor = await actorFor(req, staffRows, identityResolver);
+      if (!actor && req.method === "GET" && url.pathname === "/api/field/session") {
+        const refreshToken = cookieValue(req.headers.cookie, "__Host-izakhono_refresh");
+        if (refreshToken && authApi) {
+          const refreshed = await fetchImpl(authApi + "/api/v1/auth/refresh", {
+            method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ refresh_token: refreshToken }), signal: AbortSignal.timeout(10000)
+          });
+          if (refreshed.ok) {
+            const tokens = await refreshed.json();
+            if (tokens.access_token && tokens.refresh_token && tokens.refresh_token_expires_at) {
+              const csrf = cookieValue(req.headers.cookie, "__Host-izakhono_csrf") || crypto.randomBytes(32).toString("base64url");
+              refreshedCookies = browserSessionCookies(tokens, csrf);
+              const refreshedCookieHeader = "__Host-izakhono_session=" + encodeURIComponent(tokens.access_token) +
+                "; __Host-izakhono_refresh=" + encodeURIComponent(tokens.refresh_token) +
+                "; __Host-izakhono_csrf=" + csrf;
+              actor = await actorFor({ ...req, headers: { ...req.headers, cookie: refreshedCookieHeader } }, staffRows, identityResolver);
+            }
+          } else if (refreshed.status === 401) {
+            refreshedCookies = CLEAR_BROWSER_SESSION_COOKIES;
+          } else {
+            return json(res, 503, { error: "FORTRESS session refresh is temporarily unavailable" });
+          }
+        }
+      }
+      if (!actor) return json(res, 401, { error: "unauthorized" }, refreshedCookies ? { "set-cookie": refreshedCookies } : {});
+
       if (!actor) return json(res, 401, { error: "unauthorized" });
       const role = clean(actor.role, 40).toLowerCase();
       if (req.method === "GET" && url.pathname === "/api/field/session") {
@@ -291,7 +323,7 @@ export function createFieldServer({
           authenticated: true, principalId: actor.id, tenantId: actor.tenant_id,
           role, entityId: scope.entity_id, platformId: scope.platform_id,
           authSource: "FORTRESS"
-        });
+        }, refreshedCookies ? { "set-cookie": refreshedCookies } : {});
       }
       const entityId = clean(req.headers["x-entity-id"], 120);
       const platformId = clean(req.headers["x-platform-id"], 120);
