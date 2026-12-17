@@ -23,8 +23,9 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'PAID_ORDER_NOT_FOUND'; END IF;
  IF v_order.status IS DISTINCT FROM 'paid' OR v_order.paid_at IS NULL OR v_order.payment_provider IS DISTINCT FROM 'ikhokha'
  OR v_order.provider_transaction_id IS NULL OR lower(trim(coalesce(v_order.customer_email,''))) <> v_user_email
+ OR v_order.product_code IS NULL
  OR v_order.product_code NOT IN ('digital-meishi','business-website-starter')
- OR v_order.amount_cents <> (CASE v_order.product_code WHEN 'digital-meishi' THEN 49900 WHEN 'business-website-starter' THEN 149900 END)
+ OR v_order.amount_cents IS DISTINCT FROM (CASE v_order.product_code WHEN 'digital-meishi' THEN 49900 WHEN 'business-website-starter' THEN 149900 END)
  OR v_order.currency IS DISTINCT FROM 'ZAR'
  OR v_order.metadata->'provisioning'->>'payment_verified' IS DISTINCT FROM 'true'
  OR v_order.metadata->'provisioning'->>'state' IS DISTINCT FROM 'queued'
