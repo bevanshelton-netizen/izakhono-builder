@@ -18,3 +18,6 @@ The deployed Supabase Edge Function `izakhono-core-ikhokha-webhook` is version 1
 - Therefore this fixes the verified-payment intake and queueing contract, but does not constitute end-to-end automated hosting fulfilment. The queue consumer and provider adapters must be built and verified before the scheduler is enabled.
 
 Never report customer provisioning as complete from payment verification or queue insertion alone.
+
+## Trigger smoke test
+A transactional database smoke test inserted two synthetic cash orders, transitioned both to paid, verified that the explicitly payment-verified auto-provision manifest produced exactly one provisioning job and that a normal paid FAISReady order produced none, then deleted both synthetic orders and the generated job. The test completed without exception. Post-test live counts remain zero.
