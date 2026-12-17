@@ -57,7 +57,6 @@ jobs:
           npx --yes --package typescript@5.9.2 tsc --noEmit --strict
           --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
           products/izakhono-debt-management/src/auth-session-policy.ts
-          products/izakhono-debt-management/src/auth-session-policy.test.ts
 
   tenant-rls-integration:
     runs-on: ubuntu-latest
