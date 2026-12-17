@@ -9,6 +9,7 @@ export interface CreditorOnboardingRecord {
   organisationId: string;
   status: CreditorOnboardingStatus;
   submittedBy: string | null;
+  approvedBy?: string | null;
   companyIdentityVerified: boolean;
   representativeAuthorityVerified: boolean;
   creditorBankDetailsVerified: boolean;
@@ -50,7 +51,7 @@ export function transitionCreditorOnboarding(actor: CreditorOnboardingActor, rec
       break;
     case "activate":
       if (actor.role !== "compliance_officer" || record.status !== "approved_for_setup") return { ok: false, reason: "ACTOR_NOT_AUTHORISED" };
-      if (!record.submittedBy || record.submittedBy === actor.userId) return { ok: false, reason: "SEPARATION_OF_DUTIES_REQUIRED" };
+      if (!record.submittedBy || record.submittedBy === actor.userId || !record.approvedBy || record.approvedBy === actor.userId) return { ok: false, reason: "SEPARATION_OF_DUTIES_REQUIRED" };
       if (!record.registrationRequirementsReviewed || !record.applicableRegistrationEvidenceVerified || !record.legalReviewComplete) return { ok: false, reason: "EVIDENCE_INCOMPLETE" };
       status = "active";
       action = "creditor.activated";
@@ -72,7 +73,7 @@ export function transitionCreditorOnboarding(actor: CreditorOnboardingActor, rec
   }
   return {
     ok: true,
-    record: { ...record, status, ...(command.type === "submit" ? { submittedBy: actor.userId } : {}) },
+    record: { ...record, status, ...(command.type === "submit" ? { submittedBy: actor.userId } : {}), ...(command.type === "approve_setup" ? { approvedBy: actor.userId } : {}) },
     audit: { eventId: command.eventId, actorUserId: actor.userId, organisationId: record.organisationId, action, occurredAt: command.occurredAt, ...(reason ? { reason } : {}) },
   };
 }
