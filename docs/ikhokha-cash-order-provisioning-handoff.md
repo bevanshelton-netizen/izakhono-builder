@@ -1,6 +1,6 @@
 # iKhokha cash-order provisioning handoff — 17 December 2026
 
-The deployed Supabase Edge Function `izakhono-core-ikhokha-webhook` is version 16.
+The deployed Supabase Edge Function `izakhono-core-ikhokha-webhook` is version 17. The deployed checkout `izakhono-ikhokha-checkout` is version 21.
 
 ## Corrections
 - Cash-order updates no longer write `fulfilment_status` to `public.izakhono_cash_orders`; that column does not exist in the live table.
@@ -44,11 +44,12 @@ A transactional database smoke test inserted two synthetic cash orders, transiti
 ## Checkout and customer-facing handover work in the PR
 
 - The current deployed checkout function is version 19. Its existing implementation permits blank buyer name/email, so the new required customer-details form is **source-controlled in this PR but not yet deployed**.
-- The PR adds a checkout form that requires the buyer's name and email, captures an optional phone number, and writes those details to the cash-order record before creating the iKhokha payment link.
+- The PR adds a checkout form that requires the buyer's name and email, captures an optional phone number, and writes those details to the order record before creating the iKhokha payment link. This checkout form is now deployed as version 21.
+- Supabase rejected deployment of the separate `izakhono-cash-order-claim` function because the project has reached its Edge Function plan limit. No existing function was deleted to make room. The checkout therefore redirects to the existing payment-result page; the new claim page remains source-controlled only and is not customer-live.
 - For the two website-related offers, the proposed success redirect opens a dedicated claim page. The page supports account creation/sign-in, then calls the authenticated claim RPC using the checkout order reference.
 - The claim page and checkout are configured as public HTML endpoints; authorization is enforced by Supabase Auth and the database RPC, not by trusting the public page.
 - The checkout retains the existing Business of Music fulfilment redirect; it does not replace that sales handoff. The Arts & Culture offer now has a matching provider-status-verified webhook branch in the PR source, because its order table is separate from the cash-order table.
-- The Arts & Culture webhook addition is source-controlled only; deployed webhook version 16 does not include it yet. Do not offer that checkout path as verified until the updated webhook is deployed and tested.
+- The Arts & Culture webhook branch is now deployed in webhook version 17. Its live payment path has not been validated with a real/sandbox callback.
 - The browser journey, email-confirmation return behavior, live payment callback, and full payment-to-handover path have not yet been verified. Do not deploy these checkout changes or report them live until those tests pass.
 
 - The claim RPC locks the source paid cash-order row and the matching provisioning-queue row while it performs the owner/site binding. It re-reads the inserted site after the existing AFTER INSERT trigger updates host tenant/job linkage.
