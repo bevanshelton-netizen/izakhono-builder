@@ -73,3 +73,10 @@ Migration `database/004_authentication.sql` now defines tenant-scoped storage fo
 All six authentication tables have forced RLS and tenant policies. Authentication security events cannot be updated or deleted. Migration test `database/tests/004_authentication.sql` uses synthetic fixtures to verify inserts, tenant isolation and append-only security history. CI applies this migration after the workflow migrations and runs the restricted-role integration test.
 
 **This is durable storage, not an operational authentication service.** The database does not generate credentials, hash passwords, encrypt MFA secrets, verify TOTP, issue cookies or validate sessions. Those operations must be implemented in a trusted IZAKHONO runtime using vetted cryptographic dependencies and an external secret/key facility. Do not enable this schema against production data until migration review, restricted-role validation, backup/restore testing and security review are complete.
+
+
+## PostgreSQL authentication persistence primitives
+
+`src/postgres-auth-store.ts` adds parameterised, transaction-scoped persistence operations for TOTP replay-step consumption, one-time recovery-code consumption, session creation, refresh rotation and own-session revocation. Every operation obtains a server-verified actor/tenant scope, sets PostgreSQL tenant and actor context transaction-locally, uses tenant predicates, commits atomically, and rolls back on failure. The tests use a fake PostgreSQL connection to assert query shape, transaction ordering, rollback and absence of database calls without a verified scope; they are not a substitute for the restricted-role PostgreSQL integration suite.
+
+The store is not a complete login system. The trusted caller must first verify the password and MFA challenge, generate cryptographically random tokens, hash them, and supply a scope from a trusted authentication flow. It does not implement Argon2id, TOTP cryptography, recovery-code generation, token signing, CSRF protection, cookies, or credential/rate-limit policy. Production authentication remains disabled until those adapters and end-to-end tests are complete.
