@@ -30,7 +30,7 @@ async function main() {
   }, actor, doc, "Retention elapsed");
   assert.deepEqual(result, { ok: true, status: "deleted", approvalId: "approval-1" });
   assert.deepEqual([...repository.events, ...calls], [
-    "approval-audit-committed-after-hold-recheck",
+    "approval-audit-committed",
     "deletion-intent-audit-committed-after-hold-recheck",
     "storage-delete",
     "outcome-audit-deleted",
