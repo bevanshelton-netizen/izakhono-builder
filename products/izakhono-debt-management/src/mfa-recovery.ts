@@ -16,7 +16,7 @@ function formatCode(bytes: Uint8Array): string {
 }
 
 function normaliseCode(code: string): string {
-  return code.replace(/[\\s-]/g, "").toUpperCase();
+  return code.replace(/[\s-]/g, "").toUpperCase();
 }
 
 /** Generate independent codes and hashes. Persist hashes only; show codes once at enrolment. */
