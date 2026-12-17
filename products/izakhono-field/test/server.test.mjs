@@ -113,3 +113,53 @@ test("manager summary is tenant-scoped and reports drafts as drafts", async () =
     await new Promise(resolve => managerServer.close(resolve));
   }
 });
+
+
+test("sync rejects malformed JSON and oversized request bodies", async () => {
+  const malformed = await fetch(base + "/api/field/sync", { method: "POST", headers, body: "{not-json" });
+  assert.equal(malformed.status, 400);
+  const oversized = await fetch(base + "/api/field/sync", {
+    method: "POST", headers,
+    body: JSON.stringify({ events: [], padding: "x".repeat(520 * 1024) })
+  });
+  assert.equal(oversized.status, 413);
+});
+
+test("authenticated staff with an unrecognised role cannot sync", async () => {
+  const restricted = createFieldServer({
+    dataFile,
+    staff: [{ id: "observer-01", role: "observer", token_sha256: hash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }]
+  });
+  await new Promise(resolve => restricted.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + restricted.address().port + "/api/field/sync", {
+      method: "POST", headers, body: JSON.stringify({ events: [] })
+    });
+    assert.equal(response.status, 403);
+  } finally {
+    await new Promise(resolve => restricted.close(resolve));
+  }
+});
+
+test("manager summary counts accepted events without returning customer payloads", async () => {
+  const customer = { id: "evt-summary-customer", type: "customer.created", payload: { id: "cust-private", name: "Private Customer", phone: "0000000000" } };
+  const visit = { id: "evt-summary-visit", type: "visit.planned", payload: { customerId: "cust-private" } };
+  await fetch(base + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [customer, visit] }) });
+  const manager = createFieldServer({
+    dataFile,
+    staff: [{ id: "manager-summary", role: "admin", token_sha256: hash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }]
+  });
+  await new Promise(resolve => manager.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + manager.address().port + "/api/field/summary", { headers });
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    const summary = JSON.parse(body);
+    assert.equal(summary.customerCreatedCount, 1);
+    assert.equal(summary.plannedVisitCount, 1);
+    assert.equal(body.includes("Private Customer"), false);
+    assert.equal(body.includes("0000000000"), false);
+  } finally {
+    await new Promise(resolve => manager.close(resolve));
+  }
+});
