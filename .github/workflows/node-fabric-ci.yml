@@ -34,4 +34,5 @@ jobs:
           node autonomy/node-registry.test.mjs
           node autonomy/node-control-plane-test.mjs
           node autonomy/node-adapter.test.mjs
+          node autonomy/node-agent.test.mjs
           node autonomy/software-node.test.mjs
