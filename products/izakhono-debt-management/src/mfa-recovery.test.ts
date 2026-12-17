@@ -12,6 +12,7 @@ for (let i = 0; i < generated.codes.length; i++) {
   assert.equal(generated.hashes[i], await hashRecoveryCode(generated.codes[i]));
   assert.equal(generated.hashes[i], await hashRecoveryCode(generated.codes[i].toLowerCase()));
   assert.equal(generated.hashes[i], await hashRecoveryCode(generated.codes[i].replace(/-/g, "")));
+  assert.equal(generated.hashes[i], await hashRecoveryCode("  " + generated.codes[i].replace(/-/g, " ") + "  "));
 }
 assert.equal((await generateRecoveryCodes(1)).codes.length, 1);
 assert.equal((await generateRecoveryCodes(20)).codes.length, 20);
