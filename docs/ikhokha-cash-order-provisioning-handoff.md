@@ -47,6 +47,8 @@ A transactional database smoke test inserted two synthetic cash orders, transiti
 - The PR adds a checkout form that requires the buyer's name and email, captures an optional phone number, and writes those details to the cash-order record before creating the iKhokha payment link.
 - For the two website-related offers, the proposed success redirect opens a dedicated claim page. The page supports account creation/sign-in, then calls the authenticated claim RPC using the checkout order reference.
 - The claim page and checkout are configured as public HTML endpoints; authorization is enforced by Supabase Auth and the database RPC, not by trusting the public page.
+- The checkout retains the existing Business of Music fulfilment redirect; it does not replace that sales handoff. The Arts & Culture offer now has a matching provider-status-verified webhook branch in the PR source, because its order table is separate from the cash-order table.
+- The Arts & Culture webhook addition is source-controlled only; deployed webhook version 16 does not include it yet. Do not offer that checkout path as verified until the updated webhook is deployed and tested.
 - The browser journey, email-confirmation return behavior, live payment callback, and full payment-to-handover path have not yet been verified. Do not deploy these checkout changes or report them live until those tests pass.
 
 - The claim RPC locks the source paid cash-order row and the matching provisioning-queue row while it performs the owner/site binding. It re-reads the inserted site after the existing AFTER INSERT trigger updates host tenant/job linkage.
