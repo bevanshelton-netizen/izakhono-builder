@@ -58,18 +58,32 @@ export async function runCreditorDashboard(
   try {
     return await runtime.withTenantTransaction(
       { organisationId: session.organisationId, actorUserId: session.userId },
-      async (transaction) => getCreditorDashboard(input, {
-        ...dependencies,
-        queryCases: async (scope) => {
-          if (scope.organisationId !== session!.organisationId) {
-            throw new Error("Tenant scope mismatch");
-          }
-          return transaction.queryCases({ from: scope.from, to: scope.to });
-        },
-        appendAudit: transaction.appendAudit.bind(transaction),
-      }),
+      async (transaction) => {
+        const result = await getCreditorDashboard(input, {
+          ...dependencies,
+          queryCases: async (scope) => {
+            if (scope.organisationId !== session!.organisationId) {
+              throw new Error("Tenant scope mismatch");
+            }
+            return transaction.queryCases({ from: scope.from, to: scope.to });
+          },
+          appendAudit: transaction.appendAudit.bind(transaction),
+        });
+        // A transaction runner commits only when work resolves. Convert every
+        // fail-closed API result into an abort so failed audits/reports roll back.
+        if (!result.ok) throw new ReportingTransactionAbort(result);
+        return result;
+      },
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof ReportingTransactionAbort) return error.result;
     return { ok: false, status: 500, reason: "REPORT_FAILED" };
+  }
+}
+
+class ReportingTransactionAbort extends Error {
+  constructor(readonly result: CreditorDashboardApiResult) {
+    super("Creditor reporting transaction must roll back");
+    this.name = "ReportingTransactionAbort";
   }
 }
