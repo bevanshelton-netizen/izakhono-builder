@@ -94,3 +94,10 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - Output is limited to case counts, status counts and outstanding/paid minor-unit aggregates by currency. Do not add debtor names, identity numbers, contact details, free-text notes or document contents to this report contract.
 - The runtime must execute a tenant-scoped database query, enforce RLS, validate the session and permissions, write the report audit event durably, and apply export controls/rate limits. Unit tests do not prove database RLS or API security.
 - Tests: `src/creditor-reporting.test.ts`.
+
+## Creditor dashboard contract
+- `src/creditor-dashboard.ts` maps an already-authorised aggregate report into presentation metrics: total cases, open cases, settled cases, outstanding balances and recorded payments by currency.
+- It accepts only the report object returned by the reporting policy; the server must still authenticate the request, derive the tenant from session membership, run the tenant-scoped query under database RLS and persist the audit event before returning data.
+- Dashboard payloads contain no debtor identity, contact details, account-level rows, document references or free-text notes. Do not add drill-down links that reveal account records without a separate authorised endpoint and audit event.
+- The dashboard view model is not a browser API, database query or live dashboard. Integration must validate report provenance, tenant ownership, date range, response caching and export permissions at the server boundary.
+- Tests: `src/creditor-dashboard.test.ts`.
