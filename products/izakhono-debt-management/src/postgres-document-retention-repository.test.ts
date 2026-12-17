@@ -34,7 +34,8 @@ class FakeConnection implements RetentionPgConnection {
       return { rows: [snapshot as Row], rowCount: 1 };
     }
     if (sql.includes("INSERT INTO document_retention_events")) {
-      this.events.push(String(values?.[3]));
+      const eventType = sql.match(/retention\.[a-z_]+/)?.[0] ?? "unknown";
+      this.events.push(eventType);
       return { rows: [], rowCount: 1 };
     }
     if (sql.includes("SET deletion_state='approved_pending'")) {
@@ -63,7 +64,7 @@ async function main() {
   const pool = new FakePool();
   let ids = 0;
   const repository = createPostgresDocumentRetentionRepository({
-    pool, resolveSession: async () => actor, createId: () => `id-${++ids}`,
+    pool, resolveSession: async () => actor, createId: () => "claim-1",
   });
   const storageOrder: string[] = [];
   const result = await executeDocumentRetentionExpiry({
