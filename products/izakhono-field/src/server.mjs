@@ -220,9 +220,9 @@ export function createFieldServer({
   async function readStore() {
     try {
       const parsed = JSON.parse(await fs.readFile(dataFile, "utf8"));
-      return { events: Array.isArray(parsed.events) ? parsed.events : [], territories: Array.isArray(parsed.territories) ? parsed.territories : [] };
+      return { events: Array.isArray(parsed.events) ? parsed.events : [], territories: Array.isArray(parsed.territories) ? parsed.territories : [], products: Array.isArray(parsed.products) ? parsed.products : [] };
     } catch (error) {
-      if (error.code === "ENOENT") return { events: [], territories: [] };
+      if (error.code === "ENOENT") return { events: [], territories: [], products: [] };
       throw error;
     }
   }
@@ -243,7 +243,7 @@ export function createFieldServer({
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
     const territoryItemPath = url.pathname.startsWith("/api/field/territories/") && url.pathname.slice("/api/field/territories/".length).length > 0 && !url.pathname.slice("/api/field/territories/".length).includes("/");
-    if (!["POST", "GET", "DELETE"].includes(req.method) || (!["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories", "/api/fortress/login", "/api/fortress/logout"].includes(url.pathname) && !territoryItemPath)) {
+    if (!["POST", "GET", "DELETE"].includes(req.method) || (!["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories", "/api/field/products", "/api/fortress/login", "/api/fortress/logout"].includes(url.pathname) && !territoryItemPath)) {
       return json(res, 404, { error: "not found" });
     }
     try {
@@ -328,6 +328,46 @@ export function createFieldServer({
       const platformId = clean(req.headers["x-platform-id"], 120);
       if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
+      if (url.pathname === "/api/field/products") {
+        if (req.method === "GET") {
+          if (!["owner", "admin", "manager", "field_rep", "rep"].includes(role)) return json(res, 403, { error: "field catalogue permission required" });
+          const store = await readStore();
+          const products = store.products
+            .filter(row => row.entity_id === entityId && row.platform_id === platformId && row.active !== false)
+            .map(({ entity_id, platform_id, ...row }) => row);
+          return json(res, 200, { products, note: "Catalogue prices and stock quantities are maintained snapshots; no live ERP or warehouse connection is implied." });
+        }
+        if (req.method === "POST") {
+          if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager catalogue permission required" });
+          if (actor.auth_source === "fortress" && (!sameOrigin(req) || !csrfValid(req))) return json(res, 403, { error: "same-origin CSRF validation failed" });
+          const body = await readBody(req);
+          const sku = clean(body?.sku, 80);
+          const name = clean(body?.name, 160);
+          const currency = clean(body?.currency || "ZAR", 3).toUpperCase();
+          const priceMinor = body?.priceMinor;
+          const stockOnHand = body?.stockOnHand === null || body?.stockOnHand === undefined || body?.stockOnHand === "" ? null : body.stockOnHand;
+          if (!sku || !name) return json(res, 400, { error: "product SKU and name are required" });
+          if (!/^[A-Z]{3}$/.test(currency)) return json(res, 400, { error: "currency must be a three-letter ISO code" });
+          if (!Number.isSafeInteger(priceMinor) || priceMinor < 0) return json(res, 400, { error: "priceMinor must be a non-negative integer in minor currency units" });
+          if (stockOnHand !== null && (!Number.isSafeInteger(stockOnHand) || stockOnHand < 0)) return json(res, 400, { error: "stockOnHand must be a non-negative integer or null" });
+          const result = await serialise(async () => {
+            const store = await readStore();
+            const duplicate = store.products.some(row => row.entity_id === entityId && row.platform_id === platformId && row.sku.toLowerCase() === sku.toLowerCase());
+            if (duplicate) return { conflict: true };
+            const product = {
+              id: crypto.randomUUID(), sku, name, currency, priceMinor, stockOnHand,
+              active: true, source: "manager-maintained",
+              createdBy: clean(actor.id || actor.name, 120), createdAt: new Date().toISOString()
+            };
+            store.products.push({ ...product, entity_id: entityId, platform_id: platformId });
+            await writeStore(store);
+            return { product };
+          });
+          if (result.conflict) return json(res, 409, { error: "SKU already exists in this entity/platform" });
+          return json(res, 201, { product: result.product });
+        }
+        return json(res, 405, { error: "method not allowed" });
+      }
       if (url.pathname === "/api/field/territories" || territoryItemPath) {
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager territory permission required" });
         const fortressWrite = actor.auth_source === "fortress" && req.method !== "GET";
