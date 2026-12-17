@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check src/field-operations.mjs && node --check src/server.mjs && node --check test/field-operations.test.mjs && node --check test/server.test.mjs",
+    "check": "node --check src/field-operations.mjs && node --check src/server.mjs && node --check src/postgrest-store.mjs && node --check test/postgrest-store.test.mjs && node --check test/field-operations.test.mjs && node --check test/server.test.mjs",
     "test": "node --test test/*.test.mjs"
   }
 }
