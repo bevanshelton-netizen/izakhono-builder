@@ -75,10 +75,37 @@ BEGIN
   IF OLD.deletion_state IN ('deleting','deleted') AND NEW.legal_hold IS DISTINCT FROM OLD.legal_hold THEN
     RAISE EXCEPTION 'legal hold cannot change after deletion is claimed';
   END IF;
+  IF OLD.deletion_state = 'deleted' AND NEW.deletion_state <> 'deleted' THEN
+    RAISE EXCEPTION 'deleted documents cannot return to an active retention state';
+  END IF;
+  IF NEW.deletion_state = 'approved_pending' AND NOT EXISTS (
+    SELECT 1 FROM document_retention_events e
+     WHERE e.organisation_id = NEW.organisation_id
+       AND e.document_id = NEW.id
+       AND e.event_type = 'retention.approved'
+       AND e.approval_id = NEW.retention_approval_id
+  ) THEN
+    RAISE EXCEPTION 'retention approval audit must exist before approval state';
+  END IF;
   IF NEW.deletion_state = 'deleting' AND
      (NEW.legal_hold OR NEW.retention_until IS NULL OR NEW.retention_until > CURRENT_DATE OR
-      NEW.deletion_claim_id IS NULL OR NEW.retention_approval_id IS NULL) THEN
-    RAISE EXCEPTION 'document is not eligible for a deletion claim';
+      NEW.deletion_claim_id IS NULL OR NEW.retention_approval_id IS NULL OR
+      NOT EXISTS (
+        SELECT 1 FROM document_retention_events e
+         WHERE e.organisation_id = NEW.organisation_id
+           AND e.document_id = NEW.id
+           AND e.event_type = 'retention.approved'
+           AND e.approval_id = NEW.retention_approval_id
+      ) OR
+      NOT EXISTS (
+        SELECT 1 FROM document_retention_events e
+         WHERE e.organisation_id = NEW.organisation_id
+           AND e.document_id = NEW.id
+           AND e.event_type = 'retention.deletion_claimed'
+           AND e.approval_id = NEW.retention_approval_id
+           AND e.claim_id = NEW.deletion_claim_id
+      )) THEN
+    RAISE EXCEPTION 'document is not eligible for a fully audited deletion claim';
   END IF;
   IF NEW.deletion_state = 'deleted' AND OLD.deletion_state <> 'deleting' THEN
     RAISE EXCEPTION 'document must be claimed before marking storage deleted';
