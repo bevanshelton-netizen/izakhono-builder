@@ -1,13 +1,6 @@
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const encoder = new TextEncoder();
 
-/** Copy bytes into a plain ArrayBuffer accepted by Web Crypto DOM typings. */
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy.buffer;
-}
-
 /** Copy typed-array bytes into an ArrayBuffer accepted by Web Crypto DOM typings. */
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.byteLength);
