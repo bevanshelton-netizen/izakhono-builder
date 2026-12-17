@@ -195,9 +195,9 @@ export function createFieldServer({
   async function readStore() {
     try {
       const parsed = JSON.parse(await fs.readFile(dataFile, "utf8"));
-      return { events: Array.isArray(parsed.events) ? parsed.events : [] };
+      return { events: Array.isArray(parsed.events) ? parsed.events : [], territories: Array.isArray(parsed.territories) ? parsed.territories : [] };
     } catch (error) {
-      if (error.code === "ENOENT") return { events: [] };
+      if (error.code === "ENOENT") return { events: [], territories: [] };
       throw error;
     }
   }
@@ -217,7 +217,7 @@ export function createFieldServer({
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
-    if (!["POST", "GET"].includes(req.method) || !["/api/field/sync", "/api/field/summary", "/api/field/session"].includes(url.pathname)) {
+    if (!["POST", "GET"].includes(req.method) || !["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories"].includes(url.pathname) && !/^\\/api\\/field\\/territories\\/[^/]+$/.test(url.pathname)) {
       return json(res, 404, { error: "not found" });
     }
     try {
@@ -237,6 +237,54 @@ export function createFieldServer({
       const platformId = clean(req.headers["x-platform-id"], 120);
       if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
+      if (url.pathname === "/api/field/territories" || /^\\/api\\/field\\/territories\\/[^/]+$/.test(url.pathname)) {
+        if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager territory permission required" });
+        const fortressWrite = actor.auth_source === "fortress" && req.method !== "GET";
+        if (fortressWrite && (!sameOrigin(req) || !csrfValid(req))) return json(res, 403, { error: "same-origin CSRF validation failed" });
+        const store = await readStore();
+        const scoped = store.territories.filter(row => row.entity_id === entityId && row.platform_id === platformId);
+        if (req.method === "GET" && url.pathname === "/api/field/territories") {
+          return json(res, 200, { territories: scoped.map(({ entity_id, platform_id, ...row }) => row) });
+        }
+        if (req.method === "POST" && url.pathname === "/api/field/territories") {
+          const body = await readBody(req);
+          const name = clean(body?.name, 80);
+          const repId = clean(body?.repId, 120);
+          const polygon = body?.polygon;
+          const start = body?.startLocation;
+          if (!name || !repId) return json(res, 400, { error: "territory name and representative ID are required" });
+          if (!Array.isArray(polygon) || polygon.length < 3 || polygon.length > 500 ||
+              polygon.some(pair => !Array.isArray(pair) || pair.length !== 2 ||
+                !Number.isFinite(pair[0]) || pair[0] < -180 || pair[0] > 180 ||
+                !Number.isFinite(pair[1]) || pair[1] < -90 || pair[1] > 90)) {
+            return json(res, 400, { error: "polygon must contain 3-500 valid [longitude, latitude] pairs" });
+          }
+          if (start !== null && start !== undefined &&
+              (!Number.isFinite(start.latitude) || start.latitude < -90 || start.latitude > 90 ||
+               !Number.isFinite(start.longitude) || start.longitude < -180 || start.longitude > 180)) {
+            return json(res, 400, { error: "starting location must contain valid latitude and longitude" });
+          }
+          if (scoped.some(row => row.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { error: "territory name already exists in this scope" });
+          const territory = {
+            id: crypto.randomUUID(), name, repId, polygon,
+            startLocation: start || null, active: true,
+            createdBy: clean(actor.id || actor.name, 120),
+            createdAt: new Date().toISOString()
+          };
+          store.territories.push({ ...territory, entity_id: entityId, platform_id: platformId });
+          await serialise(async () => writeStore(store));
+          return json(res, 201, { territory });
+        }
+        const territoryId = decodeURIComponent(url.pathname.split("/").pop());
+        if (req.method === "DELETE" && url.pathname !== "/api/field/territories") {
+          const index = store.territories.findIndex(row => row.id === territoryId && row.entity_id === entityId && row.platform_id === platformId);
+          if (index < 0) return json(res, 404, { error: "territory not found" });
+          store.territories.splice(index, 1);
+          await serialise(async () => writeStore(store));
+          return json(res, 200, { deleted: true, territoryId });
+        }
+        return json(res, 405, { error: "method not allowed" });
+      }
       if (req.method === "GET" && url.pathname === "/api/field/summary") {
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager reporting permission required" });
         const store = await readStore();
