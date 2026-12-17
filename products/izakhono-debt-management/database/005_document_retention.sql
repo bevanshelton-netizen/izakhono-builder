@@ -72,8 +72,14 @@ CREATE TRIGGER document_retention_events_no_update_delete
 CREATE FUNCTION guard_document_retention_state()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF OLD.deletion_state IN ('deleting','deleted') AND NEW.legal_hold IS DISTINCT FROM OLD.legal_hold THEN
-    RAISE EXCEPTION 'legal hold cannot change after deletion is claimed';
+  IF OLD.deletion_state IN ('deleting','deleted') AND (
+       NEW.legal_hold IS DISTINCT FROM OLD.legal_hold OR
+       NEW.object_key IS DISTINCT FROM OLD.object_key OR
+       NEW.retention_until IS DISTINCT FROM OLD.retention_until OR
+       NEW.organisation_id IS DISTINCT FROM OLD.organisation_id OR
+       NEW.id IS DISTINCT FROM OLD.id
+     ) THEN
+    RAISE EXCEPTION 'document scope, object identity and legal hold are immutable after deletion is claimed';
   END IF;
   IF OLD.deletion_state = 'deleted' AND NEW.deletion_state <> 'deleted' THEN
     RAISE EXCEPTION 'deleted documents cannot return to an active retention state';
@@ -119,3 +125,14 @@ CREATE TRIGGER account_documents_retention_state_guard
 
 -- Runtime role must be non-superuser, NOBYPASSRLS and not table owner.
 -- Do not grant direct browser access or direct DELETE permission on documents.
+
+
+CREATE FUNCTION prevent_account_document_row_delete()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'document metadata is retained as an audit tombstone; use retention workflow';
+END;
+$$;
+CREATE TRIGGER account_documents_no_direct_delete
+  BEFORE DELETE ON account_documents
+  FOR EACH ROW EXECUTE FUNCTION prevent_account_document_row_delete();
