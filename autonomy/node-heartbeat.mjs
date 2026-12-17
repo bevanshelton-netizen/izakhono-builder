@@ -96,10 +96,10 @@ function main() {
   }
   const payload = collectHeartbeat();
   payload.evidence = { heartbeatFile, persisted: true };
+  if (mode === 'check') payload.status = payload.health === 'healthy' ? 'ready' : 'degraded';
   const auth = authenticate(payload);
   if (auth) payload.auth = auth;
   persistHeartbeat(payload);
-  if (mode === 'check') payload.status = payload.health === 'healthy' ? 'ready' : 'degraded';
   process.stdout.write(JSON.stringify(payload) + '\n');
 }
 main();
