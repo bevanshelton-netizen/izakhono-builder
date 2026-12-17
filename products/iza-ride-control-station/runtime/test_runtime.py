@@ -8,6 +8,7 @@ import server
 class FakeSocket:
  def __init__(self): self.data=b''; self.closed=False
  def sendall(self,data): self.data+=data
+ def shutdown(self,how): self.closed=True
  def close(self): self.closed=True
 class RuntimeTests(unittest.TestCase):
  @classmethod
