@@ -24,12 +24,12 @@ async function main() {
   const calls: string[] = [];
   const result = await executeDocumentRetentionExpiry({
     repository,
-    storage: { async deleteObject(input) { assert.equal(input.objectKey, claim.objectKey); calls.push("storage-delete"); } },
+    storage: { async deleteObject(input) { assert.equal(input.objectKey, claim.objectKey); calls.push("storage-delete"); repository.events.push("storage-delete"); } },
     createId: () => "approval-1",
     now: () => new Date("2026-12-17T00:00:00.000Z"),
   }, actor, doc, "Retention elapsed");
   assert.deepEqual(result, { ok: true, status: "deleted", approvalId: "approval-1" });
-  assert.deepEqual([...repository.events, ...calls], [
+  assert.deepEqual(repository.events, [
     "approval-audit-committed",
     "deletion-intent-audit-committed-after-hold-recheck",
     "storage-delete",
