@@ -86,6 +86,8 @@ async function main() {
   const reportQuery = connection.statements.find((x) => x.sql.includes("FROM cases AS c"));
   assert.deepEqual(reportQuery?.values, [tenant, "2026-12-01", "2026-12-31"]);
   assert.match(reportQuery!.sql, /c\.organisation_id = \$1::uuid/);
+  assert.match(reportQuery!.sql, /le\.created_at >= \$2::date/);
+  assert.match(reportQuery!.sql, /le\.created_at < \(\$3::date \+ INTERVAL '1 day'\)/);
   assert.equal(connection.released, true);
   if (result.ok) {
     assert.equal(result.dashboard.organisationId, tenant);
