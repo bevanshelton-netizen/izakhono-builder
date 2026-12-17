@@ -56,3 +56,13 @@ Configure:
 The PWA posts credentials only to same-origin `/api/fortress/login`. FIELD forwards them server-to-server to FORTRESS and stores the returned short-lived access token and rotating refresh token in Secure, HttpOnly, SameSite=Strict host cookies. A separate readable CSRF cookie is used only for double-submit protection. Tokens are never returned to browser JavaScript or placed in local storage. The browser may include an MFA code when the FORTRESS account requires it. FIELD refreshes expired access sessions server-to-server using the rotating refresh cookie, replaces both HttpOnly cookies, and preserves the CSRF token. If FORTRESS rejects the refresh token, FIELD clears the browser session.
 
 Sign-out calls same-origin `/api/fortress/logout`, asks FORTRESS to revoke the refresh token, and clears all session cookies. The endpoint reports whether upstream revocation was confirmed. FORTRESS session introspection must be deployed before this adapter can authenticate users. The FIELD app does not claim a live connection merely because the adapter code exists.
+
+
+## Product catalogue and price snapshots
+
+- GET /api/field/products — manager/admin/owner and field representatives; returns active products for the authenticated entity/platform only.
+- POST /api/field/products — manager/admin/owner only; creates a product with SKU, name, ISO currency, integer price in minor units and optional stock quantity snapshot.
+
+SKUs are unique within an entity/platform. Price values are stored in minor currency units (for example, R125.00 is `12500` ZAR cents). Product writes from FORTRESS sessions require same-origin HTTPS and CSRF validation. Field representatives have read-only catalogue access.
+
+This first catalogue is manager-maintained reference data. Stock quantities are snapshots, not reservations or live warehouse inventory. No ERP, accounting or e-commerce connector is active by virtue of these endpoints. Product updates, stock movements, purchase orders and ERP synchronisation are separate future capabilities and must be permissioned and tested before use.
