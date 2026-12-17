@@ -27,7 +27,8 @@ assert.deepEqual(buildCreditorReport(admin, rows, { ...request, from: "2026-02-3
 assert.deepEqual(buildCreditorReport(admin, rows, { ...request, from: "2026-12-31", to: "2026-12-01" }), { ok: false, reason: "INVALID_PERIOD" });
 assert.deepEqual(buildCreditorReport(admin, rows, { ...request, eventId: "" }), { ok: false, reason: "AUDIT_REQUIRED" });
 assert.deepEqual(buildCreditorReport(admin, [{ ...rows[0], outstandingMinor: -1 }], request), { ok: false, reason: "INVALID_REPORT_DATA" });
-assert.deepEqual(buildCreditorReport(admin, [{ ...rows[0], status: "__proto__" }], request), { ok: false, reason: "INVALID_REPORT_DATA" });\nconst viewer = buildCreditorReport({ ...admin, role: "creditor_viewer" }, rows, request);
+assert.deepEqual(buildCreditorReport(admin, [{ ...rows[0], status: "__proto__" }], request), { ok: false, reason: "INVALID_REPORT_DATA" });
+const viewer = buildCreditorReport({ ...admin, role: "creditor_viewer" }, rows, request);
 assert.equal(viewer.ok, true);
 const auditor = buildCreditorReport({ ...admin, role: "auditor" }, rows, request);
 assert.equal(auditor.ok, true);
