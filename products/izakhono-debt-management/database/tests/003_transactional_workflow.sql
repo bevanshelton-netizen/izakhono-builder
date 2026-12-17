@@ -108,8 +108,12 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'RLS FAILURE: tenant B inserted tenant A event'; END IF;
 END $$;
 
+-- Return to tenant A to test the append-only trigger on its visible event row.
+SET LOCAL app.tenant_id = '11111111-1111-4111-8111-111111111111';
+SET LOCAL app.actor_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
 -- History cannot be edited or deleted, even by an otherwise authorised tenant role.
-DO $$
+DO $
 DECLARE denied boolean := false;
 BEGIN
   BEGIN
