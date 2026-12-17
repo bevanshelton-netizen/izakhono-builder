@@ -57,6 +57,10 @@ export function authoriseCreditorExport(
       request.fields.length === 0 || new Set(request.fields).size !== request.fields.length) {
     return { allowed: false, reason: "INVALID_EXPORT_REQUEST" };
   }
+  // A report must never include dates that have not happened yet.
+  if (Date.parse(request.to + "T00:00:00Z") > now) {
+    return { allowed: false, reason: "INVALID_EXPORT_REQUEST" };
+  }
   const days = (Date.parse(request.to + "T00:00:00Z") - Date.parse(request.from + "T00:00:00Z")) / DAY;
   if (days > 366) return { allowed: false, reason: "INVALID_EXPORT_REQUEST" };
   if (request.containsAccountLevelData || request.fields.some((field) => !AGGREGATE_FIELDS.has(field))) {
