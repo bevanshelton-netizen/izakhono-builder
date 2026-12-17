@@ -373,7 +373,7 @@ test("expired FORTRESS session rotates credentials and returns a renewed FIELD s
     staff: [],
     fortressAuthApiUrl: "https://fortress.example.test",
     identityResolver: async req => {
-      if ((req.headers.cookie || "").includes("new-session")) return { id: "principal-rotated", role: "manager", tenant_id: "tenant-rotated", auth_source: "fortress", scopes: [{ entity_id: "entity-rotated", platform_id: "field-rotated" }] };
+      if ((req.headers.cookie || "").includes(encodeURIComponent(newAccess))) return { id: "principal-rotated", role: "manager", tenant_id: "tenant-rotated", auth_source: "fortress", scopes: [{ entity_id: "entity-rotated", platform_id: "field-rotated" }] };
       return null;
     },
     fetchImpl: async (url, options) => {
