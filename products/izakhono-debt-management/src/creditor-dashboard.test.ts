@@ -21,7 +21,7 @@ if (result.ok) {
   assert.equal("debtorName" in result.dashboard, false);
 }
 assert.deepEqual(buildCreditorDashboard({ ...report, audit: { ...report.audit, organisationId: "tenant-b" } }), { ok: false, reason: "INVALID_REPORT" });
-assert.deepEqual(buildCreditorDashboard({ ...report, countsByStatus: { open: 2, settled: 1, __proto__: 1 } }), { ok: false, reason: "INVALID_REPORT" });
+assert.deepEqual(buildCreditorDashboard({ ...report, countsByStatus: Object.fromEntries([["open", 2], ["settled", 1], ["__proto__", 1]]) }), { ok: false, reason: "INVALID_REPORT" });
 assert.deepEqual(buildCreditorDashboard({ ...report, caseCount: 9 }), { ok: false, reason: "INVALID_REPORT" });
 assert.deepEqual(buildCreditorDashboard({ ...report, balancesByCurrency: { ZAR: { outstandingMinor: -1, paidMinor: 0 } } }), { ok: false, reason: "INVALID_REPORT" });
 console.log("creditor-dashboard: 10 assertions passed");
