@@ -314,7 +314,6 @@ export function createFieldServer({
       }
       if (!actor) return json(res, 401, { error: "unauthorized" }, refreshedCookies ? { "set-cookie": refreshedCookies } : {});
 
-      if (!actor) return json(res, 401, { error: "unauthorized" });
       const role = clean(actor.role, 40).toLowerCase();
       if (req.method === "GET" && url.pathname === "/api/field/session") {
         if (actor.auth_source !== "fortress") return json(res, 401, { error: "IZAKHONO ONE session required" });
