@@ -70,6 +70,7 @@ CREATE TABLE cases (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (account_id),
+  UNIQUE (id, organisation_id),
   FOREIGN KEY (account_id, organisation_id) REFERENCES accounts(id, organisation_id)
 );
 
@@ -220,11 +221,11 @@ ALTER TABLE audit_events ADD CONSTRAINT audit_actor_tenant_fk
 
 -- Ledger entries are immutable. Corrections must be represented by a new reversal
 -- or adjustment entry with its own authorisation and audit event.
-CREATE FUNCTION prevent_ledger_entry_mutation() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION prevent_ledger_entry_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'ledger_entries is append-only; use a reversal or adjustment';
 END;
-$;
+$$;
 CREATE TRIGGER ledger_entries_no_update_delete BEFORE UPDATE OR DELETE ON ledger_entries
   FOR EACH ROW EXECUTE FUNCTION prevent_ledger_entry_mutation();
 
