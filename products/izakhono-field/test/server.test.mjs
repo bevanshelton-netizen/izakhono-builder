@@ -165,3 +165,42 @@ test("manager summary counts accepted events without returning customer payloads
     await new Promise(resolve => manager.close(resolve));
   }
 });
+
+
+test("FORTRESS session identity maps a live tenant principal to FIELD scope", async () => {
+  const authFile = path.join(tempDir, "fortress-auth-events.json");
+  let calls = 0;
+  const resolver = async req => {
+    calls++;
+    if (!req.headers.cookie?.includes("__Host-izakhono_session=session-token")) return null;
+    return { id: "principal-01", role: "field_rep", tenant_id: "tenant-01", auth_source: "fortress",
+      scopes: [{ entity_id: "entity-auth", platform_id: "platform-field" }] };
+  };
+  const authServer = createFieldServer({ dataFile: authFile, identityResolver: resolver, staff: [] });
+  await new Promise(resolve => authServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = "http://127.0.0.1:" + authServer.address().port + "/api/field/sync";
+    const response = await fetch(url, { method: "POST", headers: {
+      "content-type": "application/json", "x-entity-id": "entity-auth", "x-platform-id": "platform-field",
+      cookie: "__Host-izakhono_session=session-token; __Host-izakhono_csrf=csrf-value",
+      "x-csrf-token": "csrf-value", origin: "https://field.example.test", host: "field.example.test"
+    }, body: JSON.stringify({ events: [] }) });
+    assert.equal(response.status, 200);
+    assert.equal(calls, 1);
+  } finally { await new Promise(resolve => authServer.close(resolve)); }
+});
+
+test("FORTRESS-authenticated FIELD writes fail closed on missing CSRF proof", async () => {
+  const authServer = createFieldServer({ dataFile: path.join(tempDir, "csrf-events.json"), identityResolver: async () => ({
+    id: "principal-02", role: "field_rep", auth_source: "fortress",
+    scopes: [{ entity_id: "entity-auth", platform_id: "platform-field" }]
+  }), staff: [] });
+  await new Promise(resolve => authServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + authServer.address().port + "/api/field/sync", {
+      method: "POST", headers: { ...headers, "x-entity-id": "entity-auth", "x-platform-id": "platform-field" },
+      body: JSON.stringify({ events: [] })
+    });
+    assert.equal(response.status, 403);
+  } finally { await new Promise(resolve => authServer.close(resolve)); }
+});
