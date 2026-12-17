@@ -242,3 +242,22 @@ test("FORTRESS resolver rejects tenant mismatch and invalid sessions", async () 
   });
   assert.equal(await invalid({ headers: { cookie: "__Host-izakhono_session=session" } }), null);
 });
+
+
+test("FIELD session endpoint returns only the authenticated mapped scope", async () => {
+  const sessionServer = createFieldServer({ dataFile: path.join(tempDir, "session-events.json"), staff: [], identityResolver: async () => ({
+    id: "principal-session", tenant_id: "tenant-session", role: "manager", auth_source: "fortress",
+    scopes: [{ entity_id: "entity-session", platform_id: "field-session" }]
+  }) });
+  await new Promise(resolve => sessionServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + sessionServer.address().port + "/api/field/session", {
+      headers: { cookie: "__Host-izakhono_session=session" }
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      authenticated: true, principalId: "principal-session", tenantId: "tenant-session",
+      role: "manager", entityId: "entity-session", platformId: "field-session", authSource: "FORTRESS"
+    });
+  } finally { await new Promise(resolve => sessionServer.close(resolve)); }
+});
