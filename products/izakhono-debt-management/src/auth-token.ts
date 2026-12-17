@@ -34,7 +34,7 @@ export async function generateOneTimeToken(
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   bytes.fill(0);
-  const token = btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  const token = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   const issuedAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + PURPOSE_TTL_MS[purpose]).toISOString();
   return { token, tokenHash: await hashOneTimeToken(token), purpose, issuedAt, expiresAt };
