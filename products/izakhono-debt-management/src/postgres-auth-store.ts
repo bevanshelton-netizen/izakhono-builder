@@ -117,12 +117,12 @@ export function createPostgresAuthStore(options: AuthStoreOptions) {
         return { ok: false, reason: "INVALID_INPUT" };
       try {
         await withOwnTenant(async (client, scope) => {
-          const old = await client.query(
+          const old = await client.query<SessionFamilyRow>(
             "SELECT id, family_id, session_version FROM auth_sessions WHERE id = $1::uuid AND user_id = $2::uuid " +
             "AND organisation_id = $3::uuid AND revoked_at IS NULL " +
             "AND idle_expires_at > now() AND absolute_expires_at > now() FOR UPDATE",
             [input.oldSessionId,scope.actorUserId,scope.organisationId]);
-          const oldSession = old.rows[0] as SessionFamilyRow | undefined;
+          const oldSession = old.rows[0];
           if (old.rowCount !== 1 || !oldSession ||
               oldSession.family_id !== input.replacement.familyId ||
               oldSession.session_version !== input.replacement.sessionVersion) {
