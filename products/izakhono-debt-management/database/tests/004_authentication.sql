@@ -63,6 +63,9 @@ BEGIN
   IF n <> 1 THEN RAISE EXCEPTION 'AUTH TEST: confirmed MFA factor missing'; END IF;
   SELECT count(*) INTO n FROM auth_sessions WHERE revoked_at IS NULL;
   IF n <> 1 THEN RAISE EXCEPTION 'AUTH TEST: session row missing'; END IF;
+  SELECT count(*) INTO n FROM auth_one_time_tokens
+   WHERE token_hash = repeat('c',64) AND expires_at > issued_at AND consumed_at IS NULL;
+  IF n <> 1 THEN RAISE EXCEPTION 'AUTH TEST: valid hashed one-time token missing'; END IF;
 END $$;
 
 -- Tenant B cannot read or write tenant A authentication records.
@@ -81,6 +84,9 @@ BEGIN
   SELECT count(*) INTO n FROM auth_sessions
    WHERE token_hash = repeat('b',64);
   IF n <> 0 THEN RAISE EXCEPTION 'AUTH RLS FAILURE: tenant B read tenant A session'; END IF;
+  SELECT count(*) INTO n FROM auth_one_time_tokens
+   WHERE token_hash = repeat('c',64);
+  IF n <> 0 THEN RAISE EXCEPTION 'AUTH RLS FAILURE: tenant B read tenant A reset token'; END IF;
   BEGIN
     INSERT INTO auth_security_events (
       organisation_id, actor_user_id, subject_user_id, event_type, outcome
