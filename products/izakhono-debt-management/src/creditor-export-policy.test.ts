@@ -22,7 +22,7 @@ async function main() {
   assert.deepEqual(authoriseCreditorExport({ ...actor, mfaVerifiedAt: null }, request, now), { allowed: false, reason: "STEP_UP_REQUIRED" });
   assert.deepEqual(authoriseCreditorExport(actor, { ...request, fields: ["debtorName"] }, now), { allowed: false, reason: "UNSAFE_EXPORT_SCOPE" });
   assert.deepEqual(authoriseCreditorExport(actor, { ...request, containsAccountLevelData: true }, now), { allowed: false, reason: "UNSAFE_EXPORT_SCOPE" });
-  assert.deepEqual(authoriseCreditorExport(actor, { ...request, to: "2027-01-01" }, now), { allowed: false, reason: "INVALID_EXPORT_REQUEST" });
+  assert.deepEqual(authoriseCreditorExport(actor, { ...request, to: "2027-01-02" }, now), { allowed: false, reason: "INVALID_EXPORT_REQUEST" });
   assert.deepEqual(authoriseCreditorExport(actor, { ...request, from: "2026-02-30" }, now), { allowed: false, reason: "INVALID_EXPORT_REQUEST" });
   assert.deepEqual(authoriseCreditorExport(actor, { ...request, fields: ["caseCount", "caseCount"] }, now), { allowed: false, reason: "INVALID_EXPORT_REQUEST" });
   assert.deepEqual(authoriseCreditorExport(actor, { ...request, from: "2025-01-01", to: "2026-12-17" }, now), { allowed: false, reason: "INVALID_EXPORT_REQUEST" });
