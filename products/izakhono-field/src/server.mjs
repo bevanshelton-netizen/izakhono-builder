@@ -89,6 +89,22 @@ function validateEvent(event) {
     if (event.payload.status && !["draft_pending_submission", "pending_review", "Draft only", "Pending review"].includes(event.payload.status)) {
       return { error: "order.draft cannot set a confirmed or fulfilled status" };
     }
+    let calculatedTotal = 0;
+    for (const line of event.payload.lines) {
+      const quantity = Number(line.quantity);
+      const unitPriceMinor = Number(line.unitPriceMinor);
+      const lineTotalMinor = Number(line.lineTotalMinor);
+      if (!clean(line.productId, 160) || !Number.isSafeInteger(quantity) || quantity <= 0 ||
+          !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor < 0 ||
+          !Number.isSafeInteger(lineTotalMinor) || lineTotalMinor !== quantity * unitPriceMinor) {
+        return { error: "order.draft contains an invalid product, quantity or money value" };
+      }
+      calculatedTotal += lineTotalMinor;
+      if (!Number.isSafeInteger(calculatedTotal)) return { error: "order.draft total exceeds safe integer range" };
+    }
+    if (!Number.isSafeInteger(event.payload.totalMinor) || event.payload.totalMinor !== calculatedTotal) {
+      return { error: "order.draft total does not match its line items" };
+    }
   }
   return { eventId, type };
 }
