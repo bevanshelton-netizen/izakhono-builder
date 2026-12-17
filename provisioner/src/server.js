@@ -87,11 +87,12 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/health') return json(res, 200, health());
     if (req.method === 'GET' && req.url === '/') {
-      return json(res, 200, {
+      const configured = Boolean(admin && operatorUserIds.length > 0);
+      return json(res, configured ? 200 : 503, {
         service: 'izakhono-provisioner',
-        status: 'ready',
+        status: configured ? 'configured_not_certified' : 'not_ready',
         api: '/v1/provisioning',
-        version: '1.3.0',
+        version: '1.3.1',
       });
     }
 
@@ -104,42 +105,14 @@ const server = http.createServer(async (req, res) => {
 
     const body = await readBody(req);
 
-    if (req.url === '/v1/provisioning/start') {
-      if (!body.transaction_id) return json(res, 400, { error: 'transaction_id_required' });
-      const jobId = await rpc('ic_provision_from_payment', {
-        p_transaction_id: body.transaction_id,
-      });
-      return json(res, 202, { ok: true, job_id: jobId });
-    }
-
-    if (req.url === '/v1/provisioning/advance') {
-      if (!body.step_id || !body.status) {
-        return json(res, 400, { error: 'step_id_status_required' });
-      }
-      if (body.status === 'completed') {
-        const jobId = await rpc('ic_provisioner_complete_step', {
-          p_step_id: body.step_id,
-          p_result: body.output ?? {},
-        });
-        return json(res, 200, { ok: true, job_id: jobId, status: 'completed' });
-      }
-      if (body.status === 'failed') {
-        const jobId = await rpc('ic_provisioner_fail_step', {
-          p_step_id: body.step_id,
-          p_error: body.error ?? 'provider_step_failed',
-          p_retry_minutes: Number.isInteger(body.retry_minutes) ? body.retry_minutes : 5,
-        });
-        return json(res, 200, { ok: true, job_id: jobId, status: 'failed_or_retry_scheduled' });
-      }
-      return json(res, 400, { error: 'status_must_be_completed_or_failed' });
-    }
-
-    if (req.url === '/v1/provisioning/handover') {
-      if (!body.job_id) return json(res, 400, { error: 'job_id_required' });
-      const handover = await rpc('ic_build_provisioning_handover', {
-        p_job_id: body.job_id,
-      });
-      return json(res, 200, { ok: true, handover });
+    if ([
+      '/v1/provisioning/start',
+      '/v1/provisioning/advance',
+      '/v1/provisioning/handover',
+    ].includes(req.url)) {
+      // These routes remain disabled until the live paid-order and queue
+      // contracts have an independently tested, owner-bound implementation.
+      return json(res, 501, { error: 'provisioning_contract_not_implemented' });
     }
 
     return json(res, 404, { error: 'not_found' });
