@@ -43,6 +43,14 @@ jobs:
           products/izakhono-debt-management/src/postgres-creditor-reporting-adapter.ts
           products/izakhono-debt-management/src/creditor-reporting-http.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/transactional-workflow.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-transactional-workflow.test.ts
+      - name: Type-check PostgreSQL workflow adapter
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/transactional-workflow.ts
+          products/izakhono-debt-management/src/postgres-transactional-workflow.ts
+          products/izakhono-debt-management/src/postgres-transactional-workflow.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-access-policy.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/auth-session-policy.test.ts
       - name: Type-check authentication session policy
@@ -79,6 +87,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/002_workflow_history.sql
+      - name: Apply transactional workflow migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/003_transactional_workflow.sql
       - name: Grant limited test-role access
         env:
           PGPASSWORD: postgres
@@ -89,9 +101,15 @@ jobs:
           GRANT USAGE ON SCHEMA public TO debt_rls_test;
           GRANT SELECT, INSERT ON organisations, app_users, mandates, accounts, cases, ledger_entries, audit_events TO debt_rls_test;
           GRANT SELECT ON creditor_onboarding, creditor_onboarding_events, mandate_workflow_events, case_review_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON workflow_subject_states TO debt_rls_test;
+          GRANT SELECT, INSERT ON workflow_events TO debt_rls_test;
           GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
           SQL
       - name: Verify tenant isolation under non-superuser role
         env:
           PGPASSWORD: test-only-password
         run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/002_rls_tenant_isolation.sql
+      - name: Verify transactional workflow RLS and atomicity
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/003_transactional_workflow.sql
