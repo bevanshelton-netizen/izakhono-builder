@@ -73,3 +73,12 @@ test("concurrent duplicate submissions remain idempotent", async () => {
   assert.equal(results.reduce((sum, result) => sum + result.accepted.length, 0), 1);
   assert.equal(results.reduce((sum, result) => sum + result.duplicates.length, 0), 1);
 });
+
+test("server validates order quantities and line totals", async () => {
+  const badQuantity = { id: "evt-order-qty", type: "order.draft", payload: { customerId: "cust-1", totalMinor: 0, lines: [{ productId: "sku-1", quantity: 0, unitPriceMinor: 100, lineTotalMinor: 0 }] } };
+  const badTotal = { id: "evt-order-total", type: "order.draft", payload: { customerId: "cust-1", totalMinor: 1, lines: [{ productId: "sku-1", quantity: 1, unitPriceMinor: 100, lineTotalMinor: 100 }] } };
+  const response = await fetch(base + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [badQuantity, badTotal] }) });
+  const result = await response.json();
+  assert.equal(result.accepted.length, 0);
+  assert.equal(result.rejected.length, 2);
+});
