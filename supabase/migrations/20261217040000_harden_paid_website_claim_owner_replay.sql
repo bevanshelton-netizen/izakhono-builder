@@ -66,5 +66,5 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.claim_paid_website_order(text,text,text,text,text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.claim_paid_website_order(text,text,text,text,text,text) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.claim_paid_website_order(text,text,text,text,text,text) TO authenticated;
