@@ -27,4 +27,4 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-onboarding.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/case-review.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting.test.ts
-      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-dashboard.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-dashboard.test.ts\n      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-api.test.ts
