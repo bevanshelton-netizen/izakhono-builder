@@ -4,7 +4,7 @@
 
 CREATE TABLE creditor_onboarding (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organisation_id uuid NOT NULL UNIQUE REFERENCES organisations(id),
+  organisation_id uuid NOT NULL REFERENCES organisations(id),
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','under_review','approved_for_setup','active','rejected','suspended')),
   submitted_by uuid,
@@ -20,7 +20,9 @@ CREATE TABLE creditor_onboarding (
   updated_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (submitted_by, organisation_id) REFERENCES app_users(id, organisation_id),
   FOREIGN KEY (approved_by, organisation_id) REFERENCES app_users(id, organisation_id),
-  CHECK (approved_by IS NULL OR submitted_by IS NULL OR approved_by <> submitted_by)
+  CHECK (approved_by IS NULL OR submitted_by IS NULL OR approved_by <> submitted_by),
+  UNIQUE (id, organisation_id),
+  UNIQUE (organisation_id)
 );
 
 CREATE TABLE creditor_onboarding_events (
@@ -36,7 +38,7 @@ CREATE TABLE creditor_onboarding_events (
   to_status text NOT NULL,
   reason text,
   occurred_at timestamptz NOT NULL,
-  FOREIGN KEY (onboarding_id) REFERENCES creditor_onboarding(id),
+  FOREIGN KEY (onboarding_id, organisation_id) REFERENCES creditor_onboarding(id, organisation_id),
   FOREIGN KEY (actor_user_id, organisation_id) REFERENCES app_users(id, organisation_id)
 );
 
