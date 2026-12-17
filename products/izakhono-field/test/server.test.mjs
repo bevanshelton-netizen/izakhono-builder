@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import os from "node:os";
+import path from "node:path";
+import { promises as fs } from "node:fs";
+import { after, before, test } from "node:test";
+import { createFieldServer } from "../src/server.mjs";
+
+const token = "test-field-rep-token";
+const hash = crypto.createHash("sha256").update(token).digest("hex");
+const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "iz-field-"));
+const dataFile = path.join(tempDir, "events.json");
+const server = createFieldServer({
+  dataFile,
+  staff: [{ id: "rep-01", role: "field_rep", token_sha256: hash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }]
+});
+let base;
+before(async () => {
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  base = "http://127.0.0.1:" + server.address().port;
+});
+after(async () => {
+  await new Promise(resolve => server.close(resolve));
+  await fs.rm(tempDir, { recursive: true, force: true });
+});
+
+const headers = {
+  authorization: "Bearer " + token,
+  "content-type": "application/json",
+  "x-entity-id": "entity-a",
+  "x-platform-id": "platform-a"
+};
+
+test("health endpoint exposes service readiness only", async () => {
+  const response = await fetch(base + "/health");
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).service, "izakhono-field-api");
+});
+
+test("sync rejects missing credentials and cross-tenant scope", async () => {
+  const noAuth = await fetch(base + "/api/field/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events: [] }) });
+  assert.equal(noAuth.status, 400);
+  const denied = await fetch(base + "/api/field/sync", { method: "POST", headers: { ...headers, "x-entity-id": "entity-b" }, body: JSON.stringify({ events: [] }) });
+  assert.equal(denied.status, 403);
+});
+
+test("sync accepts scoped events once, reports duplicates and rejects invalid event", async () => {
+  const event = { id: "evt-1", type: "customer.created", payload: { id: "cust-1", name: "Test Customer" } };
+  const response = await fetch(base + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [event, event, { id: "evt-bad", type: "order.confirmed", payload: {} }] }) });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.accepted, ["evt-1"]);
+  assert.deepEqual(result.duplicates, ["evt-1"]);
+  assert.equal(result.rejected.length, 1);
+  const saved = JSON.parse(await fs.readFile(dataFile, "utf8"));
+  assert.equal(saved.events.length, 1);
+  assert.equal(saved.events[0].entity_id, "entity-a");
+});
+
+test("order sync cannot promote a draft into a confirmed order", async () => {
+  const response = await fetch(base + "/api/field/sync", {
+    method: "POST", headers,
+    body: JSON.stringify({ events: [{ id: "evt-order", type: "order.draft", payload: { customerId: "cust-1", status: "confirmed", lines: [{ productId: "sku-1", quantity: 1 }] } }] })
+  });
+  const result = await response.json();
+  assert.equal(result.rejected.length, 1);
+});
