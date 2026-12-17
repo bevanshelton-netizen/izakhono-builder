@@ -80,3 +80,16 @@ All six authentication tables have forced RLS and tenant policies. Authenticatio
 `src/postgres-auth-store.ts` adds parameterised, transaction-scoped persistence operations for TOTP replay-step consumption, one-time recovery-code consumption, session creation, refresh rotation and own-session revocation. Every operation obtains a server-verified actor/tenant scope, sets PostgreSQL tenant and actor context transaction-locally, uses tenant predicates, commits atomically, and rolls back on failure. The tests use a fake PostgreSQL connection to assert query shape, transaction ordering, rollback and absence of database calls without a verified scope; they are not a substitute for the restricted-role PostgreSQL integration suite.
 
 The store is not a complete login system. The trusted caller must first verify the password and MFA challenge, generate cryptographically random tokens, hash them, and supply a scope from a trusted authentication flow. It does not implement Argon2id, TOTP cryptography, recovery-code generation, token signing, CSRF protection, cookies, or credential/rate-limit policy. Production authentication remains disabled until those adapters and end-to-end tests are complete.
+
+## Transactional authentication-store primitives added
+
+`src/postgres-auth-store.ts` provides a dependency-injected PostgreSQL store for already-authenticated account operations:
+- Atomic compare-and-set of the last accepted TOTP time-step, rejecting replayed steps.
+- Atomic one-time recovery-code consumption.
+- Persisting an MFA-verified session with its hashed opaque token and a security event.
+- Refresh-session rotation that revokes the prior session and inserts its replacement in one transaction.
+- Own-session revocation with an append-only security event.
+
+The adapter derives actor and tenant only from its trusted server-side session resolver, sets transaction-local RLS context, uses parameterised SQL and rolls back on failure. Fake-pool tests cover replay predicates, one-time recovery, rotation, rollback and missing-session refusal. These are persistence tests, not cryptographic or real-PostgreSQL authentication tests.
+
+**Not implemented yet:** login identity lookup and password verification, Argon2id hashing, invitation/reset issuance and consumption, TOTP generation/verification and encrypted-secret key management, recovery-code generation, refresh-token generation/hash, secure cookie/CSRF handling, rate limiting, session revocation after password/MFA changes, trusted login/session resolver, and HTTP route integration. The store's create/rotate methods must only be called after the relevant credentials and MFA proof have been verified by the trusted authentication service.
