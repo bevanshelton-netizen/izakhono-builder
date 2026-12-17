@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const REQUIRED = [
@@ -33,6 +34,24 @@ function storageReady() {
     return fs.statSync(directory).isDirectory();
   } catch { return false; }
 }
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  return value;
+}
+function verifyHeartbeatSignature(payload) {
+  const secret = process.env.IZAKHONO_NODE_HEARTBEAT_SECRET || '';
+  const supplied = payload?.auth?.signature;
+  if (secret.length < 32 || payload?.auth?.algorithm !== 'HMAC-SHA256' ||
+      typeof supplied !== 'string' || !/^[a-f0-9]{64}$/.test(supplied)) return false;
+  const unsigned = { ...payload };
+  delete unsigned.auth;
+  const expected = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(unsigned))).digest('hex');
+  const actualBuffer = Buffer.from(supplied, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+}
 function heartbeatEvidence() {
   const file = process.env.IZAKHONO_HEARTBEAT_FILE ||
     `${process.env.IZAKHONO_NODE_STORAGE_PATH || process.cwd()}/node-heartbeat.json`;
@@ -47,10 +66,11 @@ function heartbeatEvidence() {
       checks.containerRuntimeReady === true &&
       checks.monitoringOnline === true;
     const healthy = payload.health === 'healthy';
+    const authenticated = verifyHeartbeatSignature(payload);
     return {
-      file, present: true, fresh, healthy, allChecks,
+      file, present: true, fresh, healthy, allChecks, authenticated,
       ageMs: Number.isFinite(ageMs) ? ageMs : null,
-      valid: fresh && healthy && allChecks
+      valid: fresh && healthy && allChecks && authenticated
     };
   } catch (error) {
     return { file, present: false, valid: false, reason: error.message };
