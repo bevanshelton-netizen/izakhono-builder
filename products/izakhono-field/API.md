@@ -45,3 +45,14 @@ Default bind is 127.0.0.1:8091. Put the service behind the IZAKHONO-owned privat
 - DELETE /api/field/territories/{territory_id} — manager/admin/owner only; removes only a territory in the caller's entity/platform scope.
 
 FORTRESS-authenticated mutations require the same-origin HTTPS Origin and double-submit CSRF token. Territory data is persisted in the FIELD data store with entity/platform ownership, creator and creation timestamp. It is not stored in browser localStorage. Representative route previews in the PWA use locally cached customer coordinates and visit assignments; straight-line distance is an estimate, not road routing or live traffic.
+
+## FORTRESS browser authentication adapter
+
+Configure:
+- `FORTRESS_AUTH_API_URL` — FORTRESS API origin used by the server-side login/logout proxy.
+- `FORTRESS_IDENTITY_SESSION_URL` — FORTRESS `/api/v1/auth/session` endpoint used for server-side session validation.
+- `FIELD_IDENTITY_MAP` — protected mapping of FORTRESS principal and tenant IDs to FIELD entity, platform and role.
+
+The PWA posts credentials only to same-origin `/api/fortress/login`. FIELD forwards them server-to-server to FORTRESS and stores the returned short-lived access token and rotating refresh token in Secure, HttpOnly, SameSite=Strict host cookies. A separate readable CSRF cookie is used only for double-submit protection. Tokens are never returned to browser JavaScript or placed in local storage. The browser may include an MFA code when the FORTRESS account requires it.
+
+Sign-out calls same-origin `/api/fortress/logout`, asks FORTRESS to revoke the refresh token, and clears all session cookies. The endpoint reports whether upstream revocation was confirmed. FORTRESS session introspection must be deployed before this adapter can authenticate users. The FIELD app does not claim a live connection merely because the adapter code exists.
