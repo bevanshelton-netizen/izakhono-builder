@@ -149,14 +149,14 @@ function promote(request = {}) {
   if (missing.length) {
     return {
       contract: 'izakhono.node/v1', status: 'waiting', operation: 'promote',
-      reason: 'required-evidence-missing', missing, heartbeat: report.heartbeat,
+      reason: 'required-evidence-missing', missing, heartbeat: report.heartbeat, attestations: report.attestations,
       requestId: request.requestId || null
     };
   }
   return {
     contract: 'izakhono.node/v1', status: 'ready', operation: 'promote',
     requestId: request.requestId || null, evidence: report.evidence,
-    heartbeat: report.heartbeat,
+    heartbeat: report.heartbeat, attestations: report.attestations,
     message: 'Node is eligible for workload-specific promotion; deployment still requires independent workload verification.'
   };
 }
