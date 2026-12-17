@@ -194,3 +194,54 @@ export function summariseFieldTeam({ visits = [], orders = [], followUps = [], r
     overdueFollowUpCount: overdueFollowUps
   };
 }
+
+/** Point-in-polygon territory lookup. Polygon is an ordered array of [longitude, latitude] pairs. */
+export function pointInTerritory(point, polygon) {
+  assertCoordinate(point, "customer location");
+  if (!Array.isArray(polygon) || polygon.length < 3) throw new TypeError("territory polygon requires at least three coordinate pairs");
+  for (const pair of polygon) {
+    if (!Array.isArray(pair) || pair.length !== 2 || !validCoordinate(pair[0], -180, 180) || !validCoordinate(pair[1], -90, 90)) {
+      throw new TypeError("territory polygon coordinates must be [longitude, latitude] pairs");
+    }
+  }
+  const x = point.longitude, y = point.latitude;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i], [xj, yj] = polygon[j];
+    const intersects = ((yi > y) !== (yj > y)) &&
+      (x < (xj - xi) * (y - yi) / ((yj - yi) || Number.EPSILON) + xi);
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+/** Assign a customer to the first matching active territory; overlaps are reported, not silently hidden. */
+export function assignCustomerTerritory(customer, territories) {
+  if (!customer || !cleanText(customer.id, 120)) throw new TypeError("customer id is required");
+  assertCoordinate(customer.location, "customer location");
+  if (!Array.isArray(territories)) throw new TypeError("territories must be an array");
+  const matches = territories.filter(t => t && t.active !== false && pointInTerritory(customer.location, t.polygon));
+  if (matches.length > 1) return { customerId: customer.id, territoryId: null, status: "ambiguous", matchingTerritoryIds: matches.map(t => cleanText(t.id, 120)) };
+  if (!matches.length) return { customerId: customer.id, territoryId: null, status: "unassigned", matchingTerritoryIds: [] };
+  return { customerId: customer.id, territoryId: cleanText(matches[0].id, 120), status: "assigned", matchingTerritoryIds: [cleanText(matches[0].id, 120)] };
+}
+
+/** Build route plans per territory and rep; routes are straight-line estimates, not road directions. */
+export function planTerritoryRoutes(assignments, visits, startLocations = {}) {
+  if (!Array.isArray(assignments) || !Array.isArray(visits)) throw new TypeError("assignments and visits must be arrays");
+  const assignmentByCustomer = new Map(assignments.filter(a => a.status === "assigned" && a.territoryId).map(a => [a.customerId, a.territoryId]));
+  const groups = new Map();
+  for (const visit of visits) {
+    const territoryId = assignmentByCustomer.get(visit.customerId);
+    if (!territoryId) continue;
+    const repId = cleanText(visit.repId, 120) || "unassigned-rep";
+    const key = territoryId + "::" + repId;
+    if (!groups.has(key)) groups.set(key, { territoryId, repId, visits: [] });
+    groups.get(key).visits.push(visit);
+  }
+  return [...groups.values()].map(group => {
+    const start = startLocations[group.repId];
+    if (!start) return { ...group, route: null, status: "start_location_required" };
+    return { ...group, route: planVisitRoute(group.visits, start), status: "planned" };
+  });
+}
