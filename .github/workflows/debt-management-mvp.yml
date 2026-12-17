@@ -53,6 +53,13 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-access-policy.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/private-document-storage.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-retention-policy.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-retention-execution.test.ts
+      - name: Type-check document retention execution
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/document-retention-policy.ts
+          products/izakhono-debt-management/src/document-retention-execution.ts
       - name: Type-check document storage and retention
         run: >-
           npx --yes --package typescript@5.9.2 tsc --noEmit --strict
@@ -132,6 +139,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/004_authentication.sql
+      - name: Apply document retention migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/005_document_retention.sql
       - name: Grant limited test-role access
         env:
           PGPASSWORD: postgres
@@ -146,6 +157,8 @@ jobs:
           GRANT SELECT, INSERT, UPDATE ON workflow_events TO debt_rls_test;
           GRANT SELECT, INSERT, UPDATE ON user_credentials, mfa_factors, mfa_recovery_codes, auth_sessions, auth_one_time_tokens TO debt_rls_test;
           GRANT SELECT, INSERT, UPDATE ON auth_security_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON account_documents TO debt_rls_test;
+          GRANT SELECT, INSERT ON document_retention_events TO debt_rls_test;
           GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
           SQL
       - name: Verify tenant isolation under non-superuser role
@@ -160,3 +173,7 @@ jobs:
         env:
           PGPASSWORD: test-only-password
         run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/004_authentication.sql
+      - name: Verify document retention tenant isolation and deletion guards
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/005_document_retention.sql
