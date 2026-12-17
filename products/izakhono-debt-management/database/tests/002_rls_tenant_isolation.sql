@@ -117,6 +117,8 @@ BEGIN
       WHERE le.account_id = a.id
         AND le.organisation_id = c.organisation_id
         AND le.entry_type = 'payment'
+        AND le.created_at >= CURRENT_DATE - INTERVAL '1 day'
+        AND le.created_at < CURRENT_DATE + INTERVAL '1 day'
     ) AS payments ON true
     WHERE c.organisation_id = tenant_b
       AND c.created_at >= CURRENT_DATE - INTERVAL '1 day'
