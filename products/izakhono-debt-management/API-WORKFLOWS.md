@@ -143,3 +143,14 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - Quarantined, unscanned, infected or malformed documents are unavailable. Legal-hold status does not block authorised reading; it blocks deletion/retention expiry in the storage lifecycle and must be enforced separately.
 - This policy returns an internal object locator to a trusted storage adapter. Never return object keys, bucket paths or permanent URLs to browsers. The adapter must authorise each request, issue short-lived single-object signed URLs only after checks, keep buckets private, encrypt at rest/in transit, scan uploads, verify checksums and audit downloads.
 - The policy does not implement upload, object storage, signed URL issuance, deletion, retention scheduling or malware scanning. Those require a separately tested private-storage adapter and operational controls.
+
+
+## PostgreSQL creditor reporting adapter
+
+- `src/postgres-creditor-reporting-adapter.ts` now implements the reporting transaction contract against a PostgreSQL-compatible pool interface.
+- It validates session tenant/actor identifiers as UUIDs, begins a transaction, sets `app.tenant_id` and `app.actor_id` using parameterised transaction-local `set_config(..., true)`, and runs a parameterised case/account/ledger aggregate query under RLS.
+- The report query scopes cases to the verified tenant and requested date range, maps terminal case states to `settled` and other active states to `open`, reads the account's verified outstanding balance and sums payment ledger entries. Missing verified balances are invalid report data, not zero balances.
+- The audit event is inserted into the append-only `audit_events` table in the same transaction. A failed report or audit write causes rollback; the connection is released on every path.
+- The adapter does not create or resolve authentication sessions. A production server must inject a real identity-provider session resolver, require MFA, use a dedicated non-superuser/NOBYPASSRLS/non-owner database role and keep all database credentials server-side.
+- The fake-pool tests prove adapter orchestration and SQL parameter scope only. A PostgreSQL CI integration suite with seeded tenant fixtures, cross-tenant read/write tests, rollback tests and the restricted production-like role remains required.
+- The accounting interpretation of `accounts.verified_balance` and `ledger_entries.entry_type = 'payment'` must be confirmed by finance/legal reviewers before any operational reporting is relied upon.
