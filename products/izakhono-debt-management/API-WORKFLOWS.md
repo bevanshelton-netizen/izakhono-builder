@@ -101,3 +101,12 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - Dashboard payloads contain no debtor identity, contact details, account-level rows, document references or free-text notes. Do not add drill-down links that reveal account records without a separate authorised endpoint and audit event.
 - The dashboard view model is not a browser API, database query or live dashboard. Integration must validate report provenance, tenant ownership, date range, response caching and export permissions at the server boundary.
 - Tests: `src/creditor-dashboard.test.ts`.
+
+
+## Creditor reporting API orchestration
+- `src/creditor-reporting-api.ts` defines the server-handler boundary for `GET /api/creditors/reports`. The browser supplies only `from` and `to`; user identity, role and creditor organisation are derived from the authenticated server session.
+- The handler rejects missing sessions, inactive users, missing MFA and roles outside `creditor_admin`, `creditor_viewer` and `auditor` before querying data. It validates the ISO date window before database access.
+- The repository adapter receives the organisation ID exclusively from the resolved session, together with the date window. The concrete adapter must use parameterised queries and enforce database RLS; the policy contract does not itself implement SQL or RLS.
+- The report is returned only after the audit writer confirms durable persistence. Query errors, invalid data and audit failures fail closed; an audit failure never returns dashboard data.
+- Tests in `src/creditor-reporting-api.test.ts` verify session rejection, role/MFA gates, tenant-scoped query arguments, date validation before query and audit-before-response ordering.
+- This module remains framework-neutral orchestration code. It is not a deployed route, authentication provider, database adapter or production dashboard.
