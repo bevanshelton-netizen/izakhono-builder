@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { getCreditorDashboard, type CreditorReportingDependencies, type ReportingSession } from "./creditor-reporting-api";
 import type { CreditorReportCase } from "./creditor-reporting";
 
-const session: ReportingSession = {
+async function main() {\nconst session: ReportingSession = {
   userId: "user-a", organisationId: "tenant-a", role: "creditor_admin", active: true, mfaEnrolled: true,
 };
 const rows: CreditorReportCase[] = [
@@ -47,7 +47,7 @@ assert.equal(noMfa.calls.length, 0);
 const invalidPeriod = deps();
 assert.deepEqual(await getCreditorDashboard({ from: "2026-02-30", to: "2026-12-31" }, invalidPeriod.dependencies),
   { ok: false, status: 422, reason: "INVALID_PERIOD" });
-assert.deepEqual(invalidPeriod.calls, ["query"]);
+assert.deepEqual(invalidPeriod.calls, []);
 
 const auditFailure = deps({ appendAudit: async () => false });
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, auditFailure.dependencies),
@@ -56,4 +56,4 @@ assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-3
 const queryFailure = deps({ queryCases: async () => { throw new Error("db unavailable"); } });
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, queryFailure.dependencies),
   { ok: false, status: 500, reason: "REPORT_FAILED" });
-console.log("creditor-reporting-api: 12 assertions passed");
+console.log("creditor-reporting-api: 12 assertions passed");\n}\n\nmain().catch((error) => { console.error(error); process.exitCode = 1; });
