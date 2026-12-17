@@ -177,3 +177,11 @@ See AUTHENTICATION-AND-MFA.md for the debt-owned durable authentication design, 
 ## Creditor report export policy
 
 The pure policy module `src/creditor-export-policy.ts` is the mandatory authorisation gate before any export implementation is called. It allows only active creditor administrators or auditors with MFA verified within five minutes, exact server-derived tenant scope, unique approved aggregate fields, and a date range no longer than 366 days. Account-level data and unrecognised fields are rejected. The decision includes an audit-event payload; the trusted runtime must persist that event before generating or returning an export. The module does not create files, query data, or persist audit events. Export storage, encryption, expiry, download authorisation, rate limits, and audit persistence remain integration requirements.
+
+
+## Private document storage orchestration
+
+- `src/private-document-storage.ts` defines a storage-port contract for private quarantine upload, malware scanning, promotion of clean objects, and short-lived signed reads. The orchestration persists quarantined metadata before scanning and does not promote infected, failed or pending scans.
+- Downloads resolve metadata using the server-derived organisation scope, apply the document access policy, persist the download audit event, and only then request a single-object signed URL capped at 60 seconds. Audit failure prevents URL issuance. Browser-supplied object keys are never accepted.
+- `src/private-document-storage.test.ts` covers clean upload ordering, infected-file quarantine, cross-tenant denial, audit-before-URL ordering, and the 60-second URL cap.
+- This is a tested orchestration contract, not a production storage provider. A real adapter must implement private bucket policies, server-side encryption, TLS, checksum verification against bytes actually stored, content sniffing (not just declared MIME type), upload size limits, malware scanner isolation, safe object promotion, signed URL revocation/expiry, backup/retention/legal-hold enforcement, and tenant-scoped database access. Provider credentials remain server-side. Do not enable real uploads until these controls and an independent security review are complete.
