@@ -15,6 +15,8 @@
     "@aws-sdk/client-s3": "3.1189.0"
   },
   "overrides": {
-    "bowser": "2.14.1"
+    "bowser": "2.14.1",
+    "@aws-sdk/credential-provider-env": "3.972.89",
+    "@aws-sdk/credential-provider-sso": "3.973.32"
   }
 }
