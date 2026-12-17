@@ -17,6 +17,8 @@ export type SessionDecision =
   | { allowed: true; actor: { userId: string; organisationId: string; role: DebtSessionRole; active: true; mfaEnrolled: true } }
   | { allowed: false; reason: "SESSION_INVALID" | "SESSION_EXPIRED" | "ACCOUNT_NOT_ACTIVE" | "MFA_REQUIRED" | "MFA_STALE" | "SESSION_REVOKED" | "SESSION_VERSION_MISMATCH" | "STEP_UP_REQUIRED" };
 
+const ALLOWED_ROLES = new Set<DebtSessionRole>(["compliance_officer", "supervisor", "collector", "finance", "auditor", "creditor_admin", "creditor_viewer"]);
+
 /** Post-verification policy only. A trusted adapter must verify the cryptographic session,
  * load current account/session state from durable storage, and pass verified claims here.
  * This function does not verify credentials, TOTP or JWTs. */
@@ -25,9 +27,11 @@ export function assessVerifiedDebtSession(session: VerifiedDebtSession | null, n
   if (!session || !session.actorId.trim() || !session.tenantId.trim() ||
       !Number.isFinite(now) || !Number.isFinite(session.issuedAt) ||
       !Number.isFinite(session.expiresAt) || session.expiresAt <= session.issuedAt ||
+      !ALLOWED_ROLES.has(session.role) ||
       session.issuedAt > now + 60_000) return { allowed: false, reason: "SESSION_INVALID" };
   if (session.revoked) return { allowed: false, reason: "SESSION_REVOKED" };
-  if (!Number.isInteger(session.sessionVersion) || !Number.isInteger(session.currentSessionVersion) ||
+  if (!Number.isSafeInteger(session.sessionVersion) || session.sessionVersion <= 0 ||
+      !Number.isSafeInteger(session.currentSessionVersion) || session.currentSessionVersion <= 0 ||
       session.sessionVersion !== session.currentSessionVersion) return { allowed: false, reason: "SESSION_VERSION_MISMATCH" };
   if (session.expiresAt <= now) return { allowed: false, reason: "SESSION_EXPIRED" };
   if (session.accountStatus !== "active") return { allowed: false, reason: "ACCOUNT_NOT_ACTIVE" };
