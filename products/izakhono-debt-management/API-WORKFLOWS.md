@@ -157,3 +157,8 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 
 - `src/creditor-reporting-http.ts` exposes a framework-neutral GET handler for the aggregate dashboard. It accepts only `from` and `to` query parameters, ignores tenant/actor/role values supplied in the URL, rejects other HTTP methods, and sets private no-store and basic response-hardening headers.
 - The handler is not yet mounted as a public/private production route. The hosting application must inject the trusted server session resolver and mount it behind same-origin authentication, CSRF protections appropriate to the application, rate limits and access logging.
+
+
+## Authentication and MFA implementation contract
+
+See AUTHENTICATION-AND-MFA.md for the debt-owned durable authentication design, mandatory TOTP/recovery/session requirements, five-minute step-up policy and integration acceptance tests. The current session policy is deliberately post-verification only: it does not authenticate passwords, verify TOTP or JWT signatures, persist sessions, or issue cookies. Do not mount private reporting routes until a trusted server-side resolver and the listed security controls exist.
