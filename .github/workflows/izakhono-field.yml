@@ -28,7 +28,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run domain acceptance tests
+      - name: Check domain and API syntax
+        working-directory: products/izakhono-field
+        run: npm run check
+      - name: Run domain and API acceptance tests
         working-directory: products/izakhono-field
         run: npm test
       - name: Check PWA JavaScript syntax
