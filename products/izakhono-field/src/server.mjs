@@ -1,0 +1,186 @@
+import http from "node:http";
+import crypto from "node:crypto";
+import path from "node:path";
+import { promises as fs } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ALLOWED_EVENTS = new Set(["customer.created", "visit.planned", "visit.completed", "order.draft"]);
+const MAX_BODY = 512 * 1024;
+const clean = (value, max = 160) => String(value ?? "").trim().slice(0, max);
+const sha256 = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+const equal = (a, b) => {
+  const left = Buffer.from(String(a || ""));
+  const right = Buffer.from(String(b || ""));
+  return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
+};
+const json = (res, status, value) => {
+  const body = JSON.stringify(value);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer"
+  });
+  res.end(body);
+};
+
+async function readBody(req) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw Object.assign(new Error("request body too large"), { status: 413 });
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw Object.assign(new Error("invalid JSON body"), { status: 400 }); }
+}
+
+function parseStaff(staff) {
+  if (Array.isArray(staff)) return staff;
+  if (typeof staff === "string" && staff.trim()) {
+    try {
+      const parsed = JSON.parse(staff);
+      return Array.isArray(parsed) ? parsed : parsed.staff || [];
+    } catch {
+      throw new Error("FIELD_STAFF_JSON must be valid JSON");
+    }
+  }
+  return [];
+}
+
+function actorFor(req, staff) {
+  const authorization = req.headers.authorization || "";
+  if (!authorization.startsWith("Bearer ")) return null;
+  const tokenHash = sha256(authorization.slice(7));
+  return staff.find(row => row.token_sha256 && equal(tokenHash, row.token_sha256)) || null;
+}
+
+function allowedScope(actor, entityId, platformId) {
+  const scopes = Array.isArray(actor.scopes) ? actor.scopes : [];
+  return scopes.some(scope =>
+    (scope.entity_id === "*" || scope.entity_id === entityId) &&
+    (scope.platform_id === "*" || scope.platform_id === platformId)
+  );
+}
+
+function validateEvent(event) {
+  const eventId = clean(event?.id || event?.eventId);
+  const type = clean(event?.type || event?.eventType, 80);
+  if (!eventId) return { error: "event id is required" };
+  if (!ALLOWED_EVENTS.has(type)) return { error: "event type is not supported" };
+  if (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload)) {
+    return { error: "event payload must be an object" };
+  }
+  if (type === "customer.created" && !clean(event.payload.name, 200)) {
+    return { error: "customer.created requires a customer name" };
+  }
+  if (type === "visit.planned" && !clean(event.payload.customerId, 160)) {
+    return { error: "visit.planned requires customerId" };
+  }
+  if (type === "visit.completed" && (!clean(event.payload.customerId, 160) || !clean(event.payload.outcome, 80))) {
+    return { error: "visit.completed requires customerId and outcome" };
+  }
+  if (type === "order.draft") {
+    if (!clean(event.payload.customerId, 160) || !Array.isArray(event.payload.lines) || !event.payload.lines.length) {
+      return { error: "order.draft requires customerId and at least one line" };
+    }
+    if (event.payload.status && !["draft_pending_submission", "pending_review", "Draft only", "Pending review"].includes(event.payload.status)) {
+      return { error: "order.draft cannot set a confirmed or fulfilled status" };
+    }
+  }
+  return { eventId, type };
+}
+
+export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], dataFile = process.env.FIELD_DATA_FILE || path.resolve("field-events.json") } = {}) {
+  const staffRows = parseStaff(staff);
+  let writeChain = Promise.resolve();
+
+  async function readStore() {
+    try {
+      const parsed = JSON.parse(await fs.readFile(dataFile, "utf8"));
+      return { events: Array.isArray(parsed.events) ? parsed.events : [] };
+    } catch (error) {
+      if (error.code === "ENOENT") return { events: [] };
+      throw error;
+    }
+  }
+
+  async function writeStore(store) {
+    writeChain = writeChain.then(async () => {
+      await fs.mkdir(path.dirname(dataFile), { recursive: true });
+      const temp = dataFile + "." + process.pid + ".tmp";
+      await fs.writeFile(temp, JSON.stringify(store, null, 2), { mode: 0o600 });
+      await fs.rename(temp, dataFile);
+    });
+    return writeChain;
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    if (req.method === "GET" && url.pathname === "/health") {
+      return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
+    }
+    if (req.method !== "POST" || url.pathname !== "/api/field/sync") {
+      return json(res, 404, { error: "not found" });
+    }
+    try {
+      const entityId = clean(req.headers["x-entity-id"], 120);
+      const platformId = clean(req.headers["x-platform-id"], 120);
+      if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
+      const actor = actorFor(req, staffRows);
+      if (!actor) return json(res, 401, { error: "unauthorized" });
+      if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
+      if (!["owner", "admin", "manager", "field_rep", "rep"].includes(clean(actor.role, 40).toLowerCase())) {
+        return json(res, 403, { error: "field sync permission denied" });
+      }
+      const body = await readBody(req);
+      if (!Array.isArray(body.events) || body.events.length > 100) {
+        return json(res, 400, { error: "events must be an array containing no more than 100 items" });
+      }
+      const store = await readStore();
+      const accepted = [];
+      const duplicates = [];
+      const rejected = [];
+      for (const event of body.events) {
+        const valid = validateEvent(event);
+        if (valid.error) {
+          rejected.push({ id: clean(event?.id || event?.eventId) || null, reason: valid.error });
+          continue;
+        }
+        const duplicate = store.events.some(row =>
+          row.entity_id === entityId && row.platform_id === platformId && row.event_id === valid.eventId
+        );
+        if (duplicate) {
+          duplicates.push(valid.eventId);
+          continue;
+        }
+        const record = {
+          entity_id: entityId,
+          platform_id: platformId,
+          event_id: valid.eventId,
+          event_type: valid.type,
+          actor_id: clean(actor.id || actor.name, 120),
+          payload: event.payload,
+          received_at: new Date().toISOString(),
+          state: "accepted"
+        };
+        store.events.push(record);
+        accepted.push(valid.eventId);
+      }
+      if (accepted.length) await writeStore(store);
+      return json(res, 200, { accepted, duplicates, rejected, note: "Order events are accepted as drafts only; this API does not submit orders to an ERP." });
+    } catch (error) {
+      return json(res, error.status || 500, { error: error.status ? error.message : "internal server error" });
+    }
+  });
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const port = Number(process.env.PORT || 8091);
+  const host = process.env.HOST || "127.0.0.1";
+  const server = createFieldServer();
+  server.listen(port, host, () => process.stdout.write("IZAKHONO FIELD API listening on " + host + ":" + port + "\n"));
+}
