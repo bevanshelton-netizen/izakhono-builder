@@ -22,7 +22,7 @@ export interface DocumentMetadata {
 }
 export type DocumentAccessResult =
   | { ok: true; documentId: string; organisationId: string; objectKey: string }
-  | { ok: false; reason: "ACTOR_NOT_AUTHORISED" | "TENANT_SCOPE_MISMATCH" | "DOCUMENT_UNAVAILABLE" | "RETENTION_HOLD" };
+  | { ok: false; reason: "ACTOR_NOT_AUTHORISED" | "TENANT_SCOPE_MISMATCH" | "DOCUMENT_UNAVAILABLE" };
 
 /** Returns an opaque storage locator only after server-side access checks; never returns a public URL. */
 export function authoriseDocumentRead(actor: DocumentActor, document: DocumentMetadata): DocumentAccessResult {
@@ -39,12 +39,6 @@ export function authoriseDocumentRead(actor: DocumentActor, document: DocumentMe
       !Number.isSafeInteger(document.sizeBytes) || document.sizeBytes <= 0 ||
       !["application/pdf", "image/jpeg", "image/png"].includes(document.contentType)) {
     return { ok: false, reason: "DOCUMENT_UNAVAILABLE" };
-  }
-  if (document.legalHold) return { ok: false, reason: "RETENTION_HOLD" };
-  if (document.retentionUntil) {
-    const until = Date.parse(document.retentionUntil);
-    if (!Number.isFinite(until)) return { ok: false, reason: "DOCUMENT_UNAVAILABLE" };
-    if (until > Date.now()) return { ok: false, reason: "RETENTION_HOLD" };
   }
   return { ok: true, documentId: document.id, organisationId: document.organisationId, objectKey: document.objectKey };
 }
