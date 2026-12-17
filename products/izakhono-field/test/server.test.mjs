@@ -82,3 +82,34 @@ test("server validates order quantities and line totals", async () => {
   assert.equal(result.accepted.length, 0);
   assert.equal(result.rejected.length, 2);
 });
+
+
+test("manager summary is tenant-scoped and reports drafts as drafts", async () => {
+  const event = { id: "evt-summary-order", type: "order.draft", payload: {
+    customerId: "cust-1", totalMinor: 2500,
+    lines: [{ productId: "sku-1", quantity: 1, unitPriceMinor: 2500, lineTotalMinor: 2500 }]
+  } };
+  await fetch(base + "/api/field/sync", { method: "POST", headers, body: JSON.stringify({ events: [event] }) });
+  const managerHeaders = { ...headers, authorization: "Bearer " + token };
+  const summary = await fetch(base + "/api/field/summary", { headers: managerHeaders });
+  assert.equal(summary.status, 403); // field representatives cannot access manager reporting
+  const managerServer = createFieldServer({
+    dataFile,
+    staff: [{ id: "manager-01", role: "manager", token_sha256: hash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }]
+  });
+  await new Promise(resolve => managerServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const managerBase = "http://127.0.0.1:" + managerServer.address().port;
+    const response = await fetch(managerBase + "/api/field/summary", { headers: managerHeaders });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.entityId, "entity-a");
+    assert.equal(result.orderDraftCount, 1);
+    assert.equal(result.orderDraftValueMinor, 2500);
+    assert.equal(result.note.includes("not confirmed sales"), true);
+    const otherTenant = await fetch(managerBase + "/api/field/summary", { headers: { ...managerHeaders, "x-entity-id": "entity-b" } });
+    assert.equal(otherTenant.status, 403);
+  } finally {
+    await new Promise(resolve => managerServer.close(resolve));
+  }
+});
