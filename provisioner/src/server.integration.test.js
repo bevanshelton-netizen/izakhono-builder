@@ -17,18 +17,22 @@ let authPort;
 let appPort;
 let childOutput = '';
 
-async function freePort() {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address();
-  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-  return port;
+async function freePort(excludedPorts = []) {
+  while (true) {
+    const server = net.createServer();
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address();
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    if (!excludedPorts.includes(port)) return port;
+  }
 }
 
 before(async () => {
   authPort = await freePort();
-  appPort = await freePort();
+  // freePort releases its temporary listener; explicitly exclude the first
+  // port so the auth stub and application server cannot select the same one.
+  appPort = await freePort([authPort]);
 
   authServer = http.createServer((req, res) => {
     if (req.url !== '/auth/v1/user') {
@@ -36,7 +40,7 @@ before(async () => {
       return;
     }
 
-    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    const token = req.headers.authorization?.replace(/^Bearer\\s+/i, '');
     if (token === 'operator-token') {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
         id: 'operator-1',
