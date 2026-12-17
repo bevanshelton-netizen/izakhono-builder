@@ -2,7 +2,7 @@
 
 ## Authentication and tenant scope
 
-Production can use the IZAKHONO FORTRESS identity authority through the live session introspection endpoint. Configure `FORTRESS_IDENTITY_SESSION_URL` to the same-origin `/api/fortress/session` route and `FIELD_IDENTITY_MAP` as a protected JSON array mapping `principal_id`, `tenant_id`, `entity_id`, `platform_id`, and FIELD `role`. FIELD sends only the HttpOnly `__Host-izakhono_session` cookie to FORTRESS for live session validation; it does not read or persist access tokens in browser storage. Unknown principals, tenant mismatches, unavailable identity service and unmapped roles fail closed. FORTRESS roles must be explicitly mapped to FIELD permissions; they are not implicitly interchangeable.
+Production can use the IZAKHONO FORTRESS identity authority through the live session introspection endpoint. Configure `FORTRESS_IDENTITY_SESSION_URL` to the FORTRESS API `/api/v1/auth/session` endpoint and `FIELD_IDENTITY_MAP` as a protected JSON array mapping `principal_id`, `tenant_id`, `entity_id`, `platform_id`, and FIELD `role`. FIELD sends only the HttpOnly `__Host-izakhono_session` cookie to FORTRESS for live session validation; it does not read or persist access tokens in browser storage. Unknown principals, tenant mismatches, unavailable identity service and unmapped roles fail closed. FORTRESS roles must be explicitly mapped to FIELD permissions; they are not implicitly interchangeable.
 
 For FORTRESS-cookie writes, the browser must send the readable `__Host-izakhono_csrf` cookie value in `X-CSRF-Token` and a same-origin HTTPS Origin. The legacy hashed bearer-token staff configuration remains available for isolated development and service accounts when the FORTRESS adapter is not configured.
 
