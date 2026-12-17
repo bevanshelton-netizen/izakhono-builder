@@ -14,7 +14,7 @@ function deps(overrides: Partial<CreditorReportingDependencies> = {}) {
   const base: CreditorReportingDependencies = {
     resolveSession: async () => session,
     queryCases: async (scope) => { calls.push("query"); assert.deepEqual(scope, { organisationId: "tenant-a", from: "2026-12-01", to: "2026-12-31" }); return rows; },
-    appendAudit: async (event) => { calls.push("audit"); assert.equal(event.organisationId, "tenant-a"); return true; },
+    appendAudit: async (event) => { calls.push("audit"); assert.deepEqual(event, { eventId: "evt-report", actorUserId: "user-a", organisationId: "tenant-a", action: "creditor.report_generated", occurredAt: "2026-12-17T04:00:00Z" }); return true; },
     createEventId: () => "evt-report",
     now: () => "2026-12-17T04:00:00Z",
   };
@@ -39,6 +39,11 @@ const wrongRole = deps({ resolveSession: async () => ({ ...session, role: "colle
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, wrongRole.dependencies),
   { ok: false, status: 403, reason: "FORBIDDEN" });
 assert.equal(wrongRole.calls.length, 0);
+
+const inactive = deps({ resolveSession: async () => ({ ...session, active: false }) });
+assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, inactive.dependencies),
+  { ok: false, status:  403, reason: "FORBIDDEN" });
+assert.equal(inactive.calls.length, 0);
 
 const noMfa = deps({ resolveSession: async () => ({ ...session, mfaEnrolled: false }) });
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, noMfa.dependencies),
@@ -71,10 +76,14 @@ if (hostileResult.ok) {
     [{ currency: "ZAR", minorUnits: 5000 }]);
 }
 
+const auditThrows = deps({ appendAudit: async () => { throw new Error("audit unavailable"); } });
+assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, auditThrows.dependencies),
+  { ok: false, status: 500, reason: "AUDIT_UNAVAILABLE" });
+
 const queryFailure = deps({ queryCases: async () => { throw new Error("db unavailable"); } });
 assert.deepEqual(await getCreditorDashboard({ from: "2026-12-01", to: "2026-12-31" }, queryFailure.dependencies),
   { ok: false, status: 500, reason: "REPORT_FAILED" });
-console.log("creditor-reporting-api: 12 assertions passed");
+console.log("creditor-reporting-api: 16 assertions passed");
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
