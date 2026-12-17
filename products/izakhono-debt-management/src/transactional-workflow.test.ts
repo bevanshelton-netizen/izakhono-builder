@@ -38,7 +38,8 @@ async function main() {
   assert.equal(runner.state.status, "approved_for_eligibility_check");
   assert.equal(runner.events.length, 1);
 
-  const replay = await persistWorkflowDecision(runner, { expectedStatus: "under_review", nextStatus: "approved_for_eligibility_check", event });
+  const replayEvent = { ...event, occurredAt: "2026-12-17T04:00:00Z" };
+  const replay = await persistWorkflowDecision(runner, { expectedStatus: "under_review", nextStatus: "approved_for_eligibility_check", event: replayEvent });
   assert.equal(replay.ok, true);
   assert.equal(replay.ok && replay.replayed, true);
   assert.equal(runner.events.length, 1);
