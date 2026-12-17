@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { createDocumentDownload, quarantineAndScanDocument, type DocumentStorageDependencies } from "./private-document-storage";
+import { createDocumentDownload, quarantineAndScanDocument, sha256Hex, type DocumentStorageDependencies } from "./private-document-storage";
 import type { DocumentActor, DocumentMetadata } from "./document-access-policy";
 
 const actor: DocumentActor = { userId: "user-a", organisationId: "tenant-a", role: "creditor_admin", active: true, mfaEnrolled: true };
@@ -14,7 +14,7 @@ async function main() {
   let scan: "clean" | "infected" | "error" = "clean";
   const deps: DocumentStorageDependencies = {
     storage: {
-      async putInQuarantine(input) { events.push("quarantine"); return { objectKey: "quarantine/key", sha256: "a".repeat(64), sizeBytes: input.bytes.byteLength, contentType: input.declaredContentType }; },
+      async putInQuarantine(input) { events.push("quarantine"); return { objectKey: "quarantine/key", sha256: await sha256Hex(input.bytes), sizeBytes: input.bytes.byteLength, contentType: input.declaredContentType }; },
       async scan() { events.push("scan"); return scan; },
       async promoteCleanObject() { events.push("promote"); return { objectKey: "private/tenant-a/doc-a" }; },
       async createShortLivedReadUrl(input) { events.push("url"); assert.equal(input.expiresInSeconds, 60); return "https://storage.example/signed"; },
@@ -27,7 +27,10 @@ async function main() {
     audit: { async append() { events.push("audit"); } },
     now: () => new Date("2026-12-17T00:00:00Z"),
   };
-  const uploaded = await quarantineAndScanDocument(deps, { actor, uploadId: "upload-a", documentId: "doc-a", subjectId: "case-a", bytes: new Uint8Array([1,2,3,4]), contentType: "application/pdf", classification: "restricted" });
+  const wrongSignature = await quarantineAndScanDocument(deps, { actor, uploadId: "upload-x", documentId: "doc-x", subjectId: "case-x", bytes: new Uint8Array([1,2,3]), contentType: "application/pdf", classification: "restricted" });
+  assert.deepEqual(wrongSignature, { ok: false, reason: "INVALID_INPUT" });
+  assert.equal(events.length, 0);
+  const uploaded = await quarantineAndScanDocument(deps, { actor, uploadId: "upload-a", documentId: "doc-a", subjectId: "case-a", bytes: new Uint8Array([0x25,0x50,0x44,0x46,0x2d]), contentType: "application/pdf", classification: "restricted" });
   assert.deepEqual(uploaded, { ok: true, documentId: "doc-a", scan: "clean" });
   assert.deepEqual(events.slice(0, 4), ["quarantine", "insert-quarantine", "scan", "promote"]);
   events.length = 0;
@@ -45,9 +48,9 @@ async function main() {
   assert.deepEqual(events, ["find", "audit-failed"]);
   events.length = 0;
   scan = "infected";
-  const infected = await quarantineAndScanDocument(deps, { actor, uploadId: "upload-b", documentId: "doc-b", subjectId: "case-b", bytes: new Uint8Array([1]), contentType: "application/pdf", classification: "confidential" });
+  const infected = await quarantineAndScanDocument(deps, { actor, uploadId: "upload-b", documentId: "doc-b", subjectId: "case-b", bytes: new Uint8Array([0x25,0x50,0x44,0x46,0x2d]), contentType: "application/pdf", classification: "confidential" });
   assert.deepEqual(infected, { ok: false, reason: "SCAN_FAILED" });
   assert.equal(events.includes("promote"), false);
-  console.log("private-document-storage: 5 scenarios passed");
+  console.log("private-document-storage: 6 scenarios passed");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
