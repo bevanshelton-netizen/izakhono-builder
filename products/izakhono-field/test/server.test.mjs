@@ -261,3 +261,46 @@ test("FIELD session endpoint returns only the authenticated mapped scope", async
     });
   } finally { await new Promise(resolve => sessionServer.close(resolve)); }
 });
+
+test("manager territories are stored and isolated by entity and platform", async () => {
+  const managerHash = crypto.createHash("sha256").update("territory-manager-token").digest("hex");
+  const territoryFile = path.join(tempDir, "territories.json");
+  const manager = createFieldServer({ dataFile: territoryFile, staff: [
+    { id: "manager-a", role: "manager", token_sha256: managerHash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] },
+    { id: "manager-b", role: "manager", token_sha256: crypto.createHash("sha256").update("territory-manager-b").digest("hex"), scopes: [{ entity_id: "entity-b", platform_id: "platform-a" }] }
+  ] });
+  await new Promise(resolve => manager.listen(0, "127.0.0.1", resolve));
+  try {
+    const root = "http://127.0.0.1:" + manager.address().port + "/api/field/territories";
+    const h = { authorization: "Bearer territory-manager-token", "content-type": "application/json", "x-entity-id": "entity-a", "x-platform-id": "platform-a" };
+    const polygon = [[27.9,-26.3],[28.1,-26.3],[28.1,-26.1],[27.9,-26.1]];
+    const created = await fetch(root, { method: "POST", headers: h, body: JSON.stringify({ name: "Johannesburg West", repId: "rep-01", polygon, startLocation: { latitude: -26.2, longitude: 28.0 } }) });
+    assert.equal(created.status, 201);
+    const { territory } = await created.json();
+    assert.equal(territory.repId, "rep-01");
+    assert.equal(territory.polygon.length, 4);
+    const listed = await fetch(root, { headers: h });
+    assert.equal((await listed.json()).territories.length, 1);
+    const duplicate = await fetch(root, { method: "POST", headers: h, body: JSON.stringify({ name: "Johannesburg West", repId: "rep-02", polygon }) });
+    assert.equal(duplicate.status, 409);
+    const invalid = await fetch(root, { method: "POST", headers: h, body: JSON.stringify({ name: "Bad polygon", repId: "rep-02", polygon: [[1,2],[999,2],[1,3]] }) });
+    assert.equal(invalid.status, 400);
+    const crossTenant = await fetch(root, { headers: { ...h, "x-entity-id": "entity-b", authorization: "Bearer territory-manager-b" } });
+    assert.equal((await crossTenant.json()).territories.length, 0);
+    const removed = await fetch(root + "/" + territory.id, { method: "DELETE", headers: h });
+    assert.equal(removed.status, 200);
+    assert.equal((await (await fetch(root, { headers: h })).json()).territories.length, 0);
+  } finally { await new Promise(resolve => manager.close(resolve)); }
+});
+
+test("field representatives cannot read or mutate manager territories", async () => {
+  const rootServer = createFieldServer({ dataFile: path.join(tempDir, "rep-territories.json"), staff: [
+    { id: "rep-territory", role: "field_rep", token_sha256: hash, scopes: [{ entity_id: "entity-a", platform_id: "platform-a" }] }
+  ] });
+  await new Promise(resolve => rootServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const root = "http://127.0.0.1:" + rootServer.address().port + "/api/field/territories";
+    const response = await fetch(root, { headers });
+    assert.equal(response.status, 403);
+  } finally { await new Promise(resolve => rootServer.close(resolve)); }
+});
