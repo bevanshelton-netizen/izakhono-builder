@@ -37,3 +37,11 @@ Set FIELD_STAFF_JSON and FIELD_DATA_FILE, then run:
     node products/izakhono-field/src/server.mjs
 
 Default bind is 127.0.0.1:8091. Put the service behind the IZAKHONO-owned private network and FORTRESS/EDGE TLS route; do not expose the process directly to the public internet.
+
+## Shared territory administration
+
+- GET /api/field/territories — manager/admin/owner only; returns territories scoped to the authenticated entity and platform.
+- POST /api/field/territories — manager/admin/owner only; creates a territory with a unique name, representative ID, validated polygon and optional route starting coordinate.
+- DELETE /api/field/territories/{territory_id} — manager/admin/owner only; removes only a territory in the caller's entity/platform scope.
+
+FORTRESS-authenticated mutations require the same-origin HTTPS Origin and double-submit CSRF token. Territory data is persisted in the FIELD data store with entity/platform ownership, creator and creation timestamp. It is not stored in browser localStorage. Representative route previews in the PWA use locally cached customer coordinates and visit assignments; straight-line distance is an estimate, not road routing or live traffic.
