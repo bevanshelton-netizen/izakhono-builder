@@ -118,7 +118,7 @@ export function createFieldServer({ staff = process.env.FIELD_STAFF_JSON || [], 
   }
 
   async function writeStore(store) {
-    writeChain = writeChain.then(async () => {
+    writeChain = writeChain.catch(() => {}).then(async () => {
       await fs.mkdir(path.dirname(dataFile), { recursive: true });
       const temp = dataFile + "." + process.pid + ".tmp";
       await fs.writeFile(temp, JSON.stringify(store, null, 2), { mode: 0o600 });
