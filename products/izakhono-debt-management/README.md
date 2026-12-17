@@ -45,3 +45,8 @@ Open `index.html` in a browser. The page uses only local HTML, CSS and JavaScrip
 - Adapter tests use a fake PostgreSQL connection and verify parameterised tenant scope, transaction-local context, audit-before-commit, rollback on audit failure and refusal of malformed UUID session identifiers. They do not replace integration tests against a real PostgreSQL server.
 
 - `src/creditor-reporting-http.ts` exposes a framework-neutral GET handler with no-store response headers. It accepts only the report date range; query-string tenant, actor and role fields are ignored. The hosting application still has to mount this handler behind the trusted session resolver and same-origin security controls.
+
+
+## Authentication and MFA status
+
+The authentication and MFA implementation contract is in AUTHENTICATION-AND-MFA.md. A pure post-verification session policy and tests are present, but no credential provider, MFA enrollment/verification service, session issuer or production identity resolver is implemented. The private DEBT OS remains blocked until the integration acceptance tests and security review in that contract pass.
