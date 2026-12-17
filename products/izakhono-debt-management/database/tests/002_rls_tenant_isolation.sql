@@ -19,6 +19,7 @@ DECLARE
   visible_count integer;
   report_count integer;
   report_balance numeric;
+  report_paid numeric;
   denied boolean := false;
   forced_rls_count integer;
   policy_count integer;
@@ -105,8 +106,8 @@ BEGIN
   IF visible_count <> 0 THEN RAISE EXCEPTION 'RLS FAILURE: tenant B read tenant A ledger'; END IF;
 
   -- Execute the same aggregate shape used by the creditor reporting adapter.
-  SELECT count(*), COALESCE(SUM(a.verified_balance), 0)
-    INTO report_count, report_balance
+  SELECT count(*), COALESCE(SUM(a.verified_balance), 0), COALESCE(SUM(payments.paid_amount), 0)
+    INTO report_count, report_balance, report_paid
     FROM cases AS c
     INNER JOIN accounts AS a
       ON a.id = c.account_id AND a.organisation_id = c.organisation_id
@@ -120,8 +121,8 @@ BEGIN
     WHERE c.organisation_id = tenant_b
       AND c.created_at >= CURRENT_DATE - INTERVAL '1 day'
       AND c.created_at < CURRENT_DATE + INTERVAL '1 day';
-  IF report_count <> 1 OR report_balance <> 275.00 THEN
-    RAISE EXCEPTION 'REPORT RLS FAILURE: expected tenant B only (count %, balance %)', report_count, report_balance;
+  IF report_count <> 1 OR report_balance <> 275.00 OR report_paid <> 25.00 THEN
+    RAISE EXCEPTION 'REPORT RLS FAILURE: expected tenant B only (count %, balance %, paid %)', report_count, report_balance, report_paid;
   END IF;
 
   -- A mismatched tenant write must be rejected by WITH CHECK.
