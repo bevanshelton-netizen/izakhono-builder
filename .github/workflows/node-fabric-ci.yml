@@ -32,6 +32,7 @@ jobs:
       - name: Run software NODE control-plane regression tests
         run: |
           node autonomy/node-registry.test.mjs
+          node autonomy/node-failover.test.mjs
           node autonomy/node-control-plane-test.mjs
           node autonomy/node-adapter.test.mjs
           node autonomy/node-agent.test.mjs
