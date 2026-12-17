@@ -31,7 +31,7 @@ export interface WorkflowTransactionRunner {
 }
 export type PersistWorkflowResult =
   | { ok: true; replayed: boolean; state: WorkflowState; event: WorkflowEvent }
-  | { ok: false; reason: "INVALID_EVENT" | "TENANT_MISMATCH" | "STATE_NOT_FOUND" | "STATE_CONFLICT" | "IDEMPOTENCY_CONFLICT" };
+  | { ok: false; reason: "INVALID_EVENT" | "TENANT_MISMATCH" | "STATE_NOT_FOUND" | "STATE_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "PERSISTENCE_FAILED" };
 
 /**
  * Persists a previously policy-approved transition.
@@ -85,6 +85,6 @@ export async function persistWorkflowDecision(
       } as const;
     });
   } catch {
-    return { ok: false, reason: "STATE_CONFLICT" };
+    return { ok: false, reason: "PERSISTENCE_FAILED" };
   }
 }
