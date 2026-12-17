@@ -294,6 +294,29 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.connect_list_blocked_users()
+RETURNS TABLE (
+  blocked_user_id uuid,
+  display_name text,
+  avatar_url text,
+  created_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $
+DECLARE v_me uuid := auth.uid();
+BEGIN
+  IF v_me IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  RETURN QUERY
+    SELECT b.blocked_id, coalesce(p.display_name, 'CONNECT user'), p.avatar_url, b.created_at
+      FROM public.connect_blocks b
+      LEFT JOIN public.connect_profiles p ON p.id = b.blocked_id
+     WHERE b.blocker_id = v_me
+     ORDER BY b.created_at DESC;
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.connect_report_user(p_target_user_id uuid, p_reason text, p_details text DEFAULT '')
 RETURNS uuid
 LANGUAGE plpgsql
@@ -490,6 +513,7 @@ REVOKE ALL ON FUNCTION public.connect_list_contact_requests() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_respond_contact_request(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_block_user(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_unblock_user(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.connect_list_blocked_users() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_report_user(uuid, text, text) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.connect_pair_blocked(uuid, uuid) TO authenticated;
@@ -499,4 +523,5 @@ GRANT EXECUTE ON FUNCTION public.connect_list_contact_requests() TO authenticate
 GRANT EXECUTE ON FUNCTION public.connect_respond_contact_request(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.connect_block_user(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.connect_unblock_user(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.connect_list_blocked_users() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.connect_report_user(uuid, text, text) TO authenticated;
