@@ -1,5 +1,19 @@
 import { authoriseDocumentRead, type DocumentActor, type DocumentMetadata } from "./document-access-policy";
 
+export const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function sniffDocumentContentType(bytes: Uint8Array): string | null {
+  if (bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d) return "application/pdf";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
+  return null;
+}
+
 export interface QuarantinedObject {
   objectKey: string;
   sha256: string;
@@ -44,7 +58,9 @@ export async function quarantineAndScanDocument(
   if (!actor.active || !actor.mfaEnrolled || !actor.userId.trim() || !actor.organisationId.trim() ||
       !input.uploadId.trim() || !input.documentId.trim() || !input.subjectId.trim() ||
       !(input.bytes instanceof Uint8Array) || input.bytes.byteLength === 0 ||
-      !["application/pdf", "image/jpeg", "image/png"].includes(input.contentType)) {
+      input.bytes.byteLength > MAX_DOCUMENT_BYTES ||
+      !["application/pdf", "image/jpeg", "image/png"].includes(input.contentType) ||
+      sniffDocumentContentType(input.bytes) !== input.contentType) {
     return { ok: false, reason: "INVALID_INPUT" };
   }
   let quarantined: QuarantinedObject;
@@ -56,7 +72,8 @@ export async function quarantineAndScanDocument(
   } catch {
     return { ok: false, reason: "STORAGE_FAILED" };
   }
-  if (!/^[a-f0-9]{64}$/i.test(quarantined.sha256) ||
+  const actualSha256 = await sha256Hex(input.bytes);
+  if (!/^[a-f0-9]{64}$/i.test(quarantined.sha256) || quarantined.sha256.toLowerCase() !== actualSha256 ||
       !Number.isSafeInteger(quarantined.sizeBytes) || quarantined.sizeBytes !== input.bytes.byteLength ||
       quarantined.contentType !== input.contentType || !quarantined.objectKey.trim()) {
     return { ok: false, reason: "DOCUMENT_UNAVAILABLE" };
