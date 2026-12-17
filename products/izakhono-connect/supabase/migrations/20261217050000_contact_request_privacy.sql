@@ -59,7 +59,11 @@ ALTER TABLE public.connect_contact_rate_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.connect_contact_requests, public.connect_blocks,
   public.connect_contact_reports, public.connect_contact_rate_events FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.connect_pair_blocked(p_user_a uuid, p_user_b uuid)
+CREATE SCHEMA IF NOT EXISTS connect_private;
+REVOKE ALL ON SCHEMA connect_private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA connect_private TO authenticated;
+
+CREATE OR REPLACE FUNCTION connect_private.pair_blocked(p_user_a uuid, p_user_b uuid)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -131,7 +135,7 @@ BEGIN
 
   -- Deliberately identical response for unknown, undiscoverable, blocked and already-pending accounts.
   IF v_target IS NULL THEN RETURN 'request_sent_if_available'; END IF;
-  IF public.connect_pair_blocked(v_me, v_target) THEN RETURN 'request_sent_if_available'; END IF;
+  IF connect_private.pair_blocked(v_me, v_target) THEN RETURN 'request_sent_if_available'; END IF;
 
   IF EXISTS (
     SELECT 1 FROM public.connect_members a
@@ -214,7 +218,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  IF public.connect_pair_blocked(v_me, v_req.sender_id) THEN
+  IF connect_private.pair_blocked(v_me, v_req.sender_id) THEN
     UPDATE public.connect_contact_requests
        SET status = 'declined', responded_at = now()
      WHERE id = v_req.id;
@@ -370,7 +374,7 @@ USING (
      WHERE cv.id = connect_messages.conversation_id
        AND cv.kind = 'direct'
        AND them.user_id <> (SELECT auth.uid())
-       AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
+       AND connect_private.pair_blocked((SELECT auth.uid()), them.user_id)
   )
 );
 
@@ -391,7 +395,7 @@ WITH CHECK (
      WHERE cv.id = connect_messages.conversation_id
        AND cv.kind = 'direct'
        AND them.user_id <> (SELECT auth.uid())
-       AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
+       AND connect_private.pair_blocked((SELECT auth.uid()), them.user_id)
   )
 );
 
@@ -407,7 +411,7 @@ USING (
      WHERE cv.id = connect_messages.conversation_id
        AND cv.kind = 'direct'
        AND them.user_id <> (SELECT auth.uid())
-       AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
+       AND connect_private.pair_blocked((SELECT auth.uid()), them.user_id)
   )
 )
 WITH CHECK (
@@ -424,7 +428,7 @@ WITH CHECK (
      WHERE cv.id = connect_messages.conversation_id
        AND cv.kind = 'direct'
        AND them.user_id <> (SELECT auth.uid())
-       AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
+       AND connect_private.pair_blocked((SELECT auth.uid()), them.user_id)
   )
 );
 
@@ -434,7 +438,7 @@ FOR SELECT TO authenticated
 USING (
   id = (SELECT auth.uid())
   OR (
-    NOT public.connect_pair_blocked((SELECT auth.uid()), id)
+    NOT connect_private.pair_blocked((SELECT auth.uid()), id)
     AND EXISTS (
       SELECT 1
         FROM public.connect_members me
@@ -451,7 +455,7 @@ FOR SELECT TO authenticated
 USING (
   user_id = (SELECT auth.uid())
   OR (
-    NOT public.connect_pair_blocked((SELECT auth.uid()), user_id)
+    NOT connect_private.pair_blocked((SELECT auth.uid()), user_id)
     AND EXISTS (
       SELECT 1
         FROM public.connect_members me
@@ -477,7 +481,7 @@ USING (
      WHERE them.conversation_id = connect_conversations.id
        AND them.user_id <> (SELECT auth.uid())
        AND connect_conversations.kind = 'direct'
-       AND public.connect_pair_blocked((SELECT auth.uid()), them.user_id)
+       AND connect_private.pair_blocked((SELECT auth.uid()), them.user_id)
   )
 );
 
@@ -497,7 +501,7 @@ USING (
         FROM public.connect_conversations cv
        WHERE cv.id = connect_members.conversation_id
          AND cv.kind = 'direct'
-         AND public.connect_pair_blocked((SELECT auth.uid()), connect_members.user_id)
+         AND connect_private.pair_blocked((SELECT auth.uid()), connect_members.user_id)
     )
   )
 );
@@ -506,7 +510,7 @@ USING (
 REVOKE ALL ON FUNCTION public.connect_find_user(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.connect_create_direct(uuid) FROM PUBLIC, anon, authenticated;
 
-REVOKE ALL ON FUNCTION public.connect_pair_blocked(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION connect_private.pair_blocked(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_set_email_discoverability(boolean) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_request_contact_by_email(text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_list_contact_requests() FROM PUBLIC, anon;
@@ -516,7 +520,7 @@ REVOKE ALL ON FUNCTION public.connect_unblock_user(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_list_blocked_users() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.connect_report_user(uuid, text, text) FROM PUBLIC, anon;
 
-GRANT EXECUTE ON FUNCTION public.connect_pair_blocked(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION connect_private.pair_blocked(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.connect_set_email_discoverability(boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.connect_request_contact_by_email(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.connect_list_contact_requests() TO authenticated;
