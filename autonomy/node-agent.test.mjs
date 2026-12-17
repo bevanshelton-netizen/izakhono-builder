@@ -7,6 +7,9 @@ import { spawnSync } from 'node:child_process';
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'izakhono-node-agent-'));
 const secret = 'test-only-heartbeat-secret-32-characters-minimum';
+const backupSecret = 'test-only-backup-attestation-secret-32-characters';
+const fortressSecret = 'test-only-fortress-attestation-secret-32-characters';
+const attestationsFile = path.join(temp, 'node-attestations.json');
 const heartbeatFile = path.join(temp, 'node-heartbeat.json');
 const env = {
   ...process.env,
@@ -14,11 +17,12 @@ const env = {
   IZAKHONO_NODE_STORAGE_PATH: temp,
   IZAKHONO_HEARTBEAT_FILE: heartbeatFile,
   IZAKHONO_NODE_HEARTBEAT_SECRET: secret,
+  IZAKHONO_BACKUP_ATTESTATION_SECRET: backupSecret,
+  IZAKHONO_FORTRESS_ATTESTATION_SECRET: fortressSecret,
+  IZAKHONO_NODE_ATTESTATIONS_FILE: attestationsFile,
   IZAKHONO_NODE_AUTH: 'test-node-auth-present',
   IZAKHONO_MONITORING: 'online',
-  IZAKHONO_BACKUP_TESTED: 'false',
 };
-delete env.IZAKHONO_SECURITY_GATE;
 
 function canonicalize(value) {
   if (Array.isArray(value)) return value.map(canonicalize);
@@ -61,6 +65,32 @@ try {
   assert.equal(report.heartbeat.authenticated, true);
   assert.ok(report.missing.includes('backup-tested'));
   assert.ok(report.missing.includes('security-gate-passed'));
+
+  assert.equal(report.attestations.backupRestore, 'not-verified');
+  assert.equal(report.attestations.fortress, 'not-verified');
+
+  const issuedAt = new Date().toISOString();
+  function signClaim(claim, claimSecret) {
+    const envelope = { contract: 'izakhono.node-attestation/v1', nodeId: 'NODE-AGENT-TEST', issuedAt, claim };
+    const signature = crypto.createHmac('sha256', claimSecret)
+      .update(JSON.stringify(canonicalize(envelope))).digest('hex');
+    return { ...claim, auth: { algorithm: 'HMAC-SHA256', signature } };
+  }
+  const backupRestore = signClaim({
+    status: 'passed', verifiedAt: issuedAt, restoreDrillId: 'isolated-restore-test-001'
+  }, backupSecret);
+  const fortress = signClaim({
+    status: 'passed', verifiedAt: issuedAt, policyVersion: 'FORTRESS-v1', auditRef: 'fortress-audit-test-001'
+  }, fortressSecret);
+  fs.writeFileSync(attestationsFile, JSON.stringify({
+    contract: 'izakhono.node-attestations/v1', nodeId: 'NODE-AGENT-TEST', issuedAt,
+    backupRestore, fortress
+  }));
+  report = run();
+  assert.equal(report.attestations.backupRestore, 'passed');
+  assert.equal(report.attestations.fortress, 'passed');
+  assert.ok(report.evidence.some(item => item.name === 'backup-tested' && item.status === 'passed'));
+  assert.ok(report.evidence.some(item => item.name === 'security-gate-passed' && item.status === 'passed'));
 
   const heartbeatRun = spawnSync(process.execPath, ['autonomy/node-heartbeat.mjs', 'check'], {
     cwd: process.cwd(),
