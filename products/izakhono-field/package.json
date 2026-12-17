@@ -1,9 +1,10 @@
 {
   "name": "@izakhono/field",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/field-operations.test.mjs"
+    "check": "node --check src/field-operations.mjs && node --check src/server.mjs && node --check test/field-operations.test.mjs && node --check test/server.test.mjs",
+    "test": "node --test test/*.test.mjs"
   }
 }
