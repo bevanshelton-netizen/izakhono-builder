@@ -308,7 +308,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public, auth
-AS $
+AS $blocked_list$
 DECLARE v_me uuid := auth.uid();
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
@@ -319,7 +319,7 @@ BEGIN
      WHERE b.blocker_id = v_me
      ORDER BY b.created_at DESC;
 END;
-$;
+$blocked_list$;
 
 CREATE OR REPLACE FUNCTION public.connect_report_user(p_target_user_id uuid, p_reason text, p_details text DEFAULT '')
 RETURNS uuid
