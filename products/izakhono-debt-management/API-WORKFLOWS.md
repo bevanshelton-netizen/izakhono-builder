@@ -135,3 +135,11 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - The concrete adapter must implement `WorkflowTransactionRunner.run` with a real database transaction and rollback every state write if event persistence fails. It must set the verified tenant context inside that transaction, parameterise all SQL, and use the restricted runtime database role described above.
 - The policy decision must be computed from the freshly locked state inside the same transaction boundary or revalidated against that state immediately before persistence. Never trust a browser-supplied next status, actor, tenant or audit payload.
 - The current module is a framework-neutral contract with an in-memory transactional test double. It is not a PostgreSQL adapter or deployed endpoint. Production acceptance still requires real PostgreSQL integration tests for rollback, idempotency under concurrent requests, row locks, tenant isolation and immutable history.
+
+
+## Secure document access policy
+- `src/document-access-policy.ts` fails closed unless the actor is active, MFA-enrolled and belongs to the document's creditor organisation.
+- Only approved PDF, JPEG and PNG content types are accepted by this policy; document metadata must include a SHA-256 digest, positive size, opaque document/subject references and a clean malware-scan result.
+- Quarantined, unscanned, infected or malformed documents are unavailable. Legal-hold status does not block authorised reading; it blocks deletion/retention expiry in the storage lifecycle and must be enforced separately.
+- This policy returns an internal object locator to a trusted storage adapter. Never return object keys, bucket paths or permanent URLs to browsers. The adapter must authorise each request, issue short-lived single-object signed URLs only after checks, keep buckets private, encrypt at rest/in transit, scan uploads, verify checksums and audit downloads.
+- The policy does not implement upload, object storage, signed URL issuance, deletion, retention scheduling or malware scanning. Those require a separately tested private-storage adapter and operational controls.
