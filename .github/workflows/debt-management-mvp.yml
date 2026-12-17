@@ -89,6 +89,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/003_transactional_workflow.sql
+      - name: Apply authentication migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/004_authentication.sql
       - name: Grant limited test-role access
         env:
           PGPASSWORD: postgres
@@ -101,6 +105,8 @@ jobs:
           GRANT SELECT ON creditor_onboarding, creditor_onboarding_events, mandate_workflow_events, case_review_events TO debt_rls_test;
           GRANT SELECT, INSERT, UPDATE ON workflow_subject_states TO debt_rls_test;
           GRANT SELECT, INSERT ON workflow_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON user_credentials, mfa_factors, mfa_recovery_codes, auth_sessions, auth_one_time_tokens TO debt_rls_test;
+          GRANT SELECT, INSERT ON auth_security_events TO debt_rls_test;
           GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
           SQL
       - name: Verify tenant isolation under non-superuser role
@@ -111,3 +117,8 @@ jobs:
         env:
           PGPASSWORD: test-only-password
         run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/003_transactional_workflow.sql
+
+      - name: Verify authentication storage RLS and append-only security history
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/004_authentication.sql
