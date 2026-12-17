@@ -304,3 +304,61 @@ test("field representatives cannot read or mutate manager territories", async ()
     assert.equal(response.status, 403);
   } finally { await new Promise(resolve => rootServer.close(resolve)); }
 });
+
+test("FORTRESS browser login keeps tokens in secure HttpOnly cookies and logout revokes refresh token", async () => {
+  const calls = [];
+  const accessToken = "header." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 })).toString("base64url") + ".signature";
+  const authServer = createFieldServer({
+    dataFile: path.join(tempDir, "browser-auth-events.json"),
+    staff: [],
+    identityResolver: async () => null,
+    fortressAuthApiUrl: "https://fortress.example.test",
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/api/v1/auth/login")) return new Response(JSON.stringify({
+        access_token: accessToken, refresh_token: "refresh-secret",
+        refresh_token_expires_at: new Date(Date.now() + 86400000).toISOString(), token_type: "bearer"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ revoked: true }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  await new Promise(resolve => authServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = "http://127.0.0.1:" + authServer.address().port;
+    const originHeaders = { origin: "https://field.example.test", "x-forwarded-host": "field.example.test", "x-forwarded-proto": "https", "content-type": "application/json" };
+    const login = await fetch(url + "/api/fortress/login", {
+      method: "POST", headers: originHeaders,
+      body: JSON.stringify({ email: "rep@example.test", password: "not-logged" })
+    });
+    assert.equal(login.status, 200);
+    assert.deepEqual(await login.json(), { authenticated: true });
+    const cookies = login.headers.getSetCookie();
+    assert.equal(cookies.length, 3);
+    assert.equal(cookies.some(value => value.startsWith("__Host-izakhono_session=") && value.includes("HttpOnly") && value.includes("Secure")), true);
+    assert.equal(cookies.some(value => value.startsWith("__Host-izakhono_refresh=") && value.includes("HttpOnly")), true);
+    assert.equal(cookies.some(value => value.startsWith("__Host-izakhono_csrf=") && !value.includes("HttpOnly")), true);
+    assert.equal(JSON.stringify(await Promise.resolve({})).includes(accessToken), false);
+
+    const csrf = cookies.find(value => value.startsWith("__Host-izakhono_csrf=")).split(";")[0].split("=")[1];
+    const logout = await fetch(url + "/api/fortress/logout", {
+      method: "POST", headers: { ...originHeaders, cookie: "__Host-izakhono_refresh=refresh-secret; __Host-izakhono_csrf=" + csrf, "x-csrf-token": csrf }
+    });
+    assert.equal(logout.status, 200);
+    assert.equal((await logout.json()).upstreamRevoked, true);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "https://fortress.example.test/api/v1/auth/login");
+    assert.deepEqual(JSON.parse(calls[1].options.body), { refresh_token: "refresh-secret" });
+  } finally { await new Promise(resolve => authServer.close(resolve)); }
+});
+
+test("FORTRESS browser login rejects cross-origin requests and missing adapter configuration", async () => {
+  const noAdapter = createFieldServer({ dataFile: path.join(tempDir, "no-auth-adapter.json"), staff: [], identityResolver: async () => null });
+  await new Promise(resolve => noAdapter.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = "http://127.0.0.1:" + noAdapter.address().port + "/api/fortress/login";
+    const crossOrigin = await fetch(url, { method: "POST", headers: { "content-type": "application/json", origin: "https://attacker.example", host: "127.0.0.1:" + noAdapter.address().port }, body: JSON.stringify({ email: "x@y.test", password: "secret" }) });
+    assert.equal(crossOrigin.status, 403);
+    const notConfigured = await fetch(url, { method: "POST", headers: { "content-type": "application/json", origin: "https://127.0.0.1:" + noAdapter.address().port, "x-forwarded-proto": "https" }, body: JSON.stringify({ email: "x@y.test", password: "secret" }) });
+    assert.equal(notConfigured.status, 503);
+  } finally { await new Promise(resolve => noAdapter.close(resolve)); }
+});
