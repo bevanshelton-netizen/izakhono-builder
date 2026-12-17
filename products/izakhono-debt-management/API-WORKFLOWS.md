@@ -110,3 +110,11 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - The report is returned only after the audit writer confirms durable persistence. Query errors, invalid data and audit failures fail closed; an audit failure never returns dashboard data.
 - Tests in `src/creditor-reporting-api.test.ts` verify session rejection, role/MFA gates, tenant-scoped query arguments, date validation before query and audit-before-response ordering.
 - This module remains framework-neutral orchestration code. It is not a deployed route, authentication provider, database adapter or production dashboard.
+
+
+## PostgreSQL tenant isolation hardening
+- The initial schema now enables and forces row-level security on creditor-scoped tables, so ordinary table-owner access is subject to the declared tenant policies.
+- Production application credentials must be non-superuser, must not have `BYPASSRLS`, must not own protected tables, and must not expose database credentials or arbitrary SQL to browser clients.
+- The policy context `app.tenant_id` is a trusted-runtime transaction setting, not an authentication mechanism. The API must derive it from verified server-side membership on every transaction, use parameterised SQL, prevent SQL injection, and never accept a client-supplied tenant setting.
+- `database/tests/002_rls_tenant_isolation.sql` is a disposable-database smoke test for tenant read isolation and cross-tenant insert rejection. Run it only after the baseline schema, using the intended non-superuser/non-BYPASSRLS test role. It rolls back fixtures.
+- This test has been added as a test artifact; it has not been executed against a PostgreSQL instance in this workflow. Composite tenant foreign keys and full CRUD/RLS integration tests remain release gates.
