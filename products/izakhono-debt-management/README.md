@@ -34,3 +34,12 @@ This branch contains a static public-facing MVP and implementation specification
 
 ## Run locally
 Open `index.html` in a browser. The page uses only local HTML, CSS and JavaScript and requires no third-party scripts or fonts.
+
+## Creditor reporting runtime (development integration)
+
+- `src/postgres-creditor-reporting-adapter.ts` provides a PostgreSQL adapter for the aggregate creditor dashboard. It opens one database transaction, sets `app.tenant_id` and `app.actor_id` with transaction-local `set_config`, performs a parameterised tenant-scoped report query, inserts the audit event, and commits only if the reporting handler succeeds.
+- A failed report or failed audit write aborts the transaction. The adapter releases the connection on both success and failure.
+- The adapter is dependency-injected and does not bundle a database driver. Supply a PostgreSQL pool configured with a dedicated non-superuser, `NOBYPASSRLS`, non-table-owner application role. Never use the schema owner or a superuser as the application credential.
+- The server must inject a real identity-provider session resolver. This repository does not yet supply production authentication, MFA, session issuance, secrets management or a deployable HTTP route.
+- The dashboard uses case creation date, account verified balance and recorded payment ledger entries. A missing verified balance fails closed instead of being treated as zero. Confirm the accounting meaning and currency treatment of these source fields with finance/legal owners before operational use.
+- Adapter tests use a fake PostgreSQL connection and verify parameterised tenant scope, transaction-local context, audit-before-commit, rollback on audit failure and refusal of malformed UUID session identifiers. They do not replace integration tests against a real PostgreSQL server.
