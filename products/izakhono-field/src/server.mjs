@@ -217,7 +217,8 @@ export function createFieldServer({
     if (req.method === "GET" && url.pathname === "/health") {
       return json(res, 200, { ok: true, service: "izakhono-field-api", version: "0.1.0" });
     }
-    if (!["POST", "GET", "DELETE"].includes(req.method) || !["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories"].includes(url.pathname) && !/^\\/api\\/field\\/territories\\/[^/]+$/.test(url.pathname)) {
+    const territoryItemPath = url.pathname.startsWith("/api/field/territories/") && url.pathname.slice("/api/field/territories/".length).length > 0 && !url.pathname.slice("/api/field/territories/".length).includes("/");
+    if (!["POST", "GET", "DELETE"].includes(req.method) || (!["/api/field/sync", "/api/field/summary", "/api/field/session", "/api/field/territories"].includes(url.pathname) && !territoryItemPath)) {
       return json(res, 404, { error: "not found" });
     }
     try {
@@ -237,7 +238,7 @@ export function createFieldServer({
       const platformId = clean(req.headers["x-platform-id"], 120);
       if (!entityId || !platformId) return json(res, 400, { error: "X-Entity-ID and X-Platform-ID are required" });
       if (!allowedScope(actor, entityId, platformId)) return json(res, 403, { error: "tenant scope denied" });
-      if (url.pathname === "/api/field/territories" || /^\\/api\\/field\\/territories\\/[^/]+$/.test(url.pathname)) {
+      if (url.pathname === "/api/field/territories" || territoryItemPath) {
         if (!["owner", "admin", "manager"].includes(role)) return json(res, 403, { error: "manager territory permission required" });
         const fortressWrite = actor.auth_source === "fortress" && req.method !== "GET";
         if (fortressWrite && (!sameOrigin(req) || !csrfValid(req))) return json(res, 403, { error: "same-origin CSRF validation failed" });
