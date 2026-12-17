@@ -89,7 +89,7 @@ async function main() {
   const approvalUpdate = pool.connection.calls.findIndex(c => c.sql.includes("SET deletion_state='approved_pending'"));
   const claimInsert = pool.connection.calls.findIndex(c => c.sql.includes("retention.deletion_claimed"));
   const claimUpdate = pool.connection.calls.findIndex(c => c.sql.includes("SET deletion_state='deleting'"));
-  const deleteOutcome = pool.connection.calls.findIndex(c => c.sql.includes("retention.storage_deleted"));
+  const deleteOutcome = pool.connection.calls.findIndex(c => c.values?.[3] === "retention.storage_deleted");
   assert.ok(approvalInsert < approvalUpdate && approvalUpdate < claimInsert && claimInsert < claimUpdate);
   assert.ok(claimUpdate < deleteOutcome);
   assert.equal(pool.connection.row.deletion_state, "deleted");
