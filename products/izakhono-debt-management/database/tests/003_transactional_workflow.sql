@@ -119,7 +119,8 @@ BEGIN
   BEGIN
     UPDATE workflow_events SET reason = 'tampered'
      WHERE event_id = 'workflow-success';
-  EXCEPTION WHEN raise_exception THEN
+  EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
+    -- RLS may deny UPDATE before the append-only trigger is reached.
     denied := true;
   END;
   IF NOT denied THEN RAISE EXCEPTION 'AUDIT FAILURE: workflow event was mutable'; END IF;
