@@ -86,3 +86,11 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - [ ] Security tests for IDOR, CSRF, XSS, upload malware, rate limiting and session expiry.
 - [ ] Backup/restore and audit integrity verification.
 - [ ] Legal/compliance and creditor sign-off before production activation.
+
+## Creditor operational reporting
+- The initial report contract is implemented as a pure aggregate policy in `src/creditor-reporting.ts`; it is not a deployed reporting endpoint.
+- Only active, MFA-enrolled `creditor_admin`, `creditor_viewer` and tenant-scoped `auditor` actors may request a report. The authenticated server session supplies the actor and organisation; client-supplied tenant identifiers are never authoritative.
+- The report builder independently filters rows to the actor's exact organisation and requested inclusive ISO date window. Invalid periods, malformed currency/amount data and missing audit metadata fail closed.
+- Output is limited to case counts, status counts and outstanding/paid minor-unit aggregates by currency. Do not add debtor names, identity numbers, contact details, free-text notes or document contents to this report contract.
+- The runtime must execute a tenant-scoped database query, enforce RLS, validate the session and permissions, write the report audit event durably, and apply export controls/rate limits. Unit tests do not prove database RLS or API security.
+- Tests: `src/creditor-reporting.test.ts`.
