@@ -51,6 +51,13 @@ jobs:
           products/izakhono-debt-management/src/transactional-workflow.ts
           products/izakhono-debt-management/src/postgres-transactional-workflow.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-access-policy.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/private-document-storage.test.ts
+      - name: Type-check private document storage
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/document-access-policy.ts
+          products/izakhono-debt-management/src/private-document-storage.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-export-policy.test.ts
       - name: Type-check creditor export policy
         run: >-
