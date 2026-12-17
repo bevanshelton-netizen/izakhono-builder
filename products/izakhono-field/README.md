@@ -33,11 +33,14 @@ It is an original IZAKHONO product. Skynamo's public field-sales positioning was
 
 ## Domain package
 
-The first domain slice is dependency-free and deterministic:
+The first implementation includes the domain package, mobile PWA, authenticated HTTP API and a shared PostgreSQL adapter:
 
 - `src/field-operations.mjs` — route sequencing, order validation, visit events, idempotent offline sync and manager summaries.
-- `test/field-operations.test.mjs` — executable acceptance tests.
-- `npm test` — runs the domain tests.
+- `src/server.mjs` — FIELD API, FORTRESS browser-session bridge and role/scope enforcement.
+- `src/postgrest-store.mjs` — server-only tenant-scoped PostgreSQL persistence through IZAKHONO's existing database project.
+- `db/migrations/0001_field_tenant_store.sql` — reproducible schema for events, territories and product snapshots.
+- `test/` — domain, API and PostgREST adapter acceptance tests.
+- `npm test` — runs the domain and API acceptance suite.
 
 Run locally:
 
@@ -48,7 +51,7 @@ npm test
 
 ## Security, privacy and governance
 
-- Every persisted record must be scoped to `entity_id`, `workspace_id` and `platform_id`; tenant scope is enforced server-side, never by UI filtering alone.
+- Every persisted FIELD record is scoped to `tenant_id`, `entity_id` and `platform_id`; tenant scope is enforced server-side, never by UI filtering alone.
 - Authentication and authorisation must integrate with IZAKHONO ONE / the approved identity boundary. This domain package is not an authentication server.
 - GPS is optional and purpose-limited to an authorised visit check-in, navigation or customer-location workflow. No continuous background tracking, hidden location collection or employee profiling.
 - Location collection must be disclosed, permissioned, minimised and governed by retention controls.
@@ -60,4 +63,6 @@ npm test
 
 ## Delivery boundary
 
-This commit provides the tested domain foundation only. It does not claim a deployed mobile app, authenticated sync API, live ERP connection, live map provider, production database, or public service. Those require implementation and independent verification through the IZAKHONO-owned runtime and security gates.
+The domain package, PWA, HTTP API, PostgreSQL schema and tenant-scoped persistence adapter are implemented. The database migration is applied in the IZAKHONO PostgreSQL project with RLS enabled and forced and no browser-facing table policies. The FIELD acceptance workflow passes.
+
+This does **not** yet claim a live public service, completed production login, encrypted offline payloads, live ERP/order submission, live stock, or road-routing provider. Production runtime must be configured with `FIELD_STORAGE_DRIVER=postgres`, server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, and a verified FORTRESS endpoint plus protected `FIELD_IDENTITY_MAP`. The app must then pass end-to-end sign-in, tenant-isolation, offline replay, and HTTPS deployment checks before it is called deployed.
