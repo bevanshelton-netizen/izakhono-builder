@@ -21,13 +21,26 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate browser JavaScript syntax
-        run: node --check products/izakhono-connect/app.js
+        run: |
+          node --check products/izakhono-connect/app.js
+          node --check products/izakhono-connect/contact-privacy.js
+          node --check products/izakhono-connect/sw.js
 
       - name: Validate mobile package JSON
         run: node -e "JSON.parse(require('fs').readFileSync('products/izakhono-connect/mobile/package.json','utf8')); console.log('mobile package.json OK')"
 
       - name: Validate mobile Capacitor config
         run: test -s products/izakhono-connect/mobile/capacitor.config.ts
+
+      - name: Validate contact privacy migration guardrails
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'REVOKE ALL ON FUNCTION public.connect_find_user(text)' products/izakhono-connect/supabase/migrations/20261217050000_contact_request_privacy.sql
+          grep -q 'REVOKE ALL ON FUNCTION public.connect_create_direct(uuid)' products/izakhono-connect/supabase/migrations/20261217050000_contact_request_privacy.sql
+          grep -q 'CREATE SCHEMA IF NOT EXISTS connect_private' products/izakhono-connect/supabase/migrations/20261217050000_contact_request_privacy.sql
+          grep -q 'connect_private.is_conversation_member' products/izakhono-connect/supabase/migrations/20261217053000_connect_rls_recursion_guard.sql
+          test -s products/izakhono-connect/supabase/tests/contact_privacy_smoke.sql
 
       - name: Validate web manifest
         run: node -e "const p=require('./products/izakhono-connect/manifest.json'); if(p.name!=='IZAKHONO CONNECT') process.exit(1); console.log('manifest OK')"
