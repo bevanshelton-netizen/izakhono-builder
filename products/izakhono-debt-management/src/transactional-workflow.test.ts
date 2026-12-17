@@ -64,7 +64,7 @@ async function main() {
   const rollback = new MemoryRunner();
   rollback.failAppend = true;
   const rollbackResult = await persistWorkflowDecision(rollback, { expectedStatus: "under_review", nextStatus: "approved_for_eligibility_check", event });
-  assert.deepEqual(rollbackResult, { ok: false, reason: "STATE_CONFLICT" });
+  assert.deepEqual(rollbackResult, { ok: false, reason: "PERSISTENCE_FAILED" });
   assert.equal(rollback.state.status, "under_review");
   assert.equal(rollback.events.length, 0);
 
