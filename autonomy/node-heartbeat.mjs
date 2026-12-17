@@ -83,14 +83,14 @@ function persistHeartbeat(payload) {
   const directory = path.dirname(heartbeatFile);
   fs.mkdirSync(directory, { recursive: true, mode: 0o750 });
   const temporary = `${heartbeatFile}.tmp-${process.pid}`;
-  fs.writeFileSync(temporary, JSON.stringify(payload, null, 2) + '\\n', { mode: 0o640 });
+  fs.writeFileSync(temporary, JSON.stringify(payload, null, 2) + '\n', { mode: 0o640 });
   fs.renameSync(temporary, heartbeatFile);
   return heartbeatFile;
 }
 function main() {
   const mode = process.argv[2] || 'heartbeat';
   if (!['heartbeat', 'check'].includes(mode)) {
-    process.stdout.write(JSON.stringify({ status: 'failed', reason: `unsupported-mode:${mode}` }) + '\\n');
+    process.stdout.write(JSON.stringify({ status: 'failed', reason: `unsupported-mode:${mode}` }) + '\n');
     process.exitCode = 2;
     return;
   }
@@ -100,6 +100,6 @@ function main() {
   if (auth) payload.auth = auth;
   persistHeartbeat(payload);
   if (mode === 'check') payload.status = payload.health === 'healthy' ? 'ready' : 'degraded';
-  process.stdout.write(JSON.stringify(payload) + '\\n');
+  process.stdout.write(JSON.stringify(payload) + '\n');
 }
 main();
