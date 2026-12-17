@@ -106,3 +106,10 @@ The adapter derives actor and tenant only from its trusted server-side session r
 The cryptography test includes the published RFC 6238 SHA-1 test vector, drift-window behavior, malformed-code rejection, ciphertext context binding and tamper rejection. Its key provider is an ephemeral test fixture, not a production key service.
 
 **Still required:** connect this primitive to the approved IZAKHONO external key-management provider, implement enrolment confirmation and recovery-code generation, wire successful TOTP verification to the atomic database compare-and-set, and complete real-runtime security review. Password hashing/login, rate limiting, invitation/reset and secure cookies remain unimplemented.
+
+
+## One-time MFA recovery-code generator added
+
+`src/mfa-recovery.ts` generates ten default one-time recovery codes (configurable from 1 to 20), each with 128 bits of cryptographic randomness. It returns human-readable codes for a one-time enrolment display and SHA-256 hashes for persistence in `mfa_recovery_codes.code_hash`. Because the codes are randomly generated with 128 bits of entropy, a fast cryptographic digest is appropriate for stored lookup hashes; this is not a password-hashing substitute. The generator does not persist codes, send them by email, or activate MFA. The existing PostgreSQL adapter's atomic `consumeRecoveryCode` operation remains the one-time-use enforcement boundary. The raw random byte buffer is cleared after formatting.
+
+Tests cover uniqueness, code format, canonical/case-insensitive hashing, count limits and malformed input. CI now runs the recovery-code suite and strict TypeScript type-check.
