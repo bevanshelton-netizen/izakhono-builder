@@ -15,6 +15,7 @@ let child;
 let baseUrl;
 let authPort;
 let appPort;
+let childOutput = '';
 
 async function freePort() {
   const server = net.createServer();
@@ -80,6 +81,9 @@ before(async () => {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
+  child.stdout.on('data', (chunk) => { childOutput += chunk.toString(); });
+  child.stderr.on('data', (chunk) => { childOutput += chunk.toString(); });
+
   baseUrl = `http://127.0.0.1:${appPort}`;
   const started = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Provisioner server did not start')), 5000);
@@ -95,7 +99,7 @@ before(async () => {
     });
     child.once('exit', (code) => {
       clearTimeout(timeout);
-      reject(new Error(`Provisioner server exited before startup (code ${code})`));
+      reject(new Error(`Provisioner server exited before startup (code ${code}): ${childOutput}`));
     });
   });
   await started;
