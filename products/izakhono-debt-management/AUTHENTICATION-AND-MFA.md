@@ -93,3 +93,16 @@ The store is not a complete login system. The trusted caller must first verify t
 The adapter derives actor and tenant only from its trusted server-side session resolver, sets transaction-local RLS context, uses parameterised SQL and rolls back on failure. Fake-pool tests cover replay predicates, one-time recovery, rotation, rollback and missing-session refusal. These are persistence tests, not cryptographic or real-PostgreSQL authentication tests.
 
 **Not implemented yet:** login identity lookup and password verification, Argon2id hashing, invitation/reset issuance and consumption, TOTP generation/verification and encrypted-secret key management, recovery-code generation, refresh-token generation/hash, secure cookie/CSRF handling, rate limiting, session revocation after password/MFA changes, trusted login/session resolver, and HTTP route integration. The store's create/rotate methods must only be called after the relevant credentials and MFA proof have been verified by the trusted authentication service.
+
+## TOTP and MFA-secret cryptography primitives added
+
+`src/mfa-crypto.ts` now implements:
+- 160-bit random Base32 TOTP seed generation.
+- RFC 6238 TOTP verification using HMAC-SHA1, six-digit default codes, 30-second steps and a bounded ±1-step drift window.
+- A returned accepted time-step that must be committed through the atomic replay-prevention update in `postgres-auth-store.ts`; a successful code check alone must never authorise a session.
+- AES-256-GCM MFA-secret encryption/decryption with a fresh 12-byte nonce and authenticated additional data binding the ciphertext to the organisation, user and factor.
+- External key-provider injection with key-version identifiers; raw key buffers are cleared after WebCrypto imports.
+
+The cryptography test includes the published RFC 6238 SHA-1 test vector, drift-window behavior, malformed-code rejection, ciphertext context binding and tamper rejection. Its key provider is an ephemeral test fixture, not a production key service.
+
+**Still required:** connect this primitive to the approved IZAKHONO external key-management provider, implement enrolment confirmation and recovery-code generation, wire successful TOTP verification to the atomic database compare-and-set, and complete real-runtime security review. Password hashing/login, rate limiting, invitation/reset and secure cookies remain unimplemented.
