@@ -84,6 +84,12 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/auth-session-policy.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/mfa-crypto.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/mfa-recovery.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/auth-token.test.ts
+      - name: Type-check authentication token primitives
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/auth-token.ts
       - name: Type-check MFA recovery codes
         run: >-
           npx --yes --package typescript@5.9.2 tsc --noEmit --strict
