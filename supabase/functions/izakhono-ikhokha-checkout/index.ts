@@ -31,7 +31,7 @@ Deno.serve(async req=>{
   else{order=(await db(table,'POST',{external_transaction_id:external,product_code:cfg.product,amount_cents:cfg.amount,currency:cfg.currency,status:'pending',payment_provider:'ikhokha',customer_name:name,customer_email:email,customer_phone:phone||null,metadata:{source:'izakhono-ikhokha-checkout',offer}}))[0]}
   const callback=SUPABASE_URL+'/functions/v1/izakhono-core-ikhokha-webhook';
   const claimable=offer==='digital-meishi'||offer==='business-website-starter';
-  const success=isBook?'https://the-business-of-music-fulfillment.vercel.app/?ref='+encodeURIComponent(external):SUPABASE_URL+'/functions/v1/izakhono-payment-result?status=success&product='+encodeURIComponent(offer)+'&external_ref='+encodeURIComponent(external);
+  const success=isBook?'https://the-business-of-music-fulfillment.vercel.app/?ref='+encodeURIComponent(external):(claimable?SUPABASE_URL+'/functions/v1/izakhono-payment-result?claim=1&ref='+encodeURIComponent(external):SUPABASE_URL+'/functions/v1/izakhono-payment-result?status=success&product='+encodeURIComponent(offer)+'&external_ref='+encodeURIComponent(external));
   const failure=SUPABASE_URL+'/functions/v1/izakhono-payment-result?status=failure&product='+encodeURIComponent(offer)+'&external_ref='+encodeURIComponent(external);
   const cancel=SUPABASE_URL+'/functions/v1/izakhono-payment-result?status=cancelled&product='+encodeURIComponent(offer)+'&external_ref='+encodeURIComponent(external);
   const body={entityID:crypto.randomUUID(),amount:cfg.amount,currency:cfg.currency,requesterUrl:u.origin,mode:MODE,externalTransactionID:external,description:cfg.description,urls:{callbackUrl:callback,successPageUrl:success,failurePageUrl:failure,cancelUrl:cancel}};
