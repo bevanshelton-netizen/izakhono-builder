@@ -59,6 +59,12 @@ The standalone Node API has been hardened to avoid invoking unimplemented RPC na
 
 This prevents the API from accepting an apparent provisioning request and then attempting calls to nonexistent database functions. It does not complete provisioning or certify the runtime.
 
+## Live RPC privilege inventory (17 December 2026)
+
+A read-only privilege check confirms that the general hosting queue mutation and execution functions are restricted to `service_role` (including claim, complete, requeue, adapter resolution, and worker execution). The owner-facing `provisioner_owner_control` is executable by `anon`, `authenticated`, and `service_role`; its implementation requires an IZAKHONO ONE access token, hashes it, checks an active account, and scopes returned jobs to that account. Preserve that customer-token contract only with the existing token entropy, hashing, rate-limiting and transport protections; do not treat its public EXECUTE grant as proof of operator authorization.
+
+The paid website claim RPC remains the separate exception under review: `anon=false`, `authenticated=true`, `service_role=true` in the live project. The pending migration explicitly removes the service-role grant and is not yet applied.
+
 ## Deployment gate
 
 Do not deploy the standalone Node service or reactivate the Provisioner cron until all of the following are true:
