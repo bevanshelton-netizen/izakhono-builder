@@ -6,15 +6,20 @@ Status: **NOT DEPLOYABLE** until the standalone Node service is reconciled with 
 
 The connected Supabase project contains two distinct provisioning flows. They must not be conflated.
 
-### Paid IZAKHONO order queue
+### Paid IZAKHONO order queue (`public.orders`)
 
-- Source order table: `public.orders`.
-- Payment/order fields include `owner_id`, `site_id`, `package`, `once_off_cents`, `monthly_cents`, `currency`, `status`, `provider`, `provider_reference`, `external_transaction_id`, `paid_at`, and `billing_type`.
-- `public.queue_paid_izakhono_provisioning()` inserts into `public.izakhono_provisioning_jobs` only when an order transitions to `status='paid'` and `fulfilment_status='queued'`.
-- The paid-order queue has its own status contract: `queued`, `processing`, `blocked`, `completed`, `failed`.
+- This is the separate IZAKHONO site-order flow. Its order fields include `owner_id`, `site_id`, `package`, `once_off_cents`, `monthly_cents`, `currency`, `status`, `provider`, `provider_reference`, `external_transaction_id`, `paid_at`, and `billing_type`.
+- Do not assume this is the cash-checkout source table or that its trigger is the cash-order trigger described below. Confirm its own trigger and queue contract before changing it.
+
+### Paid cash-checkout provisioning queue (`public.izakhono_cash_orders`)
+
+- The live trigger `trg_queue_paid_izakhono_provisioning` is an `AFTER UPDATE` trigger on `public.izakhono_cash_orders`, not `public.orders`.
+- It inserts into `public.izakhono_provisioning_jobs` only when the cash order transitions to `status='paid'` and its `metadata.provisioning` object explicitly has `payment_verified='true'` and `state='queued'`.
 - The queue is idempotent on `external_transaction_id`.
+- The claim path further restricts offers to `digital-meishi` and `business-website-starter`, and revalidates provider, transaction reference, amount, currency, customer email, and manifest before binding an authenticated owner/site.
+- The paid cash-order queue has its own status contract: `queued`, `processing`, `blocked`, `completed`, `failed`.
 
-This is the payment-linked intake path. Do not create paid jobs by accepting a caller-supplied transaction ID and trusting the caller. The payment receipt/order relationship and verified payment state must be checked in the database transaction.
+Never accept a caller-supplied transaction ID as proof of payment. The source cash order, verified payment state, manifest, and queue record must be checked transactionally.
 
 ### General hosting Provisioner
 
@@ -40,11 +45,13 @@ The Node service previously called four functions that do not exist in the conne
 
 These must not be created as thin aliases without mapping and validating the underlying paid-order, queue, step, and ownership contracts.
 
-## Additional worker defect to resolve
+## Worker contract verification (17 December 2026)
 
-The live `public.provisioner_claim_next_job()` returns a JSON object whose identifier field is `job_id`. The current `public.provisioner_run_once()` implementation reads `id` when checking and passing the claimed job identifier. That mismatch causes the worker to treat a claimed job as idle before processing steps.
+A read-only inspection of the live function definitions confirms that `public.provisioner_claim_next_job()` returns the identifier as `job_id`, and the currently deployed `public.provisioner_run_once(integer)` reads `v_job->>'job_id'` and casts that value to UUID. The previously reported `id` versus `job_id` mismatch is therefore **not present in the currently deployed function**; the earlier warning in this document was stale and has been corrected.
 
-This needs a regression-tested database migration. It must also ensure that non-control steps are not marked successful or left indefinitely running merely because an adapter registry row has an endpoint. An adapter may only be completed after a real, verified provider operation has returned and its idempotency/ownership checks pass.
+The current worker remains deliberately conservative: internal `control` steps may complete; non-control service steps are marked `blocked` with `EXECUTOR_NOT_IMPLEMENTED` and `external_side_effect_attempted=false`. This is a safe stop, not a completed external operation. Do not add an adapter merely because a registry row has an endpoint. An adapter may only be completed after a real, authenticated, idempotent provider operation returns a verifiable result bound to the job and running step.
+
+The live cron job `izakhono-provisioner-worker` remains inactive. Do not activate it until worker authentication, ownership binding, provider adapters, retry behavior, and controlled end-to-end fulfilment have been verified.
 
 ## Deployment gate
 
