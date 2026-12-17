@@ -29,6 +29,17 @@ export interface WorkflowTransactionRunner {
   /** Must use one database transaction; any thrown error must roll back every write. */
   run<T>(work: (tx: WorkflowTransaction) => Promise<T>): Promise<T>;
 }
+function sameWorkflowEvent(left: WorkflowEvent, right: WorkflowEvent): boolean {
+  return left.eventId === right.eventId &&
+    left.organisationId === right.organisationId &&
+    left.subjectId === right.subjectId &&
+    left.actorUserId === right.actorUserId &&
+    left.action === right.action &&
+    left.fromStatus === right.fromStatus &&
+    left.toStatus === right.toStatus &&
+    Date.parse(left.occurredAt) === Date.parse(right.occurredAt) &&
+    (left.reason ?? "") === (right.reason ?? "");
+}
 export type PersistWorkflowResult =
   | { ok: true; replayed: boolean; state: WorkflowState; event: WorkflowEvent }
   | { ok: false; reason: "INVALID_EVENT" | "TENANT_MISMATCH" | "STATE_NOT_FOUND" | "STATE_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "PERSISTENCE_FAILED" };
@@ -63,7 +74,7 @@ export async function persistWorkflowDecision(
 
       const prior = await tx.findEvent(event.organisationId, event.eventId);
       if (prior) {
-        const same = JSON.stringify(prior) === JSON.stringify(event);
+        const same = sameWorkflowEvent(prior, event);
         if (!same) return { ok: false, reason: "IDEMPOTENCY_CONFLICT" } as const;
         return { ok: true, replayed: true, state: current, event: prior } as const;
       }
