@@ -43,13 +43,15 @@ A transactional database smoke test inserted two synthetic cash orders, transiti
 
 ## Checkout and customer-facing handover work in the PR
 
-- The current deployed checkout function is version 19. Its existing implementation permits blank buyer name/email, so the new required customer-details form is **source-controlled in this PR but not yet deployed**.
-- The PR adds a checkout form that requires the buyer's name and email, captures an optional phone number, and writes those details to the order record before creating the iKhokha payment link. This checkout form is now deployed as version 21.
-- Supabase rejected deployment of the separate `izakhono-cash-order-claim` function because the project has reached its Edge Function plan limit. No existing function was deleted to make room. The checkout therefore redirects to the existing payment-result page; the new claim page remains source-controlled only and is not customer-live.
-- For the two website-related offers, the proposed success redirect opens a dedicated claim page. The page supports account creation/sign-in, then calls the authenticated claim RPC using the checkout order reference.
-- The claim page and checkout are configured as public HTML endpoints; authorization is enforced by Supabase Auth and the database RPC, not by trusting the public page.
-- The checkout retains the existing Business of Music fulfilment redirect; it does not replace that sales handoff. The Arts & Culture offer now has a matching provider-status-verified webhook branch in the PR source, because its order table is separate from the cash-order table.
-- The Arts & Culture webhook branch is now deployed in webhook version 17. Its live payment path has not been validated with a real/sandbox callback.
-- The browser journey, email-confirmation return behavior, live payment callback, and full payment-to-handover path have not yet been verified. Do not deploy these checkout changes or report them live until those tests pass.
+- The deployed checkout remains version 21 until the revised source passes CI and is deployed.
+- The checkout form requires the buyer's name and email, captures an optional phone number, and writes those details to the order record before creating the iKhokha payment link.
+- Supabase has 100/100 Edge Function slots occupied. The separate `izakhono-cash-order-claim` endpoint cannot be deployed without deleting an existing function; none was deleted.
+- To avoid consuming another function slot, the PR now adds the customer claim page as a dedicated `?claim=1&ref=...` route inside the existing `izakhono-payment-result` function. The ordinary payment-result route and existing AI/product routes are preserved in the source.
+- For `digital-meishi` and `business-website-starter`, the revised checkout source redirects successful payment returns to that integrated claim route. Other products retain the existing payment-result route. The Business of Music fulfilment redirect is unchanged.
+- The claim page supports account creation/sign-in, then calls the authenticated `claim_paid_website_order` RPC. The database independently verifies the confirmed account email, paid order, provider reference, exact offer/amount and manifest.
+- The claim page and checkout are public HTML endpoints; authorization is enforced by Supabase Auth and the database RPC, not by trusting the public page.
+- The integrated payment-result source and revised checkout are source-controlled in this PR but **not yet deployed**. CI, public browser testing, email-confirmation return behaviour, and a controlled authenticated claim test remain deployment gates.
+- The Arts & Culture webhook branch is deployed in webhook version 17, but its live payment path has not been validated with a real/sandbox callback.
+- No real payment or paylink was created for testing. Do not report customer setup or hosting fulfilment as live from this source change alone.
 
 - The claim RPC locks the source paid cash-order row and the matching provisioning-queue row while it performs the owner/site binding. It re-reads the inserted site after the existing AFTER INSERT trigger updates host tenant/job linkage.
