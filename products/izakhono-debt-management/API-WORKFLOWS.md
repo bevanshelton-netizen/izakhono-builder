@@ -118,3 +118,11 @@ Use a contracted provider's hosted payment page or tokenised flow only after leg
 - The policy context `app.tenant_id` is a trusted-runtime transaction setting, not an authentication mechanism. The API must derive it from verified server-side membership on every transaction, use parameterised SQL, prevent SQL injection, and never accept a client-supplied tenant setting.
 - `database/tests/002_rls_tenant_isolation.sql` is a disposable-database smoke test for tenant read isolation and cross-tenant insert rejection. Run it only after the baseline schema, using the intended non-superuser/non-BYPASSRLS test role. It rolls back fixtures.
 - This test has been added as a test artifact; it has not been executed against a PostgreSQL instance in this workflow. Composite tenant foreign keys and full CRUD/RLS integration tests remain release gates.
+
+
+## Durable workflow history
+- `database/002_workflow_history.sql` adds creditor onboarding state and append-only onboarding, mandate and case-review event tables.
+- Every event is creditor-tenant scoped and references an actor from the same organisation. Mandate and case-review events reference their subject with composite tenant keys.
+- The event tables have forced row-level security and mutation-blocking triggers. Corrections are represented by subsequent events, not edits or deletion.
+- The migration depends on `001_initial_schema.sql` and is included in the PostgreSQL CI integration job.
+- Application services must update the current-state row and insert the corresponding event in one database transaction. The database tables alone do not provide that transaction orchestration; a trusted server repository adapter and integration tests are still required.
