@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'izakhono-node-test-'));
 const registryPath = path.join(tempDir, 'node-registry.json');
-const env = { ...process.env, IZAKHONO_NODE_REGISTRY_PATH: registryPath, IZAKHONO_NODE_STALE_MS: '180000' };
+const heartbeatSecret = 'test-only-heartbeat-secret-32-characters-minimum';
+const env = { ...process.env, IZAKHONO_NODE_REGISTRY_PATH: registryPath, IZAKHONO_NODE_STALE_MS: '180000', IZAKHONO_NODE_HEARTBEAT_SECRET: heartbeatSecret };
 
 function run(operation, payload) {
   const result = spawnSync(process.execPath, ['autonomy/node-control-plane.mjs', operation, JSON.stringify(payload)], {
@@ -18,8 +20,13 @@ function run(operation, payload) {
   return JSON.parse(result.stdout);
 }
 
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  return value;
+}
 const timestamp = new Date().toISOString();
-run('heartbeat', {
+const heartbeat = {
   contract: 'izakhono.node-heartbeat/v1',
   node: { id: 'NODE01', hostname: 'node01' },
   health: 'healthy',
@@ -31,7 +38,12 @@ run('heartbeat', {
     containerRuntimeReady: true,
     monitoringOnline: true,
   },
-});
+};
+heartbeat.auth = {
+  algorithm: 'HMAC-SHA256',
+  signature: crypto.createHmac('sha256', heartbeatSecret).update(JSON.stringify(canonicalize(heartbeat))).digest('hex'),
+};
+run('heartbeat', heartbeat);
 
 const target = run('target', {});
 assert.equal(target.status, 'ready');
