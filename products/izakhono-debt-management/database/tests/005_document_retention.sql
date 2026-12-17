@@ -86,7 +86,9 @@ BEGIN
   BEGIN
     UPDATE document_retention_events SET detail='tampered'
      WHERE claim_id='claim-test-1';
-  EXCEPTION WHEN raise_exception THEN denied := true;
+  EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
+    -- The restricted role may be denied by grants before the append-only trigger.
+    denied := true;
   END;
   IF NOT denied THEN RAISE EXCEPTION 'RETENTION AUDIT FAILURE: immutable event was mutable'; END IF;
 END $$;
