@@ -29,3 +29,42 @@ jobs:
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-dashboard.test.ts
       - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-api.test.ts
+
+  tenant-rls-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: debt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d debt_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply development schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/001_initial_schema.sql
+      - name: Grant limited test-role access
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE debt_rls_test LOGIN PASSWORD 'test-only-password' NOSUPERUSER NOBYPASSRLS;
+          GRANT CONNECT ON DATABASE debt_test TO debt_rls_test;
+          GRANT USAGE ON SCHEMA public TO debt_rls_test;
+          GRANT SELECT, INSERT ON organisations TO debt_rls_test;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
+          SQL
+      - name: Verify tenant isolation under non-superuser role
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/002_rls_tenant_isolation.sql
