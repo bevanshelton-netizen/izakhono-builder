@@ -2,11 +2,11 @@
 /**
  * IZAKHONO SOFTWARE NODE v1
  *
- * Software is the infrastructure unit. A node is instantiated in the
- * available execution substrate and promoted only after runtime evidence.
- * No physical-server prerequisite exists in this contract.
+ * A logical node identity is independent of its execution substrate.
+ * Instantiation is not readiness, and readiness is not production promotion.
+ * Production promotion is delegated to node-agent.mjs, which enforces the
+ * full authenticated/runtime/storage/backup/security/monitoring evidence set.
  */
-
 import fs from 'node:fs';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -16,14 +16,20 @@ const ROOT = process.env.IZAKHONO_NODE_STORAGE_PATH || `${process.cwd()}/.izakho
 const STATE = `${ROOT}/software-node.json`;
 const HEARTBEAT = `${ROOT}/node-heartbeat.json`;
 
-function mkdir() { fs.mkdirSync(ROOT, { recursive: true }); }
+function mkdir() { fs.mkdirSync(ROOT, { recursive: true, mode: 0o750 }); }
 function has(command) {
-  try { execFileSync('sh', ['-lc', `command -v ${command}`], { stdio: 'ignore' }); return true; }
+  try {
+    execFileSync('sh', ['-lc', `command -v ${command}`], { stdio: 'ignore', timeout: 3000 });
+    return true;
+  } catch { return false; }
+}
+function writable(path) {
+  try { fs.accessSync(path, fs.constants.R_OK | fs.constants.W_OK); return true; }
   catch { return false; }
 }
 function write(path, value) {
   const tmp = `${path}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\\n', { mode: 0o640 });
   fs.renameSync(tmp, path);
 }
 function read(path) {
@@ -35,7 +41,7 @@ function instantiate(request = {}) {
   const existing = read(STATE);
   const nodeId = existing?.nodeId || request.nodeId || process.env.IZAKHONO_NODE_ID ||
     `snode-${crypto.randomUUID().slice(0, 12)}`;
-  const substrate = request.substrate || process.env.IZAKHONO_NODE_SUBSTRATE || 'local-software';
+  const substrate = request.substrate || process.env.IZAKHONO_NODE_SUBSTRATE || 'software-runtime';
   const state = {
     contract: 'izakhono.software-node/v1',
     nodeId,
@@ -45,7 +51,7 @@ function instantiate(request = {}) {
     runtime: { node: process.version, platform: process.platform, arch: process.arch },
     capabilities: {
       process: true,
-      persistentStorage: true,
+      persistentStorage: writable(ROOT),
       containerRuntime: has('docker') || has('podman'),
       http: true,
       https: true
@@ -58,19 +64,20 @@ function instantiate(request = {}) {
 }
 
 function heartbeat() {
-  mkdir();
   const state = read(STATE) || instantiate();
+  const checks = {
+    nodeReachable: true,
+    persistentStorageReady: writable(ROOT),
+    containerRuntimeReady: state.capabilities.containerRuntime,
+    monitoringOnline: process.env.IZAKHONO_MONITORING === 'online'
+  };
+  const healthy = Object.values(checks).every(Boolean);
   const payload = {
     contract: 'izakhono.node-heartbeat/v1',
     nodeId: state.nodeId,
     timestamp: new Date().toISOString(),
-    health: 'healthy',
-    checks: {
-      nodeReachable: true,
-      persistentStorageReady: fs.existsSync(ROOT),
-      containerRuntimeReady: state.capabilities.containerRuntime,
-      monitoringOnline: true
-    }
+    health: healthy ? 'healthy' : 'degraded',
+    checks
   };
   write(HEARTBEAT, payload);
   return payload;
@@ -78,24 +85,34 @@ function heartbeat() {
 
 function promote(request = {}) {
   const state = read(STATE) || instantiate(request);
-  const beat = heartbeat();
-  const required = [
-    beat.checks.nodeReachable,
-    beat.checks.persistentStorageReady,
-    beat.checks.monitoringOnline
-  ];
-  if (!required.every(Boolean)) return { status: 'waiting', reason: 'required-evidence-missing', nodeId: state.nodeId, heartbeat: beat };
-  state.status = 'eligible';
-  state.updatedAt = new Date().toISOString();
-  state.promotion = { status: 'eligible', requestId: request.requestId || null, evidence: beat };
-  write(STATE, state);
-  return { contract: 'izakhono.software-node/v1', status: 'eligible', nodeId: state.nodeId, substrate: state.substrate, heartbeat: beat };
+  return {
+    contract: 'izakhono.software-node/v1',
+    status: 'waiting',
+    operation: 'promote',
+    nodeId: state.nodeId,
+    reason: 'production-promotion-requires-node-agent-attestation',
+    requiredEvidence: [
+      'node-reachable',
+      'node-authenticated',
+      'container-runtime-ready',
+      'persistent-storage-ready',
+      'backup-tested',
+      'security-gate-passed',
+      'monitoring-online'
+    ],
+    requestId: request.requestId || null
+  };
 }
 
 function inspect() {
   const state = read(STATE);
   const beat = read(HEARTBEAT);
-  return { contract: 'izakhono.software-node/v1', status: state?.status || 'not-instantiated', state, heartbeat: beat };
+  return {
+    contract: 'izakhono.software-node/v1',
+    status: state?.status || 'not-instantiated',
+    state,
+    heartbeat: beat
+  };
 }
 
 const input = process.argv[2] ? JSON.parse(process.argv[2]) : { operation: 'inspect' };
