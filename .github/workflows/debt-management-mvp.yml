@@ -66,6 +66,7 @@ jobs:
           GRANT CONNECT ON DATABASE debt_test TO debt_rls_test;
           GRANT USAGE ON SCHEMA public TO debt_rls_test;
           GRANT SELECT, INSERT ON organisations TO debt_rls_test;
+          GRANT SELECT ON creditor_onboarding, creditor_onboarding_events, mandate_workflow_events, case_review_events TO debt_rls_test;
           GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
           SQL
       - name: Verify tenant isolation under non-superuser role
