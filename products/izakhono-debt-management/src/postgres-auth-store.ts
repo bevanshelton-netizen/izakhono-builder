@@ -103,7 +103,7 @@ export function createPostgresAuthStore(options: AuthStoreOptions) {
              input.issuedAt,input.lastSeenAt,input.idleExpiresAt,input.absoluteExpiresAt,input.mfaVerifiedAt]);
           await client.query(
             "INSERT INTO auth_security_events (organisation_id,actor_user_id,subject_user_id,event_type,outcome) " +
-            "VALUES ($1::uuid,$2::uuid,$2::uuid,'auth.login_succeeded','success')",
+            "VALUES ($1::uuid,$2::uuid,$2::uuid,'auth.session_created','success')",
             [scope.organisationId,scope.actorUserId]);
         });
         return { ok: true };
