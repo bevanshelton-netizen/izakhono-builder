@@ -16,6 +16,7 @@ class FakeConnection implements AuthPgConnection {
   released = false; rowCount = 1; failInsert = false;
   async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
     this.calls.push({ sql, values });
+    if (sql.includes("SELECT id, family_id")) return { rows: [{ family_id: familyId, session_version: 1 }] as Row[], rowCount: 1 };
     if (sql.includes("INSERT INTO auth_sessions") && this.failInsert) throw new Error("insert failed");
     return { rows: [] as Row[], rowCount: this.rowCount };
   }
