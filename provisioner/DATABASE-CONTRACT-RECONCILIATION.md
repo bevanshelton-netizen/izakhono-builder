@@ -53,6 +53,12 @@ The current worker remains deliberately conservative: internal `control` steps m
 
 The live cron job `izakhono-provisioner-worker` remains inactive. Do not activate it until worker authentication, ownership binding, provider adapters, retry behavior, and controlled end-to-end fulfilment have been verified.
 
+## Standalone API fail-closed status (17 December 2026)
+
+The standalone Node API has been hardened to avoid invoking unimplemented RPC names. Its `/v1/provisioning/start`, `advance`, and `handover` routes now return HTTP 501 with `provisioning_contract_not_implemented` until the paid-order and queue contracts have an owner-bound, independently tested implementation. The root endpoint reports `not_ready` when its Supabase service configuration or explicit operator allowlist is absent; when present, it reports `configured_not_certified`, not production-ready.
+
+This prevents the API from accepting an apparent provisioning request and then attempting calls to nonexistent database functions. It does not complete provisioning or certify the runtime.
+
 ## Deployment gate
 
 Do not deploy the standalone Node service or reactivate the Provisioner cron until all of the following are true:
