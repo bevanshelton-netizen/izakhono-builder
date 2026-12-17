@@ -51,6 +51,14 @@ BEGIN
   END;
   IF NOT denied THEN RAISE EXCEPTION 'RETENTION GUARD FAILURE: unapproved deletion claim accepted'; END IF;
 
+  INSERT INTO document_retention_events (
+    organisation_id, document_id, actor_user_id, event_type, approval_id, reason
+  ) VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'retention.approved','approval-test-1','synthetic test'
+  );
   UPDATE account_documents
      SET retention_approval_id='approval-test-1', deletion_claim_id='claim-test-1',
          deletion_state='deleting'
