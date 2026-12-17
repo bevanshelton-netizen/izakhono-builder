@@ -362,3 +362,41 @@ test("FORTRESS browser login rejects cross-origin requests and missing adapter c
     assert.equal(notConfigured.status, 503);
   } finally { await new Promise(resolve => noAdapter.close(resolve)); }
 });
+
+test("expired FORTRESS session rotates credentials and returns a renewed FIELD session", async () => {
+  const oldValue = "old-session-value";
+  const nextValue = "next-session-value";
+  const newAccess = "header." + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 })).toString("base64url") + ".signature";
+  const calls = [];
+  const authServer = createFieldServer({
+    dataFile: path.join(tempDir, "refresh-auth-events.json"),
+    staff: [],
+    fortressAuthApiUrl: "https://fortress.example.test",
+    identityResolver: async req => {
+      if ((req.headers.cookie || "").includes("new-session")) return { id: "principal-rotated", role: "manager", tenant_id: "tenant-rotated", auth_source: "fortress", scopes: [{ entity_id: "entity-rotated", platform_id: "field-rotated" }] };
+      return null;
+    },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return new Response(JSON.stringify({
+        access_token: newAccess, refresh_token: nextValue,
+        refresh_token_expires_at: new Date(Date.now() + 86400000).toISOString()
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  await new Promise(resolve => authServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = "http://127.0.0.1:" + authServer.address().port + "/api/field/session";
+    const response = await fetch(url, { headers: { cookie: "__Host-izakhono_session=expired; __Host-izakhono_refresh=" + oldValue + "; __Host-izakhono_csrf=csrf-keep" } });
+    assert.equal(response.status, 200);
+    const session = await response.json();
+    assert.equal(session.authSource, "FORTRESS");
+    assert.equal(session.entityId, "entity-rotated");
+    const cookies = response.headers.getSetCookie();
+    assert.equal(cookies.some(value => value.startsWith("__Host-izakhono_session=") && value.includes(encodeURIComponent(newAccess))), true);
+    assert.equal(cookies.some(value => value.startsWith("__Host-izakhono_refresh=") && value.includes(nextValue)), true);
+    assert.equal(cookies.some(value => value.startsWith("__Host-izakhono_csrf=csrf-keep")), true);
+    assert.equal(calls[0].url, "https://fortress.example.test/api/v1/auth/refresh");
+    assert.deepEqual(JSON.parse(calls[0].options.body), { refresh_token: oldValue });
+  } finally { await new Promise(resolve => authServer.close(resolve)); }
+});
