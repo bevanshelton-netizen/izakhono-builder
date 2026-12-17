@@ -74,7 +74,7 @@ function sameOrigin(req) {
     const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
     const host = String(forwardedHost || req.headers.host || "").toLowerCase();
     const protocol = forwardedProto || parsed.protocol.replace(":", "");
-    return parsed.host.toLowerCase() === host && protocol === "https:" && parsed.protocol === "https:";
+    return parsed.host.toLowerCase() === host && protocol === "https" && parsed.protocol === "https:";
   } catch { return false; }
 }
 
