@@ -32,7 +32,7 @@ export function assessVerifiedDebtSession(session: VerifiedDebtSession | null, n
   if (session.expiresAt <= now) return { allowed: false, reason: "SESSION_EXPIRED" };
   if (session.accountStatus !== "active") return { allowed: false, reason: "ACCOUNT_NOT_ACTIVE" };
   if (session.mfaVerifiedAt === null || !Number.isFinite(session.mfaVerifiedAt)) return { allowed: false, reason: "MFA_REQUIRED" };
-  if (session.mfaVerifiedAt > now + 60_000 || session.mfaVerifiedAt < session.issuedAt) return { allowed: false, reason: "SESSION_INVALID" };
+  if (session.mfaVerifiedAt > now + 60_000) return { allowed: false, reason: "SESSION_INVALID" };
   const mfaAge = now - session.mfaVerifiedAt;
   if (options.requireStepUp && mfaAge > 5 * 60_000) return { allowed: false, reason: "STEP_UP_REQUIRED" };
   if (options.requireFreshMfa && mfaAge > 12 * 60 * 60_000) return { allowed: false, reason: "MFA_STALE" };
