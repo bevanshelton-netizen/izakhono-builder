@@ -22,7 +22,7 @@ Deno.serve(async req=>{
   const form=await req.formData(),name=String(form.get('name')||'').trim().slice(0,160),email=String(form.get('email')||'').trim().toLowerCase().slice(0,180),phone=String(form.get('phone')||'').trim().slice(0,50),honeypot=String(form.get('website')||'').trim();
   if(honeypot)return new Response('Request rejected',{status:400});
   if(name.length<2||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return new Response('Valid name and email are required',{status:400});
-  if(phone&&!/^[+0-9()\\s-]{7,50}$/.test(phone))return new Response('Invalid phone number',{status:400});
+  if(phone&&!/^[+0-9()\s-]{7,50}$/.test(phone))return new Response('Invalid phone number',{status:400});
   const external=offer+'-'+crypto.randomUUID(),isBook=offer==='business-of-music'||offer==='business-of-music-global';
   const table=isBook?'business_of_music_orders':(offer==='arts-culture-business-manual'?'arts_culture_business_orders':'izakhono_cash_orders');
   let order;
