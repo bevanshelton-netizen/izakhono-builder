@@ -105,6 +105,11 @@ try {
   assert.ok(report.evidence.some(item => item.name === 'backup-tested' && item.status === 'passed'));
   assert.ok(report.evidence.some(item => item.name === 'security-gate-passed' && item.status === 'passed'));
   assert.ok(report.evidence.some(item => item.name === 'node-authenticated' && item.status === 'passed'));
+  const malformedProof = { ...runtimeProof, auth: { ...runtimeProof.auth, signature: runtimeProof.auth.signature + '!' } };
+  fs.writeFileSync(runtimeAuthFile, JSON.stringify(malformedProof));
+  report = run();
+  assert.ok(report.missing.includes('node-authenticated'), 'malformed base64 signatures must be rejected');
+  fs.writeFileSync(runtimeAuthFile, JSON.stringify(runtimeProof));
   const tamperedProof = { ...runtimeProof, nonce: 'different-runtime-challenge-nonce' };
   tamperedProof.auth = runtimeProof.auth;
   fs.writeFileSync(runtimeAuthFile, JSON.stringify(tamperedProof));
