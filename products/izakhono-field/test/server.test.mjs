@@ -592,3 +592,23 @@ test("FIELD server routes authenticated tenant scope through the shared PostgreS
     assert.equal(calls[1].actorId, "rep-postgres");
   } finally { await new Promise(resolve => api.close(resolve)); }
 });
+
+
+test("malformed or duplicated FORTRESS session cookies fail closed without throwing", async () => {
+  let identityCalls = 0;
+  const resolver = createFortressResolver({
+    identityUrl: "https://fortress.example.test/session",
+    identityMap: [{ principal_id: "principal-1", tenant_id: "tenant-1", entity_id: "entity-1", platform_id: "field", role: "field_rep" }],
+    fetchImpl: async () => {
+      identityCalls++;
+      return new Response(JSON.stringify({ valid: true, principal: { id: "principal-1", tenantId: "tenant-1" } }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  const malformed = await resolver({ headers: { cookie: "__Host-izakhono_session=%E0%A4%A" } });
+  const duplicated = await resolver({ headers: { cookie: "__Host-izakhono_session=first; __Host-izakhono_session=second" } });
+  assert.equal(malformed, null);
+  assert.equal(duplicated, null);
+  assert.equal(identityCalls, 0);
+});
