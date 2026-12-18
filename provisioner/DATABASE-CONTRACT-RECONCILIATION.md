@@ -106,3 +106,17 @@ The temporary fixture migration ID exists only inside the ephemeral CI project. 
 
 The separate full-history reconciliation remains open. Keep the PR draft until this isolated suite passes and the canonical production migration source/baseline has been reconciled. No production migration or data is changed by this harness.
 
+
+## Authenticated claim-flow regression fixture (18 December 2026)
+
+The isolated database workflow now also runs `supabase/tests/provisioner_claim_flow.test.sql`. It inserts synthetic users and a synthetic paid iKhokha cash-order/queue row inside the disposable local database transaction, sets the Supabase JWT subject claim, and calls the actual `claim_paid_website_order` function from the PR migrations.
+
+The test checks:
+- First claim creates a site and owner/tenant linkage.
+- A replay by the same authenticated owner is idempotent.
+- A different authenticated email cannot claim the order.
+- The function ACLs and queue table ACLs remain restricted to their intended roles.
+
+The fixture's site-insert trigger is a **test-only substitute** for the live WebStart host-enqueue trigger. It creates local host-tenant and general Provisioner records to exercise the claim function's database binding checks; it does not call an external provider and does not prove that the production host trigger or live tenant service works. Synthetic records are rolled back with the test transaction. No production customer, payment, site, or tenant records are created.
+
+Treat this as a controlled isolated claim-function regression test, not a real payment test or complete customer fulfilment certification. Full canonical migration-source reconciliation and a production-like end-to-end validation remain separate release gates.
