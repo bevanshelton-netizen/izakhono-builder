@@ -7,8 +7,10 @@ import { spawnSync } from 'node:child_process';
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'izakhono-node-agent-'));
 const secret = 'test-only-heartbeat-secret-32-characters-minimum';
-const backupSecret = 'test-only-backup-attestation-secret-32-characters';
-const fortressSecret = 'test-only-fortress-attestation-secret-32-characters';
+const backupKeys = crypto.generateKeyPairSync('ed25519');
+const fortressKeys = crypto.generateKeyPairSync('ed25519');
+const runtimeKeys = crypto.generateKeyPairSync('ed25519');
+const runtimeAuthFile = path.join(temp, 'node-runtime-auth.json');
 const attestationsFile = path.join(temp, 'node-attestations.json');
 const heartbeatFile = path.join(temp, 'node-heartbeat.json');
 const env = {
@@ -17,10 +19,11 @@ const env = {
   IZAKHONO_NODE_STORAGE_PATH: temp,
   IZAKHONO_HEARTBEAT_FILE: heartbeatFile,
   IZAKHONO_NODE_HEARTBEAT_SECRET: secret,
-  IZAKHONO_BACKUP_ATTESTATION_SECRET: backupSecret,
-  IZAKHONO_FORTRESS_ATTESTATION_SECRET: fortressSecret,
+  IZAKHONO_BACKUP_ATTESTATION_PUBLIC_KEY: backupKeys.publicKey.export({ type: 'spki', format: 'pem' }),
+  IZAKHONO_FORTRESS_ATTESTATION_PUBLIC_KEY: fortressKeys.publicKey.export({ type: 'spki', format: 'pem' }),
+  IZAKHONO_NODE_RUNTIME_AUTH_PUBLIC_KEY: runtimeKeys.publicKey.export({ type: 'spki', format: 'pem' }),
+  IZAKHONO_NODE_RUNTIME_AUTH_FILE: runtimeAuthFile,
   IZAKHONO_NODE_ATTESTATIONS_FILE: attestationsFile,
-  IZAKHONO_NODE_AUTH: 'test-node-auth-present',
   IZAKHONO_MONITORING: 'online',
 };
 
@@ -70,18 +73,26 @@ try {
   assert.equal(report.attestations.fortress, 'not-verified');
 
   const issuedAt = new Date().toISOString();
-  function signClaim(claim, claimSecret) {
+  function signClaim(claim, privateKey) {
     const envelope = { contract: 'izakhono.node-attestation/v1', nodeId: 'NODE-AGENT-TEST', issuedAt, claim };
-    const signature = crypto.createHmac('sha256', claimSecret)
-      .update(JSON.stringify(canonicalize(envelope))).digest('hex');
-    return { ...claim, auth: { algorithm: 'HMAC-SHA256', signature } };
+    const signature = crypto.sign(null, Buffer.from(JSON.stringify(canonicalize(envelope))), privateKey).toString('base64');
+    return { ...claim, auth: { algorithm: 'Ed25519', signature } };
   }
   const backupRestore = signClaim({
     status: 'passed', verifiedAt: issuedAt, restoreDrillId: 'isolated-restore-test-001'
-  }, backupSecret);
+  }, backupKeys.privateKey);
   const fortress = signClaim({
     status: 'passed', verifiedAt: issuedAt, policyVersion: 'FORTRESS-v1', auditRef: 'fortress-audit-test-001'
-  }, fortressSecret);
+  }, fortressKeys.privateKey);
+  const runtimeProof = {
+    contract: 'izakhono.node-runtime-auth/v1', nodeId: 'NODE-AGENT-TEST',
+    issuedAt, nonce: 'test-runtime-challenge-nonce-001'
+  };
+  runtimeProof.auth = {
+    algorithm: 'Ed25519',
+    signature: crypto.sign(null, Buffer.from(JSON.stringify(canonicalize(runtimeProof))), runtimeKeys.privateKey).toString('base64')
+  };
+  fs.writeFileSync(runtimeAuthFile, JSON.stringify(runtimeProof));
   fs.writeFileSync(attestationsFile, JSON.stringify({
     contract: 'izakhono.node-attestations/v1', nodeId: 'NODE-AGENT-TEST', issuedAt,
     backupRestore, fortress
