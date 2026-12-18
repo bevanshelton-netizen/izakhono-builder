@@ -77,24 +77,39 @@ function heartbeatEvidence() {
     return { file, present: false, valid: false, reason: error.message };
   }
 }
-function verifyClaim(claim, secretName, nodeId, issuedAt, requiredField) {
-  const secret = process.env[secretName] || '';
-  if (secret.length < 32 || !claim || claim.status !== 'passed' ||
+function verifyEd25519(envelope, auth, publicKeyPem) {
+  if (!publicKeyPem || auth?.algorithm !== 'Ed25519' || typeof auth.signature !== 'string') return false;
+  try {
+    return crypto.verify(null, Buffer.from(JSON.stringify(canonicalize(envelope))),
+      publicKeyPem, Buffer.from(auth.signature, 'base64'));
+  } catch { return false; }
+}
+function verifyRuntimeAuthentication(nodeId) {
+  const file = process.env.IZAKHONO_NODE_RUNTIME_AUTH_FILE ||
+    `${process.env.IZAKHONO_NODE_STORAGE_PATH || process.cwd()}/node-runtime-auth.json`;
+  try {
+    const proof = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const issuedAtMs = Date.parse(proof.issuedAt || '');
+    const age = Date.now() - issuedAtMs;
+    const validTime = Number.isFinite(issuedAtMs) && age >= 0 && age <= HEARTBEAT_MAX_AGE_MS;
+    const challenge = process.env.IZAKHONO_NODE_RUNTIME_AUTH_CHALLENGE || '';
+    const envelope = { contract: 'izakhono.node-runtime-auth/v1', nodeId, issuedAt: proof.issuedAt, nonce: proof.nonce };
+    const valid = proof.nodeId === nodeId && typeof proof.nonce === 'string' &&
+      proof.nonce.length >= 16 && challenge.length >= 16 && proof.nonce === challenge &&
+      validTime && verifyEd25519(envelope, proof.auth, process.env.IZAKHONO_NODE_RUNTIME_AUTH_PUBLIC_KEY);
+    return { valid, file, fresh: validTime, nodeIdMatches: proof.nodeId === nodeId };
+  } catch (error) { return { valid: false, file, reason: error.message }; }
+}
+function verifyClaim(claim, publicKeyName, nodeId, issuedAt, requiredField) {
+  if (!claim || claim.status !== 'passed' ||
       typeof claim[requiredField] !== 'string' || !claim[requiredField].trim()) return false;
   const verifiedAt = Date.parse(claim.verifiedAt || '');
   const age = Date.now() - verifiedAt;
   if (!Number.isFinite(verifiedAt) || age < 0 || age > ATTESTATION_MAX_AGE_MS) return false;
-  const supplied = claim.auth?.signature;
-  if (claim.auth?.algorithm !== 'HMAC-SHA256' || typeof supplied !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(supplied)) return false;
   const unsignedClaim = { ...claim };
   delete unsignedClaim.auth;
   const envelope = { contract: 'izakhono.node-attestation/v1', nodeId, issuedAt, claim: unsignedClaim };
-  const expected = crypto.createHmac('sha256', secret)
-    .update(JSON.stringify(canonicalize(envelope))).digest('hex');
-  const actualBuffer = Buffer.from(supplied, 'hex');
-  const expectedBuffer = Buffer.from(expected, 'hex');
-  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+  return verifyEd25519(envelope, claim.auth, process.env[publicKeyName]);
 }
 function attestationEvidence(heartbeat) {
   const file = process.env.IZAKHONO_NODE_ATTESTATIONS_FILE ||
@@ -107,9 +122,9 @@ function attestationEvidence(heartbeat) {
     const fresh = Number.isFinite(issuedAtMs) && age >= 0 && age <= ATTESTATION_MAX_AGE_MS;
     const identityMatches = bundle.contract === 'izakhono.node-attestations/v1' &&
       bundle.nodeId === heartbeatNodeId && fresh;
-    const backup = identityMatches && verifyClaim(bundle.backupRestore, 'IZAKHONO_BACKUP_ATTESTATION_SECRET',
+    const backup = identityMatches && verifyClaim(bundle.backupRestore, 'IZAKHONO_BACKUP_ATTESTATION_PUBLIC_KEY',
       bundle.nodeId, bundle.issuedAt, 'restoreDrillId');
-    const fortress = identityMatches && verifyClaim(bundle.fortress, 'IZAKHONO_FORTRESS_ATTESTATION_SECRET',
+    const fortress = identityMatches && verifyClaim(bundle.fortress, 'IZAKHONO_FORTRESS_ATTESTATION_PUBLIC_KEY',
       bundle.nodeId, bundle.issuedAt, 'auditRef');
     return {
       file, present: true, fresh, identityMatches,
@@ -125,10 +140,13 @@ function attestationEvidence(heartbeat) {
 function inspect() {
   const containerRuntime = commandExists('docker') || commandExists('podman');
   const heartbeat = heartbeatEvidence();
-  const attestations = attestationEvidence(heartbeat.present ? JSON.parse(fs.readFileSync(heartbeat.file, 'utf8')) : null);
+  const heartbeatPayload = heartbeat.present ? JSON.parse(fs.readFileSync(heartbeat.file, 'utf8')) : null;
+  const nodeId = heartbeatPayload?.nodeId || heartbeatPayload?.node?.id;
+  const runtimeAuthentication = nodeId ? verifyRuntimeAuthentication(nodeId) : { valid: false };
+  const attestations = attestationEvidence(heartbeatPayload);
   const evidence = [
     { name: 'node-reachable', status: 'passed', detail: 'agent-process-running' },
-    { name: 'node-authenticated', status: process.env.IZAKHONO_NODE_AUTH && heartbeat.authenticated ? 'passed' : 'not-configured', detail: 'runtime-secret-and-signed-heartbeat' },
+    { name: 'node-authenticated', status: runtimeAuthentication.valid && heartbeat.authenticated ? 'passed' : 'not-ready', detail: 'fresh-node-bound-runtime-challenge-and-signed-heartbeat', runtimeAuthentication },
     { name: 'container-runtime-ready', status: containerRuntime && heartbeat.valid ? 'passed' : 'not-ready', detail: containerRuntime ? 'runtime-detected-and-heartbeat-verified' : 'container-runtime-not-detected' },
     { name: 'persistent-storage-ready', status: storageReady() && heartbeat.valid ? 'passed' : 'not-ready', detail: process.env.IZAKHONO_NODE_DATA_DIR || process.env.IZAKHONO_NODE_STORAGE_PATH || '/var/lib/izakhono' },
     { name: 'backup-tested', status: attestations.backupRestore === 'passed' ? 'passed' : 'not-configured', detail: attestations.backupRestore },
