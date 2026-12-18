@@ -92,8 +92,10 @@ function verifyRuntimeAuthentication(nodeId) {
     const issuedAtMs = Date.parse(proof.issuedAt || '');
     const age = Date.now() - issuedAtMs;
     const validTime = Number.isFinite(issuedAtMs) && age >= 0 && age <= HEARTBEAT_MAX_AGE_MS;
+    const challenge = process.env.IZAKHONO_NODE_RUNTIME_AUTH_CHALLENGE || '';
     const envelope = { contract: 'izakhono.node-runtime-auth/v1', nodeId, issuedAt: proof.issuedAt, nonce: proof.nonce };
-    const valid = proof.nodeId === nodeId && typeof proof.nonce === 'string' && proof.nonce.length >= 16 &&
+    const valid = proof.nodeId === nodeId && typeof proof.nonce === 'string' &&
+      proof.nonce.length >= 16 && challenge.length >= 16 && proof.nonce === challenge &&
       validTime && verifyEd25519(envelope, proof.auth, process.env.IZAKHONO_NODE_RUNTIME_AUTH_PUBLIC_KEY);
     return { valid, file, fresh: validTime, nodeIdMatches: proof.nodeId === nodeId };
   } catch (error) { return { valid: false, file, reason: error.message }; }
