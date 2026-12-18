@@ -45,6 +45,9 @@ def initialize():
 def audit(c,entity,event_id,actor,action,details):
  c.execute("INSERT INTO audit(entity_id,event_id,actor,action,details_json,created_at) VALUES(?,?,?,?,?,?)",(entity,event_id,actor,action,json.dumps(details,separators=(",",":"),sort_keys=True),int(time.time())))
 def valid_id(v): return isinstance(v,str) and bool(ID_RE.fullmatch(v))
+def exactly_one_header(headers,name):
+ values=headers.get_all(name,[])
+ return values[0] if len(values)==1 else None
 def require_worker_identity(worker):
  if not valid_id(worker) or not WORKER_ID or worker!=WORKER_ID:
   raise ValueError("worker_id is not authorized for this runtime")
@@ -81,10 +84,10 @@ class Handler(BaseHTTPRequestHandler):
  def send_json(self,status,value):
   raw=json.dumps(value,separators=(",",":"),sort_keys=True).encode(); self.send_response(status); self.send_header("Content-Type","application/json; charset=utf-8"); self.send_header("Content-Length",str(len(raw))); self.send_header("Cache-Control","no-store"); self.send_header("X-Content-Type-Options","nosniff"); self.end_headers(); self.wfile.write(raw)
  def read_body(self):
-  if self.headers.get("Transfer-Encoding"): raise ValueError("transfer encoding is not supported")
+  if self.headers.get_all("Transfer-Encoding",[]): raise ValueError("transfer encoding is not supported")
   lengths=self.headers.get_all("Content-Length",[])
   if len(lengths)!=1 or not lengths[0].isdigit(): raise ValueError("exactly one valid content length is required")
-  if self.headers.get_content_type()!="application/json": raise ValueError("content type must be application/json")
+  if exactly_one_header(self.headers,"Content-Type") is None or self.headers.get_content_type()!="application/json": raise ValueError("exactly one application/json content type is required")
   n=int(lengths[0])
   if n<1 or n>MAX_BODY: raise ValueError("body size outside allowed range")
   raw=self.rfile.read(n)
@@ -101,11 +104,11 @@ class Handler(BaseHTTPRequestHandler):
   return raw,value
  def authenticate(self,raw,path):
   role=("ingress" if path=="/v1/events" else "policy" if path.startswith("/v1/events/") and path.endswith("/decision") else "worker" if path.startswith("/v1/jobs/") else "registry" if path=="/v1/providers/registration" else "reviewer" if (path.startswith("/v1/providers/") and ("/reviews/" in path or path.endswith("/activate"))) or (path.startswith("/v1/assignments/") and (path.endswith("/review") or path.endswith("/suspend"))) else "scanner" if path.startswith("/v1/providers/") and "/evidence/" in path and path.endswith("/scan-result") else "dispatch" if (path.startswith("/v1/providers/") and path.endswith("/eligibility")) or path=="/v1/assignments/verify" else "registry" if path=="/v1/assignments" else "")
-  if not role or self.headers.get("X-IZAKHONO-Client","")!=role:
+  if not role or exactly_one_header(self.headers,"X-IZAKHONO-Client")!=role:
    self.send_json(403,{"error":"client_role_not_authorized"}); return False
   secret=ROLE_SECRETS.get(role,"")
   if not secret: self.send_json(503,{"error":"role_authentication_not_configured"}); return False
-  ts=self.headers.get("X-IZAKHONO-Timestamp",""); nonce=self.headers.get("X-IZAKHONO-Nonce",""); sig=self.headers.get("X-IZAKHONO-Signature","")
+  ts=exactly_one_header(self.headers,"X-IZAKHONO-Timestamp") or ""; nonce=exactly_one_header(self.headers,"X-IZAKHONO-Nonce") or ""; sig=exactly_one_header(self.headers,"X-IZAKHONO-Signature") or ""
   try: stamp=int(ts)
   except ValueError: self.send_json(401,{"error":"invalid_authentication"}); return False
   now=int(time.time())
