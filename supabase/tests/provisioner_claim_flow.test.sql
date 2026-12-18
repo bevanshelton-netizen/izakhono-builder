@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(16);
 
 select has_table('public', 'izakhono_cash_orders',
   'cash checkout source table exists');
