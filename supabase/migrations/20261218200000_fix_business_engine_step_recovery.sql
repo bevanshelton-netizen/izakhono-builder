@@ -77,6 +77,10 @@ begin
    where j.status = 'running'
      and j.updated_at < now() - interval '15 minutes'
      and coalesce(j.attempts, 0) < v_max_attempts
+     and exists (
+       select 1 from public.business_engine_job_steps s
+        where s.job_id = j.id
+     )
      and not exists (
        select 1 from public.business_engine_job_steps s
         where s.job_id = j.id and s.status in ('queued', 'running', 'failed')
