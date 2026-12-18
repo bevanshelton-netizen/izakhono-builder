@@ -436,19 +436,29 @@ export async function createDirectConversation(account, targetHandle) {
   if (other.id === account.id) return { error: 'Choose another member' };
   if (await blockedBetween(account.id, other.id)) return { error: 'Safety block prevents this conversation' };
 
-  const existing = await query(
-    `select c.id,c.kind,c.title,c.created_at,c.updated_at
-       from conversations c
-      where c.kind='direct'
-        and exists(select 1 from conversation_members cm where cm.conversation_id=c.id and cm.account_id=$1 and cm.left_at is null)
-        and exists(select 1 from conversation_members cm where cm.conversation_id=c.id and cm.account_id=$2 and cm.left_at is null)
-        and (select count(*) from conversation_members cm where cm.conversation_id=c.id and cm.left_at is null)=2
-      limit 1`,
-    [account.id, other.id],
-  );
-  if (existing.rowCount) return { conversation: existing.rows[0], recipient: other, existing: true };
+  // Serialize creation for this unordered participant pair. The transaction-scoped
+  // advisory lock makes the lookup + insert one critical section across workers.
+  const pairKey = [String(account.id), String(other.id)].sort().join(':');
+  const result = await transaction(async (client) => {
+    await client.query(
+      'select pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [pairKey],
+    );
 
-  const created = await transaction(async (client) => {
+    const existing = await client.query(
+      `select c.id,c.kind,c.title,c.created_at,c.updated_at
+         from conversations c
+        where c.kind='direct'
+          and exists(select 1 from conversation_members cm where cm.conversation_id=c.id and cm.account_id=$1 and cm.left_at is null)
+          and exists(select 1 from conversation_members cm where cm.conversation_id=c.id and cm.account_id=$2 and cm.left_at is null)
+          and (select count(*) from conversation_members cm where cm.conversation_id=c.id and cm.left_at is null)=2
+        limit 1`,
+      [account.id, other.id],
+    );
+    if (existing.rowCount) {
+      return { conversation: existing.rows[0], existing: true };
+    }
+
     const conversation = await client.query(
       `insert into conversations(kind,updated_at) values('direct',now())
        returning id,kind,title,created_at,updated_at`,
@@ -459,9 +469,9 @@ export async function createDirectConversation(account, targetHandle) {
        values($1,$2,'admin'),($1,$3,'member')`,
       [item.id, account.id, other.id],
     );
-    return item;
+    return { conversation: item, existing: false };
   });
-  return { conversation: created, recipient: other, existing: false };
+  return { conversation: result.conversation, recipient: other, existing: result.existing };
 }
 
 export async function listMessages(accountId, conversationId, limit = 200) {
