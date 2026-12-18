@@ -84,7 +84,7 @@ function verifyEd25519(envelope, auth, publicKeyPem) {
       publicKeyPem, Buffer.from(auth.signature, 'base64'));
   } catch { return false; }
 }
-function verifyRuntimeAuthentication(nodeId) {
+function verifyRuntimeAuthentication(nodeId, { consumeChallenge = false } = {}) {
   const file = process.env.IZAKHONO_NODE_RUNTIME_AUTH_FILE ||
     `${process.env.IZAKHONO_NODE_STORAGE_PATH || process.cwd()}/node-runtime-auth.json`;
   try {
@@ -94,10 +94,24 @@ function verifyRuntimeAuthentication(nodeId) {
     const validTime = Number.isFinite(issuedAtMs) && age >= 0 && age <= HEARTBEAT_MAX_AGE_MS;
     const challenge = process.env.IZAKHONO_NODE_RUNTIME_AUTH_CHALLENGE || '';
     const envelope = { contract: 'izakhono.node-runtime-auth/v1', nodeId, issuedAt: proof.issuedAt, nonce: proof.nonce };
-    const valid = proof.contract === 'izakhono.node-runtime-auth/v1' && proof.nodeId === nodeId && typeof proof.nonce === 'string' &&
-      proof.nonce.length >= 16 && challenge.length >= 16 && proof.nonce === challenge &&
+    const signatureValid = proof.contract === 'izakhono.node-runtime-auth/v1' && proof.nodeId === nodeId && typeof proof.nonce === 'string' &&
+      proof.nonce.length >= 32 && challenge.length >= 32 && proof.nonce === challenge &&
       validTime && verifyEd25519(envelope, proof.auth, process.env.IZAKHONO_NODE_RUNTIME_AUTH_PUBLIC_KEY);
-    return { valid, file, fresh: validTime, nodeIdMatches: proof.nodeId === nodeId };
+    const usedDir = process.env.IZAKHONO_NODE_RUNTIME_AUTH_USED_CHALLENGES_DIR ||
+      path.join(process.env.IZAKHONO_NODE_STORAGE_PATH || process.cwd(), 'node-runtime-auth-used');
+    const challengeId = crypto.createHash('sha256').update(`${nodeId}:${proof.nonce}`).digest('hex');
+    const usedFile = path.join(usedDir, `${challengeId}.consumed`);
+    if (!signatureValid) return { valid: false, file, fresh: validTime, nodeIdMatches: proof.nodeId === nodeId };
+    if (fs.existsSync(usedFile)) return { valid: false, file, fresh: validTime, nodeIdMatches: true, reason: 'challenge_already_consumed' };
+    if (consumeChallenge) {
+      try {
+        fs.mkdirSync(usedDir, { recursive: true, mode: 0o700 });
+        fs.writeFileSync(usedFile, JSON.stringify({ nodeId, consumedAt: new Date().toISOString() }), { flag: 'wx', mode: 0o600 });
+      } catch (error) {
+        return { valid: false, file, fresh: validTime, nodeIdMatches: true, reason: error.code === 'EEXIST' ? 'challenge_already_consumed' : 'challenge_consumption_failed' };
+      }
+    }
+    return { valid: true, file, fresh: validTime, nodeIdMatches: true, challengeConsumed: consumeChallenge };
   } catch (error) { return { valid: false, file, reason: error.message }; }
 }
 function verifyClaim(claim, publicKeyName, nodeId, issuedAt, requiredField) {
@@ -137,12 +151,12 @@ function attestationEvidence(heartbeat) {
   }
 }
 
-function inspect() {
+function inspect({ consumeRuntimeChallenge = false } = {}) {
   const containerRuntime = commandExists('docker') || commandExists('podman');
   const heartbeat = heartbeatEvidence();
   const heartbeatPayload = heartbeat.present ? JSON.parse(fs.readFileSync(heartbeat.file, 'utf8')) : null;
   const nodeId = heartbeatPayload?.nodeId || heartbeatPayload?.node?.id;
-  const runtimeAuthentication = nodeId ? verifyRuntimeAuthentication(nodeId) : { valid: false };
+  const runtimeAuthentication = nodeId ? verifyRuntimeAuthentication(nodeId, { consumeChallenge: consumeRuntimeChallenge }) : { valid: false };
   const attestations = attestationEvidence(heartbeatPayload);
   const evidence = [
     { name: 'node-reachable', status: 'passed', detail: 'agent-process-running' },
@@ -162,7 +176,7 @@ function inspect() {
   };
 }
 function promote(request = {}) {
-  const report = inspect();
+  const report = inspect({ consumeRuntimeChallenge: true });
   const missing = report.evidence.filter(item => item.status !== 'passed').map(item => item.name);
   if (missing.length) {
     return {
