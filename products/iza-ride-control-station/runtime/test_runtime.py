@@ -39,14 +39,14 @@ class RuntimeTests(unittest.TestCase):
   return {"entity_id":"iza-ride","event_id":eid,"event_type":"routine_support_request","occurred_at":"2026-12-09T12:00:00Z","payload":{}}
  def raw_http(self,headers,body,path="/v1/events"):
   payload=body if isinstance(body,bytes) else json.dumps(body,separators=(",",":")).encode()
-  request=("POST "+path+" HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n"+"\\r\\n".join(headers)+"\\r\\nContent-Length: "+str(len(payload))+"\\r\\nConnection: close\\r\\n\\r\\n").encode()+payload
+  request=("POST "+path+" HTTP/1.1\r\nHost: 127.0.0.1\r\n"+"\r\n".join(headers)+"\r\nContent-Length: "+str(len(payload))+"\r\nConnection: close\r\n\r\n").encode()+payload
   with socket.create_connection(("127.0.0.1",self.httpd.server_address[1]),timeout=5) as conn:
    conn.sendall(request); conn.shutdown(socket.SHUT_WR); chunks=[]
    while True:
     part=conn.recv(4096)
     if not part: break
     chunks.append(part)
-  return b"".join(chunks).split(b"\\r\\n",1)[0]
+  return b"".join(chunks).split(b"\r\n",1)[0]
  def test_runtime_bounds_concurrent_http_requests(self):
   httpd=server.BoundedThreadingHTTPServer(("127.0.0.1",0),server.Handler)
   request=FakeSocket()
