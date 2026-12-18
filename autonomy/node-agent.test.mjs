@@ -23,6 +23,7 @@ const env = {
   IZAKHONO_FORTRESS_ATTESTATION_PUBLIC_KEY: fortressKeys.publicKey.export({ type: 'spki', format: 'pem' }),
   IZAKHONO_NODE_RUNTIME_AUTH_PUBLIC_KEY: runtimeKeys.publicKey.export({ type: 'spki', format: 'pem' }),
   IZAKHONO_NODE_RUNTIME_AUTH_FILE: runtimeAuthFile,
+  IZAKHONO_NODE_RUNTIME_AUTH_CHALLENGE: 'test-runtime-challenge-nonce-001',
   IZAKHONO_NODE_ATTESTATIONS_FILE: attestationsFile,
   IZAKHONO_MONITORING: 'online',
 };
@@ -68,6 +69,7 @@ try {
   assert.equal(report.heartbeat.authenticated, true);
   assert.ok(report.missing.includes('backup-tested'));
   assert.ok(report.missing.includes('security-gate-passed'));
+  assert.ok(report.missing.includes('node-authenticated'));
 
   assert.equal(report.attestations.backupRestore, 'not-verified');
   assert.equal(report.attestations.fortress, 'not-verified');
@@ -102,6 +104,12 @@ try {
   assert.equal(report.attestations.fortress, 'passed');
   assert.ok(report.evidence.some(item => item.name === 'backup-tested' && item.status === 'passed'));
   assert.ok(report.evidence.some(item => item.name === 'security-gate-passed' && item.status === 'passed'));
+  assert.ok(report.evidence.some(item => item.name === 'node-authenticated' && item.status === 'passed'));
+  const tamperedProof = { ...runtimeProof, nonce: 'different-runtime-challenge-nonce' };
+  tamperedProof.auth = runtimeProof.auth;
+  fs.writeFileSync(runtimeAuthFile, JSON.stringify(tamperedProof));
+  report = run();
+  assert.ok(report.missing.includes('node-authenticated'), 'runtime proof must match the owner-issued challenge exactly');
 
   const heartbeatRun = spawnSync(process.execPath, ['autonomy/node-heartbeat.mjs', 'check'], {
     cwd: process.cwd(),
