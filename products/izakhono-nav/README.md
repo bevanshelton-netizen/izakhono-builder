@@ -70,3 +70,18 @@ The web client and engine compatibility contracts are aligned. The stack is node
 The NODE01 promotion pipeline now targets this owned stack rather than the earlier lightweight app container. It waits for Valhalla, Nominatim and Martin to become ready, then verifies search, routing, tiles, PWA assets and public HTTPS. Backup and isolated restore procedures cover the owned database, map and routing data.
 
 Public-live status remains evidence-based: a real IZAKHONO-controlled runtime must complete the South Africa imports/builds and pass `stack/scripts/verify.sh` plus `infra/contabo/production-verify-nav.js`. The deployment workflow requires an online self-hosted runner labelled `node01`; no production activation or public DNS cutover is claimed from this chat.
+
+## IZA RIDE provider compliance UI foundation
+
+The NAV public asset directory now contains two browser-side workflow previews:
+
+- `/provider-portal.html` — provider, driver, vehicle, evidence-reference and service-category registration screen.
+- `/vehicle-inspection.html` — structured vehicle inspection checklist with fail-closed critical safety outcomes.
+
+These are **UI previews only**. They do not submit, persist or transmit applications or inspection records; no secure registry or evidence vault is connected. Do not enter real personal or financial information. Production work still requires authenticated NAV APIs, encrypted evidence storage, document verification, inspector/reviewer identity, append-only audit, expiry monitoring, legal validation and a dispatch-time eligibility check. Their public paths are only available after a NAV build and deployment that includes these assets; no live URL is claimed.
+
+## NAV-owned provider qualification API — source implementation
+
+A separate NAV-owned provider qualification API has now been added under `provider-api/` and wired into the private owned stack. It has its own SQLite-WAL volume, four distinct HMAC roles, provider/evidence metadata lifecycle, scan outcomes, reviewer decisions, activation/suspension, evidence expiry checks and live category eligibility. Dedicated CI runs its five lifecycle/security tests, builds its container and validates the private compose configuration.
+
+The provider and vehicle-inspection HTML pages remain UI previews and are not yet connected to the API. No evidence files are stored by the provider service; encrypted Core evidence storage and a production malware scanner remain separate integrations. Real role secrets, subject-level completeness policy, production deployment, backup/restore and signed end-to-end dispatch verification are still required before any provider can be considered live eligible.

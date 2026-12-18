@@ -1,0 +1,76 @@
+name: IZA RIDE Control Station Runtime CI
+
+on:
+  pull_request:
+    paths:
+      - 'products/iza-ride-control-station/**'
+      - '.github/workflows/iza-ride-control-station.yml'
+  push:
+    paths:
+      - 'products/iza-ride-control-station/**'
+      - '.github/workflows/iza-ride-control-station.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  policy-and-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check policy engines
+        run: |
+          node --check products/iza-ride-control-station/policy-engine.js
+          node --check products/iza-ride-control-station/provider-policy.js
+      - name: Run control station policy tests
+        working-directory: products/iza-ride-control-station
+        run: node --test policy-engine.test.js provider-policy.test.js
+      - name: Test policy adapter
+        working-directory: products/iza-ride-control-station
+        run: node --test policy-adapter.test.js
+      - name: Check encrypted evidence vault adapter
+        run: |
+          node --check products/iza-ride-control-station/runtime/core-evidence-vault.mjs
+          node --test products/iza-ride-control-station/runtime/test_core_evidence_vault.mjs
+      - name: Check NAV dispatch gate
+        run: |
+          node --check products/iza-ride-control-station/runtime/nav-dispatch-gate.mjs
+          node --test products/iza-ride-control-station/runtime/test_nav_dispatch_gate.mjs
+      - name: Check encrypted evidence upload orchestration
+        run: |
+          node --check products/iza-ride-control-station/runtime/evidence-upload-orchestrator.mjs
+          node --test products/iza-ride-control-station/runtime/test_evidence_upload_orchestrator.mjs
+      - name: Check malware scanner and NAV scan-result bridge
+        run: |
+          node --check products/iza-ride-control-station/runtime/clamav-evidence-scanner.mjs
+          node --test products/iza-ride-control-station/runtime/test_clamav_evidence_scanner.mjs
+          node --check products/iza-ride-control-station/runtime/nav-scan-result-bridge.mjs
+          node --test products/iza-ride-control-station/runtime/test_nav_scan_result_bridge.mjs
+      - name: Check dispatch orchestration
+        run: |
+          node --check products/iza-ride-control-station/runtime/dispatch-orchestrator.mjs
+          node --test products/iza-ride-control-station/runtime/test_dispatch_orchestrator.mjs
+      - name: Check NAV assignment verifier
+        run: |
+          node --check products/iza-ride-control-station/runtime/nav-assignment-verifier.mjs
+          node --test products/iza-ride-control-station/runtime/test_nav_assignment_verifier.mjs
+      - name: Check composed NAV dispatch path
+        run: |
+          node --check products/iza-ride-control-station/runtime/nav-dispatch-composition.mjs
+          node --test products/iza-ride-control-station/runtime/test_nav_dispatch_composition.mjs
+      - name: Compile private runtime and provider registry
+        run: |
+          python -m py_compile products/iza-ride-control-station/runtime/server.py
+          python -m py_compile products/iza-ride-control-station/runtime/provider_registry.py
+      - name: Run durable runtime and provider registry tests
+        working-directory: products/iza-ride-control-station/runtime
+        run: python -m unittest discover -v
+      - name: Validate JSON schemas
+        run: |
+          node -e 'for (const p of ["event-envelope.schema.json","provider-registration.schema.json"]) JSON.parse(require("node:fs").readFileSync("products/iza-ride-control-station/"+p,"utf8")); console.log("IZA RIDE schemas JSON: PASS")'

@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/iza-ride-provider-registration-v1.json",
+  "title": "IZA RIDE Provider Registration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "provider_id",
+    "applicant_type",
+    "provider",
+    "drivers",
+    "vehicles",
+    "service_offerings",
+    "agreement",
+    "submitted_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "provider_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "applicant_type": {
+      "enum": [
+        "individual_operator",
+        "registered_business",
+        "fleet_operator",
+        "specialist_transport_provider"
+      ]
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "legal_name",
+        "contact_phone",
+        "contact_email",
+        "operating_areas"
+      ],
+      "properties": {
+        "legal_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "trading_name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "registration_number": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "authorised_representative": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contact_phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32
+        },
+        "contact_email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "operations_contact": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "operating_areas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          }
+        },
+        "payout_verification_ref": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "driver_ref",
+          "identity_verification_ref",
+          "licence_verification_ref",
+          "contact_verified",
+          "terms_accepted"
+        ],
+        "properties": {
+          "driver_ref": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          },
+          "identity_verification_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "licence_verification_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "professional_authorisation_ref": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "background_check_ref": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "contact_verified": {
+            "type": "boolean"
+          },
+          "terms_accepted": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "vehicles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vehicle_ref",
+          "registration_number",
+          "vin_ref",
+          "vehicle_class",
+          "ownership_authority_ref",
+          "licence_evidence_ref",
+          "insurance_evidence_ref",
+          "seat_count",
+          "inspection_ref"
+        ],
+        "properties": {
+          "vehicle_ref": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          },
+          "registration_number": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20
+          },
+          "vin_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "maximum": 2100
+          },
+          "vehicle_class": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "ownership_authority_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "licence_evidence_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "roadworthy_evidence_ref": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "insurance_evidence_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "operating_authority_ref": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "seat_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "inspection_ref": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 200
+          },
+          "radio_phone_optional_test_ref": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "service_offerings": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "standard",
+          "executive",
+          "shared",
+          "access",
+          "airport",
+          "business"
+        ]
+      }
+    },
+    "agreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agreement_version",
+        "accepted"
+      ],
+      "properties": {
+        "agreement_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "accepted": {
+          "type": "boolean"
+        },
+        "accepted_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
