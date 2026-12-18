@@ -53,11 +53,20 @@ function parseStaff(staff) {
 }
 
 function cookieValue(header, name) {
+  let value = "";
+  let matches = 0;
   for (const part of String(header || "").split(";")) {
     const index = part.indexOf("=");
-    if (index >= 0 && part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+    if (index < 0 || part.slice(0, index).trim() !== name) continue;
+    matches++;
+    if (matches > 1) return "";
+    try {
+      value = decodeURIComponent(part.slice(index + 1).trim());
+    } catch {
+      return "";
+    }
   }
-  return "";
+  return value;
 }
 
 function parseIdentityMap(value) {
