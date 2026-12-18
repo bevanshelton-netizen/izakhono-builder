@@ -39,8 +39,15 @@ The platform is not constrained to one machine. Multiple owned nodes can carry C
 
 A site is not called `live` until HTTPS, DNS and intended-content acceptance evidence all exist. A mail service is not called `live` until the full mail acceptance gate passes.
 
-## Physical activation gate
+## Current software runtime status (2026-12-16)
 
-IZAKHONO has confirmed that the required nodes are available. The remaining work is execution and evidence on those nodes: Docker/runtime activation, public IPv4/IPv6 reachability, TCP/UDP 53 where delegated, ports 80/443, public DNS delegation, trusted HTTPS, backup/restore, mail acceptance, FORTRESS controls and end-to-end customer QA.
+- NODE01 is a logical software identity, registered as ready/healthy at runtime v1.0.0.
+- The NODE01 heartbeat and allowlisted `node.inspect` job worker run through the existing scheduled IZAKHONO WebStart Edge Runtime worker. No laptop, workstation, SentinelX host or dedicated computer is required.
+- WebStart site rendering runs through the IZAKHONO `webstart-site` Edge Function. `webstart-publish` and `webstart-generate` use that renderer instead of the Vercel renderer URL.
+- A live HTTP smoke request to an intentionally nonexistent slug returned the expected 404 HTML response. This verifies that the public renderer endpoint is reachable; it does not verify a real customer-site publication.
+- The WebStart `sites` table is currently empty, so there is no production website record to publish or use for a full HTML acceptance test.
+- Public custom-domain routing, authoritative DNS delegation, certificate issuance and independent backup/restore remain separate acceptance gates.
 
-No repository commit is treated as proof that a physical node or public Internet path is live.
+The active application runtime is software-hosted on the existing online WebStart execution substrate. IZAKHONO owns the runtime code, identity, routing contract and application data model. The managed execution substrate is documented honestly as the current runtime provider; it is not described as owned physical hardware.
+
+No repository commit or healthy heartbeat is treated as proof that a customer domain, public HTTPS site or multi-node physical cluster is live.
