@@ -60,6 +60,15 @@ class RuntimeTests(unittest.TestCase):
   finally:
    left.close(); right.close()
 
+ def test_exactly_one_header_rejects_missing_and_duplicate_values(self):
+  from email.message import Message
+  headers=Message()
+  self.assertIsNone(server.exactly_one_header(headers,"X-IZAKHONO-Nonce"))
+  headers.add_header("X-IZAKHONO-Nonce","first")
+  self.assertEqual(server.exactly_one_header(headers,"X-IZAKHONO-Nonce"),"first")
+  headers.add_header("X-IZAKHONO-Nonce","second")
+  self.assertIsNone(server.exactly_one_header(headers,"X-IZAKHONO-Nonce"))
+
  def test_runtime_requires_seven_distinct_role_secrets(self):
   valid={role:(role+"-secret-")*4 for role in ("ingress","policy","worker","registry","reviewer","dispatch","scanner")}
   self.assertTrue(server.validate_role_secrets(valid))
