@@ -130,8 +130,10 @@ export function createFortressResolver({ identityUrl, identityMap, fetchImpl = f
     const result = await response.json();
     const principal = result?.valid === true ? result.principal : null;
     if (!principal?.id || !principal.tenantId) return null;
-    const mapping = mappings.find(row => row.principal_id === principal.id && row.tenant_id === principal.tenantId);
-    if (!mapping || !mapping.entity_id || !mapping.platform_id || !mapping.role) return null;
+    const matchingMappings = mappings.filter(row => row.principal_id === principal.id && row.tenant_id === principal.tenantId);
+    if (matchingMappings.length !== 1) return null;
+    const [mapping] = matchingMappings;
+    if (!mapping.entity_id || !mapping.platform_id || !mapping.role) return null;
     return {
       id: principal.id,
       role: String(mapping.role).toLowerCase(),
