@@ -18,9 +18,9 @@ test("PostgREST FIELD store scopes reads to tenant, entity and platform", async 
   assert.equal(products.length, 1);
   assert.equal(products[0].priceMinor, 1250);
   assert.equal(calls[0].url.pathname, "/rest/v1/field_products");
-  assert.equal(calls[0].url.searchParams.get("tenant_id"), "eq.fortress-tenant-01");
-  assert.equal(calls[0].url.searchParams.get("entity_id"), "eq.entity-01");
-  assert.equal(calls[0].url.searchParams.get("platform_id"), "eq.field");
+  assert.equal(calls[0].url.searchParams.get("tenant_id"), 'eq.\"fortress-tenant-01\"');
+  assert.equal(calls[0].url.searchParams.get("entity_id"), 'eq.\"entity-01\"');
+  assert.equal(calls[0].url.searchParams.get("platform_id"), 'eq.\"field\"');
   assert.equal(calls[0].options.headers.authorization, "Bearer server-only-key");
 });
 
@@ -61,8 +61,8 @@ test("territory deletion is constrained by the full tenant scope", async () => {
     }
   });
   assert.equal(await store.deleteTerritory(scope, "t1"), true);
-  assert.equal(called.url.searchParams.get("tenant_id"), "eq.fortress-tenant-01");
-  assert.equal(called.url.searchParams.get("entity_id"), "eq.entity-01");
-  assert.equal(called.url.searchParams.get("platform_id"), "eq.field");
-  assert.equal(called.url.searchParams.get("id"), "eq.t1");
+  assert.equal(called.url.searchParams.get("tenant_id"), 'eq.\"fortress-tenant-01\"');
+  assert.equal(called.url.searchParams.get("entity_id"), 'eq.\"entity-01\"');
+  assert.equal(called.url.searchParams.get("platform_id"), 'eq.\"field\"');
+  assert.equal(called.url.searchParams.get("id"), 'eq.\"t1\"');
 });
