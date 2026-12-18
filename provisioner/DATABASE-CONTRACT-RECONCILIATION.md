@@ -94,3 +94,15 @@ The repository instead contains a different, short-date I-CONNECT migration set.
 
 The database CI gate remains **blocked** until a schema-only, version-controlled Supabase baseline is reconciled against the canonical live migration history (or a clean isolated database is provisioned from a verified schema-only dump). Only then should the Provisioner migrations be replayed and the 13 pgTAP assertions be treated as an integration result. No production migration, data, queue, cron, DNS, or service state was changed during this investigation.
 
+## Isolated Provisioner contract regression harness (18 December 2026)
+
+To test the actual Provisioner PR migrations without pretending the incomplete repository history is a full production baseline, the CI workflow now assembles a temporary Supabase project under the GitHub runner's temporary directory. It contains:
+
+- A test-only schema-contract fixture with schema-only columns read from the live catalog and no production/customer rows.
+- The actual Provisioner migration files from this PR, applied in their original timestamp order.
+- The existing 13 pgTAP security assertions.
+
+The temporary fixture migration ID exists only inside the ephemeral CI project. It is not added to `supabase/migrations`, is not a production migration, and must never be applied to the live project. Two predecessor queue functions are dependency shims only; their execution behavior is explicitly outside this test's scope. The suite is a focused migration/privilege contract regression, **not** a full repository replay or end-to-end provisioning test.
+
+The separate full-history reconciliation remains open. Keep the PR draft until this isolated suite passes and the canonical production migration source/baseline has been reconciled. No production migration or data is changed by this harness.
+
