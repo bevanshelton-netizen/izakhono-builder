@@ -75,3 +75,22 @@ Do not deploy the standalone Node service or reactivate the Provisioner cron unt
 4. Authenticated owner/admin access is checked against the actual IZAKHONO ONE account/role model.
 5. Every external adapter has a verified endpoint, server-side credentials, safe retry semantics, and a tested result verifier.
 6. A test order can complete a controlled end-to-end journey without falsely marking an external service active.
+
+## Reproducible database test baseline gap (18 December 2026)
+
+The GitHub Actions database job was inspected from its actual job log. Supabase local services start successfully, but `supabase db reset --local` stops while applying `20261005_i_connect_agent_rpc.sql`: the function references `public.ic_agents` before `20261005_i_connect_control_plane.sql` creates that table. The CLI also explicitly skips the un-timestamped files `i_connect_connectivity_state_machine_v1.sql` and `instant_delivery_control_plane_v1.sql`.
+
+This is not only a filename-ordering problem. A read-only comparison of the live project's `supabase_migrations.schema_migrations` inventory with the repository's `supabase/migrations` directory shows that the live project has canonical timestamped foundation migrations absent from this repository tree, including:
+
+- `20261002172829_instant_delivery_control_plane_v1`
+- `20261004063812_provisioner_factory_v1`
+- `20261004063850_provisioner_security_v1`
+- `20261004064617_provisioner_payment_orchestration_v1`
+- `20261004064927_register_provisioner_worker_v1`
+
+The repository instead contains a different, short-date I-CONNECT migration set. Its separate top-level `migrations/` directory is not the directory consumed by `supabase db reset`. Consequently, the current local replay does not reconstruct the live schema contract, and merely renaming the four short-date files in CI would conceal missing foundation history rather than produce a trustworthy integration test.
+
+**Do not** reorder or rename already-applied production migration versions, synthesize replacement migration IDs, create dummy customer/order records in production, or call a stub-schema test a full database integration test.
+
+The database CI gate remains **blocked** until a schema-only, version-controlled Supabase baseline is reconciled against the canonical live migration history (or a clean isolated database is provisioned from a verified schema-only dump). Only then should the Provisioner migrations be replayed and the 13 pgTAP assertions be treated as an integration result. No production migration, data, queue, cron, DNS, or service state was changed during this investigation.
+
