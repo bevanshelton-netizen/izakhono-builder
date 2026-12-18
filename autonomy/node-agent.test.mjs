@@ -94,22 +94,23 @@ try {
     algorithm: 'Ed25519',
     signature: crypto.sign(null, Buffer.from(JSON.stringify(canonicalize(runtimeProof))), runtimeKeys.privateKey).toString('base64')
   };
-  fs.writeFileSync(runtimeAuthFile, JSON.stringify(runtimeProof));
+  fs.writeFileSync(runtimeAuthFile, JSON.stringify({ ...runtimeProof, nonce: 'tampered-runtime-challenge-nonce-001' , auth: runtimeProof.auth }));
   fs.writeFileSync(attestationsFile, JSON.stringify({
     contract: 'izakhono.node-attestations/v1', nodeId: 'NODE-AGENT-TEST', issuedAt,
     backupRestore, fortress
   }));
+  report = run();
+  assert.ok(report.missing.includes('node-authenticated'), 'tampered runtime challenge must be rejected');
+
+  fs.writeFileSync(runtimeAuthFile, JSON.stringify(runtimeProof));
   report = run();
   assert.equal(report.attestations.backupRestore, 'passed');
   assert.equal(report.attestations.fortress, 'passed');
   assert.ok(report.evidence.some(item => item.name === 'backup-tested' && item.status === 'passed'));
   assert.ok(report.evidence.some(item => item.name === 'security-gate-passed' && item.status === 'passed'));
   assert.ok(report.evidence.some(item => item.name === 'node-authenticated' && item.status === 'passed'));
-  const tamperedProof = { ...runtimeProof, nonce: 'different-runtime-challenge-nonce' };
-  tamperedProof.auth = runtimeProof.auth;
-  fs.writeFileSync(runtimeAuthFile, JSON.stringify(tamperedProof));
   report = run();
-  assert.ok(report.missing.includes('node-authenticated'), 'runtime proof must match the owner-issued challenge exactly');
+  assert.ok(report.missing.includes('node-authenticated'), 'a consumed owner challenge must not be reusable');
 
   const heartbeatRun = spawnSync(process.execPath, ['autonomy/node-heartbeat.mjs', 'check'], {
     cwd: process.cwd(),
