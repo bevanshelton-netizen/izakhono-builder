@@ -18,12 +18,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install jq
+      - name: Verify jq is available
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y jq
+          command -v jq >/dev/null 2>&1 || {
+            echo "jq is required by the manifest validator but is not present on this runner." >&2
+            exit 1
+          }
 
       - name: Validate universal application manifests
         shell: bash

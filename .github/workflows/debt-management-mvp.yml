@@ -1,0 +1,193 @@
+name: Debt Management MVP checks
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-debt-management/**"
+      - ".github/workflows/debt-management-mvp.yml"
+  push:
+    branches:
+      - "build/izakhono-debt-management-mvp"
+    paths:
+      - "products/izakhono-debt-management/**"
+      - ".github/workflows/debt-management-mvp.yml"
+jobs:
+  collection-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/collection-gate.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/payment-reconciliation.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/access-policy.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/account-lifecycle.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/mandate-workflow.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/account-import-validation.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-onboarding.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/case-review.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-dashboard.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-api.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-runtime.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-creditor-reporting-adapter.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-reporting-http.test.ts
+      - name: Type-check creditor reporting runtime
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/creditor-reporting.ts
+          products/izakhono-debt-management/src/creditor-dashboard.ts
+          products/izakhono-debt-management/src/creditor-reporting-api.ts
+          products/izakhono-debt-management/src/creditor-reporting-runtime.ts
+          products/izakhono-debt-management/src/postgres-creditor-reporting-adapter.ts
+          products/izakhono-debt-management/src/creditor-reporting-http.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/transactional-workflow.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-transactional-workflow.test.ts
+      - name: Type-check PostgreSQL workflow adapter
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/transactional-workflow.ts
+          products/izakhono-debt-management/src/postgres-transactional-workflow.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-access-policy.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/private-document-storage.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-retention-policy.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/document-retention-execution.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-document-retention-repository.test.ts
+      - name: Type-check document retention execution
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/document-retention-policy.ts
+          products/izakhono-debt-management/src/document-retention-execution.ts
+          products/izakhono-debt-management/src/postgres-document-retention-repository.ts
+      - name: Type-check document storage and retention
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/document-access-policy.ts
+          products/izakhono-debt-management/src/private-document-storage.ts
+          products/izakhono-debt-management/src/document-retention-policy.ts
+      - name: Type-check private document storage
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/document-access-policy.ts
+          products/izakhono-debt-management/src/private-document-storage.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/creditor-export-policy.test.ts
+      - name: Type-check creditor export policy
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/creditor-export-policy.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/auth-session-policy.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/mfa-crypto.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/mfa-recovery.test.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/auth-token.test.ts
+      - name: Type-check authentication token primitives
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/auth-token.ts
+      - name: Type-check MFA recovery codes
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/mfa-recovery.ts
+      - name: Type-check TOTP and MFA encryption
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/mfa-crypto.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-auth-store.test.ts
+      - name: Type-check PostgreSQL authentication store
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/postgres-auth-store.ts
+      - name: Type-check authentication session policy
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/auth-session-policy.ts
+      - run: npx --yes tsx@4.20.3 products/izakhono-debt-management/src/postgres-auth-store.test.ts
+      - name: Type-check PostgreSQL authentication store
+        run: >-
+          npx --yes --package typescript@5.9.2 tsc --noEmit --strict
+          --target ES2022 --lib ES2022,DOM --module ESNext --moduleResolution Bundler
+          products/izakhono-debt-management/src/postgres-auth-store.ts
+
+  tenant-rls-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: debt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d debt_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply development schema
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/001_initial_schema.sql
+      - name: Apply workflow history migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/002_workflow_history.sql
+      - name: Apply transactional workflow migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/003_transactional_workflow.sql
+      - name: Apply authentication migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/004_authentication.sql
+      - name: Apply document retention migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/005_document_retention.sql
+      - name: Grant limited test-role access
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d debt_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE debt_rls_test LOGIN PASSWORD 'test-only-password' NOSUPERUSER NOBYPASSRLS;
+          GRANT CONNECT ON DATABASE debt_test TO debt_rls_test;
+          GRANT USAGE ON SCHEMA public TO debt_rls_test;
+          GRANT SELECT, INSERT ON organisations, app_users, mandates, accounts, cases, ledger_entries, audit_events TO debt_rls_test;
+          GRANT SELECT ON creditor_onboarding, creditor_onboarding_events, mandate_workflow_events, case_review_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON workflow_subject_states TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON workflow_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON user_credentials, mfa_factors, mfa_recovery_codes, auth_sessions, auth_one_time_tokens TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON auth_security_events TO debt_rls_test;
+          GRANT SELECT, INSERT, UPDATE ON account_documents TO debt_rls_test;
+          GRANT SELECT, INSERT ON document_retention_events TO debt_rls_test;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO debt_rls_test;
+          SQL
+      - name: Verify tenant isolation under non-superuser role
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/002_rls_tenant_isolation.sql
+      - name: Verify transactional workflow RLS and atomicity
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/003_transactional_workflow.sql
+      - name: Verify authentication storage RLS and append-only security history
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/004_authentication.sql
+      - name: Verify document retention tenant isolation and deletion guards
+        env:
+          PGPASSWORD: test-only-password
+        run: psql -h localhost -U debt_rls_test -d debt_test -v ON_ERROR_STOP=1 -f products/izakhono-debt-management/database/tests/005_document_retention.sql
