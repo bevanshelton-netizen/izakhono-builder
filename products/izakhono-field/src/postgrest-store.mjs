@@ -4,7 +4,13 @@ const TABLES = Object.freeze({
   products: "field_products"
 });
 
-const encodeFilter = value => "eq." + String(value);
+// PostgREST treats commas, parentheses and quotes as filter syntax unless the
+// scalar is quoted. Escape quoted-string delimiters before URL encoding so
+// authenticated tenant/entity identifiers remain a single exact value.
+const encodeFilter = value => {
+  const scalar = String(value).replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+  return 'eq."' + scalar + '"';
+};
 
 export function createPostgrestFieldStore({ url, serviceRoleKey, fetchImpl = fetch } = {}) {
   if (!url || !serviceRoleKey) throw new Error("FIELD_STORAGE_DRIVER=postgres requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
