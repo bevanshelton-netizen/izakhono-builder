@@ -12,6 +12,7 @@ declare
   v_failed_jobs integer := 0;
   v_stale_steps integer := 0;
   v_stale_jobs integer := 0;
+  v_completed_stale_jobs integer := 0;
   v_exhausted_steps integer := 0;
   v_exhausted_jobs integer := 0;
 begin
@@ -41,7 +42,7 @@ begin
      );
   get diagnostics v_failed_jobs = row_count;
 
-  -- A stale running job must have its running step re-queued as well.
+  -- Recover interrupted running and failed steps on stale jobs.
   update public.business_engine_job_steps s
      set status = 'queued',
          started_at = null,
@@ -52,7 +53,7 @@ begin
      and j.status = 'running'
      and j.updated_at < now() - interval '15 minutes'
      and coalesce(j.attempts, 0) < v_max_attempts
-     and s.status = 'running';
+     and s.status in ('running', 'failed');
   get diagnostics v_stale_steps = row_count;
 
   update public.business_engine_jobs j
@@ -68,17 +69,31 @@ begin
      );
   get diagnostics v_stale_jobs = row_count;
 
-  -- Exhausted stale jobs are terminal failures, not infinite retries.
+  -- If every step already completed before the worker stopped, close the job.
+  update public.business_engine_jobs j
+     set status = 'completed',
+         completed_at = coalesce(j.completed_at, now()),
+         updated_at = now()
+   where j.status = 'running'
+     and j.updated_at < now() - interval '15 minutes'
+     and coalesce(j.attempts, 0) < v_max_attempts
+     and not exists (
+       select 1 from public.business_engine_job_steps s
+        where s.job_id = j.id and s.status in ('queued', 'running', 'failed')
+     );
+  get diagnostics v_completed_stale_jobs = row_count;
+
+  -- Exhausted stale jobs are terminal failures, including any unstarted steps.
   update public.business_engine_job_steps s
      set status = 'failed',
-         completed_at = now(),
+         completed_at = coalesce(s.completed_at, now()),
          error = coalesce(s.error, 'Retry limit reached after stale execution')
     from public.business_engine_jobs j
    where j.id = s.job_id
      and j.status = 'running'
      and j.updated_at < now() - interval '15 minutes'
      and coalesce(j.attempts, 0) >= v_max_attempts
-     and s.status = 'running';
+     and s.status in ('queued', 'running');
   get diagnostics v_exhausted_steps = row_count;
 
   update public.business_engine_jobs j
@@ -98,6 +113,7 @@ begin
     'requeued_failed_jobs', v_failed_jobs,
     'requeued_stale_steps', v_stale_steps,
     'requeued_stale_jobs', v_stale_jobs,
+    'completed_stale_jobs', v_completed_stale_jobs,
     'failed_exhausted_steps', v_exhausted_steps,
     'failed_exhausted_jobs', v_exhausted_jobs,
     'checked_at', now()
