@@ -19,4 +19,8 @@ assert.ok(logoutBlock, "must retain a distinct POST logout handler");
 assert.ok(logoutBlock.includes('revoked_at: new Date().toISOString()'), "logout must revoke the server-side session");
 assert.ok(logoutBlock.includes('{"set-cookie":clearSessionCookie()}'), "logout must clear the HTTP-only session cookie");
 
-console.log("[PASS] CONNECTA v10 cookie-auth regression guard");
+assert.ok(source.includes('db.rpc("connecta_rate_limit_consume"'), "rate limiting must use the atomic database RPC");
+assert.ok(!source.includes('.select("id", { count: "exact", head: true })'), "rate limiting must not use a racy count-then-insert sequence");
+assert.ok(!source.includes('db.from("connecta_rate_events").insert({ bucket_key: bucket })'), "rate limiting inserts must be serialized by the database RPC");
+
+console.log("[PASS] CONNECTA v10 cookie-auth and atomic-rate-limit regression guards");
