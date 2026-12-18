@@ -84,7 +84,7 @@ test("PostgREST filter values remain exact scalars when identifiers contain rese
     }
   });
   await store.listEvents(unusualScope);
-  assert.equal(requested.searchParams.get("tenant_id"), 'eq."tenant,with(paren)\\\"quote\\\"\\\\tail"');
+  assert.equal(requested.searchParams.get("tenant_id"), String.raw`eq."tenant,with(paren)\"quote\"\\tail"`);
   assert.equal(requested.searchParams.get("entity_id"), 'eq."entity,one"');
   assert.equal(requested.searchParams.get("platform_id"), 'eq."field(v2)"');
 });
