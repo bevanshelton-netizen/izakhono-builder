@@ -1,17 +1,12 @@
 #!/usr/bin/env node
 /**
  * IZAKHONO NODE Agent v1
- *
- * A small, provider-neutral control agent for an IZAKHONO-owned node.
- * It exposes inspect/promote semantics over stdin/stdout so it can later
- * be wrapped by HTTP, SSH, a queue worker, or FORTRESS without changing the
- * execution contract.
- *
- * Security rule: credentials are supplied at runtime only. Never commit them.
+ * Promotion gate for a software node on any approved execution substrate.
+ * Credentials are supplied at runtime and never written to source control.
  */
-
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const REQUIRED = [
@@ -23,28 +18,41 @@ const REQUIRED = [
   'security-gate-passed',
   'monitoring-online'
 ];
-
 const HEARTBEAT_MAX_AGE_MS = Number(process.env.IZAKHONO_HEARTBEAT_MAX_AGE_MS || 180000);
+const ATTESTATION_MAX_AGE_MS = Number(process.env.IZAKHONO_NODE_ATTESTATION_MAX_AGE_MS || 86400000);
 
 function commandExists(command) {
   try {
-    execFileSync('sh', ['-lc', `command -v ${command}`], { stdio: 'ignore' });
+    execFileSync('sh', ['-lc', `command -v ${command}`], { stdio: 'ignore', timeout: 3000 });
     return true;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
-
 function storageReady() {
+  const directory = process.env.IZAKHONO_NODE_DATA_DIR ||
+    process.env.IZAKHONO_NODE_STORAGE_PATH || '/var/lib/izakhono';
   try {
-    fs.accessSync(process.env.IZAKHONO_NODE_DATA_DIR || '/var/lib/izakhono', fs.constants.W_OK);
-    return true;
-  } catch {
-    // A development/test node may use the repository's writable directory.
-    return fs.existsSync(process.cwd());
-  }
+    fs.accessSync(directory, fs.constants.R_OK | fs.constants.W_OK);
+    return fs.statSync(directory).isDirectory();
+  } catch { return false; }
 }
-
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  return value;
+}
+function verifyHeartbeatSignature(payload) {
+  const secret = process.env.IZAKHONO_NODE_HEARTBEAT_SECRET || '';
+  const supplied = payload?.auth?.signature;
+  if (secret.length < 32 || payload?.auth?.algorithm !== 'HMAC-SHA256' ||
+      typeof supplied !== 'string' || !/^[a-f0-9]{64}$/.test(supplied)) return false;
+  const unsigned = { ...payload };
+  delete unsigned.auth;
+  const expected = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(unsigned))).digest('hex');
+  const actualBuffer = Buffer.from(supplied, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+}
 function heartbeatEvidence() {
   const file = process.env.IZAKHONO_HEARTBEAT_FILE ||
     `${process.env.IZAKHONO_NODE_STORAGE_PATH || process.cwd()}/node-heartbeat.json`;
@@ -53,93 +61,115 @@ function heartbeatEvidence() {
     const timestamp = Date.parse(payload.timestamp || '');
     const ageMs = Number.isFinite(timestamp) ? Date.now() - timestamp : Infinity;
     const fresh = ageMs >= 0 && ageMs <= HEARTBEAT_MAX_AGE_MS;
+    const checks = payload.checks || {};
+    const allChecks = checks.nodeReachable === true &&
+      checks.persistentStorageReady === true &&
+      checks.containerRuntimeReady === true &&
+      checks.monitoringOnline === true;
     const healthy = payload.health === 'healthy';
-    const runtimeReady = payload.checks?.containerRuntimeReady === true;
-    const storageReadyFromHeartbeat = payload.checks?.persistentStorageReady === true;
+    const authenticated = verifyHeartbeatSignature(payload);
     return {
-      file,
-      present: true,
-      fresh,
-      healthy,
-      runtimeReady,
-      storageReady: storageReadyFromHeartbeat,
+      file, present: true, fresh, healthy, allChecks, authenticated,
       ageMs: Number.isFinite(ageMs) ? ageMs : null,
-      valid: fresh && healthy && runtimeReady && storageReadyFromHeartbeat,
+      valid: fresh && healthy && allChecks && authenticated
     };
   } catch (error) {
     return { file, present: false, valid: false, reason: error.message };
   }
 }
+function verifyClaim(claim, secretName, nodeId, issuedAt, requiredField) {
+  const secret = process.env[secretName] || '';
+  if (secret.length < 32 || !claim || claim.status !== 'passed' ||
+      typeof claim[requiredField] !== 'string' || !claim[requiredField].trim()) return false;
+  const verifiedAt = Date.parse(claim.verifiedAt || '');
+  const age = Date.now() - verifiedAt;
+  if (!Number.isFinite(verifiedAt) || age < 0 || age > ATTESTATION_MAX_AGE_MS) return false;
+  const supplied = claim.auth?.signature;
+  if (claim.auth?.algorithm !== 'HMAC-SHA256' || typeof supplied !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(supplied)) return false;
+  const unsignedClaim = { ...claim };
+  delete unsignedClaim.auth;
+  const envelope = { contract: 'izakhono.node-attestation/v1', nodeId, issuedAt, claim: unsignedClaim };
+  const expected = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(envelope))).digest('hex');
+  const actualBuffer = Buffer.from(supplied, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+}
+function attestationEvidence(heartbeat) {
+  const file = process.env.IZAKHONO_NODE_ATTESTATIONS_FILE ||
+    `${process.env.IZAKHONO_NODE_STORAGE_PATH || process.cwd()}/node-attestations.json`;
+  try {
+    const bundle = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const heartbeatNodeId = heartbeat?.nodeId || heartbeat?.node?.id;
+    const issuedAtMs = Date.parse(bundle.issuedAt || '');
+    const age = Date.now() - issuedAtMs;
+    const fresh = Number.isFinite(issuedAtMs) && age >= 0 && age <= ATTESTATION_MAX_AGE_MS;
+    const identityMatches = bundle.contract === 'izakhono.node-attestations/v1' &&
+      bundle.nodeId === heartbeatNodeId && fresh;
+    const backup = identityMatches && verifyClaim(bundle.backupRestore, 'IZAKHONO_BACKUP_ATTESTATION_SECRET',
+      bundle.nodeId, bundle.issuedAt, 'restoreDrillId');
+    const fortress = identityMatches && verifyClaim(bundle.fortress, 'IZAKHONO_FORTRESS_ATTESTATION_SECRET',
+      bundle.nodeId, bundle.issuedAt, 'auditRef');
+    return {
+      file, present: true, fresh, identityMatches,
+      backupRestore: backup ? 'passed' : 'not-verified',
+      fortress: fortress ? 'passed' : 'not-verified'
+    };
+  } catch (error) {
+    return { file, present: false, fresh: false, identityMatches: false,
+      backupRestore: 'not-verified', fortress: 'not-verified', reason: error.message };
+  }
+}
 
 function inspect() {
-  const docker = commandExists('docker') || commandExists('podman');
+  const containerRuntime = commandExists('docker') || commandExists('podman');
   const heartbeat = heartbeatEvidence();
+  const attestations = attestationEvidence(heartbeat.present ? JSON.parse(fs.readFileSync(heartbeat.file, 'utf8')) : null);
   const evidence = [
     { name: 'node-reachable', status: 'passed', detail: 'agent-process-running' },
-    { name: 'node-authenticated', status: process.env.IZAKHONO_NODE_AUTH ? 'passed' : 'not-configured', detail: 'runtime-secret' },
-    { name: 'container-runtime-ready', status: docker ? 'passed' : 'not-ready', detail: docker ? 'docker-or-podman-detected' : 'container-runtime-not-detected' },
-    { name: 'persistent-storage-ready', status: storageReady() ? 'passed' : 'not-ready', detail: process.env.IZAKHONO_NODE_DATA_DIR || 'default-node-data-path' },
-    { name: 'backup-tested', status: process.env.IZAKHONO_BACKUP_TESTED === 'true' ? 'passed' : 'not-configured', detail: 'backup evidence must be explicit' },
-    { name: 'security-gate-passed', status: process.env.IZAKHONO_SECURITY_GATE === 'passed' ? 'passed' : 'not-configured', detail: 'FORTRESS/security evidence must be explicit' },
-    { name: 'monitoring-online', status: process.env.IZAKHONO_MONITORING === 'online' ? 'passed' : 'not-configured', detail: heartbeat.valid ? 'fresh-healthy-heartbeat' : 'monitoring evidence must be explicit' }
+    { name: 'node-authenticated', status: process.env.IZAKHONO_NODE_AUTH && heartbeat.authenticated ? 'passed' : 'not-configured', detail: 'runtime-secret-and-signed-heartbeat' },
+    { name: 'container-runtime-ready', status: containerRuntime && heartbeat.valid ? 'passed' : 'not-ready', detail: containerRuntime ? 'runtime-detected-and-heartbeat-verified' : 'container-runtime-not-detected' },
+    { name: 'persistent-storage-ready', status: storageReady() && heartbeat.valid ? 'passed' : 'not-ready', detail: process.env.IZAKHONO_NODE_DATA_DIR || process.env.IZAKHONO_NODE_STORAGE_PATH || '/var/lib/izakhono' },
+    { name: 'backup-tested', status: attestations.backupRestore === 'passed' ? 'passed' : 'not-configured', detail: attestations.backupRestore },
+    { name: 'security-gate-passed', status: attestations.fortress === 'passed' ? 'passed' : 'not-configured', detail: attestations.fortress },
+    { name: 'monitoring-online', status: process.env.IZAKHONO_MONITORING === 'online' && heartbeat.valid ? 'passed' : 'not-configured', detail: heartbeat.valid ? 'fresh-healthy-heartbeat' : 'fresh-complete-heartbeat-required' }
   ];
   const ready = evidence.every(item => item.status === 'passed');
   return {
     contract: 'izakhono.node/v1',
     status: ready ? 'ready' : 'waiting',
-    node: {
-      hostname: os.hostname(),
-      platform: process.platform,
-      arch: process.arch,
-      pid: process.pid
-    },
-    heartbeat,
-    evidence,
-    requiredEvidence: REQUIRED
+    node: { hostname: os.hostname(), platform: process.platform, arch: process.arch, pid: process.pid },
+    heartbeat, attestations, evidence, requiredEvidence: REQUIRED
   };
 }
-
 function promote(request = {}) {
   const report = inspect();
   const missing = report.evidence.filter(item => item.status !== 'passed').map(item => item.name);
   if (missing.length) {
     return {
-      contract: 'izakhono.node/v1',
-      status: 'waiting',
-      operation: 'promote',
-      reason: 'required-evidence-missing',
-      missing,
-      heartbeat: report.heartbeat,
+      contract: 'izakhono.node/v1', status: 'waiting', operation: 'promote',
+      reason: 'required-evidence-missing', missing, heartbeat: report.heartbeat, attestations: report.attestations,
       requestId: request.requestId || null
     };
   }
   return {
-    contract: 'izakhono.node/v1',
-    status: 'ready',
-    operation: 'promote',
-    requestId: request.requestId || null,
-    evidence: report.evidence,
-    heartbeat: report.heartbeat,
-    message: 'Node is eligible for owned-runtime promotion; deployment must still return workload-specific verification evidence.'
+    contract: 'izakhono.node/v1', status: 'ready', operation: 'promote',
+    requestId: request.requestId || null, evidence: report.evidence,
+    heartbeat: report.heartbeat, attestations: report.attestations,
+    message: 'Node is eligible for workload-specific promotion; deployment still requires independent workload verification.'
   };
 }
-
 function main(input) {
   if (!input || typeof input !== 'object') return { status: 'failed', reason: 'invalid-request' };
   if (input.operation === 'inspect') return inspect();
   if (input.operation === 'promote') return promote(input);
   return { status: 'failed', reason: 'unsupported-operation', supported: ['inspect', 'promote'] };
 }
-
 const raw = process.argv[2];
-if (!raw) {
-  console.log(JSON.stringify({ status: 'failed', reason: 'request-required' }));
-  process.exit(2);
-}
-
-try {
-  console.log(JSON.stringify(main(JSON.parse(raw)), null, 2));
-} catch (error) {
+if (!raw) { console.log(JSON.stringify({ status: 'failed', reason: 'request-required' })); process.exit(2); }
+try { console.log(JSON.stringify(main(JSON.parse(raw)), null, 2)); }
+catch (error) {
   console.log(JSON.stringify({ status: 'failed', reason: 'invalid-json', error: String(error?.message || error) }));
   process.exit(2);
 }

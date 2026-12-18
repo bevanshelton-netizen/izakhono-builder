@@ -12,8 +12,8 @@ const koraExecutor = path.join(root, 'autonomy', 'kora-workload-executor.mjs');
 const koraRouting = path.join(root, 'autonomy', 'kora-routing-acceptance.mjs');
 
 function evidencePath() {
-  return process.env.IZAKHONO_NODE_HEARTBEAT_EVIDENCE_PATH
-    || path.join(process.env.IZAKHONO_NODE_DATA_DIR || path.join(root, 'autonomy'), 'heartbeat.json');
+  const storagePath = process.env.IZAKHONO_NODE_STORAGE_PATH || path.join(root, '.izakhono-node');
+  return process.env.IZAKHONO_HEARTBEAT_FILE || path.join(storagePath, 'node-heartbeat.json');
 }
 
 function runProcess(script, request = null, envOverrides = {}) {
@@ -50,9 +50,15 @@ export async function runNodeAdapter(action, input = {}) {
   }
 
   if (action === 'node-heartbeat') {
-    const result = await runProcess(softwareNode, { operation: 'heartbeat', ...input });
+    const storagePath = process.env.IZAKHONO_NODE_STORAGE_PATH || path.join(root, '.izakhono-node');
+    const heartbeatFile = process.env.IZAKHONO_HEARTBEAT_FILE || path.join(storagePath, 'node-heartbeat.json');
+    const result = await runProcess(heartbeat, null, {
+      IZAKHONO_NODE_ID: input.nodeId || input.selectedNode || process.env.IZAKHONO_NODE_ID || 'NODE01',
+      IZAKHONO_NODE_STORAGE_PATH: storagePath,
+      IZAKHONO_HEARTBEAT_FILE: heartbeatFile,
+    });
     if (result.status === 'waiting' || result.status === 'failed') return result;
-    return registerAndSummarize(result, 'software-node-heartbeat');
+    return registerAndSummarize(result, 'node-agent-heartbeat');
   }
 
   if (action === 'node-evidence') {
@@ -74,11 +80,16 @@ export async function runNodeAdapter(action, input = {}) {
   if (action === 'node-readiness' || action === 'promote') {
     const target = deploymentTarget(input.requirements || {});
     if (target.status !== 'ready') return { status: 'waiting', reason: target.reason, target };
-    const result = await runProcess(softwareNode, {
+    const storagePath = process.env.IZAKHONO_NODE_STORAGE_PATH || path.join(root, '.izakhono-node');
+    const heartbeatFile = process.env.IZAKHONO_HEARTBEAT_FILE || path.join(storagePath, 'node-heartbeat.json');
+    const result = await runProcess(agent, {
       operation: 'promote',
-      targetNodeId: input.selectedNode || target.nodeId,
       requestId: input.requestId || `promotion-${Date.now()}`,
-      ...input,
+    }, {
+      IZAKHONO_NODE_ID: input.selectedNode || target.nodeId,
+      IZAKHONO_NODE_STORAGE_PATH: storagePath,
+      IZAKHONO_NODE_DATA_DIR: process.env.IZAKHONO_NODE_DATA_DIR || storagePath,
+      IZAKHONO_HEARTBEAT_FILE: heartbeatFile,
     });
     return { ...result, selectedNode: input.selectedNode || target.nodeId, target };
   }
@@ -109,9 +120,10 @@ export async function runNodeAdapter(action, input = {}) {
 }
 
 function registerAndSummarize(result, source) {
-  const nodeId = result.nodeId || result.node?.id;
+  const { exitCode, stderr, ...payload } = result;
+  const nodeId = payload.nodeId || payload.node?.id;
   const heartbeat = {
-    ...result,
+    ...payload,
     nodeId,
     node: result.node || { id: nodeId },
     status: result.health || result.status,

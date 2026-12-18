@@ -20,6 +20,34 @@ function writeRegistry(registry) {
   fs.writeFileSync(registryPath, JSON.stringify(registry, null, 2) + '\n');
 }
 
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  }
+  return value;
+}
+
+function verifyHeartbeat(heartbeat) {
+  const secret = process.env.IZAKHONO_NODE_HEARTBEAT_SECRET || '';
+  if (secret.length < 32) throw new Error('heartbeat-auth-not-configured');
+  const supplied = heartbeat?.auth?.signature;
+  if (heartbeat?.auth?.algorithm !== 'HMAC-SHA256' || typeof supplied !== 'string' || !/^[a-f0-9]{64}$/.test(supplied)) {
+    throw new Error('heartbeat-signature-missing-or-invalid');
+  }
+  const payload = { ...heartbeat };
+  delete payload.auth;
+  const expected = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(payload)))
+    .digest('hex');
+  const actualBuffer = Buffer.from(supplied, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  if (actualBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(actualBuffer, expectedBuffer)) {
+    throw new Error('heartbeat-signature-verification-failed');
+  }
+  return true;
+}
+
 function safeHash(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 16);
 }
@@ -40,6 +68,7 @@ function freshness(node, now = Date.now()) {
 }
 
 export function recordHeartbeat(heartbeat) {
+  verifyHeartbeat(heartbeat);
   const nodeId = heartbeat?.nodeId || heartbeat?.node?.id;
   if (!nodeId) throw new Error('nodeId is required');
 

@@ -2,14 +2,27 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'izakhono-node-registry-'));
 const registryPath = path.join(tempDir, 'registry.json');
 process.env.IZAKHONO_NODE_REGISTRY_PATH = registryPath;
 process.env.IZAKHONO_NODE_STALE_MS = '1000';
 process.env.IZAKHONO_NODE_MAX_FUTURE_SKEW_MS = '30000';
+process.env.IZAKHONO_NODE_HEARTBEAT_SECRET = 'test-only-heartbeat-secret-32-characters-minimum';
 
 const { recordHeartbeat, listNodes, selectReadyNode } = await import('./node-registry.mjs?test=1');
+
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  return value;
+}
+function signed(payload) {
+  const signature = crypto.createHmac('sha256', process.env.IZAKHONO_NODE_HEARTBEAT_SECRET)
+    .update(JSON.stringify(canonicalize(payload))).digest('hex');
+  return { ...payload, auth: { algorithm: 'HMAC-SHA256', signature } };
+}
 
 const readiness = {
   nodeReachable: true,
@@ -18,13 +31,18 @@ const readiness = {
   monitoringOnline: true,
 };
 
-recordHeartbeat({
+const freshHeartbeat = signed({
   nodeId: 'NODE-FRESH',
   status: 'healthy',
   timestamp: new Date(Date.now() - 100).toISOString(),
   checks: readiness,
   capacity: { loadAverage: [0.2] },
 });
+recordHeartbeat(freshHeartbeat);
+assert.throws(() => recordHeartbeat({
+  ...freshHeartbeat,
+  auth: { ...freshHeartbeat.auth, signature: '0'.repeat(64) },
+}), /heartbeat-signature-verification-failed/);
 
 let fresh = listNodes().find((node) => node.nodeId === 'NODE-FRESH');
 assert.equal(fresh.health, 'online');
