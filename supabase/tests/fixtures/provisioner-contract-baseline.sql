@@ -135,8 +135,7 @@ create table public.sites (
   host_provisioning_status text default 'not_started'
 );
 
--- These two predecessor functions are dependency shims only. Their behavior is not
--- under test here; the suite tests the security grants on the PR's worker entrypoint.
+-- Dependency shims only: these queue claim implementations are not under test here.
 create or replace function public.provisioner_claim_next_job()
 returns jsonb language sql security definer
 set search_path = public
@@ -147,5 +146,43 @@ returns jsonb language sql security definer
 set search_path = public
 as $$ select null::jsonb $$;
 
--- Reproduce the unsafe starting grants so the PR migration must remove them.
+-- Test-only replacement for the live site's AFTER INSERT host-enqueue trigger.
+-- It creates deterministic database-owned linkage but performs no network operation.
+create or replace function public.provisioner_test_attach_host_tenant()
+returns trigger language plpgsql security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_tenant_id uuid;
+  v_job_id uuid;
+begin
+  insert into public.host_tenants(name, slug, status, owner_id)
+  values (new.name, new.slug, 'active', new.owner_id)
+  returning id into v_tenant_id;
+
+  insert into public.provisioner_jobs(
+    site_id, customer_email, package, status, current_step,
+    idempotency_key, owner_id
+  )
+  values (
+    new.id, new.contact->>'email', new.package, 'queued', 'tenant_prepare',
+    'fixture-site-' || new.id::text, new.owner_id
+  )
+  returning id into v_job_id;
+
+  update public.sites
+     set host_tenant_id = v_tenant_id,
+         host_site_id = new.id,
+         host_provisioner_job_id = v_job_id,
+         host_provisioning_status = 'queued'
+   where id = new.id;
+  return new;
+end;
+$$;
+
+create trigger provisioner_test_attach_host_tenant
+after insert on public.sites
+for each row execute function public.provisioner_test_attach_host_tenant();
+
+-- Reproduce unsafe starting grants so the PR migration must remove them.
 grant select, insert, update, delete on public.izakhono_provisioning_jobs to anon, authenticated, service_role;
