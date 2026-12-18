@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/**'
+      - 'provisioner/**'
       - '.github/workflows/provisioner-database-ci.yml'
   pull_request:
     branches: [main]
