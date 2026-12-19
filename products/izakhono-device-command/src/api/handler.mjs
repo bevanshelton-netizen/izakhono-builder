@@ -1,4 +1,4 @@
-import { createProposal, approveProposal, dispatchApprovedProposal, completeProposal, DeviceCommandError } from '../src/core.mjs';
+import { createProposal, approveProposal, dispatchApprovedProposal, completeProposal, DeviceCommandError } from '../core.mjs';
 import { createPairingChallenge, hashPairingChallenge, verifyPairingProof, isPairingChallengeLive } from '../security/pairing.mjs';
 
 const base64Url = bytes => {
