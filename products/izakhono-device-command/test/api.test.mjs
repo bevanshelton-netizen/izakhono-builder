@@ -35,7 +35,7 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
   };
   const auth = { async authenticate() { return actor; } };
   const handler = createDeviceCommandHandler({ auth, store, clock: () => '2026-12-19T00:00:00.000Z' });
-  return { handler, devices, proposals, audits, actor, store };
+  return { handler, devices, proposals, audits, actor, store, pairingChallenges, credentials };
 }
 const req = (path, method = 'GET', body) => new Request('https://device-command.invalid' + path, {
   method, headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) })
