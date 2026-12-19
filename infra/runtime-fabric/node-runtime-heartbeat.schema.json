@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/node-runtime-heartbeat.schema.json",
+  "title": "IZAKHONO Logical Node Runtime Heartbeat",
+  "description": "Payload emitted by autonomy/node-heartbeat.mjs. Transport authentication and approved host binding are carried separately in signed HTTP headers and the receiver registry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "node",
+    "health",
+    "timestamp",
+    "capacity",
+    "runtime",
+    "checks"
+  ],
+  "properties": {
+    "contract": {
+      "const": "izakhono.node-heartbeat/v1"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "hostname",
+        "platform",
+        "architecture",
+        "agentRuntime",
+        "uptimeSeconds"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "NODE01",
+            "NODE02",
+            "NODE03",
+            "NODE04"
+          ]
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "string"
+        },
+        "architecture": {
+          "type": "string"
+        },
+        "agentRuntime": {
+          "type": "string"
+        },
+        "uptimeSeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "health": {
+      "enum": [
+        "healthy",
+        "degraded"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "capacity": {
+      "type": "object"
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "containerRuntime",
+        "ready"
+      ],
+      "properties": {
+        "containerRuntime": {
+          "type": "string"
+        },
+        "docker": {
+          "type": "boolean"
+        },
+        "podman": {
+          "type": "boolean"
+        },
+        "ready": {
+          "type": "boolean"
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "nodeReachable",
+        "persistentStorageReady",
+        "containerRuntimeReady",
+        "monitoringOnline"
+      ],
+      "properties": {
+        "nodeReachable": {
+          "type": "boolean"
+        },
+        "persistentStorageReady": {
+          "type": "boolean"
+        },
+        "containerRuntimeReady": {
+          "type": "boolean"
+        },
+        "monitoringOnline": {
+          "type": "boolean"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object"
+    }
+  }
+}
