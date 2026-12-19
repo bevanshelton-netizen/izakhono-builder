@@ -3,6 +3,7 @@
          initially intended for private/managed distribution; public Play release
          requires policy review and approval for this use case. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
         android:label="IZAKHONO DEVICE COMMAND"
