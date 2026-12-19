@@ -47,6 +47,7 @@ jobs:
           cp supabase/migrations/20261217031000_harden_paid_website_order_claim_validation.sql "$test_root/supabase/migrations/"
           cp supabase/migrations/20261217040000_harden_paid_website_claim_owner_replay.sql "$test_root/supabase/migrations/"
           cp supabase/migrations/20261217050000_verify_host_tenant_before_external_provisioning.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261219110000_revoke_service_role_paid_website_claim.sql "$test_root/supabase/migrations/"
           echo "Test-only project assembled. It contains a schema-contract fixture and the actual Provisioner PR migrations; it does not replay or alter production migration history."
 
       - name: Start isolated local Supabase stack
