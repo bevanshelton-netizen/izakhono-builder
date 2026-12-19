@@ -1,6 +1,7 @@
 package africa.izakhono.devicecommand
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
@@ -8,21 +9,23 @@ import android.os.Bundle
 import android.os.StatFs
 import android.os.BatteryManager
 import android.content.Context
-import android.view.Gravity
+import android.text.InputType
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import java.util.concurrent.Executors
 
 /**
- * First local-only companion slice.
- * Inventory is displayed on-device. App removal opens Android's own confirmation UI.
- * No network pairing, remote commands, background monitoring or silent package changes
- * are implemented in this initial activity.
+ * Local inventory plus explicit, owner-initiated pairing.
+ * No background polling, silent package changes or remote action execution.
  */
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
+    private val executor = Executors.newSingleThreadExecutor()
     private val protectedPackages = setOf(
         "android", "com.android.settings", "com.android.systemui",
         "com.android.permissioncontroller", "com.android.packageinstaller",
@@ -50,6 +53,13 @@ class MainActivity : Activity() {
         line("Manufacturer: ${android.os.Build.MANUFACTURER}")
         line("Model: ${android.os.Build.MODEL}")
         line("Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+        section("Pairing")
+        line("Pairing is started by the owner. The device remains pending until the owner activates it in the authenticated console.")
+        val pairButton = Button(this).apply {
+            text = "Pair with IZAKHONO control plane"
+            setOnClickListener { showPairingDialog(this) }
+        }
+        content.addView(pairButton)
         section("Storage")
         val stat = StatFs(filesDir.absolutePath)
         val free = stat.availableBytes / (1024L * 1024L * 1024L)
@@ -92,12 +102,73 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showPairingDialog(trigger: Button) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 12, 32, 0)
+        }
+        fun field(hintText: String, type: Int = InputType.TYPE_CLASS_TEXT): EditText {
+            return EditText(this).apply {
+                hint = hintText
+                inputType = type
+                isSingleLine = true
+                setTextColor(0xFF171717.toInt())
+            }.also { form.addView(it) }
+        }
+        val api = field("HTTPS control-plane base URL", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val deviceId = field("Pending device ID")
+        val challengeId = field("One-time challenge ID")
+        val challenge = field("One-time pairing challenge")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Secure device pairing")
+            .setMessage("Create the pending device and one-time challenge in the authenticated owner console, then enter the pairing details here.")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Pair", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val values = listOf(api.text.toString().trim(), deviceId.text.toString().trim(),
+                    challengeId.text.toString().trim(), challenge.text.toString().trim())
+                if (values.any { it.isBlank() }) {
+                    Toast.makeText(this, "All pairing fields are required.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                trigger.isEnabled = false
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                executor.execute {
+                    try {
+                        PairingClient(this).complete(
+                            values[0], values[1], values[2], values[3]
+                        )
+                        runOnUiThread {
+                            trigger.isEnabled = true
+                            Toast.makeText(this, "Paired. Awaiting owner activation; remote control remains disabled.", Toast.LENGTH_LONG).show()
+                            dialog.dismiss()
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            trigger.isEnabled = true
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                            Toast.makeText(this, error.message ?: "Pairing failed.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun packageNameForSelf() = applicationContext.packageName
 
     private fun openSystemUninstall(packageName: String) {
-        // Android owns the final confirmation. A user can cancel without side effects.
         val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
         startActivity(intent)
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun heading(value: String) {
