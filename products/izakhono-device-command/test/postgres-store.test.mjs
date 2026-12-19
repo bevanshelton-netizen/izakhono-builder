@@ -72,7 +72,7 @@ test('device state mismatch rolls back pairing and credential insertion', async 
   const { store, calls } = fixture({ deviceStatus: 'revoked' });
   assert.equal(await store.completePairing(input), null);
   assert.ok(calls.some(c => c.sql === 'ROLLBACK'));
-  assert.ok(calls.some(c => c.sql.startsWith('INSERT INTO device_credentials')));
+  assert.equal(calls.some(c => c.sql.startsWith('INSERT INTO device_credentials')), false);
   assert.equal(calls.some(c => c.sql.startsWith('INSERT INTO audit_events')), false);
 });
 
