@@ -75,7 +75,7 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         const device = await store.getDevice(actor.organisationId, body.deviceId);
         if (!device || device.status === 'revoked') return json({ error: 'DEVICE_NOT_AVAILABLE' }, 404);
         const proposal = createProposal({
-          id: body.id, deviceId: device.id, actionType: body.actionType,
+          id: crypto.randomUUID().replaceAll('-', '_'), deviceId: device.id, actionType: body.actionType,
           payload: body.payload || {}, requestedBy: actor.memberId,
           reason: body.reason, now: clock()
         });
