@@ -107,17 +107,14 @@ function clientBucket(req: Request) {
 }
 async function rateLimit(req: Request, kind: string, limit: number, seconds: number) {
   const bucket = await sha256Text(kind + ":" + clientBucket(req));
-  const cutoff = new Date(Date.now() - seconds * 1000).toISOString();
-  await db.from("connecta_rate_events").delete().lt("created_at", new Date(Date.now() - 86400000).toISOString());
-  const { count, error } = await db.from("connecta_rate_events")
-    .select("id", { count: "exact", head: true })
-    .eq("bucket_key", bucket)
-    .gte("created_at", cutoff);
+  const { data, error } = await db.rpc("connecta_rate_limit_consume", {
+    p_bucket_key: bucket,
+    p_limit: limit,
+    p_window_seconds: seconds,
+    p_retention_seconds: 86400,
+  });
   if (error) throw error;
-  if ((count || 0) >= limit) return false;
-  const ins = await db.from("connecta_rate_events").insert({ bucket_key: bucket });
-  if (ins.error) throw ins.error;
-  return true;
+  return data === true;
 }
 
 function moderate(text: string) {
