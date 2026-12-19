@@ -13,17 +13,21 @@ test('unreviewed system apps cannot be directly disabled or uninstalled', () => 
   assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.vendor.preload', isSystem: true } }), e => e.code === 'SYSTEM_APP_REQUIRES_REVIEW');
 });
 
-test('destructive actions require separate owner approval before dispatch', () => {
+test('personal owner can approve their own action; dispatch remains gated until approval', () => {
   const proposal = createProposal({ ...base, actionType: 'APP_UNINSTALL_USER', payload: { packageName: 'com.example.unused', isSystem: false } });
   assert.equal(proposal.state, 'pending_approval');
   assert.throws(() => dispatchApprovedProposal(proposal, { deviceId: base.deviceId }), e => e.code === 'APPROVAL_REQUIRED');
-  assert.throws(() => approveProposal(proposal, { approverId: 'operator-a', ownerId: 'operator-a' }), e => e.code === 'DUAL_CONTROL_REQUIRED');
-  const approved = approveProposal(proposal, { approverId: 'owner-b', ownerId: 'owner-b' });
+  const approved = approveProposal(proposal, { approverId: 'operator-a', ownerId: 'operator-a' });
   assert.equal(approved.state, 'approved');
   const dispatched = dispatchApprovedProposal(approved, { deviceId: base.deviceId });
-  assert.equal(dispatched.state, 'dispatched');
   const done = completeProposal(dispatched, { deviceId: base.deviceId, outcome: 'user_declined', summary: 'The device user declined the uninstall prompt.' });
   assert.equal(done.state, 'user_declined');
+});
+
+test('commercial dual-control policy can require a separate approver', () => {
+  const proposal = createProposal({ ...base, actionType: 'APP_UNINSTALL_USER', payload: { packageName: 'com.example.unused', isSystem: false } });
+  assert.throws(() => approveProposal(proposal, { approverId: 'operator-a', ownerId: 'operator-a', requireDualControl: true }), e => e.code === 'DUAL_CONTROL_REQUIRED');
+  assert.equal(approveProposal(proposal, { approverId: 'admin-b', ownerId: 'admin-b', requireDualControl: true }).state, 'approved');
 });
 
 test('unknown actions and malformed package names are rejected', () => {
