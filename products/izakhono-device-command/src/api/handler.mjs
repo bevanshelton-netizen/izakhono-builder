@@ -84,6 +84,13 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         }
       }
 
+      if (request.method === 'GET' && url.pathname === '/v1/proposals') {
+        if (typeof store.listProposals !== 'function') return json({ error: 'APPROVAL_STORE_NOT_CONFIGURED' }, 503);
+        const state = url.searchParams.get('state') || 'pending_approval';
+        if (!['pending_approval','approved','dispatched','succeeded','failed','cancelled','user_declined','queued'].includes(state)) return json({ error: 'INVALID_STATE_FILTER' }, 400);
+        return json({ proposals: await store.listProposals(actor.organisationId, state) });
+      }
+
       if (request.method === 'POST' && url.pathname === '/v1/devices') {
         if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
         const body = await readJson(request);
