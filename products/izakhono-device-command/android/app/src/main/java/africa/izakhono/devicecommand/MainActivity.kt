@@ -18,10 +18,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * First local-only companion slice.
- * Inventory is displayed on-device. App removal opens Android's own confirmation UI.
- * No network pairing, remote commands, background monitoring or silent package changes
- * are implemented in this initial activity.
+ * Initial Android companion slice. Local inventory remains on-device; pairing
+ * uses an owner-issued challenge over HTTPS. No remote command execution or
+ * silent package changes are implemented in this activity.
  */
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
