@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDeviceCommandPostgresStore } from './postgres-store.mjs';
+import { createDeviceCommandPostgresStore } from '../src/postgres-store.mjs';
 
 const challenge = {
   id: 'challenge_001', organisationId: 'org_000001', deviceId: 'device_0001',
