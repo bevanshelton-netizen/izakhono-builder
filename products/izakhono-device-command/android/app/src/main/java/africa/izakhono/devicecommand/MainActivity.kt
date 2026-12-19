@@ -23,6 +23,15 @@ import android.widget.TextView
  */
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
+    private val protectedPackages = setOf(
+        "android", "com.android.settings", "com.android.systemui",
+        "com.android.permissioncontroller", "com.android.packageinstaller",
+        "com.android.providers.settings", "com.android.providers.telephony",
+        "com.android.phone", "com.google.android.gms", "com.google.android.gsf",
+        "com.android.vending", "com.samsung.android.knox.containercore",
+        "com.samsung.android.knox.kpu", "com.samsung.android.fmm",
+        "com.sec.android.app.launcher"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,7 +80,7 @@ class MainActivity : Activity() {
             }
             row.addView(title)
             row.addView(packageName)
-            if (!isSystem && app.packageName != packageNameForSelf()) {
+            if (!isSystem && app.packageName != packageNameForSelf() && app.packageName !in protectedPackages) {
                 val button = Button(this).apply {
                     text = "Request uninstall"
                     setOnClickListener { openSystemUninstall(app.packageName) }
