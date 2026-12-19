@@ -137,7 +137,11 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
           });
         } else if (operation === 'dispatch') {
           if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
+          if (typeof store.enqueueDeviceCommand !== 'function') return json({ error: 'DEVICE_QUEUE_NOT_CONFIGURED', message: 'Secure device command delivery is not configured.' }, 503);
           next = dispatchApprovedProposal(proposal, { deviceId: device.id, now: clock() });
+          // The adapter must sign a short-lived, device-bound command envelope and
+          // durably enqueue it before the proposal is marked dispatched.
+          await store.enqueueDeviceCommand({ organisationId: actor.organisationId, deviceId: device.id, proposal: next });
         } else {
           if (!['owner','admin','operator'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
           const body = await readJson(request);
