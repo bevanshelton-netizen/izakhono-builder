@@ -11,6 +11,8 @@ The Android module contains native Kotlin building blocks and an activity that:
 - Opens Android's own package-delete confirmation for eligible user-installed apps.
 - `DeviceKeyStore` creates a non-exportable RSA-3072 identity in Android Keystore and signs challenges using RSA-PSS/SHA-256.
 - `DeviceCredentialStore` encrypts the one-time device credential with AES-256-GCM; its encryption key remains in Android Keystore.
+- A manual pairing screen accepts the HTTPS control-plane URL and an owner/admin-issued challenge ID/value. `PairingClient` signs the proof, submits it over HTTPS and saves the one-time credential encrypted.
+- `DeviceRequestSigner` prepares signed request headers with a timestamp, random nonce and SHA-256 body digest, matching the server canonical format.
 
 It does not silently uninstall, disable, freeze or modify applications. The Android system confirmation remains authoritative.
 
@@ -20,7 +22,7 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 
 ## Not implemented yet
 
-- Complete network pairing flow and credential persistence. A native `DeviceKeyStore` now creates a non-exportable RSA-3072 identity in Android Keystore, exports only the public SPKI key, and signs pairing challenges using RSA-PSS/SHA-256.
+- Automated owner-console challenge handoff (QR/deep link) and complete end-to-end pairing verification. The manual challenge-entry client is implemented but has not been built or tested on an Android device.
 - Hardware-backed key attestation and verification (not yet implemented; Android Keystore storage alone does not prove hardware-backed protection).
 - Signed command-envelope verification and replay protection.
 - Device heartbeat and revocation.
@@ -30,7 +32,7 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 - Android Enterprise Device Owner provisioning.
 - APK signing, CI build, device testing and release.
 
-These are explicit release gates, not implied features. The key and credential utilities are cryptographic building blocks only; neither is connected to a pairing screen or API request yet, and no APK build has been verified.
+These are explicit release gates, not implied features. Android pairing UI and request-signing source is now connected to the API contract, but no APK build or on-device pairing has been verified.
 
 ## Build prerequisites
 
