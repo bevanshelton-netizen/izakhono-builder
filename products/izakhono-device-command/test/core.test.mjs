@@ -40,3 +40,9 @@ test('read-only actions can be queued without destructive approval', () => {
   assert.equal(proposal.state, 'queued');
   assert.equal(dispatchApprovedProposal(proposal, { deviceId: base.deviceId }).state, 'dispatched');
 });
+
+test('app disabling is restricted to corporate-managed devices', () => {
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal' } }), e => e.code === 'ENTERPRISE_MANAGEMENT_REQUIRED');
+  const proposal = createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'corporate_managed' } });
+  assert.equal(proposal.state, 'pending_approval');
+});
