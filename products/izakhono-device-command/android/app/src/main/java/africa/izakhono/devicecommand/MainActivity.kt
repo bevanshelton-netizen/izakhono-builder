@@ -35,7 +35,12 @@ class MainActivity : Activity() {
         "com.sec.android.app.launcher"
     )
 
-    override fun onDestroy() {\n        pairingExecutor.shutdownNow()\n        super.onDestroy()\n    }\n\n    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onDestroy() {
+        pairingExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val scroll = ScrollView(this)
         content = LinearLayout(this).apply {
@@ -88,7 +93,8 @@ class MainActivity : Activity() {
                         )
                         val result = client.complete(baseUrl, challengeId, challenge)
                         runOnUiThread {
-                            pairingStatus.text = "Paired; awaiting owner activation. Device: ${result.deviceId}\nCredential expiry: ${result.expiresAt}"
+                            pairingStatus.text = "Paired; awaiting owner activation. Device: ${result.deviceId}
+Credential expiry: ${result.expiresAt}"
                             challengeField.text.clear()
                             isEnabled = true
                         }
