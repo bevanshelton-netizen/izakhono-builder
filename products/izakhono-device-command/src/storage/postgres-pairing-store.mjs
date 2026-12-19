@@ -51,6 +51,43 @@ export class PostgresPairingStore {
     return mapDevice(result.rows[0]);
   }
 
+  async findDeviceCredentialByHash(credentialHash) {
+    const result = await this.pool.query(
+      `SELECT credential.organisation_id, credential.device_id,
+              credential.public_key, credential.expires_at, credential.revoked_at,
+              device.status AS device_status
+         FROM public.device_credentials AS credential
+         JOIN public.devices AS device
+           ON device.id = credential.device_id
+          AND device.organisation_id = credential.organisation_id
+        WHERE credential.credential_hash = $1
+        LIMIT 1`,
+      [credentialHash]
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      organisationId: row.organisation_id,
+      deviceId: row.device_id,
+      publicKey: row.public_key,
+      expiresAt: row.expires_at,
+      revokedAt: row.revoked_at,
+      deviceStatus: row.device_status
+    };
+  }
+
+  async consumeDeviceNonce({ organisationId, deviceId, nonce, expiresAt }) {
+    const result = await this.pool.query(
+      `INSERT INTO public.device_request_nonces
+       (organisation_id, device_id, nonce, expires_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (device_id, nonce) DO NOTHING
+       RETURNING nonce`,
+      [organisationId, deviceId, nonce, expiresAt]
+    );
+    return result.rowCount === 1;
+  }
+
   async createPairingChallenge(record) {
     await this.pool.query(
       `INSERT INTO public.pairing_challenges
