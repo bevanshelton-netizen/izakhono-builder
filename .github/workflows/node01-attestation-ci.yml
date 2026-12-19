@@ -1,0 +1,33 @@
+name: NODE01 Attestation Security CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-service.mjs'
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-service.test.mjs'
+      - '.github/workflows/node01-attestation-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-service.mjs'
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-service.test.mjs'
+      - '.github/workflows/node01-attestation-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  attestation-contract:
+    name: Verify owner challenge and replay controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run attestation security tests
+        run: node products/izakhono-host/runtime/control-plane/node-attestation-service.test.mjs
+      - name: Syntax check
+        run: node --check products/izakhono-host/runtime/control-plane/node-attestation-service.mjs
