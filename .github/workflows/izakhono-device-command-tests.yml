@@ -1,6 +1,7 @@
 name: IZAKHONO Device Command tests
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "products/izakhono-device-command/**"
