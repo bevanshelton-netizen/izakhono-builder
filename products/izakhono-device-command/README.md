@@ -20,7 +20,7 @@ NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a phy
 - Owner approval for destructive actions; optional organisation-wide dual control for commercial fleets.
 - Device-bound dispatch and explicit completion outcomes, including `user_declined`.
 - Audit-event contract.
-- Automated Node.js tests for protected packages, approval gates and action-state transitions.
+- Node.js test suite authored for protected packages, approval gates, API access and action-state transitions; execution remains a release gate.
 
 ## Product architecture
 
