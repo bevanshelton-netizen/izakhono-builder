@@ -128,7 +128,7 @@ export function createDeviceCommandPostgresStore({ pool }) {
           [record.id, record.organisationId, record.deviceId, record.challengeHash, record.createdAt, record.expiresAt]
         );
         if (result.rowCount !== 1) throw new Error('DEVICE_NOT_PENDING_PAIRING');
-        return result.rows[0];
+        return result.rows[0] ?? { id: record.id };
       });
     },
 
@@ -139,14 +139,15 @@ export function createDeviceCommandPostgresStore({ pool }) {
           typeof input.publicKey !== 'string' || input.publicKey.length < 300 || input.publicKey.length > 4096) {
         throw new Error('PAIRING_COMPLETION_INPUT_INVALID');
       }
-      return transaction(async client => {
+      try {
+        return await transaction(async client => {
         const consumed = await client.query(
           `SELECT id, organisation_id, device_id
              FROM izakhono_private.consume_pairing_challenge($1,$2,$3,$4::timestamptz)`,
           [input.challengeId, input.deviceId, input.challengeHash, input.now]
         );
         const challenge = consumed.rows[0];
-        if (!challenge) return null;
+        if (!challenge) throw new Error('PAIRING_NOT_AVAILABLE');
 
         const deviceResult = await client.query(
           `SELECT id, organisation_id, owner_member_id, label, platform, management_profile, status
@@ -154,7 +155,7 @@ export function createDeviceCommandPostgresStore({ pool }) {
           [challenge.organisation_id, challenge.device_id]
         );
         const device = deviceResult.rows[0];
-        if (!device || device.status !== 'pending_pairing') return null;
+        if (!device || device.status !== 'pending_pairing') throw new Error('PAIRING_NOT_AVAILABLE');
 
         await client.query(
           `INSERT INTO device_credentials
@@ -170,14 +171,18 @@ export function createDeviceCommandPostgresStore({ pool }) {
                       label, platform, management_profile AS "managementProfile", status, paired_at AS "pairedAt"`,
           [challenge.organisation_id, challenge.device_id, input.now]
         );
-        if (updated.rowCount !== 1) throw new Error('PAIRING_DEVICE_STATE_RACE');
+        if (updated.rowCount !== 1) throw new Error('PAIRING_NOT_AVAILABLE');
         await appendAuditInTransaction(client, {
           ...input.auditEvent,
           organisationId: challenge.organisation_id,
           deviceId: challenge.device_id
         });
         return updated.rows[0];
-      });
+        });
+      } catch (error) {
+        if (error?.message === 'PAIRING_NOT_AVAILABLE') return null;
+        throw error;
+      }
     },
 
     async appendAudit(event) {
