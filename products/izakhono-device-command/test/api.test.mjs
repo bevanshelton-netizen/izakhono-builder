@@ -30,6 +30,19 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
       return { ...record };
     },
     async createDeviceCredential(record) { credentials.set(record.id, record); },
+    async completePairing({ challengeId, deviceId, challengeHash, publicKey, credential, now, auditEvent }) {
+      const challenge = pairingChallenges.get(challengeId);
+      const device = devices.get(deviceId);
+      if (!challenge || challenge.deviceId !== deviceId || challenge.challengeHash !== challengeHash ||
+          challenge.consumedAt || Date.parse(challenge.expiresAt) <= Date.parse(now) ||
+          !device || device.status !== 'pending_pairing' || challenge.organisationId !== device.organisationId) return null;
+      challenge.consumedAt = now;
+      credentials.set(credential.id, { ...credential, organisationId: device.organisationId, deviceId, publicKey });
+      const paired = { ...device, status: 'paired_pending_activation', pairedAt: now };
+      devices.set(deviceId, paired);
+      audits.push({ ...auditEvent, organisationId: device.organisationId, deviceId });
+      return paired;
+    },
     async updateDevice(org, id, next) { const old = devices.get(id); if (old?.organisationId !== org) return null; devices.set(id, next); return next; },
     async appendAudit(e) { audits.push(e); }
   };
