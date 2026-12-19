@@ -60,8 +60,7 @@ class PairingClient(context: Context) {
             val response = JSONObject(responseText)
             val credential = response.optString("deviceCredential")
             require(credential.length in 32..256) { "The server did not return a valid device credential." }
-            credentials.save(credential)
-            credentials.saveDeviceId(deviceId)
+            credentials.save(credential, deviceId)
         } finally {
             connection.disconnect()
         }
