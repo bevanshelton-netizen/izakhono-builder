@@ -26,3 +26,18 @@ jobs:
           node-version: "22"
       - name: Run Device Command unit and API tests
         run: node --test products/izakhono-device-command/test/*.test.mjs
+      - name: Set up Java 17 for Android build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android API 35 build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile the native Android companion
+        run: gradle -p products/izakhono-device-command/android :app:assembleDebug
