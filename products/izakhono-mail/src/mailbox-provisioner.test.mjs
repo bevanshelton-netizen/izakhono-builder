@@ -10,7 +10,7 @@ const domainState = { domainId: 'domain-1', domain: 'izakhono.africa', dnsZoneFi
 test('mailbox provisioning fails closed when no verified domain exists', async () => {
   let factoryCalled = false;
   const result = await provisionMailbox({
-    platform: 'KORA NETWORK',
+    platform: 'I-CONNECT',
     mailbox: 'info',
     transportFactory: () => { factoryCalled = true; throw new Error('must-not-run'); },
   });
