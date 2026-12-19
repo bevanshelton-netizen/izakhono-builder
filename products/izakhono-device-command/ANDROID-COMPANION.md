@@ -24,7 +24,7 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 
 - Automated owner-console challenge handoff (QR/deep link) and complete end-to-end pairing verification. The manual challenge-entry client is implemented but has not been built or tested on an Android device.
 - Hardware-backed key attestation and verification (not yet implemented; Android Keystore storage alone does not prove hardware-backed protection).
-- Signed command-envelope verification and replay protection.
+- Polling transport and action dispatcher integration (the envelope verifier and durable local replay ledger are now implemented as isolated components).
 - Device heartbeat and revocation.
 - Secure transport to the NODE01 control plane.
 - Remote inventory upload.
@@ -51,6 +51,6 @@ No APK is produced merely by committing this source. A successful build and Gala
 
 ## Signed command receipt foundation
 
-`SignedCommandVerifier` verifies a FORTRESS RSA-PSS/SHA-256 envelope against a trusted public-key map, checks organisation/device binding, allow-listed action, issue/expiry window and payload digest, then delegates atomic command-ID/nonce replay rejection to `CommandReplayGuard`. The replay guard is an injected persistence interface and still needs a durable implementation. The verifier is not yet connected to a polling transport or action dispatcher; it does not execute commands. Any app uninstall remains subject to Android's system confirmation, and APP_DISABLE remains unavailable unless a properly provisioned enterprise management capability authorises it.
+`SignedCommandVerifier` verifies a FORTRESS RSA-PSS/SHA-256 envelope against a trusted public-key map, checks organisation/device binding, allow-listed action, issue/expiry window and payload digest, then delegates atomic command-ID/nonce replay rejection to `CommandReplayGuard`. The replay guard is an injected persistence interface; `SqliteCommandReplayGuard` now supplies a local SQLite implementation with unique command-ID/nonce constraints and expiry cleanup. The verifier is not yet connected to a polling transport or action dispatcher; it does not execute commands. Any app uninstall remains subject to Android's system confirmation, and APP_DISABLE remains unavailable unless a properly provisioned enterprise management capability authorises it.
 
 Envelope payload JSON is canonicalized with recursively sorted object keys so server and Android verification use the same signed representation. The FORTRESS public key distribution, rotation and pinning ceremony must be completed before accepting production envelopes.
