@@ -155,7 +155,7 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         return json({ challengeId: challengeRecord.id, challenge: issued.challenge, expiresAt: issued.expiresAt }, 201);
       }
 
-      if (request.method === 'POST' && url.pathname.match(/^\\/v1\\/devices\\/[A-Za-z0-9_-]{8,128}\\/activate$/)) {
+      if (request.method === 'POST' && url.pathname.match(/^\/v1\/devices\/[A-Za-z0-9_-]{8,128}\/activate$/)) {
         if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
         if (typeof store.updateDevice !== 'function') return json({ error: 'DEVICE_STORE_NOT_CONFIGURED' }, 503);
         const deviceId = url.pathname.split('/')[3];
