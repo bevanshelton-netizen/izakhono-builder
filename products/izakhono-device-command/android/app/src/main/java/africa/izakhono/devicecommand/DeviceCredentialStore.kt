@@ -68,7 +68,16 @@ class DeviceCredentialStore(
         return plaintext.toString(Charsets.UTF_8)
     }
 
+    fun saveDeviceId(deviceId: String) {
+        require(deviceId.matches(Regex("[A-Za-z0-9_-]{8,128}"))) { "Invalid device ID." }
+        check(preferences.edit().putString("device_id", deviceId).commit()) {
+            "Could not persist the paired device ID."
+        }
+    }
+
+    fun readDeviceId(): String? = preferences.getString("device_id", null)
+
     fun clear() {
-        preferences.edit().remove("credential_ciphertext").remove("credential_iv").commit()
+        preferences.edit().remove("credential_ciphertext").remove("credential_iv").remove("device_id").commit()
     }
 }
