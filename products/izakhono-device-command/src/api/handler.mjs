@@ -110,7 +110,7 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         if (!['owner','admin','operator'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
         const body = await readJson(request);
         const device = await store.getDevice(actor.organisationId, body.deviceId);
-        if (!device || device.status === 'revoked') return json({ error: 'DEVICE_NOT_AVAILABLE' }, 404);
+        if (!device || device.status !== 'active') return json({ error: 'DEVICE_NOT_ACTIVE' }, 409);
         const proposal = createProposal({
           id: crypto.randomUUID().replaceAll('-', '_'), deviceId: device.id, actionType: body.actionType,
           payload: body.payload || {}, requestedBy: actor.memberId,
