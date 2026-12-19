@@ -17,7 +17,7 @@ NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a phy
 - A deterministic action catalogue; arbitrary shell commands are not supported.
 - Package classification that defaults unknown/system packages to review, not removal.
 - A conservative protected-package denylist for critical Android, Google and Samsung components.
-- Owner approval with dual control for destructive actions.
+- Owner approval for destructive actions; optional organisation-wide dual control for commercial fleets.
 - Device-bound dispatch and explicit completion outcomes, including `user_declined`.
 - Audit-event contract.
 - Automated Node.js tests for protected packages, approval gates and action-state transitions.
@@ -40,7 +40,7 @@ Android's security model remains authoritative. A normal consumer app cannot sil
 
 `proposed → pending_approval → approved → dispatched → succeeded | failed | cancelled | user_declined`
 
-Read-only operations such as inventory refresh may be queued without destructive approval. Any app disable/uninstall is separately approved by the owner/admin, then confirmed through the Android system UI or an authorised enterprise policy. The requester cannot approve their own destructive action. Every transition is auditable.
+Read-only operations such as inventory refresh may be queued without destructive approval. Any app disable/uninstall is separately approved by the owner/admin, then confirmed through the Android system UI or an authorised enterprise policy. Personal devices allow the owner to approve their own actions; commercial organisations can enforce a separate approver through dual-control policy. Every transition is auditable.
 
 ## Phased delivery
 
