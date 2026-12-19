@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-The Android module contains a native Kotlin activity that:
+The Android module contains native Kotlin building blocks and an activity that:
 - Displays Android manufacturer, model and OS version.
 - Displays available storage on the app data volume and battery percentage.
 - Lists packages visible to PackageManager.
@@ -28,7 +28,7 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 - Android Enterprise Device Owner provisioning.
 - APK signing, CI build, device testing and release.
 
-These are explicit release gates, not implied features. The new key utility is a cryptographic building block only; it is not yet connected to a pairing screen or API request, and no APK build has been verified.
+These are explicit release gates, not implied features. The key and credential utilities are cryptographic building blocks only; neither is connected to a pairing screen or API request yet, and no APK build has been verified.
 
 ## Build prerequisites
 
