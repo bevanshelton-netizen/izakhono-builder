@@ -61,16 +61,16 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
             typeof body.challenge !== 'string' || typeof body.publicKeySpki !== 'string' ||
             typeof body.signature !== 'string') return json({ error: 'INVALID_PAIRING_PROOF' }, 400);
         const challengeHash = await hashPairingChallenge(body.challenge);
+        if (!await verifyPairingProof({ challenge: body.challenge, publicKeySpki: body.publicKeySpki, signature: body.signature })) {
+          return json({ error: 'PAIRING_PROOF_INVALID' }, 401);
+        }
         // This operation MUST atomically match and consume an unused, unexpired
         // challenge. It must return null for replay, mismatch, or expiry.
         const challengeRecord = await store.consumePairingChallenge({
           id: body.challengeId, deviceId: body.deviceId, challengeHash, now: clock()
         });
-        if (!challengeRecord || !isPairingChallengeLive(challengeRecord, Date.parse(clock()))) {
+        if (!challengeRecord || !isPairingChallengeLive({ ...challengeRecord, consumedAt: null }, Date.parse(clock()))) {
           return json({ error: 'PAIRING_CHALLENGE_INVALID_OR_EXPIRED' }, 409);
-        }
-        if (!await verifyPairingProof({ challenge: body.challenge, publicKeySpki: body.publicKeySpki, signature: body.signature })) {
-          return json({ error: 'PAIRING_PROOF_INVALID' }, 401);
         }
         const device = await store.getDevice(challengeRecord.organisationId, challengeRecord.deviceId);
         if (!device || device.status !== 'pending_pairing') return json({ error: 'DEVICE_NOT_PENDING_PAIRING' }, 409);
@@ -144,7 +144,12 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         const device = await store.getDevice(actor.organisationId, body.deviceId);
         if (!device || device.status !== 'pending_pairing') return json({ error: 'DEVICE_NOT_PENDING_PAIRING' }, 409);
         const issued = await createPairingChallenge({ deviceId: device.id, organisationId: actor.organisationId, now: Date.parse(clock()) });
-        const challengeRecord = { id: crypto.randomUUID().replaceAll('-', '_'), ...issued };
+        const challengeRecord = {
+          id: crypto.randomUUID().replaceAll('-', '_'),
+          deviceId: issued.deviceId, organisationId: issued.organisationId,
+          challengeHash: issued.challengeHash, createdAt: issued.createdAt, expiresAt: issued.expiresAt
+        };
+        // Never persist the raw challenge; only its SHA-256 digest is stored.
         await store.createPairingChallenge(challengeRecord);
         await audit(actor, device.id, 'device.pairing_challenge_issued', challengeRecord.id, { expiresAt: issued.expiresAt });
         return json({ challengeId: challengeRecord.id, challenge: issued.challenge, expiresAt: issued.expiresAt }, 201);
