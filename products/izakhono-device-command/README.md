@@ -30,7 +30,8 @@ NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a phy
 4. **FORTRESS Identity** — authenticated owner/admin identity, short-lived device credentials, key rotation, rate limits and revocation.
 5. **NODE01 Control Plane** — logical software identity hosting the control-plane services on the currently approved IZAKHONO runtime substrate.
 6. **Event/Audit Store** — tenant-isolated devices, inventories, proposals, approvals, action results and append-only audit events.
-7. **Adapter Layer** — Android public APIs first; optional Shizuku adapter for advanced personally owned devices; Android Enterprise Device Owner / Managed Google Play for enrolled business devices.
+7. **Adapter Layer** — Android public APIs first; optional Shizuku/Sui UserService adapter for owner-authorised package actions; Android Enterprise Device Owner / Managed Google Play for enrolled business devices.
+8. **Package-management experience** — Canta-inspired installed-app inventory, protected-package rules, review queue, owner-approved disable/enable and user-mediated uninstall. IZAKHONO uses its own product identity, policy and interface; no Canta branding or assets are copied.
 
 ## Android capability boundaries
 
@@ -41,6 +42,12 @@ Android's security model remains authoritative. A normal consumer app cannot sil
 `proposed → pending_approval → approved → dispatched → succeeded | failed | cancelled | user_declined`
 
 Read-only operations such as inventory refresh may be queued without destructive approval. Any app disable/uninstall is separately approved by the owner/admin, then confirmed through the Android system UI or an authorised enterprise policy. Personal devices allow the owner to approve their own actions; commercial organisations can enforce a separate approver through dual-control policy. Every transition is auditable.
+
+## Shizuku and Canta capability scope
+
+DEVICE COMMAND combines the package-management workflow users value in Canta with an optional Shizuku/Sui execution adapter. The standard Android path remains available without Shizuku. Advanced package actions require the owner to start Shizuku/Sui, grant DEVICE COMMAND permission, review the exact package and approve the operation. The adapter will use a typed Shizuku UserService contract rather than the deprecated text-oriented newProcess interface; no arbitrary shell input or command strings are accepted. Shizuku's effective authority depends on whether its server is running with ADB or root/Sui privileges, and some operations may be unavailable under ADB. On Android 11+, the owner can start Shizuku using on-device Wireless Debugging; the app will not require an external computer.
+
+Canta-inspired functions are implemented as IZAKHONO-owned features: app inventory, package classification, protected-component exclusions, review/recommendation, owner-approved disable/enable, user-mediated uninstall, bulk selection with a per-package approval preview, and recovery guidance. Remote execution remains blocked until device authentication, signed command envelopes, replay protection and audit-backed dispatch are accepted.
 
 ## Phased delivery
 
