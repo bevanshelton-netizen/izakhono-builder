@@ -9,6 +9,8 @@ The Android module contains native Kotlin building blocks and an activity that:
 - Labels system packages for review.
 - Hides uninstall actions for a protected core package list.
 - Opens Android's own package-delete confirmation for eligible user-installed apps.
+- `DeviceKeyStore` creates a non-exportable RSA-3072 identity in Android Keystore and signs challenges using RSA-PSS/SHA-256.
+- `DeviceCredentialStore` encrypts the one-time device credential with AES-256-GCM; its encryption key remains in Android Keystore.
 
 It does not silently uninstall, disable, freeze or modify applications. The Android system confirmation remains authoritative.
 
