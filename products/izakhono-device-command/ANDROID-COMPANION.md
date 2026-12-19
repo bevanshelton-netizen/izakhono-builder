@@ -50,3 +50,8 @@ No APK is produced merely by committing this source. A successful build and Gala
 
 
 Pairing client implementation is source-level only until an authenticated API URL and durable PostgreSQL store are deployed. The app deliberately requires an HTTPS endpoint and owner-generated one-time pairing challenge; it does not silently discover or trust a server. No pairing has been performed against a live service.
+
+
+## Optional Shizuku/Sui adapter
+
+The Android companion now includes the Shizuku API/provider and a read-only UserService handshake. The owner must start Shizuku/Sui, explicitly grant DEVICE COMMAND permission, and tap the connect control. The service reports whether its process runs as ADB, root/Sui or another UID. This handshake exposes no package-mutation methods; disable/enable/uninstall through Shizuku remain disabled until the typed action adapter, approval and recovery tests are complete. Standard Android mode does not depend on Shizuku.
