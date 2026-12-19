@@ -53,6 +53,19 @@ class DeviceKeyStore(private val alias: String = "izakhono.device-command.identi
         return Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign())
     }
 
+    fun signRequest(canonicalRequest: String): String {
+        require(canonicalRequest.length in 1..16384) { "Invalid request signing payload." }
+        val privateKey = keyStore().getKey(alias, null) as? java.security.PrivateKey
+            ?: throw IllegalStateException("Create the device identity before signing.")
+        val signer = Signature.getInstance("SHA256withRSA/PSS")
+        signer.setParameter(java.security.spec.PSSParameterSpec(
+            "SHA-256", "MGF1", java.security.spec.MGF1ParameterSpec.SHA256, 32, 1
+        ))
+        signer.initSign(privateKey)
+        signer.update(canonicalRequest.toByteArray(Charsets.UTF_8))
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign())
+    }
+
     fun deleteIdentity() {
         keyStore().deleteEntry(alias)
     }
