@@ -19,6 +19,8 @@ NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a phy
 - A conservative protected-package denylist for critical Android, Google and Samsung components.
 - Owner approval for destructive actions; optional organisation-wide dual control for commercial fleets.
 - Device-bound dispatch and explicit completion outcomes, including `user_declined`.
+- FORTRESS RSA-PSS/SHA-256 signed command-envelope primitive with short expiry, tenant/device binding and payload-integrity checks.
+- Android envelope-verification component and durable SQLite replay ledger; neither is yet connected to a live transport or action dispatcher.
 - Audit-event contract.
 - Node.js test suite authored for protected packages, approval gates, API access and action-state transitions; execution remains a release gate.
 
