@@ -20,7 +20,7 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
     async createProposal(p) { proposals.set(p.id, p); },
     async getProposal(org, id) { const p = proposals.get(id); return p?.organisationId === org ? p : null; },
     async updateProposal(org, id, next) { const p = proposals.get(id); if (p?.organisationId !== org) throw new Error('not found'); proposals.set(id, { ...next, organisationId: org }); },
-    async createPairingChallenge(record) { pairingChallenges.set(record.id, { ...record }); },
+    async createPairingChallenge(record) { pairingChallenges.set(record.id, { ...record }); },\n    async getPairingChallenge(id) { const record = pairingChallenges.get(id); return record ? { ...record } : null; },
     async consumePairingChallenge({ id, deviceId, challengeHash, now }) {
       const record = pairingChallenges.get(id);
       if (!record || record.deviceId !== deviceId || record.challengeHash !== challengeHash ||
@@ -113,7 +113,7 @@ test('pairing requires proof of possession and leaves device awaiting owner acti
   );
   const encode = value => Buffer.from(value).toString('base64url');
   const completed = await f.handler(req('/v1/pairing/complete', 'POST', {
-    challengeId: issued.challengeId, deviceId, challenge: issued.challenge,
+    challengeId: issued.challengeId, challenge: issued.challenge,
     publicKeySpki: encode(publicKey), signature: encode(signature)
   }));
   assert.equal(completed.status, 201);
