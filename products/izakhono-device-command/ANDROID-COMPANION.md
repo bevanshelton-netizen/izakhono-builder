@@ -48,3 +48,9 @@ gradle :app:assembleDebug
 ```
 
 No APK is produced merely by committing this source. A successful build and Galaxy S24 Ultra installation test must be recorded before release claims.
+
+## Signed command receipt foundation
+
+`SignedCommandVerifier` verifies a FORTRESS RSA-PSS/SHA-256 envelope against a trusted public-key map, checks organisation/device binding, allow-listed action, issue/expiry window and payload digest, then delegates atomic command-ID/nonce replay rejection to `CommandReplayGuard`. The replay guard is an injected persistence interface and still needs a durable implementation. The verifier is not yet connected to a polling transport or action dispatcher; it does not execute commands. Any app uninstall remains subject to Android's system confirmation, and APP_DISABLE remains unavailable unless a properly provisioned enterprise management capability authorises it.
+
+Envelope payload JSON is canonicalized with recursively sorted object keys so server and Android verification use the same signed representation. The FORTRESS public key distribution, rotation and pinning ceremony must be completed before accepting production envelopes.
