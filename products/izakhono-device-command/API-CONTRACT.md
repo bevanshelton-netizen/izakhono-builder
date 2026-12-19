@@ -21,24 +21,25 @@ All routes except `/health` require an authenticated FORTRESS member session. Th
 - `POST /v1/proposals/{id}/dispatch` — owner/admin; proposal must already be approved if approval is required.
 - `POST /v1/proposals/{id}/complete` — reserved for enrolled-device authentication. Requires an injected `auth.authenticateDevice` implementation; human member sessions are not accepted.
 
+## Pairing
+
+- `POST /v1/devices/pairing-challenge` — owner/admin only. Body: `{ "deviceId": "..." }`. Returns a one-time challenge and expiry; the raw challenge is never persisted.
+- `POST /v1/pairing/complete` — device proof-of-possession endpoint. Body: `{ "challengeId": "...", "deviceId": "...", "challenge": "...", "publicKeySpki": "...", "signature": "..." }`. The companion signs the exact challenge with its Android Keystore private key using RSA-PSS/SHA-256. The store must atomically match and consume the unexpired challenge once. The server stores the public key and only a hash of the one-time device credential. The response includes that credential once and places the device in `paired_pending_activation`.
+- `POST /v1/devices/{id}/activate` — owner/admin only. Explicitly activates a paired device. Pairing alone never grants command execution.
+
 ## Required production adapters
 
 The handler is intentionally framework-neutral. A production integration must provide:
 - FORTRESS-backed `auth.authenticate` with session expiry, revocation and role lookup.
 - `auth.authenticateDevice` with device credential verification, signature validation, replay protection and command/device binding.
 - Tenant-scoped store methods for devices, proposals and append-only audit events.
+- Pairing store methods: `createPairingChallenge(record)`, `consumePairingChallenge({id, deviceId, challengeHash, now})` with a single atomic conditional consume, `createDeviceCredential(record)`, and `updateDevice(orgId, deviceId, next)`. The consume method must return null for missing, mismatched, expired or already-consumed challenges.
+- Device credentials must be hashed at rest; private keys remain in Android Keystore. The returned credential is a one-time secret and must not be logged.
 - Request-origin/CSRF protection for cookie-authenticated writes.
 - Rate limits, request size limits at the edge, structured redacted logs and monitoring.
 
-## Pairing protocol still to implement
+## Pairing implementation status
 
-1. Owner creates a device registration record.
-2. Control plane issues a one-time, short-lived pairing challenge.
-3. Companion generates an asymmetric keypair in Android Keystore.
-4. Companion submits the public key and challenge proof over TLS.
-5. Server binds the public key to the pending device and consumes the challenge once.
-6. Server issues a short-lived device credential; private key never leaves the device.
-7. Owner sees the device identity and explicitly confirms activation.
-8. Revocation invalidates credentials and queued commands.
+The handler now defines challenge issuance, proof-of-possession verification, atomic consume-once storage requirements, one-time credential issuance (hash stored), and explicit owner activation. The following remain before pairing is operational: implement the store adapter's atomic SQL transaction; implement Android Keystore key generation/signing and the companion pairing screen; securely store the returned credential; implement credential-authenticated device requests, revocation and rotation; and test replay, expiry, wrong-tenant, wrong-device and invalid-signature cases.
 
-Do not deploy the handler with placeholder auth/store adapters. The API module is a contract and application layer, not a production server by itself.
+The API contract is not a production deployment. Do not connect it to command dispatch until FORTRESS identity, durable storage, device authentication and signed command envelopes are implemented and tested.
