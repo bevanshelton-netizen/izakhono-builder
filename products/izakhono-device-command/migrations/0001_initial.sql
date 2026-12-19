@@ -24,13 +24,23 @@ CREATE TABLE IF NOT EXISTS devices (
   os_version text,
   app_version text,
   management_profile text NOT NULL DEFAULT 'personal' CHECK (management_profile IN ('personal','corporate_managed')),
-  status text NOT NULL DEFAULT 'pending_pairing' CHECK (status IN ('pending_pairing','active','offline','revoked')),
+  status text NOT NULL DEFAULT 'pending_pairing' CHECK (status IN ('pending_pairing','paired_pending_activation','active','offline','revoked')),
   paired_at timestamptz,
   last_seen_at timestamptz,
   revoked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (owner_member_id, organisation_id) REFERENCES members(id, organisation_id),
   UNIQUE (id, organisation_id)
+);
+CREATE TABLE IF NOT EXISTS pairing_challenges (
+  id text PRIMARY KEY,
+  organisation_id text NOT NULL,
+  device_id text NOT NULL,
+  challenge_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz,
+  FOREIGN KEY (device_id, organisation_id) REFERENCES devices(id, organisation_id)
 );
 CREATE TABLE IF NOT EXISTS device_credentials (
   id text PRIMARY KEY,
@@ -90,7 +100,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
 );
 CREATE INDEX IF NOT EXISTS idx_members_org_status ON members(organisation_id, status);
 CREATE INDEX IF NOT EXISTS idx_devices_org_status ON devices(organisation_id, status);
-CREATE INDEX IF NOT EXISTS idx_credentials_device_expiry ON device_credentials(device_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_credentials_device_expiry ON device_credentials(device_id, expires_at);\nCREATE INDEX IF NOT EXISTS idx_pairing_challenge_device_expiry ON pairing_challenges(device_id, expires_at);
 CREATE INDEX IF NOT EXISTS idx_inventory_device_package ON app_inventory(device_id, package_name);
 CREATE INDEX IF NOT EXISTS idx_actions_org_state_created ON action_proposals(organisation_id, state, created_at);
 CREATE INDEX IF NOT EXISTS idx_actions_device_state ON action_proposals(device_id, state);
