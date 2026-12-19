@@ -43,3 +43,11 @@ jobs:
           gradle-version: '8.9'
       - name: Compile the native Android companion
         run: gradle -p products/izakhono-device-command/android :app:assembleDebug
+      - name: Upload debug APK for controlled device testing
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: izakhono-device-command-debug-apk
+          path: products/izakhono-device-command/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
