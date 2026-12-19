@@ -9,6 +9,7 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
   const actor = { memberId, organisationId: 'org_0000001', role };
   const store = {
     async listDevices(org) { return [...devices.values()].filter(d => d.organisationId === org); },
+    async listProposals(org, state) { return [...proposals.values()].filter(p => p.organisationId === org && p.state === state); },
     async createDevice(d) { const record = { ...d, id: 'device_0001' }; devices.set(record.id, record); return record; },
     async getDevice(org, id) { const d = devices.get(id); return d?.organisationId === org ? d : null; },
     async createProposal(p) { proposals.set(p.id, p); },
@@ -47,4 +48,18 @@ test('operators cannot register devices', async () => {
 test('unknown routes do not leak data', async () => {
   const f = fixture();
   assert.equal((await f.handler(req('/v1/private'))).status, 404);
+});
+
+test('human sessions cannot submit device execution results', async () => {
+  const f = fixture();
+  const response = await f.handler(req('/v1/proposals/proposal_0001/complete', 'POST', { outcome: 'succeeded', summary: 'Done.' }));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'DEVICE_AUTH_NOT_CONFIGURED');
+});
+
+test('approval queue is tenant-scoped and defaults to pending approvals', async () => {
+  const f = fixture();
+  const response = await f.handler(req('/v1/proposals'));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).proposals, []);
 });
