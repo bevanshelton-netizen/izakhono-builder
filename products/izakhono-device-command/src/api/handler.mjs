@@ -1,4 +1,13 @@
 import { createProposal, approveProposal, dispatchApprovedProposal, completeProposal, DeviceCommandError } from '../src/core.mjs';
+import { createPairingChallenge, hashPairingChallenge, verifyPairingProof, isPairingChallengeLive } from '../security/pairing.mjs';
+
+const base64Url = bytes => {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+};
+const randomToken = (length = 32) => base64Url(crypto.getRandomValues(new Uint8Array(length)));
+const sha256 = async value => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
@@ -40,6 +49,56 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') return json({ service: 'izakhono-device-command', status: 'ok', version: '0.1.0' });
 
+    // Device proof-of-possession is public-facing but requires a one-time,
+    // organisation/device-bound challenge and atomic consume-once storage.
+    if (request.method === 'POST' && url.pathname === '/v1/pairing/complete') {
+      if (typeof store.consumePairingChallenge !== 'function' || typeof store.createDeviceCredential !== 'function' || typeof store.updateDevice !== 'function') {
+        return json({ error: 'PAIRING_STORE_NOT_CONFIGURED' }, 503);
+      }
+      try {
+        const body = await readJson(request);
+        if (typeof body.challengeId !== 'string' || typeof body.deviceId !== 'string' ||
+            typeof body.challenge !== 'string' || typeof body.publicKeySpki !== 'string' ||
+            typeof body.signature !== 'string') return json({ error: 'INVALID_PAIRING_PROOF' }, 400);
+        const challengeHash = await hashPairingChallenge(body.challenge);
+        // This operation MUST atomically match and consume an unused, unexpired
+        // challenge. It must return null for replay, mismatch, or expiry.
+        const challengeRecord = await store.consumePairingChallenge({
+          id: body.challengeId, deviceId: body.deviceId, challengeHash, now: clock()
+        });
+        if (!challengeRecord || !isPairingChallengeLive(challengeRecord, Date.parse(clock()))) {
+          return json({ error: 'PAIRING_CHALLENGE_INVALID_OR_EXPIRED' }, 409);
+        }
+        if (!await verifyPairingProof({ challenge: body.challenge, publicKeySpki: body.publicKeySpki, signature: body.signature })) {
+          return json({ error: 'PAIRING_PROOF_INVALID' }, 401);
+        }
+        const device = await store.getDevice(challengeRecord.organisationId, challengeRecord.deviceId);
+        if (!device || device.status !== 'pending_pairing') return json({ error: 'DEVICE_NOT_PENDING_PAIRING' }, 409);
+        const credential = randomToken(32);
+        const credentialHash = await sha256(credential);
+        const expiresAt = new Date(Date.parse(clock()) + 365 * 24 * 60 * 60 * 1000).toISOString();
+        await store.createDeviceCredential({
+          id: crypto.randomUUID().replaceAll('-', '_'),
+          organisationId: device.organisationId, deviceId: device.id,
+          publicKey: body.publicKeySpki, credentialHash,
+          createdAt: clock(), expiresAt
+        });
+        const paired = await store.updateDevice(device.organisationId, device.id, {
+          ...device, status: 'paired_pending_activation', pairedAt: clock()
+        });
+        await store.appendAudit({
+          organisationId: device.organisationId, actorId: 'device:' + device.id,
+          deviceId: device.id, eventType: 'device.pairing_proof_verified',
+          subjectId: device.id, details: { status: 'paired_pending_activation' }, createdAt: clock()
+        });
+        // Credential is shown once. It is stored only as a hash.
+        return json({ device: paired, deviceCredential: credential, credentialExpiresAt: expiresAt }, 201);
+      } catch (error) {
+        if (error?.status) return fail(error);
+        return json({ error: 'PAIRING_FAILED', message: 'The device could not be paired.' }, 500);
+      }
+    }
+
     // Device completion is authenticated as the enrolled device, never as a human member.
     const deviceCompletion = request.method === 'POST'
       ? url.pathname.match(/^\\/v1\\/proposals\\/([A-Za-z0-9_-]{8,128})\\/complete$/)
@@ -78,6 +137,30 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
     }
 
     try {
+      if (request.method === 'POST' && url.pathname === '/v1/devices/pairing-challenge') {
+        if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
+        if (typeof store.createPairingChallenge !== 'function') return json({ error: 'PAIRING_STORE_NOT_CONFIGURED' }, 503);
+        const body = await readJson(request);
+        const device = await store.getDevice(actor.organisationId, body.deviceId);
+        if (!device || device.status !== 'pending_pairing') return json({ error: 'DEVICE_NOT_PENDING_PAIRING' }, 409);
+        const issued = await createPairingChallenge({ deviceId: device.id, organisationId: actor.organisationId, now: Date.parse(clock()) });
+        const challengeRecord = { id: crypto.randomUUID().replaceAll('-', '_'), ...issued };
+        await store.createPairingChallenge(challengeRecord);
+        await audit(actor, device.id, 'device.pairing_challenge_issued', challengeRecord.id, { expiresAt: issued.expiresAt });
+        return json({ challengeId: challengeRecord.id, challenge: issued.challenge, expiresAt: issued.expiresAt }, 201);
+      }
+
+      if (request.method === 'POST' && url.pathname.match(/^\\/v1\\/devices\\/[A-Za-z0-9_-]{8,128}\\/activate$/)) {
+        if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
+        if (typeof store.updateDevice !== 'function') return json({ error: 'DEVICE_STORE_NOT_CONFIGURED' }, 503);
+        const deviceId = url.pathname.split('/')[3];
+        const device = await store.getDevice(actor.organisationId, deviceId);
+        if (!device || device.status !== 'paired_pending_activation') return json({ error: 'DEVICE_NOT_AWAITING_ACTIVATION' }, 409);
+        const active = await store.updateDevice(actor.organisationId, deviceId, { ...device, status: 'active', activatedAt: clock() });
+        await audit(actor, deviceId, 'device.activated', deviceId);
+        return json({ device: active });
+      }
+
       if (request.method === 'GET' && url.pathname === '/v1/devices') {
         if (actor.role === 'viewer' || actor.role === 'operator' || actor.role === 'admin' || actor.role === 'owner') {
           return json({ devices: await store.listDevices(actor.organisationId) });
