@@ -16,7 +16,8 @@ declare
   claimed_row one.node_jobs%rowtype;
 begin
   if p_node_id is null or length(trim(p_node_id)) = 0
-     or p_lease_owner is null or length(trim(p_lease_owner)) = 0 then
+     or p_lease_owner is null or length(trim(p_lease_owner)) = 0
+     or p_lease_seconds is null then
     raise exception 'invalid_claim_arguments' using errcode = '22023';
   end if;
 
