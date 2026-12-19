@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.StatFs
@@ -25,6 +26,8 @@ import java.util.concurrent.Executors
  */
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
+    private lateinit var shizukuStatus: TextView
+    private lateinit var shizukuAdapter: ShizukuPackageAdapter
     private val executor = Executors.newSingleThreadExecutor()
     private val protectedPackages = setOf(
         "android", "com.android.settings", "com.android.systemui",
@@ -46,6 +49,9 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         setContentView(scroll)
+        shizukuAdapter = ShizukuPackageAdapter(this) { message ->
+            runOnUiThread { if (::shizukuStatus.isInitialized) shizukuStatus.text = message }
+        }
         heading("IZAKHONO")
         heading("DEVICE COMMAND")
         line("LOCAL DEVICE INSPECTION · OWNER CONTROL")
@@ -60,6 +66,18 @@ class MainActivity : Activity() {
             setOnClickListener { showPairingDialog(this) }
         }
         content.addView(pairButton)
+        section("Optional Shizuku / Sui adapter")
+        shizukuStatus = TextView(this).apply {
+            text = "Not connected. Standard Android mode works without Shizuku."
+            textSize = 13f
+            setTextColor(0xFFF6F3EC.toInt())
+            setPadding(0, 8, 0, 8)
+        }
+        content.addView(shizukuStatus)
+        content.addView(Button(this).apply {
+            text = "Connect Shizuku / Sui (read-only check)"
+            setOnClickListener { shizukuAdapter.connect() }
+        })
         section("Storage")
         val stat = StatFs(filesDir.absolutePath)
         val free = stat.availableBytes / (1024L * 1024L * 1024L)
@@ -168,6 +186,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         executor.shutdownNow()
+        shizukuAdapter.close()
         super.onDestroy()
     }
 
