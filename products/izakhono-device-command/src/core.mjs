@@ -39,6 +39,9 @@ export function createProposal({ id, deviceId, actionType, payload = {}, request
   if (!Object.hasOwn(ACTIONS, actionType)) throw new DeviceCommandError('ACTION_NOT_ALLOWED', 'This operation is not in the approved action catalogue.');
   if (!requestedBy || typeof requestedBy !== 'string') throw new DeviceCommandError('IDENTITY_REQUIRED', 'An authenticated requester is required.');
   if (typeof reason !== 'string' || reason.trim().length < 8 || reason.length > 500) throw new DeviceCommandError('REASON_REQUIRED', 'Provide a reason between 8 and 500 characters.');
+  if (actionType === 'APP_DISABLE' && payload.managementProfile !== 'corporate_managed') {
+    throw new DeviceCommandError('ENTERPRISE_MANAGEMENT_REQUIRED', 'App disabling is restricted to explicitly enrolled corporate-managed devices.');
+  }
   if (['APP_UNINSTALL_USER','APP_DISABLE','APP_OPEN_UNINSTALL_SCREEN'].includes(actionType)) {
     const packageName = payload.packageName;
     if (typeof packageName !== 'string' || !PACKAGE_ID.test(packageName)) throw new DeviceCommandError('INVALID_PACKAGE', 'A valid package name is required.');
