@@ -143,7 +143,7 @@ export class PostgresPairingStore {
     const previous = await client.query(
       `SELECT event_hash FROM public.audit_events
         WHERE organisation_id = $1
-        ORDER BY created_at DESC, id DESC
+        ORDER BY audit_sequence DESC
         LIMIT 1`,
       [event.organisationId]
     );
