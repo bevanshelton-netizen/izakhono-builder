@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { hashPairingChallenge } from '../src/security/pairing.mjs';
+
+globalThis.crypto = webcrypto;
 import { createDeviceCommandHandler } from '../src/api/handler.mjs';
 
 function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'active' } = {}) {
   const devices = new Map();
   const proposals = new Map();
   const audits = [];
+  const pairingChallenges = new Map();
+  const credentials = new Map();
   const actor = { memberId, organisationId: 'org_0000001', role };
   const store = {
     async listDevices(org) { return [...devices.values()].filter(d => d.organisationId === org); },
@@ -15,6 +21,16 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
     async createProposal(p) { proposals.set(p.id, p); },
     async getProposal(org, id) { const p = proposals.get(id); return p?.organisationId === org ? p : null; },
     async updateProposal(org, id, next) { const p = proposals.get(id); if (p?.organisationId !== org) throw new Error('not found'); proposals.set(id, { ...next, organisationId: org }); },
+    async createPairingChallenge(record) { pairingChallenges.set(record.id, { ...record }); },
+    async consumePairingChallenge({ id, deviceId, challengeHash, now }) {
+      const record = pairingChallenges.get(id);
+      if (!record || record.deviceId !== deviceId || record.challengeHash !== challengeHash ||
+          record.consumedAt || Date.parse(record.expiresAt) <= Date.parse(now)) return null;
+      record.consumedAt = now;
+      return { ...record };
+    },
+    async createDeviceCredential(record) { credentials.set(record.id, record); },
+    async updateDevice(org, id, next) { const old = devices.get(id); if (old?.organisationId !== org) return null; devices.set(id, next); return next; },
     async appendAudit(e) { audits.push(e); }
   };
   const auth = { async authenticate() { return actor; } };
@@ -62,4 +78,51 @@ test('approval queue is tenant-scoped and defaults to pending approvals', async 
   const response = await f.handler(req('/v1/proposals'));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).proposals, []);
+});
+
+
+test('pairing requires proof of possession and leaves device awaiting owner activation', async () => {
+  const f = fixture();
+  const registered = await f.handler(req('/v1/devices', 'POST', { label: 'Test Android' }));
+  const deviceId = (await registered.json()).device.id;
+  const issuedResponse = await f.handler(req('/v1/devices/pairing-challenge', 'POST', { deviceId }));
+  assert.equal(issuedResponse.status, 201);
+  const issued = await issuedResponse.json();
+  assert.equal(f.pairingChallenges.size, 1);
+  assert.equal(JSON.stringify([...f.pairingChallenges.values()]).includes(issued.challenge), false);
+
+  const pair = await webcrypto.subtle.generateKey({
+    name: 'RSA-PSS', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256'
+  }, true, ['sign','verify']);
+  const publicKey = await webcrypto.subtle.exportKey('spki', pair.publicKey);
+  const signature = await webcrypto.subtle.sign(
+    { name: 'RSA-PSS', saltLength: 32 }, pair.privateKey,
+    new TextEncoder().encode(issued.challenge)
+  );
+  const encode = value => Buffer.from(value).toString('base64url');
+  const completed = await f.handler(req('/v1/pairing/complete', 'POST', {
+    challengeId: issued.challengeId, deviceId, challenge: issued.challenge,
+    publicKeySpki: encode(publicKey), signature: encode(signature)
+  }));
+  assert.equal(completed.status, 201);
+  const paired = await completed.json();
+  assert.equal(paired.device.status, 'paired_pending_activation');
+  assert.equal(typeof paired.deviceCredential, 'string');
+  assert.equal([...f.credentials.values()][0].credentialHash.length > 20, true);
+
+  const activated = await f.handler(req('/v1/devices/' + deviceId + '/activate', 'POST', {}));
+  assert.equal(activated.status, 200);
+  assert.equal((await activated.json()).device.status, 'active');
+});
+
+test('pairing challenge cannot be consumed twice', async () => {
+  const f = fixture();
+  await f.handler(req('/v1/devices', 'POST', { label: 'Replay Test' }));
+  const deviceId = 'device_0001';
+  const issued = await (await f.handler(req('/v1/devices/pairing-challenge', 'POST', { deviceId }))).json();
+  const hash = await hashPairingChallenge(issued.challenge);
+  const first = await f.store.consumePairingChallenge({ id: issued.challengeId, deviceId, challengeHash: hash, now: '2026-12-19T00:00:00.000Z' });
+  const second = await f.store.consumePairingChallenge({ id: issued.challengeId, deviceId, challengeHash: hash, now: '2026-12-19T00:00:00.000Z' });
+  assert.ok(first);
+  assert.equal(second, null);
 });
