@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- QUERY_ALL_PACKAGES is restricted by Google Play policy. This companion is
+         initially intended for private/managed distribution; public Play release
+         requires policy review and approval for this use case. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.BATTERY_STATS" />
+    <application
+        android:allowBackup="false"
+        android:label="IZAKHONO DEVICE COMMAND"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
