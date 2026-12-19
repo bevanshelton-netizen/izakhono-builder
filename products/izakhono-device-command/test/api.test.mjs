@@ -42,7 +42,7 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
       audits.push({ ...auditEvent, organisationId: device.organisationId, deviceId });
       return paired;
     },
-    async updateDevice(org, id, next) { const old = devices.get(id); if (old?.organisationId !== org) return null; devices.set(id, next); return next; },
+    async updateDevice(org, id, next) { const old = devices.get(id); if (old?.organisationId !== org) return null; devices.set(id, next); return next; },\n    async revokeDevice(org, id, actorId, now) { const old = devices.get(id); if (old?.organisationId !== org || old.status === 'revoked') return null; const next = { ...old, status: 'revoked', revokedAt: now }; devices.set(id, next); audits.push({ organisationId: org, actorId, deviceId: id, eventType: 'device.revoked', createdAt: now }); return next; },
     async appendAudit(e) { audits.push(e); }
   };
   const auth = { async authenticate() { return actor; } };
@@ -137,4 +137,20 @@ test('pairing challenge cannot be consumed twice', async () => {
   const second = await f.store.consumePairingChallenge({ id: issued.challengeId, deviceId, challengeHash: hash, now: '2026-12-19T00:00:00.000Z' });
   assert.ok(first);
   assert.equal(second, null);
+});
+
+test('owner can revoke a device and invalidates its device state', async () => {
+  const f = fixture();
+  await f.handler(req('/v1/devices', 'POST', { label: 'Managed phone' }));
+  const response = await f.handler(req('/v1/devices/device_0001/revoke', 'POST', {}));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).device.status, 'revoked');
+  assert.equal(f.audits.at(-1).eventType, 'device.revoked');
+});
+
+test('operator cannot revoke a device', async () => {
+  const f = fixture({ role: 'operator' });
+  await f.handler(req('/v1/devices', 'POST', { label: 'Managed phone' }));
+  const response = await f.handler(req('/v1/devices/device_0001/revoke', 'POST', {}));
+  assert.equal(response.status, 403);
 });
