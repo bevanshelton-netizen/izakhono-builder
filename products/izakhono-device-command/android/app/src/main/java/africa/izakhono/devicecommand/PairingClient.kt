@@ -26,7 +26,6 @@ class PairingClient(
         val signature = keyStore.signChallenge(challenge)
         val body = JSONObject()
             .put("challengeId", challengeId)
-            .put("deviceId", "") // The server resolves the ID from the issued challenge in the next API revision.
             .put("challenge", challenge)
             .put("publicKeySpki", publicKey)
             .put("signature", signature)
