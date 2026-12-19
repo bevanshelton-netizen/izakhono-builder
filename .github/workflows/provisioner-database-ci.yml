@@ -1,0 +1,64 @@
+name: IZAKHONO Provisioner Database CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - 'provisioner/**'
+      - '.github/workflows/provisioner-database-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/provisioner-database-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  database-contract-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Assemble isolated Provisioner contract project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_root="$RUNNER_TEMP/provisioner-contract"
+          mkdir -p "$test_root/supabase/migrations" "$test_root/supabase/tests"
+          sed 's/^project_id = .*/project_id = "provisioner-contract-ci"/' supabase/config.toml > "$test_root/supabase/config.toml"
+          cp supabase/tests/fixtures/provisioner-contract-baseline.sql "$test_root/supabase/migrations/20261215000000_provisioner_test_contract_baseline.sql"
+          cp supabase/tests/provisioner_security.test.sql "$test_root/supabase/tests/"
+          cp supabase/tests/provisioner_claim_flow.test.sql "$test_root/supabase/tests/"
+          cp supabase/migrations/20261216190000_repair_provisioner_worker_contract.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217010000_repair_cash_order_paid_provisioning_trigger.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217013000_restrict_cash_order_provisioning_to_verified_manifest.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217020000_lock_paid_provisioning_queue_to_service_role.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217030000_add_authenticated_paid_website_order_claim.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217031000_harden_paid_website_order_claim_validation.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217040000_harden_paid_website_claim_owner_replay.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261217050000_verify_host_tenant_before_external_provisioning.sql "$test_root/supabase/migrations/"
+          cp supabase/migrations/20261219110000_revoke_service_role_paid_website_claim.sql "$test_root/supabase/migrations/"
+          echo "Test-only project assembled. It contains a schema-contract fixture and the actual Provisioner PR migrations; it does not replay or alter production migration history."
+
+      - name: Start isolated local Supabase stack
+        run: supabase --workdir "$RUNNER_TEMP/provisioner-contract" start -x studio,edge-runtime,logflare,vector,analytics,imgproxy
+
+      - name: Replay isolated baseline and actual Provisioner migrations
+        run: supabase --workdir "$RUNNER_TEMP/provisioner-contract" db reset
+
+      - name: Run Provisioner database security and claim-flow assertions
+        run: supabase --workdir "$RUNNER_TEMP/provisioner-contract" test db
+
+      - name: Stop isolated Supabase stack
+        if: always()
+        run: supabase --workdir "$RUNNER_TEMP/provisioner-contract" stop --no-backup
