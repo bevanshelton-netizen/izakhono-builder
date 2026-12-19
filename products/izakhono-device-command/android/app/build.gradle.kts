@@ -4,6 +4,9 @@ plugins {
 }
 android {
     namespace = "africa.izakhono.devicecommand"
+    buildFeatures {
+        aidl = true
+    }
     compileSdk = 35
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
