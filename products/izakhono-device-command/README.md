@@ -1,0 +1,63 @@
+# IZAKHONO DEVICE COMMAND
+
+**Product:** IZAKHONO DEVICE COMMAND  
+**Version:** 0.1.0 architecture and policy-engine foundation  
+**Portfolio:** IZAKHONO AFRICA  
+**Operating model:** personal devices first; commercial multi-tenant management next  
+**Control model:** analyse automatically; require owner approval before changes
+
+## Purpose
+
+A privacy-first Android device-management platform with an IZAKHONO-owned control plane, a signed Android companion, a device inventory and recommendation engine, an approval queue, and a tamper-evident audit trail.
+
+NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a physical device, server, laptop or VM. Runtime substrates are separately named, replaceable execution environments.
+
+## v0.1 implemented in this repository
+
+- A deterministic action catalogue; arbitrary shell commands are not supported.
+- Package classification that defaults unknown/system packages to review, not removal.
+- A conservative protected-package denylist for critical Android, Google and Samsung components.
+- Owner approval with dual control for destructive actions.
+- Device-bound dispatch and explicit completion outcomes, including `user_declined`.
+- Audit-event contract.
+- Automated Node.js tests for protected packages, approval gates and action-state transitions.
+
+## Product architecture
+
+1. **DEVICE COMMAND Console** — responsive web/PWA for device fleet, inventory, health, recommendations and approvals.
+2. **Android Companion** — Kotlin application that pairs with explicit user consent, reports permitted inventory and executes only signed, allow-listed tasks.
+3. **Policy Engine** — risk classification, protected-package rules, approval and dual-control checks.
+4. **FORTRESS Identity** — authenticated owner/admin identity, short-lived device credentials, key rotation, rate limits and revocation.
+5. **NODE01 Control Plane** — logical software identity hosting the control-plane services on the currently approved IZAKHONO runtime substrate.
+6. **Event/Audit Store** — tenant-isolated devices, inventories, proposals, approvals, action results and append-only audit events.
+7. **Adapter Layer** — Android public APIs first; optional Shizuku adapter for advanced personally owned devices; Android Enterprise Device Owner / Managed Google Play for enrolled business devices.
+
+## Android capability boundaries
+
+Android's security model remains authoritative. A normal consumer app cannot silently uninstall or disable arbitrary system packages, grant itself privileged permissions, or bypass the user's consent. The companion uses public Android APIs and user-mediated system screens where required. Advanced operations require the relevant OS-granted capability or a properly provisioned Android Enterprise device-owner deployment. Shizuku is an optional adapter, not a hidden privilege bypass and not a required platform dependency.
+
+## Approval lifecycle
+
+`proposed → pending_approval → approved → dispatched → succeeded | failed | cancelled | user_declined`
+
+Read-only operations such as inventory refresh may be queued without destructive approval. Any app disable/uninstall is separately approved by the owner/admin, then confirmed through the Android system UI or an authorised enterprise policy. The requester cannot approve their own destructive action. Every transition is auditable.
+
+## Phased delivery
+
+- **P0 — policy foundation:** implemented here; unit tests passing.
+- **P1 — secure control plane:** FORTRESS authentication integration, tenant-aware persistence, pairing, revocation, audit API.
+- **P2 — Android companion:** device enrolment, inventory, package metadata, battery/storage diagnostics, local confirmation UI.
+- **P3 — approval and execution:** owner approval console, signed action envelope, allow-listed Android adapters, rollback/recovery guidance.
+- **P4 — commercial fleet:** organisation tenancy, roles, policy templates, fleet reporting, billing and support.
+
+## Not yet claimed
+
+No Android APK, live API, production database, public URL, NODE01 worker registration, device pairing, remote execution or commercial fleet is claimed as deployed by this commit. Each requires implementation and separate acceptance evidence.
+
+## Local verification
+
+Run:
+
+```sh
+node --test products/izakhono-device-command/test/core.test.mjs
+```
