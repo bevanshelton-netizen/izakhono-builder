@@ -206,7 +206,7 @@
       "attempts": 1780,
       "action": "kora-workload-execute",
       "adapter": "deploy",
-      "updatedAt": "2026-12-19T10:26:34.157Z",
+      "updatedAt": "2026-12-19T10:27:00.678Z",
       "ownerGate": null,
       "reason": "kora-runtime-executor-not-attached-to-selected-node",
       "provider": "izakhono-node",
@@ -225,7 +225,7 @@
       ],
       "evidenceSource": null,
       "acceptance": "not-verified",
-      "retryAt": "2026-12-19T10:56:34.157Z"
+      "retryAt": "2026-12-19T10:57:00.678Z"
     }
   },
   "history": [
@@ -8540,7 +8540,7 @@
       "acceptance": "not-verified"
     },
     {
-      "at": "2026-12-19T10:26:34.122Z",
+      "at": "2026-12-19T10:27:00.638Z",
       "task": "kora-workload-execution",
       "from": "waiting",
       "to": "running",
@@ -8549,11 +8549,11 @@
       "adapter": "deploy"
     },
     {
-      "at": "2026-12-19T10:26:34.157Z",
+      "at": "2026-12-19T10:27:00.678Z",
       "task": "kora-workload-execution",
       "from": "running",
       "to": "waiting",
-      "retryAt": "2026-12-19T10:56:34.157Z",
+      "retryAt": "2026-12-19T10:57:00.678Z",
       "ownerGate": null,
       "reason": "kora-runtime-executor-not-attached-to-selected-node",
       "provider": "izakhono-node",
