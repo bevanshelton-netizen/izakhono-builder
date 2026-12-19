@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { hashPairingChallenge } from '../src/security/pairing.mjs';
 
-globalThis.crypto = webcrypto;
 import { createDeviceCommandHandler } from '../src/api/handler.mjs';
 
 function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'active' } = {}) {
