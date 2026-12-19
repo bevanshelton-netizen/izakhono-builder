@@ -14,18 +14,20 @@ async function api(path) {
 async function refresh() {
   connection.textContent = 'Connecting to the IZAKHONO control plane…';
   try {
-    const data = await api('/v1/devices');
-    const items = Array.isArray(data.devices) ? data.devices : [];
+    const [deviceData, proposalData] = await Promise.all([api('/v1/devices'), api('/v1/proposals?state=pending_approval')]);
+    const items = Array.isArray(deviceData.devices) ? deviceData.devices : [];
+    const queue = Array.isArray(proposalData.proposals) ? proposalData.proposals : [];
     $('device-count').textContent = String(items.length);
     $('online-count').textContent = String(items.filter(d => d.status === 'active').length);
-    devices.innerHTML = items.length ? items.map(d => '<article><strong>' + safeText(d.label) + '</strong><span>' + safeText(d.model || 'Android') + ' · ' + safeText(d.status) + '</span></article>').join('') : 'No devices registered yet.';
+    $('approval-count').textContent = String(queue.length);
+    devices.innerHTML = items.length ? items.map(d => '<article class="device-row"><strong>' + safeText(d.label) + '</strong><span>' + safeText(d.model || 'Android') + ' · ' + safeText(d.status) + '</span></article>').join('') : 'No devices registered yet.';
+    approvals.innerHTML = queue.length ? queue.map(p => '<article class="device-row"><strong>' + safeText(p.actionType) + '</strong><span>' + safeText(p.reason) + ' · ' + safeText(p.state) + '</span></article>').join('') : 'No actions are awaiting approval.';
     connection.textContent = 'Connected to the IZAKHONO control plane.';
   } catch (error) {
     connection.textContent = error.message;
     devices.textContent = 'Device inventory is unavailable until the authenticated control plane is configured.';
+    approvals.textContent = 'Approval queue is unavailable until the authenticated control plane is configured.';
   }
-  $('approval-count').textContent = '—';
-  approvals.textContent = 'Approval queue endpoint will be enabled with the authenticated approvals API.';
 }
 $('refresh').addEventListener('click', refresh);
 if (API_BASE) refresh();
