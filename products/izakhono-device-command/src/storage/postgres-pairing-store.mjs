@@ -88,6 +88,27 @@ export class PostgresPairingStore {
     return result.rowCount === 1;
   }
 
+  async getPairingChallenge(challengeId) {
+    const result = await this.pool.query(
+      `SELECT id, organisation_id, device_id, challenge_hash, created_at, expires_at, consumed_at
+         FROM public.pairing_challenges
+        WHERE id = $1
+        LIMIT 1`,
+      [challengeId]
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      organisationId: row.organisation_id,
+      deviceId: row.device_id,
+      challengeHash: row.challenge_hash,
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+      consumedAt: row.consumed_at
+    };
+  }
+
   async createPairingChallenge(record) {
     await this.pool.query(
       `INSERT INTO public.pairing_challenges
