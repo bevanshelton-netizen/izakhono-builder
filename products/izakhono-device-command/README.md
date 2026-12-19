@@ -50,13 +50,22 @@ Read-only operations such as inventory refresh may be queued without destructive
 - **P3 — approval and execution:** owner approval console, signed action envelope, allow-listed Android adapters, rollback/recovery guidance.
 - **P4 — commercial fleet:** organisation tenancy, roles, policy templates, fleet reporting, billing and support.
 
+## Additional source scaffolds
+
+- `console/`: mobile-first command-centre shell; disconnected until FORTRESS authentication and the API endpoint are configured.
+- `android/`: native Kotlin companion prototype for local inventory and Android-confirmed uninstall requests. It is not yet paired or remotely managed.
+- `src/api/handler.mjs`: framework-neutral API handler requiring injected production authentication and persistence adapters.
+- `src/security/pairing.mjs`: one-time challenge and RSA-PSS proof-of-possession primitives.
+- `PAIRING-PROTOCOL.md`: secure enrolment sequence and remaining production gates.
+- `migrations/0001_initial.sql`: PostgreSQL reference schema; not yet applied to a live database.
+
 ## Not yet claimed
 
-No Android APK, live API, production database, public URL, NODE01 worker registration, device pairing, remote execution or commercial fleet is claimed as deployed by this commit. Each requires implementation and separate acceptance evidence.
+No Android APK, successful Android build, live API, production database, public URL, NODE01 worker registration, complete device pairing, remote execution or commercial fleet is claimed as deployed. Each requires implementation and separate acceptance evidence.
 
 ## Local verification
 
-Run:
+Tests are authored but have not been executed in a verified build environment. Run:
 
 ```sh
 node --test products/izakhono-device-command/test/core.test.mjs
