@@ -4,7 +4,7 @@ import { createPairingChallenge, hashPairingChallenge, verifyPairingProof, isPai
 const base64Url = bytes => {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 };
 const randomToken = (length = 32) => base64Url(crypto.getRandomValues(new Uint8Array(length)));
 const sha256 = async value => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
@@ -101,7 +101,7 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
 
     // Device completion is authenticated as the enrolled device, never as a human member.
     const deviceCompletion = request.method === 'POST'
-      ? url.pathname.match(/^\\/v1\\/proposals\\/([A-Za-z0-9_-]{8,128})\\/complete$/)
+      ? url.pathname.match(/^\/v1\/proposals\/([A-Za-z0-9_-]{8,128})\/complete$/)
       : null;
     if (deviceCompletion) {
       if (typeof auth.authenticateDevice !== 'function') return json({ error: 'DEVICE_AUTH_NOT_CONFIGURED', message: 'Device credential verification is not configured.' }, 503);
