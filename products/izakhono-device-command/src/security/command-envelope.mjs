@@ -4,6 +4,11 @@ import { ACTIONS } from '../core.mjs';
 const ID = /^[A-Za-z0-9_-]{8,128}$/;
 const KEY_ID = /^[A-Za-z0-9._-]{1,80}$/;
 const hash = value => createHash('sha256').update(value).digest('base64url');
+const stableJson = value => {
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
+  return JSON.stringify(value);
+};
 const canonical = value => JSON.stringify({
   version: value.version,
   commandId: value.commandId,
@@ -65,7 +70,7 @@ export function createSignedCommandEnvelope({
     padding: constants.RSA_PKCS1_PSS_PADDING,
     saltLength: 32
   }, 'base64url');
-  return Object.freeze({ ...body, payloadHash: hash(JSON.stringify(body.payload)), signature });
+  return Object.freeze({ ...body, payloadHash: hash(stableJson(body.payload)), signature });
 }
 
 /** Verify signature, tenant/device binding, expiry and action allowlist on receipt. */
@@ -81,7 +86,7 @@ export function verifySignedCommandEnvelope(envelope, {
   const expires = Date.parse(envelope.expiresAt);
   if (!Number.isFinite(issued) || !Number.isFinite(expires) || issued > now + 30_000 ||
       expires <= now || expires <= issued || expires - issued > 300_000) return false;
-  if (hash(JSON.stringify(envelope.payload)) !== envelope.payloadHash) return false;
+  if (hash(stableJson(envelope.payload)) !== envelope.payloadHash) return false;
   try {
     const verifier = createVerify('sha256');
     verifier.update(canonical(envelope));
