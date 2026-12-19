@@ -228,6 +228,44 @@ export class PostgresPairingStore {
     );
   }
 
+  async revokeDevice(organisationId, deviceId, actorId, now) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const updated = await client.query(
+        `UPDATE public.devices
+            SET status = 'revoked', revoked_at = $3
+          WHERE organisation_id = $1 AND id = $2 AND status <> 'revoked'
+          RETURNING *`,
+        [organisationId, deviceId, now]
+      );
+      if (!updated.rows[0]) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      await client.query(
+        `UPDATE public.device_credentials
+            SET revoked_at = $3
+          WHERE organisation_id = $1 AND device_id = $2 AND revoked_at IS NULL`,
+        [organisationId, deviceId, now]
+      );
+      await this.insertAudit(client, {
+        organisationId, actorId, deviceId,
+        eventType: 'device.revoked',
+        subjectId: deviceId,
+        details: { status: 'revoked', credentialsRevoked: true },
+        createdAt: now
+      });
+      await client.query('COMMIT');
+      return mapDevice(updated.rows[0]);
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch { /* preserve original error */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async appendAudit(event) {
     const client = await this.pool.connect();
     try {
