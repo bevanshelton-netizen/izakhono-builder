@@ -23,7 +23,7 @@ class PairingClient(context: Context) {
         val uri = try { URI(baseUrl.trim().trimEnd('/')) } catch (_: Exception) {
             throw IllegalArgumentException("Enter a valid HTTPS control-plane URL.")
         }
-        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+        require(uri.scheme?.equals("https", ignoreCase = true) == true && !uri.host.isNullOrBlank() &&
             uri.userInfo == null && uri.query == null && uri.fragment == null) {
             "Pairing requires a clean HTTPS control-plane URL."
         }
@@ -58,6 +58,12 @@ class PairingClient(context: Context) {
                 throw IllegalStateException("Pairing was rejected ($status: $code).")
             }
             val response = JSONObject(responseText)
+            val pairedDevice = response.optJSONObject("device")
+                ?: throw IllegalStateException("The server did not confirm a paired device.")
+            require(pairedDevice.optString("id") == deviceId &&
+                pairedDevice.optString("status") == "paired_pending_activation") {
+                "The server returned a mismatched device or activation state."
+            }
             val credential = response.optString("deviceCredential")
             require(credential.length in 32..256) { "The server did not return a valid device credential." }
             credentials.save(credential, deviceId)
