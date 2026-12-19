@@ -20,7 +20,8 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
     async createProposal(p) { proposals.set(p.id, p); },
     async getProposal(org, id) { const p = proposals.get(id); return p?.organisationId === org ? p : null; },
     async updateProposal(org, id, next) { const p = proposals.get(id); if (p?.organisationId !== org) throw new Error('not found'); proposals.set(id, { ...next, organisationId: org }); },
-    async createPairingChallenge(record) { pairingChallenges.set(record.id, { ...record }); },\n    async getPairingChallenge(id) { const record = pairingChallenges.get(id); return record ? { ...record } : null; },
+    async createPairingChallenge(record) { pairingChallenges.set(record.id, { ...record }); },
+    async getPairingChallenge(id) { const record = pairingChallenges.get(id); return record ? { ...record } : null; },
     async consumePairingChallenge({ id, deviceId, challengeHash, now }) {
       const record = pairingChallenges.get(id);
       if (!record || record.deviceId !== deviceId || record.challengeHash !== challengeHash ||
@@ -42,7 +43,8 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
       audits.push({ ...auditEvent, organisationId: device.organisationId, deviceId });
       return paired;
     },
-    async updateDevice(org, id, next) { const old = devices.get(id); if (old?.organisationId !== org) return null; devices.set(id, next); return next; },\n    async revokeDevice(org, id, actorId, now) { const old = devices.get(id); if (old?.organisationId !== org || old.status === 'revoked') return null; const next = { ...old, status: 'revoked', revokedAt: now }; devices.set(id, next); audits.push({ organisationId: org, actorId, deviceId: id, eventType: 'device.revoked', createdAt: now }); return next; },
+    async updateDevice(org, id, next) { const old = devices.get(id); if (old?.organisationId !== org) return null; devices.set(id, next); return next; },
+    async revokeDevice(org, id, actorId, now) { const old = devices.get(id); if (old?.organisationId !== org || old.status === 'revoked') return null; const next = { ...old, status: 'revoked', revokedAt: now }; devices.set(id, next); audits.push({ organisationId: org, actorId, deviceId: id, eventType: 'device.revoked', createdAt: now }); return next; },
     async appendAudit(e) { audits.push(e); }
   };
   const auth = { async authenticate() { return actor; } };
