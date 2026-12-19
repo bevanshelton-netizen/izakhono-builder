@@ -20,10 +20,11 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 
 ## Not implemented yet
 
-- Complete network pairing flow and credential persistence. A native `DeviceKeyStore` now creates a non-exportable RSA-3072 identity in Android Keystore, exports only the public SPKI key, and signs pairing challenges using RSA-PSS/SHA-256.
+- One-shot HTTPS pairing client and owner-initiated pairing screen. The companion accepts the owner-console device/challenge details, signs the challenge using the non-exportable RSA-3072 Android Keystore identity, posts the proof to `/v1/pairing/complete`, and encrypts the returned one-time credential with AES-256-GCM in Android Keystore-backed storage. The device remains `paired_pending_activation` until the owner activates it.
 - Hardware-backed key attestation and verification (not yet implemented; Android Keystore storage alone does not prove hardware-backed protection).
 - Signed command-envelope verification and replay protection.
 - Device heartbeat and revocation.
+- Device credential authentication, signed heartbeat and signed command-envelope verification.
 - Secure transport to the NODE01 control plane.
 - Remote inventory upload.
 - Remote action execution.
@@ -46,3 +47,6 @@ gradle :app:assembleDebug
 ```
 
 No APK is produced merely by committing this source. A successful build and Galaxy S24 Ultra installation test must be recorded before release claims.
+
+
+Pairing client implementation is source-level only until an authenticated API URL and durable PostgreSQL store are deployed. The app deliberately requires an HTTPS endpoint and owner-generated one-time pairing challenge; it does not silently discover or trust a server. No pairing has been performed against a live service.

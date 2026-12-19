@@ -5,6 +5,13 @@ plugins {
 android {
     namespace = "africa.izakhono.devicecommand"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
     defaultConfig {
         applicationId = "africa.izakhono.devicecommand"
         minSdk = 26

@@ -17,7 +17,7 @@ test('pairing challenge is random, scoped, hashed and short-lived', async () => 
 test('pairing proof requires possession of the matching private key', async () => {
   const challenge = await createPairingChallenge({ deviceId: 'device_0001', organisationId: 'org_000001' });
   const pair = await webcrypto.subtle.generateKey({
-    name: 'RSA-PSS', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256'
+    name: 'RSA-PSS', modulusLength: 3072, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256'
   }, true, ['sign','verify']);
   const publicKey = await webcrypto.subtle.exportKey('spki', pair.publicKey);
   const signature = await webcrypto.subtle.sign({ name: 'RSA-PSS', saltLength: 32 }, pair.privateKey, new TextEncoder().encode(challenge.challenge));
@@ -28,4 +28,15 @@ test('pairing proof requires possession of the matching private key', async () =
 test('expired and consumed challenges are not live', () => {
   assert.equal(isPairingChallengeLive({ expiresAt: new Date(0).toISOString() }, 1), false);
   assert.equal(isPairingChallengeLive({ expiresAt: new Date(999999).toISOString(), consumedAt: new Date(1).toISOString() }, 2), false);
+});
+
+
+test('pairing proof rejects keys below the Android companion RSA-3072 minimum', async () => {
+  const challenge = await createPairingChallenge({ deviceId: 'device_0001', organisationId: 'org_000001' });
+  const pair = await webcrypto.subtle.generateKey({
+    name: 'RSA-PSS', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256'
+  }, true, ['sign','verify']);
+  const publicKey = await webcrypto.subtle.exportKey('spki', pair.publicKey);
+  const signature = await webcrypto.subtle.sign({ name: 'RSA-PSS', saltLength: 32 }, pair.privateKey, new TextEncoder().encode(challenge.challenge));
+  assert.equal(await verifyPairingProof({ challenge: challenge.challenge, publicKeySpki: encode(publicKey), signature: encode(signature) }), false);
 });

@@ -36,16 +36,19 @@ export async function createPairingChallenge({ deviceId, organisationId, now = D
  * The private key never leaves Android Keystore. The server receives only SPKI public key.
  */
 export async function verifyPairingProof({ challenge, publicKeySpki, signature }) {
+  if (typeof challenge !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return false;
   const challengeBytes = encoder.encode(challenge);
   const publicKeyBytes = fromBase64Url(publicKeySpki);
   const signatureBytes = fromBase64Url(signature);
-  if (publicKeyBytes.length < 256 || publicKeyBytes.length > 2048) return false;
-  if (signatureBytes.length < 256 || signatureBytes.length > 1024) return false;
+  if (publicKeyBytes.length < 384 || publicKeyBytes.length > 2048) return false;
+  if (signatureBytes.length < 384 || signatureBytes.length > 1024) return false;
   try {
     const publicKey = await crypto.subtle.importKey(
       'spki', publicKeyBytes,
       { name: 'RSA-PSS', hash: 'SHA-256' }, false, ['verify']
     );
+    const bits = publicKey.algorithm?.modulusLength;
+    if (!Number.isInteger(bits) || bits < 3072 || bits > 4096) return false;
     return await crypto.subtle.verify(
       { name: 'RSA-PSS', saltLength: 32 }, publicKey, signatureBytes, challengeBytes
     );
