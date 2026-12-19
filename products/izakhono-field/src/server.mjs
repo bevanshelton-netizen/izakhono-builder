@@ -121,13 +121,20 @@ export function createFortressResolver({ identityUrl, identityMap, fetchImpl = f
   return async req => {
     const sessionCookie = cookieValue(req.headers.cookie, "__Host-izakhono_session");
     if (!sessionCookie) return null;
-    const response = await fetchImpl(identityUrl, {
-      method: "GET",
-      headers: { cookie: "__Host-izakhono_session=" + encodeURIComponent(sessionCookie), accept: "application/json" },
-      signal: AbortSignal.timeout(5000)
-    });
-    if (!response.ok) return null;
-    const result = await response.json();
+    let response;
+    let result;
+    try {
+      response = await fetchImpl(identityUrl, {
+        method: "GET",
+        headers: { cookie: "__Host-izakhono_session=" + encodeURIComponent(sessionCookie), accept: "application/json" },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (!response.ok) return null;
+      result = await response.json();
+    } catch {
+      // Identity-provider failures must never become authenticated FIELD sessions.
+      return null;
+    }
     const principal = result?.valid === true ? result.principal : null;
     if (!principal?.id || !principal.tenantId) return null;
     const matchingMappings = mappings.filter(row => row.principal_id === principal.id && row.tenant_id === principal.tenantId);
