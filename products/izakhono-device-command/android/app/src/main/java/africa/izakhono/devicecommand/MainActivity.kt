@@ -11,6 +11,8 @@ import android.content.Context
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import java.util.concurrent.Executors
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +25,7 @@ import android.widget.TextView
  */
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
+    private val pairingExecutor = Executors.newSingleThreadExecutor()
     private val protectedPackages = setOf(
         "android", "com.android.settings", "com.android.systemui",
         "com.android.permissioncontroller", "com.android.packageinstaller",
@@ -33,7 +36,7 @@ class MainActivity : Activity() {
         "com.sec.android.app.launcher"
     )
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onDestroy() {\n        pairingExecutor.shutdownNow()\n        super.onDestroy()\n    }\n\n    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val scroll = ScrollView(this)
         content = LinearLayout(this).apply {
@@ -58,6 +61,50 @@ class MainActivity : Activity() {
         section("Battery")
         val battery = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         line("Battery level: ${battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}%")
+        section("Secure pairing")
+        line("An organisation owner/admin must first issue a pairing challenge in the IZAKHONO control console.")
+        val serverField = editField("HTTPS control-plane URL", "https://")
+        val challengeIdField = editField("Pairing challenge ID")
+        val challengeField = editField("One-time challenge value")
+        val pairingStatus = TextView(this).apply {
+            text = "Not paired"
+            setTextColor(0xFFAAA7A0.toInt())
+            textSize = 13f
+            setPadding(0, 12, 0, 12)
+        }
+        content.addView(pairingStatus)
+        val pairButton = Button(this).apply {
+            text = "Pair this device"
+            setOnClickListener {
+                val baseUrl = serverField.text.toString().trim()
+                val challengeId = challengeIdField.text.toString().trim()
+                val challenge = challengeField.text.toString().trim()
+                isEnabled = false
+                pairingStatus.text = "Pairing securely…"
+                pairingExecutor.execute {
+                    try {
+                        val client = PairingClient(
+                            DeviceKeyStore(),
+                            DeviceCredentialStore(applicationContext)
+                        )
+                        val result = client.complete(baseUrl, challengeId, challenge)
+                        runOnUiThread {
+                            pairingStatus.text = "Paired; awaiting owner activation. Device: ${result.deviceId}\nCredential expiry: ${result.expiresAt}"
+                            challengeField.text.clear()
+                            isEnabled = true
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            pairingStatus.text = "Pairing failed: ${error.message ?: "Check the URL and challenge."}"
+                            isEnabled = true
+                        }
+                    }
+                }
+            }
+        }
+        content.addView(pairButton)
+        line("Pairing never activates command access. The owner must approve activation in the control console.")
+
         section("Applications")
         line("Inventory is read locally. System apps are marked for review, never automatically removed.")
         val apps = packageManager.getInstalledApplications(0).sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
@@ -90,6 +137,20 @@ class MainActivity : Activity() {
             content.addView(row)
             divider()
         }
+    }
+
+    private fun editField(hintText: String, initial: String = ""): EditText {
+        val field = EditText(this).apply {
+            hint = hintText
+            setText(initial)
+            setTextColor(0xFFF6F3EC.toInt())
+            setHintTextColor(0xFF8B8780.toInt())
+            textSize = 14f
+            singleLine = true
+            setPadding(12, 10, 12, 10)
+        }
+        content.addView(field)
+        return field
     }
 
     private fun packageNameForSelf() = applicationContext.packageName
