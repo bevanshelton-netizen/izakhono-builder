@@ -31,10 +31,10 @@ All routes except `/health` require an authenticated FORTRESS member session. Th
 
 The handler is intentionally framework-neutral. A production integration must provide:
 - FORTRESS-backed `auth.authenticate` with session expiry, revocation and role lookup.
-- `auth.authenticateDevice` with device credential verification, signature validation, replay protection and command/device binding.
+- `auth.authenticateDevice` built from `src/security/device-auth.mjs`, backed by credential lookup and atomic nonce consumption. Device requests use a bearer credential, a 13-digit millisecond timestamp, a unique nonce and an RSA-PSS/SHA-256 signature over method, path/query, timestamp, nonce and body digest.
 - Tenant-scoped store methods for devices, proposals and append-only audit events.
 - Pairing store methods: `createPairingChallenge(record)` and `completePairing(input)`. `completePairing` MUST run one database transaction that conditionally consumes the matching, unexpired, unused challenge; verifies the pending device belongs to the challenge organisation; inserts the public key and hashed credential; moves the device to `paired_pending_activation`; and appends the audit event. It returns the paired device or null for any mismatch, replay, expiry or invalid device state. Migration `0002_pairing_atomic.sql` supplies the atomic challenge-consumption primitive for this transaction; it does not by itself implement the full transaction.
-- Device credentials must be hashed at rest; private keys remain in Android Keystore. The returned credential is a one-time secret and must not be logged.
+- Device credentials must be hashed at rest; private keys remain in Android Keystore. The returned credential is a one-time secret and must not be logged. Migration `0004_device_request_nonces.sql` provides the replay table; the PostgreSQL adapter implements atomic insert-if-absent nonce consumption.
 - Request-origin/CSRF protection for cookie-authenticated writes.
 - Rate limits, request size limits at the edge, structured redacted logs and monitoring.
 
