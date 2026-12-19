@@ -104,7 +104,7 @@ test('pairing requires proof of possession and leaves device awaiting owner acti
   assert.equal(JSON.stringify([...f.pairingChallenges.values()]).includes(issued.challenge), false);
 
   const pair = await webcrypto.subtle.generateKey({
-    name: 'RSA-PSS', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256'
+    name: 'RSA-PSS', modulusLength: 3072, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256'
   }, true, ['sign','verify']);
   const publicKey = await webcrypto.subtle.exportKey('spki', pair.publicKey);
   const signature = await webcrypto.subtle.sign(
