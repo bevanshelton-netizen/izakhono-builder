@@ -56,6 +56,8 @@ Read-only operations such as inventory refresh may be queued without destructive
 - `android/`: native Kotlin companion prototype for local inventory and Android-confirmed uninstall requests. It is not yet paired or remotely managed.
 - `src/api/handler.mjs`: framework-neutral API handler requiring injected production authentication and persistence adapters.
 - `src/security/pairing.mjs`: one-time challenge and RSA-PSS proof-of-possession primitives.
+- `src/postgres-store.mjs`: injected PostgreSQL adapter for tenant-scoped device registration, one-time challenge storage, atomic pairing completion, hashed credential persistence and append-only hash-chained audit events.
+- `test/postgres-store.test.mjs`: transaction, replay, state-mismatch and tenant-bound challenge tests.
 - `PAIRING-PROTOCOL.md`: secure enrolment sequence and remaining production gates.
 - `migrations/0001_initial.sql`: PostgreSQL reference schema; not yet applied to a live database.
 
@@ -70,3 +72,8 @@ Tests are authored but have not been executed in a verified build environment. R
 ```sh
 node --test products/izakhono-device-command/test/core.test.mjs
 ```
+
+
+## Durable pairing increment — 2026-12-19
+
+The `src/postgres-store.mjs` adapter now implements organisation-scoped device reads/registration, pending-device challenge insertion, and pairing completion in one PostgreSQL transaction. Completion atomically consumes the one-time challenge, locks and rechecks the pending device, inserts only the credential hash plus public key, transitions the device to `paired_pending_activation`, and appends a hash-chained audit event. Invalid, expired, replayed or state-mismatched pairing attempts roll back. Tests are included in the Device Command CI suite. This remains an adapter implementation: no production database has been provisioned or migrated, no live FORTRESS identity is connected, and the Android app is not yet wired to the API.
