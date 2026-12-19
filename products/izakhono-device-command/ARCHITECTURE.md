@@ -32,7 +32,7 @@ No `SHELL_EXEC`, arbitrary package URI, arbitrary APK sideload, arbitrary broadc
 3. Direct system-app changes are blocked in the consumer profile.
 4. Destructive/disruptive actions start in `pending_approval`.
 5. Only the device owner or authorised organisation admin can approve.
-6. Requester and approver must be different for destructive actions.
+6. Personal devices allow the authenticated owner to approve their own action; commercial organisations may enforce requester/approver separation through a dual-control policy.
 7. Dispatch requires an approved proposal and matching enrolled device.
 8. Companion revalidates the command signature, device ID, expiry, policy version and local permission before execution.
 9. User-mediated operations must record `user_declined` when declined; no retry loop or coercive prompt.
