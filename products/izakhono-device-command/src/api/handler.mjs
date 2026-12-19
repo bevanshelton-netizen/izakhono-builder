@@ -57,10 +57,16 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
       }
       try {
         const body = await readJson(request);
-        if (typeof body.challengeId !== 'string' || typeof body.deviceId !== 'string' ||
+        if (typeof body.challengeId !== 'string' ||
             typeof body.challenge !== 'string' || typeof body.publicKeySpki !== 'string' ||
-            typeof body.signature !== 'string') return json({ error: 'INVALID_PAIRING_PROOF' }, 400);
+            typeof body.signature !== 'string' ||
+            typeof store.getPairingChallenge !== 'function') return json({ error: 'INVALID_PAIRING_PROOF' }, 400);
         const challengeHash = await hashPairingChallenge(body.challenge);
+        const challengeRecord = await store.getPairingChallenge(body.challengeId);
+        if (!challengeRecord || challengeRecord.challengeHash !== challengeHash ||
+            Date.parse(challengeRecord.expiresAt) <= Date.parse(clock()) || challengeRecord.consumedAt) {
+          return json({ error: 'PAIRING_CHALLENGE_INVALID_OR_EXPIRED' }, 409);
+        }
         if (!await verifyPairingProof({ challenge: body.challenge, publicKeySpki: body.publicKeySpki, signature: body.signature })) {
           return json({ error: 'PAIRING_PROOF_INVALID' }, 401);
         }
@@ -72,7 +78,7 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         // pending device, insert the credential, activate the paired-pending
         // state, and append the audit event. No partial pairing is acceptable.
         const paired = await store.completePairing({
-          challengeId: body.challengeId, deviceId: body.deviceId, challengeHash,
+          challengeId: body.challengeId, deviceId: challengeRecord.deviceId, challengeHash,
           publicKey: body.publicKeySpki,
           credential: {
             id: crypto.randomUUID().replaceAll('-', '_'),
@@ -80,9 +86,9 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
           },
           now,
           auditEvent: {
-            actorId: 'device:' + body.deviceId,
+            actorId: 'device:' + challengeRecord.deviceId,
             eventType: 'device.pairing_proof_verified',
-            subjectId: body.deviceId,
+            subjectId: challengeRecord.deviceId,
             details: { status: 'paired_pending_activation' },
             createdAt: now
           }
