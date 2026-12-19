@@ -8,7 +8,7 @@
 
 ## Purpose
 
-A privacy-first Android device-management platform with an IZAKHONO-owned control plane, a signed Android companion, a device inventory and recommendation engine, an approval queue, and a tamper-evident audit trail.
+A privacy-first Android device-management platform with an IZAKHONO-owned control plane, an Android companion prototype, a device inventory and recommendation engine, an approval queue, and an append-only audit design.
 
 NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a physical device, server, laptop or VM. Runtime substrates are separately named, replaceable execution environments.
 
@@ -25,7 +25,7 @@ NODE01 is the software-defined IZAKHONO infrastructure identity. It is not a phy
 ## Product architecture
 
 1. **DEVICE COMMAND Console** — responsive web/PWA for device fleet, inventory, health, recommendations and approvals.
-2. **Android Companion** — Kotlin application that pairs with explicit user consent, reports permitted inventory and executes only signed, allow-listed tasks.
+2. **Android Companion** — Kotlin prototype for local inventory and user-confirmed uninstall requests; secure pairing and signed remote tasks remain future milestones.
 3. **Policy Engine** — risk classification, protected-package rules, approval and dual-control checks.
 4. **FORTRESS Identity** — authenticated owner/admin identity, short-lived device credentials, key rotation, rate limits and revocation.
 5. **NODE01 Control Plane** — logical software identity hosting the control-plane services on the currently approved IZAKHONO runtime substrate.
@@ -44,7 +44,7 @@ Read-only operations such as inventory refresh may be queued without destructive
 
 ## Phased delivery
 
-- **P0 — policy foundation:** implemented here; unit tests passing.
+- **P0 — policy foundation:** source implemented; automated test execution pending.
 - **P1 — secure control plane:** FORTRESS authentication integration, tenant-aware persistence, pairing, revocation, audit API.
 - **P2 — Android companion:** device enrolment, inventory, package metadata, battery/storage diagnostics, local confirmation UI.
 - **P3 — approval and execution:** owner approval console, signed action envelope, allow-listed Android adapters, rollback/recovery guidance.
