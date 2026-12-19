@@ -1,5 +1,5 @@
 import { createProposal, approveProposal, dispatchApprovedProposal, completeProposal, DeviceCommandError } from '../core.mjs';
-import { createPairingChallenge, hashPairingChallenge, verifyPairingProof, isPairingChallengeLive } from '../security/pairing.mjs';
+import { createPairingChallenge, hashPairingChallenge, verifyPairingProof } from '../security/pairing.mjs';
 
 const base64Url = bytes => {
   let binary = '';
@@ -52,7 +52,7 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
     // Device proof-of-possession is public-facing but requires a one-time,
     // organisation/device-bound challenge and atomic consume-once storage.
     if (request.method === 'POST' && url.pathname === '/v1/pairing/complete') {
-      if (typeof store.consumePairingChallenge !== 'function' || typeof store.createDeviceCredential !== 'function' || typeof store.updateDevice !== 'function') {
+      if (typeof store.completePairing !== 'function') {
         return json({ error: 'PAIRING_STORE_NOT_CONFIGURED' }, 503);
       }
       try {
@@ -64,33 +64,30 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
         if (!await verifyPairingProof({ challenge: body.challenge, publicKeySpki: body.publicKeySpki, signature: body.signature })) {
           return json({ error: 'PAIRING_PROOF_INVALID' }, 401);
         }
-        // This operation MUST atomically match and consume an unused, unexpired
-        // challenge. It must return null for replay, mismatch, or expiry.
-        const challengeRecord = await store.consumePairingChallenge({
-          id: body.challengeId, deviceId: body.deviceId, challengeHash, now: clock()
-        });
-        if (!challengeRecord || !isPairingChallengeLive({ ...challengeRecord, consumedAt: null }, Date.parse(clock()))) {
-          return json({ error: 'PAIRING_CHALLENGE_INVALID_OR_EXPIRED' }, 409);
-        }
-        const device = await store.getDevice(challengeRecord.organisationId, challengeRecord.deviceId);
-        if (!device || device.status !== 'pending_pairing') return json({ error: 'DEVICE_NOT_PENDING_PAIRING' }, 409);
         const credential = randomToken(32);
         const credentialHash = await sha256(credential);
-        const expiresAt = new Date(Date.parse(clock()) + 365 * 24 * 60 * 60 * 1000).toISOString();
-        await store.createDeviceCredential({
-          id: crypto.randomUUID().replaceAll('-', '_'),
-          organisationId: device.organisationId, deviceId: device.id,
-          publicKey: body.publicKeySpki, credentialHash,
-          createdAt: clock(), expiresAt
+        const now = clock();
+        const expiresAt = new Date(Date.parse(now) + 365 * 24 * 60 * 60 * 1000).toISOString();
+        // One database transaction must consume the challenge, validate the
+        // pending device, insert the credential, activate the paired-pending
+        // state, and append the audit event. No partial pairing is acceptable.
+        const paired = await store.completePairing({
+          challengeId: body.challengeId, deviceId: body.deviceId, challengeHash,
+          publicKey: body.publicKeySpki,
+          credential: {
+            id: crypto.randomUUID().replaceAll('-', '_'),
+            credentialHash, createdAt: now, expiresAt
+          },
+          now,
+          auditEvent: {
+            actorId: 'device:' + body.deviceId,
+            eventType: 'device.pairing_proof_verified',
+            subjectId: body.deviceId,
+            details: { status: 'paired_pending_activation' },
+            createdAt: now
+          }
         });
-        const paired = await store.updateDevice(device.organisationId, device.id, {
-          ...device, status: 'paired_pending_activation', pairedAt: clock()
-        });
-        await store.appendAudit({
-          organisationId: device.organisationId, actorId: 'device:' + device.id,
-          deviceId: device.id, eventType: 'device.pairing_proof_verified',
-          subjectId: device.id, details: { status: 'paired_pending_activation' }, createdAt: clock()
-        });
+        if (!paired) return json({ error: 'PAIRING_CHALLENGE_INVALID_OR_EXPIRED_OR_DEVICE_UNAVAILABLE' }, 409);
         // Credential is shown once. It is stored only as a hash.
         return json({ device: paired, deviceCredential: credential, credentialExpiresAt: expiresAt }, 201);
       } catch (error) {
