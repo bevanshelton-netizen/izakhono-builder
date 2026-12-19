@@ -18,9 +18,9 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 
 ## Not implemented yet
 
-- Device pairing and cryptographic enrolment.
-- Android Keystore key generation and attestation.
-- Signed command-envelope verification.
+- Complete network pairing flow and credential persistence. A native `DeviceKeyStore` now creates a non-exportable RSA-3072 identity in Android Keystore, exports only the public SPKI key, and signs pairing challenges using RSA-PSS/SHA-256.
+- Hardware-backed key attestation and verification (not yet implemented; Android Keystore storage alone does not prove hardware-backed protection).
+- Signed command-envelope verification and replay protection.
 - Device heartbeat and revocation.
 - Secure transport to the NODE01 control plane.
 - Remote inventory upload.
@@ -28,7 +28,7 @@ The initial inventory implementation declares `QUERY_ALL_PACKAGES` so a privatel
 - Android Enterprise Device Owner provisioning.
 - APK signing, CI build, device testing and release.
 
-These are explicit release gates, not implied features.
+These are explicit release gates, not implied features. The new key utility is a cryptographic building block only; it is not yet connected to a pairing screen or API request, and no APK build has been verified.
 
 ## Build prerequisites
 
