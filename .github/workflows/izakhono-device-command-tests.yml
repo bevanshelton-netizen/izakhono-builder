@@ -1,0 +1,27 @@
+name: IZAKHONO Device Command tests
+
+on:
+  push:
+    paths:
+      - "products/izakhono-device-command/**"
+      - ".github/workflows/izakhono-device-command-tests.yml"
+  pull_request:
+    paths:
+      - "products/izakhono-device-command/**"
+      - ".github/workflows/izakhono-device-command-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Device Command unit and API tests
+        run: node --test products/izakhono-device-command/test/*.test.mjs
