@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { createPairingChallenge, hashPairingChallenge, verifyPairingProof, isPairingChallengeLive } from '../src/security/pairing.mjs';
 
-globalThis.crypto = webcrypto;
 const encode = bytes => Buffer.from(bytes).toString('base64url');
 
 test('pairing challenge is random, scoped, hashed and short-lived', async () => {
