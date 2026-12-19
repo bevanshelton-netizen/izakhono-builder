@@ -32,7 +32,7 @@ class ShizukuPackageAdapter(
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             service = binder?.let { IDeviceCommandShizukuService.Stub.asInterface(it) }
             val identity = try {
-                service?.runtimeIdentity ?: "Shizuku service returned no identity."
+                service?.getRuntimeIdentity() ?: "Shizuku service returned no identity."
             } catch (error: Exception) {
                 "Shizuku service unavailable: ${error.message ?: "unknown error"}"
             }
