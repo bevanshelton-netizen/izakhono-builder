@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { BUSINESS_CAPABILITIES, getBusinessCapability, getCapabilityCoverage, validateBusinessCapabilities } from "./business-capabilities";
+
+assert.equal(BUSINESS_CAPABILITIES.length, 15);
+assert.deepEqual(validateBusinessCapabilities(), []);
+assert.equal(getBusinessCapability("digital-commerce")?.approvalRequired, true);
+assert.equal(getBusinessCapability("digital-commerce")?.engineIds.includes("payments"), true);
+assert.equal(getBusinessCapability("not-a-capability"), undefined);
+const coverage = getCapabilityCoverage();
+assert.equal(coverage.capabilityCount, 15);
+assert.equal(coverage.allCapabilitiesApprovalGated, true);
+assert.ok(coverage.mappedEngineIds.includes("commerce"));
+assert.ok(coverage.mappedEngineIds.includes("communications"));
+const unsafe = BUSINESS_CAPABILITIES.map((capability) => ({ ...capability }));
+unsafe[0] = { ...unsafe[0], approvalRequired: false };
+assert.ok(validateBusinessCapabilities(unsafe).some((error) => error.includes("approval gate")));
+const falselyLive = BUSINESS_CAPABILITIES.map((capability) => ({ ...capability }));
+falselyLive[0] = { ...falselyLive[0], status: "live" };
+assert.ok(validateBusinessCapabilities(falselyLive).some((error) => error.includes("live status")));
+const unknownEngine = BUSINESS_CAPABILITIES.map((capability) => ({ ...capability }));
+unknownEngine[0] = { ...unknownEngine[0], engineIds: ["not-registered"] };
+assert.ok(validateBusinessCapabilities(unknownEngine).some((error) => error.includes("unknown engine")));
+console.log("IZAKHONO business capability registry: all tests passed");
