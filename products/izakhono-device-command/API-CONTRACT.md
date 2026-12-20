@@ -47,15 +47,15 @@ The handler now defines challenge issuance, proof-of-possession verification, on
 
 ## Signed command delivery
 
-The queue adapter invoked by `enqueueDeviceCommand` must:
-- Receive the authenticated organisation, active device and dispatched proposal.
-- Use `src/security/command-envelope.mjs` to create a FORTRESS-signed envelope. The signing key must be injected from the runtime key manager; it must never be committed to source or returned to the console.
-- Bind the signature to the organisation ID, device ID, proposal ID, allow-listed action, complete payload, issue/expiry times, unique command ID, nonce and signing-key ID.
-- Enforce a 10-second to 5-minute maximum lifetime (default 2 minutes), and persist the envelope durably before returning success.
-- Deliver only to the matching active device. The Android receiver must verify the signature against a pinned/rotatable FORTRESS public-key set, check tenant/device binding and expiry, and atomically reject replayed command IDs/nonces before evaluating the action.
-- Return a queue receipt; never mark a command delivered merely because it was signed or enqueued.
+The implementation now includes:
+- FORTRESS RSA-PSS/SHA-256 command-envelope signing and verification in src/security/command-envelope.mjs.
+- Payload canonicalization shared with the Android verifier, tenant/device binding, action allowlisting, key ID, unique command ID/nonce and short expiry.
+- PostgresCommandQueue, which signs and inserts the command, transitions the proposal to dispatched and appends the audit event in one transaction.
+- Tenant/device-scoped polling with SKIP LOCKED, expiring delivery leases and bounded attempts.
+- Transactional acknowledgement that completes the proposal and appends the audit event.
+- Android signed-request transport, envelope verification, SQLite replay ledger and a conservative action-preparation adapter.
 
-The envelope module provides server-side RSA-PSS/SHA-256 signing and verification primitives. It does not itself implement the queue, key lifecycle, Android receiver, replay database, or OS action execution. Those remain explicit integration gates.
+Remaining integration gates are FORTRESS key provisioning and rotation, live NODE01 runtime composition, key pinning/secure public-key distribution, real PostgreSQL/RLS integration tests, Android compilation and device testing, and complete Activity wiring for confirmation and result reporting. The queue adapter accepts a private signing key through dependency injection; no signing secret is committed to the repository.
 
 ## Device command delivery
 
