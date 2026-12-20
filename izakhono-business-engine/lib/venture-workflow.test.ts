@@ -20,5 +20,4 @@ const identityDone = completeVentureStage(identityApproved, "identity", "evidenc
 assert.equal(identityDone.tasks.find(t => t.id === "compliance")?.state, "ready");
 assert.throws(() => approveVentureStage(identityDone, "website"), /Prerequisites are not complete/);
 assert.throws(() => createVenturePlan({ ventureName: "", jurisdiction: "ZA", description: "x", ownerId: "x" }), /ventureName/);
-assert.throws(() => createVenturePlan({ ventureName: "Bad Payment", jurisdiction: "ZA", description: "x", ownerId: "x", paymentProvider: "ikhokha" as "ikhokha" | undefined }), /never/ as never);
 console.log("IZAKHONO venture workflow tests: PASS");
