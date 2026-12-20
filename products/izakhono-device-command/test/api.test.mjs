@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { webcrypto } from 'node:crypto';
+import { webcrypto, generateKeyPairSync, createHash } from 'node:crypto';
 import { hashPairingChallenge } from '../src/security/pairing.mjs';
 
 import { createDeviceCommandHandler } from '../src/api/handler.mjs';
 
-function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'active', deviceAuth = false, commandQueue = null } = {}) {
+function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'active', deviceAuth = false, commandQueue = null, fortressSigningKey = null, fortressKeyId = null } = {}) {
   const devices = new Map();
   const proposals = new Map();
   const audits = [];
@@ -49,11 +49,37 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
   };
   const auth = { async authenticate() { return actor; } };
   if (deviceAuth) auth.authenticateDevice = async () => ({ deviceId: 'device_0001', organisationId: actor.organisationId });
-  const handler = createDeviceCommandHandler({ auth, store, commandQueue, clock: () => '2026-12-19T00:00:00.000Z' });
+  const handler = createDeviceCommandHandler({ auth, store, commandQueue, fortressSigningKey, fortressKeyId, clock: () => '2026-12-19T00:00:00.000Z' });
   return { handler, devices, proposals, audits, actor, store, pairingChallenges, credentials };
 }
 const req = (path, method = 'GET', body) => new Request('https://device-command.invalid' + path, {
   method, headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) })
+});
+
+
+test('FORTRESS public-key handoff is owner/admin-only and exposes no private key', async () => {
+  const pair = generateKeyPairSync('rsa', { modulusLength: 3072 });
+  const privatePem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const publicDer = pair.publicKey.export({ type: 'spki', format: 'der' });
+  const f = fixture({ fortressSigningKey: privatePem, fortressKeyId: 'fortress-prod-01' });
+  const response = await f.handler(req('/v1/security/fortress/public-key'));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.keyId, 'fortress-prod-01');
+  assert.equal(result.algorithm, 'RSA-PSS-SHA256');
+  assert.equal(Buffer.from(result.publicKeySpki, 'base64url').equals(publicDer), true);
+  assert.equal(result.fingerprint, createHash('sha256').update(publicDer).digest('base64url'));
+  assert.equal(JSON.stringify(result).includes('PRIVATE KEY'), false);
+
+  const viewer = fixture({ role: 'viewer', fortressSigningKey: privatePem, fortressKeyId: 'fortress-prod-01' });
+  assert.equal((await viewer.handler(req('/v1/security/fortress/public-key')).then(r => r.status)), 403);
+});
+
+test('FORTRESS public-key handoff fails closed without runtime key configuration', async () => {
+  const f = fixture();
+  const response = await f.handler(req('/v1/security/fortress/public-key'));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'FORTRESS_SIGNING_KEY_NOT_CONFIGURED');
 });
 
 test('health endpoint exposes no personal data', async () => {
