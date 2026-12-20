@@ -16,6 +16,7 @@ class DeviceCommandShizukuService(private val context: Context) : IDeviceCommand
 
     override fun setPackageEnabled(packageName: String, enabled: Boolean): String {
         require(PACKAGE_ID.matches(packageName)) { "Invalid Android package identifier." }
+        require(packageName != context.packageName) { "DEVICE COMMAND cannot disable its own companion application." }
         require(packageName !in PROTECTED_PACKAGES) { "This Android/Google/Samsung package is protected." }
         val info = try { context.packageManager.getApplicationInfo(packageName, 0) }
         catch (_: PackageManager.NameNotFoundException) { throw IllegalArgumentException("The selected application is no longer installed.") }
@@ -39,7 +40,7 @@ class DeviceCommandShizukuService(private val context: Context) : IDeviceCommand
             "com.android.phone", "com.google.android.gms", "com.google.android.gsf",
             "com.android.vending", "com.samsung.android.knox.containercore",
             "com.samsung.android.knox.kpu", "com.samsung.android.fmm",
-            "com.sec.android.app.launcher"
+            "com.sec.android.app.launcher", "africa.izakhono.devicecommand"
         )
     }
 }
