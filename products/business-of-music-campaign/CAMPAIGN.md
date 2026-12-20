@@ -20,10 +20,13 @@ Independent musicians, emerging artists, songwriters, producers, DJs, managers a
 5. Catalogue: “Your songs can become assets.”
 6. Education: one practical business question per post.
 
-## CTA
+## CTA — HELD PENDING RELEASE READINESS
 **DON'T SIGN YOUR DREAM AWAY. GET THE BUSINESS OF MUSIC — R149.**
-Checkout: https://pay.ikhokha.com/izakhono/mpr/businessofmusiceb
-Sales page: https://the-business-of-music-bevan2.vercel.app
+
+The purchase CTA remains disabled until the iKhokha checkout, verified payment confirmation and ebook delivery pass an end-to-end test.
+
+Candidate checkout (unverified; do not publish): https://pay.ikhokha.com/izakhono/mpr/businessofmusiceb
+Sales page reference (unverified; no deployment proof): https://the-business-of-music-bevan2.vercel.app
 
 ## Organic execution
 - Repurpose each pillar into Facebook, Instagram, X and LinkedIn posts.
