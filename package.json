@@ -82,7 +82,8 @@
     "host:runtime:smoke": "node products/izakhono-host/runtime/control-plane/smoke.mjs",
     "validate:host": "npm run host:runtime:smoke",
     "resilience:test": "node resilience/manifest.test.mjs && node resilience/encrypted-filesystem-adapter.test.mjs && node resilience/object-store.test.mjs && node resilience/replicated-object-store.test.mjs && node resilience/s3-compatible-object-store.test.mjs && node resilience/key-management.test.mjs && node resilience/evidence-ledger.test.mjs && node resilience/evidence-checkpoint.test.mjs && node resilience/restore-plan.test.mjs && node resilience/recovery-lifecycle.test.mjs && node resilience/recovery-catalog.test.mjs && node resilience/database-consistency.test.mjs && node resilience/restore-executor.test.mjs && node resilience/builder-recovery-adapter.test.mjs && node resilience/isolated-filesystem-target.test.mjs && node resilience/recovery-diagnostics.test.mjs && node resilience/publish-diagnostics.test.mjs",
-    "business-capabilities:test": "npx --yes tsx@4.20.3 registry/business-capabilities.test.ts"
+    "business-capabilities:test": "npx --yes tsx@4.20.3 registry/business-capabilities.test.ts",
+    "business-engine:venture-test": "npx --yes tsx@4.20.3 izakhono-business-engine/lib/venture-workflow.test.ts"
   },
   "dependencies": {
     "wrangler": "4.135.0"
