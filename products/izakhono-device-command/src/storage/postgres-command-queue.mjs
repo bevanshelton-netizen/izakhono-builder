@@ -28,7 +28,8 @@ export class PostgresCommandQueue {
     if (!Number.isInteger(leaseMs) || leaseMs < 5_000 || leaseMs > 120_000) throw new TypeError('Invalid command lease.');
     this.pool = pool;
     this.leaseMs = leaseMs;
-    this.maxAttempts = maxAttempts;\n    this.signingKey = signingKey;\n    this.keyId = keyId;
+    this.maxAttempts = maxAttempts;
+    this.signingKey = signingKey;\n    this.keyId = keyId;
   }
 
   async enqueueDeviceCommand({ organisationId, device, proposal, now = new Date().toISOString() }) {
