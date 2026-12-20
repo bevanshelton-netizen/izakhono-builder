@@ -58,3 +58,15 @@ test('only dispatched proposals can be signed', () => {
     signingKey: privateKey, keyId: 'fortress-command-v1'
   }), /dispatched/);
 });
+
+test('invalid version and malformed nonce are rejected', () => {
+  const value = envelope();
+  const verifierOptions = {
+    verificationKey: publicKey,
+    expectedOrganisationId: device.organisationId,
+    expectedDeviceId: device.id,
+    now: Date.parse('2026-12-19T10:00:30.000Z')
+  };
+  assert.equal(verifySignedCommandEnvelope({ ...value, version: 2 }, verifierOptions), false);
+  assert.equal(verifySignedCommandEnvelope({ ...value, nonce: 'bad' }, verifierOptions), false);
+});
