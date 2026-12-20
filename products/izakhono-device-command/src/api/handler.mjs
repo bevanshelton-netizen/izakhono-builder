@@ -35,7 +35,7 @@ const readJson = async (request) => {
  * Authentication, tenant scope and persistence are deliberately injected:
  * this module never trusts organisation IDs or roles supplied by the client.
  */
-export function createDeviceCommandHandler({ auth, store, clock = () => new Date().toISOString() }) {
+export function createDeviceCommandHandler({ auth, store, commandQueue, clock = () => new Date().toISOString() }) {
   if (!auth?.authenticate || !store) throw new Error('Authenticated identity and storage adapters are required.');
 
   async function audit(actor, deviceId, eventType, subjectId, details = {}) {
@@ -103,6 +103,42 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
     }
 
     // Device completion is authenticated as the enrolled device, never as a human member.
+    const commandPoll = request.method === 'GET' && url.pathname === '/v1/device/commands/next';
+    const commandAck = request.method === 'POST'
+      ? url.pathname.match(/^\/v1\/device\/commands\/([A-Za-z0-9_-]{8,128})\/ack$/)
+      : null;
+    if (commandPoll || commandAck) {
+      if (typeof auth.authenticateDevice !== 'function') return json({ error: 'DEVICE_AUTH_NOT_CONFIGURED' }, 503);
+      if (!commandQueue) return json({ error: 'DEVICE_QUEUE_NOT_CONFIGURED' }, 503);
+      let deviceActor;
+      try { deviceActor = await auth.authenticateDevice(request); }
+      catch { return json({ error: 'DEVICE_UNAUTHENTICATED' }, 401); }
+      if (!deviceActor?.deviceId || !deviceActor?.organisationId) return json({ error: 'DEVICE_UNAUTHENTICATED' }, 401);
+      try {
+        if (commandPoll) {
+          const command = await commandQueue.claimNext({
+            organisationId: deviceActor.organisationId,
+            deviceId: deviceActor.deviceId,
+            now: clock()
+          });
+          return command ? json({ command }) : json({ command: null });
+        }
+        const body = await readJson(request);
+        const acknowledgement = await commandQueue.acknowledge({
+          organisationId: deviceActor.organisationId,
+          deviceId: deviceActor.deviceId,
+          commandId: commandAck[1],
+          outcome: body.outcome,
+          summary: body.summary,
+          now: clock()
+        });
+        if (!acknowledgement) return json({ error: 'COMMAND_NOT_IN_FLIGHT_OR_EXPIRED' }, 409);
+        return json({ acknowledgement });
+      } catch {
+        return json({ error: 'DEVICE_COMMAND_QUEUE_FAILED' }, 500);
+      }
+    }
+
     const deviceCompletion = request.method === 'POST'
       ? url.pathname.match(/^\/v1\/proposals\/([A-Za-z0-9_-]{8,128})\/complete$/)
       : null;
@@ -239,18 +275,18 @@ export function createDeviceCommandHandler({ auth, store, clock = () => new Date
           });
         } else if (operation === 'dispatch') {
           if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
-          if (typeof store.enqueueDeviceCommand !== 'function') return json({ error: 'DEVICE_QUEUE_NOT_CONFIGURED', message: 'Secure device command delivery is not configured.' }, 503);
+          if (typeof commandQueue?.enqueueDeviceCommand !== 'function') return json({ error: 'DEVICE_QUEUE_NOT_CONFIGURED', message: 'Secure device command delivery is not configured.' }, 503);
           next = dispatchApprovedProposal(proposal, { deviceId: device.id, now: clock() });
           // The adapter must sign a short-lived, device-bound command envelope and
           // durably enqueue it before the proposal is marked dispatched.
-          await store.enqueueDeviceCommand({ organisationId: actor.organisationId, deviceId: device.id, proposal: next });
+          await commandQueue.enqueueDeviceCommand({ organisationId: actor.organisationId, device, proposal: next, now: clock() });
         } else {
           if (!['owner','admin','operator'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
           const body = await readJson(request);
           next = completeProposal(proposal, { deviceId: device.id, outcome: body.outcome, summary: body.summary, now: clock() });
         }
-        await store.updateProposal(actor.organisationId, proposalId, next);
-        await audit(actor, device.id, 'action.' + operation, proposalId, { state: next.state });
+        if (operation !== 'dispatch') await store.updateProposal(actor.organisationId, proposalId, next);
+        if (operation !== 'dispatch') await audit(actor, device.id, 'action.' + operation, proposalId, { state: next.state });
         return json({ proposal: next });
       }
 
