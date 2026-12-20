@@ -37,10 +37,44 @@ export class PostgresCommandQueue {
       proposal, organisationId, device, signingKey: this.signingKey,
       keyId: this.keyId, now: Date.parse(now)
     });
-    return this.enqueue({
-      organisationId, deviceId: device.id, proposalId: proposal.id,
-      envelope, now
-    });
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        `INSERT INTO public.device_commands
+         (id, organisation_id, device_id, proposal_id, envelope_json, status, created_at, expires_at)
+         SELECT $1, $2, $3, $4, $5::jsonb, 'queued', $6, $7
+          WHERE EXISTS (
+            SELECT 1 FROM public.devices
+             WHERE id = $3 AND organisation_id = $2 AND status = 'active'
+          )
+         RETURNING id, organisation_id, device_id, proposal_id, status, created_at, expires_at`,
+        [envelope.commandId, organisationId, device.id, proposal.id, json(envelope), now, envelope.expiresAt]
+      );
+      if (!inserted.rows[0]) throw new Error('Active device not found for command enqueue.');
+      const expectedState = proposal.approvalRequired ? 'approved' : 'queued';
+      const updated = await client.query(
+        `UPDATE public.action_proposals
+            SET state = 'dispatched', dispatched_at = $4
+          WHERE organisation_id = $1 AND id = $2 AND device_id = $3 AND state = $5
+          RETURNING id`,
+        [organisationId, proposal.id, device.id, now, expectedState]
+      );
+      if (!updated.rows[0]) throw new Error('Proposal state changed; command dispatch was not committed.');
+      await this.insertAudit(client, {
+        organisationId, actorId: proposal.approvedBy || proposal.requestedBy,
+        deviceId: device.id, eventType: 'action.dispatch',
+        subjectId: proposal.id, details: { state: 'dispatched', commandId: envelope.commandId },
+        createdAt: now
+      });
+      await client.query('COMMIT');
+      return mapCommand(inserted.rows[0]);
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async enqueue({ organisationId, deviceId, proposalId, envelope, now }) {
