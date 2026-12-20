@@ -8,7 +8,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -20,7 +19,6 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class DeviceCommandAuditTrail(context: Context) {
     private val file = File(context.filesDir, "device-command-audit.enc")
-    private val random = SecureRandom()
 
     data class AuditEntry(val json: JSONObject)
 
@@ -41,9 +39,11 @@ class DeviceCommandAuditTrail(context: Context) {
             .put("before_state", beforeState)
             .put("after_state", afterState)
             .put("result", result)
-        val iv = ByteArray(12).also(random::nextBytes)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        // Let Android Keystore generate the nonce; explicit caller IVs are rejected
+        // when randomized encryption is required by the key policy.
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
         val encrypted = cipher.doFinal(event.toString().toByteArray(Charsets.UTF_8))
         val record = Base64.encodeToString(iv + encrypted, Base64.NO_WRAP) + "\n"
         FileOutputStream(file, true).use { stream ->
