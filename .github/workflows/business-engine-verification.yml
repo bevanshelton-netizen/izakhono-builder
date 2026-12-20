@@ -1,0 +1,23 @@
+name: IZAKHONO Business Engine verification
+on:
+  push:
+    paths:
+      - "izakhono-business-engine/**"
+      - "package.json"
+      - ".github/workflows/business-engine-verification.yml"
+  pull_request:
+    paths:
+      - "izakhono-business-engine/**"
+      - "package.json"
+      - ".github/workflows/business-engine-verification.yml"
+permissions:
+  contents: read
+jobs:
+  venture-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run business-engine:venture-test
