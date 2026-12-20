@@ -110,6 +110,37 @@ Credential expiry: ${result.expiresAt}"
         content.addView(pairButton)
         line("Pairing never activates command access. The owner must approve activation in the control console.")
 
+        section("FORTRESS trust")
+        line("Pin the public signing key and fingerprint supplied by the authenticated IZAKHONO owner console. Do not accept a key from an unverified message.")
+        val fortressKeyId = editField("FORTRESS key ID")
+        val fortressPublicKey = editField("FORTRESS public key SPKI (base64url)")
+        val fortressFingerprint = editField("Owner-confirmed SHA-256 fingerprint")
+        val trustStatus = TextView(this).apply {
+            text = "No trust key pinned"
+            setTextColor(0xFFAAA7A0.toInt())
+            textSize = 13f
+            setPadding(0, 12, 0, 12)
+        }
+        content.addView(trustStatus)
+        val pinButton = Button(this).apply {
+            text = "Verify and pin FORTRESS key"
+            setOnClickListener {
+                try {
+                    val trust = FortressTrustStore(applicationContext)
+                    val keyId = fortressKeyId.text.toString().trim()
+                    trust.pin(
+                        keyId,
+                        fortressPublicKey.text.toString().trim(),
+                        fortressFingerprint.text.toString().trim()
+                    )
+                    trustStatus.text = "Pinned and fingerprint verified: " + keyId
+                } catch (error: Exception) {
+                    trustStatus.text = "Key not pinned: " + (error.message ?: "Fingerprint verification failed.")
+                }
+            }
+        }
+        content.addView(pinButton)
+
         section("Applications")
         line("Inventory is read locally. System apps are marked for review, never automatically removed.")
         val apps = packageManager.getInstalledApplications(0).sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
