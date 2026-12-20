@@ -46,11 +46,11 @@ No Canta or Shizuku branding, logos, artwork or proprietary assets are copied. T
 ## Delivery order
 
 1. Complete secure device pairing and Android build acceptance.
-2. Shizuku provider, permission-state handling and read-only UserService AIDL handshake (implemented in draft PR #1091); add the typed package-action methods only after policy and recovery tests.
-3. Add disable/enable UI with per-package owner confirmation and protected-package regression tests.
+2. Shizuku provider, permission-state handling and read-only UserService AIDL handshake (CI passed in draft PR #1092).
+3. Add disable/enable UI with per-package owner confirmation and protected-package regression tests (implemented in the current draft increment; CI pending).
 4. Add bulk review, recovery guidance and action audit.
 5. Implement device-authenticated signed remote commands only after the full security gate passes.
 
 ## Current status
 
-The repository contains the approval-first policy engine, Android local inventory and user-mediated uninstall prototype, RSA-3072 Keystore identity, encrypted credential store, pairing API primitives and PostgreSQL pairing adapter work in draft PR #1090. The owner-initiated Android pairing client is being added and CI now compiles the Android module. The Shizuku provider, permission request and read-only runtime identity handshake are implemented in draft PR #1091. Privileged package actions, Canta-style disable/enable, bulk operations, remote commands and live deployment are not yet implemented or claimed.
+The repository contains the approval-first policy engine, Android local inventory and user-mediated uninstall prototype, RSA-3072 Keystore identity, encrypted credential store, pairing API primitives and PostgreSQL pairing adapter work in draft PR #1090. The owner-initiated Android pairing client is being added and CI now compiles the Android module. The Shizuku provider, permission request and read-only runtime identity handshake passed CI in draft PR #1092. A new typed AIDL package-state method and owner-confirmed disable/re-enable controls now target only non-system, non-protected user apps; this increment is awaiting CI. Bulk operations, remote commands and live deployment remain unimplemented.
