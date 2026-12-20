@@ -17,7 +17,7 @@ export const PROTECTED_PACKAGES = new Set([
   'com.android.phone','com.google.android.gms','com.google.android.gsf',
   'com.android.vending','com.samsung.android.knox.containercore',
   'com.samsung.android.knox.kpu','com.samsung.android.fmm',
-  'com.sec.android.app.launcher'
+  'com.sec.android.app.launcher','africa.izakhono.devicecommand'
 ]);
 
 const PACKAGE_ID = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
