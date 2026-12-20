@@ -14,7 +14,7 @@ The Android module contains native Kotlin building blocks and an activity that:
 
 It does not silently uninstall, disable, freeze or modify applications. Android's system confirmation remains authoritative.
 
-## FORTRESS trust bootstrap
+The owner console can issue and display the one-time challenge ID/value. Enter both values in the companion's pairing screen. The console challenge expires and is single-use; transfer it only through a trusted private channel. QR pairing is not yet implemented.\n\n## FORTRESS trust bootstrap
 
 The authenticated IZAKHONO owner console exposes the public signing key through `GET /v1/security/fortress/public-key`. It displays key ID, RSA SPKI public key and SHA-256 fingerprint. Copy these values to the companion's trust section, compare the fingerprint through the trusted owner console, then pin. Never accept a key/fingerprint pair solely from the same untrusted message. The public key is not secret; the private signing key must remain inside the protected NODE01/FORTRESS runtime. Key rotation must pin the replacement key before removing the old one.
 
