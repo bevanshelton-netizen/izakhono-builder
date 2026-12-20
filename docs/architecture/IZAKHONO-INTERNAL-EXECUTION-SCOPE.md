@@ -92,6 +92,33 @@ Use the existing IZAKHONO business registry as the portfolio anchor. Do not bind
 7. Submit for review; do not merge or apply to production without explicit approval.
 8. Only after approval, apply migration and verify read-only counts and policy tests.
 
+## Additional repository reconciliation findings (2026-12-20)
+
+The repository contains a second, application-local Business Engine implementation under `izakhono-business-engine/`. It must be reconciled before selecting the canonical worker path.
+
+Observed source files on `main`:
+
+- `database/001_business_engine_execution.sql` defines a legacy `public.execution_jobs` and `public.execution_job_steps` queue. It has no scope foreign key, no idempotency key, no lease/claim owner, and its comments defer customer-facing policies. Do not use this queue for the internal portfolio lane.
+- `lib/orchestrator.ts` uses the live `business_engine_jobs` queue and defines steps including `prepare_business_presence`, `prepare_paid_campaign`, social campaign preparation and CRM activation.
+- `lib/provider-adapters.ts` routes `prepare_business_presence` to `rpc/bridge_business_engine_to_provisioner`. That adapter is expressly not suitable for the internal-only first release.
+- `app/api/worker/route.ts` and `app/api/worker/status/route.ts` expose POST handlers that call privileged database operations. The handlers themselves contain no request-authentication check. Before any deployment or schedule can invoke them, verify whether an upstream platform gate exists; otherwise add a signed worker credential / constant-time verification and replay protection. Do not assume network obscurity is authentication.
+- `lib/server-db.ts` uses the Supabase service-role key for REST operations. It must remain server-only and must never be imported into browser bundles.
+- `supabase/migrations/20261220090000_venture_approval_ledger.sql` defines customer venture decisions with a mandatory personal `owner_user_id`. It is not the company-level internal approval ledger and must not be repurposed as one.
+- `package.json` currently defines build/dev/start scripts but no test script. Add isolated database tests and worker route tests before the implementation can be considered release-ready.
+
+The repository's top-level migration directory and the application-local migration directory are distinct. The live project migration history is much larger than the top-level migration folder. A migration must be placed in the authoritative project path only after confirming which deployment pipeline consumes it; duplicating it into both directories risks divergent schema histories.
+
+## Implementation decision after reconciliation
+
+1. Keep the internal queue in the private `one` schema (or a confirmed non-exposed schema), separate from both `public.business_engine_jobs` and legacy `public.execution_jobs`.
+2. Implement only inspection, validation, planning, draft generation and non-public artifact persistence in the first release.
+3. Do not invoke any provider adapter that bridges to Provisioner, CRM activation, paid campaigns, publishing or communications.
+4. Add explicit authentication to privileged worker endpoints and verify any existing upstream protection before release.
+5. Add a test script and isolated database fixtures; test role grants, queue isolation, replay/lease handling, task allowlist, payload hashes and denied side effects.
+6. Generate the migration using the Supabase CLI in the repository's actual build environment, then validate it against a clean local database and the current remote migration history. Do not hand-create a timestamped migration file or apply DDL directly to production.
+
+These findings are source-code inspection, not proof that this application worker is currently deployed or scheduled. No runtime behaviour is changed by this document.
+
 ## Current status
 
 No production records, customer campaigns, queues, DNS, payments, worker schedules or deployments were changed while preparing this design. This document does not claim that an internal execution scope or worker is live.
