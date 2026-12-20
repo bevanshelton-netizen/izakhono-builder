@@ -56,3 +56,12 @@ The queue adapter invoked by `enqueueDeviceCommand` must:
 - Return a queue receipt; never mark a command delivered merely because it was signed or enqueued.
 
 The envelope module provides server-side RSA-PSS/SHA-256 signing and verification primitives. It does not itself implement the queue, key lifecycle, Android receiver, replay database, or OS action execution. Those remain explicit integration gates.
+
+## Device command delivery
+
+- GET /v1/device/commands/next — enrolled-device authentication only. The server leases the next unexpired command for that exact organisation/device and returns the signed envelope. An empty queue returns a null command.
+- POST /v1/device/commands/{commandId}/ack — enrolled-device authentication only. The body contains outcome (succeeded, failed, cancelled or user_declined) and a summary. The queue adapter transactionally records the acknowledgement, updates the proposal outcome and appends the audit event.
+
+PostgresCommandQueue signs envelopes with an injected FORTRESS private key and key ID, then inserts the command and transitions the proposal from approved/queued to dispatched in one transaction. Polling uses tenant/device filters, row locking with SKIP LOCKED, expiring leases and bounded delivery attempts. The device signs every poll/ack request with its Android Keystore identity. The companion verifies the envelope, tenant/device binding, expiry and replay ledger before exposing it to an action adapter.
+
+Delivery is not execution. A command remains uncompleted until an authenticated device acknowledgement is accepted. The Android transport currently retrieves and verifies commands but does not execute them. Destructive actions still require the operating system's confirmation; APP_DISABLE remains restricted to correctly provisioned corporate-managed devices.
