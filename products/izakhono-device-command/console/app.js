@@ -19,8 +19,18 @@ async function api(path, options = {}) {
 function renderDevices(items) {
   $('device-count').textContent = String(items.length);
   $('online-count').textContent = String(items.filter(d => d.status === 'active').length);
-  devices.innerHTML = items.length ? items.map(d => '<article class="device-row"><strong>' + safeText(d.label) + '</strong><span>' + safeText(d.model || 'Android') + ' · ' + safeText(d.managementProfile === 'corporate_managed' ? 'Corporate managed' : 'Personal') + ' · ' + safeText(d.status) + '</span></article>').join('') : 'No devices registered yet.';
+  devices.innerHTML = items.length ? items.map(d => {
+    const action = d.status === 'pending_pairing'
+      ? '<button class="quiet" type="button" data-pair="' + safeText(d.id) + '">Issue pairing challenge</button>'
+      : d.status === 'paired_pending_activation'
+        ? '<button class="quiet" type="button" data-activate="' + safeText(d.id) + '">Activate device</button>'
+        : d.status === 'active'
+          ? '<button class="quiet" type="button" data-revoke="' + safeText(d.id) + '">Revoke</button>'
+          : '';
+    return '<article class="device-row"><strong>' + safeText(d.label) + '</strong><span>' + safeText(d.model || 'Android') + ' · ' + safeText(d.managementProfile === 'corporate_managed' ? 'Corporate managed' : 'Personal') + ' · ' + safeText(d.status) + '</span>' + action + '</article>';
+  }).join('') : 'No devices registered yet.';
 }
+
 function renderApprovals(queue) {
   $('approval-count').textContent = String(queue.filter(p => p.state === 'pending_approval').length);
   approvals.innerHTML = queue.length ? queue.map(p => {
@@ -84,7 +94,44 @@ approvals.addEventListener('click', async event => {
     button.disabled = false;
   }
 });
-$('refresh').addEventListener('click', refresh);
+
+devices.addEventListener('click', async event => {
+  const pair = event.target.closest('[data-pair]');
+  const activate = event.target.closest('[data-activate]');
+  const revoke = event.target.closest('[data-revoke]');
+  const button = pair || activate || revoke;
+  if (!button) return;
+  const id = button.dataset.pair || button.dataset.activate || button.dataset.revoke;
+  const operation = pair ? 'pairing-challenge' : activate ? 'activate' : 'revoke';
+  const message = pair
+    ? 'Issue a short-lived one-time pairing challenge for this device?'
+    : activate
+      ? 'Activate this cryptographically paired device?'
+      : 'Revoke this device and invalidate its enrolled credentials?';
+  if (!window.confirm(message)) return;
+  button.disabled = true;
+  try {
+    const result = pair
+      ? await api('/v1/devices/pairing-challenge', { method: 'POST', body: JSON.stringify({ deviceId: id }) })
+      : await api('/v1/devices/' + encodeURIComponent(id) + '/' + operation, { method: 'POST', body: '{}' });
+    if (pair) {
+      const details = 'Pairing challenge ID: ' + result.challengeId + '\\nOne-time challenge: ' + result.challenge + '\\nExpires: ' + result.expiresAt;
+      $('pairing-challenge-status').textContent = details + '\\nEnter the ID and one-time value in the Android companion. Share privately; this challenge expires.';
+      $('copy-pairing-challenge').disabled = false;
+      window.__izakhonoPairingChallenge = details;
+    }
+    await refresh();
+  } catch (error) {
+    connection.textContent = error.message;
+    button.disabled = false;
+  }
+});
+$('copy-pairing-challenge')?.addEventListener('click', async () => {
+  if (!window.__izakhonoPairingChallenge) return;
+  try { await navigator.clipboard.writeText(window.__izakhonoPairingChallenge); $('pairing-challenge-status').textContent += '\\nCopied. Transfer only through a trusted private channel.'; }
+  catch { $('pairing-challenge-status').textContent += '\\nClipboard unavailable; select and copy the displayed challenge manually.'; }
+});
+\n$('refresh').addEventListener('click', refresh);
 if (API_BASE) refresh();
 
 $('load-fortress-key')?.addEventListener('click', async () => {
