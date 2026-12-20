@@ -5,7 +5,7 @@ import { hashPairingChallenge } from '../src/security/pairing.mjs';
 
 import { createDeviceCommandHandler } from '../src/api/handler.mjs';
 
-function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'active' } = {}) {
+function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'active', deviceAuth = false, commandQueue = null } = {}) {
   const devices = new Map();
   const proposals = new Map();
   const audits = [];
@@ -48,7 +48,8 @@ function fixture({ role = 'owner', memberId = 'owner_0001', deviceStatus = 'acti
     async appendAudit(e) { audits.push(e); }
   };
   const auth = { async authenticate() { return actor; } };
-  const handler = createDeviceCommandHandler({ auth, store, clock: () => '2026-12-19T00:00:00.000Z' });
+  if (deviceAuth) auth.authenticateDevice = async () => ({ deviceId: 'device_0001', organisationId: actor.organisationId });
+  const handler = createDeviceCommandHandler({ auth, store, commandQueue, clock: () => '2026-12-19T00:00:00.000Z' });
   return { handler, devices, proposals, audits, actor, store, pairingChallenges, credentials };
 }
 const req = (path, method = 'GET', body) => new Request('https://device-command.invalid' + path, {
@@ -155,4 +156,48 @@ test('operator cannot revoke a device', async () => {
   await f.handler(req('/v1/devices', 'POST', { label: 'Managed phone' }));
   const response = await f.handler(req('/v1/devices/device_0001/revoke', 'POST', {}));
   assert.equal(response.status, 403);
+});
+
+test('device command polling is authenticated and scoped to the enrolled device', async () => {
+  const calls = [];
+  const commandQueue = {
+    async claimNext(input) {
+      calls.push(input);
+      return { id: 'command_0001', deviceId: input.deviceId, envelope: { commandId: 'command_0001' } };
+    }
+  };
+  const f = fixture({ deviceAuth: true, commandQueue });
+  const response = await f.handler(req('/v1/device/commands/next'));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).command.id, 'command_0001');
+  assert.deepEqual(calls[0], {
+    organisationId: 'org_0000001',
+    deviceId: 'device_0001',
+    now: '2026-12-19T00:00:00.000Z'
+  });
+});
+
+test('device command acknowledgement is handled by device identity, not a member session', async () => {
+  const calls = [];
+  const commandQueue = {
+    async acknowledge(input) {
+      calls.push(input);
+      return { id: input.commandId, status: 'acknowledged' };
+    }
+  };
+  const f = fixture({ deviceAuth: true, commandQueue });
+  const response = await f.handler(req('/v1/device/commands/command_0001/ack', 'POST', {
+    outcome: 'user_declined', summary: 'Owner cancelled Android confirmation.'
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).acknowledgement.status, 'acknowledged');
+  assert.equal(calls[0].deviceId, 'device_0001');
+  assert.equal(calls[0].outcome, 'user_declined');
+});
+
+test('command polling fails closed when device authentication is absent', async () => {
+  const f = fixture({ commandQueue: { async claimNext() { throw new Error('must not run'); } } });
+  const response = await f.handler(req('/v1/device/commands/next'));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'DEVICE_AUTH_NOT_CONFIGURED');
 });
