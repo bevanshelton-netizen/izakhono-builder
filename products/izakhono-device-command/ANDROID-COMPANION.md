@@ -58,3 +58,7 @@ Envelope payload JSON is canonicalized with recursively sorted object keys so se
 ## Authenticated command transport
 
 CommandPollingClient now uses DeviceRequestSigner for HTTPS polling and result acknowledgements. Pairing persists the server-issued device and organisation IDs alongside the encrypted credential. Polling verifies each FORTRESS envelope through SignedCommandVerifier and the SQLite replay ledger before returning it to a caller. The client deliberately does not execute the action: a separate policy/action adapter must apply Android permission boundaries and local confirmation requirements before any change.
+
+## Android action policy boundary
+
+`AndroidCommandActionAdapter` now classifies verified envelopes into read-only work, a user-confirmed uninstall intent, or a blocked action. It rejects protected packages, missing apps, system apps targeted by the user-app uninstall action, and all APP_DISABLE requests until Device Owner provisioning is implemented and verified. It only prepares an Intent; it never launches it. The Activity must explicitly present the confirmation flow and report the user's result.
