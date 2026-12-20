@@ -29,7 +29,8 @@ export class PostgresCommandQueue {
     this.pool = pool;
     this.leaseMs = leaseMs;
     this.maxAttempts = maxAttempts;
-    this.signingKey = signingKey;\n    this.keyId = keyId;
+    this.signingKey = signingKey;
+    this.keyId = keyId;
   }
 
   async enqueueDeviceCommand({ organisationId, device, proposal, now = new Date().toISOString() }) {
