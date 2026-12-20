@@ -99,9 +99,9 @@ export class PostgresCommandQueue {
           SET status = 'acknowledged', acknowledged_at = $5,
               result_json = $6::jsonb, lease_expires_at = NULL
         WHERE organisation_id = $1 AND device_id = $2 AND id = $3
-          AND status = 'in_flight' AND expires_at > $5
+          AND status = 'in_flight' AND expires_at > $4
         RETURNING id, proposal_id, status, acknowledged_at`,
-      [organisationId, deviceId, commandId, outcome, now, json({ outcome, summary })]
+      [organisationId, deviceId, commandId, now, json({ outcome, summary })]
     );
     return result.rows[0] || null;
   }
