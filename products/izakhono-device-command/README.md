@@ -72,3 +72,10 @@ Tests are authored but have not been executed in a verified build environment. R
 ```sh
 node --test products/izakhono-device-command/test/core.test.mjs
 ```
+
+## Durable command delivery foundation
+
+- migrations/0005_device_command_queue.sql adds tenant/device-bound durable command records, expiry, delivery leases and one-command-per-proposal enforcement.
+- src/storage/postgres-command-queue.mjs signs and enqueues approved commands transactionally, leases commands to the matching active device, retries bounded deliveries and atomically records acknowledgements, proposal outcomes and audit events.
+- API routes expose authenticated device polling and acknowledgements; the Android client signs those requests and verifies the FORTRESS envelope before handing it to a future action adapter.
+- Delivery and execution remain separate. The Android action dispatcher, real PostgreSQL integration, key provisioning/rotation and live runtime composition remain release gates.
