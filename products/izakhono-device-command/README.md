@@ -83,3 +83,7 @@ node --test products/izakhono-device-command/test/core.test.mjs
 ## Android action boundary
 
 AndroidCommandActionAdapter accepts only verified envelopes and prepares read-only work or a user-mediated Android uninstall confirmation. It blocks protected packages, incorrect system-app targeting and APP_DISABLE until verified Android Enterprise Device Owner provisioning exists. It does not launch intents or silently change packages.
+
+## Trust and build gates
+
+The Android companion includes a manual owner-confirmed FORTRESS public-key pinning screen and a runtime assembler that refuses command polling until the device is paired and a trust key is pinned. A dedicated GitHub Actions Android debug-build workflow has been added. Its run is queued; no successful Android build or APK artifact has yet been verified.
