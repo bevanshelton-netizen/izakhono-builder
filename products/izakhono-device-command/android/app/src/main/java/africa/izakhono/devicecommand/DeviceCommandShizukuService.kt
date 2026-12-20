@@ -27,7 +27,7 @@ class DeviceCommandShizukuService(private val context: Context) : IDeviceCommand
     override fun destroy() { System.exit(0) }
 
     companion object {
-        private val PACKAGE_ID = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\\\.[A-Za-z][A-Za-z0-9_]*)+")
+        private val PACKAGE_ID = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
         private val PROTECTED_PACKAGES = setOf(
             "android", "com.android.settings", "com.android.systemui",
             "com.android.permissioncontroller", "com.android.packageinstaller",
