@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbFetch } from "@/lib/server-db";
 import { createVenturePlan } from "@/lib/venture-workflow";
+import { requireVerifiedOwner } from "@/lib/owner-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,9 +13,16 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(request: Request) {
   try {
+    const auth = await requireVerifiedOwner(request);
+    if (auth.response) return auth.response;
+    const owner = auth.user;
     const body = await request.json();
-    const ownerId = String(body?.ownerId ?? "").trim();
-    const businessEmail = String(body?.email ?? "").trim().toLowerCase();
+    const ownerId = owner.id;
+    const businessEmail = owner.email;
+    const requestedEmail = String(body?.email ?? "").trim().toLowerCase();
+    if (requestedEmail && requestedEmail !== owner.email) {
+      return NextResponse.json({ ok: false, error: "business_email_must_match_verified_owner" }, { status: 403 });
+    }
     const plan = createVenturePlan({
       ventureName: String(body?.ventureName ?? ""),
       jurisdiction: body?.jurisdiction === "OTHER" ? "OTHER" : "ZA",
