@@ -125,7 +125,7 @@ class MainActivity : Activity() {
                             .setMessage("You are approving a local $action action for $label ($packageName). Only user-installed apps are eligible. Disabling may affect features that depend on this app.")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton(if (enabled) "Approve disable" else "Approve re-enable") { _, _ ->
-                                shizukuAdapter.setPackageEnabled(app.packageName, !enabled)
+                                executor.execute { shizukuAdapter.setPackageEnabled(app.packageName, !enabled) }
                             }
                             .show()
                     }
