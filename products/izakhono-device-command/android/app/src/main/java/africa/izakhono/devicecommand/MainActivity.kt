@@ -127,7 +127,8 @@ class MainActivity : Activity() {
                 val currentState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
                 val enabled = currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
                 var appEnabled = enabled
-                val toggleButton = Button(this).apply {
+                lateinit var toggleButton: Button
+                toggleButton = Button(this).apply {
                     text = if (appEnabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
                     setOnClickListener {
                         val disabling = appEnabled
