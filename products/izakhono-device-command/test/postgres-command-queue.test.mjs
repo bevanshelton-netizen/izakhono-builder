@@ -23,6 +23,7 @@ function fixture() {
         proposal_id: values[3], status: 'queued', created_at: values[5],
         expires_at: values[6], delivery_attempts: 0
       }] };
+      if (sql.includes("UPDATE public.device_commands") && sql.includes("status = 'expired'")) return { rows: [{ id: 'command_12345678', proposal_id: proposal.id }] };
       if (sql.includes('SELECT id, proposal_id FROM public.device_commands')) return { rows: [{
         id: 'command_12345678', proposal_id: proposal.id
       }] };
@@ -65,5 +66,15 @@ test('device acknowledgement atomically completes proposal and command', async (
   assert.equal(result.status, 'acknowledged');
   assert.ok(f.calls.some(call => call.sql.includes("SET state = $3")));
   assert.ok(f.calls.some(call => call.sql.includes("SET status = 'acknowledged'")));
+  assert.ok(f.calls.some(call => call.sql === 'COMMIT'));
+});
+
+test('expired commands fail their dispatched proposals and append audit records', async () => {
+  const f = fixture();
+  const queue = new PostgresCommandQueue(f.pool, { signingKey: privateKey, keyId: 'fortress-command-v1' });
+  const count = await queue.expireOld('2026-12-20T10:10:00.000Z');
+  assert.equal(count, 1);
+  assert.ok(f.calls.some(call => call.sql.includes("SET state = 'failed'")));
+  assert.ok(f.calls.some(call => call.sql.includes('action.delivery_expired')));
   assert.ok(f.calls.some(call => call.sql === 'COMMIT'));
 });
