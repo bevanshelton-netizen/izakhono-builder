@@ -9,6 +9,11 @@ test('protected Android and Samsung packages are always classified keep', () => 
   assert.throws(() => createProposal({ ...base, actionType: 'APP_UNINSTALL_USER', payload: { packageName: 'com.android.systemui' } }), e => e.code === 'PROTECTED_PACKAGE');
 });
 
+test('DEVICE COMMAND companion app is protected from self-disable', () => {
+  assert.equal(classifyPackage({ packageName: 'africa.izakhono.devicecommand', isSystem: false }).recommendation, 'keep');
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'africa.izakhono.devicecommand', isSystem: false, managementProfile: 'personal_owner' } }), e => e.code === 'PROTECTED_PACKAGE');
+});
+
 test('unreviewed system apps cannot be directly disabled or uninstalled', () => {
   assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.vendor.preload', isSystem: true } }), e => e.code === 'SYSTEM_APP_REQUIRES_REVIEW');
 });
