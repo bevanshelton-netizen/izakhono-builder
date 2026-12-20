@@ -1,0 +1,72 @@
+{
+  "schema": "izakhono.business-capability-pack/v1",
+  "name": "IZAKHONO Unified Business Engine",
+  "status": "architecture-registered",
+  "owner": "IZAKHONO AFRICA (PTY) LTD",
+  "node_identity": {
+    "node01": "software",
+    "rule": "NODE01 is a stable logical software/runtime identity. Execution environments are separately managed and replaceable substrates.",
+    "no_physical_dependency": true
+  },
+  "principles": {
+    "owned_first": true,
+    "external_services_are_adapters": true,
+    "source_of_truth": "IZAKHONO-controlled",
+    "approval_model": "owner-approval-for-consequential-actions",
+    "no_unapproved_spend": true,
+    "no_false_live_claims": true,
+    "reuse_existing_products_before_creating_duplicates": true
+  },
+  "capabilities": [
+    {"id":"company-formation","inspiration":"ZenBusiness","engine":"business-identity","scope":["South African company formation workflows","CIPC document preparation and status tracking","international entity workflows as jurisdiction-specific adapters"],"restrictions":["Do not represent a US LLC as a South African company","No filing without owner approval and verified authority"]},
+    {"id":"tax-identity","inspiration":"IRS EIN","engine":"tax-compliance","scope":["SARS registration workflows","tax reference records","jurisdiction-specific tax identity"],"restrictions":["EIN is US-specific","No tax advice or filing claims without verified professional and authority workflow"]},
+    {"id":"business-verification","inspiration":"D&B DUNS","engine":"business-identity","scope":["Business profile","supplier onboarding","document verification","international identifier integrations"],"restrictions":["No claim of DUNS issuance or accreditation without authorised provider confirmation"]},
+    {"id":"funding-readiness","inspiration":"ROK Financial","engine":"business-finance","scope":["Funding-readiness assessment","document checklist","cash-flow and affordability analysis","application tracking"],"restrictions":["No guaranteed funding","No fabricated no-document approvals","Lender and regulatory checks required"]},
+    {"id":"name-and-domain-studio","inspiration":"Namelix","engine":"brand-studio","scope":["Name generation","trademark conflict screening workflow","domain availability adapter","brand brief"]},
+    {"id":"creative-studio","inspiration":"Canva","engine":"creative-content","scope":["Logo and brand kits","social graphics","presentations","advertisements","templates","export pipeline"]},
+    {"id":"social-command","inspiration":"Hypefury","engine":"social-publishing","scope":["Multi-channel content calendar","approval queue","scheduled publishing adapters","performance analytics"],"restrictions":["Respect each network's API and publishing permissions"]},
+    {"id":"mail-and-campaigns","inspiration":"MailerLite","engine":"communications","scope":["Transactional email","newsletters","subscriber consent","campaign automation","delivery analytics"],"restrictions":["Consent, unsubscribe, suppression and deliverability controls required"]},
+    {"id":"branded-links","inspiration":"Rebrandly","engine":"link-management","scope":["Branded redirects","QR destinations","link expiry","click analytics","abuse controls"]},
+    {"id":"website-and-app-builder","inspiration":"Typedream","engine":"application-fabric","scope":["Website and landing-page generation","PWA templates","forms","content management","versioned publishing"]},
+    {"id":"digital-commerce","inspiration":"Gumroad","engine":"commerce","scope":["Product catalogue","checkout orchestration","digital fulfilment","licence delivery","refund and order records"],"payment_policy":{"primary_provider":"iKhokha","provider_mode":"adapter","fulfilment_only_after_verified_payment":true}},
+    {"id":"workflow-automation","inspiration":"Zapier","engine":"workflow","scope":["Event triggers","typed connectors","conditional workflows","retry and compensation","audit history"],"restrictions":["Owner approval for external consequential actions"]},
+    {"id":"scheduling","inspiration":"Calendly","engine":"scheduling","scope":["Availability","booking pages","calendar connections","reminders","rescheduling","staff allocation"]},
+    {"id":"copywriting","inspiration":"Copy.ai","engine":"content-intelligence","scope":["Sales copy","product descriptions","campaign drafts","business proposals","multi-language drafts"],"restrictions":["Human approval before external publication"]},
+    {"id":"proofreading","inspiration":"Grammarly","engine":"language-intelligence","scope":["Grammar","spelling","clarity","tone","style consistency","South African and international English"]}
+  ],
+  "shared_foundations": ["identity","policy","approval","secrets","audit","evidence","storage","data","search","analytics","observability","security","workflow","communications","commerce","payments","ledger","billing","developer","cloud"],
+  "integration_contract": {
+    "tenant_boundary": "Each subsidiary, project and external customer receives isolated identity, data, assets, domains, credentials, audit records and billing.",
+    "api_style": "Versioned internal APIs and typed domain events",
+    "events": ["business.created","brand.approved","site.generated","site.validated","campaign.approved","message.sent","booking.created","order.paid","digital_asset.delivered","workflow.failed"],
+    "security": "FORTRESS policy enforcement; least privilege; secrets server-side; audit consequential actions",
+    "deployment": "Build -> test -> security scan -> evidence -> release candidate -> owner-approved promotion",
+    "rollback": "Every production promotion has a versioned rollback target and recovery evidence"
+  },
+  "portfolio_consumers": ["IZAKHONO ONE","IZAKHONO BUSINESS IN A BOX","I-BANK","I-PAY","Kora","Allegro-Vibez","IZA-TV","SheltonAir","Shelton Freight","IZAKHONO Debt Management","QR Products"],
+  "jurisdiction": {
+    "primary_market": "South Africa",
+    "local_adapters": ["CIPC","SARS","iKhokha"],
+    "international_expansion": "Jurisdiction-specific workflows, identifiers, tax rules and payment providers; never reuse US LLC/EIN assumptions as South African equivalents"
+  },
+  "release_gates": {
+    "tenant_isolation_tests": true,
+    "permission_and_approval_tests": true,
+    "secret_handling_tests": true,
+    "audit_evidence": true,
+    "payment_webhook_verification": true,
+    "digital_fulfilment_after_settlement": true,
+    "email_consent_and_unsubscribe": true,
+    "backup_and_restore_evidence": true,
+    "external_api_contract_tests": true,
+    "owner_approved_production_promotion": true,
+    "public_live_claim_requires_external_health_dns_tls_and_acceptance_evidence": true
+  },
+  "phases": [
+    {"id":"A","name":"Register and map","deliverables":["Capability registry","Existing-product reuse map","API and event contracts","tenant and approval boundaries"]},
+    {"id":"B","name":"Connect shared foundations","deliverables":["Identity and policy integration","audit and evidence integration","storage and communications integration","payment and ledger integration"]},
+    {"id":"C","name":"Complete core business engines","deliverables":["Business identity and registration workflows","name and creative studio","website builder","commerce and fulfilment","mail and social publishing","workflow and scheduling","copy and proofreading"]},
+    {"id":"D","name":"Portfolio rollout","deliverables":["IZAKHONO ONE integration","subsidiary tenant onboarding","project-specific configuration","migration and acceptance tests"]},
+    {"id":"E","name":"Commercial release","deliverables":["Customer plans","support and operations","billing and reporting","approved production release"]}
+  ]
+}
