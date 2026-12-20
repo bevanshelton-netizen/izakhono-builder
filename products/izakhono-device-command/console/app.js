@@ -86,3 +86,37 @@ approvals.addEventListener('click', async event => {
 });
 $('refresh').addEventListener('click', refresh);
 if (API_BASE) refresh();
+
+$('load-fortress-key')?.addEventListener('click', async () => {
+  const button = $('load-fortress-key');
+  const status = $('fortress-key-status');
+  button.disabled = true;
+  status.textContent = 'Retrieving the organisation public key from FORTRESS…';
+  try {
+    const key = await api('/v1/security/fortress/public-key');
+    if (!key.keyId || !key.publicKeySpki || !key.fingerprint || key.algorithm !== 'RSA-PSS-SHA256') {
+      throw new Error('FORTRESS returned an incomplete or unsupported trust record.');
+    }
+    $('fortress-key-id').value = key.keyId;
+    $('fortress-key-spki').value = key.publicKeySpki;
+    $('fortress-key-fingerprint').value = key.fingerprint;
+    $('copy-fortress-key').disabled = false;
+    status.textContent = 'Public key loaded. Verify the fingerprint on the Android companion before pinning.';
+  } catch (error) {
+    status.textContent = error.message;
+    $('copy-fortress-key').disabled = true;
+  } finally { button.disabled = false; }
+});
+$('copy-fortress-key')?.addEventListener('click', async () => {
+  const payload = [
+    'FORTRESS KEY ID: ' + $('fortress-key-id').value,
+    'PUBLIC KEY SPKI (base64url): ' + $('fortress-key-spki').value,
+    'SHA-256 FINGERPRINT (base64url): ' + $('fortress-key-fingerprint').value
+  ].join('\n');
+  try {
+    await navigator.clipboard.writeText(payload);
+    $('fortress-key-status').textContent = 'Trust details copied. Transfer them only through a trusted private channel.';
+  } catch {
+    $('fortress-key-status').textContent = 'Clipboard unavailable. Copy the displayed fields manually.';
+  }
+});
