@@ -62,3 +62,7 @@ CommandPollingClient now uses DeviceRequestSigner for HTTPS polling and result a
 ## Android action policy boundary
 
 `AndroidCommandActionAdapter` now classifies verified envelopes into read-only work, a user-confirmed uninstall intent, or a blocked action. It rejects protected packages, missing apps, system apps targeted by the user-app uninstall action, and all APP_DISABLE requests until Device Owner provisioning is implemented and verified. It only prepares an Intent; it never launches it. The Activity must explicitly present the confirmation flow and report the user's result.
+
+## FORTRESS trust bootstrap
+
+FortressTrustStore verifies an RSA SPKI public key against the SHA-256 fingerprint supplied by the authenticated owner console before pinning it. MainActivity now provides a manual pinning screen. DeviceCommandRuntime refuses to assemble the command client unless the device is paired and at least one FORTRESS key is pinned. Key rotation must pin the replacement key before the old key is unpinned.
