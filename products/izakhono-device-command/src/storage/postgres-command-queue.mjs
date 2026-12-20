@@ -158,7 +158,7 @@ export class PostgresCommandQueue {
       const selected = await client.query(
         `SELECT id, proposal_id FROM public.device_commands
           WHERE organisation_id = $1 AND device_id = $2 AND id = $3
-            AND status = 'in_flight' AND expires_at > $4 AND lease_expires_at > $4
+            AND status = 'in_flight' AND expires_at > $4
           FOR UPDATE`,
         [organisationId, deviceId, commandId, now]
       );
