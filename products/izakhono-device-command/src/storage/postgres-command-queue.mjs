@@ -226,3 +226,14 @@ export class PostgresCommandQueue {
     );
   }
 
+  async expireOld(now = new Date().toISOString()) {
+    const result = await this.pool.query(
+      `UPDATE public.device_commands
+          SET status = 'expired', lease_expires_at = NULL
+        WHERE status IN ('queued','in_flight') AND expires_at <= $1
+        RETURNING id`,
+      [now]
+    );
+    return result.rowCount || 0;
+  }
+}
