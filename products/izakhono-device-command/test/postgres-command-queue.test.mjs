@@ -27,7 +27,7 @@ function fixture() {
       if (sql.includes('SELECT id, proposal_id FROM public.device_commands')) return { rows: [{
         id: 'command_12345678', proposal_id: proposal.id
       }] };
-      if (sql.includes('UPDATE public.action_proposals')) return { rows: [{ id: proposal.id, device_id: device.id }] };
+      if (sql.includes('UPDATE public.action_proposals')) return { rows: [{ id: proposal.id, device_id: device.id, organisation_id: device.organisationId }] };
       if (sql.includes('SELECT event_hash')) return { rows: [] };
       return { rows: [] };
     },
@@ -75,6 +75,7 @@ test('expired commands fail their dispatched proposals and append audit records'
   const count = await queue.expireOld('2026-12-20T10:10:00.000Z');
   assert.equal(count, 1);
   assert.ok(f.calls.some(call => call.sql.includes("SET state = 'failed'")));
-  assert.ok(f.calls.some(call => call.sql.includes('action.delivery_expired')));
+  const audit = f.calls.find(call => call.sql.includes('INSERT INTO public.audit_events'));
+  assert.equal(audit.values[4], 'action.delivery_expired');
   assert.ok(f.calls.some(call => call.sql === 'COMMIT'));
 });
