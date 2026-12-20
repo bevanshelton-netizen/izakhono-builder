@@ -79,3 +79,7 @@ node --test products/izakhono-device-command/test/core.test.mjs
 - src/storage/postgres-command-queue.mjs signs and enqueues approved commands transactionally, leases commands to the matching active device, retries bounded deliveries and atomically records acknowledgements, proposal outcomes and audit events.
 - API routes expose authenticated device polling and acknowledgements; the Android client signs those requests and verifies the FORTRESS envelope before handing it to a future action adapter.
 - Delivery and execution remain separate. The Android action dispatcher, real PostgreSQL integration, key provisioning/rotation and live runtime composition remain release gates.
+
+## Android action boundary
+
+AndroidCommandActionAdapter accepts only verified envelopes and prepares read-only work or a user-mediated Android uninstall confirmation. It blocks protected packages, incorrect system-app targeting and APP_DISABLE until verified Android Enterprise Device Owner provisioning exists. It does not launch intents or silently change packages.
