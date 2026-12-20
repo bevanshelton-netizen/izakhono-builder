@@ -50,7 +50,7 @@ export class PostgresCommandQueue {
             SELECT 1 FROM public.devices
              WHERE id = $3 AND organisation_id = $2 AND status = 'active'
           )
-         RETURNING id, organisation_id, device_id, proposal_id, status, created_at, expires_at`,
+         RETURNING *`,
         [envelope.commandId, organisationId, device.id, proposal.id, json(envelope), now, envelope.expiresAt]
       );
       if (!inserted.rows[0]) throw new Error('Active device not found for command enqueue.');
