@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export const PRODUCT = {
-  id: 'business-of-music-ebook-sa',
+  id: 'business-of-music',
   currency: 'ZAR',
   amount: 14900,
   provider: 'ikhokha',
