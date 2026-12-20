@@ -2,16 +2,17 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
-const checkout = 'https://pay.ikhokha.com/izakhono/mpr/businessofmusiceb';
-const escapedCheckout = checkout.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 assert.match(html, /R149/);
-assert.match(html, /Instant digital purchase/);
-assert.match(html, new RegExp(escapedCheckout));
-assert.ok((html.match(new RegExp(escapedCheckout, 'g')) || []).length >= 3);
+assert.match(html, /noindex,nofollow/);
+assert.match(html, /Checkout verification in progress/);
+assert.match(html, /Ordering temporarily paused/);
+assert.match(html, /disabled aria-disabled="true"/);
+assert.doesNotMatch(html, /pay\.ikhokha\.com/i);
+assert.doesNotMatch(html, /Instant digital purchase/i);
 assert.match(html, /TAKE THE 60-SECOND TEST/);
 assert.match(html, /SHOW MY RESULT/);
 assert.match(html, /function score\(\)/);
 
 console.log('Business of Music campaign acceptance: PASS');
-console.log('R149 offer, checkout CTA, test funnel and purchase link are present.');
+console.log('R149 offer, interactive test and release-gated checkout are present.');
