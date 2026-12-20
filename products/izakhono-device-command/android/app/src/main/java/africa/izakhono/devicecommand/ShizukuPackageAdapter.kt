@@ -9,8 +9,8 @@ import rikka.shizuku.Shizuku
 
 /**
  * Optional Shizuku/Sui UserService bridge.
- * This initial increment only confirms the granted runtime identity; it cannot
- * disable, enable, uninstall or otherwise mutate any package.
+ * Supports runtime identity plus owner-confirmed enable/disable for eligible
+ * user-installed apps. Uninstall, bulk changes and remote dispatch are excluded.
  */
 class ShizukuPackageAdapter(
     context: Context,
@@ -36,7 +36,7 @@ class ShizukuPackageAdapter(
             } catch (error: Exception) {
                 "Shizuku service unavailable: ${error.message ?: "unknown error"}"
             }
-            onStatus("Shizuku connected · $identity · read-only handshake")
+            onStatus("Shizuku connected · $identity · owner-controlled package adapter")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
