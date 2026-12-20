@@ -11,6 +11,7 @@ export default function VenturesPage() {
   const [description, setDescription] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [email, setEmail] = useState('');
+  const [accessToken, setAccessToken] = useState('');
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,8 +35,8 @@ export default function VenturesPage() {
     setBusy(true); setError('');
     try {
       const response = await fetch('/api/venture-workspaces', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ventureName, description, ownerId, email, jurisdiction: 'ZA', paymentProvider: 'ikhokha' }),
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ ventureName, description, jurisdiction: 'ZA', paymentProvider: 'ikhokha' }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Workspace creation failed.');
@@ -56,7 +57,8 @@ export default function VenturesPage() {
           <input aria-label="Business name" placeholder="Business or venture name" value={ventureName} onChange={e=>setVentureName(e.target.value)} style={field}/>
           <textarea aria-label="Description" placeholder="What will this business do?" value={description} onChange={e=>setDescription(e.target.value)} style={{...field,minHeight:90}}/>
           <input aria-label="Owner ID" placeholder="Authenticated owner ID" value={ownerId} onChange={e=>setOwnerId(e.target.value)} style={field}/>
-          <input aria-label="Business email" type="email" placeholder="Business email" value={email} onChange={e=>setEmail(e.target.value)} style={field}/>
+          <input aria-label="Business email" type="email" placeholder="Business email (must match verified owner)" value={email} onChange={e=>setEmail(e.target.value)} style={field}/>
+          <input aria-label="Supabase access token" type="password" autoComplete="off" placeholder="Supabase owner access token (not saved)" value={accessToken} onChange={e=>setAccessToken(e.target.value)} style={field}/>
           <button disabled={busy} onClick={preview} style={primary}>{busy?'Preparing…':'Generate venture plan'}</button>
         </div>
         {error && <p role="status" style={{color:'#e8c98d',lineHeight:1.5}}>{error}</p>}
@@ -70,7 +72,7 @@ export default function VenturesPage() {
           </div>)}
         </div>
         <div style={{marginTop:18,padding:14,background:'#0c111a',borderRadius:10}}><div style={{display:'flex',gap:8,alignItems:'center',color:'#c9a96e'}}><ShieldCheck size={17}/> FORTRESS safeguards</div>{plan.guardrails.map(g=><p key={g} style={{fontSize:12,color:'#a7acb8',lineHeight:1.5,margin:'8px 0 0'}}>• {g}</p>)}</div>
-        <button disabled={busy||!email.includes('@')||!ownerId.trim()} onClick={createWorkspace} style={{...primary,marginTop:18,width:'100%'}}>{busy?'Creating…':'Create workspace and approval queue'}</button>
+        <button disabled={busy||!email.includes('@')||!accessToken.trim()} onClick={createWorkspace} style={{...primary,marginTop:18,width:'100%'}}>{busy?'Creating…':'Create workspace and approval queue'}</button>
         <p style={{fontSize:11,color:'#858d9c',lineHeight:1.5}}>Workspace creation writes to the configured database. Do not use this endpoint in a public deployment until the authentication gateway is enforced.</p>
       </section>}
     </div>
