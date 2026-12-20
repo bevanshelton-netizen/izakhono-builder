@@ -76,11 +76,12 @@ export function createSignedCommandEnvelope({
 export function verifySignedCommandEnvelope(envelope, {
   verificationKey, expectedOrganisationId, expectedDeviceId, now = Date.now()
 }) {
-  if (!envelope || !verificationKey || !KEY_ID.test(envelope.keyId || '') ||
+  if (!envelope || !verificationKey || envelope.version !== 1 || !KEY_ID.test(envelope.keyId || '') ||
       !ID.test(envelope.commandId || '') || !ID.test(envelope.deviceId || '') ||
-      !ID.test(envelope.proposalId || '') || typeof envelope.signature !== 'string') return false;
+      !ID.test(envelope.proposalId || '') || !ID.test(envelope.nonce || '') ||
+      typeof envelope.signature !== 'string' || typeof envelope.organisationId !== 'string' || !envelope.organisationId) return false;
   if (envelope.organisationId !== expectedOrganisationId || envelope.deviceId !== expectedDeviceId) return false;
-  if (!Object.hasOwn(ACTIONS, envelope.actionType) || !envelope.payload || typeof envelope.payload !== 'object') return false;
+  if (!Object.hasOwn(ACTIONS, envelope.actionType) || !envelope.payload || typeof envelope.payload !== 'object' || Array.isArray(envelope.payload)) return false;
   const issued = Date.parse(envelope.issuedAt);
   const expires = Date.parse(envelope.expiresAt);
   if (!Number.isFinite(issued) || !Number.isFinite(expires) || issued > now + 30_000 ||
