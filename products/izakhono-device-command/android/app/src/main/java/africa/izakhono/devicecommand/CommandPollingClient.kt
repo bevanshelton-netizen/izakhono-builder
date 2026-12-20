@@ -28,6 +28,14 @@ class CommandPollingClient(
         return envelope
     }
 
+    fun pollAndPrepare(
+        baseUrl: String,
+        actionAdapter: AndroidCommandActionAdapter
+    ): Pair<JSONObject, PreparedDeviceAction>? {
+        val envelope = pollAndVerify(baseUrl) ?: return null
+        return Pair(envelope, actionAdapter.prepare(envelope))
+    }
+
     fun acknowledge(
         baseUrl: String,
         commandId: String,
