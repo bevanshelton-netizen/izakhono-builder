@@ -70,3 +70,14 @@ test('invalid version and malformed nonce are rejected', () => {
   assert.equal(verifySignedCommandEnvelope({ ...value, version: 2 }, verifierOptions), false);
   assert.equal(verifySignedCommandEnvelope({ ...value, nonce: 'bad' }, verifierOptions), false);
 });
+
+test('payload object key order does not alter the signed representation', () => {
+  const value = envelope();
+  const reordered = { ...value, payload: { isSystem: false, packageName: 'com.example.unused' } };
+  assert.equal(verifySignedCommandEnvelope(reordered, {
+    verificationKey: publicKey,
+    expectedOrganisationId: device.organisationId,
+    expectedDeviceId: device.id,
+    now: Date.parse('2026-12-19T10:00:30.000Z')
+  }), true);
+});
