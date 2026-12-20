@@ -126,21 +126,25 @@ class MainActivity : Activity() {
                 row.addView(uninstallButton)
                 val currentState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
                 val enabled = currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+                var appEnabled = enabled
                 val toggleButton = Button(this).apply {
-                    text = if (enabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
+                    text = if (appEnabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
                     setOnClickListener {
-                        val action = if (enabled) "disable" else "re-enable"
+                        val disabling = appEnabled
+                        val actionLabel = if (disabling) "disable" else "re-enable"
                         AlertDialog.Builder(this@MainActivity)
-                            .setTitle(if (enabled) "Disable this application?" else "Re-enable this application?")
-                            .setMessage("You are approving a local $action action for $label ($packageName). Only user-installed apps are eligible. Disabling may affect features that depend on this app.")
+                            .setTitle(if (disabling) "Disable this application?" else "Re-enable this application?")
+                            .setMessage("You are approving a local $actionLabel action for $label ($packageName). Only user-installed apps are eligible. Disabling may affect features that depend on this app.")
                             .setNegativeButton("Cancel", null)
-                            .setPositiveButton(if (enabled) "Approve disable" else "Approve re-enable") { _, _ ->
+                            .setPositiveButton(if (disabling) "Approve disable" else "Approve re-enable") { _, _ ->
                                 executor.execute {
-                                    val action = if (enabled) "APP_DISABLE" else "APP_ENABLE"
+                                    val action = if (disabling) "APP_DISABLE" else "APP_ENABLE"
                                     val beforeState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
                                     val runtimeIdentity = shizukuAdapter.runtimeIdentity()
-                                    val result = shizukuAdapter.setPackageEnabled(app.packageName, !enabled)
+                                    val result = shizukuAdapter.setPackageEnabled(app.packageName, !disabling)
                                     val afterState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { beforeState }
+                                    val succeeded = if (disabling) result == "disabled" else result == "enabled"
+                                    if (succeeded) appEnabled = !disabling
                                     try {
                                         auditTrail.record(
                                             action = action,
@@ -156,6 +160,7 @@ class MainActivity : Activity() {
                                         }
                                     }
                                     runOnUiThread {
+                                        if (succeeded) toggleButton.text = if (appEnabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
                                         Toast.makeText(this@MainActivity, "$action · $result", Toast.LENGTH_LONG).show()
                                     }
                                 }
