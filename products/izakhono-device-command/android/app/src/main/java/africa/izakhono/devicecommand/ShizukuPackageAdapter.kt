@@ -86,6 +86,19 @@ class ShizukuPackageAdapter(
         }
     }
 
+    fun setPackageEnabled(packageName: String, enabled: Boolean) {
+        if (service == null || !Shizuku.pingBinder()) {
+            onStatus("Shizuku is not connected. No package change was made.")
+            return
+        }
+        try {
+            val result = service?.setPackageEnabled(packageName, enabled)
+            onStatus(if (result == "enabled") "Application re-enabled: $packageName" else if (result == "disabled") "Application disabled: $packageName" else "No package change was confirmed.")
+        } catch (error: Exception) {
+            onStatus("Package change failed: ${error.message ?: "permission or Android policy denied it"}")
+        }
+    }
+
     fun close() {
         Shizuku.removeRequestPermissionResultListener(permissionListener)
         if (bound) {
