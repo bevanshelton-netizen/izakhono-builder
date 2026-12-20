@@ -70,11 +70,11 @@ Canta-inspired functions are implemented as IZAKHONO-owned features: app invento
 
 ## Not yet claimed
 
-No Android APK, successful Android build, live API, production database, public URL, NODE01 worker registration, complete device pairing, remote execution or commercial fleet is claimed as deployed. Each requires implementation and separate acceptance evidence.
+A debug APK has been built and published as a short-lived CI artifact; it is not release-signed or installed on a device. The Android build and unit/API tests have passed on the earlier Shizuku read-only increment. The current package enable/disable increment is awaiting its own CI acceptance. No live API, production database, public URL, NODE01 worker registration, complete device pairing, remote execution or commercial fleet is claimed as deployed. Each requires implementation and separate acceptance evidence.
 
 ## Local verification
 
-Tests are authored but have not been executed in a verified build environment. Run:
+Automated policy and API tests run in GitHub Actions. For a local source checkout, run:
 
 ```sh
 node --test products/izakhono-device-command/test/core.test.mjs
