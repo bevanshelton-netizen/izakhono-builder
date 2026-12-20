@@ -31,6 +31,16 @@ This is the portfolio's original Zeely-class equivalent. It does **not** copy Ze
 - No behavioural surveillance, tracking cookies or advertising IDs.
 - Public-live status requires independent HTTPS and end-to-end conversion verification.
 
+## Owned-page revenue layer
+
+The portfolio revenue panel is available at the Growth Engine home page after owner authentication. It records auditable sale/refund entries per property, requires a payment reference, nets refunds against sales and exposes a public-proof endpoint only for owner-confirmed sales with explicit public consent. Owner confirmation is an operator attestation, not independent payment settlement verification. See `OWNED-PAGE-REVENUE.md`.
+
+New routes:
+- `GET /api/revenue/dashboard` (admin token)
+- `GET /api/revenue/events` (admin token)
+- `POST /api/revenue/events` (admin token; payment reference required)
+- `GET /api/public/proof?property=<slug>` (only consented, owner-confirmed proof messages)
+
 ## API
 
 - `GET /health`
