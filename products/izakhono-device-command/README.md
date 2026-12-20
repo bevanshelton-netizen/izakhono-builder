@@ -84,3 +84,8 @@ node --test products/izakhono-device-command/test/core.test.mjs
 ## Durable pairing increment — 2026-12-19
 
 The `src/postgres-store.mjs` adapter now implements organisation-scoped device reads/registration, pending-device challenge insertion, and pairing completion in one PostgreSQL transaction. Completion atomically consumes the one-time challenge, locks and rechecks the pending device, inserts only the credential hash plus public key, transitions the device to `paired_pending_activation`, and appends a hash-chained audit event. Invalid, expired, replayed or state-mismatched pairing attempts roll back. Tests are included in the Device Command CI suite. This remains an adapter implementation: no production database has been provisioned or migrated, no live FORTRESS identity is connected, and the Android app is not yet wired to the API.
+
+
+## Local action audit increment — 2026-12-20
+
+The Android companion now records owner-confirmed package enable/disable attempts in an app-private AES-GCM encrypted event file. The encryption key is generated and retained by Android Keystore. Events include timestamp, action, package, Shizuku runtime identity, package state before/after and the operation result. A local audit viewer displays recent entries. This provides encrypted local evidence, not a tamper-proof log or central FORTRESS audit. Remote audit ingestion remains disabled until authenticated NODE01 services are implemented and accepted.
