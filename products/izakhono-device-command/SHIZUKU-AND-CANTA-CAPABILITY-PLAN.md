@@ -48,9 +48,9 @@ No Canta or Shizuku branding, logos, artwork or proprietary assets are copied. T
 1. Complete secure device pairing and Android build acceptance.
 2. Shizuku provider, permission-state handling and read-only UserService AIDL handshake (CI passed in draft PR #1092).
 3. Add disable/enable UI with per-package owner confirmation and protected-package regression tests (implemented in the current draft increment; CI pending).
-4. Add bulk review, recovery guidance and action audit.
+4. Add safe bulk review (review only), recovery guidance and central audit integration after FORTRESS/NODE01 acceptance.
 5. Implement device-authenticated signed remote commands only after the full security gate passes.
 
 ## Current status
 
-The repository contains the approval-first policy engine, Android local inventory and user-mediated uninstall prototype, RSA-3072 Keystore identity, encrypted credential store, pairing API primitives and PostgreSQL pairing adapter work in draft PR #1090. The owner-initiated Android pairing client is being added and CI now compiles the Android module. The Shizuku provider, permission request and read-only runtime identity handshake passed CI in draft PR #1092. A new typed AIDL package-state method and owner-confirmed disable/re-enable controls now target only non-system, non-protected user apps; this increment is awaiting CI. Bulk operations, remote commands and live deployment remain unimplemented.
+The repository contains the approval-first policy engine, Android local inventory and user-mediated uninstall prototype, RSA-3072 Keystore identity, encrypted credential store, pairing API primitives and PostgreSQL pairing adapter work in draft PR #1090. The owner-initiated Android pairing client is being added and CI now compiles the Android module. The Shizuku provider, permission request and read-only runtime identity handshake passed CI in draft PR #1092. A typed AIDL package-state method and owner-confirmed disable/re-enable controls target only non-system, non-protected user apps. A local AES-GCM audit trail records attempts and before/after package states using an Android Keystore key. CI is running for the current audit increment. Bulk execution, remote commands and live deployment remain unimplemented.
