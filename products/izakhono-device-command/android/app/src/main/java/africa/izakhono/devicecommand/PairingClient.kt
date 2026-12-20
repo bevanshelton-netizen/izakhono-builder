@@ -13,7 +13,7 @@ class PairingClient(
     private val keyStore: DeviceKeyStore,
     private val credentialStore: DeviceCredentialStore
 ) {
-    data class PairingResult(val deviceId: String, val expiresAt: String)
+    data class PairingResult(val deviceId: String, val organisationId: String, val expiresAt: String)
 
     fun complete(baseUrl: String, challengeId: String, challenge: String): PairingResult {
         val trimmedBase = baseUrl.trim().trimEnd('/')
@@ -50,8 +50,8 @@ class PairingClient(
             val device = result.getJSONObject("device")
             val credential = result.getString("deviceCredential")
             // Persist the secret before returning success; never display or log it.
-            credentialStore.save(credential, device.getString("id"))
-            return PairingResult(device.getString("id"), result.getString("credentialExpiresAt"))
+            credentialStore.save(credential, device.getString("id"), device.getString("organisationId"))
+            return PairingResult(device.getString("id"), device.getString("organisationId"), result.getString("credentialExpiresAt"))
         } finally {
             connection.disconnect()
         }
