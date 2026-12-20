@@ -41,8 +41,11 @@ test('read-only actions can be queued without destructive approval', () => {
   assert.equal(dispatchApprovedProposal(proposal, { deviceId: base.deviceId }).state, 'dispatched');
 });
 
-test('app disabling is restricted to corporate-managed devices', () => {
-  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal' } }), e => e.code === 'ENTERPRISE_MANAGEMENT_REQUIRED');
-  const proposal = createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'corporate_managed' } });
-  assert.equal(proposal.state, 'pending_approval');
+test('disable and re-enable require owner profile, user app and explicit approval', () => {
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal' } }), e => e.code === 'OWNER_PROFILE_REQUIRED');
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: true, managementProfile: 'personal_owner' } }), e => e.code === 'SYSTEM_APP_REQUIRES_REVIEW');
+  const disable = createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal_owner' } });
+  assert.equal(disable.state, 'pending_approval');
+  const enable = createProposal({ ...base, actionType: 'APP_ENABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal_owner' } });
+  assert.equal(enable.state, 'pending_approval');
 });
