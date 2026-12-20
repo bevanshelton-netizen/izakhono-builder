@@ -3,11 +3,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { PAGE_REGISTRY, validateRevenueEvent, summarizeRevenueEvents, getPublicProofs } from "./revenue.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const PORT=Number(process.env.PORT||8096);
 const DATA_DIR=process.env.GROWTH_DATA_DIR||path.join(__dirname,".data");
 const LEADS_FILE=path.join(DATA_DIR,"leads.json");
+const REVENUE_FILE=path.join(DATA_DIR,"revenue-events.json");
 const ADMIN_TOKEN=process.env.GROWTH_ADMIN_TOKEN||"";
 const CRM_URL=(process.env.CRM_URL||"").replace(/\/$/,"");
 const CRM_TOKEN=process.env.CRM_INGEST_TOKEN||"";
@@ -26,6 +28,8 @@ function json(res,status,data){res.writeHead(status,{"content-type":"application
 async function readBody(req){let s="";for await(const c of req){s+=c;if(Buffer.byteLength(s)>262144)throw Object.assign(new Error("payload too large"),{status:413})}if(!s)return{};try{return JSON.parse(s)}catch{throw Object.assign(new Error("invalid json"),{status:400})}}
 async function readLeads(){try{const x=JSON.parse(await fs.readFile(LEADS_FILE,"utf8"));return Array.isArray(x)?x:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
 async function writeLeads(x){const tmp=LEADS_FILE+".tmp";await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,LEADS_FILE)}
+async function readRevenueEvents(){try{const x=JSON.parse(await fs.readFile(REVENUE_FILE,"utf8"));return Array.isArray(x)?x:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
+async function writeRevenueEvents(x){const tmp=REVENUE_FILE+".tmp";await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,REVENUE_FILE)}
 function isAdmin(req){const raw=req.headers.authorization||"";return Boolean(ADMIN_TOKEN)&&raw===("Bearer "+ADMIN_TOKEN)}
 function getCampaign(slug){return campaigns.campaigns.find(x=>x.slug===slug)}
 const PUBLIC_READY_MODES=new Set(["DIRECT_OUTREACH_READY","VERIFIED_PUBLIC_CTA","VERIFIED_FREE_ACQUISITION_ONLY"]);
@@ -173,6 +177,10 @@ export async function handler(req,res){
   try{
     const url=new URL(req.url,`http://${req.headers.host||"localhost"}`);
     if(req.method==="GET"&&url.pathname==="/health")return json(res,200,{ok:true,service:"izakhono-growth-engine",version:"0.2.0",owned_first:true,crm_adapter:Boolean(CRM_URL&&CRM_TOKEN),public_live_verified:false});
+    if(req.method==="GET"&&url.pathname==="/api/revenue/dashboard"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const events=await readRevenueEvents();return json(res,200,{pages:PAGE_REGISTRY,summary:summarizeRevenueEvents(events),event_count:events.length,verification_note:"Owner-confirmed entries are operator attestations until reconciled with the payment provider."})}
+    if(req.method==="GET"&&url.pathname==="/api/revenue/events"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});return json(res,200,{items:await readRevenueEvents()})}
+    if(req.method==="POST"&&url.pathname==="/api/revenue/events"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const input=await readBody(req),validated=validateRevenueEvent(input);if(!validated.ok)return json(res,400,{error:validated.error});const events=await readRevenueEvents(),event={...validated.event,id:uid("rev"),recorded_at:now()};events.push(event);await writeRevenueEvents(events);return json(res,201,{ok:true,event:{id:event.id,property:event.property,type:event.type,amount_minor:event.amount_minor,currency:event.currency,verification_status:event.verification_status}})}
+    if(req.method==="GET"&&url.pathname==="/api/public/proof"){const property=clean(url.searchParams.get("property"),64);return json(res,200,{items:getPublicProofs(await readRevenueEvents(),property)})}
     if(req.method==="GET"&&url.pathname==="/api/campaigns")return json(res,200,campaigns);
     const launchPackMatch=url.pathname.match(/^\/api\/campaigns\/([^/]+)\/launch-pack$/);
     if(req.method==="GET"&&launchPackMatch){const campaign=getCampaign(decodeURIComponent(launchPackMatch[1]));if(!campaign)return json(res,404,{error:"campaign not found"});return json(res,200,launchPack(campaign))}
