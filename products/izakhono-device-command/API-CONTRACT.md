@@ -8,6 +8,10 @@ Human management routes require an authenticated FORTRESS member session. Device
 
 - `GET /health` — liveness only; contains no user or device data.
 
+## FORTRESS trust key
+
+- `GET /v1/security/fortress/public-key` — owner/admin only. Requires the FORTRESS signing private key and key ID to be injected by the runtime. Returns only the RSA public SPKI key (base64url), key ID, algorithm and SHA-256 fingerprint (base64url). The endpoint is authenticated, returns no-store responses, and fails closed if key configuration is absent or the key is not RSA-3072 or stronger. Never expose or log the private key. The fingerprint must be independently compared on the Android companion before pinning.
+
 ## Devices
 
 - `GET /v1/devices` — list devices in the authenticated organisation.
@@ -24,7 +28,7 @@ Human management routes require an authenticated FORTRESS member session. Device
 ## Pairing
 
 - `POST /v1/devices/pairing-challenge` — owner/admin only. Body: `{ "deviceId": "..." }`. Returns a one-time challenge and expiry; the raw challenge is never persisted.
-- `POST /v1/pairing/complete` — device proof-of-possession endpoint. Body: `{ "challengeId": "...", "challenge": "...", "publicKeySpki": "...", "signature": "..." }`. The server resolves the device and organisation from the challenge record; the companion cannot choose or substitute a device ID.. The companion signs the exact challenge with its Android Keystore private key using RSA-PSS/SHA-256. The store must atomically match and consume the unexpired challenge once. The server stores the public key and only a hash of the one-time device credential. The response includes that credential once and places the device in `paired_pending_activation`.
+- `POST /v1/pairing/complete` — device proof-of-possession endpoint. Body: `{ "challengeId": "...", "challenge": "...", "publicKeySpki": "...", "signature": "..." }`. The server resolves the device and organisation from the challenge record; the companion cannot choose or substitute a device ID. The companion signs the exact challenge with its Android Keystore private key using RSA-PSS/SHA-256. The store must atomically match and consume the unexpired challenge once. The server stores the public key and only a hash of the one-time device credential. The response includes that credential once and places the device in `paired_pending_activation`.
 - `POST /v1/devices/{id}/activate` — owner/admin only. Explicitly activates a paired device. Pairing alone never grants command execution.
 - `POST /v1/devices/{id}/revoke` — owner/admin only. Transactionally revokes the device and all its active credentials, then appends an audit event. A revoked device must be re-enrolled through a new owner-issued pairing challenge.
 
@@ -32,36 +36,19 @@ Human management routes require an authenticated FORTRESS member session. Device
 
 The handler is intentionally framework-neutral. A production integration must provide:
 - FORTRESS-backed `auth.authenticate` with session expiry, revocation and role lookup.
+- `fortressSigningKey` and `fortressKeyId` from a protected NODE01/FORTRESS secret or key-management service. Do not commit the private key to source, repository variables exposed to browsers, or client bundles.
 - `auth.authenticateDevice` built from `src/security/device-auth.mjs`, backed by credential lookup and atomic nonce consumption. Device requests use a bearer credential, a 13-digit millisecond timestamp, a unique nonce and an RSA-PSS/SHA-256 signature over method, path/query, timestamp, nonce and body digest.
 - Tenant-scoped store methods for devices, proposals and append-only audit events.
-- Pairing store methods: `createPairingChallenge(record)`, `getPairingChallenge(challengeId)` and `completePairing(input)`. The public proof endpoint resolves device/tenant from the stored challenge rather than trusting a client-supplied device ID. `completePairing` MUST run one database transaction that conditionally consumes the matching, unexpired, unused challenge; verifies the pending device belongs to the challenge organisation; inserts the public key and hashed credential; moves the device to `paired_pending_activation`; and appends the audit event. It returns the paired device or null for any mismatch, replay, expiry or invalid device state. Migration `0002_pairing_atomic.sql` supplies the atomic challenge-consumption primitive for this transaction; it does not by itself implement the full transaction.
-- Device credentials must be hashed at rest; private keys remain in Android Keystore. The returned credential is a one-time secret and must not be logged. Migration `0004_device_request_nonces.sql` provides the replay table; the PostgreSQL adapter implements atomic insert-if-absent nonce consumption.
-- Request-origin/CSRF protection for cookie-authenticated writes.
-- Rate limits, request size limits at the edge, structured redacted logs and monitoring.
+- Pairing store methods: `createPairingChallenge(record)`, `getPairingChallenge(challengeId)` and `completePairing(input)`. The public proof endpoint resolves device/tenant from the stored challenge rather than trusting a client-supplied device ID. `completePairing` MUST run one database transaction that conditionally consumes the matching, unexpired, unused challenge; verifies the pending device belongs to the challenge organisation; inserts the public key and hashed credential; moves the device to `paired_pending_activation`; and appends the audit event.
+- Device credentials hashed at rest; private keys remain in Android Keystore. The returned credential is a one-time secret and must not be logged.
+- Request-origin/CSRF protection for cookie-authenticated writes, rate limits, request size limits at the edge, structured redacted logs and monitoring.
 
-## Pairing implementation status
+## Pairing and command delivery status
 
-The handler now defines challenge issuance, proof-of-possession verification, one-time credential issuance (hash stored), and explicit owner activation. Pairing completion now requires one atomic `completePairing` storage transaction to avoid partially paired devices. Migration `0002_pairing_atomic.sql` adds a PostgreSQL `SECURITY INVOKER` challenge-consumption primitive for that transaction. The Android companion now includes a manual challenge-entry pairing screen, an HTTPS-only pairing client, Android Keystore identity signing and encrypted credential persistence. `DeviceRequestSigner` builds RSA-PSS signed request headers using the same canonical request format as the server. The UI still requires an owner/admin-issued challenge from the authenticated control console; challenge generation and QR handoff are not yet integrated into a single end-to-end user flow. Automated tests are authored but no successful CI run has been verified. Remaining gates: connect the authenticator and command queue to the live FORTRESS/NODE01 runtime; provision and rotate signing keys; integrate QR pairing handoff; implement the Android action adapter; and pass real PostgreSQL, Android build and device integration tests. Owner/admin device revocation is implemented in the API and PostgreSQL adapter.
+The API implements challenge issuance, proof-of-possession verification, one-time credential issuance (hash stored), explicit owner activation, device polling and acknowledgement. PostgreSQL adapters and SQL migrations are present, but still require real PostgreSQL/RLS integration tests. The Android companion contains pairing, signed request transport, envelope verification, replay ledger and action policy components; a successful APK build and device test have not yet been verified.
 
-## PostgreSQL pairing adapter\n\n`src/storage/postgres-pairing-store.mjs` implements `PostgresPairingStore` for a pg-compatible pool supplied by the IZAKHONO runtime. It performs challenge consumption, pending-device validation, credential insertion, device state transition and audit append in one transaction. It stores only the credential digest and public key. Migration `0003_audit_sequence.sql` adds a stable append sequence for audit hash chaining. The adapter does not provision a database, configure credentials, or apply migrations; those remain NODE01 runtime operations and must be completed under FORTRESS access controls.\n\nThe adapter's automated tests use a PostgreSQL-client test double. They verify transaction boundaries and failure rollback, but are not a substitute for integration tests against a real PostgreSQL instance with the production role and RLS policies.\n\nThe API contract is not a production deployment. Do not connect it to command dispatch until FORTRESS identity, durable storage, device authentication and signed command envelopes are implemented and tested.
+The FORTRESS public-key handoff now has an owner/admin-only endpoint and a console panel. The console displays only the public SPKI key and fingerprint. The owner must compare the fingerprint with the Android companion before pinning. Key rotation must pin the replacement key before the old key is unpinned. The endpoint is not a substitute for runtime key provisioning: production must inject the private key from the protected NODE01/FORTRESS key manager.
 
-## Signed command delivery
+Signed command delivery uses RSA-PSS/SHA-256 envelopes, tenant/device binding, action allowlisting, short expiry, a durable PostgreSQL queue, bounded delivery leases, Android request signatures and acknowledgement. Delivery is not execution. Destructive actions still require Android's own confirmation. APP_DISABLE remains blocked until verified Android Enterprise Device Owner provisioning.
 
-The implementation now includes:
-- FORTRESS RSA-PSS/SHA-256 command-envelope signing and verification in src/security/command-envelope.mjs.
-- Payload canonicalization shared with the Android verifier, tenant/device binding, action allowlisting, key ID, unique command ID/nonce and short expiry.
-- PostgresCommandQueue, which signs and inserts the command, transitions the proposal to dispatched and appends the audit event in one transaction.
-- Tenant/device-scoped polling with SKIP LOCKED, expiring delivery leases and bounded attempts.
-- Transactional acknowledgement that completes the proposal and appends the audit event.
-- Android signed-request transport, envelope verification, SQLite replay ledger and a conservative action-preparation adapter.
-
-Remaining integration gates are FORTRESS key provisioning and rotation, live NODE01 runtime composition, key pinning/secure public-key distribution, real PostgreSQL/RLS integration tests, Android compilation and device testing, and complete Activity wiring for confirmation and result reporting. The queue adapter accepts a private signing key through dependency injection; no signing secret is committed to the repository.
-
-## Device command delivery
-
-- GET /v1/device/commands/next — enrolled-device authentication only. The server leases the next unexpired command for that exact organisation/device and returns the signed envelope. An empty queue returns a null command.
-- POST /v1/device/commands/{commandId}/ack — enrolled-device authentication only. The body contains outcome (succeeded, failed, cancelled or user_declined) and a summary. The queue adapter transactionally records the acknowledgement, updates the proposal outcome and appends the audit event.
-
-PostgresCommandQueue signs envelopes with an injected FORTRESS private key and key ID, then inserts the command and transitions the proposal from approved/queued to dispatched in one transaction. Polling uses tenant/device filters, row locking with SKIP LOCKED, expiring leases and bounded delivery attempts. The device signs every poll/ack request with its Android Keystore identity. The companion verifies the envelope, tenant/device binding, expiry and replay ledger before exposing it to an action adapter.
-
-Delivery is not execution. A command remains uncompleted until an authenticated device acknowledgement is accepted. The Android transport currently retrieves and verifies commands but does not execute them. Destructive actions still require the operating system's confirmation; APP_DISABLE remains restricted to correctly provisioned corporate-managed devices.
+This contract is not a production deployment. Live NODE01 runtime composition, secure key provisioning, real database/RLS tests, Android build/device tests and full Activity confirmation/result recovery remain release gates.
