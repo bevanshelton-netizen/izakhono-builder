@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var shizukuStatus: TextView
     private lateinit var shizukuAdapter: ShizukuPackageAdapter
+    private lateinit var auditTrail: DeviceCommandAuditTrail
     private val executor = Executors.newSingleThreadExecutor()
     private val protectedPackages = setOf(
         "android", "com.android.settings", "com.android.systemui",
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         setContentView(scroll)
+        auditTrail = DeviceCommandAuditTrail(this)
         shizukuAdapter = ShizukuPackageAdapter(this) { message ->
             runOnUiThread { if (::shizukuStatus.isInitialized) shizukuStatus.text = message }
         }
@@ -75,8 +77,12 @@ class MainActivity : Activity() {
         }
         content.addView(shizukuStatus)
         content.addView(Button(this).apply {
-            text = "Connect Shizuku / Sui (read-only check)"
+            text = "Connect Shizuku / Sui (permission required)"
             setOnClickListener { shizukuAdapter.connect() }
+        })
+        content.addView(Button(this).apply {
+            text = "View local encrypted action audit"
+            setOnClickListener { showAuditLog() }
         })
         section("Storage")
         val stat = StatFs(filesDir.absolutePath)
@@ -129,7 +135,30 @@ class MainActivity : Activity() {
                             .setMessage("You are approving a local $action action for $label ($packageName). Only user-installed apps are eligible. Disabling may affect features that depend on this app.")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton(if (enabled) "Approve disable" else "Approve re-enable") { _, _ ->
-                                executor.execute { shizukuAdapter.setPackageEnabled(app.packageName, !enabled) }
+                                executor.execute {
+                                    val action = if (enabled) "APP_DISABLE" else "APP_ENABLE"
+                                    val beforeState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
+                                    val runtimeIdentity = shizukuAdapter.runtimeIdentity()
+                                    val result = shizukuAdapter.setPackageEnabled(app.packageName, !enabled)
+                                    val afterState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { beforeState }
+                                    try {
+                                        auditTrail.record(
+                                            action = action,
+                                            packageName = app.packageName,
+                                            runtimeIdentity = runtimeIdentity,
+                                            beforeState = beforeState,
+                                            afterState = afterState,
+                                            result = result
+                                        )
+                                    } catch (auditError: Exception) {
+                                        runOnUiThread {
+                                            Toast.makeText(this@MainActivity, "Action result: $result. Audit write failed: ${auditError.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                    runOnUiThread {
+                                        Toast.makeText(this@MainActivity, "$action · $result", Toast.LENGTH_LONG).show()
+                                    }
+                                }
                             }
                             .show()
                     }
@@ -196,6 +225,21 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
+    }
+
+    private fun showAuditLog() {
+        val entries = try { auditTrail.readRecent(50) } catch (error: Exception) {
+            Toast.makeText(this, "Audit log unavailable: ${error.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        val message = if (entries.isEmpty()) "No package actions have been recorded on this device." else entries.joinToString("\n\n") { entry ->
+            "${entry.optString("timestamp")}\n${entry.optString("action")} · ${entry.optString("package")}\n${entry.optString("result")} · ${entry.optString("runtime")}"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Encrypted local action audit")
+            .setMessage(message)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun packageNameForSelf() = applicationContext.packageName
