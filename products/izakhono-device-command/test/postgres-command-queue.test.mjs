@@ -23,7 +23,7 @@ function fixture() {
         proposal_id: values[3], status: 'queued', created_at: values[5],
         expires_at: values[6], delivery_attempts: 0
       }] };
-      if (sql.includes("UPDATE public.device_commands") && sql.includes("status = 'expired'")) return { rows: [{ id: 'command_12345678', proposal_id: proposal.id }] };
+      if (sql.includes("UPDATE public.device_commands") && sql.includes("status = 'expired'")) return { rows: [{ id: 'command_12345678', proposal_id: proposal.id }], rowCount: 1 };
       if (sql.includes('SELECT id, proposal_id FROM public.device_commands')) return { rows: [{
         id: 'command_12345678', proposal_id: proposal.id
       }] };
