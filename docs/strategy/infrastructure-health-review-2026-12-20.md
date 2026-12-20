@@ -60,14 +60,9 @@ The WebStart project lists active deployed Edge Functions including:
 - izakhono-ikhokha-checkout
 - izakhono-gateway-event
 
-The I-CONNECT project lists active deployed Edge Functions including:
-- izakhono-pay-ikhokha-webhook
-- izakhono-pay-ikhokha-payment-link
-- izakhono-pay-provider-bridge
-- izakhono-pay-stripe-checkout
-- izakhono-pay-stripe-webhook
+The I-CONNECT project lists active deployed Edge Functions including izakhono-pay-ikhokha-webhook and izakhono-pay-ikhokha-payment-link. It also lists Stripe-named functions, but source inspection confirms both are retired stubs that return HTTP 410 with provider_disabled, allowed_provider=ikhokha and money_movement=false. They are not active Stripe payment integrations. No PayFast or Paystack activation was performed.
 
-Function status ACTIVE means a function deployment exists; it does not prove that a live merchant, checkout, transaction or webhook is operational. Stripe-named functions are present in I-CONNECT despite the current iKhokha-only policy. Do not route customers to them, activate them, or treat them as approved. Review their call paths and safely retire or quarantine them only through a reviewed non-production change and an explicitly authorised release. No PayFast or Paystack activation was performed.
+The I-CONNECT iKhokha payment-link function requires both IKHOKHA_LIVE_CHECKOUT_ENABLED=true and a database activation row with live_enabled=true and gate_decision=GO. A read-only query returned live_enabled=false and gate_decision=NO_GO. The live payment gate is therefore closed. The function also restricts the provider to iKhokha and the currency to ZAR. No activation or payment attempt was made.
 
 ## APP FABRIC external bridge evidence
 
