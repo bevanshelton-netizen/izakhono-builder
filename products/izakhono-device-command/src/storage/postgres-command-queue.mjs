@@ -107,6 +107,12 @@ export class PostgresCommandQueue {
             AND status IN ('queued','in_flight') AND expires_at <= $3`,
         [organisationId, deviceId, now]
       );
+      await client.query(
+        `UPDATE public.device_commands SET status = 'expired', lease_expires_at = NULL
+          WHERE organisation_id = $1 AND device_id = $2 AND status = 'in_flight'
+            AND lease_expires_at <= $3 AND delivery_attempts >= $4`,
+        [organisationId, deviceId, now, this.maxAttempts]
+      );
       const claimed = await client.query(
         `WITH candidate AS (
            SELECT c.id
@@ -151,7 +157,7 @@ export class PostgresCommandQueue {
       const selected = await client.query(
         `SELECT id, proposal_id FROM public.device_commands
           WHERE organisation_id = $1 AND device_id = $2 AND id = $3
-            AND status = 'in_flight' AND expires_at > $4
+            AND status = 'in_flight' AND expires_at > $4 AND lease_expires_at > $4
           FOR UPDATE`,
         [organisationId, deviceId, commandId, now]
       );
