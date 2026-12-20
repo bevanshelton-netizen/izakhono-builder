@@ -50,7 +50,7 @@ class PairingClient(
             val device = result.getJSONObject("device")
             val credential = result.getString("deviceCredential")
             // Persist the secret before returning success; never display or log it.
-            credentialStore.save(credential)
+            credentialStore.save(credential, device.getString("id"))
             return PairingResult(device.getString("id"), result.getString("credentialExpiresAt"))
         } finally {
             connection.disconnect()
