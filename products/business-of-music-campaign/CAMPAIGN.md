@@ -9,7 +9,7 @@ Generate qualified musician traffic and convert it into R149 eBook purchases wit
 ## Funnel
 Social content → 60-second Music Business Test → campaign landing page → R149 checkout → digital delivery.
 
-## Audience
+## Approved pricing\n- South African ebook: R149.\n- International editions: US$12 / GBP10 / EUR10.\n- All purchase routes remain disabled until the iKhokha payment, verified receipt and digital delivery chain passes an authorised end-to-end test.\n\n## Audience
 Independent musicians, emerging artists, songwriters, producers, DJs, managers and music students.
 
 ## Content pillars
