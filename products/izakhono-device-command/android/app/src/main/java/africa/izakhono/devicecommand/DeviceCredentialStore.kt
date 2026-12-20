@@ -43,16 +43,17 @@ class DeviceCredentialStore(
         return generator.generateKey()
     }
 
-    fun save(credential: String, deviceId: String) {
+    fun save(credential: String, deviceId: String, organisationId: String) {
         require(credential.length in 32..256) { "Invalid device credential." }
         require(deviceId.matches(Regex("[A-Za-z0-9_-]{8,128}"))) { "Invalid device ID." }
+        require(organisationId.isNotBlank() && organisationId.length <= 128) { "Invalid organisation ID." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val ciphertext = cipher.doFinal(credential.toByteArray(Charsets.UTF_8))
         val encoded = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
         val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
         check(preferences.edit().putString("credential_ciphertext", encoded)
-            .putString("credential_iv", iv).putString("device_id", deviceId).commit()) {
+            .putString("credential_iv", iv).putString("device_id", deviceId).putString("organisation_id", organisationId).commit()) {
             "Could not persist the encrypted device credential."
         }
     }
@@ -71,7 +72,9 @@ class DeviceCredentialStore(
 
     fun readDeviceId(): String? = preferences.getString("device_id", null)
 
+    fun readOrganisationId(): String? = preferences.getString("organisation_id", null)
+
     fun clear() {
-        preferences.edit().remove("credential_ciphertext").remove("credential_iv").remove("device_id").commit()
+        preferences.edit().remove("credential_ciphertext").remove("credential_iv").remove("device_id").remove("organisation_id").commit()
     }
 }
