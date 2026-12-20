@@ -1,4 +1,8 @@
+import { createHash } from 'node:crypto';
+import { createSignedCommandEnvelope } from '../security/command-envelope.mjs';
+
 const json = value => JSON.stringify(value);
+const sha256 = value => createHash('sha256').update(value).digest('base64url');
 const mapCommand = row => row ? ({
   id: row.id,
   organisationId: row.organisation_id,
@@ -19,12 +23,24 @@ const mapCommand = row => row ? ({
  * Device polling is tenant/device scoped and uses SKIP LOCKED for concurrency.
  */
 export class PostgresCommandQueue {
-  constructor(pool, { leaseMs = 30_000, maxAttempts = 20 } = {}) {
+  constructor(pool, { leaseMs = 30_000, maxAttempts = 20, signingKey, keyId } = {}) {
     if (!pool?.connect) throw new TypeError('A pg-compatible pool is required.');
     if (!Number.isInteger(leaseMs) || leaseMs < 5_000 || leaseMs > 120_000) throw new TypeError('Invalid command lease.');
     this.pool = pool;
     this.leaseMs = leaseMs;
-    this.maxAttempts = maxAttempts;
+    this.maxAttempts = maxAttempts;\n    this.signingKey = signingKey;\n    this.keyId = keyId;
+  }
+
+  async enqueueDeviceCommand({ organisationId, device, proposal, now = new Date().toISOString() }) {
+    if (!this.signingKey || !this.keyId) throw new Error('FORTRESS command signing is not configured.');
+    const envelope = createSignedCommandEnvelope({
+      proposal, organisationId, device, signingKey: this.signingKey,
+      keyId: this.keyId, now: Date.parse(now)
+    });
+    return this.enqueue({
+      organisationId, deviceId: device.id, proposalId: proposal.id,
+      envelope, now
+    });
   }
 
   async enqueue({ organisationId, deviceId, proposalId, envelope, now }) {
@@ -94,25 +110,77 @@ export class PostgresCommandQueue {
   async acknowledge({ organisationId, deviceId, commandId, outcome, summary, now }) {
     if (!['succeeded','failed','cancelled','user_declined'].includes(outcome) ||
         typeof summary !== 'string' || summary.length > 1000) throw new Error('Invalid command acknowledgement.');
-    const result = await this.pool.query(
-      `UPDATE public.device_commands
-          SET status = 'acknowledged', acknowledged_at = $5,
-              result_json = $6::jsonb, lease_expires_at = NULL
-        WHERE organisation_id = $1 AND device_id = $2 AND id = $3
-          AND status = 'in_flight' AND expires_at > $4
-        RETURNING id, proposal_id, status, acknowledged_at`,
-      [organisationId, deviceId, commandId, now, json({ outcome, summary })]
-    );
-    return result.rows[0] || null;
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const selected = await client.query(
+        `SELECT id, proposal_id FROM public.device_commands
+          WHERE organisation_id = $1 AND device_id = $2 AND id = $3
+            AND status = 'in_flight' AND expires_at > $4
+          FOR UPDATE`,
+        [organisationId, deviceId, commandId, now]
+      );
+      const command = selected.rows[0];
+      if (!command) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      const resultJson = { outcome, summary };
+      const proposal = await client.query(
+        `UPDATE public.action_proposals
+            SET state = $3, completed_at = $4, result_json = $5::jsonb
+          WHERE organisation_id = $1 AND id = $2 AND state = 'dispatched'
+          RETURNING id, device_id`,
+        [organisationId, command.proposal_id, outcome, now, json(resultJson)]
+      );
+      if (!proposal.rows[0] || proposal.rows[0].device_id !== deviceId) {
+        throw new Error('Dispatched proposal was not found for this device.');
+      }
+      await client.query(
+        `UPDATE public.device_commands
+            SET status = 'acknowledged', acknowledged_at = $4,
+                result_json = $5::jsonb, lease_expires_at = NULL
+          WHERE organisation_id = $1 AND device_id = $2 AND id = $3`,
+        [organisationId, deviceId, commandId, now, json(resultJson)]
+      );
+      await this.insertAudit(client, {
+        organisationId, actorId: 'device:' + deviceId, deviceId,
+        eventType: 'action.complete', subjectId: command.proposal_id,
+        details: { state: outcome, commandId }, createdAt: now
+      });
+      await client.query('COMMIT');
+      return { id: commandId, proposalId: command.proposal_id, status: 'acknowledged', acknowledgedAt: now };
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
-  async expireOld(now = new Date().toISOString()) {
-    const result = await this.pool.query(
-      `UPDATE public.device_commands SET status = 'expired', lease_expires_at = NULL
-        WHERE status IN ('queued','in_flight') AND expires_at <= $1
-        RETURNING id`,
-      [now]
+  async insertAudit(client, event) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [event.organisationId]);
+    const previous = await client.query(
+      `SELECT event_hash FROM public.audit_events
+        WHERE organisation_id = $1 ORDER BY audit_sequence DESC LIMIT 1`,
+      [event.organisationId]
     );
-    return result.rowCount || 0;
+    const previousHash = previous.rows[0]?.event_hash ?? null;
+    const canonical = json({
+      organisationId: event.organisationId, actorId: event.actorId,
+      deviceId: event.deviceId ?? null, eventType: event.eventType,
+      subjectId: event.subjectId ?? null, details: event.details ?? {},
+      createdAt: event.createdAt, previousHash
+    });
+    const eventHash = sha256(canonical);
+    await client.query(
+      `INSERT INTO public.audit_events
+       (id, organisation_id, actor_id, device_id, event_type, subject_id,
+        details_json, created_at, previous_hash, event_hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10)`,
+      [`evt_${eventHash.slice(0,32)}`, event.organisationId, event.actorId,
+       event.deviceId ?? null, event.eventType, event.subjectId ?? null,
+       json(event.details), event.createdAt, previousHash, eventHash]
+    );
   }
-}
+
