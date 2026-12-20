@@ -93,8 +93,7 @@ class MainActivity : Activity() {
                         )
                         val result = client.complete(baseUrl, challengeId, challenge)
                         runOnUiThread {
-                            pairingStatus.text = "Paired; awaiting owner activation. Device: ${result.deviceId}
-Credential expiry: ${result.expiresAt}"
+                            pairingStatus.text = "Paired; awaiting owner activation. Device: ${result.deviceId}\nCredential expiry: ${result.expiresAt}"
                             challengeField.text.clear()
                             isEnabled = true
                         }
