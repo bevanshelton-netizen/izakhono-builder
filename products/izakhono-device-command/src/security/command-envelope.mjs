@@ -9,19 +9,18 @@ const stableJson = value => {
   if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
   return JSON.stringify(value);
 };
-const canonical = value => JSON.stringify({
-  version: value.version,
-  commandId: value.commandId,
-  organisationId: value.organisationId,
-  deviceId: value.deviceId,
-  proposalId: value.proposalId,
-  actionType: value.actionType,
-  payload: value.payload,
-  issuedAt: value.issuedAt,
-  expiresAt: value.expiresAt,
-  nonce: value.nonce,
-  keyId: value.keyId
-});
+const canonical = value => '{' +
+  '"version":' + JSON.stringify(value.version) + ',' +
+  '"commandId":' + JSON.stringify(value.commandId) + ',' +
+  '"organisationId":' + JSON.stringify(value.organisationId) + ',' +
+  '"deviceId":' + JSON.stringify(value.deviceId) + ',' +
+  '"proposalId":' + JSON.stringify(value.proposalId) + ',' +
+  '"actionType":' + JSON.stringify(value.actionType) + ',' +
+  '"payload":' + stableJson(value.payload) + ',' +
+  '"issuedAt":' + JSON.stringify(value.issuedAt) + ',' +
+  '"expiresAt":' + JSON.stringify(value.expiresAt) + ',' +
+  '"nonce":' + JSON.stringify(value.nonce) + ',' +
+  '"keyId":' + JSON.stringify(value.keyId) + '}';
 
 /**
  * FORTRESS signs a minimal, short-lived command envelope. The private key is
