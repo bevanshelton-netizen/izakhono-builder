@@ -17,7 +17,7 @@ function fixture() {
   const calls = [];
   const client = {
     async query(sql, values = []) {
-      calls.push({ sql: sql.replace(/\\s+/g, ' ').trim(), values });
+      calls.push({ sql: sql.replace(/\s+/g, ' ').trim(), values });
       if (sql.includes('INSERT INTO public.device_commands')) return { rows: [{
         id: values[0], organisation_id: values[1], device_id: values[2],
         proposal_id: values[3], status: 'queued', created_at: values[5],
