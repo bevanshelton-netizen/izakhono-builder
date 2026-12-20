@@ -55,3 +55,8 @@ Pairing client implementation is source-level only until an authenticated API UR
 ## Optional Shizuku/Sui adapter
 
 The Android companion now includes the Shizuku API/provider and a read-only UserService handshake. The owner must start Shizuku/Sui, explicitly grant DEVICE COMMAND permission, and tap the connect control. The service reports whether its process runs as ADB, root/Sui or another UID. This handshake exposes no package-mutation methods; disable/enable/uninstall through Shizuku remain disabled until the typed action adapter, approval and recovery tests are complete. Standard Android mode does not depend on Shizuku.
+
+
+## Canta-style app controls — current draft increment
+
+The current Shizuku adapter adds a typed AIDL operation for disabling or re-enabling one selected user-installed application. The service revalidates the package identifier, rejects the protected Android/Google/Samsung set, confirms the app is not a system app, and applies the PackageManager enabled-state change. The Android companion displays a per-app confirmation dialog before invoking it and offers re-enable as a recovery path. No system-app disable, bulk action, silent operation or remote dispatch is included. This increment remains subject to CI and on-device testing; Shizuku ADB/root permission differences may cause a fail-closed result.
