@@ -1,0 +1,44 @@
+name: IZAKHONO Device Command Android build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "products/izakhono-device-command/android/**"
+      - ".github/workflows/izakhono-device-command-android.yml"
+  pull_request:
+    paths:
+      - "products/izakhono-device-command/android/**"
+      - ".github/workflows/izakhono-device-command-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile debug APK
+        working-directory: products/izakhono-device-command/android
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: izakhono-device-command-debug
+          path: products/izakhono-device-command/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
