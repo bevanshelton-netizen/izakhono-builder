@@ -9,6 +9,11 @@ test('protected Android and Samsung packages are always classified keep', () => 
   assert.throws(() => createProposal({ ...base, actionType: 'APP_UNINSTALL_USER', payload: { packageName: 'com.android.systemui' } }), e => e.code === 'PROTECTED_PACKAGE');
 });
 
+test('DEVICE COMMAND companion app is protected from self-disable', () => {
+  assert.equal(classifyPackage({ packageName: 'africa.izakhono.devicecommand', isSystem: false }).recommendation, 'keep');
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'africa.izakhono.devicecommand', isSystem: false, managementProfile: 'personal_owner' } }), e => e.code === 'PROTECTED_PACKAGE');
+});
+
 test('unreviewed system apps cannot be directly disabled or uninstalled', () => {
   assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.vendor.preload', isSystem: true } }), e => e.code === 'SYSTEM_APP_REQUIRES_REVIEW');
 });
@@ -41,8 +46,11 @@ test('read-only actions can be queued without destructive approval', () => {
   assert.equal(dispatchApprovedProposal(proposal, { deviceId: base.deviceId }).state, 'dispatched');
 });
 
-test('app disabling is restricted to corporate-managed devices', () => {
-  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal' } }), e => e.code === 'ENTERPRISE_MANAGEMENT_REQUIRED');
-  const proposal = createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'corporate_managed' } });
-  assert.equal(proposal.state, 'pending_approval');
+test('disable and re-enable require owner profile, user app and explicit approval', () => {
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal' } }), e => e.code === 'OWNER_PROFILE_REQUIRED');
+  assert.throws(() => createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: true, managementProfile: 'personal_owner' } }), e => e.code === 'SYSTEM_APP_REQUIRES_REVIEW');
+  const disable = createProposal({ ...base, actionType: 'APP_DISABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal_owner' } });
+  assert.equal(disable.state, 'pending_approval');
+  const enable = createProposal({ ...base, actionType: 'APP_ENABLE', payload: { packageName: 'com.example.app', isSystem: false, managementProfile: 'personal_owner' } });
+  assert.equal(enable.state, 'pending_approval');
 });

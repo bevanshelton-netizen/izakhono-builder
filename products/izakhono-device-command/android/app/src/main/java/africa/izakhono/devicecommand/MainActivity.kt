@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.StatFs
@@ -25,6 +26,9 @@ import java.util.concurrent.Executors
  */
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
+    private lateinit var shizukuStatus: TextView
+    private lateinit var shizukuAdapter: ShizukuPackageAdapter
+    private lateinit var auditTrail: DeviceCommandAuditTrail
     private val executor = Executors.newSingleThreadExecutor()
     private val protectedPackages = setOf(
         "android", "com.android.settings", "com.android.systemui",
@@ -46,6 +50,10 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         setContentView(scroll)
+        auditTrail = DeviceCommandAuditTrail(this)
+        shizukuAdapter = ShizukuPackageAdapter(this) { message ->
+            runOnUiThread { if (::shizukuStatus.isInitialized) shizukuStatus.text = message }
+        }
         heading("IZAKHONO")
         heading("DEVICE COMMAND")
         line("LOCAL DEVICE INSPECTION · OWNER CONTROL")
@@ -60,6 +68,22 @@ class MainActivity : Activity() {
             setOnClickListener { showPairingDialog(this) }
         }
         content.addView(pairButton)
+        section("Optional Shizuku / Sui adapter")
+        shizukuStatus = TextView(this).apply {
+            text = "Not connected. Standard Android mode works without Shizuku."
+            textSize = 13f
+            setTextColor(0xFFF6F3EC.toInt())
+            setPadding(0, 8, 0, 8)
+        }
+        content.addView(shizukuStatus)
+        content.addView(Button(this).apply {
+            text = "Connect Shizuku / Sui (permission required)"
+            setOnClickListener { shizukuAdapter.connect() }
+        })
+        content.addView(Button(this).apply {
+            text = "View local encrypted action audit"
+            setOnClickListener { showAuditLog() }
+        })
         section("Storage")
         val stat = StatFs(filesDir.absolutePath)
         val free = stat.availableBytes / (1024L * 1024L * 1024L)
@@ -71,6 +95,10 @@ class MainActivity : Activity() {
         section("Applications")
         line("Inventory is read locally. System apps are marked for review, never automatically removed.")
         val apps = packageManager.getInstalledApplications(0).sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
+        val userAppCount = apps.count { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+        val systemAppCount = apps.size - userAppCount
+        line("Inventory summary: ${apps.size} applications · $userAppCount user-installed · $systemAppCount system/review")
+        line("Only user-installed apps can be disabled in this release. Protected system and launcher packages are excluded.")
         apps.forEach { app ->
             val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             val label = packageManager.getApplicationLabel(app).toString()
@@ -91,11 +119,57 @@ class MainActivity : Activity() {
             row.addView(title)
             row.addView(packageName)
             if (!isSystem && app.packageName != packageNameForSelf() && app.packageName !in protectedPackages) {
-                val button = Button(this).apply {
+                val uninstallButton = Button(this).apply {
                     text = "Request uninstall"
                     setOnClickListener { openSystemUninstall(app.packageName) }
                 }
-                row.addView(button)
+                row.addView(uninstallButton)
+                val currentState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
+                val enabled = currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+                var appEnabled = enabled
+                lateinit var toggleButton: Button
+                toggleButton = Button(this).apply {
+                    text = if (appEnabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
+                    setOnClickListener {
+                        val disabling = appEnabled
+                        val actionLabel = if (disabling) "disable" else "re-enable"
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(if (disabling) "Disable this application?" else "Re-enable this application?")
+                            .setMessage("You are approving a local $actionLabel action for $label ($packageName). Only user-installed apps are eligible. Disabling may affect features that depend on this app.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton(if (disabling) "Approve disable" else "Approve re-enable") { _, _ ->
+                                executor.execute {
+                                    val action = if (disabling) "APP_DISABLE" else "APP_ENABLE"
+                                    val beforeState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
+                                    val runtimeIdentity = shizukuAdapter.runtimeIdentity()
+                                    val result = shizukuAdapter.setPackageEnabled(app.packageName, !disabling)
+                                    val afterState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { beforeState }
+                                    val succeeded = if (disabling) result == "disabled" else result == "enabled"
+                                    if (succeeded) appEnabled = !disabling
+                                    try {
+                                        auditTrail.record(
+                                            action = action,
+                                            packageName = app.packageName,
+                                            runtimeIdentity = runtimeIdentity,
+                                            beforeState = beforeState,
+                                            afterState = afterState,
+                                            result = result
+                                        )
+                                    } catch (auditError: Exception) {
+                                        runOnUiThread {
+                                            Toast.makeText(this@MainActivity, "Action result: $result. Audit write failed: ${auditError.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                    runOnUiThread {
+                                        if (succeeded) toggleButton.text = if (appEnabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
+                                        Toast.makeText(this@MainActivity, "$action · $result", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                            .show()
+                    }
+                }
+                row.addView(toggleButton)
             }
             content.addView(row)
             divider()
@@ -159,6 +233,21 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun showAuditLog() {
+        val entries = try { auditTrail.readRecent(50) } catch (error: Exception) {
+            Toast.makeText(this, "Audit log unavailable: ${error.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        val message = if (entries.isEmpty()) "No package actions have been recorded on this device." else entries.joinToString("\n\n") { entry ->
+            "${entry.optString("timestamp")}\n${entry.optString("action")} · ${entry.optString("package")}\n${entry.optString("result")} · ${entry.optString("runtime")}"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Encrypted local action audit")
+            .setMessage(message)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
     private fun packageNameForSelf() = applicationContext.packageName
 
     private fun openSystemUninstall(packageName: String) {
@@ -168,6 +257,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         executor.shutdownNow()
+        shizukuAdapter.close()
         super.onDestroy()
     }
 
