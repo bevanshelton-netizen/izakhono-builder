@@ -102,18 +102,22 @@ export class PostgresCommandQueue {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `UPDATE public.device_commands SET status = 'expired'
+      const expired = await client.query(
+        `UPDATE public.device_commands SET status = 'expired', lease_expires_at = NULL
           WHERE organisation_id = $1 AND device_id = $2
-            AND status IN ('queued','in_flight') AND expires_at <= $3`,
+            AND status IN ('queued','in_flight') AND expires_at <= $3
+          RETURNING id, proposal_id`,
         [organisationId, deviceId, now]
       );
-      await client.query(
+      await this.failExpiredProposals(client, expired.rows, now);
+      const exhausted = await client.query(
         `UPDATE public.device_commands SET status = 'expired', lease_expires_at = NULL
           WHERE organisation_id = $1 AND device_id = $2 AND status = 'in_flight'
-            AND lease_expires_at <= $3 AND delivery_attempts >= $4`,
+            AND lease_expires_at <= $3 AND delivery_attempts >= $4
+          RETURNING id, proposal_id`,
         [organisationId, deviceId, now, this.maxAttempts]
       );
+      await this.failExpiredProposals(client, exhausted.rows, now);
       const claimed = await client.query(
         `WITH candidate AS (
            SELECT c.id
@@ -226,14 +230,50 @@ export class PostgresCommandQueue {
     );
   }
 
+  async failExpiredProposals(client, commands, now) {
+    for (const command of commands) {
+      const updated = await client.query(
+        `UPDATE public.action_proposals
+            SET state = 'failed', completed_at = $2,
+                result_json = $3::jsonb
+          WHERE id = $1 AND state = 'dispatched'
+          RETURNING organisation_id, device_id`,
+        [command.proposal_id, now, json({ outcome: 'failed', summary: 'Command expired before device acknowledgement.' })]
+      );
+      const proposal = updated.rows[0];
+      if (proposal) {
+        await this.insertAudit(client, {
+          organisationId: proposal.organisation_id,
+          actorId: 'system:device-command-queue',
+          deviceId: proposal.device_id,
+          eventType: 'action.delivery_expired',
+          subjectId: command.proposal_id,
+          details: { commandId: command.id, state: 'failed' },
+          createdAt: now
+        });
+      }
+    }
+  }
+
   async expireOld(now = new Date().toISOString()) {
-    const result = await this.pool.query(
-      `UPDATE public.device_commands
-          SET status = 'expired', lease_expires_at = NULL
-        WHERE status IN ('queued','in_flight') AND expires_at <= $1
-        RETURNING id`,
-      [now]
-    );
-    return result.rowCount || 0;
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const expired = await client.query(
+        `UPDATE public.device_commands
+            SET status = 'expired', lease_expires_at = NULL
+          WHERE status IN ('queued','in_flight') AND expires_at <= $1
+          RETURNING id, proposal_id`,
+        [now]
+      );
+      await this.failExpiredProposals(client, expired.rows, now);
+      await client.query('COMMIT');
+      return expired.rowCount || 0;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }
