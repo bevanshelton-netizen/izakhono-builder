@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createPostgrestFieldStore } from "./postgrest-store.mjs";
 
 const ALLOWED_EVENTS = new Set(["customer.created", "visit.planned", "visit.completed", "order.draft"]);
+const ALLOWED_FIELD_ROLES = new Set(["owner", "admin", "manager", "field_rep", "rep"]);
 const MAX_BODY = 512 * 1024;
 const clean = (value, max = 160) => String(value ?? "").trim().slice(0, max);
 const sha256 = value => crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -71,8 +72,26 @@ function cookieValue(header, name) {
 
 function parseIdentityMap(value) {
   if (!value) return [];
-  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  let parsed;
+  try { parsed = typeof value === "string" ? JSON.parse(value) : value; }
+  catch { throw new Error("FIELD_IDENTITY_MAP must be valid JSON"); }
   if (!Array.isArray(parsed)) throw new Error("FIELD_IDENTITY_MAP must be a JSON array");
+  for (const [index, row] of parsed.entries()) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error(`FIELD_IDENTITY_MAP entry ${index} must be an object`);
+    }
+    for (const key of ["principal_id", "tenant_id", "entity_id", "platform_id", "role"]) {
+      if (typeof row[key] !== "string" || !row[key].trim()) {
+        throw new Error(`FIELD_IDENTITY_MAP entry ${index} requires a non-empty string ${key}`);
+      }
+    }
+    if (row.entity_id.trim() === "*" || row.platform_id.trim() === "*") {
+      throw new Error(`FIELD_IDENTITY_MAP entry ${index} must use an explicit entity and platform scope`);
+    }
+    if (!ALLOWED_FIELD_ROLES.has(row.role.trim().toLowerCase())) {
+      throw new Error(`FIELD_IDENTITY_MAP entry ${index} has an unsupported FIELD role`);
+    }
+  }
   return parsed;
 }
 
@@ -136,7 +155,8 @@ export function createFortressResolver({ identityUrl, identityMap, fetchImpl = f
       return null;
     }
     const principal = result?.valid === true ? result.principal : null;
-    if (!principal?.id || !principal.tenantId) return null;
+    if (typeof principal?.id !== "string" || !principal.id.trim() ||
+        typeof principal.tenantId !== "string" || !principal.tenantId.trim()) return null;
     const matchingMappings = mappings.filter(row => row.principal_id === principal.id && row.tenant_id === principal.tenantId);
     if (matchingMappings.length !== 1) return null;
     const [mapping] = matchingMappings;
