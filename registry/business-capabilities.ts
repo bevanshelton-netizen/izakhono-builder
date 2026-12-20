@@ -27,10 +27,10 @@ const C = (
  * or live. Promotion requires test and release evidence.
  */
 export const BUSINESS_CAPABILITIES: BusinessCapability[] = [
-  C("company-formation", "Company formation", "ZenBusiness", ["identity", "workflow", "documents"], ["CIPC-first; legal filing requires owner approval"]),
-  C("tax-identity", "Tax identity and compliance", "IRS EIN", ["identity", "workflow", "documents"], ["SARS-first; EIN is US-specific"]),
+  C("company-formation", "Company formation", "ZenBusiness", ["identity", "workflow", "data"], ["CIPC-first; legal filing requires owner approval"]),
+  C("tax-identity", "Tax identity and compliance", "IRS EIN", ["identity", "workflow", "data"], ["SARS-first; EIN is US-specific"]),
   C("business-verification", "Business identity and verification", "D&B DUNS", ["identity", "trust", "evidence"], ["No identifier issuance claim without authorised provider confirmation"]),
-  C("funding-readiness", "Funding readiness", "ROK Financial", ["finance", "analytics", "documents"], ["No guaranteed funding or fabricated no-document approval"]),
+  C("funding-readiness", "Funding readiness", "ROK Financial", ["analytics", "analytics", "data"], ["No guaranteed funding or fabricated no-document approval"]),
   C("name-and-domain-studio", "Name and domain studio", "Namelix", ["ai", "domain-registry", "search"], ["Trademark and domain availability require authoritative checks"]),
   C("creative-studio", "Creative studio", "Canva", ["content", "media", "storage"], ["Human approval before external publication"]),
   C("social-command", "Social command", "Hypefury", ["social", "growth", "analytics"], ["Use permitted platform publishing APIs"]),
