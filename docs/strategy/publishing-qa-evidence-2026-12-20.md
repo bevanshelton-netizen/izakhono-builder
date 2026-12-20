@@ -32,6 +32,15 @@ The Library supplied the named final publication assets and ReadMe. Read-only QA
 - Automated acceptance tests now assert all four purchase surfaces remain noindex, contain no direct payment links or instant-delivery promises, and show the approved prices where applicable.
 - No checkout is endorsed as working; no live transaction or revenue is claimed.
 
+
+
+## A RING DOESN'T MARRY YOU... COVENANT DOES!
+- Retrieved the assembled DOCX and publishing metadata file.
+- Existing 92-page trim QA candidate opens, is unencrypted and measures 432 × 648 pt (6 × 9 in).
+- Metadata contains suggested prices R79 / R129 / R249, but these are recommendations in the file, not confirmed owner-approved prices. No price is published or asserted.
+- Final ISBN-specific cover wrap and physical proof were not verified. ISBN status is not explicit in the inspected manuscript; confirm before retailer submission.
+- Current DOCX/metadata are editorial inputs, not final retailer-ready metadata until the author confirms the edition, price and final cover.
+
 ## Remaining manuscripts
 
 Targeted Library searches did not identify a canonical latest manuscript for:
