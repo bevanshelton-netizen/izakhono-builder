@@ -1,3 +1,4 @@
+import { createPublicKey, createHash } from 'node:crypto';
 import { createProposal, approveProposal, dispatchApprovedProposal, completeProposal, DeviceCommandError } from '../core.mjs';
 import { createPairingChallenge, hashPairingChallenge, verifyPairingProof } from '../security/pairing.mjs';
 
@@ -35,7 +36,7 @@ const readJson = async (request) => {
  * Authentication, tenant scope and persistence are deliberately injected:
  * this module never trusts organisation IDs or roles supplied by the client.
  */
-export function createDeviceCommandHandler({ auth, store, commandQueue, clock = () => new Date().toISOString() }) {
+export function createDeviceCommandHandler({ auth, store, commandQueue, fortressSigningKey, fortressKeyId, clock = () => new Date().toISOString() }) {
   if (!auth?.authenticate || !store) throw new Error('Authenticated identity and storage adapters are required.');
 
   async function audit(actor, deviceId, eventType, subjectId, details = {}) {
@@ -176,6 +177,17 @@ export function createDeviceCommandHandler({ auth, store, commandQueue, clock = 
     }
 
     try {
+      if (request.method === 'GET' && url.pathname === '/v1/security/fortress/public-key') {
+        if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
+        if (!fortressSigningKey || typeof fortressKeyId !== 'string' || !/^[A-Za-z0-9._-]{1,80}$/.test(fortressKeyId)) return json({ error: 'FORTRESS_SIGNING_KEY_NOT_CONFIGURED' }, 503);
+        try {
+          const publicKey = createPublicKey(fortressSigningKey);
+          if (publicKey.asymmetricKeyType !== 'rsa' || (publicKey.asymmetricKeyDetails?.modulusLength || 0) < 3072) return json({ error: 'FORTRESS_SIGNING_KEY_INVALID' }, 503);
+          const spki = publicKey.export({ type: 'spki', format: 'der' });
+          return json({ keyId: fortressKeyId, algorithm: 'RSA-PSS-SHA256', publicKeySpki: Buffer.from(spki).toString('base64url'), fingerprint: createHash('sha256').update(spki).digest('base64url') });
+        } catch { return json({ error: 'FORTRESS_SIGNING_KEY_INVALID' }, 503); }
+      }
+
       if (request.method === 'POST' && url.pathname === '/v1/devices/pairing-challenge') {
         if (!['owner','admin'].includes(actor.role)) return json({ error: 'FORBIDDEN' }, 403);
         if (typeof store.createPairingChallenge !== 'function') return json({ error: 'PAIRING_STORE_NOT_CONFIGURED' }, 503);
