@@ -109,11 +109,28 @@ class MainActivity : Activity() {
             row.addView(title)
             row.addView(packageName)
             if (!isSystem && app.packageName != packageNameForSelf() && app.packageName !in protectedPackages) {
-                val button = Button(this).apply {
+                val uninstallButton = Button(this).apply {
                     text = "Request uninstall"
                     setOnClickListener { openSystemUninstall(app.packageName) }
                 }
-                row.addView(button)
+                row.addView(uninstallButton)
+                val currentState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
+                val enabled = currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER && currentState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+                val toggleButton = Button(this).apply {
+                    text = if (enabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
+                    setOnClickListener {
+                        val action = if (enabled) "disable" else "re-enable"
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(if (enabled) "Disable this application?" else "Re-enable this application?")
+                            .setMessage("You are approving a local $action action for $label ($packageName). Only user-installed apps are eligible. Disabling may affect features that depend on this app.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton(if (enabled) "Approve disable" else "Approve re-enable") { _, _ ->
+                                shizukuAdapter.setPackageEnabled(app.packageName, !enabled)
+                            }
+                            .show()
+                    }
+                }
+                row.addView(toggleButton)
             }
             content.addView(row)
             divider()
