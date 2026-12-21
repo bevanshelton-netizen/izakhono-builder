@@ -18,7 +18,7 @@ class ControlPlaneExecutor(Executor):
             "mail.draft": "mail.draft",
             "provision.plan": "provision.plan",
         }
-        kind = mapping.get(task.capability, "ai.complete")
+        kind = mapping.get(task.capability)
         if kind is None:
             return TaskResult(task.id, TaskStatus.FAILED, agent.id, error=f"no control-plane route for {task.capability}")
 

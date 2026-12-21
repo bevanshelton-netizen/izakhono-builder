@@ -1,12 +1,8 @@
 name: Deploy IZAKHONO PAY Sandbox
 
 on:
+  # External sandbox provisioning is manual-only; never deploy on a merge/push.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'products/izakhono-pay/**'
-      - '.github/workflows/izakhono-pay-sandbox-deploy.yml'
 
 permissions:
   contents: read

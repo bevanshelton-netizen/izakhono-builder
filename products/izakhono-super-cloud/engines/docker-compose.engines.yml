@@ -1,11 +1,52 @@
 services:
+  state-volume-init:
+    image: alpine:3.20
+    user: "0:0"
+    command: ["sh", "-c", "chown -R 10001:10001 /node-state /scheduler-state"]
+    volumes:
+      - node-agent-state:/node-state
+      - scheduler-engine-state:/scheduler-state
+    restart: "no"
+
+  state-ops:
+    image: alpine:3.20
+    profiles: [ops]
+    user: "0:0"
+    entrypoint: ["sh", "-ec"]
+    command: ["echo state-ops-ready"]
+    network_mode: none
+    volumes:
+      - node-agent-state:/node-state
+      - scheduler-engine-state:/scheduler-state
+      - ${STATE_BACKUP_DIR:-./backups}:/backups
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    tmpfs: [/tmp:rw,noexec,nosuid,size:64m]
+    restart: "no"
+
   scheduler-engine:
     image: node:22-alpine
     working_dir: /app
     command: node server.mjs
-    volumes: ["./scheduler-engine:/app:ro"]
-    environment: ["PORT=8192"]
-    ports: ["8192:8192"]
+    volumes: ["./scheduler-engine:/app:ro", "scheduler-engine-state:/var/lib/scheduler-engine"]
+    environment:
+      PORT: 8192
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+      NODE_AGENT_URL: http://node-agent:8193
+      NODE_AGENT_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+      NODE_REGION: za-jhb-01
+      DATA_DIR: /var/lib/scheduler-engine
+    user: "10001:10001"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8192:8192"]
+    depends_on:
+      state-volume-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   deployment-engine:
@@ -13,20 +54,39 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./deployment-engine:/app:ro"]
-    environment: ["PORT=8191"]
-    ports: ["8191:8191"]
+    environment:
+      PORT: 8191
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8191:8191"]
     restart: unless-stopped
 
   node-agent:
     image: node:22-alpine
     working_dir: /app
     command: node server.mjs
-    volumes: ["./node-agent:/app:ro"]
+    volumes: ["./node-agent:/app:ro", "node-agent-state:/var/lib/node-agent"]
     environment:
-      - PORT=8193
-      - NODE_REGION=za-jhb-01
-      - CAPACITY_CLASS=owned
-    ports: ["8193:8193"]
+      PORT: 8193
+      HOST: 0.0.0.0
+      OCI_RUNTIME_ENABLED: ${OCI_RUNTIME_ENABLED:-false}
+      DATA_DIR: /var/lib/node-agent
+      NODE_REGION: za-jhb-01
+      CAPACITY_CLASS: owned
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8193:8193"]
+    depends_on:
+      state-volume-init:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   domain-engine:
@@ -34,8 +94,15 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./domain-engine:/app:ro"]
-    environment: ["PORT=8194"]
-    ports: ["8194:8194"]
+    environment:
+      PORT: 8194
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8194:8194"]
     restart: unless-stopped
 
   policy-engine:
@@ -43,6 +110,17 @@ services:
     working_dir: /app
     command: node server.mjs
     volumes: ["./policy-engine:/app:ro"]
-    environment: ["PORT=8195"]
-    ports: ["8195:8195"]
+    environment:
+      PORT: 8195
+      SUPER_CLOUD_ADMIN_TOKEN: ${SUPER_CLOUD_ADMIN_TOKEN:?set SUPER_CLOUD_ADMIN_TOKEN}
+    user: "10001:10001"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=8m]
+    ports: ["127.0.0.1:8195:8195"]
     restart: unless-stopped
+
+volumes:
+  node-agent-state:
+  scheduler-engine-state:
