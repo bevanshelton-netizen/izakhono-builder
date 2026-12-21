@@ -180,6 +180,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/healthz":
             return self.send_json(200, {"ok": True, "service": "izakhono-sentinel"})
+        if self.path == "/console":
+            try:
+                body = (ROOT / "console.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            except OSError:
+                return self.send_json(503, {"error": "console_unavailable"})
         if not self.authorized():
             return self.send_json(401, {"error": "unauthorized"})
         if self.path == "/api/v1/status":
@@ -218,12 +230,26 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not_found"})
 
 
+def scheduler_loop():
+    """Run configured probes continuously; the interval is bounded by policy."""
+    while True:
+        try:
+            config = load_config()
+            run_probes()
+            interval = max(15, min(int(config.get("interval_seconds", 60)), 3600))
+        except Exception as exc:
+            append_event({"type": "SCHEDULER_ERROR", "error": str(exc)[:300]})
+            interval = 60
+        time.sleep(interval)
+
+
 def main():
     if not TOKEN or len(TOKEN) < 24:
         raise SystemExit("Set IZAKHONO_SENTINEL_TOKEN to a random secret of at least 24 characters")
     load_config()
+    threading.Thread(target=scheduler_loop, name="sentinel-scheduler", daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"IZAKHONO SENTINEL listening on {HOST}:{PORT}; configured monitoring is read-only")
+    print(f"IZAKHONO SENTINEL listening on {HOST}:{PORT}; continuous read-only monitoring enabled")
     server.serve_forever()
 
 
