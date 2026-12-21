@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { FaisReadyFulfillment } from "./fulfillment-engine.mjs";
+
+function fixture({ notifyFails = false } = {}) {
+  const state = { entitlements: new Map(), sent: [], failed: [], activated: [] };
+  const store = {
+    async createPendingEntitlement(input) {
+      if (state.entitlements.has(input.paymentReference)) {
+        const old = state.entitlements.get(input.paymentReference);
+        return { created: false, id: old.id };
+      }
+      const record = { ...input, id: "ent_1", status: "pending_activation" };
+      state.entitlements.set(input.paymentReference, record);
+      return { created: true, id: record.id };
+    },
+    async markNotificationSent(id) { state.sent.push(id); },
+    async markNotificationFailed(id) { state.failed.push(id); },
+    async consumeActivationCode(input) { state.activated.push(input); return true; },
+    async revokeByPaymentReference(reference, details) { state.revoked = { reference, details }; return true; },
+  };
+  const notifier = {
+    async sendCourseAccess(message) {
+      if (notifyFails) throw new Error("mail unavailable");
+      state.mail = message;
+    },
+  };
+  const service = new FaisReadyFulfillment({
+    store, notifier, pepper: "a".repeat(40),
+    clock: () => new Date("2026-12-10T10:00:00.000Z"),
+    codeGenerator: () => "123456789012",
+  });
+  const order = {
+    productId: "RE5_COMPLETE", paymentReference: "FR-ORDER-1", providerPaymentId: "IK-PAYLINK-1",
+    amountMinor: 29900, currency: "ZAR", email: "learner@example.org",
+  };
+  const payment = {
+    status: "paid", provider: "ikhokha", providerPaymentId: "IK-PAYLINK-1", signatureVerified: true, referenceMatched: true,
+    amountMatched: true, currencyMatched: true, settlementReconciled: true,
+    externalTransactionId: "FR-ORDER-1",
+  };
+  return { service, state, order, payment };
+}
+
+test("rejects any payment without all independent verification gates", async () => {
+  const { service, order, payment, state } = fixture();
+  for (const key of ["signatureVerified", "referenceMatched", "amountMatched", "currencyMatched", "settlementReconciled"]) {
+    await assert.rejects(() => service.issueAfterVerifiedPayment({
+      order, payment: { ...payment, [key]: false },
+    }));
+  }
+  assert.equal(state.entitlements.size, 0);
+  assert.equal(state.mail, undefined);
+});
+
+test("creates a pending RE5 entitlement and emails a short-lived one-time code", async () => {
+  const { service, order, payment, state } = fixture();
+  const result = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(result.status, "ACCESS_EMAIL_SENT");
+  assert.equal(state.mail.to, "learner@example.org");
+  assert.equal(state.mail.activationCode, "123456789012");
+  assert.equal(state.mail.expiresAt, "2026-12-10T10:15:00.000Z");
+  assert.equal(state.sent.length, 1);
+  assert.equal(state.entitlements.get("FR-ORDER-1").activationCodeHash.includes("123456789012"), false);
+  assert.equal(JSON.stringify(result).includes("123456789012"), false);
+});
+
+test("ignores duplicate payment notifications without sending another code", async () => {
+  const { service, order, payment, state } = fixture();
+  await service.issueAfterVerifiedPayment({ order, payment });
+  const duplicate = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(duplicate.status, "DUPLICATE_IGNORED");
+  assert.equal(state.sent.length, 1);
+});
+
+test("does not report access delivered when email fails", async () => {
+  const { service, order, payment, state } = fixture({ notifyFails: true });
+  const result = await service.issueAfterVerifiedPayment({ order, payment });
+  assert.equal(result.status, "DELIVERY_FAILED_ALERT_REQUIRED");
+  assert.equal(state.failed.length, 1);
+  assert.equal(state.sent.length, 0);
+});
+
+test("activation delegates atomic one-time consumption and limits attempts", async () => {
+  const { service, state } = fixture();
+  const result = await service.activate({ email: "learner@example.org", activationCode: "123456789012" });
+  assert.equal(result.activated, true);
+  assert.equal(state.activated[0].maxAttempts, 5);
+  assert.equal(state.activated[0].now, "2026-12-10T10:00:00.000Z");
+});
+
+test("refund revokes entitlement by exact payment reference", async () => {
+  const { service, state } = fixture();
+  await service.revokeForRefund("FR-ORDER-1");
+  assert.equal(state.revoked.reference, "FR-ORDER-1");
+});
+
+test("rejects a different payment provider or payment-link ID", async () => {
+  const { service, order, payment, state } = fixture();
+  await assert.rejects(() => service.issueAfterVerifiedPayment({
+    order, payment: { ...payment, provider: "other-provider" },
+  }));
+  await assert.rejects(() => service.issueAfterVerifiedPayment({
+    order, payment: { ...payment, providerPaymentId: "IK-OTHER" },
+  }));
+  assert.equal(state.entitlements.size, 0);
+  assert.equal(state.mail, undefined);
+});
