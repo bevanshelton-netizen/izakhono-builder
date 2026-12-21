@@ -1,0 +1,18 @@
+{
+  "schema": "izakhono.portfolio.visual-profiles/v1",
+  "standard": "design-system/PORTFOLIO-VISUAL-EXCELLENCE-STANDARD.md",
+  "sharedEngine": "@izakhono/visual-engine",
+  "typography": {"display":"Syne","body":"Plus Jakarta Sans","fallback":"system-ui"},
+  "profiles": [
+    {"id":"african-futurist","family":"IZAKHONO","visual":"premium African-futurist, metallic gold, electric blue, cinematic lighting","preserve":"approved IZAKHONO identity; private workspace stays private"},
+    {"id":"entertainment-cinematic","family":"Entertainment","visual":"cinematic key art, large image-led hero, film and programme rails","preserve":"separate network identities, editorial controls and content rights"},
+    {"id":"education-teal","family":"Education","visual":"teal blue, teal green and gold; bright human-centred imagery","preserve":"Edu-Build logo and established palette; no navy primary"},
+    {"id":"music-vibrant","family":"Music and culture","visual":"artist-led, vibrant, performance photography and rich media cards","preserve":"artist identity and music/content rights"},
+    {"id":"fintech-trust","family":"Financial and professional","visual":"clean trust-led professional interface, strong legibility","preserve":"accurate regulated disclosures and no misleading performance claims"},
+    {"id":"security-command","family":"Security","visual":"precision command interface, dark graphite and restrained signal colours","preserve":"no sensitive operations data in public graphics"},
+    {"id":"luxury-fashion","family":"Fashion and lifestyle","visual":"luxury editorial photography and product-detail storytelling","preserve":"approved crests, logos and product details"},
+    {"id":"semantic-static","family":"Universal fallback","visual":"fast semantic static interface","preserve":"all content and interactions remain usable without motion or WebGL"}
+  ],
+  "imagePolicy": {"rightsClearedOnly":true,"assetRegisterRequired":true,"altTextRequired":true,"responsiveFormats":["AVIF","WebP"],"ratios":{"cinema":"21:9","video":"16:9","editorial":"3:2","portrait":"4:5","avatar":"1:1"},"noWatermarks":true,"noFabricatedProof":true},
+  "acceptance": {"lighthouseTarget":90,"wcag":"2.2 AA","minimumViewportWidth":320,"maximumLayoutShift":0.1,"noBrokenImages":true,"visualRegressionRequired":true,"perProductPromotion":true}
+}
