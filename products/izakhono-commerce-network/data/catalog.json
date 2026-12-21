@@ -1,0 +1,14 @@
+{
+  "schema": "izakhono.commerce.catalog.v1",
+  "currency": "ZAR",
+  "lastSupplierSync": null,
+  "products": [],
+  "policy": {
+    "onlyApprovedSuppliers": true,
+    "onlySampleTestedProducts": true,
+    "requireCurrentLandedCost": true,
+    "requireStockEvidence": true,
+    "requireShippingAndReturns": true,
+    "noUnverifiedProductsPublished": true
+  }
+}
