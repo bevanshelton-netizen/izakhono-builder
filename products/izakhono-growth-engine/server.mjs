@@ -3,11 +3,22 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { PAGE_REGISTRY, validateRevenueEvent, summarizeRevenueEvents, getPublicProofs } from "./revenue.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const PORT=Number(process.env.PORT||8096);
 const DATA_DIR=process.env.GROWTH_DATA_DIR||path.join(__dirname,".data");
 const LEADS_FILE=path.join(DATA_DIR,"leads.json");
+const REVENUE_FILE=path.join(DATA_DIR,"revenue-events.json");
+const IK_ORDERS_FILE=path.join(DATA_DIR,"ikhokha-orders.json");
+const IK_APPID=process.env.IK_APPID||"";
+const IK_APPSECRET=process.env.IK_APPSECRET||"";
+const IK_ENTITY_ID=process.env.IK_ENTITY_ID||"";
+const IK_MODE=process.env.IK_MODE||"";
+const PUBLIC_BASE_URL=(process.env.GROWTH_PUBLIC_BASE_URL||"").replace(/\/$/,"");
+const IK_API_URL="https://api.ikhokha.com/public-api/v1/api/payment";
+const IK_CALLBACK_PATH="/api/payments/ikhokha/callback";
+const IK_CALLBACK_URL=PUBLIC_BASE_URL+IK_CALLBACK_PATH;
 const ADMIN_TOKEN=process.env.GROWTH_ADMIN_TOKEN||"";
 const CRM_URL=(process.env.CRM_URL||"").replace(/\/$/,"");
 const CRM_TOKEN=process.env.CRM_INGEST_TOKEN||"";
@@ -26,6 +37,16 @@ function json(res,status,data){res.writeHead(status,{"content-type":"application
 async function readBody(req){let s="";for await(const c of req){s+=c;if(Buffer.byteLength(s)>262144)throw Object.assign(new Error("payload too large"),{status:413})}if(!s)return{};try{return JSON.parse(s)}catch{throw Object.assign(new Error("invalid json"),{status:400})}}
 async function readLeads(){try{const x=JSON.parse(await fs.readFile(LEADS_FILE,"utf8"));return Array.isArray(x)?x:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
 async function writeLeads(x){const tmp=LEADS_FILE+".tmp";await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,LEADS_FILE)}
+
+async function readArray(file){try{const x=JSON.parse(await fs.readFile(file,"utf8"));return Array.isArray(x)?x:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
+async function writeArray(file,x){const tmp=file+".tmp";await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,file)}
+const readRevenueEvents=()=>readArray(REVENUE_FILE);
+const writeRevenueEvents=x=>writeArray(REVENUE_FILE,x);
+const readIkOrders=()=>readArray(IK_ORDERS_FILE);
+const writeIkOrders=x=>writeArray(IK_ORDERS_FILE);
+function ikSignature(pathname,body){const payload=pathname+JSON.stringify(body);const escaped=payload.replace(/[\\"']/g,"\\function isAdmin(req){").replace(/\u0000/g,"\\0");return crypto.createHmac("sha256",IK_APPSECRET.trim()).update(escaped,"utf8").digest("hex")}
+function safeEqualHex(a,b){if(typeof a!=="string"||typeof b!=="string"||!/^[a-f0-9]{64}$/i.test(a)||!/^[a-f0-9]{64}$/i.test(b))return false;return crypto.timingSafeEqual(Buffer.from(a,"hex"),Buffer.from(b,"hex"))}
+
 function isAdmin(req){const raw=req.headers.authorization||"";return Boolean(ADMIN_TOKEN)&&raw===("Bearer "+ADMIN_TOKEN)}
 function getCampaign(slug){return campaigns.campaigns.find(x=>x.slug===slug)}
 const PUBLIC_READY_MODES=new Set(["DIRECT_OUTREACH_READY","VERIFIED_PUBLIC_CTA","VERIFIED_FREE_ACQUISITION_ONLY"]);
@@ -173,6 +194,13 @@ export async function handler(req,res){
   try{
     const url=new URL(req.url,`http://${req.headers.host||"localhost"}`);
     if(req.method==="GET"&&url.pathname==="/health")return json(res,200,{ok:true,service:"izakhono-growth-engine",version:"0.2.0",owned_first:true,crm_adapter:Boolean(CRM_URL&&CRM_TOKEN),public_live_verified:false});
+
+    if(req.method==="GET"&&url.pathname==="/api/revenue/dashboard"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const events=await readRevenueEvents();return json(res,200,{pages:PAGE_REGISTRY,summary:summarizeRevenueEvents(events),event_count:events.length,ikhokha_configured:Boolean(IK_APPID&&IK_APPSECRET&&IK_ENTITY_ID&&IK_MODE&&PUBLIC_BASE_URL),verification_note:"Provider-confirmed entries are created only from a verified iKhokha callback."})}
+    if(req.method==="GET"&&url.pathname==="/api/revenue/events"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});return json(res,200,{items:await readRevenueEvents()})}
+    if(req.method==="POST"&&url.pathname==="/api/revenue/events"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const input=await readBody(req),validated=validateRevenueEvent(input);if(!validated.ok)return json(res,400,{error:validated.error});const events=await readRevenueEvents(),event={...validated.event,id:uid("rev"),recorded_at:now()};events.push(event);await writeRevenueEvents(events);return json(res,201,{ok:true,event:{id:event.id,property:event.property,type:event.type,amount_minor:event.amount_minor,currency:event.currency,verification_status:event.verification_status}})}
+    if(req.method==="POST"&&url.pathname==="/api/checkout/ikhokha"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});if(!IK_APPID||!IK_APPSECRET||!IK_ENTITY_ID||!IK_MODE||!PUBLIC_BASE_URL)return json(res,503,{error:"iKhokha credentials, mode and public base URL must be configured"});const x=await readBody(req),property=clean(x.property,64),offer=clean(x.offer,100),amount=Number(x.amount);if(!PAGE_REGISTRY.some(p=>p.slug===property))return json(res,400,{error:"unknown portfolio property"});if(!offer||!Number.isFinite(amount)||amount<=0||amount>10000000)return json(res,400,{error:"valid offer and amount are required"});const orderId=uid("ik"),externalTransactionID=orderId,amountMinor=Math.round(amount*100),body={entityID:IK_ENTITY_ID,externalEntityID:property,amount:amountMinor,currency:"ZAR",requesterUrl:PUBLIC_BASE_URL,description:offer.slice(0,120),paymentReference:orderId,mode:IK_MODE,externalTransactionID,urls:{callbackUrl:IK_CALLBACK_URL,successPageUrl:PUBLIC_BASE_URL+"/payment/success",failurePageUrl:PUBLIC_BASE_URL+"/payment/failure",cancelUrl:PUBLIC_BASE_URL+"/payment/cancel"}};const requestBody=JSON.stringify(body),path="/public-api/v1/api/payment",signature=crypto.createHmac("sha256",IK_APPSECRET.trim()).update(path+requestBody,"utf8").digest("hex");const response=await fetch(IK_API_URL,{method:"POST",headers:{"content-type":"application/json","accept":"application/json","IK-APPID":IK_APPID.trim(),"IK-SIGN":signature},body:requestBody});const result=await response.json().catch(()=>({}));if(!response.ok||result.responseCode!=="00"||!result.paylinkUrl||!result.paylinkID)return json(res,502,{error:"iKhokha did not return a usable payment link",provider_response_code:clean(result.responseCode,40)});const orders=await readIkOrders();orders.push({id:orderId,property,offer,amount_minor:amountMinor,currency:"ZAR",external_transaction_id:externalTransactionID,paylink_id:result.paylinkID,paylink_url:result.paylinkUrl,status:"pending",created_at:now()});await writeIkOrders(orders);return json(res,201,{ok:true,order_id:orderId,payment_url:result.paylinkUrl,status:"pending"})}
+    if(req.method==="POST"&&url.pathname===IK_CALLBACK_PATH){if(!IK_APPID||!IK_APPSECRET||!IK_CALLBACK_URL)return json(res,503,{error:"iKhokha callback is not configured"});const body=await readBody(req);delete body.text;const receivedApp=req.headers["ik-appid"]||"",receivedSign=req.headers["ik-sign"]||"";if(receivedApp!==IK_APPID||!safeEqualHex(ikSignature(new URL(IK_CALLBACK_URL).pathname,body),receivedSign))return json(res,403,{error:"invalid iKhokha callback signature"});const tx=clean(body.externalTransactionID,120),paylink=clean(body.paylinkID,120),orders=await readIkOrders(),order=orders.find(o=>o.external_transaction_id===tx&&o.paylink_id===paylink);if(!order)return json(res,404,{error:"payment order not found"});if(order.status==="paid")return json(res,200,{ok:true,duplicate:true});if(body.status!=="SUCCESS"||body.responseCode!=="00"){order.status="failed";order.provider_status=clean(body.status,30);order.updated_at=now();await writeIkOrders(orders);return json(res,200,{ok:true,status:"failed"})}order.status="paid";order.provider_status="SUCCESS";order.paid_at=now();await writeIkOrders(orders);const events=await readRevenueEvents();events.push({id:uid("rev"),property:order.property,offer:order.offer,type:"sale",amount_minor:order.amount_minor,currency:order.currency,payment_reference:order.external_transaction_id,verification_status:"provider_confirmed",public_consent:false,public_message:"",recorded_at:now(),provider:"iKhokha",provider_payment_id:order.paylink_id});await writeRevenueEvents(events);return json(res,200,{ok:true,status:"paid"})}
+    if(req.method==="GET"&&url.pathname==="/api/public/proof"){const property=clean(url.searchParams.get("property"),64);return json(res,200,{items:getPublicProofs(await readRevenueEvents(),property)})}
     if(req.method==="GET"&&url.pathname==="/api/campaigns")return json(res,200,campaigns);
     const launchPackMatch=url.pathname.match(/^\/api\/campaigns\/([^/]+)\/launch-pack$/);
     if(req.method==="GET"&&launchPackMatch){const campaign=getCampaign(decodeURIComponent(launchPackMatch[1]));if(!campaign)return json(res,404,{error:"campaign not found"});return json(res,200,launchPack(campaign))}
