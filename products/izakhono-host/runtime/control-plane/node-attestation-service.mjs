@@ -3,6 +3,7 @@ const CHALLENGE="izakhono.node-attestation-challenge/v1";
 const CONTRACT="izakhono.node-attestation/v1";
 const DIGEST=/^sha256:[a-f0-9]{64}$/;
 const KEY_ID=/^[A-Za-z0-9._:-]{1,128}$/;
+const FINGERPRINT=/^[a-f0-9]{64}$/;
 const MAX_TTL=60_000, CLOCK_SKEW=30_000;
 export class AttestationError extends Error {
   constructor(code,statusCode=400){super(code);this.name="AttestationError";this.code=code;this.statusCode=statusCode;}
@@ -36,7 +37,8 @@ export function createNodeAttestationService({store,authorizeOwner,clock=()=>Dat
     const signature=signatureBytes(input.signature);
     let valid=false;try{valid=crypto.verify(null,Buffer.from(json(s)),key.publicKeyPem,signature);}catch{}
     if(!valid)throw new AttestationError("signature_verification_failed",401);
-    if(!key.fingerprint||typeof key.fingerprint!=="string"||!s.evidence||s.evidence.health_verified!==true||s.evidence.security_verified!==true)throw new AttestationError("independent_attestation_evidence_required",401);
+    if(typeof key.fingerprint!=="string"||!FINGERPRINT.test(key.fingerprint))throw new AttestationError("active_node_key_fingerprint_invalid",401);
+    if(!s.evidence||s.evidence.health_verified!==true||s.evidence.security_verified!==true)throw new AttestationError("independent_attestation_evidence_required",401);
     const verifiedAt=new Date(now).toISOString(),attestation={contract:CONTRACT,challengeId,nodeId,keyId,keyFingerprint:key.fingerprint,workloadId:s.workloadId,environment:s.environment,releaseDigest:s.releaseDigest,nonce:s.nonce,evidence:canonical(s.evidence),statementDigest:crypto.createHash("sha256").update(json(s)).digest("hex"),statement:canonical(s),verifiedAt};
     // Must be a single durable DB transaction/CAS: consume only if unused+unexpired and insert evidence atomically.
     if(await store.consumeChallengeAndRecordAttestation({challengeId,nonce:c.nonce,consumedAt:verifiedAt,attestation})!==true)throw new AttestationError("challenge_replayed_or_raced",409);
