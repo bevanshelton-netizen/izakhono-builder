@@ -1,0 +1,34 @@
+name: FORTRESS Identity CI
+
+on:
+  pull_request:
+    paths:
+      - 'products/fortress-identity/**'
+      - '.github/workflows/fortress-identity-ci.yml'
+  push:
+    paths:
+      - 'products/fortress-identity/**'
+      - '.github/workflows/fortress-identity-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test identity session boundary
+        run: npx --yes tsx@4.20.3 products/fortress-identity/src/worker.test.ts
+      - name: Test OIDC protocol and cryptographic boundary
+        run: npx --yes tsx@4.20.3 products/fortress-identity/src/oidc.test.ts
+      - name: Test privileged MFA TOTP and encryption
+        run: npx --yes tsx@4.20.3 products/fortress-identity/src/mfa.test.ts
+      - name: Validate additive D1 migration chain
+        run: python products/fortress-identity/src/migrations.test.py
+      - name: Typecheck identity provider
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler products/fortress-identity/src/worker.ts products/fortress-identity/src/oidc.ts
