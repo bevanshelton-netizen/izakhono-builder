@@ -43,13 +43,20 @@ export function summarizeRevenueEvents(events = []) {
   const byProperty = new Map();
   for (const event of events) {
     if (!event || !Number.isInteger(event.amount_minor) || !/^[A-Z]{3}$/.test(event.currency || "")) continue;
-    const row = byProperty.get(event.property) || { property: event.property, currency: event.currency, sales: 0, refunds: 0, gross_minor: 0, refunds_minor: 0, net_minor: 0, confirmed: 0, awaiting_confirmation: 0 };
+    const row = byProperty.get(event.property) || { property: event.property, currency: event.currency, sales: 0, refunds: 0, gross_minor: 0, refunds_minor: 0, net_minor: 0, pending_minor: 0, confirmed: 0, awaiting_confirmation: 0 };
     if (row.currency !== event.currency) continue;
-    if (event.type === "sale") { row.sales++; row.gross_minor += event.amount_minor; }
-    if (event.type === "refund") { row.refunds++; row.refunds_minor += event.amount_minor; }
+    const confirmed = event.verification_status === "owner_confirmed" || event.verification_status === "provider_confirmed";
+    if (event.type === "sale") row.sales++;
+    if (event.type === "refund") row.refunds++;
+    if (confirmed) {
+      if (event.type === "sale") row.gross_minor += event.amount_minor;
+      if (event.type === "refund") row.refunds_minor += event.amount_minor;
+      row.confirmed++;
+    } else {
+      row.pending_minor += event.type === "refund" ? -event.amount_minor : event.amount_minor;
+      row.awaiting_confirmation++;
+    }
     row.net_minor = row.gross_minor - row.refunds_minor;
-    if (event.verification_status === "owner_confirmed" || event.verification_status === "provider_confirmed") row.confirmed++;
-    else row.awaiting_confirmation++;
     byProperty.set(event.property, row);
   }
   return [...byProperty.values()].sort((a, b) => b.net_minor - a.net_minor);
