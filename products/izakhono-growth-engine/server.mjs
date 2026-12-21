@@ -45,7 +45,6 @@ const readRevenueEvents=()=>readArray(REVENUE_FILE);
 const writeRevenueEvents=x=>writeArray(REVENUE_FILE,x);
 const readIkOrders=()=>readArray(IK_ORDERS_FILE);
 const writeIkOrders=x=>writeArray(IK_ORDERS_FILE);
-function safeEqualHex(a,b){if(typeof a!=="string"||typeof b!=="string"||!/^[a-f0-9]{64}$/i.test(a)||!/^[a-f0-9]{64}$/i.test(b))return false;return crypto.timingSafeEqual(Buffer.from(a,"hex"),Buffer.from(b,"hex"))}
 
 function isAdmin(req){const raw=req.headers.authorization||"";return Boolean(ADMIN_TOKEN)&&raw===("Bearer "+ADMIN_TOKEN)}
 function getCampaign(slug){return campaigns.campaigns.find(x=>x.slug===slug)}
