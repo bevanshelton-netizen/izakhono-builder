@@ -6,8 +6,10 @@ Reusable commercial layer and independently deployable owned service for IZAKHON
 
 Creator revenue administered through an IZAKHONO creator platform defaults to:
 
-- creator/rightsholder side: 90%
-- platform: 10%
+- creator/rightsholder side: 90% of the distributable base
+- platform: 10% of the distributable base
+
+The distributable base is receipts actually received, less only separately itemised, permitted direct deductions: refunds, chargebacks, actual processor fees, taxes legally collected/remitted and mandatory third-party rights/licensing costs directly attributable to the earning. Every deduction needs a reference and must be disclosed before opt-in. General operating overhead, marketing charges and hidden platform costs are not deductible from the creator share. The default fee override is blocked unless an approved written agreement reference is supplied.
 
 A different creator fee requires an approved written agreement reference.
 

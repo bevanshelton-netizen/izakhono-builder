@@ -10,7 +10,7 @@ on:
       - "src/index.ts"
       - ".github/workflows/creator-os-ci.yml"
   push:
-    branches: [main]
+    branches: [main, feat/izakhono-ai-vibe-20-foundation]
     paths:
       - "products/izakhono-artist-protect/**"
       - "products/izakhono-revenue/**"

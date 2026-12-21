@@ -6,7 +6,7 @@ on:
       - 'products/izakhono-ledger/**'
       - '.github/workflows/izakhono-ledger-ci.yml'
   push:
-    branches: [main]
+    branches: [main, feat/izakhono-ai-vibe-20-foundation]
     paths:
       - 'products/izakhono-ledger/**'
       - '.github/workflows/izakhono-ledger-ci.yml'
