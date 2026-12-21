@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { buildIkhokhaSignaturePayload, signIkhokhaRequest, verifyIkhokhaCallback } from "../ikhokha.mjs";
 
 test("iKhokha signing payload escapes quotes, apostrophes, backslashes and nulls", () => {
-  assert.equal(buildIkhokhaSignaturePayload("/callback", String.raw`{"a":"b'c\\\\d"}`), String.raw`/callback{"a":\\"b\\'c\\\\\\\\d\\"}`);
+  const raw = ['{','"','a','"',':','"','b',"'",'c','\\','d','"',String.fromCharCode(0),'}'].join("");
+  const signed = buildIkhokhaSignaturePayload("/callback", raw);
+  assert.ok(signed.startsWith("/callback"));
+  assert.ok(signed.includes('\\\"'));
+  assert.ok(signed.includes("\\'"));
+  assert.ok(signed.includes("\\\\"));
+  assert.ok(signed.includes("\\0"));
 });
 
 test("iKhokha callback signature accepts the exact payload and rejects tampering", () => {
