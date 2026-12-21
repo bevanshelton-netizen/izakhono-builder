@@ -45,6 +45,29 @@ This is the portfolio's original Zeely-class equivalent. It does **not** copy Ze
 
 Write/admin calls use `Authorization: Bearer $GROWTH_ADMIN_TOKEN`. A trusted internal scheduler may call `POST /api/leads/retry-crm` periodically; do not expose this administrative route publicly or configure an unapproved external scheduler. CRM intake is idempotent by the stable lead `external_ref`, so delivery retries do not create duplicate CRM activities or automation events.
 
+
+## Owned-page revenue and iKhokha checkout
+
+The portfolio revenue panel records sales and refunds per registered property. Only owner-attested or provider-confirmed entries contribute to confirmed net revenue; unconfirmed entries remain in a separate pending amount. Payment references are deduplicated by property and event type.
+
+iKhokha is integrated server-side through iK Pay API:
+- `POST /api/checkout/ikhokha` creates a payment link for a registered property and offer (admin token).
+- `POST /api/payments/ikhokha/callback` verifies the `ik-appid` and HMAC `ik-sign` callback, matches the stored external transaction and payment-link IDs, and records a provider-confirmed sale only for a successful callback.
+- `GET /api/revenue/dashboard` and `GET /api/revenue/events` require the admin token.
+- `GET /api/public/proof?property=<slug>` exposes only owner-confirmed sale messages with explicit public consent.
+
+Configure these secrets only in the private IZAKHONO runtime secret store:
+- `IK_APPID` — iKhokha Application ID.
+- `IK_APPSECRET` — iKhokha Application Secret; never place it in browser code or source control.
+- `IK_ENTITY_ID` — merchant/entity identifier required by the payment request.
+- `IK_MODE` — mode value approved for the merchant integration.
+- `GROWTH_PUBLIC_BASE_URL` — canonical public HTTPS origin used to construct callback and return URLs.
+- `GROWTH_ADMIN_TOKEN` — strong private owner/admin token.
+
+The callback URL registered with iKhokha must be exactly `https://<your-growth-engine-host>/api/payments/ikhokha/callback`. Keep payment API secrets out of chat, source code, client JavaScript, logs and screenshots. Do not enable live mode until iKhokha has approved the merchant credentials and a controlled test payment has passed. A payment success redirect alone never marks an order paid; the signed callback does.
+
+The current implementation stores revenue events and payment orders in the service data directory. Production acceptance still requires the owned persistent database/backup integration, callback delivery verification, reconciliation/exception handling and a full test payment before real sales are enabled.
+
 ## NODE01
 
 ```bash
