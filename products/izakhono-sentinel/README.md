@@ -17,6 +17,7 @@ NODE01–NODE04 are logical software node identities. They are not assumed to be
 - Explicitly allowlisted HTTP/HTTPS service health probes.
 - DNS resolution and TLS certificate expiry observations.
 - Logical-node health ingestion and service inventory.
+- Optional, disabled-by-default ingestion of the existing GUARDIAN decision file, with schema validation, symlink rejection and a strict 64 KiB input limit.
 - Status history, deduplicated incident lifecycle (open, update, resolve) and probe latency.
 - Incident severity classification, including critical expired-TLS incidents.
 - Authenticated API and operator console.
@@ -45,7 +46,7 @@ Default bind is localhost. To expose the API through the owned edge, configure a
 - `POST /api/v1/probe` — authenticated request to run the configured allowlisted probes.
 - `POST /api/v1/node-report` — authenticated logical-node health report.
 
-All administrative endpoints require `Authorization: Bearer <token>`. Targets are loaded from configuration; request bodies cannot supply arbitrary URLs or hosts.
+All administrative endpoints require `Authorization: Bearer <token>`. Targets are loaded from configuration; request bodies cannot supply arbitrary URLs or hosts. GUARDIAN file ingestion is opt-in under the `guardian` configuration section. When enabled, `decision_file` must point to an owner-controlled decision file emitted by `infra/node-independence/guardian.py`; SENTINEL reads it as bounded evidence only. No routing or failover action is performed. The example keeps this integration disabled.
 
 ## Operating model
 
