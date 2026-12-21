@@ -29,6 +29,15 @@ class SentinelTests(unittest.TestCase):
         self.assertEqual(second["previous_hash"], first["hash"])
         self.assertNotEqual(first["hash"], second["hash"])
 
+    def test_redirect_handler_refuses_redirects(self):
+        handler = sentinel.NoRedirectHandler()
+        redirected = handler.redirect_request(None, None, 302, "Found", {}, "https://unapproved.example/")
+        self.assertIsNone(redirected)
+
+    def test_probe_response_limit_is_bounded(self):
+        self.assertEqual(sentinel.MAX_PROBE_BYTES, 65536)
+        self.assertEqual(sentinel.MAX_NODE_REPORT_BYTES, 16384)
+
     def test_snapshot_counts(self):
         sentinel.STATE["checks"] = {
             "a": {"healthy": True},
