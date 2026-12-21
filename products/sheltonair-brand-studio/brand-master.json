@@ -1,0 +1,95 @@
+{
+  "brand": "SHELTONAIR",
+  "owner": "IZAKHONO AFRICA (Pty) Ltd",
+  "slogan": "WE MOVE WHAT MATTERS.",
+  "identity_status": "original embedded horizontal raster lockup extracted and fingerprinted; editable vector master and owner final approval still required",
+  "master_mark": {
+    "description": "Original navy-and-royal-gold winged S emblem with globe/grid detail and aircraft motif, paired with navy SHELTONAIR wordmark featuring the gold stylised A and gold WE MOVE WHAT MATTERS. tagline, on a white field.",
+    "rule": "Use the exact original supplied artwork. The source lockup contains navy and gold elements on white. Never redraw, approximate, stretch, rotate, crop, recolour or substitute the emblem or wordmark.",
+    "source_files": [
+      {
+        "name": "SHELTONAIR_USD100M_Investor_Business_Plan.docx",
+        "library_file_id": "file_000000003bd481f6aaf40aaf4cb302f2",
+        "use": "Primary brand reference and investor identity board; page 6 includes master logo, reverse and horizontal lockup."
+      },
+      {
+        "name": "SHELTONAIR Cargo Security Packaging Showcase.png",
+        "library_file_id": "file_00000000d504821094211c4b9c06e571",
+        "use": "Approved packaging and security tape visual reference."
+      },
+      {
+        "name": "SheltonAir Cargo Brand Operations System.png",
+        "library_file_id": "file_0000000042c881f6af766a9cb65a0e7a",
+        "use": "Brand application board for aircraft, cartons, vehicles, facilities and uniforms."
+      }
+    ],
+    "required_master_formats": [
+      "AI or EPS",
+      "SVG",
+      "PDF vector",
+      "PNG transparent"
+    ],
+    "required_variants": [
+      "primary full-colour",
+      "reverse for navy",
+      "one-colour navy",
+      "one-colour white",
+      "emblem-only"
+    ],
+    "extracted_reference": {
+      "filename": "sheltonair-master-lockup-source.png",
+      "source_document": "SHELTONAIR_USD100M_Investor_Business_Plan.docx",
+      "source_entry": "word/media/image1.png",
+      "dimensions_px": [
+        1216,
+        347
+      ],
+      "color_mode": "RGB",
+      "alpha_channel": false,
+      "bytes": 328384,
+      "sha256": "26e02de74f2eca48c98a76c5a08f0999080cce979701c8ccfb01be942e16c647",
+      "extraction": "unchanged copy from source DOCX media; no redraw or alteration",
+      "usage_limit": "internal reference only; not a large-format production master"
+    }
+  },
+  "palette": {
+    "aviation_navy": {
+      "hex": "#071A33",
+      "role": "Primary aviation identity field; original supplied artwork takes precedence."
+    },
+    "royal_gold": {
+      "hex": "#D4AF37",
+      "role": "Emblem and premium accent; original supplied artwork takes precedence."
+    },
+    "premium_white": {
+      "hex": "#FFFFFF",
+      "role": "Primary contrast field."
+    },
+    "charcoal": {
+      "hex": "#202833",
+      "role": "Secondary neutral only."
+    }
+  },
+  "brand_architecture": [
+    "SHELTONAIR",
+    "SHELTONAIR Cargo",
+    "SHELTONAIR Express",
+    "SHELTONAIR Secure",
+    "SHELTONAIR DG",
+    "SHELTONAIR Pharma",
+    "SHELTONAIR Fresh",
+    "SHELTONAIR MineLink",
+    "SHELTONAIR Critical",
+    "SHELTONAIR Charter",
+    "SHELTONAIR Logistics",
+    "SHELTONAIR ONE"
+  ],
+  "release_controls": {
+    "logo_master_verified": false,
+    "vector_source_registered": false,
+    "owner_final_artwork_approval": "required",
+    "supplier_proof_approval": "required",
+    "aircraft_oem_and_authority_review": "required",
+    "packaging_performance_and_regulatory_review": "required"
+  }
+}
