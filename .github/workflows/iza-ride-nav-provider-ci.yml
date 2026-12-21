@@ -1,0 +1,39 @@
+name: IZAKHONO NAV Provider API CI
+
+on:
+  pull_request:
+    paths:
+      - 'products/izakhono-nav/provider-api/**'
+      - 'products/izakhono-nav/stack/**'
+      - '.github/workflows/iza-ride-nav-provider-ci.yml'
+  push:
+    branches: [main, feature/iza-ride-phone-optional-v1]
+    paths:
+      - 'products/izakhono-nav/provider-api/**'
+      - 'products/izakhono-nav/stack/**'
+      - '.github/workflows/iza-ride-nav-provider-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  provider-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile provider service
+        working-directory: products/izakhono-nav/provider-api
+        run: python -m py_compile provider_service.py test_provider_service.py
+      - name: Run authenticated lifecycle tests
+        working-directory: products/izakhono-nav/provider-api
+        run: python -m unittest -v
+      - name: Validate provider service image
+        run: docker build -t izakhono-nav-provider-api:ci products/izakhono-nav/provider-api
+      - name: Validate private NAV stack configuration
+        working-directory: products/izakhono-nav/stack
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f compose.yaml config --quiet

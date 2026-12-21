@@ -188,3 +188,15 @@ export async function dependencyHealth() {
   } else checks.tiles = { configured: false, ready: false };
   return checks;
 }
+
+
+/** Return CORS headers only for an explicitly configured origin. Empty allowlists deny browser cross-origin access. */
+export function corsHeaders(origin, allowedOrigins = config.allowedOrigins) {
+  if (typeof origin !== 'string' || !origin || !Array.isArray(allowedOrigins) || !allowedOrigins.includes(origin)) return {};
+  return {
+    'access-control-allow-origin': origin,
+    'vary': 'origin',
+    'access-control-allow-methods': 'GET,OPTIONS',
+    'access-control-allow-headers': 'content-type',
+  };
+}
