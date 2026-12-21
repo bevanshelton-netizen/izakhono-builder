@@ -1,7 +1,7 @@
 const CHALLENGE_CONTRACT = "izakhono.node-attestation-challenge/v1";
 
 function cleanBase(value) {
-  return String(value || "").trim().replace(/\\/+$/, "");
+  return String(value || "").trim().replace(/\/+$/, "");
 }
 function row(value) {
   if (Array.isArray(value)) return value[0] || null;
