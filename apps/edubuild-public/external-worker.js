@@ -2,7 +2,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/healthz") {
-      return new Response("OK\n", {
+      return new Response("OK\\n", {
         status: 200,
         headers: {"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}
       });
@@ -18,6 +18,38 @@ export default {
         learner_writes: false,
         payment_writes: false
       }, {headers: {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    }
+    if (url.pathname === "/portal" || url.pathname === "/portal/") {
+      const configuredOrigin = env.EDUBUILD_360_ORIGIN;
+      if (configuredOrigin) {
+        let target = null;
+        try { target = new URL(configuredOrigin); } catch {}
+        const allowedHost = target && (
+          target.hostname === "edubuildshelton.org.za" ||
+          target.hostname.endsWith(".edubuildshelton.org.za")
+        );
+        const validOrigin = target &&
+          target.protocol === "https:" &&
+          allowedHost &&
+          !target.username &&
+          !target.password &&
+          !target.port &&
+          target.pathname === "/" &&
+          !target.search &&
+          !target.hash;
+        if (!validOrigin) {
+          return new Response("Portal origin configuration is invalid.\\n", {
+            status: 503,
+            headers: {"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+          });
+        }
+        const destination = new URL("/", target);
+        return new Response(null, {
+          status: 302,
+          headers: {"Location":destination.toString(),"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}
+        });
+      }
+      request = new Request(new URL("/portal/index.html", url), request);
     }
     if (url.pathname.startsWith("/api/")) {
       return Response.json({error:"protected_owned_engine_required"}, {
