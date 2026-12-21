@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""IZAKHONO SENTINEL v1: owned-first, read-only infrastructure observability."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import socket
+import ssl
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent
+CONFIG_PATH = Path(os.getenv("IZAKHONO_SENTINEL_CONFIG", ROOT / "sentinel.config.json"))
+STATE_PATH = Path(os.getenv("IZAKHONO_SENTINEL_STATE", "/tmp/izakhono-sentinel"))
+TOKEN = os.getenv("IZAKHONO_SENTINEL_TOKEN", "")
+HOST = os.getenv("IZAKHONO_SENTINEL_HOST", "127.0.0.1")
+PORT = int(os.getenv("IZAKHONO_SENTINEL_PORT", "8787"))
+LOCK = threading.RLock()
+STATE_PATH.mkdir(parents=True, exist_ok=True)
+EVENTS = STATE_PATH / "events.jsonl"
+LATEST = STATE_PATH / "latest.json"
+STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "nodes": {}, "last_run": None}
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def load_config():
+    data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    if data.get("schema") != "izakhono.sentinel.config/v1":
+        raise ValueError("Unsupported SENTINEL config schema")
+    seen = set()
+    for target in data.get("targets", []):
+        ident = str(target.get("id", "")).strip()
+        if not ident or ident in seen:
+            raise ValueError("Every target requires a unique non-empty id")
+        seen.add(ident)
+        parsed = urlparse(target.get("url", ""))
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError(f"Target {ident} must have an explicit HTTP(S) URL")
+        if target.get("enabled") and not target.get("owner"):
+            raise ValueError(f"Enabled target {ident} requires an owner")
+    return data
+
+
+def append_event(event):
+    """Append a hash-chained evidence record; the journal is local and owner-controlled."""
+    previous = "GENESIS"
+    if EVENTS.exists():
+        try:
+            with EVENTS.open("rb") as stream:
+                stream.seek(0, 2)
+                size = stream.tell()
+                stream.seek(max(0, size - 8192))
+                lines = stream.read().decode("utf-8", "replace").splitlines()
+            for line in reversed(lines):
+                if line.strip():
+                    previous = json.loads(line).get("hash", previous)
+                    break
+        except (OSError, ValueError):
+            previous = "JOURNAL_READ_ERROR"
+    record = {"at": utc_now(), "previous_hash": previous, "event": event}
+    canonical = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    record["hash"] = hashlib.sha256(canonical.encode()).hexdigest()
+    with EVENTS.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, sort_keys=True) + "\n")
+    return record
+
+
+def probe_target(target, timeout):
+    started = time.monotonic()
+    url = target["url"]
+    parsed = urlparse(url)
+    result = {
+        "id": target["id"], "name": target.get("name", target["id"]),
+        "url": url, "owner": target.get("owner"), "checked_at": utc_now(),
+        "healthy": False, "status": None, "latency_ms": None, "error": None,
+    }
+    try:
+        # Resolve only the configured hostname; never accept a host from the request.
+        addresses = sorted({item[4][0] for item in socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)})
+        request = urllib.request.Request(url, headers={"User-Agent": "IZAKHONO-SENTINEL/1.0"}, method="GET")
+        try:
+            response = urllib.request.urlopen(request, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            response = exc
+        with response:
+            status = int(response.status)
+            response.read(1024)
+        expected = target.get("expected_status", [200])
+        result.update(status=status, healthy=status in expected, resolved_addresses=addresses)
+        if parsed.scheme == "https":
+            context = ssl.create_default_context()
+            with socket.create_connection((parsed.hostname, parsed.port or 443), timeout=timeout) as raw:
+                with context.wrap_socket(raw, server_hostname=parsed.hostname) as secure:
+                    cert = secure.getpeercert()
+                    result["tls"] = {"version": secure.version(), "not_after": cert.get("notAfter")}
+                    if cert.get("notAfter"):
+                        expires = ssl.cert_time_to_seconds(cert["notAfter"])
+                        result["tls"]["days_remaining"] = int((expires - time.time()) // 86400)
+                        if result["tls"]["days_remaining"] < 0:
+                            result["healthy"] = False
+                            result["error"] = "tls_certificate_expired"
+        if not result["healthy"] and not result["error"]:
+            result["error"] = "unexpected_http_status"
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {str(exc)[:240]}"
+    result["latency_ms"] = round((time.monotonic() - started) * 1000, 2)
+    return result
+
+
+def run_probes():
+    config = load_config()
+    timeout = max(1, min(int(config.get("request_timeout_seconds", 5)), 20))
+    results = {}
+    for target in config.get("targets", []):
+        if target.get("enabled"):
+            results[target["id"]] = probe_target(target, timeout)
+    with LOCK:
+        previous = STATE["checks"]
+        STATE["checks"] = results
+        STATE["last_run"] = utc_now()
+        for ident, result in results.items():
+            old = previous.get(ident, {}).get("healthy")
+            if old != result["healthy"]:
+                append_event({"type": "SERVICE_STATE_CHANGE", "target_id": ident, "healthy": result["healthy"], "error": result.get("error")})
+        snapshot = snapshot_state()
+        LATEST.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    return snapshot
+
+
+def snapshot_state():
+    with LOCK:
+        checks = list(STATE["checks"].values())
+        return {
+            "service": "IZAKHONO SENTINEL", "version": "1.0.0",
+            "generated_at": utc_now(), "last_run": STATE["last_run"],
+            "summary": {"configured": len(checks), "healthy": sum(1 for x in checks if x["healthy"]), "unhealthy": sum(1 for x in checks if not x["healthy"])},
+            "checks": checks, "logical_nodes": list(STATE["nodes"].values()),
+            "mode": "READ_ONLY_OBSERVABILITY",
+        }
+
+
+def recent_events(limit=100):
+    if not EVENTS.exists():
+        return []
+    lines = EVENTS.read_text(encoding="utf-8").splitlines()[-max(1, min(limit, 500)):]
+    return [json.loads(line) for line in reversed(lines) if line.strip()]
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "IZAKHONO-SENTINEL/1.0"
+
+    def log_message(self, *_):
+        return
+
+    def send_json(self, status, payload):
+        body = json.dumps(payload, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def authorized(self):
+        supplied = self.headers.get("Authorization", "")
+        return bool(TOKEN) and hmac.compare_digest(supplied, "Bearer " + TOKEN)
+
+    def do_GET(self):
+        if self.path == "/healthz":
+            return self.send_json(200, {"ok": True, "service": "izakhono-sentinel"})
+        if not self.authorized():
+            return self.send_json(401, {"error": "unauthorized"})
+        if self.path == "/api/v1/status":
+            return self.send_json(200, snapshot_state())
+        if self.path == "/api/v1/events":
+            return self.send_json(200, {"events": recent_events()})
+        if self.path == "/":
+            return self.send_json(200, {"service": "IZAKHONO SENTINEL", "console": "/console", "api": "/api/v1/status"})
+        return self.send_json(404, {"error": "not_found"})
+
+    def do_POST(self):
+        if not self.authorized():
+            return self.send_json(401, {"error": "unauthorized"})
+        if self.path == "/api/v1/probe":
+            try:
+                return self.send_json(200, run_probes())
+            except Exception as exc:
+                append_event({"type": "PROBE_RUN_FAILED", "error": str(exc)[:300]})
+                return self.send_json(500, {"error": "probe_run_failed"})
+        if self.path == "/api/v1/node-report":
+            try:
+                size = min(int(self.headers.get("Content-Length", "0")), 16384)
+                report = json.loads(self.rfile.read(size))
+                ident = str(report.get("id", ""))
+                config = load_config()
+                allowed = {n["id"] for n in config.get("logical_nodes", []) if n.get("enabled")}
+                if ident not in allowed:
+                    return self.send_json(403, {"error": "node_not_allowlisted"})
+                safe = {"id": ident, "role": report.get("role"), "healthy": bool(report.get("healthy")), "reported_at": utc_now(), "source": "authenticated-node-report"}
+                with LOCK:
+                    STATE["nodes"][ident] = safe
+                append_event({"type": "LOGICAL_NODE_REPORT", "report": safe})
+                return self.send_json(202, {"accepted": True, "node": safe})
+            except Exception:
+                return self.send_json(400, {"error": "invalid_node_report"})
+        return self.send_json(404, {"error": "not_found"})
+
+
+def main():
+    if not TOKEN or len(TOKEN) < 24:
+        raise SystemExit("Set IZAKHONO_SENTINEL_TOKEN to a random secret of at least 24 characters")
+    load_config()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    print(f"IZAKHONO SENTINEL listening on {HOST}:{PORT}; configured monitoring is read-only")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
