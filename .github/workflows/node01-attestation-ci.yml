@@ -6,12 +6,16 @@ on:
     paths:
       - 'products/izakhono-host/runtime/control-plane/node-attestation-service.mjs'
       - 'products/izakhono-host/runtime/control-plane/node-attestation-service.test.mjs'
+      - 'products/izakhono-host/runtime/control-plane/supabase-node-attestation-store.mjs'
+      - 'products/izakhono-host/runtime/control-plane/supabase-node-attestation-store.test.mjs'
       - '.github/workflows/node01-attestation-ci.yml'
   push:
     branches: [main]
     paths:
       - 'products/izakhono-host/runtime/control-plane/node-attestation-service.mjs'
       - 'products/izakhono-host/runtime/control-plane/node-attestation-service.test.mjs'
+      - 'products/izakhono-host/runtime/control-plane/supabase-node-attestation-store.mjs'
+      - 'products/izakhono-host/runtime/control-plane/supabase-node-attestation-store.test.mjs'
       - '.github/workflows/node01-attestation-ci.yml'
 
 permissions:
@@ -29,5 +33,7 @@ jobs:
           node-version: 22
       - name: Run attestation security tests
         run: node products/izakhono-host/runtime/control-plane/node-attestation-service.test.mjs
+      - name: Run Supabase adapter contract tests
+        run: node products/izakhono-host/runtime/control-plane/supabase-node-attestation-store.test.mjs
       - name: Syntax check
         run: node --check products/izakhono-host/runtime/control-plane/node-attestation-service.mjs
