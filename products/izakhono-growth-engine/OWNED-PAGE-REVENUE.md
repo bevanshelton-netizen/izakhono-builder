@@ -23,6 +23,10 @@ Credentials are environment-only: IK_APPID, IK_APPSECRET, IK_ENTITY_ID, IK_MODE,
 ## Public proof
 The public proof endpoint returns only owner-confirmed sales with explicit public consent and a supplied message. A provider-confirmed payment does not itself grant permission to publish customer activity.
 
+## Durable storage preparation
+
+An additive PostgreSQL schema is provided at `db/001_growth_engine.sql` for payment orders, revenue events, leads and audit records. It includes payment-reference uniqueness constraints, provider status constraints, timestamps and operational indexes. It is a migration artifact only: the current server still reads and writes JSON files in `GROWTH_DATA_DIR`. Do not describe PostgreSQL persistence as active until a runtime adapter is implemented, the migration is applied to the owned database, and read/write plus recovery tests pass. Apply the migration only to a dedicated database/schema after backup; configure least-privilege access and tenant isolation before shared deployment.
+
 ## Not yet production accepted
 - Payment secrets and merchant approval have not been supplied/configured in the owned runtime.
 - No live payment request or controlled test transaction has been sent.
