@@ -1,10 +1,12 @@
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1] / "policy.py"
 spec = importlib.util.spec_from_file_location("sentinel_policy", MODULE)
 policy = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = policy
 spec.loader.exec_module(policy)
 
 
