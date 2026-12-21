@@ -1,0 +1,69 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+MODULE = Path(__file__).resolve().parents[1] / "integrations.py"
+spec = importlib.util.spec_from_file_location("sentinel_integrations", MODULE)
+integrations = importlib.util.module_from_spec(spec)
+import sys
+sys.modules[spec.name] = integrations
+spec.loader.exec_module(integrations)
+
+
+class IntegrationTests(unittest.TestCase):
+    def decision(self):
+        return {
+            "schema": integrations.GUARDIAN_SCHEMA,
+            "generated_at_epoch": 1797893000,
+            "selected_node": "NODE01",
+            "results": [
+                {"id": "NODE01", "healthy": True, "latency_ms": 12.5},
+                {"id": "NODE02", "healthy": False, "latency_ms": 45},
+            ],
+        }
+
+    def test_guardian_decision_translates_to_events(self):
+        events = integrations.guardian_events(self.decision())
+        self.assertEqual([e["node_id"] for e in events], ["NODE01", "NODE02"])
+        self.assertTrue(events[0]["healthy"])
+        self.assertFalse(events[1]["healthy"])
+
+    def test_unknown_node_rejected(self):
+        payload = self.decision()
+        payload["results"][0]["id"] = "NODE99"
+        with self.assertRaises(ValueError):
+            integrations.parse_guardian_decision(payload)
+
+    def test_duplicate_node_rejected(self):
+        payload = self.decision()
+        payload["results"][1]["id"] = "NODE01"
+        with self.assertRaises(ValueError):
+            integrations.parse_guardian_decision(payload)
+
+    def test_fortress_sink_receives_minimal_record(self):
+        captured = []
+        integrations.emit_fortress_audit(
+            captured.append, event_id="e1", event_type="NODE_HEALTH",
+            actor="sentinel", target_id="NODE01", state="OBSERVED",
+            metadata={"healthy": True},
+        )
+        self.assertEqual(captured[0]["event_id"], "e1")
+
+    def test_fortress_bridge_rejects_secret_metadata(self):
+        with self.assertRaises(ValueError):
+            integrations.emit_fortress_audit(
+                lambda _: None, event_id="e1", event_type="NODE_HEALTH",
+                actor="sentinel", target_id="NODE01", state="OBSERVED",
+                metadata={"token": "must-not-be-audited"},
+            )
+
+    def test_fortress_bridge_rejects_unknown_target(self):
+        with self.assertRaises(ValueError):
+            integrations.emit_fortress_audit(
+                lambda _: None, event_id="e1", event_type="NODE_HEALTH",
+                actor="sentinel", target_id="NODE99", state="OBSERVED",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
