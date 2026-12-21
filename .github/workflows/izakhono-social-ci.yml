@@ -100,6 +100,7 @@ jobs:
         env:
           CONNECTA_DB_PASSWORD: ci-only-password
           CONNECTA_OWNER_KEY: ci-only-owner-key
+          CONNECTA_ALLOWED_ORIGINS: http://localhost:3000
           CONNECTA_PORT: '3080'
         run: docker compose -f docker-compose.owned.yml up -d --build postgres engine web
       - name: Verify CONNECTA ENGINE health
@@ -127,6 +128,12 @@ jobs:
           test "$APPLIED" = "$FILES"
           TABLES=$(docker compose -f docker-compose.owned.yml exec -T postgres psql -U connecta -d connecta -Atc "select count(*) from information_schema.tables where table_schema='public';" | tr -d '[:space:]')
           test "$TABLES" -ge 20
+      - name: Exercise database-backed appeal review acceptance
+        working-directory: products/izakhono-social
+        env:
+          CONNECTA_DB_PASSWORD: ci-only-password
+          CONNECTA_OWNER_KEY: ci-only-owner-key
+        run: docker compose -f docker-compose.owned.yml exec -T engine node scripts/appeal-review-db-acceptance.js
       - name: Verify web-to-engine secure runtime
         working-directory: products/izakhono-social
         env:
