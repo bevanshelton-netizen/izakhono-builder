@@ -33,7 +33,8 @@ export function createNodeAttestationService({store,authorizeOwner,clock=()=>Dat
     const statementTime=Date.parse(s.issuedAt||"");if(!Number.isFinite(statementTime)||Math.abs(now-statementTime)>CLOCK_SKEW)throw new AttestationError("attestation_timestamp_invalid",401);
     const key=await store.getActiveNodeKey({nodeId,keyId});
     if(!key||key.status!=="active"||key.algorithm!=="Ed25519"||key.nodeId!==nodeId||key.keyId!==keyId||typeof key.publicKeyPem!=="string")throw new AttestationError("active_node_key_required",401);
-    let valid=false;try{valid=crypto.verify(null,Buffer.from(json(s)),key.publicKeyPem,signatureBytes(input.signature));}catch{}
+    const signature=signatureBytes(input.signature);
+    let valid=false;try{valid=crypto.verify(null,Buffer.from(json(s)),key.publicKeyPem,signature);}catch{}
     if(!valid)throw new AttestationError("signature_verification_failed",401);
     const verifiedAt=new Date(now).toISOString(),attestation={contract:CONTRACT,challengeId,nodeId,keyId,keyFingerprint:key.fingerprint,statementDigest:crypto.createHash("sha256").update(json(s)).digest("hex"),statement:canonical(s),verifiedAt};
     // Must be a single durable DB transaction/CAS: consume only if unused+unexpired and insert evidence atomically.
