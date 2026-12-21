@@ -1,0 +1,13 @@
+{
+  "name": "IZAKHONO FIELD",
+  "short_name": "FIELD",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080b09",
+  "theme_color": "#10140d",
+  "description": "Field sales and distribution operations",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
