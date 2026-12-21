@@ -3,7 +3,10 @@ import { createSupabaseNodeAttestationStore } from "./supabase-node-attestation-
 
 const unavailable = createSupabaseNodeAttestationStore({ url: "", key: "" });
 assert.equal(unavailable.contract.available, false);
-assert.equal((await unavailable.getChallenge({ challengeId: "x" })).reason, "supabase_attestation_store_not_configured");
+await assert.rejects(
+  unavailable.getChallenge({ challengeId: "x" }),
+  /supabase_attestation_store_not_configured/
+);
 
 const calls = [];
 const fetchImpl = async (url, options = {}) => {
