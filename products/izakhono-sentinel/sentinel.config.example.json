@@ -1,0 +1,22 @@
+{
+  "schema": "izakhono.sentinel.config/v1",
+  "service_name": "IZAKHONO SENTINEL",
+  "interval_seconds": 60,
+  "request_timeout_seconds": 5,
+  "targets": [
+    {
+      "id": "replace-with-owned-service-id",
+      "name": "Replace with approved IZAKHONO service",
+      "url": "https://replace-with-owned-domain.example/health",
+      "expected_status": [200, 204],
+      "enabled": false,
+      "owner": "IZAKHONO"
+    }
+  ],
+  "logical_nodes": [
+    {"id": "NODE01", "role": "software-control-plane", "enabled": false},
+    {"id": "NODE02", "role": "software-workload", "enabled": false},
+    {"id": "NODE03", "role": "software-data", "enabled": false},
+    {"id": "NODE04", "role": "software-edge", "enabled": false}
+  ]
+}
