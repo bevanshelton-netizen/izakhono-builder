@@ -27,7 +27,7 @@ LOCK = threading.RLock()
 STATE_PATH.mkdir(parents=True, exist_ok=True)
 EVENTS = STATE_PATH / "events.jsonl"
 LATEST = STATE_PATH / "latest.json"
-STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "nodes": {}, "last_run": None}
+STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
 
 
 def utc_now():
@@ -129,6 +129,36 @@ def probe_target(target, timeout):
     return result
 
 
+
+def update_incident(target_id, result):
+    """Maintain one open incident per unhealthy service; resolve on recovery."""
+    incidents = STATE.setdefault("incidents", {})
+    current = incidents.get(target_id)
+    now = utc_now()
+    if not result.get("healthy"):
+        if current and current.get("status") == "OPEN":
+            current["last_seen_at"] = now
+            current["observations"] = int(current.get("observations", 1)) + 1
+            current["last_error"] = result.get("error")
+            return None
+        incident_id = "inc_" + hashlib.sha256(target_id.encode("utf-8")).hexdigest()[:16]
+        incident = {
+            "id": incident_id, "target_id": target_id, "status": "OPEN",
+            "severity": "CRITICAL" if result.get("error") == "tls_certificate_expired" else "WARNING",
+            "opened_at": now, "last_seen_at": now, "resolved_at": None,
+            "observations": 1, "last_error": result.get("error"),
+        }
+        incidents[target_id] = incident
+        return {"type": "INCIDENT_OPENED", **incident}
+    if current and current.get("status") == "OPEN":
+        current["status"] = "RESOLVED"
+        current["resolved_at"] = now
+        current["last_seen_at"] = now
+        return {"type": "INCIDENT_RESOLVED", "id": current["id"], "target_id": target_id, "resolved_at": now}
+    return None
+
+
+
 def run_probes():
     config = load_config()
     timeout = max(1, min(int(config.get("request_timeout_seconds", 5)), 20))
@@ -144,6 +174,9 @@ def run_probes():
             old = previous.get(ident, {}).get("healthy")
             if old != result["healthy"]:
                 append_event({"type": "SERVICE_STATE_CHANGE", "target_id": ident, "healthy": result["healthy"], "error": result.get("error")})
+            incident_event = update_incident(ident, result)
+            if incident_event:
+                append_event(incident_event)
         snapshot = snapshot_state()
         LATEST.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     return snapshot
@@ -156,7 +189,7 @@ def snapshot_state():
             "service": "IZAKHONO SENTINEL", "version": "1.0.0",
             "generated_at": utc_now(), "last_run": STATE["last_run"],
             "summary": {"configured": len(checks), "healthy": sum(1 for x in checks if x["healthy"]), "unhealthy": sum(1 for x in checks if not x["healthy"])},
-            "checks": checks, "logical_nodes": list(STATE["nodes"].values()),
+            "checks": checks, "logical_nodes": list(STATE["nodes"].values()), "incidents": list(STATE.get("incidents", {}).values()),
             "mode": "READ_ONLY_OBSERVABILITY",
         }
 
@@ -224,14 +257,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(500, {"error": "probe_run_failed"})
         if self.path == "/api/v1/node-report":
             try:
-                size = min(int(self.headers.get("Content-Length", "0")), 16384)
-                report = json.loads(self.rfile.read(size))
-                ident = str(report.get("id", ""))
+                raw_length = self.headers.get("Content-Length")
+                if raw_length is None or not raw_length.isdigit():
+                    return self.send_json(400, {"error": "invalid_content_length"})
+                size = int(raw_length)
+                if size < 2 or size > MAX_NODE_REPORT_BYTES:
+                    return self.send_json(413 if size > MAX_NODE_REPORT_BYTES else 400, {"error": "invalid_node_report_size"})
+                raw = self.rfile.read(size)
+                if len(raw) != size:
+                    return self.send_json(400, {"error": "incomplete_node_report"})
+                report = json.loads(raw)
+                if not isinstance(report, dict):
+                    return self.send_json(400, {"error": "invalid_node_report"})
+                ident = report.get("id")
+                healthy = report.get("healthy")
+                role = report.get("role")
+                if not isinstance(ident, str) or not isinstance(healthy, bool):
+                    return self.send_json(400, {"error": "invalid_node_report_fields"})
+                if role is not None and not isinstance(role, str):
+                    return self.send_json(400, {"error": "invalid_node_report_fields"})
                 config = load_config()
                 allowed = {n["id"] for n in config.get("logical_nodes", []) if n.get("enabled")}
                 if ident not in allowed:
                     return self.send_json(403, {"error": "node_not_allowlisted"})
-                safe = {"id": ident, "role": report.get("role"), "healthy": bool(report.get("healthy")), "reported_at": utc_now(), "source": "authenticated-node-report"}
+                safe = {"id": ident, "role": role, "healthy": healthy, "reported_at": utc_now(), "source": "authenticated-node-report"}
                 with LOCK:
                     STATE["nodes"][ident] = safe
                 append_event({"type": "LOGICAL_NODE_REPORT", "report": safe})

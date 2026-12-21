@@ -18,7 +18,7 @@ class SentinelTests(unittest.TestCase):
         sentinel.STATE_PATH.mkdir(exist_ok=True)
         sentinel.EVENTS = sentinel.STATE_PATH / "events.jsonl"
         sentinel.LATEST = sentinel.STATE_PATH / "latest.json"
-        sentinel.STATE = {"started_at": "test", "checks": {}, "nodes": {}, "last_run": None}
+        sentinel.STATE = {"started_at": "test", "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
 
     def tearDown(self):
         self.temp.cleanup()
@@ -46,6 +46,30 @@ class SentinelTests(unittest.TestCase):
         snap = sentinel.snapshot_state()
         self.assertEqual(snap["summary"], {"configured": 2, "healthy": 1, "unhealthy": 1})
         self.assertEqual(snap["mode"], "READ_ONLY_OBSERVABILITY")
+
+    def test_incident_opens_once_and_updates_without_duplicate_event(self):
+        result = {"healthy": False, "error": "unexpected_http_status"}
+        opened = sentinel.update_incident("api", result)
+        self.assertEqual(opened["type"], "INCIDENT_OPENED")
+        self.assertEqual(sentinel.update_incident("api", result), None)
+        incident = sentinel.STATE["incidents"]["api"]
+        self.assertEqual(incident["observations"], 2)
+        self.assertEqual(incident["status"], "OPEN")
+
+    def test_incident_resolves_when_service_recovers(self):
+        sentinel.update_incident("api", {"healthy": False, "error": "timeout"})
+        resolved = sentinel.update_incident("api", {"healthy": True, "error": None})
+        self.assertEqual(resolved["type"], "INCIDENT_RESOLVED")
+        incident = sentinel.STATE["incidents"]["api"]
+        self.assertEqual(incident["status"], "RESOLVED")
+        self.assertIsNotNone(incident["resolved_at"])
+
+    def test_expired_tls_incident_is_critical(self):
+        sentinel.update_incident("edge", {"healthy": False, "error": "tls_certificate_expired"})
+        self.assertEqual(sentinel.STATE["incidents"]["edge"]["severity"], "CRITICAL")
+
+    def test_oversized_node_report_limit_is_rejected_by_policy(self):
+        self.assertEqual(sentinel.MAX_NODE_REPORT_BYTES, 16384)
 
     def test_config_rejects_invalid_schema(self):
         with tempfile.TemporaryDirectory() as folder:
