@@ -1,6 +1,6 @@
 # Owned-page revenue layer
 
-This increment extends Growth Engine from campaign/lead capture into a portfolio revenue register.
+This increment extends Growth Engine from campaign and lead capture into an owned-page revenue register.
 
 ## Portfolio lanes
 - IZAKHONO ONE: software subscriptions, services and marketplace commissions.
@@ -13,15 +13,19 @@ This increment extends Growth Engine from campaign/lead capture into a portfolio
 - Edu-Build is represented only as a separate customer organisation, not an IZAKHONO subsidiary.
 
 ## Revenue integrity
-Revenue is recorded per property and offer with a payment reference. Amounts are stored in minor currency units. Refunds reduce net revenue. Entries remain awaiting confirmation unless an authorised operator explicitly marks payment confirmed. This is an owner-attested state, not an automatic bank/payment-provider verification.
+Revenue is recorded per property and offer with a payment reference. Amounts are stored in minor currency units. Refunds reduce confirmed net revenue. Unconfirmed manual entries are displayed as pending and are excluded from confirmed net revenue.
 
-Public proof notifications are returned only for owner-confirmed sale entries with explicit public consent and a supplied message. The system must never manufacture purchase alerts, visitor counts, scarcity, testimonials or revenue.
+## iKhokha checkout
+The server creates payment links through iK Pay API using private runtime credentials. It signs requests with HMAC-SHA256, stores the returned payment-link ID and external transaction ID, verifies the signed callback, matches both IDs to a stored order and records a provider-confirmed sale only after a successful callback. Repeated callbacks and duplicate payment references do not create duplicate sale events.
 
-## Next integration gates
-1. Connect payment-provider settlement callbacks (iKhokha first) and reconcile references.
-2. Add the owner revenue UI and per-property offer/page editor.
-3. Add page-side proof widget with public consent and withdrawal controls.
-4. Verify durable storage, access controls, audit retention, backup/restore and end-to-end settlement.
-5. Register through IZAKHONO HOST / Runtime Fabric and verify NODE01-to-EDGE/TLS routing before any production claim.
+Credentials are environment-only: IK_APPID, IK_APPSECRET, IK_ENTITY_ID, IK_MODE, GROWTH_PUBLIC_BASE_URL, and GROWTH_ADMIN_TOKEN. The callback URL must be registered exactly as https://<host>/api/payments/ikhokha/callback. Never put the application secret in source control, browser JavaScript, chat, logs or screenshots.
 
-No payment provider, live page, DNS record, public notification widget or production deployment is activated by this code increment.
+## Public proof
+The public proof endpoint returns only owner-confirmed sales with explicit public consent and a supplied message. A provider-confirmed payment does not itself grant permission to publish customer activity.
+
+## Not yet production accepted
+- Payment secrets and merchant approval have not been supplied/configured in the owned runtime.
+- No live payment request or controlled test transaction has been sent.
+- Durable database, audit retention, backups, payment reconciliation and failure alerting remain to be integrated and verified.
+- Paid order fulfilment (digital delivery, subscriptions, ticket access or merchandise dispatch) still requires product-specific handlers and acceptance tests.
+- No public notification widget, live checkout, DNS change or production deployment has been activated.
