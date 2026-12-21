@@ -1,0 +1,25 @@
+name: IZAKHONO SENTINEL CI
+on:
+  push:
+    paths:
+      - 'products/izakhono-sentinel/**'
+      - '.github/workflows/izakhono-sentinel-ci.yml'
+  pull_request:
+    paths:
+      - 'products/izakhono-sentinel/**'
+      - '.github/workflows/izakhono-sentinel-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile
+        run: python -m py_compile products/izakhono-sentinel/sentinel.py
+      - name: Unit tests
+        run: python -m unittest discover -s products/izakhono-sentinel/tests -v
