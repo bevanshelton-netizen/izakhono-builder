@@ -33,7 +33,7 @@ function renderRevenue(data){
   $("pageRegistry").innerHTML=data.pages.map(p=>'<article class="campaign"><span class="pill">'+esc(p.lane)+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.monetization.join(" · "))+'</p>'+(p.ownership_note?'<p class="note">'+esc(p.ownership_note)+'</p>':"")+'</article>').join("");
   const options=data.pages.map(p=>'<option value="'+esc(p.slug)+'">'+esc(p.name)+'</option>').join("");
   $("revenueProperty").innerHTML=options;$("manualRevenueProperty").innerHTML=options;
-  $("revenueSummary").innerHTML=data.summary.map(r=>'<article class="campaign"><h3>'+esc(r.property)+'</h3><p>Sales: '+r.sales+' · Refunds: '+r.refunds+'</p><strong>'+esc(r.currency)+' '+(r.net_minor/100).toFixed(2)+' net</strong><p class="note">Confirmed: '+r.confirmed+' · Awaiting confirmation: '+r.awaiting_confirmation+'</p></article>').join("")||'<p>No revenue entries recorded yet.</p>';
+  $("revenueSummary").innerHTML=data.summary.map(r=>'<article class="campaign"><h3>'+esc(r.property)+'</h3><p>Sales: '+r.sales+' · Refunds: '+r.refunds+'</p><strong>'+esc(r.currency)+' '+(r.net_minor/100).toFixed(2)+' net</strong><p class="note">Confirmed: '+r.confirmed+' · Awaiting confirmation: '+r.awaiting_confirmation+'</p><p class="note">Pending value (excluded from net): '+esc(r.currency)+' '+(r.pending_minor/100).toFixed(2)+'</p></article>').join("")||'<p>No revenue entries recorded yet.</p>';
   $("revenueProviderStatus").textContent=data.ikhokha_configured?"iKhokha credentials detected. Checkout requests will use the configured mode.":"iKhokha is not connected yet. Add merchant credentials and callback URL configuration in the private runtime secret store.";
 }
 $("revenueAuth").addEventListener("submit",async e=>{
