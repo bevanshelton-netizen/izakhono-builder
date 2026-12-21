@@ -17,11 +17,15 @@ test("revenue summary nets refunds against sales per property", () => {
   const events = [
     { property: "kora", type: "sale", amount_minor: 10000, currency: "ZAR", verification_status: "owner_confirmed" },
     { property: "kora", type: "refund", amount_minor: 2500, currency: "ZAR", verification_status: "owner_confirmed" },
-    { property: "iza-tv", type: "sale", amount_minor: 7000, currency: "ZAR", verification_status: "awaiting_confirmation" }
+    { property: "iza-tv", type: "sale", amount_minor: 7000, currency: "ZAR", verification_status: "awaiting_confirmation" },
+    { property: "kora", type: "sale", amount_minor: 5000, currency: "ZAR", verification_status: "provider_confirmed" }
   ];
   const rows = summarizeRevenueEvents(events);
   assert.equal(rows.find(row => row.property === "kora").net_minor, 7500);
   assert.equal(rows.find(row => row.property === "iza-tv").awaiting_confirmation, 1);
+  assert.equal(rows.find(row => row.property === "iza-tv").net_minor, 0);
+  assert.equal(rows.find(row => row.property === "iza-tv").pending_minor, 7000);
+  assert.equal(rows.find(row => row.property === "kora").net_minor, 12500);
 });
 
 test("public proof requires owner confirmation and explicit consent", () => {
