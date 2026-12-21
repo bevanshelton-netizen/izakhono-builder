@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 import {dbFetch} from '@/lib/server-db';
+import {recordPaidWorkspaceUsage} from '@/lib/usage-metrics';
 
 export async function POST(request:Request){
   try{
@@ -23,6 +24,19 @@ export async function POST(request:Request){
       campaignId=campaign?.[0]?.id;
       const job=await dbFetch('business_engine_jobs?select=*',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({workspace_id:workspaceId,job_type:'growth_plan',status:'completed',priority:20,payload:{business,goal,budget},result:{actions,campaignId},attempts:1,completed_at:new Date().toISOString()})});
       persistedJobId=job?.[0]?.id;
+    }
+    if (workspaceId) {
+      try {
+        await recordPaidWorkspaceUsage({
+          workspaceId,
+          eventType: 'growth_plan_generated',
+          eventKey: `growth-plan:${persistedJobId || campaignId || Date.now()}`,
+          source: 'business_engine',
+          metadata: { goal: goal.slice(0, 120) },
+        });
+      } catch (usageError) {
+        console.error('Business Engine usage event was not recorded', usageError);
+      }
     }
     return NextResponse.json({id:`plan_${Date.now()}`,business,goal,budget,status:'ready',createdAt:new Date().toISOString(),campaignId,persistedJobId,actions});
   }catch(error:any){
