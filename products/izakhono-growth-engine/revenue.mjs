@@ -11,7 +11,7 @@ export const PAGE_REGISTRY = [
 
 const slugPattern = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const allowedTypes = new Set(["sale", "refund"]);
-const clean = (value, max = 180) => String(value ?? "").trim().replace(/[\\u0000-\\u001f\\u007f]/g, " ").slice(0, max);
+const clean = (value, max = 180) => String(value ?? "").trim().replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, max);
 
 export function validateRevenueEvent(input = {}) {
   const property = clean(input.property, 64);
@@ -48,7 +48,7 @@ export function summarizeRevenueEvents(events = []) {
     if (event.type === "sale") { row.sales++; row.gross_minor += event.amount_minor; }
     if (event.type === "refund") { row.refunds++; row.refunds_minor += event.amount_minor; }
     row.net_minor = row.gross_minor - row.refunds_minor;
-    if (event.verification_status === "owner_confirmed") row.confirmed++;
+    if (event.verification_status === "owner_confirmed" || event.verification_status === "provider_confirmed") row.confirmed++;
     else row.awaiting_confirmation++;
     byProperty.set(event.property, row);
   }
