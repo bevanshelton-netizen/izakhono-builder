@@ -31,4 +31,21 @@ await assert.rejects(()=>svc.verifyAndRecord({challengeId:exp.challengeId,nodeId
 now+=1;const race=await issue(),raceProof=proof(race);failCommit=true;
 await assert.rejects(()=>svc.verifyAndRecord({challengeId:race.challengeId,nodeId:"NODE01",keyId:"k1",...raceProof}),{code:"challenge_replayed_or_raced"});
 assert.equal(evidence.length,1);
-console.log("NODE01 owner-issued challenge, binding, key, signature, expiry and replay tests passed.");
+const stale=await issue(),staleProof=proof(stale,{issuedAt:new Date(now-30_001).toISOString()});
+await assert.rejects(()=>svc.verifyAndRecord({challengeId:stale.challengeId,nodeId:"NODE01",keyId:"k1",...staleProof}),{code:"attestation_timestamp_invalid"});
+const noEvidence=await issue(),noEvidenceProof=proof(noEvidence,{evidence:{health_verified:true,security_verified:false}});
+await assert.rejects(()=>svc.verifyAndRecord({challengeId:noEvidence.challengeId,nodeId:"NODE01",keyId:"k1",...noEvidenceProof}),{code:"independent_attestation_evidence_required"});
+const revoked=await issue(),revokedProof=proof(revoked);
+const activeKey=keys.get("NODE01:k1");keys.set("NODE01:k1",{...activeKey,status:"revoked"});
+await assert.rejects(()=>svc.verifyAndRecord({challengeId:revoked.challengeId,nodeId:"NODE01",keyId:"k1",...revokedProof}),{code:"active_node_key_required"});
+keys.set("NODE01:k1",activeKey);
+failCommit=false;
+const concurrent=await issue(),concurrentProof=proof(concurrent);
+const concurrentResults=await Promise.allSettled([
+  svc.verifyAndRecord({challengeId:concurrent.challengeId,nodeId:"NODE01",keyId:"k1",...concurrentProof}),
+  svc.verifyAndRecord({challengeId:concurrent.challengeId,nodeId:"NODE01",keyId:"k1",...concurrentProof})
+]);
+assert.equal(concurrentResults.filter(x=>x.status==="fulfilled").length,1);
+assert.equal(concurrentResults.filter(x=>x.status==="rejected").length,1);
+assert.equal(evidence.length,2);
+console.log("NODE01 owner-issued challenge, binding, key, signature, expiry, evidence and replay tests passed.");
