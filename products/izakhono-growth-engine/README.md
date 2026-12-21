@@ -66,7 +66,7 @@ Configure these secrets only in the private IZAKHONO runtime secret store:
 
 The callback URL registered with iKhokha must be exactly `https://<your-growth-engine-host>/api/payments/ikhokha/callback`. Keep payment API secrets out of chat, source code, client JavaScript, logs and screenshots. Do not enable live mode until iKhokha has approved the merchant credentials and a controlled test payment has passed. A payment success redirect alone never marks an order paid; the signed callback does.
 
-The current implementation stores revenue events and payment orders in the service data directory. Production acceptance still requires the owned persistent database/backup integration, callback delivery verification, reconciliation/exception handling and a full test payment before real sales are enabled.
+The current implementation stores revenue events and payment orders in the service data directory. An additive PostgreSQL schema is prepared at `db/001_growth_engine.sql` for orders, revenue events, leads and audit records, but the application has **not** yet been wired to PostgreSQL. Production acceptance still requires a PostgreSQL runtime adapter, migration application in the owned database, transaction/locking and recovery tests, backup/restore verification, callback delivery verification, reconciliation/exception handling and a full controlled test payment before real sales are enabled.
 
 ## NODE01
 
