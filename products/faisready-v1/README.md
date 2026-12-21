@@ -15,7 +15,7 @@ FAISReady v1 is a mobile-first South African regulatory-exam preparation launch 
 - institutional pilot enquiry option
 - local browser lead storage
 - CSV lead export
-- payment status visibly disabled until merchant and reconciliation controls are verified
+- RE5 R299 direct iKhokha handoff only; automated entitlement and reconciliation remain disabled
 
 ## Local run
 
@@ -33,9 +33,9 @@ Before public production, connect the approved owner-controlled persistence laye
 
 ## Payment boundary
 
-There is no active payment collection in v1. The R399 offer is presented as a launch-list offer only.
+The RE5 Complete Preparation R299 button is a direct handoff to the recorded iKhokha Buy Button; payment is processed by iKhokha, not by FAISReady itself. No other checkout is active. The R399 offer is presented as a launch-list/follow-up route only.
 
-Do not add payment links or imply active checkout until the payment launch checklist in `PAYMENT-INTEGRATION.md` is satisfied.
+A successful handoff or browser return is not payment verification. Automated entitlement remains disabled until notification authenticity, amount/reference matching, idempotency, settlement reconciliation and refund handling pass the payment launch checklist in `PAYMENT-INTEGRATION.md`.
 
 ## Claims boundary
 
