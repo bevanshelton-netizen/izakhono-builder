@@ -79,9 +79,14 @@ function heartbeatEvidence() {
 }
 function verifyEd25519(envelope, auth, publicKeyPem) {
   if (!publicKeyPem || auth?.algorithm !== 'Ed25519' || typeof auth.signature !== 'string') return false;
+  // Ed25519 signatures are exactly 64 bytes. Require canonical padded base64
+  // so permissive Buffer decoding cannot silently accept malformed encodings.
+  if (!/^(?:[A-Za-z0-9+/]{4}){21}[A-Za-z0-9+/]{2}==$/.test(auth.signature)) return false;
   try {
+    const signature = Buffer.from(auth.signature, 'base64');
+    if (signature.length !== 64 || signature.toString('base64') !== auth.signature) return false;
     return crypto.verify(null, Buffer.from(JSON.stringify(canonicalize(envelope))),
-      publicKeyPem, Buffer.from(auth.signature, 'base64'));
+      publicKeyPem, signature);
   } catch { return false; }
 }
 function verifyRuntimeAuthentication(nodeId) {
