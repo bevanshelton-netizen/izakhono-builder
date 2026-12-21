@@ -1,0 +1,109 @@
+"""Validated adapters for existing IZAKHONO Guardian and FORTRESS contracts.
+
+This module translates evidence; it does not execute routing changes, access
+execution hosts, or claim that the source services are deployed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable, Mapping
+
+NODE_IDS = frozenset({"NODE01", "NODE02", "NODE03", "NODE04"})
+GUARDIAN_SCHEMA = "izakhono.node-independence/decision/v1"
+SECRET_KEYS = frozenset({
+    "password", "token", "api_key", "access_token", "refresh_token",
+    "private_key", "client_secret", "secret",
+})
+
+
+def reject_secrets(value: Any, path: str = "metadata") -> None:
+    if isinstance(value, Mapping):
+        for key, child in value.items():
+            if str(key).lower() in SECRET_KEYS:
+                raise ValueError(f"secret field prohibited at {path}.{key}")
+            reject_secrets(child, f"{path}.{key}")
+    elif isinstance(value, (list, tuple)):
+        for index, child in enumerate(value):
+            reject_secrets(child, f"{path}[{index}]")
+
+
+@dataclass(frozen=True)
+class GuardianEvidence:
+    node_id: str
+    healthy: bool
+    latency_ms: float | None
+    observed_at_epoch: int
+    source: str = "izakhono-node-guardian"
+
+
+def parse_guardian_decision(payload: Mapping[str, Any]) -> list[GuardianEvidence]:
+    """Accept only the existing Guardian decision schema and known logical IDs."""
+    if payload.get("schema") != GUARDIAN_SCHEMA:
+        raise ValueError("unsupported_guardian_schema")
+    generated = payload.get("generated_at_epoch")
+    if not isinstance(generated, int) or generated < 0:
+        raise ValueError("invalid_guardian_timestamp")
+    results = payload.get("results")
+    if not isinstance(results, list) or len(results) > len(NODE_IDS):
+        raise ValueError("invalid_guardian_results")
+    evidence: list[GuardianEvidence] = []
+    seen: set[str] = set()
+    for item in results:
+        if not isinstance(item, Mapping):
+            raise ValueError("invalid_guardian_result")
+        ident = item.get("id")
+        if ident not in NODE_IDS or ident in seen:
+            raise ValueError("unknown_or_duplicate_logical_node")
+        seen.add(ident)
+        healthy = item.get("healthy")
+        if not isinstance(healthy, bool):
+            raise ValueError("invalid_guardian_health_state")
+        latency = item.get("latency_ms")
+        if latency is not None and (not isinstance(latency, (int, float)) or latency < 0):
+            raise ValueError("invalid_guardian_latency")
+        evidence.append(GuardianEvidence(ident, healthy, float(latency) if latency is not None else None, generated))
+    return evidence
+
+
+def guardian_events(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Create minimal, secret-free SENTINEL event records from Guardian evidence."""
+    return [{
+        "type": "LOGICAL_NODE_HEALTH_OBSERVED",
+        "node_id": item.node_id,
+        "healthy": item.healthy,
+        "latency_ms": item.latency_ms,
+        "observed_at_epoch": item.observed_at_epoch,
+        "source": item.source,
+    } for item in parse_guardian_decision(payload)]
+
+
+def emit_fortress_audit(
+    sink: Callable[[dict[str, Any]], None],
+    *,
+    event_id: str,
+    event_type: str,
+    actor: str,
+    target_id: str,
+    state: str,
+    metadata: Mapping[str, Any] | None = None,
+) -> None:
+    """Bridge a SENTINEL event into an injected FORTRESS-compatible audit sink.
+
+    The caller supplies the already-authorized sink; this function does not
+    create credentials, connect to a database, or bypass FORTRESS.
+    """
+    if not all(isinstance(v, str) and v.strip() for v in (event_id, event_type, actor, target_id, state)):
+        raise ValueError("audit_identity_fields_required")
+    if target_id not in NODE_IDS and not target_id.startswith("service:"):
+        raise ValueError("audit_target_not_allowlisted")
+    safe_metadata = dict(metadata or {})
+    reject_secrets(safe_metadata)
+    record = {
+        "event_id": event_id,
+        "event_type": event_type,
+        "actor": actor,
+        "target_id": target_id,
+        "state": state,
+        "metadata": safe_metadata,
+    }
+    sink(record)
