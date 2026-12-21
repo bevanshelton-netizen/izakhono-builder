@@ -44,7 +44,7 @@ const readRevenueEvents=()=>readArray(REVENUE_FILE);
 const writeRevenueEvents=x=>writeArray(REVENUE_FILE,x);
 const readIkOrders=()=>readArray(IK_ORDERS_FILE);
 const writeIkOrders=x=>writeArray(IK_ORDERS_FILE);
-function ikSignature(pathname,body){const payload=pathname+JSON.stringify(body);const escaped=payload.replace(/[\\"']/g,"\\function isAdmin(req){").replace(/\u0000/g,"\\0");return crypto.createHmac("sha256",IK_APPSECRET.trim()).update(escaped,"utf8").digest("hex")}
+function ikSignature(pathname,body){const payload=pathname+JSON.stringify(body);const escaped=payload.replaceAll("\\\\","\\\\\\\\").replaceAll('"','\\\\"').replaceAll("'","\\\\'").replaceAll(String.fromCharCode(0),"\\\\0");return crypto.createHmac("sha256",IK_APPSECRET.trim()).update(escaped,"utf8").digest("hex")}
 function safeEqualHex(a,b){if(typeof a!=="string"||typeof b!=="string"||!/^[a-f0-9]{64}$/i.test(a)||!/^[a-f0-9]{64}$/i.test(b))return false;return crypto.timingSafeEqual(Buffer.from(a,"hex"),Buffer.from(b,"hex"))}
 
 function isAdmin(req){const raw=req.headers.authorization||"";return Boolean(ADMIN_TOKEN)&&raw===("Bearer "+ADMIN_TOKEN)}
