@@ -76,6 +76,17 @@ def append_event(event):
     return record
 
 
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: every destination must be separately allowlisted."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+SAFE_OPENER = urllib.request.build_opener(NoRedirectHandler)
+MAX_PROBE_BYTES = 65536
+MAX_NODE_REPORT_BYTES = 16384
+
+
 def probe_target(target, timeout):
     started = time.monotonic()
     url = target["url"]
@@ -90,12 +101,12 @@ def probe_target(target, timeout):
         addresses = sorted({item[4][0] for item in socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)})
         request = urllib.request.Request(url, headers={"User-Agent": "IZAKHONO-SENTINEL/1.0"}, method="GET")
         try:
-            response = urllib.request.urlopen(request, timeout=timeout)
+            response = SAFE_OPENER.open(request, timeout=timeout)
         except urllib.error.HTTPError as exc:
             response = exc
         with response:
             status = int(response.status)
-            response.read(1024)
+            response.read(MAX_PROBE_BYTES + 1)
         expected = target.get("expected_status", [200])
         result.update(status=status, healthy=status in expected, resolved_addresses=addresses)
         if parsed.scheme == "https":
