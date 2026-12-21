@@ -40,6 +40,19 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Typecheck HOST
         run: npm --prefix products/izakhono-host run typecheck
+      - name: Test authenticated NODE heartbeat receiver
+        shell: bash
+        run: |
+          node --check products/izakhono-host/node-agent/heartbeat-receiver.mjs
+          node --check products/izakhono-host/node-agent/heartbeat-send.mjs
+          node --test products/izakhono-host/node-agent/tests/heartbeat-receiver.test.mjs
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          json.loads(Path('infra/runtime-fabric/node-runtime-heartbeat.schema.json').read_text())
+          json.loads(Path('products/izakhono-host/node-agent/node-bindings.example.json').read_text())
+          print('[PASS] NODE heartbeat schema and binding example are valid JSON')
+          PY
       - name: Wrangler dry run
         run: npx wrangler deploy --dry-run --config products/izakhono-host/wrangler.jsonc
       - name: Validate shell gates

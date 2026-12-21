@@ -1,0 +1,21 @@
+[Unit]
+Description=IZAKHONO NODE Heartbeat Receiver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=izakhono
+Group=izakhono
+EnvironmentFile=/etc/izakhono/heartbeat-receiver.env
+ExecStart=/usr/bin/node /opt/izakhono/products/izakhono-host/node-agent/heartbeat-receiver.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/izakhono-node
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
