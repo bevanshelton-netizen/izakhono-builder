@@ -36,7 +36,7 @@ services:
       PORT: 8091
       IZAKHONO_MAIL_TENANTS_JSON: ${IZAKHONO_MAIL_TENANTS_JSON:?set IZAKHONO_MAIL_TENANTS_JSON}
       IZAKHONO_MAIL_IDEMPOTENCY_DIR: /var/lib/izakhono-mail-bridge/idempotency
-      SMTP_HOST: ${SMTP_HOST:-mail.izakhono.africa}
+      SMTP_HOST: ${SMTP_HOST:-mail.izakhonoafrica.co.za}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
       SMTP_USER: ${SMTP_USER:-}
