@@ -17,7 +17,8 @@ NODE01–NODE04 are logical software node identities. They are not assumed to be
 - Explicitly allowlisted HTTP/HTTPS service health probes.
 - DNS resolution and TLS certificate expiry observations.
 - Logical-node health ingestion and service inventory.
-- Status history, incident events and probe latency.
+- Status history, deduplicated incident lifecycle (open, update, resolve) and probe latency.
+- Incident severity classification, including critical expired-TLS incidents.
 - Authenticated API and operator console.
 - Hash-chained local evidence journal.
 - Read-only monitoring by default; no remote shell, arbitrary command execution, automatic firewall changes, or destructive remediation.
