@@ -18,7 +18,7 @@
     },
     {
       "platform": "KORA NETWORK",
-      "domain": null,
+      "domain": "streamkoraafrica.com",
       "mailboxes": [
         "info",
         "admin",
@@ -31,7 +31,7 @@
         "security",
         "noreply"
       ],
-      "domain_status": "domain_required"
+      "domain_status": "owner_declared_dns_and_domain_control_verification_required"
     },
     {
       "platform": "I-CONNECT",

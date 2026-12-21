@@ -24,9 +24,8 @@ platforms:
   - id: kora-network
     name: KORA NETWORK
     priority: critical
-    domain: kora-network.co.za
-    domain_status: available_for_registration
-    fallback_domain: koraonline.co.za
+    domain: streamkoraafrica.com
+    domain_status: owner_declared_dns_and_domain_control_verification_required
     mailboxes:
       - info
       - news
