@@ -6,6 +6,7 @@ const origin = 'https://business-studio.example.test';
 const env = (extra = {}) => name => ({
   BUSINESS_STUDIO_ALLOWED_ORIGINS: origin,
   VENTURE_FACTORY_ORIGIN: 'https://venture-factory.example.test',
+  BUSINESS_STUDIO_BRIDGE_ENABLED: 'true',
   ...extra,
 }[name]);
 
@@ -22,6 +23,13 @@ test('rejects browser origins outside the configured allowlist', async () => {
   const req = new Request('https://edge.example/bridge', { method: 'POST', headers: { origin: 'https://attacker.example', authorization: 'Bearer id-session' }, body: '{}' });
   const response = await handler(req);
   assert.equal(response.status, 403);
+});
+
+test('is disabled unless an explicit server-side enable flag is true', async () => {
+  const handler = createBusinessStudioBridgeHandler({ env: env({ BUSINESS_STUDIO_BRIDGE_ENABLED: 'false' }) });
+  const response = await handler(request({ headers: { authorization: 'Bearer id-session' } }));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, 'business_studio_bridge_disabled');
 });
 
 test('fails closed when Venture Factory origin is not configured', async () => {
