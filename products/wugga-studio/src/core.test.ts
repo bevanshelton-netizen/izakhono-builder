@@ -97,3 +97,7 @@ assert.ok(validateWuggaEpisode(badKeyframe).some(issue => issue.code === 'animat
 const duplicateKeyframe = structuredClone(animated);
 duplicateKeyframe.scenes[0].shots![0].keyframes!.push({ ...duplicateKeyframe.scenes[0].shots![0].keyframes![0], id: 'kf-duplicate' });
 assert.ok(validateWuggaEpisode(duplicateKeyframe).some(issue => issue.code === 'animation.keyframe.time.duplicate'));
+
+const newPose = structuredClone(animated);
+newPose.scenes[0].shots![0].keyframes![0].pose = 'waving';
+assert.deepEqual(validateWuggaEpisode(newPose), []);
