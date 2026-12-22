@@ -2,10 +2,9 @@
 /**
  * IZAKHONO SOFTWARE NODE v1
  *
- * A logical node identity is independent of its execution substrate.
- * Instantiation is not readiness, and readiness is not production promotion.
- * Production promotion is delegated to node-agent.mjs, which enforces the
- * full authenticated/runtime/storage/backup/security/monitoring evidence set.
+ * Logical node identity is independent of execution substrate.
+ * Heartbeats are authenticated with the same HMAC contract enforced by
+ * autonomy/node-registry.mjs. Instantiation is not readiness or promotion.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,6 +33,23 @@ function write(path, value) {
 }
 function read(path) {
   try { return JSON.parse(fs.readFileSync(path, 'utf8')); } catch { return null; }
+}
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+  }
+  return value;
+}
+function signHeartbeat(payload) {
+  const secret = process.env.IZAKHONO_NODE_HEARTBEAT_SECRET || '';
+  if (Buffer.byteLength(secret, 'utf8') < 32) {
+    throw new Error('heartbeat-auth-not-configured: IZAKHONO_NODE_HEARTBEAT_SECRET must be at least 32 bytes');
+  }
+  const signature = crypto.createHmac('sha256', secret)
+    .update(JSON.stringify(canonicalize(payload)))
+    .digest('hex');
+  return { ...payload, auth: { algorithm: 'HMAC-SHA256', signature } };
 }
 
 function instantiate(request = {}) {
@@ -79,8 +95,9 @@ function heartbeat() {
     health: healthy ? 'healthy' : 'degraded',
     checks
   };
-  write(HEARTBEAT, payload);
-  return payload;
+  const authenticated = signHeartbeat(payload);
+  write(HEARTBEAT, authenticated);
+  return authenticated;
 }
 
 function promote(request = {}) {
