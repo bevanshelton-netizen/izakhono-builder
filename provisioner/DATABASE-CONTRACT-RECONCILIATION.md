@@ -171,3 +171,21 @@ A targeted read-only inspection of the currently deployed `izakhono-one-api` ver
 The `core:` marker versus SHA-256 mismatch remains a real incompatibility **for the legacy `provisioner_owner_control` bearer-token RPC**, but it is not a demonstrated blocker for the deployed IZAKHONO ONE verified-session flow. Keep the legacy RPC's caller inventory and anonymous EXECUTE review open until all deployed clients and external integrations are checked. Do not revoke its grant solely on the basis of the earlier default-branch search. Preserve the verified-session owner path and the one-to-one link controls.
 
 No deployed function, production data, token, grant, schema object, migration, cron job, or external service was changed by this inspection.
+
+
+## Deployed owner-session resolver source verification — version 37 (22 December 2026)
+
+The live izakhono-one-api source was re-read after the earlier version-36 note; the current inspected deployment is ACTIVE version 37. Its _shared/owner-auth.mjs implements the following concrete checks:
+
+- Supabase access token must be 80–8192 characters, match the JWT-like character allowlist, and contain exactly three dot-separated segments.
+- The resolver validates the token against the project's /auth/v1/user endpoint; it does not trust decoded JWT claims alone.
+- The returned Auth identity must contain a user ID, email and email_confirmed_at.
+- It looks up iz_core_vf_one_links by the authenticated user ID. If linked, it loads that exact account and checks active status and normalized owner-email equality.
+- If unlinked, it requires the existing owner credential, hashes it with SHA-256, finds one active account with that hash, checks the account owner email against the verified Auth email, generates a cryptographically random 32-byte replacement token, hashes it, and invokes the service-role recovery RPC with the expected old hash. It then verifies the recovery result and re-loads the account.
+- The customer-facing owner-session route returns owner identity/account display metadata only after this resolver succeeds. It does not return the replacement credential to the browser.
+
+The owner-session HTML flow uses an OTP sign-in request with create_user:false, verifies the six-digit email code, and sends the resulting access token to the Edge Function. When the account is not linked, the UI explicitly requires the existing owner token; email matching alone is not accepted.
+
+This verifies the implementation described above, but does not independently establish rate limits, abuse monitoring, complete refresh-token lifecycle, or all external clients. Those remain separate security-review items. The API's verify_jwt=false is intentional for its custom route-level Auth validation; do not change it without understanding the gateway and all routes.
+
+The previous reference to version 36 is superseded by this version-37 source verification. No deployed function or production state was changed.
