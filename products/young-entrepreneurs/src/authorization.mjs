@@ -22,13 +22,22 @@ function validBase(ctx, learner) {
 }
 
 function hasConsent(ctx, purpose) {
-  return Array.isArray(ctx.consents) &&
+  if (!Array.isArray(ctx.consents)) return false;
+
+  // Map application purposes to the persisted consent types in the SQL model.
+  // Programme access requires BOTH participation and data-processing consent.
+  const requiredTypes = purpose === "programme_data"
+    ? ["programme_participation", "data_processing"]
+    : [purpose];
+
+  return requiredTypes.every((requiredType) =>
     ctx.consents.some((item) =>
-      item.purpose === purpose &&
+      item.purpose === requiredType &&
       item.status === "granted" &&
       item.verified === true &&
       item.withdrawnAt == null
-    );
+    )
+  );
 }
 
 function isGuardian(ctx, learner) {
