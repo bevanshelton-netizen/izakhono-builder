@@ -26,7 +26,7 @@ The internal REST adapter always sends the configured key in `apikey`. When the 
 
 Rate limits use the existing server-only `public.vf_api_rate` table through the new forward-only migration `20261222120000_one_api_rate_limit.sql`.
 
-The Edge Function derives a keyed HMAC-SHA-256 bucket from the relevant principal. Raw owner IDs, email addresses and tokens are not stored in the rate table. The database function serializes each bucket/action with a transaction-scoped advisory lock and counts and records requests atomically. A separate service-role-only maintenance function prunes expired records; cleanup is intentionally kept out of the request path.
+The database action identifiers are namespaced as `one_owner_session`, `one_owner_api`, `one_setup`, and `one_adopt` so maintenance cleanup cannot collide with another IZAKHONO service using the shared table. The Edge Function derives a keyed HMAC-SHA-256 bucket from the relevant principal. Raw owner IDs, email addresses and tokens are not stored in the rate table. The database function serializes each bucket/action with a transaction-scoped advisory lock and counts and records requests atomically. A separate service-role-only maintenance function prunes expired records; cleanup is intentionally kept out of the request path.
 
 | Action | Limit |
 | --- | ---: |
