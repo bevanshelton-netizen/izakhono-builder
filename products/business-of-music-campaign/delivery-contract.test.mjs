@@ -18,7 +18,7 @@ assert.equal(job.jobType, 'digital-delivery');
 assert.equal(job.jobId, 'business-of-music:IK-2001');
 assert.equal(job.status, 'ready');
 assert.equal(job.customerEmail, 'artist@example.com');
-assert.equal(job.assetKey, 'business-of-music-sa-ebook');
+assert.equal(job.assetKey, 'SA-DIGITAL-2026-01');
 
 assert.equal(deliveryIsIdempotent(new Set(), job), true);
 assert.equal(deliveryIsIdempotent(new Set([job.jobId]), job), false);

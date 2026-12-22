@@ -5,7 +5,7 @@ const purchase = {
   status: 'paid',
   currency: 'ZAR',
   amount: 14900,
-  productId: 'business-of-music-ebook-sa',
+  productId: 'business-of-music',
   provider: 'ikhokha',
   providerTransactionId: 'IK-3001',
   customerEmail: 'Artist@Example.com',
@@ -32,8 +32,8 @@ const result = ready.send();
 assert.deepEqual(result, { accepted: true, providerMessageId: 'MSG-1' });
 assert.deepEqual(sent, {
   to: 'artist@example.com',
-  productId: 'business-of-music-ebook-sa',
-  assetKey: 'business-of-music-sa-ebook',
+  productId: 'business-of-music',
+  assetKey: 'SA-DIGITAL-2026-01',
   jobId: 'business-of-music:IK-3001',
 });
 

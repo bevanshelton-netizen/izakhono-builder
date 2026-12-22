@@ -9,7 +9,7 @@ Generate qualified musician traffic and convert it into R149 eBook purchases wit
 ## Funnel
 Social content → 60-second Music Business Test → campaign landing page → R149 checkout → digital delivery.
 
-## Audience
+## Approved pricing\n- South African ebook: R149.\n- International editions: US$12 / GBP10 / EUR10.\n- All purchase routes remain disabled until the iKhokha payment, verified receipt and digital delivery chain passes an authorised end-to-end test.\n\n## Audience
 Independent musicians, emerging artists, songwriters, producers, DJs, managers and music students.
 
 ## Content pillars
@@ -20,10 +20,13 @@ Independent musicians, emerging artists, songwriters, producers, DJs, managers a
 5. Catalogue: “Your songs can become assets.”
 6. Education: one practical business question per post.
 
-## CTA
+## CTA — HELD PENDING RELEASE READINESS
 **DON'T SIGN YOUR DREAM AWAY. GET THE BUSINESS OF MUSIC — R149.**
-Checkout: https://pay.ikhokha.com/izakhono/mpr/businessofmusiceb
-Sales page: https://the-business-of-music-bevan2.vercel.app
+
+The purchase CTA remains disabled until the iKhokha checkout, verified payment confirmation and ebook delivery pass an end-to-end test.
+
+Candidate checkout (unverified; do not publish): https://pay.ikhokha.com/izakhono/mpr/businessofmusiceb
+Sales page reference (unverified; no deployment proof): https://the-business-of-music-bevan2.vercel.app
 
 ## Organic execution
 - Repurpose each pillar into Facebook, Instagram, X and LinkedIn posts.

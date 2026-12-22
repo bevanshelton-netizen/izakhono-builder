@@ -4,7 +4,7 @@ import { PRODUCT, normalizeConfirmedPurchase, deliveryId } from './sales-confirm
 export const DELIVERY = {
   productId: PRODUCT.id,
   assetType: 'ebook',
-  assetKey: 'business-of-music-sa-ebook',
+  assetKey: 'SA-DIGITAL-2026-01',
 };
 
 /**
