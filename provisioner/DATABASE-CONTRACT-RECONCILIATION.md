@@ -189,3 +189,13 @@ The owner-session HTML flow uses an OTP sign-in request with create_user:false, 
 This verifies the implementation described above, but does not independently establish rate limits, abuse monitoring, complete refresh-token lifecycle, or all external clients. Those remain separate security-review items. The API's verify_jwt=false is intentional for its custom route-level Auth validation; do not change it without understanding the gateway and all routes.
 
 The previous reference to version 36 is superseded by this version-37 source verification. No deployed function or production state was changed.
+
+
+## Adjacent hardening item from the version-37 ONE API review
+
+The same deployed source review found two controls that are not visible in the Edge Function handler itself:
+
+- The POST handler calls req.json() directly. No explicit Content-Length check, streaming body cap, or bounded JSON parser was found before parsing. A platform/gateway request-size limit may exist, but it was not verified in this inspection.
+- No application-level rate limiter or 429 response path was found in the inspected function source for the owner-session/OTP-related API actions. Platform-level rate limiting, WAF controls and abuse monitoring were not inspected and must not be assumed absent.
+
+These are **hardening gaps to verify**, not proof of a currently exploitable denial-of-service or OTP brute-force vulnerability. The OTP send/verify calls in the HTML use Supabase Auth endpoints, so their rate limits are governed separately from this function. The owner-session API should still receive a bounded request parser and explicit action-aware abuse controls at the function or trusted gateway layer, with tests for oversized JSON, repeated invalid owner sessions and safe error responses. Do not deploy a change to the live Edge Function as part of this documentation-only Provisioner PR; first add the source to its authoritative repository, test the complete route set, and use the controlled deployment path.
