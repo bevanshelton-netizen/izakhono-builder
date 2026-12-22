@@ -60,6 +60,9 @@ export async function resolveAdultRequestContext(request, route, adapters) {
   if (!membership || !learner) {
     return { ok: false, response: json(404, { error: "not_found" }) };
   }
+  if (membership.status !== "active") {
+    return { ok: false, response: json(403, { error: "membership_inactive" }) };
+  }
   if (membership.principalId !== principal.id ||
       membership.programmeId !== route.programmeId ||
       learner.programmeId !== route.programmeId ||
