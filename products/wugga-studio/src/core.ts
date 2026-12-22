@@ -129,12 +129,32 @@ export type WuggaDialogue = {
   beat?: 'setup' | 'punchline' | 'reaction' | 'tag';
 };
 
+export type WuggaCameraFraming = 'wide' | 'medium' | 'close-up' | 'extreme-close-up' | 'over-shoulder';
+export type WuggaCameraMovement = 'static' | 'pan-left' | 'pan-right' | 'push-in' | 'pull-out' | 'tilt-up' | 'tilt-down';
+export type WuggaCharacterPose = 'neutral' | 'thinking' | 'pointing' | 'arms-crossed' | 'hands-on-hips' | 'leaning' | 'running' | 'startled' | 'slumped';
+export type WuggaCharacterExpression = 'neutral' | 'suspicious' | 'surprised' | 'embarrassed' | 'happy' | 'frustrated' | 'confident' | 'confused';
+export type WuggaShotPlacement = { characterId: string; x: number; y: number; scale: number; pose: WuggaCharacterPose; expression: WuggaCharacterExpression; facing: 'left' | 'right' };
+export type WuggaShot = {
+  id: string;
+  sceneId: string;
+  order: number;
+  title: string;
+  durationMs: number;
+  framing: WuggaCameraFraming;
+  cameraMovement: WuggaCameraMovement;
+  action: string;
+  placements: WuggaShotPlacement[];
+  dialogueLineIds: string[];
+  transition: 'cut' | 'dissolve' | 'wipe' | 'hold';
+};
+
 export type WuggaScene = {
   id: string;
   title: string;
   location: string;
   durationSeconds: number;
   dialogue: WuggaDialogue[];
+  shots?: WuggaShot[];
 };
 
 export type WuggaSoundCue = { id: string; sceneId: string; kind: 'foley' | 'sound-effect' | 'music' | 'ambience'; assetId: string; startMs: number; endMs: number; gainDb: number; fadeInMs: number; fadeOutMs: number; rights: 'unverified' | 'original' | 'licensed' | 'consented'; duckUnderDialogue?: boolean };
@@ -205,6 +225,28 @@ export function validateWuggaEpisode(input: WuggaEpisode): WuggaIssue[] {
     for (const [lineIndex, line] of (scene.dialogue ?? []).entries()) {
       if (!characterIds.has(line.characterId)) issues.push({ code: 'dialogue.speaker.unknown', path: `scenes[${sceneIndex}].dialogue[${lineIndex}].characterId`, message: 'Dialogue must reference a character in this episode.', severity: 'error' });
       if (!text(line.text, 2000)) issues.push({ code: 'dialogue.text.required', path: `scenes[${sceneIndex}].dialogue[${lineIndex}].text`, message: 'Dialogue text cannot be empty.', severity: 'error' });
+    }
+  }
+  const shotIds = new Set<string>();
+  for (const [sceneIndex, scene] of (input.scenes ?? []).entries()) {
+    const lineIds = new Set((scene.dialogue ?? []).map(line => line.id));
+    for (const [shotIndex, shot] of (scene.shots ?? []).entries()) {
+      const path = `scenes[${sceneIndex}].shots[${shotIndex}]`;
+      if (!text(shot.id, 80) || shotIds.has(shot.id)) issues.push({ code: 'storyboard.shot.id.unique', path: `${path}.id`, message: 'Storyboard shot ids must be present and unique across the episode.', severity: 'error' });
+      shotIds.add(shot.id);
+      if (shot.sceneId !== scene.id) issues.push({ code: 'storyboard.shot.scene.mismatch', path: `${path}.sceneId`, message: 'Shot must belong to its containing scene.', severity: 'error' });
+      if (!Number.isInteger(shot.order) || shot.order < 0) issues.push({ code: 'storyboard.shot.order.invalid', path: `${path}.order`, message: 'Shot order must be a non-negative integer.', severity: 'error' });
+      if (!text(shot.title, 120) || !text(shot.action, 1000)) issues.push({ code: 'storyboard.shot.details.required', path, message: 'Each shot needs a title and an action description.', severity: 'error' });
+      if (!Number.isInteger(shot.durationMs) || shot.durationMs < 250 || shot.durationMs > scene.durationSeconds * 1000) issues.push({ code: 'storyboard.shot.duration.invalid', path: `${path}.durationMs`, message: 'Shot duration must be at least 250ms and fit within its scene.', severity: 'error' });
+      const placementIds = new Set<string>();
+      for (const [placementIndex, placement] of (shot.placements ?? []).entries()) {
+        const placementPath = `${path}.placements[${placementIndex}]`;
+        if (!characterIds.has(placement.characterId)) issues.push({ code: 'storyboard.placement.character.unknown', path: `${placementPath}.characterId`, message: 'Shot placement must reference a character in this episode.', severity: 'error' });
+        if (placementIds.has(placement.characterId)) issues.push({ code: 'storyboard.placement.character.duplicate', path: placementPath, message: 'A character can appear only once in a shot placement list.', severity: 'error' });
+        placementIds.add(placement.characterId);
+        if (![placement.x, placement.y, placement.scale].every(Number.isFinite) || placement.x < 0 || placement.x > 100 || placement.y < 0 || placement.y > 100 || placement.scale < 0.1 || placement.scale > 3) issues.push({ code: 'storyboard.placement.transform.invalid', path: placementPath, message: 'Character position must be 0–100% and scale must be between 0.1 and 3.', severity: 'error' });
+      }
+      for (const lineId of shot.dialogueLineIds ?? []) if (!lineIds.has(lineId)) issues.push({ code: 'storyboard.dialogue.unknown', path: `${path}.dialogueLineIds`, message: 'Shot dialogue references a line that is not in its scene.', severity: 'error' });
     }
   }
   const knownScenes = new Set((input.scenes ?? []).map(scene => scene.id));
