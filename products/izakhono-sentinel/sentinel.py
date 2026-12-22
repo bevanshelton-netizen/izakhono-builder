@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
+import sys
 import hmac
 import json
 import os
@@ -38,6 +40,9 @@ def load_config():
     data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     if data.get("schema") != "izakhono.sentinel.config/v1":
         raise ValueError("Unsupported SENTINEL config schema")
+    guardian = data.get("guardian", {})
+    if guardian.get("enabled") and not (isinstance(guardian.get("decision_file"), str) and guardian["decision_file"].strip()):
+        raise ValueError("Enabled GUARDIAN integration requires decision_file")
     seen = set()
     for target in data.get("targets", []):
         ident = str(target.get("id", "")).strip()
@@ -159,6 +164,48 @@ def update_incident(target_id, result):
 
 
 
+
+def guardian_integration_module():
+    name = "_izakhono_sentinel_integrations"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = ROOT / "integrations.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("SENTINEL integration module unavailable")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def ingest_guardian_decision(config):
+    """Ingest a bounded GUARDIAN decision file only when explicitly enabled."""
+    settings = config.get("guardian", {})
+    if not settings.get("enabled", False):
+        return []
+    module = guardian_integration_module()
+    events = module.read_guardian_decision_file(settings["decision_file"])
+    with LOCK:
+        for event in events:
+            ident = event["node_id"]
+            previous = STATE["nodes"].get(ident, {})
+            node = {
+                "id": ident,
+                "healthy": event["healthy"],
+                "latency_ms": event["latency_ms"],
+                "observed_at_epoch": event["observed_at_epoch"],
+                "source": event["source"],
+            }
+            STATE["nodes"][ident] = node
+            if previous.get("healthy") != node["healthy"]:
+                append_event({"type": "LOGICAL_NODE_STATE_CHANGE", **node})
+            incident_event = update_incident(ident, {"healthy": node["healthy"], "error": None if node["healthy"] else "guardian_node_unhealthy"})
+            if incident_event:
+                append_event(incident_event)
+    return events
+
+
 def run_probes():
     config = load_config()
     timeout = max(1, min(int(config.get("request_timeout_seconds", 5)), 20))
@@ -166,6 +213,7 @@ def run_probes():
     for target in config.get("targets", []):
         if target.get("enabled"):
             results[target["id"]] = probe_target(target, timeout)
+    ingest_guardian_decision(config)
     with LOCK:
         previous = STATE["checks"]
         STATE["checks"] = results

@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -27,6 +29,29 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual([e["node_id"] for e in events], ["NODE01", "NODE02"])
         self.assertTrue(events[0]["healthy"])
         self.assertFalse(events[1]["healthy"])
+
+    def test_bounded_guardian_decision_file_is_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "decision.json"
+            path.write_text(json.dumps(self.decision()))
+            events = integrations.read_guardian_decision_file(path)
+            self.assertEqual(len(events), 2)
+
+    def test_guardian_decision_file_rejects_oversize(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "decision.json"
+            path.write_bytes(b" " * (integrations.MAX_GUARDIAN_DECISION_BYTES + 1))
+            with self.assertRaises(ValueError):
+                integrations.read_guardian_decision_file(path)
+
+    def test_guardian_decision_file_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "target.json"
+            target.write_text(json.dumps(self.decision()))
+            link = Path(folder) / "link.json"
+            link.symlink_to(target)
+            with self.assertRaises(ValueError):
+                integrations.read_guardian_decision_file(link)
 
     def test_unknown_node_rejected(self):
         payload = self.decision()

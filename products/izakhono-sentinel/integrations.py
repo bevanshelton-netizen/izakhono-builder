@@ -6,7 +6,11 @@ execution hosts, or claim that the source services are deployed.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+from pathlib import Path
 from typing import Any, Callable, Mapping
+
+MAX_GUARDIAN_DECISION_BYTES = 65536
 
 NODE_IDS = frozenset({"NODE01", "NODE02", "NODE03", "NODE04"})
 GUARDIAN_SCHEMA = "izakhono.node-independence/decision/v1"
@@ -63,6 +67,23 @@ def parse_guardian_decision(payload: Mapping[str, Any]) -> list[GuardianEvidence
             raise ValueError("invalid_guardian_latency")
         evidence.append(GuardianEvidence(ident, healthy, float(latency) if latency is not None else None, generated))
     return evidence
+
+
+def read_guardian_decision_file(path: str | Path) -> list[dict[str, Any]]:
+    """Read a bounded, owner-configured Guardian decision file without following symlinks."""
+    source = Path(path)
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("guardian_decision_file_unavailable")
+    size = source.stat().st_size
+    if size < 2 or size > MAX_GUARDIAN_DECISION_BYTES:
+        raise ValueError("guardian_decision_file_size_invalid")
+    raw = source.read_bytes()
+    if len(raw) != size:
+        raise ValueError("guardian_decision_file_changed_during_read")
+    payload = json.loads(raw)
+    if not isinstance(payload, Mapping):
+        raise ValueError("invalid_guardian_decision")
+    return guardian_events(payload)
 
 
 def guardian_events(payload: Mapping[str, Any]) -> list[dict[str, Any]]:

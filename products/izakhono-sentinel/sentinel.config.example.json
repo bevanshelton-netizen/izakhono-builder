@@ -8,15 +8,38 @@
       "id": "replace-with-owned-service-id",
       "name": "Replace with approved IZAKHONO service",
       "url": "https://replace-with-owned-domain.example/health",
-      "expected_status": [200, 204],
+      "expected_status": [
+        200,
+        204
+      ],
       "enabled": false,
       "owner": "IZAKHONO"
     }
   ],
   "logical_nodes": [
-    {"id": "NODE01", "role": "software-control-plane", "enabled": false},
-    {"id": "NODE02", "role": "software-workload", "enabled": false},
-    {"id": "NODE03", "role": "software-data", "enabled": false},
-    {"id": "NODE04", "role": "software-edge", "enabled": false}
-  ]
+    {
+      "id": "NODE01",
+      "role": "software-control-plane",
+      "enabled": false
+    },
+    {
+      "id": "NODE02",
+      "role": "software-workload",
+      "enabled": false
+    },
+    {
+      "id": "NODE03",
+      "role": "software-data",
+      "enabled": false
+    },
+    {
+      "id": "NODE04",
+      "role": "software-edge",
+      "enabled": false
+    }
+  ],
+  "guardian": {
+    "enabled": false,
+    "decision_file": ""
+  }
 }

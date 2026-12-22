@@ -71,6 +71,36 @@ class SentinelTests(unittest.TestCase):
     def test_oversized_node_report_limit_is_rejected_by_policy(self):
         self.assertEqual(sentinel.MAX_NODE_REPORT_BYTES, 16384)
 
+    def test_guardian_ingestion_updates_logical_nodes_and_incidents(self):
+        decision = {
+            "schema": "izakhono.node-independence/decision/v1",
+            "generated_at_epoch": 1797893000,
+            "results": [{"id": "NODE01", "healthy": False, "latency_ms": 20}],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "guardian.json"
+            path.write_text(json.dumps(decision))
+            events = sentinel.ingest_guardian_decision({"guardian": {"enabled": True, "decision_file": str(path)}})
+        self.assertEqual(len(events), 1)
+        self.assertFalse(sentinel.STATE["nodes"]["NODE01"]["healthy"])
+        self.assertEqual(sentinel.STATE["incidents"]["NODE01"]["status"], "OPEN")
+
+    def test_guardian_ingestion_is_disabled_by_default(self):
+        self.assertEqual(sentinel.ingest_guardian_decision({}), [])
+        self.assertEqual(sentinel.STATE["nodes"], {})
+
+    def test_enabled_guardian_requires_decision_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.json"
+            path.write_text(json.dumps({"schema": "izakhono.sentinel.config/v1", "guardian": {"enabled": True}}))
+            old = sentinel.CONFIG_PATH
+            sentinel.CONFIG_PATH = path
+            try:
+                with self.assertRaises(ValueError):
+                    sentinel.load_config()
+            finally:
+                sentinel.CONFIG_PATH = old
+
     def test_config_rejects_invalid_schema(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "bad.json"
