@@ -70,3 +70,17 @@ These are website, cover-art source, campaign, and sales/delivery code—not evi
 
 ## Current gate
 **Do not label the book “final”, “complete”, “published”, or “ready for sale” yet.** The source manuscript exists, but later editions remain unlocated and consolidation has not been completed. Checkout/digital delivery must be separately tested before sales claims.
+
+
+## Direct comparison: Earlier 36-page source vs Global Edition DOCX
+A paragraph/table-text comparison was run against both recovered DOCX files in the current working session:
+- Earlier source: 443 non-empty paragraphs; 8 tables; approximately 20,022 paragraph characters.
+- Global Edition: 440 non-empty paragraphs; 8 tables; approximately 20,349 paragraph characters.
+- Both have the same 30 numbered chapter headings in the same order.
+- The Global Edition is a lightly revised derivative, not a substantially expanded edition. The main deliberate changes are: book identity/branding changed from Allegro-Vibez to THE BUSINESS OF MUSIC; chapter 10 changed from “The 90/10 ALLEGRO-VIBEZ Proposition” to “The Ownership & Transparency Principle”; chapter 27 changed from “ALLEGRO-VIBEZ Quick-Start Manual” to “The Business of Music Quick-Start Manual”; the chapter 10/27 copy was replaced; and the final call-to-action was changed from Allegro-Vibez artist-platform promotion to a book/business message.
+- Other residual identity wording remains in the Global Edition, including the subtitle “THE MUSICIAN'S BUSINESS MANUAL” and awkward wording “The THE BUSINESS OF MUSIC artist promise”. These require editorial correction.
+- The earlier version's 90/10 platform proposition and platform-specific sections should not be silently restored; evaluate each for relevance, current factual accuracy, and the user's intent. Allegro-Vibez is a promotional channel only, not book owner/publisher.
+- Because the two files are close derivatives, neither resolves the missing 132-page/239-page versions or the 250-page target.
+
+## Immediate editorial decision
+Treat the Global Edition DOCX as the cleaner **working base for title identity only**, not as the authoritative final manuscript. Preserve the 36-page earlier source unchanged and keep a traceable change log. The next master should be built only after continued recovery of the 132-page and 239-page sources, or after a documented decision that those files are irretrievable and the user authorises reconstruction from the surviving source material.
