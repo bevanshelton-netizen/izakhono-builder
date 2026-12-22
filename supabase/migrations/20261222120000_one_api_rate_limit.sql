@@ -5,6 +5,9 @@
 CREATE INDEX IF NOT EXISTS vf_api_rate_action_created_idx
   ON public.vf_api_rate(action, created_at);
 
+-- Keep the shared rate-bucket table server-only even where project default grants are broad.
+REVOKE ALL ON TABLE public.vf_api_rate FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.vf_consume_api_rate_limit(
   p_ip_hash text,
   p_action text,
