@@ -154,3 +154,20 @@ These are proposed tests for a verified disposable fixture. The current isolated
 ### Current production impact
 
 No production rows, tokens, grants, functions, triggers, migrations, cron schedules, Edge Functions, DNS records, or external services were changed during this inspection. The one-to-one constraints and restricted recovery function are positive controls; the token-format mismatch and unverified issuance/delivery path remain an integration blocker for newly created accounts. Keep PR #1062 open and draft pending a complete caller inventory, canonical migration baseline, isolated ownership tests, and controlled production approval.
+
+
+## Correction: deployed IZAKHONO ONE verified-session path discovered (22 December 2026)
+
+A targeted read-only inspection of the currently deployed `izakhono-one-api` version 36 and its bundled `_shared/owner-auth.mjs` changes the interpretation of the marker mismatch:
+
+- The deployed ONE API has a separate verified Supabase-session owner path. It validates the JWT by calling Supabase Auth `/auth/v1/user`, requires a confirmed email, resolves the signed-in user's row in `iz_core_vf_one_links`, loads the linked active ONE account, and requires the account owner email to match the verified Auth email.
+- Therefore a newly created account from `iz_core_ensure_super_accountant` can use this ONE API session path through its existing owner link even though its `core:` marker is not a SHA-256 bearer-token hash. The marker mismatch does **not** establish that the new account is unusable in IZAKHONO ONE.
+- For a verified user who has no link, the same deployed resolver supports a legacy-credential linking flow: it checks the supplied old owner token's SHA-256 against an active account, requires the verified Auth email to match the account owner email, generates a fresh 32-byte random replacement credential, hashes it, and calls the service-role-only `iz_one_owner_recover` RPC to rotate hashes and create the one-to-one link. The replacement plaintext is not returned to the browser; subsequent ONE API calls use the verified Supabase session and link.
+- The deployed ONE API uses the account hash internally to scope associated module records; this is not the same as calling `provisioner_owner_control`.
+- A targeted source scan of ten relevant deployed Edge Functions (ONE API/control/hub/public, Super Accountant API, WebStart app/health/generate, and the iKhokha webhook functions) found no direct call to `provisioner_owner_control`. This is a bounded scan, not proof that no other deployed client or function calls it.
+
+### Revised disposition
+
+The `core:` marker versus SHA-256 mismatch remains a real incompatibility **for the legacy `provisioner_owner_control` bearer-token RPC**, but it is not a demonstrated blocker for the deployed IZAKHONO ONE verified-session flow. Keep the legacy RPC's caller inventory and anonymous EXECUTE review open until all deployed clients and external integrations are checked. Do not revoke its grant solely on the basis of the earlier default-branch search. Preserve the verified-session owner path and the one-to-one link controls.
+
+No deployed function, production data, token, grant, schema object, migration, cron job, or external service was changed by this inspection.
