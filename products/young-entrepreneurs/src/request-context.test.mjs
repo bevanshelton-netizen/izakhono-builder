@@ -81,6 +81,18 @@ test("rejects missing route identifiers before querying programme data", async (
   assert.equal(queried, false);
 });
 
+
+test("rejects pending, suspended, or revoked programme memberships", async () => {
+  for (const status of ["pending", "suspended", "revoked"]) {
+    const result = await resolveAdultRequestContext(request(), route, {
+      ...adapters,
+      loadMembershipContext: async () => ({ ...membership, status }),
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.response.status, 403);
+  }
+});
+
 test("hides missing and cross-programme records as not found", async () => {
   const cases = [
     { loadMembershipContext: async () => null },
