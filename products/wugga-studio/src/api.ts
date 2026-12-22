@@ -56,7 +56,7 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
     return json({ status: 'saved', project, issues }, 201);
   }
 
-  const match = url.pathname.match(/^\/api\/wugga\/episodes\/([^/]+)\/(plan)?$/);
+  const match = url.pathname.match(/^\/api\/wugga\/episodes\/([^/]+)(?:\/(plan))?\/?$/);
   if (match) {
     const id = decodeURIComponent(match[1]);
     const project = await getProject(env, id.startsWith('wugga-') ? id : `wugga-${id}`);
