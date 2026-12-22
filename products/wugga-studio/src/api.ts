@@ -17,10 +17,17 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
   if (!env.DB) return json({ error: 'IZAKHONO Creator database binding is not configured.' }, 503);
 
   if (request.method === 'GET' && url.pathname === '/api/wugga/episodes') {
+    const tenantId = request.headers.get('x-fortress-tenant-id');
+    const ownerId = request.headers.get('x-fortress-principal-id');
+    if (!tenantId || !ownerId) return json({ error: 'Verified FORTRESS tenant and principal context is required.' }, 403);
     const projects = await listProjects(env, 100);
-    const episodes = projects.filter(project => project.id.startsWith('wugga-')).map(project => ({
+    const episodes = projects.filter(project => {
+      if (!project.id.startsWith('wugga-')) return false;
+      const stored = project.packageData as { product?: string; tenantId?: string; ownerId?: string } | null;
+      return stored?.product === 'wugga-studio' && stored.tenantId === tenantId && stored.ownerId === ownerId;
+    }).map(project => ({
       id: project.id,
-      tenantId: (project.packageData as { tenantId?: string } | null)?.tenantId,
+      tenantId,
       brief: project.brief,
       episode: (project.packageData as { episode?: WuggaEpisode } | null)?.episode ?? null,
       updatedAt: project.updatedAt,
