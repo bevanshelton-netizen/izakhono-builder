@@ -9,7 +9,9 @@ on:
   pull_request:
     paths:
       - 'products/izakhono-creator/**'
+      - 'products/wugga-studio/**'
       - 'products/fortress-identity/**'
+      - '.github/workflows/creator-check.yml'
 
 jobs:
   typecheck:
