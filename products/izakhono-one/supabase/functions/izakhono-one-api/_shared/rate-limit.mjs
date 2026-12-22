@@ -1,5 +1,7 @@
 const POLICIES = Object.freeze({
   owner_session: Object.freeze({ limit: 5, windowSeconds: 900 }),
+  setup: Object.freeze({ limit: 3, windowSeconds: 86400 }),
+  adopt: Object.freeze({ limit: 5, windowSeconds: 900 }),
   owner_api: Object.freeze({ limit: 120, windowSeconds: 60 })
 });
 
