@@ -9,8 +9,9 @@ const secret=(()=>{try{const x=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||
 const txt=(v,n=1200)=>String(v??"").trim().slice(0,n);
 const rand=(n=24)=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,"0")).join("")};
 async function sha(v){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function serviceKeyHeaders(extra={}){const headers={apikey:secret,...extra};if(secret.startsWith("eyJ")&&secret.split(".").length===3)headers.authorization="Bearer "+secret;return headers}
 async function rateHash(v){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(String(v)));return[...new Uint8Array(sig)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-async function db(path,method="GET",body){const headers={apikey:secret,"Content-Type":"application/json",Prefer:"return=representation"};if(secret.startsWith("eyJ")&&secret.split(".").length===3)headers.Authorization="Bearer "+secret;const r=await fetch(base+"/rest/v1/"+path,{method,headers,body:body?JSON.stringify(body):undefined});const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}if(!r.ok)throw new Error(typeof d==="object"?(d.message||d.hint||JSON.stringify(d)):String(d));return d}
+async function db(path,method="GET",body){const headers=serviceKeyHeaders({"Content-Type":"application/json",Prefer:"return=representation"});const r=await fetch(base+"/rest/v1/"+path,{method,headers,body:body?JSON.stringify(body):undefined});const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}if(!r.ok)throw new Error(typeof d==="object"?(d.message||d.hint||JSON.stringify(d)):String(d));return d}
 const ownerAuth=createOwnerResolver({base,secret,db});
 const rateLimiter=createRateLimiter({db,hash:rateHash});
 function slugify(v){return txt(v,80).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"business"}
@@ -387,7 +388,7 @@ async function nodeDb(path,method="GET",body,prefer){
   }else if(resource==="node_registry"&&method==="POST"){
    action="registry_upsert";payload=body||{};nodeId=payload.node_id||null;
   }else return{ok:false,status:400,data:null,reason:"node_control_operation_not_supported"};
-  const r=await fetch(base+"/rest/v1/rpc/iz_one_node_control",{method:"POST",headers:{apikey:secret,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({p_action:action,p_node_id:nodeId,p_payload:payload})});
+  const r=await fetch(base+"/rest/v1/rpc/iz_one_node_control",{method:"POST",headers:serviceKeyHeaders({"Content-Type":"application/json","Accept":"application/json"}),body:JSON.stringify({p_action:action,p_node_id:nodeId,p_payload:payload})});
   const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}
   return{ok:r.ok,status:r.status,data:d,reason:r.ok?null:"node_control_database_request_failed"};
  }catch{return{ok:false,status:502,data:null,reason:"node_control_database_unreachable"}}
@@ -423,7 +424,7 @@ async function nodeJobsDb(path,method="GET",body,prefer){
   if(!action)return{ok:false,status:400,data:null,reason:"node_jobs_operation_not_supported"};
   const r=await fetch(base+"/rest/v1/rpc/iz_one_node_jobs_control",{
    method:"POST",
-   headers:{apikey:secret,authorization:"Bearer "+secret,"Content-Type":"application/json"},
+   headers:serviceKeyHeaders({"Content-Type":"application/json"}),
    body:JSON.stringify({p_action:action,p_node_id:nodeId,p_job_id:jobId,p_payload:payload})
   });
   const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{d=t}
