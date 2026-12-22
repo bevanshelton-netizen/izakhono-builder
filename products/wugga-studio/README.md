@@ -201,3 +201,20 @@ Wugga Studio adopts the current IZAKHONO Platform Infrastructure Directive and P
 
 The shared platform specifications are maintained in `IZAKHONO-PLATFORM-INFRASTRUCTURE-DIRECTIVE.md`, `infra/IZAKHONO-PERMANENT-INFRASTRUCTURE-V1.md` and `infra/app-fabric-runtime/README.md`. Wugga inherits those contracts; it does not create a competing deployment process.
 
+## 13. Integration hardening and verification path
+
+- Corrected the Wugga episode detail route matcher so both `GET /api/wugga/episodes/:id` and `POST /api/wugga/episodes/:id/plan` are routed to the intended handlers.
+- Added Wugga typechecking and deterministic core, sound-mix and effects-timeline tests to the IZAKHONO Creator CI workflow. The workflow now watches Wugga source changes as well as Creator and FORTRESS changes.
+- The Wugga UI's current scene identifier is `scene-1`, and its cue editors bind cues to that scene. The episode model validator remains authoritative for scene references and cue timing.
+- The Creator runtime configuration currently declares Wrangler Worker bindings for D1, R2 and the FORTRESS identity service. Those declarations are configuration, not evidence that production resources are provisioned, reachable, owned or backed up.
+- The current Creator Worker configuration is not yet represented as an OCI Application Fabric manifest. Do not create a misleading container manifest or claim NODE01 runtime admission until the Worker-to-owned-runtime adapter and its execution binding are independently verified.
+- CI execution is pending after this commit. Source changes and workflow definitions are not equivalent to passing tests.
+
+### Next gates
+
+1. Confirm the Wugga API and gateway typecheck and all Wugga tests pass in CI.
+2. Add integration tests for FORTRESS session, CSRF, tenant and principal isolation, including Wugga list/detail/plan routes.
+3. Verify the real Creator D1 and R2 bindings, schema migration, retention, backup and restore.
+4. Resolve the Creator Worker execution model against the IZAKHONO Application Fabric without treating a hosted preview or CI runner as NODE01.
+5. Only then package, provision and test the owned runtime, health endpoints, HTTPS, rollback and production promotion.
+
