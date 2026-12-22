@@ -55,7 +55,8 @@ function isAssignedStaff(ctx, learner) {
     ctx.staffAssignments.some((assignment) =>
       assignment.programmeId === learner.programmeId &&
       assignment.cohortId === learner.cohortId &&
-      assignment.status === "active"
+      assignment.status === "active" &&
+      assignment.cohortStatus === "active"
     ) &&
     ctx.enrolments.some((enrolment) =>
       enrolment.learnerId === learner.id &&
@@ -75,7 +76,8 @@ export function authorizeLearnerRead(ctx, learner) {
       hasConsent(ctx, "programme_data")) return allow();
 
   if ((ctx.role === "EDUCATOR" || ctx.role === "FACILITATOR") &&
-      isAssignedStaff(ctx, learner)) return allow();
+      isAssignedStaff(ctx, learner) &&
+      hasConsent(ctx, "programme_data")) return allow();
 
   return deny("no_learner_read_authority");
 }
