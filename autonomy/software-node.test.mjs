@@ -14,6 +14,10 @@ const env = {
   IZAKHONO_NODE_HEARTBEAT_SECRET: secret
 };
 delete env.IZAKHONO_MONITORING;
+process.env.IZAKHONO_NODE_REGISTRY_PATH = path.join(temp, 'registry.json');
+process.env.IZAKHONO_NODE_STALE_MS = '60000';
+process.env.IZAKHONO_NODE_HEARTBEAT_SECRET = secret;
+const { recordHeartbeat, getNode } = await import('./node-registry.mjs?software-node-contract-test=1');
 
 function run(input, extraEnv = {}) {
   return spawnSync(process.execPath, ['autonomy/software-node.mjs', JSON.stringify(input)], {
@@ -50,6 +54,11 @@ try {
   const expected = crypto.createHmac('sha256', secret)
     .update(JSON.stringify(canonicalize(payload))).digest('hex');
   assert.equal(auth.signature, expected);
+  recordHeartbeat(heartbeat);
+  const registered = getNode('NODE-TEST');
+  assert.equal(registered.health, 'online');
+  assert.equal(registered.status, 'degraded');
+  assert.throws(() => recordHeartbeat({ ...heartbeat, auth: { ...auth, signature: '0'.repeat(64) } }), /heartbeat-signature-verification-failed/);
 
   const inspectedResult = run({ operation: 'inspect' });
   assert.equal(inspectedResult.status, 0, inspectedResult.stderr);
