@@ -1,6 +1,7 @@
 import { authorize, type FortressPrincipal, type FortressRole } from '../../fortress-security/src/access-control';
 import { getProject, type CreatorStorageEnv } from './project-store';
 import { handleCinematicApi } from './cinematic-api';
+import { handleWuggaApi } from '../../wugga-studio/src/api';
 
 export type FortressCreatorEnv = CreatorStorageEnv & {
   CREATOR_GENERATION_SECRET?: string;
@@ -131,7 +132,7 @@ export async function handleFortressCinematicGateway(request: Request, env: Fort
     } else if (/\/approvals\//.test(path) && request.method === 'POST') forwardedBody = { ...body, approverId: session.principal.id };
   }
   const serviceRequest = internalRequest(request, env.CREATOR_GENERATION_SECRET, forwardedBody);
-  const result = path.startsWith('/api/wugga/') ? await (await import('../../wugga-studio/src/api')).handleWuggaApi(serviceRequest, env) : await handleCinematicApi(serviceRequest, env);
+  const result = path.startsWith('/api/wugga/') ? await handleWuggaApi(serviceRequest, env) : await handleCinematicApi(serviceRequest, env);
   if (!result) return json({ error: 'Unknown cinematic API route.' }, 404);
   if (path === '/api/wugga/episodes' && request.method === 'GET') {
     const data = await result.json() as { episodes?: Array<{ tenantId?: string }> };
