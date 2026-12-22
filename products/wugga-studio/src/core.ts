@@ -134,6 +134,21 @@ export type WuggaCameraMovement = 'static' | 'pan-left' | 'pan-right' | 'push-in
 export type WuggaCharacterPose = 'neutral' | 'thinking' | 'pointing' | 'arms-crossed' | 'hands-on-hips' | 'leaning' | 'running' | 'startled' | 'slumped';
 export type WuggaCharacterExpression = 'neutral' | 'suspicious' | 'surprised' | 'embarrassed' | 'happy' | 'frustrated' | 'confident' | 'confused';
 export type WuggaShotPlacement = { characterId: string; x: number; y: number; scale: number; pose: WuggaCharacterPose; expression: WuggaCharacterExpression; facing: 'left' | 'right' };
+export type WuggaMouthShape = 'closed' | 'open' | 'wide' | 'smile' | 'round' | 'teeth';
+export type WuggaAnimationKeyframe = {
+  id: string;
+  characterId: string;
+  timeMs: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  pose: WuggaCharacterPose;
+  expression: WuggaCharacterExpression;
+  mouth: WuggaMouthShape;
+  easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'hold';
+};
+
 export type WuggaShot = {
   id: string;
   sceneId: string;
@@ -146,6 +161,7 @@ export type WuggaShot = {
   placements: WuggaShotPlacement[];
   dialogueLineIds: string[];
   transition: 'cut' | 'dissolve' | 'wipe' | 'hold';
+  keyframes?: WuggaAnimationKeyframe[];
 };
 
 export type WuggaScene = {
@@ -245,6 +261,19 @@ export function validateWuggaEpisode(input: WuggaEpisode): WuggaIssue[] {
         if (placementIds.has(placement.characterId)) issues.push({ code: 'storyboard.placement.character.duplicate', path: placementPath, message: 'A character can appear only once in a shot placement list.', severity: 'error' });
         placementIds.add(placement.characterId);
         if (![placement.x, placement.y, placement.scale].every(Number.isFinite) || placement.x < 0 || placement.x > 100 || placement.y < 0 || placement.y > 100 || placement.scale < 0.1 || placement.scale > 3) issues.push({ code: 'storyboard.placement.transform.invalid', path: placementPath, message: 'Character position must be 0–100% and scale must be between 0.1 and 3.', severity: 'error' });
+      }
+      const keyframeIds = new Set<string>();
+      const keyframeTimes = new Set<string>();
+      for (const [keyframeIndex, keyframe] of (shot.keyframes ?? []).entries()) {
+        const keyPath = `${path}.keyframes[${keyframeIndex}]`;
+        const timeKey = `${keyframe.characterId}:${keyframe.timeMs}`;
+        if (!text(keyframe.id, 80) || keyframeIds.has(keyframe.id)) issues.push({ code: 'animation.keyframe.id.unique', path: `${keyPath}.id`, message: 'Animation keyframe ids must be present and unique within a shot.', severity: 'error' });
+        keyframeIds.add(keyframe.id);
+        if (!characterIds.has(keyframe.characterId)) issues.push({ code: 'animation.keyframe.character.unknown', path: `${keyPath}.characterId`, message: 'Animation keyframes must reference a character in this episode.', severity: 'error' });
+        if (!Number.isInteger(keyframe.timeMs) || keyframe.timeMs < 0 || keyframe.timeMs > shot.durationMs) issues.push({ code: 'animation.keyframe.time.invalid', path: `${keyPath}.timeMs`, message: 'Keyframe time must fit within the shot duration.', severity: 'error' });
+        if (keyframeTimes.has(timeKey)) issues.push({ code: 'animation.keyframe.time.duplicate', path: keyPath, message: 'A character cannot have two keyframes at the same time in one shot.', severity: 'error' });
+        keyframeTimes.add(timeKey);
+        if (![keyframe.x,keyframe.y,keyframe.scale,keyframe.rotation].every(Number.isFinite) || keyframe.x < 0 || keyframe.x > 100 || keyframe.y < 0 || keyframe.y > 100 || keyframe.scale < 0.1 || keyframe.scale > 3 || keyframe.rotation < -360 || keyframe.rotation > 360) issues.push({ code: 'animation.keyframe.transform.invalid', path: keyPath, message: 'Keyframe position, scale or rotation is outside supported bounds.', severity: 'error' });
       }
       for (const lineId of shot.dialogueLineIds ?? []) if (!lineIds.has(lineId)) issues.push({ code: 'storyboard.dialogue.unknown', path: `${path}.dialogueLineIds`, message: 'Shot dialogue references a line that is not in its scene.', severity: 'error' });
     }
