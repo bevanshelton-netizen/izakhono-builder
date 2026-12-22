@@ -1,9 +1,18 @@
 # WUGGA STUDIO — IZAKHONO Product Specification
 
-**Status:** Foundation specification committed; executable animation pipeline not yet implemented or production-verified.  
+**Status:** Episode-planning core and first FORTRESS-protected studio shell implemented in source; application build, runtime deployment, animation pipeline and finished episode not yet verified.  
 **Owner:** IZAKHONO AFRICA (PTY) LTD  
 **Product:** Wugga Studio  
 **Initial production:** Wugga — The Animated Comedy Show
+
+## Implementation progress
+
+- **M0 — Discovery:** inspected the IZAKHONO Builder/Creator code paths and existing FORTRESS session gateway. Creator already provides a canonical D1/R2-backed project and asset store; runtime bindings and production readiness still require deployment verification.
+- **M1 — Product shell (initial):** added a Wugga Studio browser interface at the Creator worker route `/wugga`. It uses the existing FORTRESS sign-in/session flow and same-origin API calls.
+- **Episode planning core:** added typed episode, character, scene and dialogue structures; validation; voice-rights/design readiness warnings; and an approval-gated production plan.
+- **Creator integration (source):** added Wugga episode save/list/read/plan API operations using the Creator project store. The FORTRESS gateway applies Creator read/write permissions, CSRF checks and tenant filtering. Episode IDs are validated and cross-tenant overwrite attempts are rejected.
+- **Tests:** core test cases are committed, but automated execution/build verification has not yet been run in a confirmed project test environment.
+- **Not implemented:** character drawing/rigging, voice capture or generation, audio waveform tools, lip-sync, 2D renderer, render worker, export and distribution.
 
 ## 1. Product objective
 
