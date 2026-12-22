@@ -20,6 +20,34 @@ const authenticated = (request: Request, env: CinematicEnv) =>
   Boolean(env.CREATOR_GENERATION_SECRET) &&
   request.headers.get('x-creator-generation-secret') === env.CREATOR_GENERATION_SECRET;
 
+const MAX_SOURCE_IMAGE_CHARS = 16_000_000;
+const MAX_SOURCE_IMAGE_BYTES = 12_000_000;
+
+/** Strictly validate the data URI and decoded image signature before forwarding it to a worker. */
+function isValidSourceImage(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > MAX_SOURCE_IMAGE_CHARS) return false;
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return false;
+  const [, mime, encoded] = match;
+  if (encoded.length % 4 !== 0) return false;
+  try {
+    const binary = atob(encoded);
+    if (binary.length === 0 || binary.length > MAX_SOURCE_IMAGE_BYTES) return false;
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    if (mime === 'png') {
+      return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 &&
+        bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d &&
+        bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+    }
+    if (mime === 'jpeg') return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    return bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 &&
+      bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 &&
+      bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  } catch {
+    return false;
+  }
+}
+
 function graphFrom(project: Awaited<ReturnType<typeof getProject>>): CinematicProduction | null {
   if (!project || !project.packageData || typeof project.packageData !== 'object') return null;
   const graph = (project.packageData as Record<string, unknown>).cinematicProduction;
@@ -60,7 +88,7 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
       const body = await parseBody(request);
       const sourceImage = body?.sourceImage;
       if (shot.aspectRatio !== '9:16') return response({ error: 'The currently staged owned video runtime requires a 9:16 vertical shot.' }, 409);
-      if (typeof sourceImage !== 'string' || sourceImage.length > 16000000 || !['data:image/png;base64,', 'data:image/jpeg;base64,', 'data:image/webp;base64,'].some(prefix => sourceImage.startsWith(prefix))) return response({ error: 'A base64 PNG, JPEG or WebP sourceImage keyframe (maximum 16 MB) is required.' }, 400);
+      if (!isValidSourceImage(sourceImage)) return response({ error: 'A valid base64 PNG, JPEG or WebP sourceImage keyframe (maximum 12 MB decoded) is required.' }, 400);
       const capability = 'video';
       const prompt = shot.generationPrompt?.trim() || shot.action;
       const fabricPayload = {
