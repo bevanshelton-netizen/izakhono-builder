@@ -31,10 +31,6 @@ BEGIN
   -- Serialize a bucket/action pair so concurrent requests cannot all pass a count-then-insert race.
   PERFORM pg_advisory_xact_lock(hashtextextended(p_ip_hash || ':' || p_action, 0));
 
-  DELETE FROM public.vf_api_rate
-   WHERE action IN ('owner_session', 'owner_api', 'setup', 'adopt')
-     AND created_at < v_now - interval '1 day';
-
   SELECT count(*)
     INTO v_count
     FROM public.vf_api_rate
@@ -56,4 +52,28 @@ $$;
 REVOKE ALL ON FUNCTION public.vf_consume_api_rate_limit(text, text, integer, integer)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.vf_consume_api_rate_limit(text, text, integer, integer)
+  TO service_role;
+
+-- Cleanup is deliberately separate from the hot request path. Schedule this
+-- function through the approved IZAKHONO maintenance scheduler after release.
+CREATE OR REPLACE FUNCTION public.vf_prune_api_rate_limits()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_deleted integer;
+BEGIN
+  DELETE FROM public.vf_api_rate
+   WHERE action IN ('owner_session', 'owner_api', 'setup', 'adopt')
+     AND created_at < clock_timestamp() - interval '1 day';
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  RETURN v_deleted;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.vf_prune_api_rate_limits()
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vf_prune_api_rate_limits()
   TO service_role;
