@@ -128,7 +128,7 @@ export async function recordLessonCompletion(request, route, adapters) {
         lessonVersion: lesson.version,
         idempotencyKey,
         evidence: parsed.evidence,
-        actorPrincipalId: resolved.principal.id,
+        actorMembershipId: resolved.context.membershipId,
       });
 
       if (!completion || typeof completion.created !== "boolean" ||
@@ -141,7 +141,7 @@ export async function recordLessonCompletion(request, route, adapters) {
         points = await tx.awardCompletionPointsOnce({
           learnerId: resolved.learner.id,
           completionId: completion.id,
-          actorPrincipalId: resolved.principal.id,
+          actorMembershipId: resolved.context.membershipId,
         });
         if (!points || typeof points.awarded !== "boolean" ||
             !Number.isInteger(points.total) || points.total < 0) {
@@ -149,7 +149,7 @@ export async function recordLessonCompletion(request, route, adapters) {
         }
         await tx.appendAuditEvent({
           programmeId: route.programmeId,
-          actorPrincipalId: resolved.principal.id,
+          actorMembershipId: resolved.context.membershipId,
           learnerId: resolved.learner.id,
           eventType: "lesson.completion_recorded",
           eventData: { lessonId: lesson.id, lessonVersion: lesson.version },
