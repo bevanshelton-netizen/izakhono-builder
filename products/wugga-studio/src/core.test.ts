@@ -40,4 +40,12 @@ invalid.scenes[0].dialogue[0].characterId = 'missing-character';
 assert.ok(validateWuggaEpisode(invalid).some(issue => issue.code === 'dialogue.speaker.unknown'));
 assert.throws(() => buildWuggaProductionPlan(invalid), /Invalid Wugga episode/);
 
-console.log('Wugga Studio core tests passed.');
+const effects = structuredClone(sample);
+effects.soundCues = [{ id: 'remote-pop', sceneId: 'living-room', kind: 'sound-effect', assetId: 'asset-pending-pop', startMs: 42000, endMs: 43000, gainDb: -6, fadeInMs: 0, fadeOutMs: 100, rights: 'original' }];
+effects.visualCues = [{ id: 'reaction-freeze', sceneId: 'living-room', preset: 'reaction-freeze', startMs: 43000, endMs: 45500, intensity: 0.7 }];
+assert.deepEqual(validateWuggaEpisode(effects), []);
+const badEffect = structuredClone(effects);
+badEffect.visualCues![0].endMs = 80000;
+assert.ok(validateWuggaEpisode(badEffect).some(issue => issue.code === 'visual.cue.time.invalid'));
+
+console.log('Wugga Studio core and effect-cue tests passed.');
