@@ -39,9 +39,10 @@ async function readCompletionPayload(request) {
     return { error: "invalid_json" };
   }
   if (!body || typeof body !== "object" || Array.isArray(body) ||
+      body.supervisionConfirmed !== true ||
       !body.evidence || typeof body.evidence !== "object" ||
       Array.isArray(body.evidence)) {
-    return { error: "invalid_payload" };
+    return { error: "supervision_attestation_required" };
   }
 
   const entries = Object.entries(body.evidence);
@@ -59,7 +60,7 @@ async function readCompletionPayload(request) {
       return { error: "invalid_evidence" };
     }
   }
-  return { evidence };
+  return { evidence: { ...evidence, supervision_confirmed_by_staff: true } };
 }
 
 /**
