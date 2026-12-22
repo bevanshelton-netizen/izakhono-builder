@@ -49,3 +49,15 @@ badEffect.visualCues![0].endMs = 80000;
 assert.ok(validateWuggaEpisode(badEffect).some(issue => issue.code === 'visual.cue.time.invalid'));
 
 console.log('Wugga Studio core and effect-cue tests passed.');
+
+import { getWuggaCharacterProfiles, validateWuggaCharacterProfiles } from './core';
+
+const cast = getWuggaCharacterProfiles();
+assert.equal(cast.length, 6);
+assert.deepEqual(validateWuggaCharacterProfiles(), []);
+assert.ok(cast.every(character => character.voiceProfile.language === 'South African Afrikaans-English mix'));
+assert.ok(cast.every(character => character.voiceRights === 'unverified'));
+const duplicateCast = [...cast, { ...cast[0] }];
+assert.ok(validateWuggaCharacterProfiles(duplicateCast).some(issue => issue.code === 'profile.id.unique'));
+cast[0].personality.push('test-only mutation');
+assert.equal(getWuggaCharacterProfiles()[0].personality.includes('test-only mutation'), false);
