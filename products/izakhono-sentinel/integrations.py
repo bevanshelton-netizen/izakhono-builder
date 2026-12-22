@@ -6,6 +6,8 @@ execution hosts, or claim that the source services are deployed.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -96,6 +98,33 @@ def guardian_events(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
         "observed_at_epoch": item.observed_at_epoch,
         "source": item.source,
     } for item in parse_guardian_decision(payload)]
+
+
+@dataclass(frozen=True)
+class FortressStoreAuditEvent:
+    """Shape-compatible event for the existing FORTRESS PostgreSQL store."""
+    event_id: str
+    job_id: str
+    event_type: str
+    state: str
+    observed_at: str
+    data: dict[str, Any]
+
+
+def emit_fortress_store_audit(store: Any, *, job_id: str, tenant_id: str, operation_id: str, event_type: str, state: str, actor: str = "sentinel", adapter: str = "izakhono-sentinel", metadata: Mapping[str, Any] | None = None) -> str:
+    """Append through an injected, already-authorized FORTRESS store instance."""
+    required = (job_id, tenant_id, operation_id, event_type, state, actor, adapter)
+    if not all(isinstance(value, str) and value.strip() for value in required):
+        raise ValueError("fortress_audit_identity_fields_required")
+    safe_data = dict(metadata or {})
+    reject_secrets(safe_data)
+    event_id = "audit_" + hashlib.sha256(f"{job_id}|{operation_id}|{event_type}".encode("utf-8")).hexdigest()
+    event = FortressStoreAuditEvent(event_id, job_id, event_type, state, datetime.now(timezone.utc).isoformat(), safe_data)
+    append = getattr(store, "append", None)
+    if not callable(append):
+        raise TypeError("fortress_store_must_expose_append")
+    append(event=event, tenant_id=tenant_id, operation_id=operation_id, actor=actor, adapter=adapter)
+    return event_id
 
 
 def emit_fortress_audit(
