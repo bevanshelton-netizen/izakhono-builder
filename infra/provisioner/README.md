@@ -40,6 +40,10 @@ External adapters cannot silently replace an owned capability, and provider name
 
 `acceptance-engine.py` independently checks every required completed stage. Adapter success alone never establishes customer handover; missing or failed evidence blocks certification.
 
+## SENTINEL runtime composition
+
+The Provisioner service can explicitly attach an owner-supplied SENTINEL runtime to the existing Provisioner store by passing `sentinel_runtime`, `sentinel_tenant_id`, and `sentinel_job_id` to `ProvisionerService`. The runtime must expose `attach_fortress_audit_store`; it receives the existing store and explicit owner identity, then reuses the store's `fortress_audit` member. This path is opt-in: no SENTINEL module is imported or activated by default, no database connection is created here, and missing identity or an unsupported runtime contract fails at startup. The binding itself does not write a test or production audit event; persistence occurs only when SENTINEL later appends evidence through the injected store.
+
 ## Reference implementation
 
 `state-machine.py` is a dependency-free reference engine suitable for unit tests and later embedding behind an API/worker runtime. It intentionally contains no provider credentials and performs no real DNS, hosting, mail or payment calls.
