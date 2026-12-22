@@ -9,6 +9,10 @@ The deployed `izakhono-one-api` was rechecked at v39. Its version-controlled sou
 
 The API now uses the repository-owned request parser and rate-limit helper.
 
+## Supabase API-key compatibility
+
+The internal REST adapter always sends the configured key in `apikey`. When the configured key is a legacy JWT-form `service_role` key, it also sends that same key in `Authorization: Bearer` so PostgREST selects the elevated role. New `sb_secret_` keys remain on `apikey` only; they are not JWTs and must not be treated as bearer tokens. This preserves both supported server-key formats during the transition.
+
 ## Request boundary
 
 - Accept only `application/json` request bodies.
