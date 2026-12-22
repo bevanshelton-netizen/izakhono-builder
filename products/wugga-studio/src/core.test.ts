@@ -83,3 +83,17 @@ assert.ok(validateWuggaEpisode(missingShotSpeaker).some(issue => issue.code === 
 const duplicateShot = structuredClone(storyboard);
 duplicateShot.scenes[0].shots!.push({ ...duplicateShot.scenes[0].shots![0], order: 1 });
 assert.ok(validateWuggaEpisode(duplicateShot).some(issue => issue.code === 'storyboard.shot.id.unique'));
+
+const animated = structuredClone(storyboard);
+animated.scenes[0].shots![0].keyframes = [
+  { id: 'kf-1', characterId: 'wugga', timeMs: 0, x: 35, y: 68, scale: 1, rotation: 0, pose: 'thinking', expression: 'suspicious', mouth: 'closed', easing: 'ease-in-out' },
+  { id: 'kf-2', characterId: 'wugga', timeMs: 2500, x: 48, y: 64, scale: 1.1, rotation: 4, pose: 'pointing', expression: 'confident', mouth: 'open', easing: 'ease-out' },
+  { id: 'kf-3', characterId: 'wugga', timeMs: 5000, x: 55, y: 68, scale: 1, rotation: 0, pose: 'neutral', expression: 'surprised', mouth: 'round', easing: 'linear' },
+];
+assert.deepEqual(validateWuggaEpisode(animated), []);
+const badKeyframe = structuredClone(animated);
+badKeyframe.scenes[0].shots![0].keyframes![1].timeMs = 6000;
+assert.ok(validateWuggaEpisode(badKeyframe).some(issue => issue.code === 'animation.keyframe.time.invalid'));
+const duplicateKeyframe = structuredClone(animated);
+duplicateKeyframe.scenes[0].shots![0].keyframes!.push({ ...duplicateKeyframe.scenes[0].shots![0].keyframes![0], id: 'kf-duplicate' });
+assert.ok(validateWuggaEpisode(duplicateKeyframe).some(issue => issue.code === 'animation.keyframe.time.duplicate'));
