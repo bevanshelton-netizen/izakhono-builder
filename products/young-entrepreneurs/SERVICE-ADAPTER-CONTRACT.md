@@ -4,7 +4,7 @@ Status: implementation boundary for the first supervised completion workflow. No
 
 ## Trust requirements
 
-The application service accepts adapters only from server-side composition. Browser code must never supply an adapter, identity result, membership, guardian link, cohort assignment, enrolment, consent record, lesson publication state, points value, or audit identity.
+The application service accepts adapters only from server-side composition. The membership lookup must return its authoritative database membership UUID as `id`; audit writes use that membership ID because `iye.audit_events.actor_membership_id` references `iye.adult_memberships.id`. Browser code must never supply an adapter, identity result, membership, guardian link, cohort assignment, enrolment, consent record, lesson publication state, points value, or audit identity.
 
 ### FORTRESS adapter
 
