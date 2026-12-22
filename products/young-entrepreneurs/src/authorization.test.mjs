@@ -37,7 +37,7 @@ const educator = {
   principalId: "adult-educator",
   programmeId: "programme-1",
   role: "EDUCATOR",
-  staffAssignments: [{ programmeId: "programme-1", cohortId: "cohort-1", status: "active" }],
+  staffAssignments: [{ programmeId: "programme-1", cohortId: "cohort-1", status: "active", cohortStatus: "active" }],
   enrolments: [{ learnerId: "learner-1", cohortId: "cohort-1", status: "active" }],
   consents: [
     { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null },
@@ -76,6 +76,18 @@ test("educator needs both active cohort assignment and active learner enrolment"
   assert.equal(authorizeLearnerRead(educator, learner).allowed, true);
   assert.equal(authorizeLearnerRead({ ...educator, staffAssignments: [] }, learner).allowed, false);
   assert.equal(authorizeLearnerRead({ ...educator, enrolments: [] }, learner).allowed, false);
+});
+
+
+test("staff learner reads require an active cohort and current programme consent", () => {
+  assert.equal(authorizeLearnerRead({
+    ...educator,
+    staffAssignments: [{ ...educator.staffAssignments[0], cohortStatus: "closed" }],
+  }, learner).allowed, false);
+  assert.equal(authorizeLearnerRead({
+    ...educator,
+    consents: educator.consents.filter((c) => c.purpose !== "data_processing"),
+  }, learner).allowed, false);
 });
 
 test("only assigned adult educator/facilitator may record completion", () => {
