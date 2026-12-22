@@ -59,7 +59,8 @@ def load_config():
 
 
 def append_event(event):
-    """Append a hash-chained evidence record; the journal is local and owner-controlled."""
+    """Append a hash-chained, secret-free evidence record to the owner-controlled journal."""
+    guardian_integration_module().reject_secrets(event)
     previous = "GENESIS"
     if EVENTS.exists():
         try:
