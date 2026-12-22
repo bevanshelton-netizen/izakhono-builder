@@ -100,6 +100,44 @@ Initial pilot target:
 - 1080p landscape master plus a vertical social cut.
 - Captions, sound mix and review/approval before release.
 
+## 7A. Comedy effects, sound design and music direction
+
+Sound and visual effects are first-class timeline assets, not an afterthought. Every effect must be editable, timed, mixed and rights-cleared.
+
+### Sound-design library
+- Character performance: expressive breaths, gasps, chuckles, sighs, grunts and non-verbal reactions, recorded or generated with permission.
+- Cartoon accents: spring boings, soft pops, rubber squeaks, slides, spins, wobble tones, comedic impacts and sparkle accents.
+- Physical Foley: footsteps, clothing movement, doors, chairs, props, taps, drops, rattles and room ambience.
+- Comedy punctuation: short musical stings, rimshot-style accents, drum rolls, record-stop effects, suspense hits and deliberate silence.
+- Environment: location ambience, weather, crowds and room tone, kept subtle beneath dialogue.
+- Music: original or licensed themes, mood beds, transition cues and end credits. Never use an uncleared commercial recording.
+
+### Timeline and mixing behaviour
+- Attach effects to a scene, character, prop, action or exact timeline timecode.
+- Support trim, fade-in/out, gain, pan, pitch adjustment where rights and tools permit, looping, mute/solo and replaceable source assets.
+- Duck music and ambience under dialogue; preserve dialogue intelligibility.
+- Use separate dialogue, Foley, effects, music and ambience stems, then produce a final stereo mix.
+- Include a comedic pause tool: protect silence before a punchline or reaction; do not fill every gap with music.
+- Provide reusable effect presets and per-show sound palettes, with source, licence/consent, creator, checksum and attribution metadata.
+- Run checks for clipping, excessive loudness, missing files, silence, abrupt cuts, sync drift and music masking dialogue.
+- Provide an audio-only preview and a full scene preview with the same timeline.
+
+### Visual effects and performance
+- Support squash-and-stretch, anticipation, overshoot, smear frames, impact holds, reaction freezes, camera shake, speed lines, dust puffs, stars, motion trails and expressive mouth/eye shapes.
+- Effects must be keyframeable, adjustable and previewable; avoid flashing patterns and excessive motion.
+- Tie visual impact cues to the same event/timecode as their sound effect, while allowing independent adjustment.
+
+### First pilot sound map — “The Missing Remote”
+1. Opening: light room tone and playful low-volume music.
+2. Wugga announces the mystery: music ducks; subtle suspense sting.
+3. Wugga searches: footsteps, cushion rustle, drawer slide and a soft comic whoosh.
+4. Wugga turns dramatically: brief musical rise and a tiny record-stop.
+5. Friend points out the remote is already in Wugga's hand: one beat of silence, then a restrained comic pop.
+6. Wugga notices: short reaction sting, embarrassed shuffle and a quick musical tag.
+7. End card: original Wugga theme sting and clean fade.
+
+The sound map is creative direction, not a claim that audio assets have been recorded or rendered. All music and sound assets must be original, licensed or otherwise authorised.
+
 ## 8. Security, rights and quality gates
 
 - Authenticate every creator and enforce per-show/project permissions.
