@@ -7,13 +7,13 @@ import { createRateLimiter, RateLimitError, RateLimitUnavailableError } from "./
     hash: async value => "sha256:" + value,
     db: async (...args) => { calls.push(args); return true; }
   });
-  await limiter.consume("user-1", "owner_session");
+  await limiter.consume("user-1", "one_owner_session");
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], "rpc/vf_consume_api_rate_limit");
   assert.equal(calls[0][1], "POST");
   assert.deepEqual(calls[0][2], {
     p_ip_hash: "sha256:izakhono-one-api:user-1",
-    p_action: "owner_session",
+    p_action: "one_owner_session",
     p_limit: 5,
     p_window_seconds: 900
   });
@@ -24,8 +24,8 @@ import { createRateLimiter, RateLimitError, RateLimitUnavailableError } from "./
     hash: async value => "hash:" + value,
     db: async (...args) => { calls.push(args); return true; }
   });
-  await limiter.consume("setup-email:owner@example.test", "setup");
-  await limiter.consume("adopt-token:legacy-hash", "adopt");
+  await limiter.consume("one_setup-email:owner@example.test", "one_setup");
+  await limiter.consume("one_adopt-token:legacy-hash", "one_adopt");
   assert.equal(calls[0][2].p_limit, 3);
   assert.equal(calls[0][2].p_window_seconds, 86400);
   assert.equal(calls[1][2].p_limit, 5);
@@ -36,7 +36,7 @@ import { createRateLimiter, RateLimitError, RateLimitUnavailableError } from "./
     hash: async value => "hash:" + value,
     db: async () => false
   });
-  await assert.rejects(() => limiter.consume("user-2", "owner_session"), error =>
+  await assert.rejects(() => limiter.consume("user-2", "one_owner_session"), error =>
     error instanceof RateLimitError && error.retryAfterSeconds === 900
   );
 }
