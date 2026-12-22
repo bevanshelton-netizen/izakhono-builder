@@ -63,6 +63,32 @@ test("guardian can read only a verified linked learner with current programme co
   }, learner).allowed, false);
 });
 
+
+test("older consent grants cannot override a later denial or withdrawal", () => {
+  const history = [
+    { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null, recordedAt: "2026-01-01T00:00:00Z" },
+    { purpose: "programme_participation", status: "denied", verified: true, withdrawnAt: null, recordedAt: "2026-02-01T00:00:00Z" },
+    { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: null, recordedAt: "2026-01-01T00:00:00Z" },
+  ];
+  assert.equal(authorizeLearnerRead({ ...guardian, consents: history }, learner).allowed, false);
+
+  const withdrawn = [
+    { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null, recordedAt: "2026-01-01T00:00:00Z" },
+    { purpose: "programme_participation", status: "withdrawn", verified: true, withdrawnAt: "2026-02-01T00:00:00Z", recordedAt: "2026-02-01T00:00:00Z" },
+    { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: null, recordedAt: "2026-01-01T00:00:00Z" },
+  ];
+  assert.equal(authorizeLearnerRead({ ...guardian, consents: withdrawn }, learner).allowed, false);
+});
+
+test("ambiguous consent history fails closed", () => {
+  const consents = [
+    { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null, recordedAt: "2026-01-01T00:00:00Z" },
+    { purpose: "programme_participation", status: "denied", verified: true, withdrawnAt: null, recordedAt: "2026-01-01T00:00:00Z" },
+    { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: null },
+  ];
+  assert.equal(authorizeLearnerRead({ ...guardian, consents }, learner).allowed, false);
+});
+
 test("denies revoked or unverified guardian links", () => {
   for (const link of [
     { learnerId: "learner-1", status: "pending", revokedAt: null },
