@@ -149,6 +149,30 @@ export type WuggaAnimationKeyframe = {
   easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'hold';
 };
 
+export type WuggaAnimationState = Pick<WuggaAnimationKeyframe, 'timeMs' | 'x' | 'y' | 'scale' | 'rotation' | 'pose' | 'expression' | 'mouth'>;
+export function evaluateWuggaAnimation(frames: readonly WuggaAnimationKeyframe[], timeMs: number): WuggaAnimationState | null {
+  if (!frames.length || !Number.isFinite(timeMs)) return null;
+  const ordered = [...frames].sort((a, b) => a.timeMs - b.timeMs);
+  const first = ordered[0], last = ordered[ordered.length - 1];
+  if (timeMs <= first.timeMs) return { timeMs:first.timeMs, x:first.x, y:first.y, scale:first.scale, rotation:first.rotation, pose:first.pose, expression:first.expression, mouth:first.mouth };
+  if (timeMs >= last.timeMs) return { timeMs:last.timeMs, x:last.x, y:last.y, scale:last.scale, rotation:last.rotation, pose:last.pose, expression:last.expression, mouth:last.mouth };
+  let index = 0;
+  while (index < ordered.length - 1 && ordered[index + 1].timeMs < timeMs) index++;
+  const a = ordered[index], b = ordered[index + 1], span = b.timeMs - a.timeMs;
+  const raw = span <= 0 ? 1 : (timeMs - a.timeMs) / span;
+  let t = raw;
+  switch (a.easing) {
+    case 'ease-in': t = raw * raw; break;
+    case 'ease-out': t = 1 - (1 - raw) * (1 - raw); break;
+    case 'ease-in-out': t = raw < .5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2; break;
+    case 'hold': t = 0; break;
+    default: break;
+  }
+  const discrete = raw < .5 ? a : b;
+  const mix = (from:number,to:number) => from + (to - from) * t;
+  return { timeMs, x:mix(a.x,b.x), y:mix(a.y,b.y), scale:mix(a.scale,b.scale), rotation:mix(a.rotation,b.rotation), pose:discrete.pose, expression:discrete.expression, mouth:discrete.mouth };
+}
+
 export type WuggaShot = {
   id: string;
   sceneId: string;
