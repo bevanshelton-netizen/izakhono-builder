@@ -142,6 +142,10 @@ export async function recordLessonCompletion(request, route, adapters) {
           completionId: completion.id,
           actorPrincipalId: resolved.principal.id,
         });
+        if (!points || typeof points.awarded !== "boolean" ||
+            !Number.isInteger(points.total) || points.total < 0) {
+          throw new Error("invalid_points_adapter_result");
+        }
         await tx.appendAuditEvent({
           programmeId: route.programmeId,
           actorPrincipalId: resolved.principal.id,
@@ -159,7 +163,12 @@ export async function recordLessonCompletion(request, route, adapters) {
       pointsAwarded: outcome.points.awarded === true,
       pointsTotal: Number.isInteger(outcome.points.total) ? outcome.points.total : null,
     });
-  } catch {
+  } catch (error) {
+    // Concrete adapters should normalize unique-key conflicts to this stable
+    // code. Never expose database error text to the caller.
+    if (error && error.code === "IDEMPOTENCY_CONFLICT") {
+      return json(409, { error: "idempotency_conflict" });
+    }
     return json(503, { error: "completion_transaction_failed" });
   }
 }
