@@ -8,7 +8,7 @@ This document does not declare APP FABRIC deployed or live. It separates the alr
 
 ## Verified platform baseline — 22 December 2026
 
-The connected IZAKHONO WebStart Supabase project (`yfawrenhudjomhnglfhq`) reports `ACTIVE_HEALTHY`.
+The connected IZAKHONO WebStart Supabase project (`yfawrenhudjomhnglfhq`) reports `ACTIVE_HEALTHY`. The production NODE01 heartbeat is integrated into the existing `social-command-worker` Edge Function, invoked by the active `izakhono-social-command-worker` cron job every minute. A separate `node01-control-plane-heartbeat` cron job also runs every minute. The standalone `runtime/node01-worker/index.ts` package is not the production worker; `runtime/node01-worker/README.md` identifies it as a future independently deployable package.
 
 Read-only runtime records show:
 
@@ -16,12 +16,12 @@ Read-only runtime records show:
 - Runtime version: `1.0.0`; revision: `node01-runtime-v1`.
 - Runtime provider: `IZAKHONO WebStart Edge Runtime`.
 - The recorded runtime binding preserves `logical_node_id: NODE01`, `identity_type: software-runtime`, and `runtime_host_is_separate: true`.
-- The software runtime and managed control tick both emitted healthy heartbeats at approximately 19:30 UTC.
+- The production `social-command-worker` emitted a healthy NODE01 software-runtime heartbeat at 19:41 UTC on 22 December 2026. The separate managed control tick emitted a healthy heartbeat at 19:41 UTC. Both cron jobs were observed active with the `* * * * *` schedule.
 - The managed control tick reported its scheduler and business-engine cron jobs active, with their latest runs succeeded.
-- The current runtime capability allowlist includes `node.inspect`, `heartbeat`, and `runtime.health`. It explicitly does not provide arbitrary shell execution.
+- The current runtime capability allowlist includes `node.inspect`, `heartbeat`, and `runtime.health`. The production worker processes only `node.inspect` from the NODE01 queue; its metrics explicitly report `arbitrary_shell_execution: false`. It explicitly does not provide arbitrary shell execution.
 - The control record reports `public_status: not-live`.
 
-This is evidence that the NODE01 software runtime and its managed control plane are operating. It is not evidence that the APP FABRIC Docker workload, public EDGE route, TLS, or customer acceptance has passed.
+This is evidence that the NODE01 software runtime and its managed control plane are operating through the existing scheduled Edge Function. It is not evidence that a separately deployable worker package is running, nor that the APP FABRIC Docker workload, public EDGE route, TLS, or customer acceptance has passed.
 
 ## Software-native architecture
 
@@ -67,7 +67,7 @@ The existing container package defines the internal topology:
 - Durable persistence with backup and isolated-restore evidence.
 - Payment-confirmed state remains owned by the verified payment/reconciliation path and is not accepted from browser-facing intake.
 
-The repository's `activate-node01.sh` is a runtime deployment adapter for an already approved execution environment with the required container/network capabilities. It is not a desktop activation procedure and is not proof of a running production workload. Its prerequisites must be met by the managed execution environment, not by an owner's personal device.
+The repository's `activate-node01.sh` is a runtime deployment adapter for an already approved execution environment with the required container/network capabilities. It is not a desktop activation procedure and is not proof of a running production workload. Its prerequisites must be met by an approved managed execution environment. The current production NODE01 worker is an Edge Function and does not itself demonstrate that this container deployment adapter has executed.
 
 The historical `START-APP-FABRIC-NODE01.cmd` launcher is a legacy convenience wrapper. It must not be treated as the canonical production control plane, a required operational step, or evidence of NODE01 identity.
 
@@ -96,8 +96,8 @@ Every stage must produce an addressable receipt. A later stage cannot manufactur
 | Area | Status |
 |---|---|
 | NODE01 software identity standard | Established |
-| NODE01 managed software runtime | Healthy heartbeat observed |
-| NODE01 managed control tick | Healthy heartbeat observed |
+| NODE01 managed software runtime | Healthy heartbeat observed via scheduled `social-command-worker` Edge Function |
+| NODE01 managed control tick | Healthy heartbeat observed via separate one-minute cron job |
 | NODE01 runtime capabilities | Restricted allowlist; no arbitrary shell |
 | APP FABRIC source and container package | Present in repository |
 | APP FABRIC deployment to managed runtime | Not yet independently verified |
