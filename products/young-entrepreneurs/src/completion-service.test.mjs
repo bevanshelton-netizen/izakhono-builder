@@ -21,6 +21,7 @@ const educator = {
   active: true,
 };
 const membership = {
+  id: "membership-1",
   principalId: "adult-educator",
   programmeId: "programme-1",
   status: "active",
