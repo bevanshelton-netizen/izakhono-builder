@@ -30,14 +30,30 @@ function hasConsent(ctx, purpose) {
     ? ["programme_participation", "data_processing"]
     : [purpose];
 
-  return requiredTypes.every((requiredType) =>
-    ctx.consents.some((item) =>
-      item.purpose === requiredType &&
-      item.status === "granted" &&
-      item.verified === true &&
-      item.withdrawnAt == null
-    )
-  );
+  return requiredTypes.every((requiredType) => {
+    const records = ctx.consents.filter((item) => item.purpose === requiredType);
+    if (records.length === 0) return false;
+
+    let effective;
+    if (records.length === 1) {
+      effective = records[0];
+    } else {
+      // When history is supplied, determine the latest decision explicitly.
+      // Ambiguous timestamps fail closed rather than reviving an old grant.
+      const dated = records.map((item) => ({
+        item,
+        time: typeof item.recordedAt === "string" ? Date.parse(item.recordedAt) : NaN,
+      }));
+      if (dated.some((entry) => !Number.isFinite(entry.time))) return false;
+      dated.sort((a, b) => b.time - a.time);
+      if (dated.length > 1 && dated[0].time === dated[1].time) return false;
+      effective = dated[0].item;
+    }
+
+    return effective.status === "granted" &&
+      effective.verified === true &&
+      effective.withdrawnAt == null;
+  });
 }
 
 function isGuardian(ctx, learner) {
