@@ -21,6 +21,10 @@ export type WuggaScene = {
   dialogue: WuggaDialogue[];
 };
 
+export type WuggaSoundCue = { id: string; sceneId: string; kind: 'foley' | 'sound-effect' | 'music' | 'ambience'; assetId: string; startMs: number; endMs: number; gainDb: number; fadeInMs: number; fadeOutMs: number; rights: 'unverified' | 'original' | 'licensed' | 'consented'; duckUnderDialogue?: boolean };
+
+export type WuggaVisualCue = { id: string; sceneId: string; preset: 'squash-stretch' | 'anticipation' | 'overshoot' | 'smear-frame' | 'impact-hold' | 'reaction-freeze' | 'camera-shake' | 'speed-lines' | 'dust-puff' | 'stars' | 'motion-trail'; startMs: number; endMs: number; intensity: number };
+
 export type WuggaEpisode = {
   id: string;
   title: string;
@@ -28,6 +32,8 @@ export type WuggaEpisode = {
   characters: WuggaCharacter[];
   scenes: WuggaScene[];
   targetDurationSeconds: number;
+  soundCues?: WuggaSoundCue[];
+  visualCues?: WuggaVisualCue[];
 };
 
 export type WuggaIssue = {
@@ -84,6 +90,29 @@ export function validateWuggaEpisode(input: WuggaEpisode): WuggaIssue[] {
       if (!characterIds.has(line.characterId)) issues.push({ code: 'dialogue.speaker.unknown', path: `scenes[${sceneIndex}].dialogue[${lineIndex}].characterId`, message: 'Dialogue must reference a character in this episode.', severity: 'error' });
       if (!text(line.text, 2000)) issues.push({ code: 'dialogue.text.required', path: `scenes[${sceneIndex}].dialogue[${lineIndex}].text`, message: 'Dialogue text cannot be empty.', severity: 'error' });
     }
+  }
+  const knownScenes = new Set((input.scenes ?? []).map(scene => scene.id));
+  const cueIds = new Set<string>();
+  for (const [index, cue] of (input.soundCues ?? []).entries()) {
+    const path = `soundCues[${index}]`;
+    if (!cue.id || cueIds.has(cue.id)) issues.push({ code: 'sound.cue.id.unique', path: `${path}.id`, message: 'Sound cue ids must be present and unique across the episode.', severity: 'error' });
+    cueIds.add(cue.id);
+    if (!knownScenes.has(cue.sceneId)) issues.push({ code: 'sound.cue.scene.unknown', path: `${path}.sceneId`, message: 'Sound cue must reference a scene in this episode.', severity: 'error' });
+    const scene = (input.scenes ?? []).find(item => item.id === cue.sceneId);
+    const maxMs = (scene?.durationSeconds ?? 0) * 1000;
+    if (!Number.isFinite(cue.startMs) || !Number.isFinite(cue.endMs) || cue.startMs < 0 || cue.endMs <= cue.startMs || cue.endMs > maxMs) issues.push({ code: 'sound.cue.time.invalid', path, message: 'Sound cue timing must fit inside its scene.', severity: 'error' });
+    if (!Number.isFinite(cue.gainDb) || cue.gainDb < -60 || cue.gainDb > 12 || cue.fadeInMs < 0 || cue.fadeOutMs < 0 || cue.fadeInMs + cue.fadeOutMs > cue.endMs - cue.startMs) issues.push({ code: 'sound.cue.mix.invalid', path, message: 'Sound cue gain or fade settings are outside supported limits.', severity: 'error' });
+    if (cue.rights === 'unverified') issues.push({ code: 'sound.cue.rights.unverified', path: `${path}.rights`, message: 'Sound asset rights must be verified before release.', severity: 'warning' });
+  }
+  const visualIds = new Set<string>();
+  for (const [index, cue] of (input.visualCues ?? []).entries()) {
+    const path = `visualCues[${index}]`;
+    if (!cue.id || visualIds.has(cue.id)) issues.push({ code: 'visual.cue.id.unique', path: `${path}.id`, message: 'Visual cue ids must be present and unique.', severity: 'error' });
+    visualIds.add(cue.id);
+    if (!knownScenes.has(cue.sceneId)) issues.push({ code: 'visual.cue.scene.unknown', path: `${path}.sceneId`, message: 'Visual cue must reference a scene in this episode.', severity: 'error' });
+    const scene = (input.scenes ?? []).find(item => item.id === cue.sceneId);
+    if (!Number.isFinite(cue.startMs) || !Number.isFinite(cue.endMs) || cue.startMs < 0 || cue.endMs <= cue.startMs || cue.endMs > (scene?.durationSeconds ?? 0) * 1000) issues.push({ code: 'visual.cue.time.invalid', path, message: 'Visual effect timing must fit inside its scene.', severity: 'error' });
+    if (!Number.isFinite(cue.intensity) || cue.intensity < 0 || cue.intensity > 1) issues.push({ code: 'visual.cue.intensity.invalid', path: `${path}.intensity`, message: 'Visual effect intensity must be between 0 and 1.', severity: 'error' });
   }
   return issues;
 }
