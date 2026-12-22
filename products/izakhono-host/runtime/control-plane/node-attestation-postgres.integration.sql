@@ -110,6 +110,14 @@ BEGIN
   IF (SELECT count(*) FROM one.node_attestation_evidence) <> 1 THEN RAISE EXCEPTION 'rollback_left_evidence'; END IF;
 END $$;
 
+-- Leave one challenge for two independent concurrent PostgreSQL sessions.
+SELECT one.create_node_attestation_challenge(jsonb_build_object(
+  'challenge_id','10000000-0000-4000-8000-000000000003',
+  'nonce','nonce-concurrent-1','node_id','NODE01','workload_id','test-workload',
+  'environment','test','release_digest','sha256:'||repeat('f',64),
+  'issued_at',now(),'expires_at',now()+interval '30 seconds'
+));
+
 -- Revoke active key; active-key RPC must no longer return a key.
 SELECT one.revoke_node_attestation_key('test-key-1');
 DO $$
