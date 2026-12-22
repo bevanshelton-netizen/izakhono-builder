@@ -28,7 +28,7 @@ function writable(path) {
 }
 function write(path, value) {
   const tmp = `${path}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\\n', { mode: 0o640 });
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', { mode: 0o640 });
   fs.renameSync(tmp, path);
 }
 function read(path) {
