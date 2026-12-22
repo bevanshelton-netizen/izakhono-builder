@@ -8,12 +8,16 @@ const sql = await readFile(new URL("database/proposals/izakhono-one-backend-rpc.
 assert.ok(source.startsWith('import { createOwnerResolver } from "./_shared/owner-auth.mjs";'));
 assert.ok(source.includes("Deno.serve(async req=>"));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
+assert.ok(source.includes('const rateLimiter=createRateLimiter({db,hash:sha})'));
+assert.ok(source.includes('await readJsonBody(req)'));
+assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"owner_session")'));
 assert.ok(source.includes('action==="owner_session"'));
-assert.ok(source.includes('owner("",req,txt(b.claim_token,512))'));
-assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken)'));
+
+assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction))'));
 assert.ok(source.includes('ownerAuth.resolve(token)'));
 assert.ok(source.includes('nodeFortress("read","service:node-control:registry",false,principal)'));
 assert.ok(helper.includes('/auth/v1/user'));
+assert.ok(helper.includes('onVerifiedIdentity'));
 assert.ok(helper.includes('identity.email_confirmed_at'));
 assert.ok(helper.includes('iz_core_vf_one_links'));
 assert.ok(helper.includes('owner_account_link_requires_existing_owner_credential'));
