@@ -34,7 +34,7 @@ Status: contract only. Routes are not implemented or deployed.
 3. Educator/facilitator access requires active cohort assignment and active learner enrolment.
 4. Media publication requires its own optional consent; programme participation never implies media permission.
 5. Withdrawn consent blocks new processing for that purpose immediately; a documented retention/deletion workflow follows. No new completion, portfolio access, or sharing may rely on withdrawn consent.
-6. Only an authenticated, actively assigned adult educator/facilitator may record a completion. Completion and points awards are calculated by trusted server logic, in one transaction, with unique idempotency keys. A browser cannot award points.
+6. Only an authenticated, actively assigned adult educator/facilitator may record a completion and must explicitly attest that the activity was supervised. Completion and points awards are calculated by trusted server logic, in one transaction, with unique idempotency keys. A browser cannot award points.
 7. A learner cannot be read or modified across programme boundaries. All list and detail queries apply the same scope checks.
 8. Portfolio visibility is private unless a permitted, explicit share operation is recorded.
 9. Responses minimise personal data; avoid exposing birth dates when age band is sufficient.
