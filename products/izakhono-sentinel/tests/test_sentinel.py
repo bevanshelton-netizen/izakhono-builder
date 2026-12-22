@@ -19,6 +19,7 @@ class SentinelTests(unittest.TestCase):
         sentinel.EVENTS = sentinel.STATE_PATH / "events.jsonl"
         sentinel.LATEST = sentinel.STATE_PATH / "latest.json"
         sentinel.STATE = {"started_at": "test", "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
+        sentinel.FORTRESS_AUDIT.update({"store": None, "tenant_id": None, "job_id": None, "actor": "sentinel", "last_success": None, "last_error": None, "persisted": 0, "failed": 0})
 
     def tearDown(self):
         self.temp.cleanup()
@@ -28,6 +29,63 @@ class SentinelTests(unittest.TestCase):
         second = sentinel.append_event({"type": "TWO"})
         self.assertEqual(second["previous_hash"], first["hash"])
         self.assertNotEqual(first["hash"], second["hash"])
+
+
+    def test_fortress_store_is_injected_and_receives_journal_evidence(self):
+        class FakeStore:
+            def __init__(self):
+                self.calls = []
+            def append(self, **kwargs):
+                self.calls.append(kwargs)
+        store = FakeStore()
+        sentinel.attach_fortress_audit_store(store, tenant_id="tenant-internal", job_id="sentinel-runtime")
+        record = sentinel.append_event({"type": "SENTINEL_TEST_EVENT", "healthy": True})
+        self.assertEqual(len(store.calls), 1)
+        event = store.calls[0]["event"]
+        self.assertEqual(event.job_id, "sentinel-runtime")
+        self.assertEqual(event.event_type, "SENTINEL_TEST_EVENT")
+        self.assertEqual(event.data["journal_hash"], record["hash"])
+        self.assertEqual(store.calls[0]["tenant_id"], "tenant-internal")
+        self.assertEqual(sentinel.snapshot_state()["fortress_audit"]["persisted"], 1)
+
+    def test_fortress_binding_reuses_provisioner_store_member(self):
+        class FakeAuditStore:
+            def __init__(self):
+                self.calls = []
+            def append(self, **kwargs):
+                self.calls.append(kwargs)
+        class ProvisionerStore:
+            def __init__(self):
+                self.fortress_audit = FakeAuditStore()
+        provisioner = ProvisionerStore()
+        sentinel.attach_fortress_audit_store(provisioner, tenant_id="tenant-internal", job_id="sentinel-runtime")
+        sentinel.append_event({"type": "PROVISIONER_BRIDGE_TEST"})
+        self.assertEqual(len(provisioner.fortress_audit.calls), 1)
+
+    def test_fortress_binding_requires_explicit_runtime_identity(self):
+        with self.assertRaises(ValueError):
+            sentinel.attach_fortress_audit_store(object(), tenant_id="", job_id="sentinel-runtime")
+
+    def test_fortress_persistence_failure_is_visible_and_does_not_erase_local_journal(self):
+        class RejectingStore:
+            def append(self, **kwargs):
+                raise RuntimeError("database unavailable")
+        sentinel.attach_fortress_audit_store(RejectingStore(), tenant_id="tenant-internal", job_id="sentinel-runtime")
+        record = sentinel.append_event({"type": "SENTINEL_TEST_EVENT"})
+        self.assertTrue(sentinel.EVENTS.exists())
+        self.assertEqual(sentinel.FORTRESS_AUDIT["failed"], 1)
+        self.assertEqual(sentinel.FORTRESS_AUDIT["last_error"], "RuntimeError")
+        self.assertEqual(json.loads(sentinel.EVENTS.read_text().splitlines()[0])["hash"], record["hash"])
+
+    def test_fortress_binding_rejects_secret_bearing_evidence(self):
+        class FakeStore:
+            def append(self, **kwargs):
+                raise AssertionError("secret-bearing evidence must not reach FORTRESS")
+        sentinel.attach_fortress_audit_store(FakeStore(), tenant_id="tenant-internal", job_id="sentinel-runtime")
+        with self.assertRaises(ValueError):
+            sentinel.append_event({"type": "BAD", "metadata": {"access_token": "never"}})
+        self.assertEqual(sentinel.FORTRESS_AUDIT["failed"], 0)
+        self.assertFalse(sentinel.EVENTS.exists())
 
     def test_redirect_handler_refuses_redirects(self):
         handler = sentinel.NoRedirectHandler()

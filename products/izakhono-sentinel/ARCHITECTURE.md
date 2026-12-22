@@ -40,7 +40,7 @@ A task is complete only after its output contract and tests pass. Failed tasks r
 ## Capability stages
 
 - **Stage 1 — Foundation:** local probes, console, API, evidence journal and CI.
-- **Stage 2 — Integrations:** Builder, FORTRESS and logical-node health adapters.
+- **Stage 2 — Integrations:** Builder, FORTRESS and logical-node health adapters. SENTINEL can now receive GUARDIAN evidence and mirror local journal events through an explicitly injected FORTRESS audit store; production attachment still requires the owning runtime to supply its authorized store and tenant/job identity.
 - **Stage 3 — Security intelligence:** event correlation, baselines, anomaly scoring and threat-feed ingestion with provenance.
 - **Stage 4 — Controlled response:** typed, idempotent, reversible actions with explicit approvals and post-action verification.
 - **Stage 5 — Fleet operations:** approved host telemetry, software inventory, configuration drift and recovery workflows.

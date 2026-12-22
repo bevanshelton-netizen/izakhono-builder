@@ -30,6 +30,7 @@ STATE_PATH.mkdir(parents=True, exist_ok=True)
 EVENTS = STATE_PATH / "events.jsonl"
 LATEST = STATE_PATH / "latest.json"
 STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
+FORTRESS_AUDIT = {"store": None, "tenant_id": None, "job_id": None, "actor": "sentinel", "last_success": None, "last_error": None, "persisted": 0, "failed": 0}
 
 
 def utc_now():
@@ -58,7 +59,8 @@ def load_config():
 
 
 def append_event(event):
-    """Append a hash-chained evidence record; the journal is local and owner-controlled."""
+    """Append a hash-chained, secret-free evidence record to the owner-controlled journal."""
+    guardian_integration_module().reject_secrets(event)
     previous = "GENESIS"
     if EVENTS.exists():
         try:
@@ -78,6 +80,7 @@ def append_event(event):
     record["hash"] = hashlib.sha256(canonical.encode()).hexdigest()
     with EVENTS.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(record, sort_keys=True) + "\n")
+    persist_fortress_event(record)
     return record
 
 
@@ -206,6 +209,64 @@ def ingest_guardian_decision(config):
     return events
 
 
+
+def attach_fortress_audit_store(store, *, tenant_id, job_id, actor="sentinel"):
+    """Attach an already-authorized FORTRESS store supplied by the owning runtime.
+
+    A Provisioner PostgresJobStore may be passed; its existing fortress_audit
+    member is reused. SENTINEL never opens a database connection or initializes
+    a schema. The owner runtime supplies tenant/job identity explicitly.
+    """
+    if not all(isinstance(value, str) and value.strip() for value in (tenant_id, job_id, actor)):
+        raise ValueError("fortress_runtime_identity_required")
+    sink = getattr(store, "fortress_audit", store)
+    if not callable(getattr(sink, "append", None)):
+        raise TypeError("fortress_store_must_expose_append")
+    with LOCK:
+        FORTRESS_AUDIT.update({
+            "store": sink, "tenant_id": tenant_id, "job_id": job_id, "actor": actor,
+            "last_error": None,
+        })
+    return True
+
+
+def persist_fortress_event(record):
+    """Mirror local evidence to FORTRESS when an owner runtime injected a store."""
+    settings = FORTRESS_AUDIT
+    sink = settings.get("store")
+    if sink is None:
+        return False
+    try:
+        module = guardian_integration_module()
+        event = record.get("event", {})
+        event_type = event.get("type", "SENTINEL_EVENT")
+        operation_id = "sentinel_" + record["hash"]
+        module.emit_fortress_store_audit(
+            sink,
+            job_id=settings["job_id"],
+            tenant_id=settings["tenant_id"],
+            operation_id=operation_id,
+            event_type=event_type,
+            state="OBSERVED",
+            actor=settings["actor"],
+            metadata={
+                "journal_hash": record["hash"],
+                "journal_previous_hash": record["previous_hash"],
+                "event": event,
+            },
+        )
+        with LOCK:
+            FORTRESS_AUDIT["last_success"] = utc_now()
+            FORTRESS_AUDIT["last_error"] = None
+            FORTRESS_AUDIT["persisted"] += 1
+        return True
+    except Exception as exc:
+        with LOCK:
+            FORTRESS_AUDIT["last_error"] = type(exc).__name__
+            FORTRESS_AUDIT["failed"] += 1
+        return False
+
+
 def run_probes():
     config = load_config()
     timeout = max(1, min(int(config.get("request_timeout_seconds", 5)), 20))
@@ -239,6 +300,7 @@ def snapshot_state():
             "summary": {"configured": len(checks), "healthy": sum(1 for x in checks if x["healthy"]), "unhealthy": sum(1 for x in checks if not x["healthy"])},
             "checks": checks, "logical_nodes": list(STATE["nodes"].values()), "incidents": list(STATE.get("incidents", {}).values()),
             "mode": "READ_ONLY_OBSERVABILITY",
+            "fortress_audit": {key: FORTRESS_AUDIT[key] for key in ("last_success", "last_error", "persisted", "failed")} | {"enabled": FORTRESS_AUDIT["store"] is not None},
         }
 
 

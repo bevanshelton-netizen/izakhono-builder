@@ -19,6 +19,7 @@ NODE01–NODE04 are logical software node identities. They are not assumed to be
 - Logical-node health ingestion and service inventory.
 - Optional, disabled-by-default ingestion of the existing GUARDIAN decision file, with schema validation, symlink rejection and a strict 64 KiB input limit.
 - A typed FORTRESS PostgreSQL audit-store adapter that accepts only an already-authorized, injected store instance, emits deterministic event IDs, and rejects secret-bearing metadata.
+- Runtime attachment to an injected FORTRESS store (or the existing Provisioner store's `fortress_audit` member), with local-journal evidence mirrored into FORTRESS and persistence health exposed in the status snapshot.
 - Status history, deduplicated incident lifecycle (open, update, resolve) and probe latency.
 - Incident severity classification, including critical expired-TLS incidents.
 - Authenticated API and operator console.
@@ -47,7 +48,7 @@ Default bind is localhost. To expose the API through the owned edge, configure a
 - `POST /api/v1/probe` — authenticated request to run the configured allowlisted probes.
 - `POST /api/v1/node-report` — authenticated logical-node health report.
 
-All administrative endpoints require `Authorization: Bearer <token>`. Targets are loaded from configuration; request bodies cannot supply arbitrary URLs or hosts. GUARDIAN file ingestion is opt-in under the `guardian` configuration section. When enabled, `decision_file` must point to an owner-controlled decision file emitted by `infra/node-independence/guardian.py`; SENTINEL reads it as bounded evidence only. No routing or failover action is performed. The example keeps this integration disabled. FORTRESS persistence is exposed through the `emit_fortress_store_audit` adapter: the owning runtime must inject an existing `FortressAuditStore` instance constructed with its authorized database connection. SENTINEL does not create database connections, initialize the FORTRESS schema, hold credentials, or claim persistence until the injected store successfully accepts an event.
+All administrative endpoints require `Authorization: Bearer <token>`. Targets are loaded from configuration; request bodies cannot supply arbitrary URLs or hosts. GUARDIAN file ingestion is opt-in under the `guardian` configuration section. When enabled, `decision_file` must point to an owner-controlled decision file emitted by `infra/node-independence/guardian.py`; SENTINEL reads it as bounded evidence only. No routing or failover action is performed. The example keeps this integration disabled. FORTRESS persistence is exposed through the `emit_fortress_store_audit` adapter: the owning runtime must inject an existing `FortressAuditStore` instance constructed with its authorized database connection. SENTINEL does not create database connections, initialize the FORTRESS schema, or hold credentials. The owner runtime may call `attach_fortress_audit_store(store, tenant_id=..., job_id=...)` before starting the monitor; a Provisioner `PostgresJobStore` is accepted and its existing `fortress_audit` member is reused. Local evidence remains in the hash-chained journal if the database append fails, while the status snapshot exposes enabled state, last success, failure count and error class. A successful append is counted only after the injected FORTRESS store returns.
 
 ## Operating model
 
