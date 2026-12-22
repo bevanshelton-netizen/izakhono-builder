@@ -11,6 +11,7 @@ const request = () => new Request("https://example.invalid/api/learners/l1", {
 const route = { programmeId: "p1", learnerId: "l1" };
 const principal = { id: "adult-1", active: true };
 const membership = {
+  id: "membership-1",
   principalId: "adult-1",
   programmeId: "p1",
   status: "active",
