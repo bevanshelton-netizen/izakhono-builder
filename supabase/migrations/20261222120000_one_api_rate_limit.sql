@@ -1,0 +1,57 @@
+-- Persistent, per-principal action rate limiting for IZAKHONO ONE API.
+-- Uses the existing server-only public.vf_api_rate table.
+-- The caller supplies a SHA-256 bucket key; raw user IDs or owner tokens are never stored.
+
+CREATE OR REPLACE FUNCTION public.vf_consume_api_rate_limit(
+  p_ip_hash text,
+  p_action text,
+  p_limit integer,
+  p_window_seconds integer
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_now timestamptz := clock_timestamp();
+  v_count bigint;
+BEGIN
+  IF p_ip_hash IS NULL OR length(p_ip_hash) <> 64
+     OR p_action IS NULL OR p_action !~ '^[a-z][a-z0-9_]{0,39}$'
+     OR p_limit IS NULL OR p_limit < 1 OR p_limit > 10000
+     OR p_window_seconds IS NULL OR p_window_seconds < 1 OR p_window_seconds > 86400 THEN
+    RAISE EXCEPTION 'invalid_rate_limit_parameters'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- Serialize a bucket/action pair so concurrent requests cannot all pass a count-then-insert race.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_ip_hash || ':' || p_action, 0));
+
+  DELETE FROM public.vf_api_rate
+   WHERE ip_hash = p_ip_hash
+     AND action = p_action
+     AND created_at < v_now - interval '1 day';
+
+  SELECT count(*)
+    INTO v_count
+    FROM public.vf_api_rate
+   WHERE ip_hash = p_ip_hash
+     AND action = p_action
+     AND created_at >= v_now - make_interval(secs => p_window_seconds);
+
+  IF v_count >= p_limit THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.vf_api_rate(ip_hash, action, created_at)
+  VALUES (p_ip_hash, p_action, v_now);
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.vf_consume_api_rate_limit(text, text, integer, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vf_consume_api_rate_limit(text, text, integer, integer)
+  TO service_role;
