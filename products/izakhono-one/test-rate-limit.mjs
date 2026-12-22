@@ -19,6 +19,19 @@ import { createRateLimiter, RateLimitError, RateLimitUnavailableError } from "./
   });
 }
 {
+  const calls = [];
+  const limiter = createRateLimiter({
+    hash: async value => "hash:" + value,
+    db: async (...args) => { calls.push(args); return true; }
+  });
+  await limiter.consume("setup-email:owner@example.test", "setup");
+  await limiter.consume("adopt-token:legacy-hash", "adopt");
+  assert.equal(calls[0][2].p_limit, 3);
+  assert.equal(calls[0][2].p_window_seconds, 86400);
+  assert.equal(calls[1][2].p_limit, 5);
+  assert.equal(calls[1][2].p_window_seconds, 900);
+}
+{
   const limiter = createRateLimiter({
     hash: async value => "hash:" + value,
     db: async () => false
