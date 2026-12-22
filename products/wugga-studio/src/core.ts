@@ -131,7 +131,7 @@ export type WuggaDialogue = {
 
 export type WuggaCameraFraming = 'wide' | 'medium' | 'close-up' | 'extreme-close-up' | 'over-shoulder';
 export type WuggaCameraMovement = 'static' | 'pan-left' | 'pan-right' | 'push-in' | 'pull-out' | 'tilt-up' | 'tilt-down';
-export type WuggaCharacterPose = 'neutral' | 'thinking' | 'pointing' | 'arms-crossed' | 'hands-on-hips' | 'leaning' | 'running' | 'startled' | 'slumped';
+export type WuggaCharacterPose = 'neutral' | 'thinking' | 'pointing' | 'arms-crossed' | 'hands-on-hips' | 'leaning' | 'running' | 'startled' | 'slumped' | 'waving' | 'laughing' | 'sitting' | 'talking';
 export type WuggaCharacterExpression = 'neutral' | 'suspicious' | 'surprised' | 'embarrassed' | 'happy' | 'frustrated' | 'confident' | 'confused';
 export type WuggaShotPlacement = { characterId: string; x: number; y: number; scale: number; pose: WuggaCharacterPose; expression: WuggaCharacterExpression; facing: 'left' | 'right' };
 export type WuggaMouthShape = 'closed' | 'open' | 'wide' | 'smile' | 'round' | 'teeth';
