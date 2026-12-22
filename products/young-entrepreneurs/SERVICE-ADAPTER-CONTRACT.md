@@ -27,7 +27,7 @@ The actual deployed service-binding name, request/response protocol, and environ
 - `portfolio_storage`
 - `media_publication`
 
-Programme learner access requires both participation and data-processing consent. Portfolio and media operations require their separate purpose-specific consent. A withdrawn or superseded grant must not be treated as current.
+Programme learner access requires both participation and data-processing consent. Portfolio and media operations require their separate purpose-specific consent. The adapter must return the consent history with ISO-8601 `recordedAt` timestamps, or return exactly one authoritative effective record per purpose. If history is returned, the policy selects the latest decision and fails closed on missing/ambiguous timestamps. A prior grant must never override a later denial or withdrawal.
 
 `loadLearner({ programmeId, learnerId })` must constrain both identifiers in the database query and return only the minimum learner attributes needed for the operation.
 
