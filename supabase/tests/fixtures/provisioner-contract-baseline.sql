@@ -135,6 +135,18 @@ create table public.sites (
   host_provisioning_status text default 'not_started'
 );
 
+-- Existing server-only persistent API rate bucket used by IZAKHONO ONE.
+create table public.vf_api_rate (
+  id uuid primary key default gen_random_uuid(),
+  ip_hash text not null,
+  created_at timestamptz not null default now(),
+  action text not null default 'unknown'
+);
+create index vf_api_rate_ip_time_idx on public.vf_api_rate(ip_hash, created_at desc);
+create index vf_api_rate_action_idx on public.vf_api_rate(ip_hash, action, created_at desc);
+alter table public.vf_api_rate enable row level security;
+grant all on public.vf_api_rate to service_role;
+
 -- Dependency shims only: these queue claim implementations are not under test here.
 create or replace function public.provisioner_claim_next_job()
 returns jsonb language sql security definer
