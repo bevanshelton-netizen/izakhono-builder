@@ -27,7 +27,8 @@ const guardian = {
   role: "GUARDIAN",
   guardianLinks: [{ learnerId: "learner-1", status: "verified", revokedAt: null }],
   consents: [
-    { purpose: "programme_data", status: "granted", verified: true, withdrawnAt: null },
+    { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null },
+    { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: null },
     { purpose: "portfolio_storage", status: "granted", verified: true, withdrawnAt: null },
   ],
 };
@@ -38,7 +39,10 @@ const educator = {
   role: "EDUCATOR",
   staffAssignments: [{ programmeId: "programme-1", cohortId: "cohort-1", status: "active" }],
   enrolments: [{ learnerId: "learner-1", cohortId: "cohort-1", status: "active" }],
-  consents: [{ purpose: "programme_data", status: "granted", verified: true, withdrawnAt: null }],
+  consents: [
+    { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null },
+    { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: null },
+  ],
 };
 
 test("denies missing or inactive adult session", () => {
@@ -55,7 +59,7 @@ test("guardian can read only a verified linked learner with current programme co
   assert.equal(authorizeLearnerRead({ ...guardian, guardianLinks: [] }, learner).allowed, false);
   assert.equal(authorizeLearnerRead({
     ...guardian,
-    consents: guardian.consents.map((c) => c.purpose === "programme_data" ? { ...c, withdrawnAt: "2026-12-22" } : c),
+    consents: guardian.consents.map((c) => c.purpose === "data_processing" ? { ...c, withdrawnAt: "2026-12-22" } : c),
   }, learner).allowed, false);
 });
 
@@ -89,7 +93,10 @@ test("completion requires published lesson for same programme and age band", () 
 test("completion requires current programme-data consent", () => {
   assert.equal(authorizeCompletionWrite({
     ...educator,
-    consents: [{ purpose: "programme_data", status: "granted", verified: true, withdrawnAt: "2026-12-22" }],
+    consents: [
+      { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null },
+      { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: "2026-12-22" },
+    ],
   }, learner, lesson).allowed, false);
 });
 
