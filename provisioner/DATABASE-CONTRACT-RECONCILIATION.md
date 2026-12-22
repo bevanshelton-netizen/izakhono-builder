@@ -120,3 +120,37 @@ The test checks:
 The fixture's site-insert trigger is a **test-only substitute** for the live WebStart host-enqueue trigger. It creates local host-tenant and general Provisioner records to exercise the claim function's database binding checks; it does not call an external provider and does not prove that the production host trigger or live tenant service works. Synthetic records are rolled back with the test transaction. No production customer, payment, site, or tenant records are created.
 
 Treat this as a controlled isolated claim-function regression test, not a real payment test or complete customer fulfilment certification. Full canonical migration-source reconciliation and a production-like end-to-end validation remain separate release gates.
+
+
+## IZAKHONO ONE account ownership and Provisioner token lifecycle (22 December 2026)
+
+A further read-only inspection of the live ownership model confirms:
+
+- `public.iz_core_vf_one_links` has `user_id` as its primary key and a separate unique constraint on `one_account_id`. The relationship is one Supabase Auth user to one IZAKHONO ONE account, and one account to one user.
+- Both columns are non-null. The user foreign key references `auth.users(id)` with cascade delete; the account foreign key references `vf_one_accounts(id)` with cascade delete.
+- RLS is enabled. The only row policy observed is authenticated SELECT where `auth.uid() = user_id`. The table grants SELECT to authenticated; INSERT/UPDATE/DELETE are not granted to authenticated or anon. No table triggers were found.
+- The only inspected public functions that write the link are `iz_core_ensure_super_accountant` and `iz_one_owner_recover`. The first requires an authenticated user with a confirmed Auth email, serializes creation per user, reuses the user's link or searches for an account by matching owner email, then inserts the link. Its unique-violation handler accepts only the exact same user/account pair and otherwise raises an ownership conflict.
+- `iz_one_owner_recover` is executable only by `service_role`. It verifies the active account, normalized owner email and expected current hash, rejects a user already linked to a different account, rotates the account token hash and related product-account hashes, then inserts or verifies the one-to-one owner link. It is not an authenticated self-service recovery endpoint.
+- The normal account-creation path currently writes a `core:` + MD5 marker into `vf_one_accounts.access_token_hash`; the owner-control RPC expects SHA-256 of a presented plaintext token. The recovery function is the identified privileged path that can replace the marker with a supplied new hash, but no secure token issuance/delivery caller or end-user flow has yet been verified. Do not assume that a new account created by the normal flow can use the legacy Provisioner token endpoint.
+- The current live inventory returned one link, one account, one active account and zero `core:` marker accounts. This is an aggregate snapshot only; no account IDs, emails, or token values are included here.
+
+### Required contract before changing the customer-facing RPC
+
+Do not replace the token-based owner-control contract with `auth.uid()` ownership, remove its anonymous EXECUTE grant, or rotate any live token until every deployed caller and the intended customer journey are verified. The token-based RPC is currently callable by anon, authenticated and service_role, but requires a matching active-account token hash and scopes list/get results to that account. Its anonymous EXECUTE grant is not equivalent to anonymous data access; the token entropy, rate limit, transport, issuance and revocation controls remain to be certified.
+
+The next isolated regression suite must cover the actual ownership and token lifecycle, not only the paid website claim:
+
+1. An authenticated user without an ownership link cannot list or retrieve an account's jobs.
+2. A user linked to account A can list/get A's jobs but cannot retrieve account B's job by guessing its UUID.
+3. The one-to-one constraints reject a second account for the same user and reject a second user for the same account.
+4. Ordinary authenticated and anonymous callers cannot insert, update, delete or reassign ownership links.
+5. Account creation with a confirmed Auth identity creates exactly one link; repeated calls remain idempotent; conflicting owner-email/account links fail closed.
+6. The privileged recovery path requires the service role, active-account and owner-email proof, the expected current hash, and rejects reassignment to a user already linked elsewhere.
+7. A newly created `core:` marker account cannot authenticate to the legacy SHA-256 token RPC until a deliberate token-issuance/rotation path has set a matching SHA-256 hash. The issuance and delivery mechanism must be tested end to end without exposing raw tokens in logs.
+8. The legacy token endpoint's list/get response remains scoped to the matching account, and invalid/rotated/revoked tokens fail closed.
+
+These are proposed tests for a verified disposable fixture. The current isolated Provisioner CI fixture does not include the full IZAKHONO ONE account schema, Auth lifecycle, or recovery function, so its existing 29 passing pgTAP assertions must not be represented as coverage of these ownership cases.
+
+### Current production impact
+
+No production rows, tokens, grants, functions, triggers, migrations, cron schedules, Edge Functions, DNS records, or external services were changed during this inspection. The one-to-one constraints and restricted recovery function are positive controls; the token-format mismatch and unverified issuance/delivery path remain an integration blocker for newly created accounts. Keep PR #1062 open and draft pending a complete caller inventory, canonical migration baseline, isolated ownership tests, and controlled production approval.
