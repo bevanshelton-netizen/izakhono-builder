@@ -57,7 +57,7 @@ const oversized = {
 };
 await rejectsStatus(readJsonBody(oversized, 1024), 413, "request_body_too_large");
 
-const noBody = { headers: { get: () => "application/json" }, body: null };
+const noBody = { headers: { get: name => name === "content-type" ? "application/json" : null }, body: null };
 await rejectsStatus(readJsonBody(noBody), 400, "json_body_required");
 
 console.log("IZAKHONO ONE request-boundary tests: PASS");
