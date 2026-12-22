@@ -9,7 +9,9 @@ assert.ok(source.startsWith('import { createOwnerResolver } from "./_shared/owne
 assert.ok(source.includes("Deno.serve(async req=>"));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
 assert.ok(source.includes('const rateLimiter=createRateLimiter({db,hash:rateHash})'));
-assert.ok(source.includes('if(secret.startsWith("eyJ")&&secret.split(".").length===3)headers.Authorization="Bearer "+secret'), "legacy service_role JWTs must populate Authorization while new secret keys remain apikey-only");
+assert.ok(source.includes('function serviceKeyHeaders(extra={})') && source.includes('headers.authorization="Bearer "+secret'), "server-key headers must conditionally support legacy service_role JWTs");
+assert.ok(source.includes('headers:serviceKeyHeaders({"Content-Type":"application/json","Accept":"application/json"})'));
+assert.ok(source.includes('headers:serviceKeyHeaders({"Content-Type":"application/json"})'));
 assert.ok(source.includes('async function rateHash(v)') && source.includes('name:"HMAC"'), "rate buckets must use a server-keyed digest");
 assert.ok(source.includes('await readJsonBody(req)'));
 assert.ok(!source.includes("req.json()"), "API request bodies must use the bounded streaming parser");
@@ -17,6 +19,9 @@ assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"one_owner_sessio
 assert.ok(source.includes('rateLimiter.consume("setup-email:"+email,"one_setup")'));
 assert.ok(source.includes('rateLimiter.consume("adopt-token:"+h,"one_adopt")'));
 assert.ok(source.includes('action==="owner_session"'));
+assert.ok(source.includes("GOODLIFE_CONTROL_ROOM_HTML") && source.includes('u.searchParams.get("goodlife_control_room")==="1"'), "deployed GOODLIFE control room must remain available");
+assert.ok(source.includes('action==="goodlife_dashboard"'), "deployed GOODLIFE dashboard action must remain available");
+assert.ok(source.includes("APP_ICON_PNG_192") && source.includes("APP_ICON_PNG_512"), "deployed ONE PWA icons must remain available");
 
 assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction))'));
 assert.ok(source.includes('ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"one_owner_api"))'));
