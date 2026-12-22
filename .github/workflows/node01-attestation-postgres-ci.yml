@@ -1,0 +1,43 @@
+name: NODE01 Attestation PostgreSQL Integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'products/izakhono-one/database-proposals/node-attestation-persistence.sql'
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-postgres.integration.sql'
+      - '.github/workflows/node01-attestation-postgres-ci.yml'
+permissions:
+  contents: read
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: node_attestation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d node_attestation_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: node_attestation_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Build disposable baseline schema
+        run: psql -v ON_ERROR_STOP=1 -f products/izakhono-host/runtime/control-plane/node-attestation-postgres-fixture.sql
+      - name: Apply proposed attestation schema to disposable database
+        run: psql -v ON_ERROR_STOP=1 -f products/izakhono-one/database-proposals/node-attestation-persistence.sql
+      - name: Verify persistence, replay protection, rollback and grants
+        run: psql -v ON_ERROR_STOP=1 -f products/izakhono-host/runtime/control-plane/node-attestation-postgres.integration.sql
