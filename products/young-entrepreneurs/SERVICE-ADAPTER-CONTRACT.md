@@ -20,7 +20,7 @@ The actual deployed service-binding name, request/response protocol, and environ
 
 ### Programme data adapters
 
-`loadMembershipContext({ principalId, programmeId })` must load one active membership for the authenticated principal and programme. It returns role, guardian links, cohort staff assignments, learner enrolments, and effective consent from authoritative records. It must map persisted consent types to the policy vocabulary exactly:
+`loadMembershipContext({ principalId, programmeId })` must load one active membership for the authenticated principal and programme. It returns an active membership, role, guardian links, cohort staff assignments (including current cohort status), learner enrolments, and effective consent from authoritative records. It must map persisted consent types to the policy vocabulary exactly:
 
 - `programme_participation`
 - `data_processing`
@@ -51,7 +51,7 @@ The current service function is `recordLessonCompletion(request, route, adapters
 2. Resolves a live FORTRESS adult session and active programme membership.
 3. Loads the learner and published lesson in programme scope.
 4. Requires active educator/facilitator assignment, active learner enrolment, and current programme consents.
-5. Records completion, server-side points, and audit in one transaction.
+5. Requires the authenticated educator/facilitator to explicitly attest that the activity was supervised, records that attestation with the evidence, and writes completion, server-side points, and audit in one transaction.
 6. Returns no birth date, guardian details, or unnecessary learner profile data.
 
 The function is not yet mounted on a deployed HTTP router. Route composition, CSRF/origin enforcement for cookie-authenticated writes, rate limiting, and a concrete trusted database adapter remain release blockers.
