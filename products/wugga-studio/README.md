@@ -175,3 +175,29 @@ The MVP is not complete until a user can create a show, define characters, write
 ## 11. Current known limitations
 
 This specification is the committed foundation only. No animation renderer, voice provider, lip-sync service, database schema, render worker, public endpoint or finished Wugga episode is claimed as deployed by this commit. The next implementation step is a repository-level capability and dependency audit, followed by a small vertical-slice build using verified IZAKHONO services.
+
+## 12. IZAKHONO infrastructure binding
+
+Wugga Studio adopts the current IZAKHONO Platform Infrastructure Directive and Permanent Infrastructure v1. This is an application-level binding to the shared platform, not a separate hosting stack.
+
+### Authoritative path
+
+`IZAKHONO CODE / Forge → immutable release → IZAKHONO Application Fabric / Runtime → FORTRESS → IZAKHONO EDGE / TLS → IZAKHONO DNS`
+
+- **Product shell:** Wugga Studio is integrated into the IZAKHONO Creator application at the same-origin `/wugga` route. It inherits the Creator runtime and release until a separately packaged Wugga artifact is justified and validated.
+- **Source and release authority:** IZAKHONO Builder/Code and Forge remain authoritative for source, package history and immutable release identity.
+- **Identity and security:** FORTRESS remains the identity and policy boundary. Wugga episode operations must continue to use the verified session gateway, CSRF protection, read/write permissions, tenant isolation and principal ownership checks. Browser-supplied owner or tenant identity is never trusted.
+- **Data and media:** Wugga must consume IZAKHONO DATA and media services through replaceable interfaces. The current Creator project-store adapter is an inherited integration, not proof that every backing service is already IZAKHONO-owned. Do not silently migrate or discard existing project data; inventory, backup, restore-test and verify any owned replacement before cutover.
+- **Production execution:** Wugga must enter the shared Application Fabric build, validation, immutable packaging, provisioning, health, acceptance, promotion and rollback pipeline. Rendering and media workers must be separately bounded, queued and observable; they must not depend on an individual runtime identity being permanently available.
+- **NODE identity:** NODE01–NODE04 are IZAKHONO software/runtime identities. Any execution host is separate, replaceable infrastructure. Wugga must not hard-code a physical host, laptop, machine address or a single runtime endpoint.
+- **Network and public route:** use IZAKHONO EDGE, TLS and authoritative DNS when the route is operationally verified. Preserve an already verified external route as reversible resilience where one exists; do not claim an owned route until public HTTPS, application health, acceptance, backup/restore and rollback evidence pass.
+- **External services:** no external hosting, storage, database, animation SaaS or media vendor becomes a mandatory production dependency merely because it is convenient during development. Any approved bridge must be adapter-based, documented and replaceable.
+
+### Deployment classification
+
+- **Current Wugga product status:** NOT YET PUBLIC — no current public Wugga endpoint, owned runtime binding, production HTTPS check or end-to-end acceptance receipt has been established by this repository review.
+- **Creator integration:** source is present; the FORTRESS gateway and Creator project-store integration are source-reviewed but still require build, runtime and security verification.
+- **Promotion rule:** Wugga can be labelled BUILT / VERIFIED LOCALLY only after the package and tests actually pass. It can be labelled OWNED LIVE VERIFIED only after the shared Application Fabric and public cutover gates pass with retained evidence.
+
+The shared platform specifications are maintained in `IZAKHONO-PLATFORM-INFRASTRUCTURE-DIRECTIVE.md`, `infra/IZAKHONO-PERMANENT-INFRASTRUCTURE-V1.md` and `infra/app-fabric-runtime/README.md`. Wugga inherits those contracts; it does not create a competing deployment process.
+
