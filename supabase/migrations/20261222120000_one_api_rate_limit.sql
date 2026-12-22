@@ -61,7 +61,7 @@ RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $prune$
 DECLARE
   v_deleted integer;
 BEGIN
@@ -71,7 +71,7 @@ BEGIN
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
   RETURN v_deleted;
 END;
-$;
+$prune$;
 
 REVOKE ALL ON FUNCTION public.vf_prune_api_rate_limits()
   FROM PUBLIC, anon, authenticated;
