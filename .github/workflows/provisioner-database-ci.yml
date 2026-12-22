@@ -50,7 +50,7 @@ jobs:
           cp supabase/migrations/20261217050000_verify_host_tenant_before_external_provisioning.sql "$test_root/supabase/migrations/"
           cp supabase/migrations/20261219110000_revoke_service_role_paid_website_claim.sql "$test_root/supabase/migrations/"
           cp supabase/migrations/20261222120000_one_api_rate_limit.sql "$test_root/supabase/migrations/"
-          echo "Test-only project assembled. It contains a schema-contract fixture and the actual Provisioner PR migrations; it does not replay or alter production migration history."
+          echo "Test-only project assembled. It includes Provisioner and ONE API rate-limit contracts (17 assertions); it does not replay or alter production migration history."
 
       - name: Start isolated local Supabase stack
         run: supabase --workdir "$RUNNER_TEMP/provisioner-contract" start -x studio,edge-runtime,logflare,vector,analytics,imgproxy
