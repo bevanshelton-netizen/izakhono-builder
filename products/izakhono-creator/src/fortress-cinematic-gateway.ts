@@ -98,7 +98,7 @@ export async function handleFortressCinematicGateway(request: Request, env: Fort
       return json({ authenticated: true, userId: session.principal.id, tenantId: session.principal.tenantId, role: session.principal.role, expiresAt: session.expiresAt, csrfRequired: !request.headers.has('authorization') });
     } catch (error) { return json({ authenticated: false, error: error instanceof Error ? error.message : 'FORTRESS verification unavailable.' }, 503); }
   }
-  if (!url.pathname.startsWith('/api/cinematic/')) return null;
+  if (!url.pathname.startsWith('/api/cinematic/') && !url.pathname.startsWith('/api/wugga/')) return null;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, POST, PATCH, OPTIONS' } });
   let session: { principal: FortressPrincipal; expiresAt: number } | null;
   try { session = await verifyFortressSession(request, env); }
@@ -110,27 +110,33 @@ export async function handleFortressCinematicGateway(request: Request, env: Fort
   const path = url.pathname;
   try { authorize(session.principal, session.principal.tenantId, permissionFor(request.method, path)); }
   catch (error) { return json({ error: error instanceof Error ? error.message : 'FORTRESS permission denied.' }, 403); }
-  const projectMatch = path.match(/^\/api\/cinematic\/projects\/([^/]+)/);
+  const projectMatch = path.match(/^\/api\/cinematic\/projects\/([^/]+)/) || path.match(/^\/api\/wugga\/episodes\/([^/]+)/);
   if (projectMatch) {
     const projectId = decodeURIComponent(projectMatch[1]);
     const project = await getProject(env, projectId);
     if (!project) return json({ error: 'project not found.' }, 404);
-    const graph = (project.packageData as Record<string, unknown> | null)?.cinematicProduction as { metadata?: { tenantId?: string } } | undefined;
-    if (!graph?.metadata?.tenantId || graph.metadata.tenantId !== session.principal.tenantId) return json({ error: 'FORTRESS tenant isolation denied access to this production.' }, 404);
+    const packageData = project.packageData as Record<string, unknown> | null;
+    const graph = packageData?.cinematicProduction as { metadata?: { tenantId?: string } } | undefined;
+    const tenantId = graph?.metadata?.tenantId || packageData?.tenantId;
+    if (!tenantId || tenantId !== session.principal.tenantId) return json({ error: 'FORTRESS tenant isolation denied access to this production.' }, 404);
   }
   let forwardedBody: unknown;
   if (request.method !== 'GET') {
     forwardedBody = await request.json().catch(() => null);
     if (!forwardedBody || typeof forwardedBody !== 'object' || Array.isArray(forwardedBody)) return json({ error: 'A valid JSON object is required.' }, 400);
     const body = forwardedBody as Record<string, unknown>;
-    if (path === '/api/cinematic/projects' && request.method === 'POST') {
+    if ((path === '/api/cinematic/projects' || path === '/api/wugga/episodes') && request.method === 'POST') {
       if (typeof body.brief !== 'string' || !body.brief.trim()) return json({ error: 'brief is required.' }, 400);
       forwardedBody = { ...body, ownerId: session.principal.id, tenantId: session.principal.tenantId };
     } else if (/\/approvals\//.test(path) && request.method === 'POST') forwardedBody = { ...body, approverId: session.principal.id };
   }
   const serviceRequest = internalRequest(request, env.CREATOR_GENERATION_SECRET, forwardedBody);
-  const result = await handleCinematicApi(serviceRequest, env);
+  const result = path.startsWith('/api/wugga/') ? await (await import('../../wugga-studio/src/api')).handleWuggaApi(serviceRequest, env) : await handleCinematicApi(serviceRequest, env);
   if (!result) return json({ error: 'Unknown cinematic API route.' }, 404);
+  if (path === '/api/wugga/episodes' && request.method === 'GET') {
+    const data = await result.json() as { episodes?: Array<{ tenantId?: string }> };
+    return json({ episodes: (data.episodes || []).filter(episode => episode.tenantId === session!.principal.tenantId) });
+  }
   if (path === '/api/cinematic/projects' && request.method === 'GET') {
     const data = await result.json() as { projects?: Array<Record<string, unknown>> };
     const projects = (data.projects || []).filter(project => {
