@@ -60,9 +60,31 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
       const shot = task.shotId ? graph.shots.find(item => item.id === task.shotId) : undefined;
       const body = await parseBody(request);
       const isImage = task.kind === 'image_generation';
-      const sourceImage = body?.sourceImage;
+      let sourceImage = body?.sourceImage;
       if (!isImage && !shot) return response({ error: 'video generation task must reference a valid shot.' }, 409);
       if (!isImage && shot?.aspectRatio !== '9:16') return response({ error: 'The currently staged owned video runtime requires a 9:16 vertical shot.' }, 409);
+      // A completed Creator image asset can be used directly as the video keyframe.
+      // Only assets explicitly linked to this task are eligible; no arbitrary object keys are accepted.
+      if (!isImage && typeof sourceImage !== 'string') {
+        const sourceAssetId = task.inputAssetIds.find(assetId =>
+          graph.assets.some(asset => asset.id === assetId && asset.kind === 'image' && asset.status === 'completed')
+        );
+        if (!sourceAssetId) return response({ error: 'video generation requires a completed image asset linked in task.inputAssetIds, or an explicit sourceImage keyframe.' }, 409);
+        const sourceAsset = graph.assets.find(asset => asset.id === sourceAssetId);
+        if (!sourceAsset?.storageKey || !env.ASSETS) return response({ error: 'The linked source image is not available in Creator asset storage.' }, 503);
+        const stored = await env.ASSETS.get(sourceAsset.storageKey);
+        if (!stored) return response({ error: 'The linked source image asset could not be found.' }, 404);
+        const bytes = new Uint8Array(await new Response(stored.body).arrayBuffer());
+        const mime = sourceAsset.mimeType || 'image/png';
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime) || bytes.byteLength > 12_000_000) {
+          return response({ error: 'The linked source image must be PNG, JPEG or WebP and no larger than 12 MB.' }, 400);
+        }
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        sourceImage = `data:${mime};base64,${btoa(binary)}`;
+      }
       if (!isImage && !isValidSourceImage(sourceImage)) return response({ error: 'A valid base64 PNG, JPEG or WebP sourceImage keyframe (maximum 12 MB decoded) is required.' }, 400);
       const capability = isImage ? 'image' : 'video';
       const prompt = (typeof body?.prompt === 'string' ? body.prompt.trim() : '') || shot?.generationPrompt?.trim() || shot?.action || '';
@@ -148,7 +170,7 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
             id: assetId, kind: task.kind === 'image_generation' ? 'image' as const : 'video' as const, status: 'completed' as const, source: 'owned_model' as const,
             storageKey: `projects/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}`,
             contentHash: asset.sha256, mimeType: asset.mime || (task.kind === 'image_generation' ? 'image/png' : 'video/mp4'), provider: 'izakhono-media-runtime-fabric',
-            externalJobId: task.externalJobId!, parentAssetIds: [],
+            externalJobId: task.externalJobId!, parentAssetIds: task.inputAssetIds,
             provenance: { createdAt: new Date().toISOString(), consentRecordIds: [] },
           };
         })],
