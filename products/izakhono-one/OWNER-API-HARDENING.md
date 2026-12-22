@@ -9,6 +9,10 @@ The deployed `izakhono-one-api` was rechecked at v39. Its version-controlled sou
 
 The API now uses the repository-owned request parser and rate-limit helper.
 
+## Deployed-source parity
+
+A direct comparison with deployed Edge Function v39 found production-only additions not present on the repository default branch: the GOODLIFE private control room page and its `goodlife_dashboard` action, plus 192px/512px PNG PWA icons and related manifest/icon routes. These were restored into this PR branch from the inspected deployed source, and regression assertions now require those routes/assets to remain present. The command-centre HTML also received the deployed PWA metadata additions. This is a deliberate compatibility-preservation step; it does not deploy anything. The release review must continue to compare the full deployed source against the PR branch so no other live-only behavior is lost.
+
 ## Supabase API-key compatibility
 
 The internal REST adapter always sends the configured key in `apikey`. When the configured key is a legacy JWT-form `service_role` key, it also sends that same key in `Authorization: Bearer` so PostgREST selects the elevated role. New `sb_secret_` keys remain on `apikey` only; they are not JWTs and must not be treated as bearer tokens. This preserves both supported server-key formats during the transition.
