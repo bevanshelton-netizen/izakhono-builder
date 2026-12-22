@@ -10,6 +10,9 @@ integrations = importlib.util.module_from_spec(spec)
 import sys
 sys.modules[spec.name] = integrations
 spec.loader.exec_module(integrations)
+PROVISIONER_DIR = Path(__file__).resolve().parents[3] / "infra" / "provisioner"
+sys.path.insert(0, str(PROVISIONER_DIR))
+from fortress_audit_store import FortressAuditStore
 
 
 class IntegrationTests(unittest.TestCase):
@@ -74,6 +77,42 @@ class IntegrationTests(unittest.TestCase):
         )
         self.assertEqual(captured[0]["event_id"], "e1")
 
+
+
+    def test_adapter_accepts_actual_fortress_audit_store_contract(self):
+        class Cursor:
+            def __init__(self, connection):
+                self.connection = connection
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def execute(self, statement, params=None):
+                self.connection.executed.append((statement, params))
+        class Connection:
+            def __init__(self):
+                self.executed = []
+                self.commits = 0
+            def cursor(self):
+                return Cursor(self)
+            def commit(self):
+                self.commits += 1
+        connection = Connection()
+        store = FortressAuditStore(connection)
+        event_id = integrations.emit_fortress_store_audit(
+            store, job_id="sentinel-runtime", tenant_id="tenant-internal",
+            operation_id="op-123", event_type="SENTINEL_EVENT",
+            state="OBSERVED", metadata={"journal_hash": "abc123"},
+        )
+        self.assertEqual(connection.commits, 1)
+        self.assertEqual(len(connection.executed), 1)
+        statement, params = connection.executed[0]
+        self.assertIn("INSERT INTO fortress_audit_events", statement)
+        self.assertEqual(params[0], event_id)
+        self.assertEqual(params[1], "sentinel-runtime")
+        self.assertEqual(params[2], "tenant-internal")
+        self.assertEqual(params[3], "op-123")
+        self.assertEqual(params[4], "SENTINEL_EVENT")
 
     def test_fortress_postgres_store_adapter_uses_injected_store(self):
         class FakeStore:
