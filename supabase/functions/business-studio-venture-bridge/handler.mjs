@@ -31,9 +31,12 @@ export function createBusinessStudioBridgeHandler({ env = name => Deno.env.get(n
     const cors = originHeaders(origin);
     if (req.method === 'OPTIONS') return new Response('ok', { status: 204, headers: cors });
     if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405, cors);
+    if (env('BUSINESS_STUDIO_BRIDGE_ENABLED') !== 'true') {
+      return json({ ok: false, error: 'business_studio_bridge_disabled' }, 503, cors);
+    }
 
     const authorization = req.headers.get('authorization') || '';
-    const match = authorization.match(/^Bearer\s+(\S+)$/i);
+    const match = authorization.match(/^Bearer\\s+(\\S+)$/i);
     if (!match) return json({ ok: false, error: 'customer_session_required' }, 401, cors);
 
     const baseUrl = env('VENTURE_FACTORY_ORIGIN');
