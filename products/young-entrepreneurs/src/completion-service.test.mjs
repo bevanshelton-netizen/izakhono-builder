@@ -165,6 +165,32 @@ test("does not award duplicate points on an idempotent retry", async () => {
   assert.equal(calls.length, 0);
 });
 
+
+test("maps an idempotency conflict to HTTP 409 without leaking database details", async () => {
+  const { adapters } = makeAdapters({
+    transaction: async () => {
+      const error = new Error("duplicate key value contains sensitive database detail");
+      error.code = "IDEMPOTENCY_CONFLICT";
+      throw error;
+    },
+  });
+  const response = await recordLessonCompletion(makeRequest(), route, adapters);
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), { error: "idempotency_conflict" });
+});
+
+test("rolls back when the points adapter returns an invalid result", async () => {
+  const { adapters } = makeAdapters({
+    transaction: async (work) => work({
+      recordCompletionOnce: async () => ({ id: "completion-1", created: true }),
+      awardCompletionPointsOnce: async () => ({ awarded: true, total: "10" }),
+      appendAuditEvent: async () => assert.fail("audit must not run after invalid points result"),
+    }),
+  });
+  const response = await recordLessonCompletion(makeRequest(), route, adapters);
+  assert.equal(response.status, 503);
+});
+
 test("transaction failure returns service unavailable", async () => {
   const { adapters } = makeAdapters({
     transaction: async () => { throw new Error("transaction failed"); },
