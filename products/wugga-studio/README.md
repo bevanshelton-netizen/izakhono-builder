@@ -11,9 +11,10 @@
 - **M1 — Product shell (initial):** added a Wugga Studio browser interface at the Creator worker route `/wugga`. It uses the existing FORTRESS sign-in/session flow and same-origin API calls.
 - **Episode planning core:** added typed episode, character, scene and dialogue structures; validation; voice-rights/design readiness warnings; and an approval-gated production plan.
 - **Creator integration (source):** added Wugga episode save/list/read/plan API operations using the Creator project store. The FORTRESS gateway verifies the signed/live session, applies Creator read/write permissions and CSRF checks, and passes trusted tenant/principal identity to the Wugga API. The API does not accept tenant or owner identity from browser-supplied JSON; reads and updates are owner/tenant isolated. These changes are source-reviewed but not yet runtime-tested.
-- **Effects foundation:** added typed, scene-linked sound and visual cue models with timing, mix, rights and intensity validation. Added a manifest builder that separates sound stems and returns a mix plan. The studio UI does not yet expose a cue editor or actual audio/video preview; cue asset IDs are references, not playable media.
-- **Tests:** core, rights, and cue-validation test cases are committed, but automated execution/build verification has not yet been run in a confirmed project test environment.
-- **Not implemented:** character drawing/rigging, voice capture or generation, audio asset upload/playback, interactive sound/effects timeline, waveform tools, lip-sync, 2D renderer, render worker, export and distribution.
+- **Effects desk (source):** the Wugga Studio editor now has editable sound-cue and visual-effect controls, cue lists, removal, scene-relative timing, gain/fades, rights status, ducking and effect intensity. Cue manifests are saved with the episode and restored when reopened. Asset IDs remain references only: there is no upload, waveform, audio playback or visual renderer yet. A combined sound/visual timeline manifest builder and tests are committed.
+- **FORTRESS owner isolation:** episode listing is filtered by both the verified tenant and principal, not merely tenant. Individual reads and writes also check both.
+- **Tests:** core, rights, cue-validation and effects-manifest test cases are committed. No GitHub Actions run was associated with the latest effects-test commit; automated execution/build verification remains outstanding.
+- **Not implemented:** character drawing/rigging, voice capture or generation, audio asset upload/playback, waveform tools, lip-sync, 2D renderer, render worker, export and distribution.
 
 ## 1. Product objective
 
