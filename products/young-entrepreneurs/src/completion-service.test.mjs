@@ -84,7 +84,7 @@ test("records supervised completion and awards points inside one transaction", a
   });
   assert.deepEqual(calls.map((call) => call[0]), ["completion", "points", "audit"]);
   assert.equal(calls[0][1].lessonVersion, 3);
-  assert.equal(calls[0][1].actorPrincipalId, "adult-educator");
+  assert.equal(calls[0][1].actorMembershipId, "membership-1");
 });
 
 test("requires idempotency key", async () => {
