@@ -15,7 +15,7 @@ const ownerAuth=createOwnerResolver({base,secret,db});
 const rateLimiter=createRateLimiter({db,hash:rateHash});
 function slugify(v){return txt(v,80).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"business"}
 async function centralByHash(h){const r=await db("vf_one_accounts?select=*&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");return r?.[0]||null}
-async function owner(token,req,claimToken="",rateAction="owner_api"){const bearer=nodeBearer(req);if(bearer&&bearer.split(".").length===3)return ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction));if(!token)throw new Error("Owner token or verified Supabase session required.");const h=await sha(token);await rateLimiter.consume("legacy:"+h,rateAction);const a=await centralByHash(h);if(!a)throw new Error("Invalid IZAKHONO ONE token.");return{a,h,user:null}}
+async function owner(token,req,claimToken="",rateAction="one_owner_api"){const bearer=nodeBearer(req);if(bearer&&bearer.split(".").length===3)return ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction));if(!token)throw new Error("Owner token or verified Supabase session required.");const h=await sha(token);await rateLimiter.consume("legacy:"+h,rateAction);const a=await centralByHash(h);if(!a)throw new Error("Invalid IZAKHONO ONE token.");return{a,h,user:null}}
 async function ensureModules(h,business,email,currency="ZAR"){
  const proof=await db("vf_proofforge_accounts?select=id&access_token_hash=eq."+encodeURIComponent(h)+"&limit=1");
  if(!proof?.[0])await db("vf_proofforge_accounts","POST",{public_slug:slugify(business)+"-"+rand(4),access_token_hash:h,business_name:business,owner_email:email,plan:"starter",status:"active"});
@@ -443,9 +443,9 @@ function nodeSafeEqual(a,b){if(typeof a!=="string"||typeof b!=="string"||a.lengt
 async function nodeControlAuth(req){
  const token=nodeBearer(req);if(!token)return null;
  if(token.split(".").length===3){
-  try{const resolved=await ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"owner_api"));return{id:resolved.user.id,role:"owner",authenticated:true,verified:true};}catch(error){if(error instanceof RateLimitError||error instanceof RateLimitUnavailableError)throw error;return null;}
+  try{const resolved=await ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"one_owner_api"));return{id:resolved.user.id,role:"owner",authenticated:true,verified:true};}catch(error){if(error instanceof RateLimitError||error instanceof RateLimitUnavailableError)throw error;return null;}
  }
- const hash=await sha(token);await rateLimiter.consume("node-control:"+hash,"owner_api");const r=await nodeDb("node_control_credentials?select=token_hash,label&active=eq.true&revoked_at=is.null");
+ const hash=await sha(token);await rateLimiter.consume("node-control:"+hash,"one_owner_api");const r=await nodeDb("node_control_credentials?select=token_hash,label&active=eq.true&revoked_at=is.null");
  const credential=r.ok&&Array.isArray(r.data)?r.data.find(x=>typeof x.token_hash==="string"&&nodeSafeEqual(x.token_hash,hash)):null;
  return credential?{id:"control:"+txt(credential.label,80),role:"owner",authenticated:true,verified:true}:null;
 }
@@ -774,7 +774,7 @@ Deno.serve(async req=>{
    const b=await readJsonBody(req);
    action=txt(b?.action,40)||"missing";
     if(action==="node_control")return await nodeControl(req,b);
-   if(action==="owner_session"){const {a,user}=await owner("",req,txt(b.claim_token,512),"owner_session");if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
+   if(action==="one_owner_session"){const {a,user}=await owner("",req,txt(b.claim_token,512),"one_owner_session");if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status},auth_mode:"verified_supabase_email"});}
    if(action==="command_overview"){
      await owner("",req);
      const snapshot=await nodeDb("service_overview");
@@ -795,10 +795,10 @@ Deno.serve(async req=>{
        fortress:{mode:"prepare_only",audit:{persistent:false}}
      });
    }
-   if(action==="setup"){
+   if(action==="one_setup"){
      const business=txt(b.business_name,120),email=txt(b.owner_email,180).toLowerCase(),country=txt(b.country_code,8)||"ZA",currency=txt(b.base_currency,3)||"ZAR";
      if(!business||!email.includes("@"))return json({error:"Business name and valid email required."},400);
-     await rateLimiter.consume("setup-email:"+email,"setup");
+     await rateLimiter.consume("setup-email:"+email,"one_setup");
      const token=rand(32),h=await sha(token),slug=slugify(business)+"-"+rand(4);
      const a=(await db("vf_one_accounts","POST",{access_token_hash:h,business_name:business,owner_email:email,public_slug:slug,plan:"launch",status:"active",country_code:country,base_currency:currency}))[0];
      try{await attachPartnerReferral(a,email,b.referral_code)}catch{}
@@ -806,9 +806,9 @@ Deno.serve(async req=>{
      await db("vf_one_events","POST",{account_id:a.id,event_type:"workspace_created",module:"one",note:"Unified workspace created"});try{await ensureOnboarding(a)}catch{}
      return json({ok:true,access_token:token,account:{business_name:business,owner_email:email,plan:"launch",country_code:country,base_currency:currency}});
    }
-   if(action==="adopt"){
+   if(action==="one_adopt"){
      const token=txt(b.access_token,120);if(!token)return json({error:"Existing Forge owner token required."},400);
-     const h=await sha(token);await rateLimiter.consume("adopt-token:"+h,"adopt");let a=await centralByHash(h);
+     const h=await sha(token);await rateLimiter.consume("adopt-token:"+h,"one_adopt");let a=await centralByHash(h);
      if(a)return json({ok:true,access_token:token,account:a,already_unified:true});
      const ident=await moduleIdentity(h);if(!ident)return json({error:"That token was not found in ProofForge, CashForge or MarginForge."},404);
      const business=ident.business_name,email=ident.owner_email,slug=slugify(business)+"-"+rand(4),country=txt(b.country_code,8)||"ZA",currency=txt(b.base_currency,3)||"ZAR";
