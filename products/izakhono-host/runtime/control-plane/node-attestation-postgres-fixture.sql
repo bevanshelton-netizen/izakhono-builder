@@ -1,7 +1,7 @@
 -- Disposable PostgreSQL fixture only. Never run against a production database.
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE service_role NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
 CREATE SCHEMA one;
 GRANT USAGE ON SCHEMA one TO service_role;
 
