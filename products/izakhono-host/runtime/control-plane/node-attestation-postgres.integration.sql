@@ -114,6 +114,9 @@ BEGIN
   IF (SELECT count(*) FROM one.node_attestation_evidence) <> 1 THEN RAISE EXCEPTION 'rollback_left_evidence'; END IF;
 END $$;
 
+-- Retire the first test key before enrolling the dedicated concurrency key.
+SELECT one.revoke_node_attestation_key('test-key-1');
+
 -- Leave one challenge for two independent concurrent PostgreSQL sessions.
 SELECT one.create_node_attestation_challenge(jsonb_build_object(
   'challenge_id','10000000-0000-4000-8000-000000000003',
