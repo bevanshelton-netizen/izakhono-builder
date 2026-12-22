@@ -1,6 +1,6 @@
 -- Persistent, per-principal action rate limiting for IZAKHONO ONE API.
 -- Uses the existing server-only public.vf_api_rate table.
--- The caller supplies a SHA-256 bucket key; raw user IDs or owner tokens are never stored.
+-- The caller supplies a server-keyed SHA-256 bucket key; raw user IDs, emails or owner tokens are never stored.
 
 CREATE INDEX IF NOT EXISTS vf_api_rate_action_created_idx
   ON public.vf_api_rate(action, created_at);
