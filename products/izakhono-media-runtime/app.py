@@ -230,8 +230,57 @@ def fetch_comfy_image(item):
     return "data:" + mime + ";base64," + base64.b64encode(raw).decode(), mime
 
 
+def build_text_to_image_prompt(prompt_text, prefix, width=576, height=1024):
+    """Create an original image from text using the owner-selected local ComfyUI checkpoint."""
+    return {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": CHECKPOINT}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt_text, "clip": ["1", 1]}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": NEGATIVE, "clip": ["1", 1]}},
+        "4": {"class_type": "EmptyLatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}},
+        "5": {"class_type": "KSampler", "inputs": {
+            "seed": secrets.randbelow(2**53 - 1), "steps": 30, "cfg": 7.0,
+            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0,
+            "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0],
+            "latent_image": ["4", 0],
+        }},
+        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+        "7": {"class_type": "SaveImage", "inputs": {"filename_prefix": prefix, "images": ["6", 0]}},
+    }
+
+
+def render_character_concept(payload):
+    """Generate a character concept without an uploaded source image."""
+    prompt_text = str(payload.get("prompt") or "").strip()
+    if not prompt_text or len(prompt_text) > 4000:
+        raise ValueError("invalid_prompt")
+    health = comfy_health()
+    if not health["reachable"]:
+        raise RuntimeError("comfyui_unavailable")
+    if not CHECKPOINT:
+        raise RuntimeError("media_checkpoint_not_configured")
+    if not health["checkpoint_present"]:
+        raise RuntimeError("media_checkpoint_not_found")
+    workflow = build_text_to_image_prompt(
+        prompt_text,
+        "izakhono_character/" + uuid.uuid4().hex,
+    )
+    images = queue_and_wait(workflow)
+    if not images:
+        raise RuntimeError("empty_render")
+    data_url, mime = fetch_comfy_image(images[0])
+    return [{
+        "label": "Character concept",
+        "mode": "character_concept",
+        "mime": mime,
+        "data_url": data_url,
+        "generative": True,
+    }]
+
+
 def render(payload):
     mode = str(payload.get("mode") or "").strip().lower()
+    if mode == "character_concept":
+        return render_character_concept(payload)
     specs = MODE_SPECS.get(mode)
     if not specs:
         raise ValueError("unsupported_mode")
