@@ -23,6 +23,7 @@ const educator = {
 const membership = {
   principalId: "adult-educator",
   programmeId: "programme-1",
+  status: "active",
   role: "EDUCATOR",
   staffAssignments: [{ programmeId: "programme-1", cohortId: "cohort-1", status: "active" }],
   enrolments: [{ learnerId: "learner-1", cohortId: "cohort-1", status: "active" }],
