@@ -1,8 +1,8 @@
 const POLICIES = Object.freeze({
-  owner_session: Object.freeze({ limit: 5, windowSeconds: 900 }),
-  setup: Object.freeze({ limit: 3, windowSeconds: 86400 }),
-  adopt: Object.freeze({ limit: 5, windowSeconds: 900 }),
-  owner_api: Object.freeze({ limit: 120, windowSeconds: 60 })
+  one_owner_session: Object.freeze({ limit: 5, windowSeconds: 900 }),
+  one_setup: Object.freeze({ limit: 3, windowSeconds: 86400 }),
+  one_adopt: Object.freeze({ limit: 5, windowSeconds: 900 }),
+  one_owner_api: Object.freeze({ limit: 120, windowSeconds: 60 })
 });
 
 export class RateLimitError extends Error {
@@ -25,8 +25,8 @@ export function createRateLimiter({ db, hash }) {
     throw new TypeError("Rate limiter requires database and hash functions.");
   }
 
-  async function consume(identity, action = "owner_api") {
-    const policy = POLICIES[action] || POLICIES.owner_api;
+  async function consume(identity, action = "one_owner_api") {
+    const policy = POLICIES[action] || POLICIES.one_owner_api;
     const rawIdentity = String(identity || "").trim();
     if (!rawIdentity) throw new RateLimitUnavailableError();
 
@@ -35,7 +35,7 @@ export function createRateLimiter({ db, hash }) {
       bucketHash = await hash("izakhono-one-api:" + rawIdentity);
       const allowed = await db("rpc/vf_consume_api_rate_limit", "POST", {
         p_ip_hash: bucketHash,
-        p_action: action in POLICIES ? action : "owner_api",
+        p_action: action in POLICIES ? action : "one_owner_api",
         p_limit: policy.limit,
         p_window_seconds: policy.windowSeconds
       });
