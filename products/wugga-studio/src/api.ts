@@ -20,6 +20,7 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
     const projects = await listProjects(env, 100);
     const episodes = projects.filter(project => project.id.startsWith('wugga-')).map(project => ({
       id: project.id,
+      tenantId: (project.packageData as { tenantId?: string } | null)?.tenantId,
       brief: project.brief,
       episode: (project.packageData as { episode?: WuggaEpisode } | null)?.episode ?? null,
       updatedAt: project.updatedAt,
@@ -28,7 +29,7 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
   }
 
   if (request.method === 'POST' && url.pathname === '/api/wugga/episodes') {
-    const body = await request.json().catch(() => null) as { episode?: WuggaEpisode } | null;
+    const body = await request.json().catch(() => null) as { episode?: WuggaEpisode; tenantId?: string; ownerId?: string } | null;
     if (!body?.episode || typeof body.episode !== 'object') return json({ error: 'episode object is required.' }, 400);
     const issues = validateWuggaEpisode(body.episode);
     if (issues.some(issue => issue.severity === 'error')) return json({ error: 'Episode validation failed.', issues }, 422);
@@ -36,7 +37,7 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
     const project = await saveProject(env, {
       id,
       brief: body.episode.logline,
-      packageData: { product: 'wugga-studio', schema: 'izakhono.wugga.episode.v1', episode: body.episode },
+      packageData: { product: 'wugga-studio', schema: 'izakhono.wugga.episode.v1', tenantId: body.tenantId, ownerId: body.ownerId, episode: body.episode },
     });
     return json({ status: 'saved', project, issues }, 201);
   }
