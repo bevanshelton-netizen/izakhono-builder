@@ -1,0 +1,128 @@
+# WUGGA STUDIO — IZAKHONO Product Specification
+
+**Status:** Foundation specification committed; executable animation pipeline not yet implemented or production-verified.  
+**Owner:** IZAKHONO AFRICA (PTY) LTD  
+**Product:** Wugga Studio  
+**Initial production:** Wugga — The Animated Comedy Show
+
+## 1. Product objective
+
+Build an IZAKHONO-owned, reusable 2D cartoon production studio. A creator should be able to provide a script, assign dialogue to fictional characters, attach or generate voice tracks, animate character performances, synchronise mouth shapes to speech, mix sound, preview scenes and export a finished video.
+
+Wugga is the first internal production using the studio. The studio must remain useful for other IZAKHONO projects and customers.
+
+## 2. Owned-first infrastructure rules
+
+- Integrate through the IZAKHONO Builder and its native product/module architecture.
+- Treat NODE01 only as a logical software identity, never as a physical or virtual machine.
+- Keep canonical project state, source snapshots, character definitions, scripts, audio manifests and release evidence in IZAKHONO-controlled systems.
+- Prefer IZAKHONO HOST, storage, database, identity, security and media services where their operational readiness is verified.
+- Do not make Hercules credits, a personal laptop, or an unapproved external SaaS service a production dependency.
+- External libraries and replaceable execution substrates may be evaluated only where required, documented, security-reviewed and reversible.
+- Never expose secrets in source control or client-side code.
+
+## 3. MVP creator workflow
+
+1. Create a show and episode.
+2. Write or import a script, with scenes and dialogue lines.
+3. Create fictional characters and define their appearance, voice profile, personality and role.
+4. Assign each dialogue line to a character.
+5. Upload recorded voice tracks or select an authorised voice-generation adapter.
+6. Build a scene timeline with backgrounds, character poses, gestures and reactions.
+7. Generate or edit mouth cues against the dialogue audio.
+8. Preview the scene with dialogue, timing, music and sound effects.
+9. Render a review copy; revise and approve.
+10. Export a final video and platform-specific aspect-ratio versions.
+
+## 4. Core modules
+
+- **Show & Episode Manager:** projects, episodes, scenes, versions and approvals.
+- **Script Room:** dialogue editor, scene breakdown, speaker assignment, timing and script revisions.
+- **Character Workshop:** original character sheets, reusable rigs, expressions, poses, clothing and props.
+- **Voice Booth:** voice-track upload, recording metadata, speaker assignment, waveform and timing tools. Voice cloning or imitation requires explicit rights and consent.
+- **Lip-Sync & Performance:** phoneme/viseme cues, mouth-shape timelines, facial expressions, gestures and reaction timing.
+- **2D Animation Timeline:** layers, keyframes, reusable motion, camera framing and scene transitions.
+- **Sound Desk:** dialogue mixing, music, effects, ducking, levels and final audio checks.
+- **Render & Export:** preview renders, final MP4, captions/subtitles, thumbnails and vertical/horizontal variants.
+- **Media Library:** versioned, permission-controlled character, audio, image, scene and render assets.
+- **Release & Distribution:** IZAKHONO channels first; external destinations only through authorised integrations and approved accounts.
+
+## 5. Technical architecture
+
+Use adapter interfaces so the studio is not locked to a single renderer, voice provider or storage backend.
+
+Proposed interfaces:
+- `AnimationRenderer`: scene composition, keyframes, camera and frame rendering.
+- `AudioProvider`: voice generation or import, speech metadata and audio processing.
+- `LipSyncEngine`: audio analysis and editable viseme cue generation.
+- `MediaStorage`: asset upload, retrieval, versioning and integrity checks.
+- `VideoEncoder`: frame/audio assembly, codecs and export profiles.
+- `DistributionProvider`: authorised publishing and delivery.
+
+Candidate 2D production components such as OpenToonz and Blender Grease Pencil must be evaluated for licensing, automation, headless rendering, accessibility and integration cost before selection. They are not represented as installed or connected.
+
+## 6. Initial data model
+
+- `shows`: owner, title, description, status and settings.
+- `episodes`: show, episode number, title, status and release metadata.
+- `scenes`: episode, order, duration, background and camera settings.
+- `characters`: show, name, design references, rig and voice profile.
+- `dialogue_lines`: scene, character, text, order and timing.
+- `audio_assets`: source, speaker, duration, format, consent/rights record and checksum.
+- `animation_tracks`: scene, character, track type and keyframe data.
+- `viseme_cues`: dialogue/audio reference, start/end and mouth shape.
+- `media_assets`: owner, storage key, MIME type, version, checksum and permissions.
+- `render_jobs`: input version, output profile, state, logs and evidence.
+- `release_approvals`: reviewer, decision, version and timestamp.
+
+All records require tenant/owner isolation, access controls, audit history and safe deletion/retention policies.
+
+## 7. First production: Wugga
+
+Create an original fictional comedy cast. Wugga is the central character; supporting characters are original and distinct. Do not reproduce another comedian's identity, voice, scripts or protected character designs. If licensed joke material is later supplied, verify the rights and permissions before adapting it.
+
+Initial pilot target:
+- 60–90 seconds.
+- 2–3 characters.
+- 1–2 scenes.
+- Dialogue-driven comedy with clear reaction beats.
+- Original script for the prototype.
+- Distinct, consented or properly licensed voices.
+- 1080p landscape master plus a vertical social cut.
+- Captions, sound mix and review/approval before release.
+
+## 8. Security, rights and quality gates
+
+- Authenticate every creator and enforce per-show/project permissions.
+- Validate uploads, file types, sizes and media processing boundaries.
+- Scan uploaded media where supported; isolate rendering workloads.
+- Keep provider credentials server-side.
+- Record rights/consent provenance for scripts, voices, music, artwork and source media.
+- Do not imitate a real person's voice without documented permission.
+- Provide moderation and review before public distribution.
+- Verify audio/video duration, sync drift, missing assets, clipping, black frames and export integrity.
+- A render is not a release: require owner approval and distribution evidence.
+
+## 9. Delivery milestones
+
+**M0 — Discovery and readiness:** inspect Builder modules, HOST/storage/database/identity capabilities, node execution eligibility and existing media services. Record verified vs proposed capabilities.
+
+**M1 — Product shell:** create Wugga Studio navigation, show/episode management, asset library and project permissions using existing native Builder patterns.
+
+**M2 — Script and audio:** implement script editor, speaker assignment, audio upload/playback, timing and rights metadata.
+
+**M3 — Character and animation:** implement character assets, scene timeline, animation adapter and first renderer integration.
+
+**M4 — Lip-sync and sound:** implement editable viseme cues, dialogue alignment, sound mix and preview playback.
+
+**M5 — Render and acceptance:** export master and social versions; run automated media checks and human review.
+
+**M6 — Release:** publish only after owner approval, security checks and verified destination permissions.
+
+## 10. Acceptance criteria
+
+The MVP is not complete until a user can create a show, define characters, write dialogue, assign/import voice tracks, animate a scene, edit lip-sync, preview the result, render a valid MP4 with synchronised audio, retrieve the project later and export it with rights metadata. Test evidence, security review and deployment evidence must be retained. Do not claim live deployment until the actual endpoint, TLS, access controls and end-to-end workflow have been independently tested.
+
+## 11. Current known limitations
+
+This specification is the committed foundation only. No animation renderer, voice provider, lip-sync service, database schema, render worker, public endpoint or finished Wugga episode is claimed as deployed by this commit. The next implementation step is a repository-level capability and dependency audit, followed by a small vertical-slice build using verified IZAKHONO services.
