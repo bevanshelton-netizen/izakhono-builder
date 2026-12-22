@@ -24,6 +24,30 @@
 ## Library search notes
 Searches included the exact canonical title, the former filename, “Global Master Edition”, “132 pages”, “International Edition”, “239 pages”, “39 chapters”, and “rewritten manuscript”. Results confirmed the 36-page manuscript and promotional assets. Two pasted-text files returned in search are Allegro-Vibez application/build logs, not book manuscripts. Do not misclassify them as manuscript versions.
 
+
+## Additional recovered publication package (Library archive)
+A separate Library asset, `THE_BUSINESS_OF_MUSIC_MASTER_LAUNCH_PACKAGE_V1.zip` (1,221,073 bytes; created 28 Oct 2026), has now been recovered and inspected. It contains:
+- `publication/THE_BUSINESS_OF_MUSIC_Global_Edition_Publication_Master.docx`
+- `publication/THE_BUSINESS_OF_MUSIC_Global_Edition.pdf`
+- `publication/THE_BUSINESS_OF_MUSIC_Global_Edition.epub`
+- cover artwork and campaign/sales assets.
+
+The DOCX contains 30 numbered chapters (440 paragraphs and 8 tables). The bundled PDF is 17 pages. The EPUB package has structurally valid container/OPF files, but its OPF manifest/spine includes only chapters 1–4. Its QA report says structural QA passed but is not a formal EPUBCheck certification. Therefore, this ZIP is a recovered **Global Edition publication package**, but it is not evidence of the 132-page Global Master or 239-page/39-chapter International Edition. The DOCX still contains legacy “THE MUSICIAN'S BUSINESS MANUAL” subtitle wording and needs editorial identity cleanup.
+
+A second Library ZIP, `the-business-of-music-marketing-launch-system-v1.zip` (829,726 bytes; created 28 Oct 2026), contains the same Global Edition DOCX/PDF/EPUB plus campaign files; it is a duplicate distribution package, not a separate expanded manuscript.
+
+The recovered package manifest states: payment connection requires account/provider action; digital delivery requires configuration; retailer submission requires account action; public listing is not verified. Its EPUB QA is not EPUBCheck-certified. Do not interpret “publication assets READY” as published or sale-ready.
+
+## Revised verified inventory
+| Asset | Evidence | Current status |
+|---|---|---|
+| Earlier 36-page source manuscript | Library DOCX, 30 chapters | Located; preserve |
+| Global Edition publication DOCX | Inside recovered launch ZIP; 30 chapters | Located; editorial comparison source |
+| Global Edition PDF | Inside recovered launch ZIP; 17 pages | Located; not the 132-page edition |
+| Global Edition EPUB | Inside recovered launch ZIP; OPF spine has only chapters 1–4 | Located; incomplete for release |
+| 132-page Global Master Edition | Prior history only | Still not located or verified |
+| 239-page International Edition (39 chapters) | Prior history only | Still not located or verified |
+
 ## Repository findings
 The IZAKHONO repository already contains:
 - `apps/business-of-music/index.html`
