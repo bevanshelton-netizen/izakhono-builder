@@ -82,9 +82,11 @@ function permissionFor(method: string, path: string): string {
   if (/\/tasks\//.test(path)) return 'creator:write';
   return method === 'GET' ? 'creator:read' : 'creator:write';
 }
-function internalRequest(request: Request, secret: string, body?: unknown): Request {
+function internalRequest(request: Request, secret: string, principal: FortressPrincipal, body?: unknown): Request {
   const headers = new Headers(request.headers);
   headers.set('x-creator-generation-secret', secret);
+  headers.set('x-fortress-tenant-id', principal.tenantId);
+  headers.set('x-fortress-principal-id', principal.id);
   headers.delete('cookie'); headers.delete('authorization'); headers.delete('x-csrf-token');
   return new Request(request.url, { method: request.method, headers,
     ...(body === undefined ? { body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body } : { body: JSON.stringify(body) }) });
@@ -126,12 +128,15 @@ export async function handleFortressCinematicGateway(request: Request, env: Fort
     forwardedBody = await request.json().catch(() => null);
     if (!forwardedBody || typeof forwardedBody !== 'object' || Array.isArray(forwardedBody)) return json({ error: 'A valid JSON object is required.' }, 400);
     const body = forwardedBody as Record<string, unknown>;
-    if ((path === '/api/cinematic/projects' || path === '/api/wugga/episodes') && request.method === 'POST') {
+    if (path === '/api/cinematic/projects' && request.method === 'POST') {
       if (typeof body.brief !== 'string' || !body.brief.trim()) return json({ error: 'brief is required.' }, 400);
       forwardedBody = { ...body, ownerId: session.principal.id, tenantId: session.principal.tenantId };
+    } else if (path === '/api/wugga/episodes' && request.method === 'POST') {
+      if (!body.episode || typeof body.episode !== 'object' || Array.isArray(body.episode)) return json({ error: 'episode object is required.' }, 400);
+      forwardedBody = body;
     } else if (/\/approvals\//.test(path) && request.method === 'POST') forwardedBody = { ...body, approverId: session.principal.id };
   }
-  const serviceRequest = internalRequest(request, env.CREATOR_GENERATION_SECRET, forwardedBody);
+  const serviceRequest = internalRequest(request, env.CREATOR_GENERATION_SECRET, session.principal, forwardedBody);
   const result = path.startsWith('/api/wugga/') ? await handleWuggaApi(serviceRequest, env) : await handleCinematicApi(serviceRequest, env);
   if (!result) return json({ error: 'Unknown cinematic API route.' }, 404);
   if (path === '/api/wugga/episodes' && request.method === 'GET') {
