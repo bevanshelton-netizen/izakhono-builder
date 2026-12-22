@@ -84,7 +84,7 @@ END $$;
 CREATE TRIGGER reject_attestation_event BEFORE INSERT ON one.node_events
 FOR EACH ROW EXECUTE FUNCTION one.reject_attestation_event();
 SET ROLE service_role;
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM one.commit_verified_node_attestation(jsonb_build_object(
@@ -106,7 +106,7 @@ RESET ROLE;
 DROP TRIGGER reject_attestation_event ON one.node_events;
 DROP FUNCTION one.reject_attestation_event();
 SET ROLE service_role;
-DO $
+DO $$
 BEGIN
   IF (SELECT used_at IS NOT NULL FROM one.node_attestation_challenges WHERE challenge_id='10000000-0000-4000-8000-000000000002') THEN
     RAISE EXCEPTION 'rollback_did_not_restore_challenge';
