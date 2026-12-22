@@ -1,105 +1,126 @@
-# APP FABRIC NODE01 Activation
+# APP FABRIC — NODE01 Software Runtime Activation
 
-This package takes IZAKHONO APP FABRIC from source-code readiness to an **owned internal runtime proof** without changing any public platform route.
+## Purpose
 
-## One-click owner-host action
+This document defines the software-native activation path for IZAKHONO APP FABRIC. NODE01 is the stable IZAKHONO software/runtime identity. Its execution environment is separate, replaceable infrastructure. No owner workstation or one-click desktop launcher is a production prerequisite.
 
-On the Windows owner host, from the current `izakhono-builder` checkout:
+This document does not declare APP FABRIC deployed or live. It separates the already-verified NODE01 control/runtime capability from the additional APP FABRIC deployment and acceptance work still required.
 
-```text
-START-APP-FABRIC-NODE01.cmd
-```
+## Verified platform baseline — 22 December 2026
 
-The launcher:
+The connected IZAKHONO WebStart Supabase project (`yfawrenhudjomhnglfhq`) reports `ACTIVE_HEALTHY`.
 
-1. reuses the installed IZAKHONO owner-host / WSL foundation;
-2. generates owner-only CRM and APP FABRIC secrets locally if they do not already exist;
-3. builds CRM and APP FABRIC Gateway images from canonical source;
-4. starts both services with durable named volumes;
-5. requires healthy containers;
-6. runs a **non-writing authenticated Gateway → CRM integration proof**;
-7. writes `IZAKHONO-APP-FABRIC-NODE01-REPORT.json` to the Windows Desktop.
+Read-only runtime records show:
 
-It does **not** change DNS, public EDGE routes or the existing public application deployments.
+- `one.node_registry`: NODE01 is registered in `production`, state `ready`, health `healthy`, security posture `ready`.
+- Runtime version: `1.0.0`; revision: `node01-runtime-v1`.
+- Runtime provider: `IZAKHONO WebStart Edge Runtime`.
+- The recorded runtime binding preserves `logical_node_id: NODE01`, `identity_type: software-runtime`, and `runtime_host_is_separate: true`.
+- The software runtime and managed control tick both emitted healthy heartbeats at approximately 19:30 UTC.
+- The managed control tick reported its scheduler and business-engine cron jobs active, with their latest runs succeeded.
+- The current runtime capability allowlist includes `node.inspect`, `heartbeat`, and `runtime.health`. It explicitly does not provide arbitrary shell execution.
+- The control record reports `public_status: not-live`.
 
-## Internal topology
+This is evidence that the NODE01 software runtime and its managed control plane are operating. It is not evidence that the APP FABRIC Docker workload, public EDGE route, TLS, or customer acceptance has passed.
 
-```text
-platform adapters
-      |
-      v
-APP FABRIC Gateway
-  public/shared network only where required
-      |
-      v
-IZAKHONO CRM
-  private network
-      |
-      +-- durable CRM volume
-
-Gateway outbox
-      +-- durable retry volume
-```
-
-Neither service publishes a host port.
-
-- CRM is reachable only on the private IZAKHONO Docker network.
-- APP FABRIC is reachable by the owned Caddy/EDGE container on the shared IZAKHONO Docker network.
-- Runtime diagnostics execute inside the containers, so no host-side admin port has to be exposed.
-
-## Public EDGE stage
-
-A reviewed template and fail-closed activation command are included:
-
-```bash
-sudo infra/app-fabric-runtime/prepare-edge.sh fabric.example.com "https://app1.example.com,https://app2.example.com"
-```
-
-That command only stages the EDGE fragment.
-
-After the approved hostname resolves to the owned EDGE:
-
-```bash
-sudo infra/app-fabric-runtime/prepare-edge.sh fabric.example.com "https://app1.example.com,https://app2.example.com" --apply
-```
-
-The apply mode enables browser public intake, keeps originless requests denied, validates and reloads Caddy, then requires a real public HTTPS health response.
-
-## Promotion rule
-
-Do not label APP FABRIC public or a product "connected" from container health alone.
-
-Required promotion chain:
+## Software-native architecture
 
 ```text
-SOURCE BUILT
-→ NODE01 INTERNAL PASS
-→ EDGE/TLS PASS
-→ platform origin allow-listed
-→ real platform event reaches correct scoped CRM pipeline
-→ CONNECTED VERIFIED
+IZAKHONO CODE
+     |
+     v
+IZAKHONO BUILDER / release contracts
+     |
+     v
+IZAKHONO PROVISIONER
+  plan -> validate -> register -> provision
+     |
+     v
+NODE01 software control plane
+     |
+     v
+approved runtime deployment adapter
+     |
+     +--> APP FABRIC Gateway
+     +--> CRM / REVENUE / TASKS / FLOW
+     |
+     v
+independent health + persistence + integration evidence
+     |
+     v
+IZAKHONO EDGE / TLS verification
+     |
+     v
+acceptance -> explicit promotion -> LIVE (only if every gate passes)
 ```
 
-Payment success remains outside the public intake API. Payment-confirmed states must still come from each product's verified payment/reconciliation route.
+NODE01 remains the logical software identity throughout. The execution environment is selected and bound separately by the managed runtime/deployment adapter. Runtime migration or replacement must not change the NODE01 identity.
 
+## APP FABRIC workload
 
-## Hybrid external resilience
+The existing container package defines the internal topology:
 
-APP FABRIC now has an already-verified external bridge on the existing IZAKHONO WebStart infrastructure:
+- APP FABRIC Gateway as the authenticated integration boundary.
+- CRM, REVENUE, TASKS and FLOW as private services.
+- Private service-to-service networking; no direct public service ports.
+- Secrets supplied through the approved secret/configuration contract, never committed into source or release artifacts.
+- Durable persistence with backup and isolated-restore evidence.
+- Payment-confirmed state remains owned by the verified payment/reconciliation path and is not accepted from browser-facing intake.
 
-`https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-gateway-event`
+The repository's `activate-node01.sh` is a runtime deployment adapter for an already approved execution environment with the required container/network capabilities. It is not a desktop activation procedure and is not proof of a running production workload. Its prerequisites must be met by the managed execution environment, not by an owner's personal device.
 
-The operating order is:
+The historical `START-APP-FABRIC-NODE01.cmd` launcher is a legacy convenience wrapper. It must not be treated as the canonical production control plane, a required operational step, or evidence of NODE01 identity.
 
-```text
-product
-  -> owned APP FABRIC endpoint when verified/reachable
-  -> external resilience bridge on failure/unavailability
-  -> durable external event/opportunity mirror
-  -> automatic forwarding attempt to owned APP FABRIC
-  -> small queued-backlog flush on later events
-```
+## Required activation sequence
 
-The external bridge does not replace the owned engine. It preserves commercial intake while NODE01/EDGE is unavailable and automatically attempts to hand accepted events back to the owned endpoint.
+1. **SOURCE** — select the canonical APP FABRIC source revision.
+2. **PLAN** — validate application manifests, dependency contracts, runtime port, health paths and rollback artifact identity.
+3. **BUILD** — produce immutable Gateway and service artifacts.
+4. **VALIDATE** — run manifest, security, non-root, secret and integration contract tests.
+5. **PACKAGE** — record immutable artifact digests and provenance.
+6. **REGISTER** — register the release and its target in the IZAKHONO control plane.
+7. **PROVISION** — create/update only the typed resources required by the approved manifest.
+8. **DEPLOY** — dispatch the artifact through the approved managed runtime adapter to the separately bound execution environment.
+9. **HEALTH** — collect fresh service-level health and release-identity evidence from the running workload.
+10. **PERSISTENCE** — prove durable write/read, backup integrity and isolated restore.
+11. **INTEGRATION** — run the authenticated, non-writing Gateway-to-CRM proof and scoped FLOW adapter checks.
+12. **EDGE/TLS** — independently verify approved DNS, public route and HTTPS behaviour.
+13. **ACCEPTANCE** — run product-specific end-to-end acceptance tests and verify payment boundaries.
+14. **PROMOTE** — promote only the exact immutable release with all required evidence.
+15. **MONITOR/ROLLBACK** — retain monitoring, prior verified release and a tested rollback path.
 
-Public payment confirmation is deliberately excluded from both browser-facing APP FABRIC routes. Payment truth stays with the product's verified payment and reconciliation path.
+Every stage must produce an addressable receipt. A later stage cannot manufacture evidence for an earlier stage.
+
+## Current APP FABRIC status
+
+| Area | Status |
+|---|---|
+| NODE01 software identity standard | Established |
+| NODE01 managed software runtime | Healthy heartbeat observed |
+| NODE01 managed control tick | Healthy heartbeat observed |
+| NODE01 runtime capabilities | Restricted allowlist; no arbitrary shell |
+| APP FABRIC source and container package | Present in repository |
+| APP FABRIC deployment to managed runtime | Not yet independently verified |
+| APP FABRIC service health | Not yet independently verified |
+| APP FABRIC backup/restore on production runtime | Not yet independently verified |
+| Public EDGE/TLS for APP FABRIC | Not yet independently verified |
+| APP FABRIC customer acceptance | Not yet independently verified |
+| APP FABRIC LIVE promotion | Blocked pending evidence |
+
+## Safety and ownership rules
+
+- NODE01 is software; never identify it with an execution host, hostname, VM, container host or physical asset.
+- Do not require a personal workstation or desktop launcher to activate, operate, monitor or recover the production platform.
+- Do not invent or reuse an execution-environment locator. The runtime binding must come from the authoritative managed runtime.
+- Do not expand the runtime's task allowlist or grant arbitrary command execution merely to make deployment convenient.
+- Keep secrets out of Git and out of build artifacts.
+- Keep public intake default-deny and origin-scoped.
+- Do not accept payment confirmation from browser-originated APP FABRIC events.
+- Do not mark APP FABRIC connected or live from source presence, CI success, a healthy control-plane heartbeat, or container build success alone.
+- External services remain bounded, replaceable resilience adapters; they do not become the authority for NODE01 identity or the owned release record.
+
+## Next implementation gate
+
+The next engineering gate is to connect the existing APP FABRIC manifest/build/provisioning pipeline to an authenticated, narrowly scoped managed deployment adapter for the registered NODE01 software runtime. That adapter must accept only approved immutable artifacts, use typed deployment actions, emit runtime evidence, and preserve the current restricted task allowlist. After that, APP FABRIC can proceed through workload health, persistence, integration, EDGE/TLS and acceptance gates.
+
+Until those gates produce fresh evidence, NODE01's managed runtime may be reported healthy while APP FABRIC remains not-live.
