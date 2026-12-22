@@ -442,9 +442,9 @@ function nodeSafeEqual(a,b){if(typeof a!=="string"||typeof b!=="string"||a.lengt
 async function nodeControlAuth(req){
  const token=nodeBearer(req);if(!token)return null;
  if(token.split(".").length===3){
-  try{const resolved=await ownerAuth.resolve(token);return{id:resolved.user.id,role:"owner",authenticated:true,verified:true};}catch{return null;}
+  try{const resolved=await ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"owner_api"));return{id:resolved.user.id,role:"owner",authenticated:true,verified:true};}catch{return null;}
  }
- const hash=await sha(token),r=await nodeDb("node_control_credentials?select=token_hash,label&active=eq.true&revoked_at=is.null");
+ const hash=await sha(token);await rateLimiter.consume("node-control:"+hash,"owner_api");const r=await nodeDb("node_control_credentials?select=token_hash,label&active=eq.true&revoked_at=is.null");
  const credential=r.ok&&Array.isArray(r.data)?r.data.find(x=>typeof x.token_hash==="string"&&nodeSafeEqual(x.token_hash,hash)):null;
  return credential?{id:"control:"+txt(credential.label,80),role:"owner",authenticated:true,verified:true}:null;
 }
