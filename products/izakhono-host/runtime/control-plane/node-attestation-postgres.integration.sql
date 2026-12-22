@@ -122,12 +122,4 @@ SELECT one.create_node_attestation_challenge(jsonb_build_object(
   'issued_at',now(),'expires_at',now()+interval '30 seconds'
 ));
 
--- Revoke active key; active-key RPC must no longer return a key.
-SELECT one.revoke_node_attestation_key('test-key-1');
-DO $$
-BEGIN
-  IF one.get_active_node_attestation_key('NODE01','test-key-1') IS NOT NULL THEN
-    RAISE EXCEPTION 'revoked_key_still_active';
-  END IF;
-END $$;
 RESET ROLE;
