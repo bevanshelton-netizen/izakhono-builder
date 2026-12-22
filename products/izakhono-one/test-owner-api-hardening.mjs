@@ -18,6 +18,7 @@ assert.ok(source.includes('action==="owner_session"'));
 
 assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction))'));
 assert.ok(source.includes('ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"owner_api"))'));
+assert.ok(source.includes('if(error instanceof RateLimitError||error instanceof RateLimitUnavailableError)throw error'));
 assert.ok(source.includes('nodeFortress("read","service:node-control:registry",false,principal)'));
 assert.ok(helper.includes('/auth/v1/user'));
 assert.ok(helper.includes('onVerifiedIdentity'));
