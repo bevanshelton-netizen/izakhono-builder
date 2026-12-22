@@ -1,0 +1,49 @@
+# IZAKHONO ONE API request-boundary hardening
+
+## Scope
+
+The deployed `izakhono-one-api` was rechecked at v39. Its version-controlled source is maintained at:
+
+- `supabase/functions/izakhono-one-api/index.ts`
+- `supabase/functions/izakhono-one-api/_shared/owner-auth.mjs`
+
+The API now uses the repository-owned request parser and rate-limit helper.
+
+## Request boundary
+
+- Accept only `application/json` request bodies.
+- Reject malformed or non-object JSON with HTTP 400.
+- Reject unsupported media types with HTTP 415.
+- Enforce a 1 MiB maximum using both an early `Content-Length` check and streamed byte counting. The stream limit remains effective when the header is absent or inaccurate.
+- Do not call unbounded `req.json()` in the POST handler.
+- Return stable, non-sensitive error codes and preserve request IDs.
+
+## Persistent abuse controls
+
+Rate limits use the existing server-only `public.vf_api_rate` table through the new forward-only migration `20261222120000_one_api_rate_limit.sql`.
+
+The Edge Function derives a keyed HMAC-SHA-256 bucket from the relevant principal. Raw owner IDs, email addresses and tokens are not stored in the rate table. The database function serializes each bucket/action with a transaction-scoped advisory lock, counts and records requests atomically, and prunes expired records for this API's actions.
+
+| Action | Limit |
+| --- | ---: |
+| Verified owner-session and first-link proof/recovery | 5 per 15 minutes per verified Auth user |
+| Other owner-protected API actions | 120 per minute per owner principal |
+| Public account setup | 3 per 24 hours per normalized email |
+| Legacy owner-token adoption | 5 per 15 minutes per keyed token bucket |
+| NODE owner-session/control authentication | Uses the owner API limit |
+
+A rejected request receives HTTP 429 and a `Retry-After` header. If the rate-limit RPC is unavailable, protected actions fail closed with HTTP 503 rather than silently bypassing the control.
+
+These are per-principal controls, not a claim that trusted client-IP throttling is configured. Gateway/WAF IP controls remain a separate verification item.
+
+## Tests
+
+- `test-request-boundary.mjs`: content type, malformed JSON, JSON object shape, invalid/oversized Content-Length, streamed over-limit body and missing body.
+- `test-rate-limit.mjs`: action policies, hashed bucket input, 429 and fail-closed behavior.
+- `test-owner-api-hardening.mjs`: route wiring, no direct `req.json()`, owner-session and NODE control rate-limit enforcement.
+- `supabase/tests/one_api_rate_limit.test.sql`: function ACL, atomic allow/deny behavior and expired-bucket cleanup.
+- Isolated database CI assembles a schema-contract fixture plus the actual forward-only migrations. It is not a replay of the full canonical production migration history.
+
+## Release gate
+
+Apply the database migration before deploying the updated Edge Function through the verified repository release path. Do not hotfix from a copied production bundle. This PR does not deploy the migration or function to production and does not change customer or account data. The existing production migration-history/source reconciliation gate remains in force.
