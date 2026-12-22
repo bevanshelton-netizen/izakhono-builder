@@ -797,6 +797,7 @@ Deno.serve(async req=>{
    if(action==="setup"){
      const business=txt(b.business_name,120),email=txt(b.owner_email,180).toLowerCase(),country=txt(b.country_code,8)||"ZA",currency=txt(b.base_currency,3)||"ZAR";
      if(!business||!email.includes("@"))return json({error:"Business name and valid email required."},400);
+     await rateLimiter.consume("setup-email:"+email,"setup");
      const token=rand(32),h=await sha(token),slug=slugify(business)+"-"+rand(4);
      const a=(await db("vf_one_accounts","POST",{access_token_hash:h,business_name:business,owner_email:email,public_slug:slug,plan:"launch",status:"active",country_code:country,base_currency:currency}))[0];
      try{await attachPartnerReferral(a,email,b.referral_code)}catch{}
@@ -806,7 +807,7 @@ Deno.serve(async req=>{
    }
    if(action==="adopt"){
      const token=txt(b.access_token,120);if(!token)return json({error:"Existing Forge owner token required."},400);
-     const h=await sha(token);let a=await centralByHash(h);
+     const h=await sha(token);await rateLimiter.consume("adopt-token:"+h,"adopt");let a=await centralByHash(h);
      if(a)return json({ok:true,access_token:token,account:a,already_unified:true});
      const ident=await moduleIdentity(h);if(!ident)return json({error:"That token was not found in ProofForge, CashForge or MarginForge."},404);
      const business=ident.business_name,email=ident.owner_email,slug=slugify(business)+"-"+rand(4),country=txt(b.country_code,8)||"ZA",currency=txt(b.base_currency,3)||"ZAR";
