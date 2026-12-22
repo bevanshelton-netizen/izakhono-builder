@@ -53,29 +53,33 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
     if (!task) return response({ error: 'task not found.' }, 404);
     const base = env.MEDIA_FABRIC_URL.replace(/\/+$/, '');
     if (action === 'submit' && request.method === 'POST') {
-      if (task.kind !== 'video_generation') return response({ error: 'The currently registered owned worker supports video generation only. Image, audio and 3D workers are not yet registered.' }, 409);
+      if (task.kind !== 'video_generation' && task.kind !== 'image_generation') return response({ error: 'The owned Media Fabric currently supports image and video generation tasks only.' }, 409);
       const generationApproval = graph.approvals.find(item => item.gate === 'generation');
       if (generationApproval?.status !== 'approved') return response({ error: 'generation approval is required before media submission.' }, 409);
       if (!['ready', 'approved', 'failed'].includes(task.status)) return response({ error: 'task is not in a submittable state.' }, 409);
-      const shot = graph.shots.find(item => item.id === task.shotId);
-      if (!shot) return response({ error: 'generation task must reference a valid shot.' }, 409);
+      const shot = task.shotId ? graph.shots.find(item => item.id === task.shotId) : undefined;
       const body = await parseBody(request);
+      const isImage = task.kind === 'image_generation';
       const sourceImage = body?.sourceImage;
-      if (shot.aspectRatio !== '9:16') return response({ error: 'The currently staged owned video runtime requires a 9:16 vertical shot.' }, 409);
-      if (!isValidSourceImage(sourceImage)) return response({ error: 'A valid base64 PNG, JPEG or WebP sourceImage keyframe (maximum 12 MB decoded) is required.' }, 400);
-      const capability = 'video';
-      const prompt = shot.generationPrompt?.trim() || shot.action;
+      if (!isImage && !shot) return response({ error: 'video generation task must reference a valid shot.' }, 409);
+      if (!isImage && shot?.aspectRatio !== '9:16') return response({ error: 'The currently staged owned video runtime requires a 9:16 vertical shot.' }, 409);
+      if (!isImage && !isValidSourceImage(sourceImage)) return response({ error: 'A valid base64 PNG, JPEG or WebP sourceImage keyframe (maximum 12 MB decoded) is required.' }, 400);
+      const capability = isImage ? 'image' : 'video';
+      const prompt = (typeof body?.prompt === 'string' ? body.prompt.trim() : '') || shot?.generationPrompt?.trim() || shot?.action || '';
+      if (!prompt || prompt.length > 4000) return response({ error: 'A non-empty generation prompt of at most 4000 characters is required.' }, 400);
       const fabricPayload = {
         schema: 'izakhono.media.job.submit.v1',
         capability,
         payload: {
-          schema: capability === 'video' ? 'izakhono.video.scene.v1' : 'izakhono.image.scene.v1',
-          project_id: id, shot_id: shot.id, prompt, source_image: sourceImage,
-          aspect_ratio: shot.aspectRatio, duration_seconds: shot.durationSeconds,
-          continuity_locks: shot.continuityLocks,
+          schema: isImage ? 'izakhono.image.scene.v1' : 'izakhono.video.scene.v1',
+          project_id: id, ...(shot ? { shot_id: shot.id } : {}), prompt,
+          ...(isImage ? { mode: 'character_concept' } : {
+            source_image: sourceImage, aspect_ratio: shot!.aspectRatio,
+            duration_seconds: shot!.durationSeconds, continuity_locks: shot!.continuityLocks,
+          }),
           policy: { owned_first: true, no_tracking: true, originality_required: true },
         },
-        priority: 60, max_attempts: 3, min_gpu_mb: capability === 'video' ? 12000 : 8000,
+        priority: 60, max_attempts: 3, min_gpu_mb: isImage ? 8000 : 12000,
         request_key: `${id}:${task.id}:v${graph.metadata.version}`,
         policy: { owned_first: true, no_tracking: true },
       };
@@ -122,7 +126,7 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
           await env.ASSETS.put(objectKey, media.body, { httpMetadata: { contentType } });
           await saveAsset(env, {
             id: assetId, projectId: id, shotIndex: shotIndex >= 0 ? shotIndex : undefined,
-            kind: 'video', status: 'completed', provider: 'izakhono-media-runtime-fabric',
+            kind: task.kind === 'image_generation' ? 'image' : 'video', status: 'completed', provider: 'izakhono-media-runtime-fabric',
             externalId: task.externalJobId, objectKey, url: `/api/assets/${encodeURIComponent(assetId)}/content`,
             metadata: { fabricJobId: task.externalJobId, sha256: artifact.sha256, bytes: artifact.bytes, contentType, selected: false, source: 'owned_fabric' },
           });
@@ -141,9 +145,9 @@ export async function handleCinematicApi(request: Request, env: CinematicEnv): P
         assets: [...taskUpdated.assets.filter(asset => !storedAssetIds.includes(asset.id)), ...storedAssetIds.map((assetId, index) => {
           const asset = result.job!.artifacts![index];
           return {
-            id: assetId, kind: 'video' as const, status: 'completed' as const, source: 'owned_model' as const,
+            id: assetId, kind: task.kind === 'image_generation' ? 'image' as const : 'video' as const, status: 'completed' as const, source: 'owned_model' as const,
             storageKey: `projects/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}`,
-            contentHash: asset.sha256, mimeType: asset.mime || 'video/mp4', provider: 'izakhono-media-runtime-fabric',
+            contentHash: asset.sha256, mimeType: asset.mime || (task.kind === 'image_generation' ? 'image/png' : 'video/mp4'), provider: 'izakhono-media-runtime-fabric',
             externalJobId: task.externalJobId!, parentAssetIds: [],
             provenance: { createdAt: new Date().toISOString(), consentRecordIds: [] },
           };
