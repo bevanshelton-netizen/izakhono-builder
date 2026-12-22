@@ -9,6 +9,7 @@ assert.ok(source.startsWith('import { createOwnerResolver } from "./_shared/owne
 assert.ok(source.includes("Deno.serve(async req=>"));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
 assert.ok(source.includes('const rateLimiter=createRateLimiter({db,hash:rateHash})'));
+assert.ok(source.includes('if(secret.startsWith("eyJ")&&secret.split(".").length===3)headers.Authorization="Bearer "+secret'), "legacy service_role JWTs must populate Authorization while new secret keys remain apikey-only");
 assert.ok(source.includes('async function rateHash(v)') && source.includes('name:"HMAC"'), "rate buckets must use a server-keyed digest");
 assert.ok(source.includes('await readJsonBody(req)'));
 assert.ok(!source.includes("req.json()"), "API request bodies must use the bounded streaming parser");
