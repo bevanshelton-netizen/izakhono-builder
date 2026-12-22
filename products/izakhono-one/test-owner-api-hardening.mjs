@@ -16,7 +16,7 @@ assert.ok(!source.includes("req.json()"), "API request bodies must use the bound
 assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"one_owner_session")'));
 assert.ok(source.includes('rateLimiter.consume("setup-email:"+email,"one_setup")'));
 assert.ok(source.includes('rateLimiter.consume("adopt-token:"+h,"one_adopt")'));
-assert.ok(source.includes('action==="one_owner_session"'));
+assert.ok(source.includes('action==="owner_session"'));
 
 assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction))'));
 assert.ok(source.includes('ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"one_owner_api"))'));
