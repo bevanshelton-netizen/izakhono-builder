@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(9);
+SELECT plan(13);
 
 SELECT has_table('public', 'vf_api_rate', 'existing server-side rate bucket table is present');
 SELECT has_function(
@@ -16,6 +16,20 @@ SELECT ok(
 SELECT ok(
   NOT has_function_privilege('anon', 'public.vf_consume_api_rate_limit(text,text,integer,integer)', 'EXECUTE'),
   'anon cannot consume or inspect rate buckets'
+);
+SELECT has_function(
+  'public',
+  'vf_prune_api_rate_limits',
+  ARRAY[]::text[],
+  'separate maintenance cleanup function exists'
+);
+SELECT ok(
+  has_function_privilege('service_role', 'public.vf_prune_api_rate_limits()', 'EXECUTE'),
+  'service_role can run scheduled bucket cleanup'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.vf_prune_api_rate_limits()', 'EXECUTE'),
+  'anon cannot trigger bucket cleanup'
 );
 SELECT is(
   public.vf_consume_api_rate_limit(repeat('a', 64), 'owner_session', 2, 900),
@@ -41,10 +55,15 @@ SELECT is(
   'expired records do not block a different active owner bucket'
 );
 SELECT is(
+  public.vf_prune_api_rate_limits(),
+  1,
+  'separate maintenance function prunes the expired ONE API bucket'
+);
+SELECT is(
   (SELECT count(*)::integer FROM public.vf_api_rate
     WHERE ip_hash = repeat('b', 64) AND action = 'owner_session'),
   0,
-  'expired ONE API buckets are cleaned globally without touching other actions'
+  'expired bucket is removed by maintenance cleanup'
 );
 
 SELECT * FROM finish();
