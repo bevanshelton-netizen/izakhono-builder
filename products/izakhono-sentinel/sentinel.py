@@ -79,6 +79,7 @@ def append_event(event):
     record["hash"] = hashlib.sha256(canonical.encode()).hexdigest()
     with EVENTS.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(record, sort_keys=True) + "\n")
+    persist_fortress_event(record)
     return record
 
 
