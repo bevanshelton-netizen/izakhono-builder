@@ -22,7 +22,7 @@ The API now uses the repository-owned request parser and rate-limit helper.
 
 Rate limits use the existing server-only `public.vf_api_rate` table through the new forward-only migration `20261222120000_one_api_rate_limit.sql`.
 
-The Edge Function derives a keyed HMAC-SHA-256 bucket from the relevant principal. Raw owner IDs, email addresses and tokens are not stored in the rate table. The database function serializes each bucket/action with a transaction-scoped advisory lock, counts and records requests atomically, and prunes expired records for this API's actions.
+The Edge Function derives a keyed HMAC-SHA-256 bucket from the relevant principal. Raw owner IDs, email addresses and tokens are not stored in the rate table. The database function serializes each bucket/action with a transaction-scoped advisory lock and counts and records requests atomically. A separate service-role-only maintenance function prunes expired records; cleanup is intentionally kept out of the request path.
 
 | Action | Limit |
 | --- | ---: |
@@ -41,9 +41,9 @@ These are per-principal controls, not a claim that trusted client-IP throttling 
 - `test-request-boundary.mjs`: content type, malformed JSON, JSON object shape, invalid/oversized Content-Length, streamed over-limit body and missing body.
 - `test-rate-limit.mjs`: action policies, hashed bucket input, 429 and fail-closed behavior.
 - `test-owner-api-hardening.mjs`: route wiring, no direct `req.json()`, owner-session and NODE control rate-limit enforcement.
-- `supabase/tests/one_api_rate_limit.test.sql`: function ACL, atomic allow/deny behavior and expired-bucket cleanup.
+- `supabase/tests/one_api_rate_limit.test.sql`: function ACL, atomic allow/deny behavior, separate maintenance-function ACL and expired-bucket cleanup.
 - Isolated database CI assembles a schema-contract fixture plus the actual forward-only migrations. It is not a replay of the full canonical production migration history.
 
 ## Release gate
 
-Apply the database migration before deploying the updated Edge Function through the verified repository release path. Do not hotfix from a copied production bundle. This PR does not deploy the migration or function to production and does not change customer or account data. The existing production migration-history/source reconciliation gate remains in force.
+Apply the database migration and schedule `vf_prune_api_rate_limits()` through the approved IZAKHONO maintenance scheduler before deploying the updated Edge Function through the verified repository release path. Do not hotfix from a copied production bundle. This PR does not deploy the migration or function to production and does not change customer or account data. The existing production migration-history/source reconciliation gate remains in force.
