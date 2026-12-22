@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(13);
+SELECT plan(17);
 
 SELECT has_table('public', 'vf_api_rate', 'existing server-side rate bucket table is present');
 SELECT has_function(
@@ -17,6 +17,18 @@ SELECT ok(
   NOT has_function_privilege('anon', 'public.vf_consume_api_rate_limit(text,text,integer,integer)', 'EXECUTE'),
   'anon cannot consume or inspect rate buckets'
 );
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.vf_consume_api_rate_limit(text,text,integer,integer)', 'EXECUTE'),
+  'authenticated users cannot consume or inspect rate buckets'
+);
+SELECT ok(
+  NOT has_table_privilege('anon', 'public.vf_api_rate', 'SELECT'),
+  'anon cannot read rate bucket rows'
+);
+SELECT ok(
+  NOT has_table_privilege('authenticated', 'public.vf_api_rate', 'SELECT'),
+  'authenticated users cannot read rate bucket rows'
+);
 SELECT has_function(
   'public',
   'vf_prune_api_rate_limits',
@@ -30,6 +42,10 @@ SELECT ok(
 SELECT ok(
   NOT has_function_privilege('anon', 'public.vf_prune_api_rate_limits()', 'EXECUTE'),
   'anon cannot trigger bucket cleanup'
+);
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.vf_prune_api_rate_limits()', 'EXECUTE'),
+  'authenticated users cannot trigger bucket cleanup'
 );
 SELECT is(
   public.vf_consume_api_rate_limit(repeat('a', 64), 'owner_session', 2, 900),
