@@ -33,7 +33,12 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
     if (!body?.episode || typeof body.episode !== 'object') return json({ error: 'episode object is required.' }, 400);
     const issues = validateWuggaEpisode(body.episode);
     if (issues.some(issue => issue.severity === 'error')) return json({ error: 'Episode validation failed.', issues }, 422);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(body.episode.id)) return json({ error: 'Episode id must use only letters, numbers, dots, underscores or hyphens.' }, 400);
+    if (!body.tenantId || !body.ownerId) return json({ error: 'FORTRESS tenant and owner context is required.' }, 403);
     const id = `wugga-${body.episode.id}`;
+    const existing = await getProject(env, id);
+    const existingPackage = existing?.packageData as { product?: string; tenantId?: string } | null;
+    if (existing && (existingPackage?.product !== 'wugga-studio' || existingPackage.tenantId !== body.tenantId)) return json({ error: 'Episode id is already reserved and cannot be overwritten across tenants.' }, 409);
     const project = await saveProject(env, {
       id,
       brief: body.episode.logline,
