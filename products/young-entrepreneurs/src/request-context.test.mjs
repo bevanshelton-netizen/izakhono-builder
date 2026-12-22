@@ -13,6 +13,7 @@ const principal = { id: "adult-1", active: true };
 const membership = {
   principalId: "adult-1",
   programmeId: "p1",
+  status: "active",
   role: "GUARDIAN",
   guardianLinks: [{ learnerId: "l1", status: "verified", revokedAt: null }],
   consents: [{ purpose: "programme_data", status: "granted", verified: true, withdrawnAt: null }],
