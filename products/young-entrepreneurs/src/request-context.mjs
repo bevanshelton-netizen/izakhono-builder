@@ -63,7 +63,8 @@ export async function resolveAdultRequestContext(request, route, adapters) {
   if (membership.status !== "active") {
     return { ok: false, response: json(403, { error: "membership_inactive" }) };
   }
-  if (membership.principalId !== principal.id ||
+  if (typeof membership.id !== "string" || membership.id.length === 0 ||
+      membership.principalId !== principal.id ||
       membership.programmeId !== route.programmeId ||
       learner.programmeId !== route.programmeId ||
       learner.id !== route.learnerId) {
@@ -76,6 +77,7 @@ export async function resolveAdultRequestContext(request, route, adapters) {
     learner,
     context: {
       ...membership,
+      membershipId: membership.id,
       principalId: principal.id,
       sessionActive: true,
       programmeId: route.programmeId,
