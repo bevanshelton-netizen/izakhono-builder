@@ -8,7 +8,8 @@ const sql = await readFile(new URL("database/proposals/izakhono-one-backend-rpc.
 assert.ok(source.startsWith('import { createOwnerResolver } from "./_shared/owner-auth.mjs";'));
 assert.ok(source.includes("Deno.serve(async req=>"));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
-assert.ok(source.includes('const rateLimiter=createRateLimiter({db,hash:sha})'));
+assert.ok(source.includes('const rateLimiter=createRateLimiter({db,hash:rateHash})'));
+assert.ok(source.includes('async function rateHash(v)') && source.includes('name:"HMAC"'), "rate buckets must use a server-keyed digest");
 assert.ok(source.includes('await readJsonBody(req)'));
 assert.ok(!source.includes("req.json()"), "API request bodies must use the bounded streaming parser");
 assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"owner_session")'));
