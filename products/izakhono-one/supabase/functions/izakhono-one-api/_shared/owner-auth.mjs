@@ -32,8 +32,9 @@ export function createOwnerResolver({ base, secret, db, fetchImpl = fetch, diges
     return { id: userId, email };
   }
 
-  async function resolve(accessToken, legacyOwnerToken = "") {
+  async function resolve(accessToken, legacyOwnerToken = "", onVerifiedIdentity = null) {
     const user = await verifiedIdentity(accessToken);
+    if (typeof onVerifiedIdentity === "function") await onVerifiedIdentity(user);
     const linkPath = "iz_core_vf_one_links?select=one_account_id&user_id=eq." +
       encodeURIComponent(user.id) + "&limit=1";
     let links = await db(linkPath);

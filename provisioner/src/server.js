@@ -1,10 +1,16 @@
 import http from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { health } from './health.js';
+import { isProvisionerOperator, safeErrorCode } from './auth.js';
 
 const port = Number(process.env.PORT || 8080);
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const MAX_BODY_BYTES = 1024 * 1024;
+const operatorUserIds = (process.env.PROVISIONER_OPERATOR_USER_IDS || '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
 
 const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -14,32 +20,61 @@ const json = (res, status, body) => {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
   });
   res.end(JSON.stringify(body));
 };
 
-const readBody = (req) => new Promise((resolve, reject) => {
-  let data = '';
-  req.on('data', chunk => {
-    data += chunk;
-    if (data.length > 1024 * 1024) reject(new Error('payload_too_large'));
-  });
-  req.on('end', () => {
-    if (!data) return resolve({});
-    try { resolve(JSON.parse(data)); } catch { reject(new Error('invalid_json')); }
-  });
-  req.on('error', reject);
-});
+const readBody = async (req) => {
+  const declaredLength = Number(req.headers['content-length'] || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    const error = new Error('payload_too_large');
+    error.status = 413;
+    throw error;
+  }
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      const error = new Error('payload_too_large');
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+
+  if (size === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    const error = new Error('invalid_json');
+    error.status = 400;
+    throw error;
+  }
+};
 
 const authenticate = async (req) => {
   if (!admin) return { ok: false, status: 503, error: 'provisioner_not_configured' };
+  if (operatorUserIds.length === 0) {
+    return { ok: false, status: 503, error: 'operator_allowlist_not_configured' };
+  }
+
   const header = req.headers.authorization || '';
-  if (!header.startsWith('Bearer ')) return { ok: false, status: 401, error: 'missing_bearer_token' };
-  const token = header.slice(7).trim();
-  if (!token) return { ok: false, status: 401, error: 'missing_bearer_token' };
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data?.user) return { ok: false, status: 401, error: 'invalid_token' };
-  return { ok: true, user: data.user };
+  const match = /^Bearer\s+([^\s]+)$/i.exec(header);
+  if (!match) return { ok: false, status: 401, error: 'missing_or_invalid_bearer_token' };
+
+  try {
+    const { data, error } = await admin.auth.getUser(match[1]);
+    if (error || !data?.user) return { ok: false, status: 401, error: 'invalid_token' };
+    if (!isProvisionerOperator(data.user, operatorUserIds)) {
+      return { ok: false, status: 403, error: 'operator_access_required' };
+    }
+    return { ok: true, user: data.user };
+  } catch {
+    return { ok: false, status: 503, error: 'authentication_unavailable' };
+  }
 };
 
 const rpc = async (fn, args) => {
@@ -52,11 +87,12 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/health') return json(res, 200, health());
     if (req.method === 'GET' && req.url === '/') {
-      return json(res, 200, {
+      const configured = Boolean(admin && operatorUserIds.length > 0);
+      return json(res, configured ? 200 : 503, {
         service: 'izakhono-provisioner',
-        status: 'ready',
+        status: configured ? 'configured_not_certified' : 'not_ready',
         api: '/v1/provisioning',
-        version: '1.2.0',
+        version: '1.3.1',
       });
     }
 
@@ -69,53 +105,23 @@ const server = http.createServer(async (req, res) => {
 
     const body = await readBody(req);
 
-    // Start is intentionally keyed by the confirmed payment transaction.
-    // ic_provision_from_payment is idempotent on payment:<transaction_id>.
-    if (req.url === '/v1/provisioning/start') {
-      if (!body.transaction_id) return json(res, 400, { error: 'transaction_id_required' });
-      const jobId = await rpc('ic_provision_from_payment', {
-        p_transaction_id: body.transaction_id,
-      });
-      return json(res, 202, { ok: true, job_id: jobId });
-    }
-
-    // A worker advances the durable DB step, not an invented HTTP state machine.
-    if (req.url === '/v1/provisioning/advance') {
-      if (!body.step_id || !body.status) {
-        return json(res, 400, { error: 'step_id_status_required' });
-      }
-      if (body.status === 'completed') {
-        const jobId = await rpc('ic_provisioner_complete_step', {
-          p_step_id: body.step_id,
-          p_result: body.output ?? {},
-        });
-        return json(res, 200, { ok: true, job_id: jobId, status: 'completed' });
-      }
-      if (body.status === 'failed') {
-        const jobId = await rpc('ic_provisioner_fail_step', {
-          p_step_id: body.step_id,
-          p_error: body.error ?? 'provider_step_failed',
-          p_retry_minutes: Number.isInteger(body.retry_minutes) ? body.retry_minutes : 5,
-        });
-        return json(res, 200, { ok: true, job_id: jobId, status: 'failed_or_retry_scheduled' });
-      }
-      return json(res, 400, { error: 'status_must_be_completed_or_failed' });
-    }
-
-    if (req.url === '/v1/provisioning/handover') {
-      if (!body.job_id) return json(res, 400, { error: 'job_id_required' });
-      const handover = await rpc('ic_build_provisioning_handover', {
-        p_job_id: body.job_id,
-      });
-      return json(res, 200, { ok: true, handover });
+    if ([
+      '/v1/provisioning/start',
+      '/v1/provisioning/advance',
+      '/v1/provisioning/handover',
+    ].includes(req.url)) {
+      // These routes remain disabled until the live paid-order and queue
+      // contracts have an independently tested, owner-bound implementation.
+      return json(res, 501, { error: 'provisioning_contract_not_implemented' });
     }
 
     return json(res, 404, { error: 'not_found' });
   } catch (error) {
-    console.error('provisioner_error', error);
-    const message = error?.message || 'internal_error';
-    return json(res, 500, { error: 'provisioner_error', message });
+    const status = error?.status === 400 || error?.status === 413 ? error.status : 500;
+    const code = status === 400 ? 'invalid_json' : status === 413 ? 'payload_too_large' : safeErrorCode(error);
+    console.error('provisioner_error', { code });
+    return json(res, status, { error: status === 500 ? 'provisioner_error' : code });
   }
 });
 
-server.listen(port, '0.0.0.0', () => console.log(`IZAKHONO Provisioner listening on ${port}`));
+server.listen(port, '0.0.0.0', () => console.log('IZAKHONO Provisioner listening on ' + port));
