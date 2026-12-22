@@ -37,7 +37,7 @@ const route = {
   learnerId: "learner-1",
   lessonId: "lesson-1",
 };
-const makeRequest = (body = { evidence: { activity: "Completed supervised worksheet" } }, headers = {}) =>
+const makeRequest = (body = { supervisionConfirmed: true, evidence: { activity: "Completed supervised worksheet" } }, headers = {}) =>
   new Request("https://example.invalid/api/learners/learner-1/completions", {
     method: "POST",
     headers: {
@@ -102,6 +102,18 @@ test("rejects oversized or invalid evidence", async () => {
   assert.equal((await recordLessonCompletion(large, route, adapters)).status, 413);
   const invalid = makeRequest({ evidence: { private_payload: { role: "admin" } } });
   assert.equal((await recordLessonCompletion(invalid, route, adapters)).status, 422);
+});
+
+
+test("requires an explicit supervision attestation from the authenticated staff member", async () => {
+  const { adapters, calls } = makeAdapters();
+  const response = await recordLessonCompletion(
+    makeRequest({ supervisionConfirmed: false, evidence: { activity: "worksheet" } }),
+    route,
+    adapters,
+  );
+  assert.equal(response.status, 422);
+  assert.equal(calls.length, 0);
 });
 
 test("guardian cannot record a lesson completion", async () => {
