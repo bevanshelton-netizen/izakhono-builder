@@ -1,5 +1,13 @@
 name: NODE01 Attestation PostgreSQL Integration
 on:
+  push:
+    branches: [fix/node01-attestation-persistence-proposal]
+    paths:
+      - 'products/izakhono-one/database-proposals/node-attestation-persistence.sql'
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-postgres-fixture.sql'
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-postgres.integration.sql'
+      - 'products/izakhono-host/runtime/control-plane/node-attestation-postgres-concurrency.sh'
+      - '.github/workflows/node01-attestation-postgres-ci.yml'
   pull_request:
     branches: [main]
     paths:
