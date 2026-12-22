@@ -41,3 +41,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f products/izakhono-one/database-proposals/node-attestation-persistence.sql
       - name: Verify persistence, replay protection, rollback and grants
         run: psql -v ON_ERROR_STOP=1 -f products/izakhono-host/runtime/control-plane/node-attestation-postgres.integration.sql
+      - name: Verify concurrent challenge consumption from independent connections
+        run: bash products/izakhono-host/runtime/control-plane/node-attestation-postgres-concurrency.sh
