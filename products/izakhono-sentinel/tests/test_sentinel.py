@@ -82,9 +82,10 @@ class SentinelTests(unittest.TestCase):
             def append(self, **kwargs):
                 raise AssertionError("secret-bearing evidence must not reach FORTRESS")
         sentinel.attach_fortress_audit_store(FakeStore(), tenant_id="tenant-internal", job_id="sentinel-runtime")
-        sentinel.append_event({"type": "BAD", "metadata": {"access_token": "never"}})
-        self.assertEqual(sentinel.FORTRESS_AUDIT["failed"], 1)
-        self.assertEqual(sentinel.FORTRESS_AUDIT["last_error"], "ValueError")
+        with self.assertRaises(ValueError):
+            sentinel.append_event({"type": "BAD", "metadata": {"access_token": "never"}})
+        self.assertEqual(sentinel.FORTRESS_AUDIT["failed"], 0)
+        self.assertFalse(sentinel.EVENTS.exists())
 
     def test_redirect_handler_refuses_redirects(self):
         handler = sentinel.NoRedirectHandler()
