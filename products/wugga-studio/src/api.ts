@@ -1,5 +1,5 @@
 import { buildWuggaProductionPlan, validateWuggaEpisode, type WuggaEpisode } from './core';
-import { getProject, listProjects, saveProject, type CreatorStorageEnv } from '../../izakhono-creator/src/project-store';
+import { ensureSchema, getProject, listProjects, type CreatorStorageEnv } from '../../izakhono-creator/src/project-store';
 
 type WuggaEnv = CreatorStorageEnv & { CREATOR_GENERATION_SECRET?: string };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -45,14 +45,24 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
     const ownerId = request.headers.get('x-fortress-principal-id');
     if (!tenantId || !ownerId) return json({ error: 'Verified FORTRESS tenant and principal context is required.' }, 403);
     const id = `wugga-${body.episode.id}`;
-    const existing = await getProject(env, id);
-    const existingPackage = existing?.packageData as { product?: string; tenantId?: string; ownerId?: string } | null;
-    if (existing && (existingPackage?.product !== 'wugga-studio' || existingPackage.tenantId !== tenantId || existingPackage.ownerId !== ownerId)) return json({ error: 'Episode id is already reserved and cannot be overwritten by another tenant or owner.' }, 409);
-    const project = await saveProject(env, {
-      id,
-      brief: body.episode.logline,
-      packageData: { product: 'wugga-studio', schema: 'izakhono.wugga.episode.v1', tenantId, ownerId, episode: body.episode },
-    });
+    const timestamp = new Date().toISOString();
+    const packageData = { product: 'wugga-studio', schema: 'izakhono.wugga.episode.v1', tenantId, ownerId, episode: body.episode };
+    await ensureSchema(env.DB);
+    // Ownership is enforced in the same SQLite statement as the upsert. A
+    // separate read-then-write check would allow concurrent cross-owner claims.
+    const write = await env.DB.prepare(`INSERT INTO creator_projects (id,brief,package_json,created_at,updated_at)
+      VALUES (?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET brief=excluded.brief,package_json=excluded.package_json,updated_at=excluded.updated_at
+      WHERE json_extract(creator_projects.package_json,'$.product')='wugga-studio'
+        AND json_extract(creator_projects.package_json,'$.tenantId')=?
+        AND json_extract(creator_projects.package_json,'$.ownerId')=?`)
+      .bind(id, body.episode.logline, JSON.stringify(packageData), timestamp, timestamp, tenantId, ownerId)
+      .run() as { meta?: { changes?: number } };
+    if (write.meta?.changes === 0) return json({ error: 'Episode id is already reserved and cannot be overwritten by another tenant or owner.' }, 409);
+    const project = await getProject(env, id);
+    if (!project) return json({ error: 'Episode save could not be verified.' }, 503);
+    const saved = project.packageData as { product?: string; tenantId?: string; ownerId?: string } | null;
+    if (saved?.product !== 'wugga-studio' || saved.tenantId !== tenantId || saved.ownerId !== ownerId) return json({ error: 'Episode ownership verification failed.' }, 409);
     return json({ status: 'saved', project, issues }, 201);
   }
 
