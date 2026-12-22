@@ -66,7 +66,7 @@ DECLARE
   v_deleted integer;
 BEGIN
   DELETE FROM public.vf_api_rate
-   WHERE action IN ('owner_session', 'owner_api', 'setup', 'adopt')
+   WHERE action IN ('one_owner_session', 'one_owner_api', 'one_setup', 'one_adopt')
      AND created_at < clock_timestamp() - interval '1 day';
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
   RETURN v_deleted;
