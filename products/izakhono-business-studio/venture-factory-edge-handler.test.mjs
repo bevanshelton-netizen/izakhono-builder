@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBusinessStudioBridgeHandler } from '../../supabase/functions/business-studio-venture-bridge/handler.mjs';
 
-const origin = 'https://business.izakhono.co.za';
+const origin = 'https://business-studio.example.test';
 const env = (extra = {}) => name => ({
   BUSINESS_STUDIO_ALLOWED_ORIGINS: origin,
-  VENTURE_FACTORY_ORIGIN: 'https://venture.izakhono.co.za',
+  VENTURE_FACTORY_ORIGIN: 'https://venture-factory.example.test',
   ...extra,
 }[name]);
 
@@ -56,7 +56,7 @@ test('forwards the customer session only to Venture Factory and returns a non-se
   }));
   const data = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(seen.url, 'https://venture.izakhono.co.za/api/plan');
+  assert.equal(seen.url, 'https://venture-factory.example.test/api/plan');
   assert.equal(seen.options.headers.authorization, 'Bearer private-id-session');
   assert.equal(JSON.stringify(data).includes('private-id-session'), false);
   assert.equal(data.receipt.planId, 'vf_0123456789abcdef0123456789abcdef');
