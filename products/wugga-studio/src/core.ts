@@ -6,6 +6,122 @@ export type WuggaCharacter = {
   designStatus: 'brief' | 'approved';
 };
 
+export type WuggaCharacterProfile = WuggaCharacter & {
+  ageRange: string;
+  background: string;
+  personality: string[];
+  voiceProfile: {
+    performance: string;
+    language: 'South African Afrikaans-English mix';
+    switching: string;
+    guardrail: string;
+  };
+  comedyEngine: string;
+  emotionalNeed: string;
+  growthArc: string;
+  catchphrase: string;
+  status: 'development-profile';
+};
+
+const characterProfiles: readonly WuggaCharacterProfile[] = [
+  {
+    id: 'wugga', name: 'Wugga', role: 'Protagonist; imaginative neighbourhood entrepreneur',
+    voiceRights: 'unverified', designStatus: 'brief', ageRange: '24–30',
+    background: 'Grew up in fictional Bergsig among extended family and neighbours; wants to build a bigger future without losing his community ties.',
+    personality: ['imaginative', 'charming', 'optimistic', 'persuasive', 'stubborn', 'occasionally perceptive'],
+    voiceProfile: { performance: 'Original lively adult male performance; conversational, expressive and quick to improvise.', language: 'South African Afrikaans-English mix', switching: 'Afrikaans may surface naturally when excited, frustrated or speaking intimately; no fixed percentage.', guardrail: 'Never turn accent, pronunciation or code-switching into the joke.' },
+    comedyEngine: 'Confidently sells an unfinished plan, improvises around missing details and sometimes finds a real insight beneath the nonsense.',
+    emotionalNeed: 'Wants to be taken seriously and to contribute something meaningful.',
+    growthArc: 'Learns to pair ambition with research, honesty, patience, teamwork and delivery while keeping his inventive spark.',
+    catchphrase: "Listen, I've got a plan!", status: 'development-profile',
+  },
+  {
+    id: 'auntie-shirley', name: 'Auntie Shirley', role: 'Family anchor and neighbourhood truth-teller',
+    voiceRights: 'unverified', designStatus: 'brief', ageRange: '50–65',
+    background: 'Deeply connected to Bergsig through family, friendships and practical community involvement; her own ambitions and history remain to be developed.',
+    personality: ['perceptive', 'independent', 'loving', 'decisive', 'humorous', 'boundary-setting'],
+    voiceProfile: { performance: 'Original mature female performance; warm, grounded and precise, with expressive pauses.', language: 'South African Afrikaans-English mix', switching: 'Personal and effortless, varying with relationship and situation; quiet delivery can carry authority.', guardrail: 'Do not reduce her to a permanently loud, angry or scolding stereotype.' },
+    comedyEngine: 'A look, pause or concise observation punctures an elaborate excuse.',
+    emotionalNeed: 'Wants the community to thrive while retaining her independence and boundaries.',
+    growthArc: 'Learns that protecting everyone can become controlling and makes room for others to learn.',
+    catchphrase: "Don't come and tell me stories!", status: 'development-profile',
+  },
+  {
+    id: 'tash', name: 'Tash', role: 'Ambitious realist; Wugga’s challenger and occasional collaborator',
+    voiceRights: 'unverified', designStatus: 'brief', ageRange: '23–29',
+    background: 'Has independent professional or entrepreneurial ambitions and a life beyond correcting Wugga; specific work and family history are story decisions still to be made.',
+    personality: ['intelligent', 'observant', 'witty', 'competitive', 'independent', 'loyal'],
+    voiceProfile: { performance: 'Original young adult female performance; quick, clear and dryly funny.', language: 'South African Afrikaans-English mix', switching: 'Flexible and character-specific; allow home, peer group and context to shape her choices.', guardrail: 'Avoid the generic “sassy sensible woman” voice or making her permanently right.' },
+    comedyEngine: 'Asks the practical question everyone avoided, then occasionally overthinks a good opportunity.',
+    emotionalNeed: 'Wants her ability and independence to be respected.',
+    growthArc: 'Learns that collaboration is not surrender and that calculated risks can be worthwhile.',
+    catchphrase: 'You actually thought that would work?', status: 'development-profile',
+  },
+  {
+    id: 'uncle-gert', name: 'Uncle Gert', role: 'Storyteller and self-appointed expert',
+    voiceRights: 'unverified', designStatus: 'brief', ageRange: '48–65',
+    background: 'Has worked in different jobs or trades and knows many people; scripts must establish at least one genuine area of competence.',
+    personality: ['charming', 'proud', 'sociable', 'resourceful', 'talkative', 'occasionally defensive'],
+    voiceProfile: { performance: 'Original mature male performance; relaxed storyteller cadence, expressive pauses and warmth.', language: 'South African Afrikaans-English mix', switching: 'Natural and shaped by familiarity, emotion and audience; never performed as a thick-accent gag.', guardrail: 'Do not use exaggerated pronunciation or make his cultural identity a shorthand for foolishness.' },
+    comedyEngine: 'A modest anecdote grows with every retelling; useful advice is mixed with overconfidence.',
+    emotionalNeed: 'Wants to feel useful and valued by younger people.',
+    growthArc: 'Learns that admitting uncertainty can earn more respect than pretending to know.',
+    catchphrase: 'I know exactly how this works!', status: 'development-profile',
+  },
+  {
+    id: 'jayden', name: 'Jayden', role: 'Teenage creative and digital-generation perspective',
+    voiceRights: 'unverified', designStatus: 'brief', ageRange: '15–18',
+    background: 'Interested in music, gaming, video and technology; his school, family, friendships and offline interests must be equally visible.',
+    personality: ['curious', 'quick-thinking', 'playful', 'inventive', 'impatient', 'perceptive'],
+    voiceProfile: { performance: 'Age-appropriate original teenage male performance; energetic and contemporary without chasing disposable slang.', language: 'South African Afrikaans-English mix', switching: 'Reflect his own family and peer environment; do not force fashionable expressions.', guardrail: 'Use appropriate performer consent and safeguarding; never imitate a real young person.' },
+    comedyEngine: 'Applies a digital solution to a human problem, posts before checking, or unexpectedly solves a technical challenge.',
+    emotionalNeed: 'Wants independence and to be heard by adults.',
+    growthArc: 'Learns judgement, privacy, consent, patience and the value of face-to-face communication.',
+    catchphrase: "It's literally an algorithm problem!", status: 'development-profile',
+  },
+  {
+    id: 'boeta-frank', name: 'Boeta Frank', role: 'Skilled tradesperson and practical problem-solver',
+    voiceRights: 'unverified', designStatus: 'brief', ageRange: '35–55',
+    background: 'Runs a neighbourhood workshop and has earned trust through skilled practical work; the exact trade must remain consistent in scripts.',
+    personality: ['capable', 'patient', 'observant', 'generous', 'quietly funny', 'firm when tested'],
+    voiceProfile: { performance: 'Original adult male performance; warm, grounded and understated.', language: 'South African Afrikaans-English mix', switching: 'May use more Afrikaans in familiar workshop or family settings, without turning it into a gimmick.', guardrail: 'Avoid making his trade, class or accent a stereotype.' },
+    comedyEngine: 'Repairs the physical mess left by others and delivers dry observations at exactly the right moment.',
+    emotionalNeed: 'Wants his skill and care for the neighbourhood to be respected.',
+    growthArc: 'Learns to delegate and teach rather than fixing every problem himself.',
+    catchphrase: 'Who touched this thing?', status: 'development-profile',
+  },
+];
+
+export function getWuggaCharacterProfiles(): WuggaCharacterProfile[] {
+  return characterProfiles.map(profile => ({
+    ...profile,
+    personality: [...profile.personality],
+    voiceProfile: { ...profile.voiceProfile },
+  }));
+}
+
+export function validateWuggaCharacterProfiles(profiles: readonly WuggaCharacterProfile[] = characterProfiles): WuggaIssue[] {
+  const issues: WuggaIssue[] = [];
+  const ids = new Set<string>();
+  for (const [index, profile] of profiles.entries()) {
+    const path = `profiles[${index}]`;
+    if (!profile.id.trim() || ids.has(profile.id)) {
+      issues.push({ code: 'profile.id.unique', path: `${path}.id`, message: 'Character profile ids must be present and unique.', severity: 'error' });
+    }
+    ids.add(profile.id);
+    if (!profile.name.trim() || !profile.role.trim() || !profile.background.trim() || !profile.comedyEngine.trim() || !profile.growthArc.trim()) {
+      issues.push({ code: 'profile.fields.required', path, message: 'Each profile needs a name, role, background, comedy engine and growth arc.', severity: 'error' });
+    }
+    if (profile.voiceProfile.language !== 'South African Afrikaans-English mix' || !profile.voiceProfile.guardrail.trim()) {
+      issues.push({ code: 'profile.voice.direction', path: `${path}.voiceProfile`, message: 'Every principal profile must preserve the show language and its anti-caricature guardrail.', severity: 'error' });
+    }
+    if (profile.voiceRights !== 'unverified' && profile.voiceRights !== 'consented' && profile.voiceRights !== 'licensed') {
+      issues.push({ code: 'profile.voice.rights', path: `${path}.voiceRights`, message: 'Voice rights must use a supported status.', severity: 'error' });
+    }
+  }
+  return issues;
+}
+
 export type WuggaDialogue = {
   id: string;
   characterId: string;
