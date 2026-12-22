@@ -16,7 +16,10 @@ const membership = {
   status: "active",
   role: "GUARDIAN",
   guardianLinks: [{ learnerId: "l1", status: "verified", revokedAt: null }],
-  consents: [{ purpose: "programme_data", status: "granted", verified: true, withdrawnAt: null }],
+  consents: [
+    { purpose: "programme_participation", status: "granted", verified: true, withdrawnAt: null },
+    { purpose: "data_processing", status: "granted", verified: true, withdrawnAt: null },
+  ],
 };
 const learner = { id: "l1", programmeId: "p1", status: "active" };
 const adapters = {
