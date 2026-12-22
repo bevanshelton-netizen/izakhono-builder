@@ -30,7 +30,12 @@ set -e
 
 if { [ "$status1" -eq 0 ] && [ "$status2" -ne 0 ]; } || { [ "$status1" -ne 0 ] && [ "$status2" -eq 0 ]; }; then
   echo "PASS: exactly one concurrent attestation consumed the challenge"
-  psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SELECT one.revoke_node_attestation_key('test-key-concurrent'); DO \\$\\$ BEGIN IF one.get_active_node_attestation_key('NODE01','test-key-concurrent') IS NOT NULL THEN RAISE EXCEPTION 'revoked_key_still_active'; END IF; END \\$\\$;"
+  psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SELECT one.revoke_node_attestation_key('test-key-concurrent');"
+  revoked=$(psql -v ON_ERROR_STOP=1 -At -c "SET ROLE service_role; SELECT one.get_active_node_attestation_key('NODE01','test-key-concurrent') IS NULL;")
+  if [ "$revoked" != "t" ]; then
+    echo "FAIL: revoked key is still returned as active"
+    exit 1
+  fi
   echo "PASS: revoked key is no longer returned as active"
   exit 0
 fi
