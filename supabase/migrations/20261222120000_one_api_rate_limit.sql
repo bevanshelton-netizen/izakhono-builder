@@ -2,6 +2,9 @@
 -- Uses the existing server-only public.vf_api_rate table.
 -- The caller supplies a SHA-256 bucket key; raw user IDs or owner tokens are never stored.
 
+CREATE INDEX IF NOT EXISTS vf_api_rate_action_created_idx
+  ON public.vf_api_rate(action, created_at);
+
 CREATE OR REPLACE FUNCTION public.vf_consume_api_rate_limit(
   p_ip_hash text,
   p_action text,
@@ -29,8 +32,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(p_ip_hash || ':' || p_action, 0));
 
   DELETE FROM public.vf_api_rate
-   WHERE ip_hash = p_ip_hash
-     AND action = p_action
+   WHERE action IN ('owner_session', 'owner_api', 'setup', 'adopt')
      AND created_at < v_now - interval '1 day';
 
   SELECT count(*)
