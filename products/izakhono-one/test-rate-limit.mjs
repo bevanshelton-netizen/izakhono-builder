@@ -24,8 +24,8 @@ import { createRateLimiter, RateLimitError, RateLimitUnavailableError } from "./
     hash: async value => "hash:" + value,
     db: async (...args) => { calls.push(args); return true; }
   });
-  await limiter.consume("one_setup-email:owner@example.test", "one_setup");
-  await limiter.consume("one_adopt-token:legacy-hash", "one_adopt");
+  await limiter.consume("setup-email:owner@example.test", "one_setup");
+  await limiter.consume("adopt-token:legacy-hash", "one_adopt");
   assert.equal(calls[0][2].p_limit, 3);
   assert.equal(calls[0][2].p_window_seconds, 86400);
   assert.equal(calls[1][2].p_limit, 5);
