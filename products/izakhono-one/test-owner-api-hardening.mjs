@@ -13,13 +13,13 @@ assert.ok(source.includes('if(secret.startsWith("eyJ")&&secret.split(".").length
 assert.ok(source.includes('async function rateHash(v)') && source.includes('name:"HMAC"'), "rate buckets must use a server-keyed digest");
 assert.ok(source.includes('await readJsonBody(req)'));
 assert.ok(!source.includes("req.json()"), "API request bodies must use the bounded streaming parser");
-assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"owner_session")'));
-assert.ok(source.includes('rateLimiter.consume("setup-email:"+email,"setup")'));
-assert.ok(source.includes('rateLimiter.consume("adopt-token:"+h,"adopt")'));
-assert.ok(source.includes('action==="owner_session"'));
+assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"one_owner_session")'));
+assert.ok(source.includes('rateLimiter.consume("setup-email:"+email,"one_setup")'));
+assert.ok(source.includes('rateLimiter.consume("adopt-token:"+h,"one_adopt")'));
+assert.ok(source.includes('action==="one_owner_session"'));
 
 assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction))'));
-assert.ok(source.includes('ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"owner_api"))'));
+assert.ok(source.includes('ownerAuth.resolve(token,"",user=>rateLimiter.consume(user.id,"one_owner_api"))'));
 assert.ok(source.includes('if(error instanceof RateLimitError||error instanceof RateLimitUnavailableError)throw error'));
 assert.ok(source.includes('nodeFortress("read","service:node-control:registry",false,principal)'));
 assert.ok(helper.includes('/auth/v1/user'));
