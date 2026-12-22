@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildWuggaProductionPlan, validateWuggaEpisode, type WuggaEpisode } from './core';
+import { buildWuggaProductionPlan, evaluateWuggaAnimation, validateWuggaEpisode, type WuggaEpisode, type WuggaAnimationKeyframe } from './core';
 
 const sample: WuggaEpisode = {
   id: 'pilot-001',
@@ -101,3 +101,15 @@ assert.ok(validateWuggaEpisode(duplicateKeyframe).some(issue => issue.code === '
 const newPose = structuredClone(animated);
 newPose.scenes[0].shots![0].keyframes![0].pose = 'waving';
 assert.deepEqual(validateWuggaEpisode(newPose), []);
+
+const motionFrames: WuggaAnimationKeyframe[] = [
+  { id:'a', characterId:'wugga', timeMs:0, x:10, y:20, scale:1, rotation:0, pose:'neutral', expression:'neutral', mouth:'closed', easing:'linear' },
+  { id:'b', characterId:'wugga', timeMs:1000, x:50, y:60, scale:2, rotation:90, pose:'waving', expression:'happy', mouth:'open', easing:'linear' },
+];
+assert.deepEqual(evaluateWuggaAnimation(motionFrames, 500), { timeMs:500, x:30, y:40, scale:1.5, rotation:45, pose:'waving', expression:'happy', mouth:'open' });
+assert.equal(evaluateWuggaAnimation(motionFrames, -100)?.x, 10);
+assert.equal(evaluateWuggaAnimation(motionFrames, 1200)?.x, 50);
+assert.equal(evaluateWuggaAnimation([], 100), null);
+const easedFrames = structuredClone(motionFrames);
+easedFrames[0].easing = 'ease-in';
+assert.equal(evaluateWuggaAnimation(easedFrames, 500)?.x, 20);
