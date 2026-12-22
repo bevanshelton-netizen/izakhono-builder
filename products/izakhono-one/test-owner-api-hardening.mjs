@@ -12,6 +12,8 @@ assert.ok(source.includes('const rateLimiter=createRateLimiter({db,hash:sha})'))
 assert.ok(source.includes('await readJsonBody(req)'));
 assert.ok(!source.includes("req.json()"), "API request bodies must use the bounded streaming parser");
 assert.ok(source.includes('owner("",req,txt(b.claim_token,512),"owner_session")'));
+assert.ok(source.includes('rateLimiter.consume("setup-email:"+email,"setup")'));
+assert.ok(source.includes('rateLimiter.consume("adopt-token:"+h,"adopt")'));
 assert.ok(source.includes('action==="owner_session"'));
 
 assert.ok(source.includes('ownerAuth.resolve(bearer,claimToken,user=>rateLimiter.consume(user.id,rateAction))'));
