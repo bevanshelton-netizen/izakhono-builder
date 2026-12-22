@@ -38,7 +38,7 @@ export async function resolveAdultRequestContext(request, route, adapters) {
     return { ok: false, response: json(400, { error: "invalid_route_context" }) };
   }
 
-  let [membership, learner];
+  let membership, learner;
   try {
     // Both lookups are keyed from the authenticated principal and route IDs.
     // Returned role, programme scope, guardian links, assignments and consent
