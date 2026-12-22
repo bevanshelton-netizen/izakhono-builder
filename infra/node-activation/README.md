@@ -1,8 +1,8 @@
-# IZAKHONO NODE01 PHYSICAL ACTIVATION
+# IZAKHONO EXECUTION-HOST PREFLIGHT (OPTIONAL)
 
-This package is the first physical gate for the provider-independent IZAKHONO runtime.
+This package is an optional preflight for a separately approved execution environment used by the container-cluster implementation. It is not NODE01 activation and is not required for the currently operating software-defined NODE01 runtime.
 
-## Run on NODE01
+## Run only on an approved execution environment
 
 ```bash
 sudo bash NODE01-PREFLIGHT.sh
@@ -19,11 +19,11 @@ The gate checks:
 - local availability of TCP 22/80/443
 - outbound HTTPS/public IPv4 discovery
 
-A PASS means the host is suitable for the next activation stage. It does **not** mean IZAKHONO production is live.
+A PASS means only that this separate execution environment is suitable for the optional container-runtime path. It does **not** create, identify or activate NODE01, and it does **not** mean IZAKHONO production is live.
 
-## Next physical activation
+## Optional container-runtime activation
 
-1. Run this preflight on the real controlled NODE01.
+1. Run this preflight only against an explicitly approved execution environment, never as a test of NODE01 identity.
 2. Install/stage the owned runtime package.
 3. Start the production Compose stack.
 4. Verify Caddy, PostgreSQL, MinIO and Valkey health.
@@ -32,4 +32,4 @@ A PASS means the host is suitable for the next activation stage. It does **not**
 7. Configure independent backups and complete restore rehearsal.
 8. Add NODE02/NODE03/NODE04 for resilience.
 
-Production status must remain `NOT LIVE` until independent acceptance evidence exists.
+The active NODE01 software runtime remains independent of this optional host path. Production status for any workload must remain `NOT LIVE` until independent acceptance evidence exists.
