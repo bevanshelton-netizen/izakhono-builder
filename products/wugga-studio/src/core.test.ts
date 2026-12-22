@@ -61,3 +61,25 @@ const duplicateCast = [...cast, { ...cast[0] }];
 assert.ok(validateWuggaCharacterProfiles(duplicateCast).some(issue => issue.code === 'profile.id.unique'));
 cast[0].personality.push('test-only mutation');
 assert.equal(getWuggaCharacterProfiles()[0].personality.includes('test-only mutation'), false);
+
+const storyboard = structuredClone(sample);
+storyboard.scenes[0].shots = [{
+  id: 'shot-001', sceneId: 'living-room', order: 0, title: 'Establishing wide',
+  durationMs: 5000, framing: 'wide', cameraMovement: 'static',
+  action: 'Wugga searches the sofa while Tash watches from the doorway.',
+  placements: [
+    { characterId: 'wugga', x: 35, y: 68, scale: 1, pose: 'thinking', expression: 'suspicious', facing: 'right' },
+    { characterId: 'friend', x: 72, y: 68, scale: 0.9, pose: 'arms-crossed', expression: 'neutral', facing: 'left' },
+  ],
+  dialogueLineIds: ['line-1'], transition: 'cut',
+}];
+assert.deepEqual(validateWuggaEpisode(storyboard), []);
+const badShot = structuredClone(storyboard);
+badShot.scenes[0].shots![0].placements[0].x = 120;
+assert.ok(validateWuggaEpisode(badShot).some(issue => issue.code === 'storyboard.placement.transform.invalid'));
+const missingShotSpeaker = structuredClone(storyboard);
+missingShotSpeaker.scenes[0].shots![0].dialogueLineIds = ['not-a-line'];
+assert.ok(validateWuggaEpisode(missingShotSpeaker).some(issue => issue.code === 'storyboard.dialogue.unknown'));
+const duplicateShot = structuredClone(storyboard);
+duplicateShot.scenes[0].shots!.push({ ...duplicateShot.scenes[0].shots![0], order: 1 });
+assert.ok(validateWuggaEpisode(duplicateShot).some(issue => issue.code === 'storyboard.shot.id.unique'));
