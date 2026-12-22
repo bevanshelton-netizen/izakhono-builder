@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT has_table('public', 'vf_api_rate', 'existing server-side rate bucket table is present');
 SELECT has_function(
@@ -36,9 +36,15 @@ SELECT is(
 INSERT INTO public.vf_api_rate(ip_hash, action, created_at)
 VALUES (repeat('b', 64), 'owner_session', now() - interval '2 days');
 SELECT is(
-  public.vf_consume_api_rate_limit(repeat('b', 64), 'owner_session', 1, 900),
+  public.vf_consume_api_rate_limit(repeat('c', 64), 'owner_session', 1, 900),
   true,
-  'expired bucket records do not block a new request'
+  'expired records do not block a different active owner bucket'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.vf_api_rate
+    WHERE ip_hash = repeat('b', 64) AND action = 'owner_session'),
+  0,
+  'expired ONE API buckets are cleaned globally without touching other actions'
 );
 
 SELECT * FROM finish();
