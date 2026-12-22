@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { buildWuggaEffectTimeline } from './effects';
+import type { WuggaSoundCue, WuggaVisualCue } from './core';
+const soundCues: WuggaSoundCue[] = [{ id: 'pop', sceneId: 'scene-a', kind: 'sound-effect', assetId: 'asset-pop-original', startMs: 1200, endMs: 1500, gainDb: -5, fadeInMs: 0, fadeOutMs: 100, rights: 'original' }];
+const visualCues: WuggaVisualCue[] = [{ id: 'freeze', sceneId: 'scene-a', preset: 'reaction-freeze', startMs: 1500, endMs: 2400, intensity: 0.65 }];
+const timeline = buildWuggaEffectTimeline({ sceneId: 'scene-a', durationMs: 5000, soundCues, visualCues });
+assert.equal(timeline.soundCues.length, 1);
+assert.equal(timeline.mixPlan.stems['sound-effect'].length, 1);
+assert.equal(timeline.visualCues[0].preset, 'reaction-freeze');
+assert.equal(timeline.previewAvailable, false);
+assert.throws(() => buildWuggaEffectTimeline({ sceneId: 'scene-a', durationMs: 0, soundCues, visualCues }), /positive/);
+console.log('Wugga effects timeline tests passed.');
