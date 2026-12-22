@@ -144,6 +144,7 @@ create table public.vf_api_rate (
 );
 create index vf_api_rate_ip_time_idx on public.vf_api_rate(ip_hash, created_at desc);
 create index vf_api_rate_action_idx on public.vf_api_rate(ip_hash, action, created_at desc);
+create index vf_api_rate_action_created_idx on public.vf_api_rate(action, created_at);
 alter table public.vf_api_rate enable row level security;
 grant all on public.vf_api_rate to service_role;
 
