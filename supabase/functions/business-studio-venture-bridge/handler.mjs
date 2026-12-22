@@ -36,7 +36,7 @@ export function createBusinessStudioBridgeHandler({ env = name => Deno.env.get(n
     }
 
     const authorization = req.headers.get('authorization') || '';
-    const match = authorization.match(/^Bearer\\s+(\\S+)$/i);
+    const match = authorization.match(/^Bearer\s+(\S+)$/i);
     if (!match) return json({ ok: false, error: 'customer_session_required' }, 401, cors);
 
     const baseUrl = env('VENTURE_FACTORY_ORIGIN');
