@@ -74,6 +74,46 @@ class IntegrationTests(unittest.TestCase):
         )
         self.assertEqual(captured[0]["event_id"], "e1")
 
+
+    def test_fortress_postgres_store_adapter_uses_injected_store(self):
+        class FakeStore:
+            def __init__(self):
+                self.calls = []
+            def append(self, **kwargs):
+                self.calls.append(kwargs)
+        store = FakeStore()
+        event_id = integrations.emit_fortress_store_audit(
+            store, job_id="job-1", tenant_id="tenant-1",
+            operation_id="op-1", event_type="NODE_HEALTH",
+            state="OBSERVED", metadata={"node_id": "NODE01", "healthy": True},
+        )
+        self.assertEqual(len(store.calls), 1)
+        call = store.calls[0]
+        self.assertEqual(call["event"].event_id, event_id)
+        self.assertEqual(call["event"].job_id, "job-1")
+        self.assertEqual(call["tenant_id"], "tenant-1")
+        self.assertEqual(call["operation_id"], "op-1")
+        self.assertEqual(call["actor"], "sentinel")
+        self.assertEqual(call["adapter"], "izakhono-sentinel")
+
+    def test_fortress_postgres_store_adapter_rejects_secret_metadata(self):
+        class FakeStore:
+            def append(self, **kwargs):
+                raise AssertionError("store must not be called")
+        with self.assertRaises(ValueError):
+            integrations.emit_fortress_store_audit(
+                FakeStore(), job_id="job-1", tenant_id="tenant-1",
+                operation_id="op-1", event_type="NODE_HEALTH",
+                state="OBSERVED", metadata={"nested": {"access_token": "secret"}},
+            )
+
+    def test_fortress_postgres_store_adapter_requires_store_contract(self):
+        with self.assertRaises(TypeError):
+            integrations.emit_fortress_store_audit(
+                object(), job_id="job-1", tenant_id="tenant-1",
+                operation_id="op-1", event_type="NODE_HEALTH", state="OBSERVED",
+            )
+
     def test_fortress_bridge_rejects_secret_metadata(self):
         with self.assertRaises(ValueError):
             integrations.emit_fortress_audit(
