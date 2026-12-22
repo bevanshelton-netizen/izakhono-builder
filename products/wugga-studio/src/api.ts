@@ -29,20 +29,22 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
   }
 
   if (request.method === 'POST' && url.pathname === '/api/wugga/episodes') {
-    const body = await request.json().catch(() => null) as { episode?: WuggaEpisode; tenantId?: string; ownerId?: string } | null;
+    const body = await request.json().catch(() => null) as { episode?: WuggaEpisode } | null;
     if (!body?.episode || typeof body.episode !== 'object') return json({ error: 'episode object is required.' }, 400);
     const issues = validateWuggaEpisode(body.episode);
     if (issues.some(issue => issue.severity === 'error')) return json({ error: 'Episode validation failed.', issues }, 422);
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(body.episode.id)) return json({ error: 'Episode id must use only letters, numbers, dots, underscores or hyphens.' }, 400);
-    if (!body.tenantId || !body.ownerId) return json({ error: 'FORTRESS tenant and owner context is required.' }, 403);
+    const tenantId = request.headers.get('x-fortress-tenant-id');
+    const ownerId = request.headers.get('x-fortress-principal-id');
+    if (!tenantId || !ownerId) return json({ error: 'Verified FORTRESS tenant and principal context is required.' }, 403);
     const id = `wugga-${body.episode.id}`;
     const existing = await getProject(env, id);
-    const existingPackage = existing?.packageData as { product?: string; tenantId?: string } | null;
-    if (existing && (existingPackage?.product !== 'wugga-studio' || existingPackage.tenantId !== body.tenantId)) return json({ error: 'Episode id is already reserved and cannot be overwritten across tenants.' }, 409);
+    const existingPackage = existing?.packageData as { product?: string; tenantId?: string; ownerId?: string } | null;
+    if (existing && (existingPackage?.product !== 'wugga-studio' || existingPackage.tenantId !== tenantId || existingPackage.ownerId !== ownerId)) return json({ error: 'Episode id is already reserved and cannot be overwritten by another tenant or owner.' }, 409);
     const project = await saveProject(env, {
       id,
       brief: body.episode.logline,
-      packageData: { product: 'wugga-studio', schema: 'izakhono.wugga.episode.v1', tenantId: body.tenantId, ownerId: body.ownerId, episode: body.episode },
+      packageData: { product: 'wugga-studio', schema: 'izakhono.wugga.episode.v1', tenantId, ownerId, episode: body.episode },
     });
     return json({ status: 'saved', project, issues }, 201);
   }
@@ -52,7 +54,12 @@ export async function handleWuggaApi(request: Request, env: WuggaEnv): Promise<R
     const id = decodeURIComponent(match[1]);
     const project = await getProject(env, id.startsWith('wugga-') ? id : `wugga-${id}`);
     if (!project || !(project.packageData as { product?: string } | null)?.product || (project.packageData as { product: string }).product !== 'wugga-studio') return json({ error: 'Wugga episode not found.' }, 404);
-    const episode = (project.packageData as { episode?: WuggaEpisode }).episode;
+    const storedPackage = project.packageData as { episode?: WuggaEpisode; tenantId?: string; ownerId?: string };
+    const tenantId = request.headers.get('x-fortress-tenant-id');
+    const ownerId = request.headers.get('x-fortress-principal-id');
+    if (!tenantId || storedPackage.tenantId !== tenantId) return json({ error: 'FORTRESS tenant isolation denied access to this episode.' }, 404);
+    if (!ownerId || storedPackage.ownerId !== ownerId) return json({ error: 'FORTRESS owner isolation denied access to this episode.' }, 404);
+    const episode = storedPackage.episode;
     if (!episode) return json({ error: 'Stored project has no Wugga episode.' }, 409);
     if (request.method === 'GET' && !match[2]) return json({ episode, issues: validateWuggaEpisode(episode) });
     if (request.method === 'POST' && match[2]) {
