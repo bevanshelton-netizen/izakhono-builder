@@ -60,10 +60,12 @@ export class NativeBuilderQueue {
           detail: job.platformStack.blockers.join("; ") || "Platform stack is not production-ready.",
         }],
       };
-    } else try {
-      outcome = await this.processor(job);
-    } catch (error) {
-      outcome = { ok: false, summary: error instanceof Error ? error.message : String(error), checks: [{ name: "processor", passed: false, detail: "Processor reported an error." }] };
+    } else {
+      try {
+        outcome = await this.processor(job);
+      } catch (error) {
+        outcome = { ok: false, summary: error instanceof Error ? error.message : String(error), checks: [{ name: "processor", passed: false, detail: "Processor reported an error." }] };
+      }
     }
 
     const passed = outcome.ok && outcome.checks.length > 0 && outcome.checks.every(check => check.passed);
