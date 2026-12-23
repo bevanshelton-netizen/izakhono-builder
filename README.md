@@ -37,6 +37,8 @@ The native Builder now includes a provider-neutral local-model adapter (Ollama-c
 
 ## Sovereign platform stack
 
+The native Builder now attaches a tenant-scoped sovereign platform plan to build jobs when `tenantId` and `applicationKind` are supplied. Requested services, dependency order, security defaults, blockers and readiness travel with the job. Payment gateway readiness is deliberately resolved only by trusted server-side adapters; customer request data cannot assert that a gateway is configured. See `npm run native-builder:test` and `npm run native-builder:typecheck`.
+
 **The customer builds the application. IZAKHONO provides the governed platform underneath it.** Every generated application is composed from a standard service contract covering application runtime, edge and domains, database, identity, private file storage, payments, FORTRESS security, AI, notifications, search, monitoring and backup/recovery.
 
 - tenant isolation, private files, least privilege and audit are default controls
