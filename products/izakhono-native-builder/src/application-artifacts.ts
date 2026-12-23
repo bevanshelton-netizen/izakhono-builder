@@ -53,6 +53,33 @@ function pageHtml(blueprint: ApplicationBlueprint, pageId: string, linkPrefix = 
   ].join("\n");
 }
 
+function indexPreviewHtml(blueprint: ApplicationBlueprint): string {
+  const links = blueprint.pages.map(item =>
+    '<a href="#' + safeFilePart(item.id) + '">' + escapeHtml(item.title) + '</a>'
+  ).join("\\n");
+  const sections = blueprint.pages.map(item =>
+    '<section id="' + safeFilePart(item.id) + '"><p class="eyebrow">' +
+    escapeHtml(item.access) + ' page · ' + escapeHtml(item.route) + '</p><h2>' +
+    escapeHtml(item.title) + '</h2><div class="panel"><p>' + escapeHtml(item.purpose) +
+    '</p><small>Static preview only. Data operations, authentication and integrations are not active.</small></div></section>'
+  ).join("\\n");
+  return [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta http-equiv="Content-Security-Policy" content="default-src \\'none\\'; style-src \\'unsafe-inline\\'; img-src data:; base-uri \\'none\\'; form-action \\'none\\'">',
+    "<title>" + escapeHtml(blueprint.name) + " · IZAKHONO Preview</title>",
+    "<style>body{font:16px/1.6 system-ui,sans-serif;max-width:960px;margin:3rem auto;padding:0 1.25rem;background:#0a1422;color:#f5f7fb}nav{display:flex;gap:1rem;flex-wrap:wrap;border-bottom:1px solid #405267;padding:1rem 0;position:sticky;top:0;background:#0a1422}a{color:#75e0c0}section{padding:2rem 0;border-bottom:1px solid #405267}.eyebrow{color:#75e0c0;text-transform:uppercase;letter-spacing:.12em;font-size:.75rem}.panel{padding:1.5rem;border:1px solid #405267;border-radius:1rem;background:#122338}small{color:#a9b8c8}</style>",
+    "</head><body>",
+    "<header><small>IZAKHONO APPLICATION PREVIEW · " + escapeHtml(blueprint.kind.toUpperCase()) + "</small><h1>" + escapeHtml(blueprint.name) + "</h1></header>",
+    "<nav aria-label=\\"Application pages\\">" + links + "</nav>",
+    sections,
+    "<footer><small>Tenant-isolated blueprint · Private by default · Not a production deployment</small></footer>",
+    "</body></html>",
+    "",
+  ].join("\\n");
+}
+
 /** Produce reviewable manifests and static preview pages from a validated blueprint. */
 export function compileApplicationBlueprint(blueprint: ApplicationBlueprint): ApplicationArtifactBundle {
   const errors = validateApplicationBlueprint(blueprint);
@@ -78,7 +105,7 @@ export function compileApplicationBlueprint(blueprint: ApplicationBlueprint): Ap
   for (const item of blueprint.pages) {
     files["preview/pages/" + safeFilePart(item.id) + ".html"] = pageHtml(blueprint, item.id);
   }
-  files["preview/index.html"] = pageHtml(blueprint, blueprint.pages[0].id, "./pages/");
+  files["preview/index.html"] = indexPreviewHtml(blueprint);
   return {
     schema: "izakhono.application-artifacts/v1",
     applicationId: blueprint.applicationId,
