@@ -1,3 +1,4 @@
+// Explicit .mts extension keeps this test in native ESM mode on Node 22.
 import { strict as assert } from "node:assert";
 import { createApplicationBlueprint } from "./application-factory.js";
 import { compileApplicationBlueprint } from "./application-artifacts.js";
