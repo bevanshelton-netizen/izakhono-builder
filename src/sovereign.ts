@@ -788,6 +788,19 @@ const MODULE_EDITOR_SCRIPT = `<script>
       tab.document.close();
     }
   };
+  window.downloadNativeMigration=async function(id){
+    try{
+      const data=await api('/api/projects/'+encodeURIComponent(id)+'/application-artifacts');
+      const sql=data?.artifacts?.files?.['database/migrations/0001_initial.sql'];
+      if(typeof sql!=='string'||!sql.startsWith('-- IZAKHONO generated migration'))throw new Error('No generated schema migration is available yet. Run Build Anything for this project first.');
+      const blob=new Blob([sql],{type:'text/plain;charset=utf-8'});
+      const href=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=href;link.download='izakhono-'+String(id).replace(/[^a-z0-9_-]/gi,'-')+'-initial-migration.sql';
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(function(){URL.revokeObjectURL(href)},1000);
+    }catch(e){alert(e.message||'Unable to download schema migration.')}
+  };
   function ensureNativePreviewButtons(){
     const cards=Array.from(document.querySelectorAll('#projects .project'));
     const projects=Array.from(state.projects.values());
@@ -797,6 +810,11 @@ const MODULE_EDITOR_SCRIPT = `<script>
       const button=document.createElement('button');
       button.className='btn';button.type='button';button.textContent='Preview generated app';button.setAttribute('data-native-preview','1');
       button.addEventListener('click',function(){window.previewNativeApplication(p.id)});actions.appendChild(button);
+      if(!actions.querySelector('[data-native-migration]')){
+        const migrationButton=document.createElement('button');
+        migrationButton.className='btn';migrationButton.type='button';migrationButton.textContent='Download schema draft';migrationButton.setAttribute('data-native-migration','1');
+        migrationButton.addEventListener('click',function(){window.downloadNativeMigration(p.id)});actions.appendChild(migrationButton);
+      }
     });
   }
   function ensurePaymentButtons(){
