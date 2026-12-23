@@ -56,3 +56,10 @@ IZAKHONO Builder / NODE01 software execution fabric
 - Project metadata still reports `live: false`; only the verified Vercel project domain `the-business-of-music.vercel.app` is attached; no custom domain is listed.
 - Public web reader could not open the Vercel domain, so public accessibility, checkout, authenticated access and digital fulfilment are not verified.
 - Next book task: inspect the app's checkout, iKhokha payment verification, delivery entitlement and file-download flow in source; test with non-financial sandbox fixtures only. Never trigger a real payment or send a buyer fulfilment message during verification.
+
+
+## CI and regression-test wiring
+- GitHub Actions run `51377201870` (`IZAKHONO Continuous Execution`) completed successfully on commit `e191b8d0f45f6f9bf69c8674d011b65373944173`. Its steps passed: credits-free native execution, native-only Builder routing, local model runtime contract/provisioner, native Builder end-to-end tests, NODE registry freshness, owned NODE failover, KORA workload/routing gates, retry backoff, continuous execution and state persistence.
+- The successful run did not execute the new `registry:supervisor-test` suite. The separate `NODE01 Architecture Invariant` run `51377201984` remained queued at last inspection.
+- Updated `.github/workflows/ci.yml` in this feature branch to include `feat/sovereign-platform-stack` in push triggers and run `npm run registry:supervisor-test`. Commit: `e45ba63b42e339e9d65a0bf8b9e3ae03ebc85894`.
+- No CI run or test result for the new CI change was visible at checkpoint time; the targeted regression suite remains pending verification.
