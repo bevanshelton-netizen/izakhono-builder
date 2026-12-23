@@ -209,11 +209,15 @@ export function validateApplicationBlueprint(blueprint: ApplicationBlueprint): s
     if (item.tenantScoped !== true) errors.push(`Entity ${item.name} is not tenant-scoped.`);
     if (!item.fields.some(field => field.name === "id" && field.type === "id")) errors.push(`Entity ${item.name} is missing its id field.`);
     const fieldNames = new Set<string>();
+    const sqlColumnNames = new Set<string>(["id", "tenant_id"]);
     for (const field of item.fields) {
       if (!identifierPattern.test(field.name)) errors.push(`Field name is not a safe SQL identifier: ${item.name}.${field.name}`);
       if (field.name === "tenant_id") errors.push(`Entity ${item.name} cannot override the reserved tenant_id field.`);
       if (fieldNames.has(field.name)) errors.push(`Duplicate field: ${item.name}.${field.name}`);
       fieldNames.add(field.name);
+      const sqlName = field.name === "createdAt" ? "created_at" : field.name === "updatedAt" ? "updated_at" : field.name;
+      if (sqlColumnNames.has(sqlName) && field.name !== "id") errors.push(`Duplicate database column: ${item.name}.${sqlName}`);
+      sqlColumnNames.add(sqlName);
     }
   }
   if (!blueprint.security.tenantIsolation || !blueprint.security.denyByDefault || !blueprint.security.serverSideSecretsOnly) errors.push("Required security defaults are disabled.");
