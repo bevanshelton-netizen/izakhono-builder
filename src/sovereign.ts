@@ -19,7 +19,7 @@ import {
   listInternalRepository,
   readInternalRepositoryCommit,
 } from './internal-repository';
-import { createApplicationBlueprint } from '../products/izakhono-native-builder/src/application-factory';
+import { createApplicationBlueprint, inferApplicationKindFromBrief } from '../products/izakhono-native-builder/src/application-factory';
 import { compileApplicationBlueprint } from '../products/izakhono-native-builder/src/application-artifacts';
 import type { ApplicationKind } from '../products/izakhono-native-builder/src/platform-stack';
 
@@ -379,17 +379,6 @@ async function uniqueBuildSlug(env: any, desired: string): Promise<string> {
   return ('build-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12)).toLowerCase();
 }
 
-function inferNativeApplicationKind(prompt: string, target: string): ApplicationKind {
-  const text = prompt.toLowerCase();
-  if (/marketplace|multi[ -]?vendor|vendor platform/.test(text)) return 'marketplace';
-  if (/online store|e[ -]?commerce|shopping cart|product catalogue|sell products|checkout/.test(text)) return 'commerce';
-  if (/school|learner|student|course|training|education|enrolment|enrollment/.test(text)) return 'education';
-  if (/mobile app|android app|ios app|phone app|pwa/.test(text)) return 'mobile-app';
-  if (/enterprise|erp|large organisation|large organization/.test(text)) return 'enterprise';
-  if (target === 'website') return 'website';
-  return 'business-system';
-}
-
 async function projectApplicationArtifactsRoute(req: Request, env: any, url: URL): Promise<Response | null> {
   const match = url.pathname.match(/^\/api\/projects\/([^/]+)\/application-artifacts$/);
   if (!match || req.method !== 'GET') return null;
@@ -468,7 +457,7 @@ async function buildAnythingRoute(req: Request, env: any, url: URL): Promise<Res
   let applicationBlueprint: any;
   let applicationArtifacts: any;
   try {
-    const applicationKind = inferNativeApplicationKind(prompt, target);
+    const applicationKind = inferApplicationKindFromBrief(prompt, target);
     const tenantId = String(createdData.tenant_id || createdData.organisation_id || createdData.organization_id || createdData.owner_id || projectId);
     applicationBlueprint = createApplicationBlueprint({
       applicationId: projectId,
