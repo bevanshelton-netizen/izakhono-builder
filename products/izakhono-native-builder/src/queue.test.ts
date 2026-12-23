@@ -7,7 +7,7 @@ class FakeStatement implements QueueDbStatement {
   constructor(private readonly sql: string, private readonly db: FakeDb) {}
   bind(...values: unknown[]): QueueDbStatement { this.values = values; return this; }
   async first<T>(): Promise<T | null> {
-    return this.sql.startsWith("SELECT id, payload_json") ? this.db.row as T : null;
+    return this.sql.startsWith("SELECT id, payload_json") ? this.db.row as unknown as T : null;
   }
   async run(): Promise<{ meta?: { changes?: number } }> {
     this.db.writes.push({ sql: this.sql, values: this.values });
