@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test native Builder, application factory and platform planner
+      - name: Run ESM native Builder, application factory and platform planner tests
         run: npm run native-builder:test
       - name: Typecheck native Builder, persistence and queue
         run: npm run native-builder:typecheck
