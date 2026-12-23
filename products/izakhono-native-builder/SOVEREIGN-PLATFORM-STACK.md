@@ -50,5 +50,12 @@ The blueprint is attached to the native build job and carried through the queue 
 
 Run `npm run native-builder:test` to test the application factory, artifact compiler, planner, job lifecycle and queue gate. Run `npm run native-builder:typecheck` for the production modules.
 
+
+## Build Anything integration
+
+The owner-authorized `POST /api/build-anything` flow now invokes the native application factory after the existing controlled Builder autopilot has produced its release candidate. It deterministically maps the brief to a supported application kind, creates a tenant-scoped blueprint, compiles static preview artifacts, and persists both into the project's existing `build_recipe_json` without replacing the autopilot-generated release evidence. A compact `application.blueprint.generated` event records the schema, kind and artifact counts.
+
+Owners can retrieve the structured blueprint and preview files through `GET /api/projects/:id/application-artifacts`. The route checks owner authorization, returns no-store JSON and explicitly marks the package as `static-preview-scaffold` with `production_ready: false`. It does not expose a public endpoint or claim that generated forms, database operations, authentication or integrations are active.
+
 ## NODE identity
 **NODE01 IS SOFTWARE.** It is the stable logical IZAKHONO software identity. Execution environments are separate, replaceable substrates. This platform stack must never redefine NODE01 as a server, machine, host or hardware resource.
