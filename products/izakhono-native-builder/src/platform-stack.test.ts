@@ -1,0 +1,25 @@
+import { strict as assert } from "node:assert";
+import { createPlatformStackPlan, PlatformStackError, type PlatformServiceId } from "./platform-stack.js";
+const base=createPlatformStackPlan({applicationId:"school-portal",tenantId:"tenant-school-01",kind:"education"});
+assert.equal(base.securityDefaults.tenantIsolation,true);
+assert.equal(base.securityDefaults.privateFiles,true);
+assert.equal(base.securityDefaults.secretsInBrowser,false);
+assert.equal(base.securityDefaults.publicReleaseByDefault,false);
+assert.ok(base.executionOrder.indexOf("database")<base.executionOrder.indexOf("identity"));
+assert.ok(base.executionOrder.indexOf("identity")<base.executionOrder.indexOf("security"));
+assert.ok(base.executionOrder.includes("backup-recovery"));
+assert.equal(base.readiness,"adapters_required");
+const commerce=createPlatformStackPlan({applicationId:"merchant-store",tenantId:"tenant-merchant-01",kind:"commerce",features:["payments","ai-runtime","notifications"],paymentGatewayConfigured:false});
+assert.ok(!commerce.executionOrder.includes("payments"));
+assert.ok(commerce.blockers.some(item=>item.includes("no approved gateway")));
+assert.ok(commerce.executionOrder.includes("ai-runtime"));
+assert.ok(commerce.executionOrder.includes("notifications"));
+assert.equal(commerce.approvalRequired,true);
+const approved=createPlatformStackPlan({applicationId:"merchant-store",tenantId:"tenant-merchant-01",kind:"commerce",features:["payments"],paymentGatewayConfigured:true});
+assert.ok(approved.executionOrder.includes("payments"));
+assert.ok(approved.executionOrder.indexOf("security")<approved.executionOrder.indexOf("payments"));
+assert.equal(approved.approvalRequired,true);
+assert.throws(()=>createPlatformStackPlan({applicationId:" ",tenantId:"tenant-01",kind:"website"}),(e:unknown)=>e instanceof PlatformStackError&&e.code==="INVALID_SCOPE");
+const ids:PlatformServiceId[]=["app-runtime","edge-routing","database","identity","file-storage","security","payments","ai-runtime","notifications","search","observability","backup-recovery"];
+for(const id of ids){const plan=createPlatformStackPlan({applicationId:`app-${id}`,tenantId:"tenant-isolated",kind:"enterprise",features:[id],paymentGatewayConfigured:true});assert.ok(plan.executionOrder.includes(id));}
+console.log("IZAKHONO platform stack planner: all tests passed.");
