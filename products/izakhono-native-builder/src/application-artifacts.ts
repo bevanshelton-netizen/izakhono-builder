@@ -113,7 +113,9 @@ export function compileDatabaseMigration(blueprint: ApplicationBlueprint): strin
     "",
   ];
   for (const entity of blueprint.entities) {
-    const table = "app_" + safeFilePart(blueprint.applicationId).replace(/-/g, "_") + "_" + safeFilePart(entity.name).replace(/-/g, "_");
+    const appPart = safeFilePart(blueprint.applicationId).replace(/-/g, "_").slice(0, 24);
+    const entityPart = safeFilePart(entity.name).replace(/-/g, "_").slice(0, 24);
+    const table = "app_" + appPart + "_" + entityPart;
     const columns = [
       quoteIdentifier("id") + " TEXT PRIMARY KEY NOT NULL",
       quoteIdentifier("tenant_id") + " TEXT NOT NULL",
@@ -160,7 +162,7 @@ export function compileApplicationBlueprint(blueprint: ApplicationBlueprint): Ap
     "platform-requirements.json": json(blueprint.platformFeatures),
     "acceptance-criteria.json": json(blueprint.acceptanceCriteria),
     "database/schema-manifest.json": json(blueprint.entities.map(entity => ({
-      table: "app_" + safeFilePart(blueprint.applicationId).replace(/-/g, "_") + "_" + safeFilePart(entity.name).replace(/-/g, "_"),
+      table: "app_" + safeFilePart(blueprint.applicationId).replace(/-/g, "_").slice(0, 24) + "_" + safeFilePart(entity.name).replace(/-/g, "_").slice(0, 24),
       tenantColumn: "tenant_id",
       tenantScoped: true,
       fields: entity.fields,
