@@ -31,3 +31,12 @@ IZAKHONO Builder / NODE01 software execution fabric
 2. If the two required settings are present, call `/workers/status` and verify `executor.ready=true`; if absent, prepare the exact configuration change without inventing or exposing credentials.
 3. Run `npm run registry:supervisor-test` in CI and capture the result before promoting any code.
 4. Continue with IZAKHONO ONE authenticated customer journeys, then Kora reconciliation/testing. Do not restore inactive databases or incur costs without approval.
+
+
+## Kora follow-on inspection
+- Public homepage `https://streamkoraafrica.com/` opened successfully; partner page `/partner-with-kora` also opened.
+- Partner page advertises channel partner revenue sharing under a current Partner Channel Agreement, but does not publicly specify the 90/10 split.
+- Latest Kora Vercel deployment inspected: `dpl_yURCR1FnPhne96qwRefAgxvBRz5N`, READY but `target: null` (preview/non-production). Latest identified production deployment: `dpl_Hw8gnqXk7Yi2uaKYxmSmZZT8obgY`, READY, commit `97473dbb408a2b8433c9941fd221d7f593f9dd81`.
+- Kora project metadata currently reports `live: false` even though its custom domain is verified and the public homepage responds. Do not equate Vercel READY or verified domain with full product acceptance.
+- Registration route could not be inspected with the public web reader; authentication, watchlist, playback, creator onboarding, royalty calculations and actual settlement remain unverified.
+- Next Kora task: inspect the current partner agreement and internal royalty/ledger implementation; verify the 90/10 allocation with tests and sample calculations without initiating payouts or changing terms.
