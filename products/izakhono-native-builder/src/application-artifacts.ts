@@ -28,11 +28,11 @@ function safeFilePart(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "page";
 }
 
-function pageHtml(blueprint: ApplicationBlueprint, pageId: string): string {
+function pageHtml(blueprint: ApplicationBlueprint, pageId: string, linkPrefix = "./"): string {
   const current = blueprint.pages.find(item => item.id === pageId);
   if (!current) throw new Error("Application page not found.");
   const links = blueprint.pages.map(item =>
-    '<a href="./' + safeFilePart(item.id) + '.html">' + escapeHtml(item.title) + '</a>'
+    '<a href="' + linkPrefix + safeFilePart(item.id) + '.html">' + escapeHtml(item.title) + '</a>'
   ).join("\n");
   return [
     "<!doctype html>",
@@ -78,7 +78,7 @@ export function compileApplicationBlueprint(blueprint: ApplicationBlueprint): Ap
   for (const item of blueprint.pages) {
     files["preview/pages/" + safeFilePart(item.id) + ".html"] = pageHtml(blueprint, item.id);
   }
-  files["preview/index.html"] = pageHtml(blueprint, blueprint.pages[0].id);
+  files["preview/index.html"] = pageHtml(blueprint, blueprint.pages[0].id, "./pages/");
   return {
     schema: "izakhono.application-artifacts/v1",
     applicationId: blueprint.applicationId,
