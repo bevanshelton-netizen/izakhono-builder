@@ -2,7 +2,7 @@ name: IZAKHONO Builder CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/sovereign-platform-stack]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -68,6 +68,9 @@ jobs:
           docker compose -f internal/node01-command-gateway/docker-compose.yml config >/tmp/izakhono-node01-compose.yml
           docker compose -f internal/node01-command-gateway/docker-compose.yml build
           echo '[PASS] Command Gateway, CONTROL/NODE source contract, compose topology and container build are valid.'
+
+      - name: Validate registry worker supervisor and executor contracts
+        run: npm run registry:supervisor-test
 
       - name: Validate generated Worker asset contract
         shell: bash
