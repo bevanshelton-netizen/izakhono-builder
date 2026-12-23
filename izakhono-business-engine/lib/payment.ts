@@ -1,4 +1,4 @@
-import { dbFetch } from '@/lib/server-db';
+import { dbFetch } from './server-db';
 
 type Plan = 'START' | 'GROW' | 'PRO' | 'ENTERPRISE';
 
