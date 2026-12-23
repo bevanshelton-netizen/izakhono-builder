@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createVenturePlan } from "@/lib/venture-workflow";
+import { createVenturePlan } from "../../../lib/venture-workflow";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
