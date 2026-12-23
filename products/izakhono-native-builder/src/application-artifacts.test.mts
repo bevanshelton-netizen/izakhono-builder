@@ -22,6 +22,8 @@ assert.ok(artifacts.files["platform-requirements.json"]);
 assert.ok(artifacts.files["preview/index.html"]);
 assert.ok(artifacts.files["preview/pages/storefront.html"]);
 assert.ok(artifacts.files["preview/index.html"].includes("Shelton &lt;Store&gt;"));
+assert.ok(artifacts.files["preview/index.html"].includes('href="./pages/catalogue.html"') || artifacts.files["preview/index.html"].includes('href="./pages/storefront.html"'));
+assert.ok(artifacts.files["preview/pages/storefront.html"].includes('href="./storefront.html"'));
 assert.ok(!artifacts.files["preview/index.html"].includes("<Store>"));
 assert.ok(artifacts.warnings.some(item => item.includes("not active")));
 const tampered = { ...blueprint, security: { ...blueprint.security, tenantIsolation: false as true } };
