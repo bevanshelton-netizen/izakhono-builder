@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { dbFetch } from "@/lib/server-db";
-import { createVenturePlan } from "@/lib/venture-workflow";
-import { requireVerifiedOwner } from "@/lib/owner-auth";
+import { dbFetch } from "../../../lib/server-db";
+import { createVenturePlan } from "../../../lib/venture-workflow";
+import { requireVerifiedOwner } from "../../../lib/owner-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,11 +36,35 @@ export async function POST(request: Request) {
     }
 
     const existing = await dbFetch(
-      `business_engine_workspaces?select=id,slug&business_email=eq.${encodeURIComponent(businessEmail)}&limit=1`,
+      `business_engine_workspaces?select=id,slug,owner_user_id&business_email=eq.${encodeURIComponent(businessEmail)}&limit=1`,
     );
     let workspace = Array.isArray(existing) ? existing[0] : null;
+    if (workspace && workspace.owner_user_id && workspace.owner_user_id !== ownerId) {
+      return NextResponse.json({ ok: false, error: "workspace_owned_by_another_verified_account" }, { status: 403 });
+    }
+    if (workspace && !workspace.owner_user_id) {
+      const claimed = await dbFetch(
+        `business_engine_workspaces?id=eq.${encodeURIComponent(workspace.id)}&owner_user_id=is.null`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ owner_user_id: ownerId }),
+        },
+      );
+      if (Array.isArray(claimed) && claimed[0]) {
+        workspace = claimed[0];
+      } else {
+        const refreshed = await dbFetch(
+          `business_engine_workspaces?select=id,slug,owner_user_id&id=eq.${encodeURIComponent(workspace.id)}&limit=1`,
+        );
+        workspace = Array.isArray(refreshed) ? refreshed[0] : null;
+        if (workspace?.owner_user_id !== ownerId) {
+          return NextResponse.json({ ok: false, error: "workspace_ownership_conflict" }, { status: 409 });
+        }
+      }
+    }
     if (!workspace) {
-      const created = await dbFetch("business_engine_workspaces?select=id,slug", {
+      const created = await dbFetch("business_engine_workspaces?select=id,slug,owner_user_id", {
         method: "POST",
         headers: { Prefer: "return=representation" },
         body: JSON.stringify({
@@ -52,7 +76,9 @@ export async function POST(request: Request) {
       });
       workspace = Array.isArray(created) ? created[0] : null;
     }
-    if (!workspace?.id) throw new Error("Workspace creation did not return an identifier.");
+    if (!workspace?.id || workspace.owner_user_id !== ownerId) {
+      throw new Error("Workspace ownership could not be verified.");
+    }
 
     const jobRows = await dbFetch("business_engine_jobs?select=id", {
       method: "POST",

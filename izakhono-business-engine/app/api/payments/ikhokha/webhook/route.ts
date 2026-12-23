@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { dbFetch } from '@/lib/server-db';
+import { dbFetch } from '../../../../../lib/server-db';
 
 function verifySignature(rawBody: string, timestamp: string, signature: string, secret: string) {
   if (!timestamp || !signature || !secret) return false;
