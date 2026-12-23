@@ -49,6 +49,13 @@ assert.ok(aiCrmFeatures.includes("notifications"));
 
 const broken = { ...school, pages: [...school.pages, { ...school.pages[0] }] };
 assert.ok(validateApplicationBlueprint(broken).some(item => item.includes("Duplicate route")));
+const unsafeField = {
+  ...school,
+  entities: school.entities.map((item, index) => index === 0
+    ? { ...item, fields: [...item.fields, { name: "bad-name", type: "string" as const, required: false }] }
+    : item),
+};
+assert.ok(validateApplicationBlueprint(unsafeField).some(item => item.includes("safe SQL identifier")));
 
 assert.match(applicationBlueprintFileName("SheltonAir Freight & Cargo"), /^application-sheltonair-freight-cargo\.blueprint\.json$/);
 assert.throws(() => createApplicationBlueprint({
