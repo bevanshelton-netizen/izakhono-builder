@@ -34,5 +34,21 @@ The repository contains foundations for application runtime, database, object st
 
 The native stack planner is an executable dependency/readiness contract. It reports adapter work and blocks payment activation when no approved gateway is configured. It does not provision infrastructure or claim production deployment.
 
+## Application factory
+
+The native application factory turns a scoped natural-language brief into a structured, reviewable `izakhono.application-blueprint/v1` artifact before provisioning. It currently defines starting blueprints for websites, mobile apps, business systems, marketplaces, education systems, commerce and enterprise applications.
+
+Each blueprint contains:
+- Explicit routes and access classification (public or authenticated).
+- Tenant-scoped data entities and typed fields.
+- Standard owner, administrator, member and viewer roles.
+- Business workflows with triggers, ordered steps and approval requirements.
+- Platform service requirements inferred from application type and stated intent.
+- Security defaults and acceptance criteria, including server-verified payment confirmation.
+
+The blueprint is attached to the native build job and carried through the queue worker. It is a draft specification, not a claim that screens, schemas or production services have already been provisioned. Provisioning adapters must consume the validated blueprint in a later stage. Customer brief text is treated as data; the factory does not execute it as code.
+
+Run `npm run native-builder:test` to test the application factory alongside the planner, job lifecycle and queue gate. Run `npm run native-builder:typecheck` for the production modules.
+
 ## NODE identity
 **NODE01 IS SOFTWARE.** It is the stable logical IZAKHONO software identity. Execution environments are separate, replaceable substrates. This platform stack must never redefine NODE01 as a server, machine, host or hardware resource.
