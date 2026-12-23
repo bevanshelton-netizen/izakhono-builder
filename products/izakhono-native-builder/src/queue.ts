@@ -1,3 +1,4 @@
+import type { ApplicationBlueprint } from "./application-factory.js";
 import type { PlatformStackPlan } from "./platform-stack.js";
 export interface QueueDbStatement {
   bind(...values: unknown[]): QueueDbStatement;
@@ -15,6 +16,7 @@ export type QueueJob = {
   requiresApproval: boolean;
   approvedBy?: string;
   platformStack?: PlatformStackPlan;
+  applicationBlueprint?: ApplicationBlueprint;
   events: Array<{ at: string; status: string; detail: string }>;
   createdAt: string;
   updatedAt: string;
