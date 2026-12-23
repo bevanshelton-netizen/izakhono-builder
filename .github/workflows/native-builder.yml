@@ -9,7 +9,7 @@ on:
   push:
     branches:
       - main
-      - "feat/sovereign-platform-stack"
+      - "feat/sovereign-platform-stack-v2"
     paths:
       - "products/izakhono-native-builder/**"
       - "package.json"
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test native Builder and platform planner
+      - name: Test native Builder, application factory and platform planner
         run: npm run native-builder:test
       - name: Typecheck native Builder, persistence and queue
         run: npm run native-builder:typecheck
