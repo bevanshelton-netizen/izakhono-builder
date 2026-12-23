@@ -28,5 +28,5 @@ jobs:
           node-version: 22
       - name: Test native Builder and platform planner
         run: npm run native-builder:test
-      - name: Typecheck native Builder core
-        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext products/izakhono-native-builder/src/platform-stack.ts products/izakhono-native-builder/src/index.ts
+      - name: Typecheck native Builder, persistence and queue
+        run: npm run native-builder:typecheck
