@@ -1,0 +1,94 @@
+/**
+ * Safe, deterministic compiler from a validated application blueprint to
+ * portable preview/scaffold artifacts. No customer text is executed.
+ */
+import {
+  validateApplicationBlueprint,
+  type ApplicationBlueprint,
+} from "./application-factory.js";
+
+export interface ApplicationArtifactBundle {
+  schema: "izakhono.application-artifacts/v1";
+  applicationId: string;
+  tenantId: string;
+  status: "preview_scaffold";
+  files: Record<string, string>;
+  warnings: string[];
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char] as string);
+}
+function json(value: unknown): string {
+  return JSON.stringify(value, null, 2) + "\n";
+}
+function safeFilePart(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "page";
+}
+
+function pageHtml(blueprint: ApplicationBlueprint, pageId: string): string {
+  const current = blueprint.pages.find(item => item.id === pageId);
+  if (!current) throw new Error("Application page not found.");
+  const links = blueprint.pages.map(item =>
+    '<a href="./' + safeFilePart(item.id) + '.html">' + escapeHtml(item.title) + '</a>'
+  ).join("\n");
+  return [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">',
+    "<title>" + escapeHtml(current.title) + " · " + escapeHtml(blueprint.name) + "</title>",
+    "<style>body{font:16px/1.6 system-ui,sans-serif;max-width:960px;margin:3rem auto;padding:0 1.25rem;background:#0a1422;color:#f5f7fb}nav{display:flex;gap:1rem;flex-wrap:wrap;border-bottom:1px solid #405267;padding:1rem 0}a{color:#75e0c0}main{padding:3rem 0}.eyebrow{color:#75e0c0;text-transform:uppercase;letter-spacing:.12em;font-size:.75rem}.panel{padding:1.5rem;border:1px solid #405267;border-radius:1rem;background:#122338}small{color:#a9b8c8}</style>",
+    "</head><body>",
+    "<header><small>IZAKHONO APPLICATION PREVIEW · " + escapeHtml(blueprint.kind.toUpperCase()) + "</small><h1>" + escapeHtml(blueprint.name) + "</h1></header>",
+    "<nav aria-label=\"Application pages\">" + links + "</nav>",
+    "<main><p class=\"eyebrow\">" + escapeHtml(current.access) + " page · " + escapeHtml(current.route) + "</p>",
+    "<h2>" + escapeHtml(current.title) + "</h2>",
+    '<section class="panel"><p>' + escapeHtml(current.purpose) + "</p><small>This is a generated preview scaffold. Data operations, authentication and integrations are not active in this preview.</small></section>",
+    "</main><footer><small>Tenant-isolated blueprint · Private by default · Not a production deployment</small></footer>",
+    "</body></html>",
+    "",
+  ].join("\n");
+}
+
+/** Produce reviewable manifests and static preview pages from a validated blueprint. */
+export function compileApplicationBlueprint(blueprint: ApplicationBlueprint): ApplicationArtifactBundle {
+  const errors = validateApplicationBlueprint(blueprint);
+  if (errors.length) throw new Error("Application blueprint validation failed: " + errors.join(" "));
+  const files: Record<string, string> = {
+    "application.json": json({
+      schema: blueprint.schema,
+      applicationId: blueprint.applicationId,
+      tenantId: blueprint.tenantId,
+      kind: blueprint.kind,
+      name: blueprint.name,
+      brief: blueprint.brief,
+      status: blueprint.status,
+    }),
+    "routes.json": json(blueprint.pages),
+    "data-model.json": json(blueprint.entities),
+    "access-control.json": json({ roles: blueprint.roles, security: blueprint.security }),
+    "workflows.json": json(blueprint.workflows),
+    "platform-requirements.json": json(blueprint.platformFeatures),
+    "acceptance-criteria.json": json(blueprint.acceptanceCriteria),
+    "preview/styles.css": "body{font-family:system-ui,sans-serif}\n",
+  };
+  for (const item of blueprint.pages) {
+    files["preview/pages/" + safeFilePart(item.id) + ".html"] = pageHtml(blueprint, item.id);
+  }
+  files["preview/index.html"] = pageHtml(blueprint, blueprint.pages[0].id);
+  return {
+    schema: "izakhono.application-artifacts/v1",
+    applicationId: blueprint.applicationId,
+    tenantId: blueprint.tenantId,
+    status: "preview_scaffold",
+    files,
+    warnings: [
+      "Preview pages are static scaffolds; form submission and business operations are not active.",
+      "Authentication, database migrations, payment and notification adapters must be provisioned and tested before production.",
+      "Production deployment is not performed by this compiler.",
+    ],
+  };
+}
