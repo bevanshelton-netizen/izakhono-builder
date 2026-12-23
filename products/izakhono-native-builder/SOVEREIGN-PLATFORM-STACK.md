@@ -12,7 +12,7 @@ This adopts the useful simplicity of Hercules while extending it into a complete
 4. **Data platform** — PostgreSQL, migrations, tenant-scoped access, search and data export.
 5. **Identity** — registration, login, MFA-ready sessions, roles, service identities and tenant membership.
 6. **Files and media** — private object storage, upload policy, signed access, lifecycle and quotas.
-7. **Payments and commerce** — gateway adapters, verified webhooks, idempotency, immutable ledger, refunds and reconciliation.
+7. **Payments and commerce** — reuse the existing IZAKHONO Pay / iKhokha provider, verified webhook guard, payment ledger, refunds and reconciliation foundations. A tenant's gateway is enabled only when a trusted server-side capability resolver confirms its configuration.
 8. **FORTRESS security** — default-deny policy, least privilege, tenant isolation, audit evidence, secrets management and release gates.
 9. **AI and automation** — provider-neutral routing, agents, workflow automation, human approval and usage controls without artificial per-prompt credits.
 10. **Notifications and integrations** — transactional email/SMS and external business integrations through replaceable adapters.
@@ -22,7 +22,7 @@ This adopts the useful simplicity of Hercules while extending it into a complete
 - One coherent platform contract and deterministic dependency plan for every generated app.
 - Tenant isolation from day one, not an optional add-on.
 - Security before commerce; identity and FORTRESS controls precede payment enablement.
-- No fake payment readiness: payments stay disabled until an approved gateway adapter is configured and tested.
+- No fake payment readiness: the existing IZAKHONO payment engine is reused, but payments stay disabled for a tenant until trusted server-side configuration confirms an approved gateway. Customer-supplied request data cannot switch payments on.
 - Private by default: files are private, secrets stay server-side and public release is never the default.
 - Replaceable service adapters without rewriting generated applications.
 - Evidence-gated releases: build, security, backup/restore and end-to-end acceptance evidence before production.
@@ -30,7 +30,7 @@ This adopts the useful simplicity of Hercules while extending it into a complete
 - Owned-first operations; external providers are optional adapters, not permanent dependencies.
 
 ## Delivery and readiness truth
-The repository contains foundations for application runtime, database, object storage, edge, AI runtime and security. Identity, payments and notifications still require production-grade adapters; monitoring and tested backup/restore remain work items. A catalog entry or generated plan is not proof that a service is deployed or operational.
+The repository contains foundations for application runtime, database, object storage, edge, AI runtime, FORTRESS security and the IZAKHONO payment engine (including iKhokha). Identity and notifications still require production-grade adapters; monitoring and tested backup/restore remain work items. Payment credentials and tenant gateway activation are not assumed configured. A catalog entry or generated plan is not proof that a service is deployed or operational.
 
 The native stack planner is an executable dependency/readiness contract. It reports adapter work and blocks payment activation when no approved gateway is configured. It does not provision infrastructure or claim production deployment.
 
