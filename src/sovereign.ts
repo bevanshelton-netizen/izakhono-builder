@@ -771,17 +771,22 @@ const MODULE_EDITOR_SCRIPT = `<script>
     }catch(e){alert(e.message)}
   };
   window.previewNativeApplication=async function(id){
+    const tab=window.open('about:blank','_blank');
+    if(!tab){alert('Allow pop-ups to open the application preview.');return}
+    tab.opener=null;
+    tab.document.write('<!doctype html><title>IZAKHONO Preview</title><p style="font:16px system-ui;padding:2rem">Preparing your private application preview…</p>');
     try{
       const data=await api('/api/projects/'+encodeURIComponent(id)+'/application-artifacts');
       const html=data?.artifacts?.files?.['preview/index.html'];
       if(typeof html!=='string'||!html.startsWith('<!doctype html>'))throw new Error('No generated application preview is available yet. Run Build Anything for this project first.');
-      const tab=window.open('about:blank','_blank');
-      if(!tab)throw new Error('Allow pop-ups to open the application preview.');
-      tab.opener=null;
       tab.document.open();
       tab.document.write(html);
       tab.document.close();
-    }catch(e){alert(e.message||'Unable to open application preview.')}
+    }catch(e){
+      tab.document.open();
+      tab.document.write('<!doctype html><title>Preview unavailable</title><p style="font:16px system-ui;padding:2rem">'+String(e.message||'Unable to open application preview.').replace(/[&<>"]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]})+'</p>');
+      tab.document.close();
+    }
   };
   function ensureNativePreviewButtons(){
     const cards=Array.from(document.querySelectorAll('#projects .project'));
