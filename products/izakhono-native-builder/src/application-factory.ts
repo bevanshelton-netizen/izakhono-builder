@@ -104,7 +104,6 @@ export function inferPlatformFeatures(kind: ApplicationKind, brief: string, requ
   const text = brief.toLowerCase();
   const features = new Set<PlatformServiceId>(requested);
   if (["commerce", "marketplace"].includes(kind)) features.add("payments");
-  if (["education", "business-system", "enterprise", "marketplace", "commerce"].includes(kind)) features.add("notifications");
   if (/(search|find|catalog|directory|discover)/.test(text)) features.add("search");
   if (/(ai|assistant|automation|automate|agent)/.test(text)) features.add("ai-runtime");
   if (/(message|email|sms|notify|notification|reminder)/.test(text)) features.add("notifications");
