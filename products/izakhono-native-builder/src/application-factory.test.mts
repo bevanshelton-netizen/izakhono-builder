@@ -2,9 +2,18 @@ import { strict as assert } from "node:assert";
 import {
   applicationBlueprintFileName,
   createApplicationBlueprint,
+  inferApplicationKindFromBrief,
   inferPlatformFeatures,
   validateApplicationBlueprint,
 } from "./application-factory.js";
+
+assert.equal(inferApplicationKindFromBrief("A multi-vendor marketplace for local sellers"), "marketplace");
+assert.equal(inferApplicationKindFromBrief("An online store with checkout"), "commerce");
+assert.equal(inferApplicationKindFromBrief("A learner portal for courses and enrolment"), "education");
+assert.equal(inferApplicationKindFromBrief("An Android mobile app for field teams"), "mobile-app");
+assert.equal(inferApplicationKindFromBrief("An enterprise ERP for a large organisation"), "enterprise");
+assert.equal(inferApplicationKindFromBrief("A brochure and contact website", "website"), "website");
+assert.equal(inferApplicationKindFromBrief("A CRM for a small company"), "business-system");
 
 const school = createApplicationBlueprint({
   applicationId: "school-portal",
