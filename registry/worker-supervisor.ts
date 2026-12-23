@@ -8,6 +8,16 @@ const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{
 const now=()=>new Date().toISOString();
 const idFor=(source:string,sourceId:string)=>`job:${source}:${sourceId}`;
 
+export function workerExecutorReadiness(handlers?:SupervisorWorkerHandlers){
+ const ready=typeof handlers?.["build-worker"]==="function";
+ return {
+  ready,
+  provider:ready?"github-actions-read-only":"unavailable",
+  reason:ready?null:"runtime_executor_not_configured",
+  requiredConfiguration:ready?[]:["GITHUB_TOKEN","BUILD_ALLOWED_REPOSITORIES"],
+ };
+}
+
 async function ingestDiscovered(db:D1Database){
  const discovered=await discoverBuilderQueue();
  const ingested=[];
@@ -54,7 +64,7 @@ export async function pumpWorkers(db:D1Database,handlers?:SupervisorWorkerHandle
  const ingestion=await ingestDiscovered(db);
  const executed=handlers?await runBuildWorkerCycle(db,handlers):[];
  const advanced=await advanceReadyWorkers(db,25,[]);
- return {ok:true,generatedAt:now(),...ingestion,executed:executed.length,executionResults:executed,advanced:advanced.length,jobs:advanced};
+ return {ok:true,generatedAt:now(),...ingestion,executor:workerExecutorReadiness(handlers),executed:executed.length,executionResults:executed,advanced:advanced.length,jobs:advanced};
 }
 
 export async function workerControl(request:Request,authorized:boolean,db:D1Database,handlers?:SupervisorWorkerHandlers){
@@ -64,7 +74,8 @@ export async function workerControl(request:Request,authorized:boolean,db:D1Data
  if(url.pathname==='/workers/status'&&request.method==='GET'){
   const counts={total:WORKERS.length,low:0,medium:0,high:0,gateRequired:0};
   for(const w of WORKERS){counts[w.risk]++;if(w.humanGate)counts.gateRequired++;}
-  return json({ok:true,catalogReady:true,generatedAt:now(),workerCounts:counts,queue:await supervisorCounts(db)});
+  const executor=workerExecutorReadiness(handlers);
+  return json({ok:true,catalogReady:true,generatedAt:now(),workerCounts:counts,queue:await supervisorCounts(db),executor});
  }
  if(url.pathname==='/workers/queue'&&request.method==='GET'){
   try{return json({ok:true,...await ingestDiscovered(db),queue:await listSupervisorJobs(db)});}catch(error){return json({ok:false,error:String(error)},502);}
