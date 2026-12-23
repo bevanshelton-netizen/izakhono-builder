@@ -49,6 +49,21 @@ assert.ok(!planned.platformStack?.executionOrder.includes("payments"), "payments
 assert.ok(planned.platformStack?.blockers.some(item => item.includes("no approved gateway")));
 assert.equal(planned.requiresApproval, false, "unconfigured payment capability is not activated");
 
+const configuredPaymentCore = new NativeBuilderCore(store, clock, {
+  isPaymentGatewayConfigured: async tenantId => tenantId === "tenant-payments",
+});
+const paymentEnabled = await configuredPaymentCore.requestBuild({
+  projectId: "demo-app",
+  instruction: "Add approved checkout",
+  requestedBy: "owner",
+  risk: "routine",
+  tenantId: "tenant-payments",
+  applicationKind: "commerce",
+  requestedFeatures: ["payments"],
+});
+assert.ok(paymentEnabled.platformStack?.executionOrder.includes("payments"));
+assert.equal(paymentEnabled.requiresApproval, true, "payment capability requires explicit approval");
+
 await assert.rejects(
   () => core.requestBuild({
     projectId: "demo-app", instruction: "Incomplete platform scope", requestedBy: "owner", risk: "routine", tenantId: "tenant-only",
