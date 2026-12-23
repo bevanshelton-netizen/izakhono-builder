@@ -63,3 +63,13 @@ IZAKHONO Builder / NODE01 software execution fabric
 - The successful run did not execute the new `registry:supervisor-test` suite. The separate `NODE01 Architecture Invariant` run `51377201984` remained queued at last inspection.
 - Updated `.github/workflows/ci.yml` in this feature branch to include `feat/sovereign-platform-stack` in push triggers and run `npm run registry:supervisor-test`. Commit: `e45ba63b42e339e9d65a0bf8b9e3ae03ebc85894`.
 - No CI run or test result for the new CI change was visible at checkpoint time; the targeted regression suite remains pending verification.
+
+
+## Follow-up cycle — CI and NODE01 invariant verified
+- On commit `ba1163b3ec118ebe1af45d4a8cf5e074eae248fe`, GitHub Actions run `51377523959` (`IZAKHONO Builder CI`) completed successfully.
+- Job `158738338042` completed successfully. Crucially, step 12, `Validate registry worker supervisor and executor contracts`, passed. This executes the newly wired `npm run registry:supervisor-test` regression suite.
+- NODE01 Architecture Invariant run `51377523898` completed successfully; job `Enforce NODE01 is software` passed. This verifies the architecture guard against treating NODE01 as a physical machine.
+- Continuous execution run `51377523786` was cancelled. Do not count it as a successful execution cycle; investigate its run/job details separately before retrying.
+- FORTRESS root-directory inspection confirmed that neither `apps/compliance-portal` nor `apps/izakhono-financial` exists on SHELTON-FORTRESS main. Existing app directories include `apps/api`, `apps/connect`, `apps/host`, `apps/izakhono-one`, and platform services. The Vercel roots cannot safely be changed to an arbitrary directory: compliance has no matching app directory, and `apps/api` is a Python service, not a verified Next.js financial application.
+- No FORTRESS project settings changed. Exact next FORTRESS action: identify the correct source repository/application for both projects or build the missing applications under their intended product specifications before configuring Vercel roots. Keep the two failing projects non-live until then.
+- Executor diagnostic code and regression tests are now verified by CI, but deployed runtime readiness remains unverified because runtime secret/configuration presence cannot be inspected through the available control-plane tools.
