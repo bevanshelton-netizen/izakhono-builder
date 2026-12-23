@@ -35,6 +35,18 @@ The native Builder now includes a provider-neutral local-model adapter (Ollama-c
 - native containerized runtime with Caddy, CoreDNS, PostgreSQL, MinIO and Valkey baseline
 - FORTRESS security and owner-gated operations
 
+## Sovereign platform stack
+
+**The customer builds the application. IZAKHONO provides the governed platform underneath it.** Every generated application is composed from a standard service contract covering application runtime, edge and domains, database, identity, private file storage, payments, FORTRESS security, AI, notifications, search, monitoring and backup/recovery.
+
+- tenant isolation, private files, least privilege and audit are default controls
+- payment capability stays disabled until an approved gateway adapter is configured
+- services are provider-neutral and replaceable; IZAKHONO-owned services are preferred
+- service dependencies are planned in a deterministic order and release readiness is explicit
+- a plan is not proof of operational deployment; adapters and production evidence remain required
+
+See [Sovereign Platform Stack](products/izakhono-native-builder/SOVEREIGN-PLATFORM-STACK.md), the executable [platform stack planner](products/izakhono-native-builder/src/platform-stack.ts), and run `npm run platform-stack:test`.
+
 ## IZAKHONO Visual Engine
 
 The Visual Engine is a first-class reusable presentation capability rather than a one-off website effect. It provides replaceable adapters for React Three Fiber, shader-gradient rendering, liquid-glass surfaces and liquid-logo motion, with progressive fallbacks for constrained devices and reduced-motion users.
