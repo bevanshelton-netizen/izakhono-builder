@@ -1,3 +1,4 @@
+import type { ApplicationArtifactBundle } from "./application-artifacts.js";
 import type { ApplicationBlueprint } from "./application-factory.js";
 import type { PlatformStackPlan } from "./platform-stack.js";
 export interface QueueDbStatement {
@@ -17,6 +18,7 @@ export type QueueJob = {
   approvedBy?: string;
   platformStack?: PlatformStackPlan;
   applicationBlueprint?: ApplicationBlueprint;
+  applicationArtifacts?: ApplicationArtifactBundle;
   events: Array<{ at: string; status: string; detail: string }>;
   createdAt: string;
   updatedAt: string;
