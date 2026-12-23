@@ -203,9 +203,18 @@ export function validateApplicationBlueprint(blueprint: ApplicationBlueprint): s
     if (routes.has(item.route)) errors.push(`Duplicate route: ${item.route}`);
     routes.add(item.route);
   }
+  const identifierPattern = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
   for (const item of blueprint.entities) {
+    if (!identifierPattern.test(item.name)) errors.push(`Entity name is not a safe SQL identifier: ${item.name}`);
     if (item.tenantScoped !== true) errors.push(`Entity ${item.name} is not tenant-scoped.`);
     if (!item.fields.some(field => field.name === "id" && field.type === "id")) errors.push(`Entity ${item.name} is missing its id field.`);
+    const fieldNames = new Set<string>();
+    for (const field of item.fields) {
+      if (!identifierPattern.test(field.name)) errors.push(`Field name is not a safe SQL identifier: ${item.name}.${field.name}`);
+      if (field.name === "tenant_id") errors.push(`Entity ${item.name} cannot override the reserved tenant_id field.`);
+      if (fieldNames.has(field.name)) errors.push(`Duplicate field: ${item.name}.${field.name}`);
+      fieldNames.add(field.name);
+    }
   }
   if (!blueprint.security.tenantIsolation || !blueprint.security.denyByDefault || !blueprint.security.serverSideSecretsOnly) errors.push("Required security defaults are disabled.");
   if (!blueprint.acceptanceCriteria.length) errors.push("Acceptance criteria are required.");
