@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "products/izakhono-native-builder/**"
+      - "src/sovereign.ts"
       - "package.json"
       - ".github/workflows/native-builder.yml"
   push:
@@ -30,3 +31,5 @@ jobs:
         run: npm run native-builder:test
       - name: Typecheck native Builder, persistence and queue
         run: npm run native-builder:typecheck
+      - name: Validate Build Anything integration syntax and imports
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --noCheck --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/sovereign.ts
