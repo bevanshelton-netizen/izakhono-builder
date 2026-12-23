@@ -11,6 +11,10 @@ import {
   type ApplicationBlueprint,
 } from "./application-factory.js";
 import {
+  compileApplicationBlueprint,
+  type ApplicationArtifactBundle,
+} from "./application-artifacts.js";
+import {
   createPlatformStackPlan,
   type ApplicationKind,
   type PlatformServiceId,
@@ -67,6 +71,8 @@ export interface BuildJob {
   platformStack?: PlatformStackPlan;
   /** Structured application specification generated from the natural-language brief. */
   applicationBlueprint?: ApplicationBlueprint;
+  /** Portable manifests and static preview scaffold compiled from the blueprint. */
+  applicationArtifacts?: ApplicationArtifactBundle;
   events: Array<{ at: string; status: JobStatus; detail: string }>;
   createdAt: string;
   updatedAt: string;
@@ -164,6 +170,9 @@ export class NativeBuilderCore {
           requestedFeatures: input.requestedFeatures,
         })
       : undefined;
+    const applicationArtifacts = applicationBlueprint
+      ? compileApplicationBlueprint(applicationBlueprint)
+      : undefined;
     const paymentGatewayConfigured = input.tenantId
       ? await this.platformCapabilities.isPaymentGatewayConfigured(input.tenantId)
       : false;
@@ -191,6 +200,7 @@ export class NativeBuilderCore {
         || Boolean(platformStack?.approvalRequired),
       ...(platformStack ? { platformStack } : {}),
       ...(applicationBlueprint ? { applicationBlueprint } : {}),
+      ...(applicationArtifacts ? { applicationArtifacts } : {}),
       events: [{ at: now, status: "queued", detail: "Build request accepted into the controlled queue." }],
       createdAt: now,
       updatedAt: now,
