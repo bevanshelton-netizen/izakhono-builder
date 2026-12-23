@@ -7,6 +7,10 @@
  */
 
 import {
+  createApplicationBlueprint,
+  type ApplicationBlueprint,
+} from "./application-factory.js";
+import {
   createPlatformStackPlan,
   type ApplicationKind,
   type PlatformServiceId,
@@ -46,6 +50,9 @@ export interface BuildRequest {
   tenantId?: string;
   applicationKind?: ApplicationKind;
   requestedFeatures?: PlatformServiceId[];
+  /** Optional customer-facing product name and full natural-language brief. */
+  applicationName?: string;
+  applicationBrief?: string;
 }
 
 export interface BuildJob {
@@ -58,6 +65,8 @@ export interface BuildJob {
   approvedBy?: string;
   /** Snapshot of the platform services this application requires. */
   platformStack?: PlatformStackPlan;
+  /** Structured application specification generated from the natural-language brief. */
+  applicationBlueprint?: ApplicationBlueprint;
   events: Array<{ at: string; status: JobStatus; detail: string }>;
   createdAt: string;
   updatedAt: string;
@@ -145,15 +154,25 @@ export class NativeBuilderCore {
       );
     }
 
+    const applicationBlueprint = input.tenantId && input.applicationKind
+      ? createApplicationBlueprint({
+          applicationId: input.projectId,
+          tenantId: input.tenantId,
+          kind: input.applicationKind,
+          name: input.applicationName || project.name,
+          brief: input.applicationBrief || input.instruction,
+          requestedFeatures: input.requestedFeatures,
+        })
+      : undefined;
     const paymentGatewayConfigured = input.tenantId
       ? await this.platformCapabilities.isPaymentGatewayConfigured(input.tenantId)
       : false;
-    const platformStack = input.tenantId && input.applicationKind
+    const platformStack = input.tenantId && input.applicationKind && applicationBlueprint
       ? createPlatformStackPlan({
           applicationId: input.projectId,
           tenantId: input.tenantId,
           kind: input.applicationKind,
-          features: input.requestedFeatures,
+          features: applicationBlueprint.platformFeatures,
           // This value comes only from the trusted server-side capability resolver.
           paymentGatewayConfigured,
           productionRelease: input.productionRelease,
@@ -171,6 +190,7 @@ export class NativeBuilderCore {
         || APPROVAL_RISKS.has(input.risk)
         || Boolean(platformStack?.approvalRequired),
       ...(platformStack ? { platformStack } : {}),
+      ...(applicationBlueprint ? { applicationBlueprint } : {}),
       events: [{ at: now, status: "queued", detail: "Build request accepted into the controlled queue." }],
       createdAt: now,
       updatedAt: now,
