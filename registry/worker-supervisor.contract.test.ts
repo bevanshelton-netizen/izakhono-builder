@@ -2,6 +2,16 @@ import {strict as assert} from 'node:assert';
 import {WORKERS,WORKER_INDEX} from './workers';
 import {classifyBuilderIssue} from './builder-queue';
 import {evaluateWorkerPolicy} from './workers';
+import {workerExecutorReadiness} from './worker-supervisor';
+
+const unavailable=workerExecutorReadiness();
+assert.equal(unavailable.ready,false);
+assert.equal(unavailable.reason,"runtime_executor_not_configured");
+assert.deepEqual(unavailable.requiredConfiguration,["GITHUB_TOKEN","BUILD_ALLOWED_REPOSITORIES"]);
+const available=workerExecutorReadiness({"build-worker":async()=>({summary:"ok",checks:[{name:"typecheck",passed:true,detail:"ok"}]})});
+assert.equal(available.ready,true);
+assert.equal(available.provider,"github-actions-read-only");
+assert.deepEqual(available.requiredConfiguration,[]);
 
 const ids=WORKERS.map(w=>w.id);
 assert.equal(new Set(ids).size,ids.length,'worker IDs must be unique');
