@@ -100,10 +100,20 @@ const TRANSITIONS: Record<JobStatus, JobStatus[]> = {
   cancelled: [],
 };
 
+export interface PlatformStackCapabilityResolver {
+  /** Trusted server-side lookup; never accept gateway readiness from a browser request. */
+  isPaymentGatewayConfigured(tenantId: string): Promise<boolean>;
+}
+
+const noConfiguredPaymentGateway: PlatformStackCapabilityResolver = {
+  isPaymentGatewayConfigured: async () => false,
+};
+
 export class NativeBuilderCore {
   constructor(
     private readonly store: BuilderStore,
     private readonly clock: BuilderClock,
+    private readonly platformCapabilities: PlatformStackCapabilityResolver = noConfiguredPaymentGateway,
   ) {}
 
   async registerProject(input: Omit<BuilderProject, "createdAt" | "updatedAt">): Promise<BuilderProject> {
@@ -135,15 +145,17 @@ export class NativeBuilderCore {
       );
     }
 
+    const paymentGatewayConfigured = input.tenantId
+      ? await this.platformCapabilities.isPaymentGatewayConfigured(input.tenantId)
+      : false;
     const platformStack = input.tenantId && input.applicationKind
       ? createPlatformStackPlan({
           applicationId: input.projectId,
           tenantId: input.tenantId,
           kind: input.applicationKind,
           features: input.requestedFeatures,
-          // Gateway readiness is resolved by trusted server-side adapters,
-          // never by a customer-supplied request flag.
-          paymentGatewayConfigured: false,
+          // This value comes only from the trusted server-side capability resolver.
+          paymentGatewayConfigured,
           productionRelease: input.productionRelease,
         })
       : undefined;
