@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { dbFetch } from '@/lib/server-db';
+import { dbFetch } from '../../../../lib/server-db';
 import { createBusinessEngineCheckout } from '@/lib/payment';
 
 /**
