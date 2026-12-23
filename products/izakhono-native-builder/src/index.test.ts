@@ -41,7 +41,13 @@ const planned = await core.requestBuild({
   tenantId: "tenant-demo",
   applicationKind: "commerce",
   requestedFeatures: ["payments"],
+  applicationName: "Demo Customer Store",
+  applicationBrief: "A customer storefront with checkout and order tracking.",
 });
+assert.ok(planned.applicationBlueprint, "new scoped builds receive an application blueprint");
+assert.equal(planned.applicationBlueprint?.name, "Demo Customer Store");
+assert.ok(planned.applicationBlueprint?.pages.some(item => item.route === "/cart"));
+assert.ok(planned.applicationBlueprint?.entities.every(item => item.tenantScoped));
 assert.ok(planned.platformStack, "new scoped builds receive a platform plan");
 assert.equal(planned.platformStack?.tenantId, "tenant-demo");
 assert.equal(planned.platformStack?.securityDefaults.tenantIsolation, true);
@@ -62,6 +68,7 @@ const paymentEnabled = await configuredPaymentCore.requestBuild({
   requestedFeatures: ["payments"],
 });
 assert.ok(paymentEnabled.platformStack?.executionOrder.includes("payments"));
+assert.ok(paymentEnabled.applicationBlueprint?.platformFeatures.includes("payments"));
 assert.equal(paymentEnabled.requiresApproval, true, "payment capability requires explicit approval");
 
 await assert.rejects(
