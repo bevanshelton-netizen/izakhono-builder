@@ -376,6 +376,40 @@ async function uniqueBuildSlug(env: any, desired: string): Promise<string> {
   return ('build-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12)).toLowerCase();
 }
 
+function inferNativeApplicationKind(prompt: string, target: string): ApplicationKind {
+  const text = prompt.toLowerCase();
+  if (/marketplace|multi[ -]?vendor|vendor platform/.test(text)) return 'marketplace';
+  if (/online store|e[ -]?commerce|shopping cart|product catalogue|sell products|checkout/.test(text)) return 'commerce';
+  if (/school|learner|student|course|training|education|enrolment|enrollment/.test(text)) return 'education';
+  if (/mobile app|android app|ios app|phone app|pwa/.test(text)) return 'mobile-app';
+  if (/enterprise|erp|large organisation|large organization/.test(text)) return 'enterprise';
+  if (target === 'website') return 'website';
+  return 'business-system';
+}
+
+async function projectApplicationArtifactsRoute(req: Request, env: any, url: URL): Promise<Response | null> {
+  const match = url.pathname.match(/^\/api\/projects\/([^/]+)\/application-artifacts$/);
+  if (!match || req.method !== 'GET') return null;
+  if (!(await ownerAuthorized(req, env))) return json({ ok: false, error: 'Unauthorized' }, 401);
+  const projectId = decodeURIComponent(match[1]);
+  const project = await env.DB.prepare(
+    'SELECT id,name,slug,build_recipe_json FROM builder_projects WHERE id=?',
+  ).bind(projectId).first<any>();
+  if (!project) return json({ ok: false, error: 'Project not found' }, 404);
+  const recipe = safeJson(project.build_recipe_json, null);
+  if (!recipe?.application_blueprint || !recipe?.application_artifacts) {
+    return json({ ok: false, error: 'Application blueprint has not been generated for this project.' }, 404);
+  }
+  return json({
+    ok: true,
+    project: { id: project.id, name: project.name, slug: project.slug },
+    blueprint: recipe.application_blueprint,
+    artifacts: recipe.application_artifacts,
+    preview_status: 'static-preview-scaffold',
+    production_ready: false,
+  });
+}
+
 async function buildAnythingRoute(req: Request, env: any, url: URL): Promise<Response | null> {
   if (url.pathname !== '/api/build-anything' || req.method !== 'POST') return null;
   if (!(await ownerAuthorized(req, env))) return json({ ok: false, error: 'Unauthorized' }, 401);
@@ -428,12 +462,59 @@ async function buildAnythingRoute(req: Request, env: any, url: URL): Promise<Res
   const autopilotData = await secureJson(autopilot);
   if (!autopilot.ok) return json({ ok: false, stage: autopilotData?.stage || 'autopilot', project: createdData, ...autopilotData }, autopilot.status);
 
+  let applicationBlueprint: any;
+  let applicationArtifacts: any;
+  try {
+    const applicationKind = inferNativeApplicationKind(prompt, target);
+    const tenantId = String(createdData.tenant_id || createdData.organisation_id || createdData.organization_id || createdData.owner_id || projectId);
+    applicationBlueprint = createApplicationBlueprint({
+      applicationId: projectId,
+      tenantId,
+      kind: applicationKind,
+      name,
+      brief: prompt,
+    });
+    applicationArtifacts = compileApplicationBlueprint(applicationBlueprint);
+    const latestProject = await env.DB.prepare(
+      'SELECT build_recipe_json FROM builder_projects WHERE id=?',
+    ).bind(projectId).first<any>();
+    const latestRecipe = safeJson(latestProject?.build_recipe_json, {});
+    await env.DB.prepare(
+      "UPDATE builder_projects SET build_recipe_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+    ).bind(JSON.stringify({
+      ...latestRecipe,
+      application_blueprint: applicationBlueprint,
+      application_artifacts: applicationArtifacts,
+    }), projectId).run();
+    await env.DB.prepare('INSERT INTO builder_events(id,project_id,event_type,detail) VALUES(?,?,?,?)')
+      .bind('evt_' + crypto.randomUUID().replaceAll('-', ''), projectId, 'application.blueprint.generated',
+        JSON.stringify({ schema: applicationBlueprint.schema, kind: applicationBlueprint.kind, pages: applicationBlueprint.pages.length, entities: applicationBlueprint.entities.length, files: Object.keys(applicationArtifacts.files).length })).run();
+  } catch (error) {
+    return json({
+      ok: false,
+      stage: 'application-factory',
+      error: error instanceof Error ? error.message : 'Application blueprint generation failed.',
+      project: { id: projectId, name, slug },
+      previous_build: autopilotData?.build || null,
+    }, 500);
+  }
+
   return json({
     ok: true,
     product: 'IZAKHONO BUILD ANYTHING',
     prompt,
     inference: { target, name, slug, category, modules, summary: intent.summary || null, build_priorities: intent.build_priorities || [], intelligence: intent.intelligence || { mode: 'deterministic-fallback' } },
     project: { id: projectId, name, slug, category, status: autopilotData?.project?.status || 'deploy_ready' },
+    application: {
+      kind: applicationBlueprint.kind,
+      blueprint_schema: applicationBlueprint.schema,
+      pages: applicationBlueprint.pages.length,
+      entities: applicationBlueprint.entities.length,
+      preview_artifact_count: Object.keys(applicationArtifacts.files).length,
+      artifacts_endpoint: `/api/projects/${encodeURIComponent(projectId)}/application-artifacts`,
+      preview_status: 'static-preview-scaffold',
+      production_ready: false,
+    },
     build: {
       planned: true,
       generated: Boolean(autopilotData?.build?.generated),
@@ -1394,6 +1475,9 @@ export default {
 
     const ventureBuild = await ventureFactoryBuildRoute(req, env, url);
     if (ventureBuild) return ventureBuild;
+
+    const applicationArtifacts = await projectApplicationArtifactsRoute(req, env, url);
+    if (applicationArtifacts) return applicationArtifacts;
 
     const buildAnything = await buildAnythingRoute(req, env, url);
     if (buildAnything) return buildAnything;
