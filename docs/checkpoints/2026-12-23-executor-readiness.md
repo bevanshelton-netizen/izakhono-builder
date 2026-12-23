@@ -49,3 +49,10 @@ IZAKHONO Builder / NODE01 software execution fabric
 - `shelton-fortress` deployment `dpl_GMuDSGvwyw2u7C5uP27rxyxUh3dA` is READY on production, but project metadata says `live: false`; SSO protection is enabled for non-custom domains.
 - No Vercel project settings were changed because the correct replacement root directories have not been established from repository contents. Do not point these projects at `apps/api` merely because a recent commit changed a test file there.
 - Next FORTRESS action: inspect the repository's actual application directory layout and package/build entrypoints; then correct only the two stale Vercel root-directory settings and verify new production deployments. No promotion or public-live claim until route, auth and security checks pass.
+
+
+## THE BUSINESS OF MUSIC follow-on inspection
+- Vercel project `the-business-of-music` latest deployment `dpl_AxAVKB1ihyezGAStqTD1gDmyFjL2` is READY and marked production; source is `izakhono-builder` main commit `98930debe2f74ac9a15ad059ef91279b827d4b8a`.
+- Project metadata still reports `live: false`; only the verified Vercel project domain `the-business-of-music.vercel.app` is attached; no custom domain is listed.
+- Public web reader could not open the Vercel domain, so public accessibility, checkout, authenticated access and digital fulfilment are not verified.
+- Next book task: inspect the app's checkout, iKhokha payment verification, delivery entitlement and file-download flow in source; test with non-financial sandbox fixtures only. Never trigger a real payment or send a buyer fulfilment message during verification.
