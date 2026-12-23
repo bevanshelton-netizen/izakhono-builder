@@ -56,13 +56,13 @@ function pageHtml(blueprint: ApplicationBlueprint, pageId: string, linkPrefix = 
 function indexPreviewHtml(blueprint: ApplicationBlueprint): string {
   const links = blueprint.pages.map(item =>
     '<a href="#' + safeFilePart(item.id) + '">' + escapeHtml(item.title) + '</a>'
-  ).join("\\n");
+  ).join("\n");
   const sections = blueprint.pages.map(item =>
     '<section id="' + safeFilePart(item.id) + '"><p class="eyebrow">' +
     escapeHtml(item.access) + ' page · ' + escapeHtml(item.route) + '</p><h2>' +
     escapeHtml(item.title) + '</h2><div class="panel"><p>' + escapeHtml(item.purpose) +
     '</p><small>Static preview only. Data operations, authentication and integrations are not active.</small></div></section>'
-  ).join("\\n");
+  ).join("\n");
   return [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8">',
@@ -77,7 +77,7 @@ function indexPreviewHtml(blueprint: ApplicationBlueprint): string {
     "<footer><small>Tenant-isolated blueprint · Private by default · Not a production deployment</small></footer>",
     "</body></html>",
     "",
-  ].join("\\n");
+  ].join("\n");
 }
 
 /** Produce reviewable manifests and static preview pages from a validated blueprint. */
