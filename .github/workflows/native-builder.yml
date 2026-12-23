@@ -1,0 +1,32 @@
+name: Native Builder validation
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-native-builder/**"
+      - "package.json"
+      - ".github/workflows/native-builder.yml"
+  push:
+    branches:
+      - main
+      - "feat/sovereign-platform-stack"
+    paths:
+      - "products/izakhono-native-builder/**"
+      - "package.json"
+      - ".github/workflows/native-builder.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-builder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test native Builder and platform planner
+        run: npm run native-builder:test
+      - name: Typecheck native Builder core
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext products/izakhono-native-builder/src/platform-stack.ts products/izakhono-native-builder/src/index.ts
