@@ -56,6 +56,13 @@ const unsafeField = {
     : item),
 };
 assert.ok(validateApplicationBlueprint(unsafeField).some(item => item.includes("safe SQL identifier")));
+const duplicateSqlColumn = {
+  ...school,
+  entities: school.entities.map((item, index) => index === 0
+    ? { ...item, fields: [...item.fields, { name: "created_at", type: "date" as const, required: false }] }
+    : item),
+};
+assert.ok(validateApplicationBlueprint(duplicateSqlColumn).some(item => item.includes("Duplicate database column")));
 
 assert.match(applicationBlueprintFileName("SheltonAir Freight & Cargo"), /^application-sheltonair-freight-cargo\.blueprint\.json$/);
 assert.throws(() => createApplicationBlueprint({
