@@ -110,7 +110,6 @@ export function compileDatabaseMigration(blueprint: ApplicationBlueprint): strin
   const statements = [
     "-- IZAKHONO generated migration · review and approve before applying.",
     "-- Every application table is tenant-scoped; runtime queries must include tenant_id.",
-    "PRAGMA foreign_keys = ON;",
     "",
   ];
   for (const entity of blueprint.entities) {
