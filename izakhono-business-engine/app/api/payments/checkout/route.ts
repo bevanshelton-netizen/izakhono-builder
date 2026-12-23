@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dbFetch } from '../../../../lib/server-db';
-import { createBusinessEngineCheckout } from '@/lib/payment';
+import { createBusinessEngineCheckout } from '../../../../lib/payment';
 
 /**
  * Creates an iKhokha checkout through the central IZAKHONO PAY service.
