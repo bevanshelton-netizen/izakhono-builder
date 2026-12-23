@@ -99,6 +99,18 @@ function workflow(id: string, name: string, trigger: string, steps: string[], ap
   return { id, name, trigger, steps, approvalRequired };
 }
 
+/** Classify a natural-language brief into the closest supported application blueprint. */
+export function inferApplicationKindFromBrief(brief: string, targetHint = ""): ApplicationKind {
+  const text = brief.toLowerCase();
+  if (/marketplace|multi[ -]?vendor|vendor platform/.test(text)) return "marketplace";
+  if (/online store|e[ -]?commerce|shopping cart|product catalogue|sell products|checkout/.test(text)) return "commerce";
+  if (/school|learner|student|course|training|education|enrolment|enrollment/.test(text)) return "education";
+  if (/mobile app|android app|ios app|phone app|pwa/.test(text)) return "mobile-app";
+  if (/enterprise|erp|large organisation|large organization/.test(text)) return "enterprise";
+  if (targetHint === "website") return "website";
+  return "business-system";
+}
+
 /** Recommend services from the application category and explicit brief intent. */
 export function inferPlatformFeatures(kind: ApplicationKind, brief: string, requested: PlatformServiceId[] = []): PlatformServiceId[] {
   const text = brief.toLowerCase();
