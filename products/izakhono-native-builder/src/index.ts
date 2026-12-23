@@ -6,6 +6,13 @@
  * worker isolation and deployment adapters are injected by the host runtime.
  */
 
+import {
+  createPlatformStackPlan,
+  type ApplicationKind,
+  type PlatformServiceId,
+  type PlatformStackPlan,
+} from "./platform-stack.js";
+
 export type ProjectStatus =
   | "discovered" | "imported" | "editable" | "validated"
   | "release_candidate" | "deployed_owned" | "verified_owned" | "retired";
@@ -35,6 +42,10 @@ export interface BuildRequest {
   requestedBy: string;
   risk: RiskClass;
   productionRelease?: boolean;
+  /** Supply tenant scope to attach a governed service plan to this build. */
+  tenantId?: string;
+  applicationKind?: ApplicationKind;
+  requestedFeatures?: PlatformServiceId[];
 }
 
 export interface BuildJob {
@@ -45,6 +56,8 @@ export interface BuildJob {
   status: JobStatus;
   requiresApproval: boolean;
   approvedBy?: string;
+  /** Snapshot of the platform services this application requires. */
+  platformStack?: PlatformStackPlan;
   events: Array<{ at: string; status: JobStatus; detail: string }>;
   createdAt: string;
   updatedAt: string;
@@ -115,6 +128,26 @@ export class NativeBuilderCore {
       throw new BuilderError("Instruction and requester are required.", "INVALID_REQUEST");
     }
 
+    if (Boolean(input.tenantId) !== Boolean(input.applicationKind)) {
+      throw new BuilderError(
+        "Tenant id and application kind must be supplied together.",
+        "INCOMPLETE_PLATFORM_SCOPE",
+      );
+    }
+
+    const platformStack = input.tenantId && input.applicationKind
+      ? createPlatformStackPlan({
+          applicationId: input.projectId,
+          tenantId: input.tenantId,
+          kind: input.applicationKind,
+          features: input.requestedFeatures,
+          // Gateway readiness is resolved by trusted server-side adapters,
+          // never by a customer-supplied request flag.
+          paymentGatewayConfigured: false,
+          productionRelease: input.productionRelease,
+        })
+      : undefined;
+
     const now = this.clock.now();
     const job: BuildJob = {
       id: this.clock.id(),
@@ -122,7 +155,10 @@ export class NativeBuilderCore {
       instruction: input.instruction.trim(),
       requestedBy: input.requestedBy,
       status: "queued",
-      requiresApproval: Boolean(input.productionRelease) || APPROVAL_RISKS.has(input.risk),
+      requiresApproval: Boolean(input.productionRelease)
+        || APPROVAL_RISKS.has(input.risk)
+        || Boolean(platformStack?.approvalRequired),
+      ...(platformStack ? { platformStack } : {}),
       events: [{ at: now, status: "queued", detail: "Build request accepted into the controlled queue." }],
       createdAt: now,
       updatedAt: now,
