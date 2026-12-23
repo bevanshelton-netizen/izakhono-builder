@@ -52,6 +52,13 @@ The native Builder now attaches a tenant-scoped sovereign platform plan to build
 
 See [Sovereign Platform Stack](products/izakhono-native-builder/SOVEREIGN-PLATFORM-STACK.md), the executable [platform stack planner](products/izakhono-native-builder/src/platform-stack.ts), and run `npm run platform-stack:test`.
 
+
+### Native application factory
+
+The Native Builder now compiles scoped natural-language briefs into a structured `izakhono.application-blueprint/v1` before provisioning. Initial blueprints cover websites, mobile apps, business systems, marketplaces, education, commerce and enterprise systems. Each includes routes/access rules, tenant-scoped data entities, roles, workflows, inferred platform services, security defaults and acceptance criteria. The blueprint is attached to the build job and carried to the queue worker. It is a draft specification, not a claim that production screens, databases or services have already been provisioned. Customer text is treated as data, never executable code.
+
+Run `npm run native-builder:test` and `npm run native-builder:typecheck` to validate the native application factory, platform planner, build lifecycle and queue gate.
+
 ## IZAKHONO Visual Engine
 
 The Visual Engine is a first-class reusable presentation capability rather than a one-off website effect. It provides replaceable adapters for React Three Fiber, shader-gradient rendering, liquid-glass surfaces and liquid-logo motion, with progressive fallbacks for constrained devices and reduced-motion users.
