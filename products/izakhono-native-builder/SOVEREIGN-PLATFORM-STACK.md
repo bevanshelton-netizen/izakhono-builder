@@ -46,9 +46,9 @@ Each blueprint contains:
 - Platform service requirements inferred from application type and stated intent.
 - Security defaults and acceptance criteria, including server-verified payment confirmation.
 
-The blueprint is attached to the native build job and carried through the queue worker. It is a draft specification, not a claim that screens, schemas or production services have already been provisioned. Provisioning adapters must consume the validated blueprint in a later stage. Customer brief text is treated as data; the factory does not execute it as code.
+The blueprint is attached to the native build job and carried through the queue worker. A second deterministic compiler produces portable JSON manifests for application identity, routes, data models, access control, workflows, platform requirements and acceptance criteria, plus escaped static HTML preview scaffolds for every page. The preview explicitly states that data operations, authentication and integrations are inactive. This is a reviewable scaffold, not a claim that production screens, schemas or services have already been provisioned. Provisioning adapters must consume the validated blueprint in a later stage. Customer brief text is treated as data; the factory does not execute it as code.
 
-Run `npm run native-builder:test` to test the application factory alongside the planner, job lifecycle and queue gate. Run `npm run native-builder:typecheck` for the production modules.
+Run `npm run native-builder:test` to test the application factory, artifact compiler, planner, job lifecycle and queue gate. Run `npm run native-builder:typecheck` for the production modules.
 
 ## NODE identity
 **NODE01 IS SOFTWARE.** It is the stable logical IZAKHONO software identity. Execution environments are separate, replaceable substrates. This platform stack must never redefine NODE01 as a server, machine, host or hardware resource.
