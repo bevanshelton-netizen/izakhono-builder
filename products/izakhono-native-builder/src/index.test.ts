@@ -26,11 +26,35 @@ const routine = await core.requestBuild({
 });
 assert.equal(routine.status, "queued");
 assert.equal(routine.requiresApproval, false);
+assert.equal(routine.platformStack, undefined, "legacy build requests remain compatible");
 await core.advance(routine.id, "planning", "Plan created.");
 await core.advance(routine.id, "running", "Worker started.");
 await core.advance(routine.id, "testing", "Tests started.");
 await core.advance(routine.id, "packaging", "Release packaged.");
 await core.advance(routine.id, "succeeded", "Local validation succeeded.");
+
+const planned = await core.requestBuild({
+  projectId: "demo-app",
+  instruction: "Build a customer portal with checkout",
+  requestedBy: "owner",
+  risk: "routine",
+  tenantId: "tenant-demo",
+  applicationKind: "commerce",
+  requestedFeatures: ["payments"],
+});
+assert.ok(planned.platformStack, "new scoped builds receive a platform plan");
+assert.equal(planned.platformStack?.tenantId, "tenant-demo");
+assert.equal(planned.platformStack?.securityDefaults.tenantIsolation, true);
+assert.ok(!planned.platformStack?.executionOrder.includes("payments"), "payments stay disabled without a trusted gateway adapter");
+assert.ok(planned.platformStack?.blockers.some(item => item.includes("no approved gateway")));
+assert.equal(planned.requiresApproval, false, "unconfigured payment capability is not activated");
+
+await assert.rejects(
+  () => core.requestBuild({
+    projectId: "demo-app", instruction: "Incomplete platform scope", requestedBy: "owner", risk: "routine", tenantId: "tenant-only",
+  }),
+  (error: unknown) => error instanceof Error && error.message.includes("must be supplied together"),
+);
 
 const sensitive = await core.requestBuild({
   projectId: "demo-app",
