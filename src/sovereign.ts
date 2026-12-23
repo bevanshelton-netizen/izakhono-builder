@@ -21,7 +21,6 @@ import {
 } from './internal-repository';
 import { createApplicationBlueprint, inferApplicationKindFromBrief } from '../products/izakhono-native-builder/src/application-factory';
 import { compileApplicationBlueprint } from '../products/izakhono-native-builder/src/application-artifacts';
-import type { ApplicationKind } from '../products/izakhono-native-builder/src/platform-stack';
 
 const ALLOWED_MODULES = new Set([
   'leads', 'auth', 'uploads', 'payments', 'email', 'notifications', 'chat',
