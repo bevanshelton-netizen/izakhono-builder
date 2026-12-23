@@ -40,3 +40,12 @@ IZAKHONO Builder / NODE01 software execution fabric
 - Kora project metadata currently reports `live: false` even though its custom domain is verified and the public homepage responds. Do not equate Vercel READY or verified domain with full product acceptance.
 - Registration route could not be inspected with the public web reader; authentication, watchlist, playback, creator onboarding, royalty calculations and actual settlement remain unverified.
 - Next Kora task: inspect the current partner agreement and internal royalty/ledger implementation; verify the 90/10 allocation with tests and sample calculations without initiating payouts or changing terms.
+
+
+## FORTRESS deployment repair triage
+- Latest `SHELTON-FORTRESS` main commit inspected: `3028e887eae1d8f304ae69fc384b17799b1d2686`; GitHub combined checks include successful `shelton-fortress` and `shelton-fortress-ai` deployments, but failing `fortress-compliance-intelligence` and `izakhono-financial` Vercel deployments.
+- `fortress-compliance-intelligence` failed with `NOW_SANDBOX_WORKER_ROOTDIR_NOT_EXIST`: configured root `apps/compliance-portal` does not exist.
+- `izakhono-financial` failed with the same error: configured root `apps/izakhono-financial` does not exist.
+- `shelton-fortress` deployment `dpl_GMuDSGvwyw2u7C5uP27rxyxUh3dA` is READY on production, but project metadata says `live: false`; SSO protection is enabled for non-custom domains.
+- No Vercel project settings were changed because the correct replacement root directories have not been established from repository contents. Do not point these projects at `apps/api` merely because a recent commit changed a test file there.
+- Next FORTRESS action: inspect the repository's actual application directory layout and package/build entrypoints; then correct only the two stale Vercel root-directory settings and verify new production deployments. No promotion or public-live claim until route, auth and security checks pass.
