@@ -19,6 +19,8 @@ import {
   listInternalRepository,
   readInternalRepositoryCommit,
 } from './internal-repository';
+import { createApplicationBlueprint, inferApplicationKindFromBrief } from '../products/izakhono-native-builder/src/application-factory';
+import { compileApplicationBlueprint } from '../products/izakhono-native-builder/src/application-artifacts';
 
 const ALLOWED_MODULES = new Set([
   'leads', 'auth', 'uploads', 'payments', 'email', 'notifications', 'chat',
@@ -376,6 +378,29 @@ async function uniqueBuildSlug(env: any, desired: string): Promise<string> {
   return ('build-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12)).toLowerCase();
 }
 
+async function projectApplicationArtifactsRoute(req: Request, env: any, url: URL): Promise<Response | null> {
+  const match = url.pathname.match(/^\/api\/projects\/([^/]+)\/application-artifacts$/);
+  if (!match || req.method !== 'GET') return null;
+  if (!(await ownerAuthorized(req, env))) return json({ ok: false, error: 'Unauthorized' }, 401);
+  const projectId = decodeURIComponent(match[1]);
+  const project = await env.DB.prepare(
+    'SELECT id,name,slug,build_recipe_json FROM builder_projects WHERE id=?',
+  ).bind(projectId).first<any>();
+  if (!project) return json({ ok: false, error: 'Project not found' }, 404);
+  const recipe = safeJson(project.build_recipe_json, null);
+  if (!recipe?.application_blueprint || !recipe?.application_artifacts) {
+    return json({ ok: false, error: 'Application blueprint has not been generated for this project.' }, 404);
+  }
+  return json({
+    ok: true,
+    project: { id: project.id, name: project.name, slug: project.slug },
+    blueprint: recipe.application_blueprint,
+    artifacts: recipe.application_artifacts,
+    preview_status: 'static-preview-scaffold',
+    production_ready: false,
+  });
+}
+
 async function buildAnythingRoute(req: Request, env: any, url: URL): Promise<Response | null> {
   if (url.pathname !== '/api/build-anything' || req.method !== 'POST') return null;
   if (!(await ownerAuthorized(req, env))) return json({ ok: false, error: 'Unauthorized' }, 401);
@@ -428,12 +453,59 @@ async function buildAnythingRoute(req: Request, env: any, url: URL): Promise<Res
   const autopilotData = await secureJson(autopilot);
   if (!autopilot.ok) return json({ ok: false, stage: autopilotData?.stage || 'autopilot', project: createdData, ...autopilotData }, autopilot.status);
 
+  let applicationBlueprint: any;
+  let applicationArtifacts: any;
+  try {
+    const applicationKind = inferApplicationKindFromBrief(prompt, target);
+    const tenantId = String(createdData.tenant_id || createdData.organisation_id || createdData.organization_id || createdData.owner_id || projectId);
+    applicationBlueprint = createApplicationBlueprint({
+      applicationId: projectId,
+      tenantId,
+      kind: applicationKind,
+      name,
+      brief: prompt,
+    });
+    applicationArtifacts = compileApplicationBlueprint(applicationBlueprint);
+    const latestProject = await env.DB.prepare(
+      'SELECT build_recipe_json FROM builder_projects WHERE id=?',
+    ).bind(projectId).first<any>();
+    const latestRecipe = safeJson(latestProject?.build_recipe_json, {});
+    await env.DB.prepare(
+      "UPDATE builder_projects SET build_recipe_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+    ).bind(JSON.stringify({
+      ...latestRecipe,
+      application_blueprint: applicationBlueprint,
+      application_artifacts: applicationArtifacts,
+    }), projectId).run();
+    await env.DB.prepare('INSERT INTO builder_events(id,project_id,event_type,detail) VALUES(?,?,?,?)')
+      .bind('evt_' + crypto.randomUUID().replaceAll('-', ''), projectId, 'application.blueprint.generated',
+        JSON.stringify({ schema: applicationBlueprint.schema, kind: applicationBlueprint.kind, pages: applicationBlueprint.pages.length, entities: applicationBlueprint.entities.length, files: Object.keys(applicationArtifacts.files).length })).run();
+  } catch (error) {
+    return json({
+      ok: false,
+      stage: 'application-factory',
+      error: error instanceof Error ? error.message : 'Application blueprint generation failed.',
+      project: { id: projectId, name, slug },
+      previous_build: autopilotData?.build || null,
+    }, 500);
+  }
+
   return json({
     ok: true,
     product: 'IZAKHONO BUILD ANYTHING',
     prompt,
     inference: { target, name, slug, category, modules, summary: intent.summary || null, build_priorities: intent.build_priorities || [], intelligence: intent.intelligence || { mode: 'deterministic-fallback' } },
     project: { id: projectId, name, slug, category, status: autopilotData?.project?.status || 'deploy_ready' },
+    application: {
+      kind: applicationBlueprint.kind,
+      blueprint_schema: applicationBlueprint.schema,
+      pages: applicationBlueprint.pages.length,
+      entities: applicationBlueprint.entities.length,
+      preview_artifact_count: Object.keys(applicationArtifacts.files).length,
+      artifacts_endpoint: `/api/projects/${encodeURIComponent(projectId)}/application-artifacts`,
+      preview_status: 'static-preview-scaffold',
+      production_ready: false,
+    },
     build: {
       planned: true,
       generated: Boolean(autopilotData?.build?.generated),
@@ -698,6 +770,53 @@ const MODULE_EDITOR_SCRIPT = `<script>
       alert(d.message+' Next: Regenerate package.');
     }catch(e){alert(e.message)}
   };
+  window.previewNativeApplication=async function(id){
+    const tab=window.open('about:blank','_blank');
+    if(!tab){alert('Allow pop-ups to open the application preview.');return}
+    tab.opener=null;
+    tab.document.write('<!doctype html><title>IZAKHONO Preview</title><p style="font:16px system-ui;padding:2rem">Preparing your private application preview…</p>');
+    try{
+      const data=await api('/api/projects/'+encodeURIComponent(id)+'/application-artifacts');
+      const html=data?.artifacts?.files?.['preview/index.html'];
+      if(typeof html!=='string'||!html.startsWith('<!doctype html>'))throw new Error('No generated application preview is available yet. Run Build Anything for this project first.');
+      tab.document.open();
+      tab.document.write(html);
+      tab.document.close();
+    }catch(e){
+      tab.document.open();
+      tab.document.write('<!doctype html><title>Preview unavailable</title><p style="font:16px system-ui;padding:2rem">'+String(e.message||'Unable to open application preview.').replace(/[&<>"]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]})+'</p>');
+      tab.document.close();
+    }
+  };
+  window.downloadNativeMigration=async function(id){
+    try{
+      const data=await api('/api/projects/'+encodeURIComponent(id)+'/application-artifacts');
+      const sql=data?.artifacts?.files?.['database/migrations/0001_initial.sql'];
+      if(typeof sql!=='string'||!sql.startsWith('-- IZAKHONO generated migration'))throw new Error('No generated schema migration is available yet. Run Build Anything for this project first.');
+      const blob=new Blob([sql],{type:'text/plain;charset=utf-8'});
+      const href=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=href;link.download='izakhono-'+String(id).replace(/[^a-z0-9_-]/gi,'-')+'-initial-migration.sql';
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(function(){URL.revokeObjectURL(href)},1000);
+    }catch(e){alert(e.message||'Unable to download schema migration.')}
+  };
+  function ensureNativePreviewButtons(){
+    const cards=Array.from(document.querySelectorAll('#projects .project'));
+    const projects=Array.from(state.projects.values());
+    cards.forEach(function(card,index){
+      const p=projects[index];if(!p)return;
+      const actions=card.querySelector('.projectActions');if(!actions||actions.querySelector('[data-native-preview]'))return;
+      const button=document.createElement('button');
+      button.className='btn';button.type='button';button.textContent='Preview generated app';button.setAttribute('data-native-preview','1');
+      button.addEventListener('click',function(){window.previewNativeApplication(p.id)});actions.appendChild(button);
+      if(!actions.querySelector('[data-native-migration]')){
+        const migrationButton=document.createElement('button');
+        migrationButton.className='btn';migrationButton.type='button';migrationButton.textContent='Download schema draft';migrationButton.setAttribute('data-native-migration','1');
+        migrationButton.addEventListener('click',function(){window.downloadNativeMigration(p.id)});actions.appendChild(migrationButton);
+      }
+    });
+  }
   function ensurePaymentButtons(){
     const cards=Array.from(document.querySelectorAll('#projects .project'));
     const projects=Array.from(state.projects.values());
@@ -718,7 +837,7 @@ const MODULE_EDITOR_SCRIPT = `<script>
     });
   }
   const projectsRoot=document.querySelector('#projects');
-  if(projectsRoot)new MutationObserver(ensurePaymentButtons).observe(projectsRoot,{childList:true,subtree:true});
+  if(projectsRoot)new MutationObserver(function(){ensurePaymentButtons();ensureNativePreviewButtons()}).observe(projectsRoot,{childList:true,subtree:true});
   const handoffInput=document.querySelector('#handoffFile');
   if(handoffInput){
     const row=handoffInput.parentElement;
@@ -728,7 +847,7 @@ const MODULE_EDITOR_SCRIPT = `<script>
       button.addEventListener('click',window.importHandoffAndBuild);row.appendChild(button);
     }
   }
-  setTimeout(ensurePaymentButtons,0);
+  setTimeout(function(){ensurePaymentButtons();ensureNativePreviewButtons()},0);
 })();
 </script>`;
 
@@ -1394,6 +1513,9 @@ export default {
 
     const ventureBuild = await ventureFactoryBuildRoute(req, env, url);
     if (ventureBuild) return ventureBuild;
+
+    const applicationArtifacts = await projectApplicationArtifactsRoute(req, env, url);
+    if (applicationArtifacts) return applicationArtifacts;
 
     const buildAnything = await buildAnythingRoute(req, env, url);
     if (buildAnything) return buildAnything;

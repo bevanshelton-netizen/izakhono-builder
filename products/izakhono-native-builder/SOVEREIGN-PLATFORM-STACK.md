@@ -1,0 +1,61 @@
+# IZAKHONO Sovereign Platform Stack
+
+## Product principle
+**The customer builds the application. IZAKHONO provides the governed platform underneath it.**
+
+This adopts the useful simplicity of Hercules while extending it into a complete, tenant-aware software platform. Customers describe a business outcome; IZAKHONO plans the application and services it requires. Customers should not assemble hosting, databases, identity, file storage, payments, AI and operations from unrelated vendors.
+
+## Stack
+1. **Application experience** — generated web/mobile interfaces, business rules, APIs and workflows.
+2. **Application runtime** — isolated execution, environment configuration, release and rollback.
+3. **Edge and delivery** — domain lifecycle, routing, TLS, caching and traffic policy.
+4. **Data platform** — PostgreSQL, migrations, tenant-scoped access, search and data export.
+5. **Identity** — registration, login, MFA-ready sessions, roles, service identities and tenant membership.
+6. **Files and media** — private object storage, upload policy, signed access, lifecycle and quotas.
+7. **Payments and commerce** — reuse the existing IZAKHONO Pay / iKhokha provider, verified webhook guard, payment ledger, refunds and reconciliation foundations. A tenant's gateway is enabled only when a trusted server-side capability resolver confirms its configuration.
+8. **FORTRESS security** — default-deny policy, least privilege, tenant isolation, audit evidence, secrets management and release gates.
+9. **AI and automation** — provider-neutral routing, agents, workflow automation, human approval and usage controls without artificial per-prompt credits.
+10. **Notifications and integrations** — transactional email/SMS and external business integrations through replaceable adapters.
+11. **Operations** — monitoring, diagnostics, backup, restore drills, disaster recovery and support tooling.
+
+## Improvements beyond the reference
+- One coherent platform contract and deterministic dependency plan for every generated app.
+- Tenant isolation from day one, not an optional add-on.
+- Security before commerce; identity and FORTRESS controls precede payment enablement.
+- No fake payment readiness: the existing IZAKHONO payment engine is reused, but payments stay disabled for a tenant until trusted server-side configuration confirms an approved gateway. Customer-supplied request data cannot switch payments on.
+- Private by default: files are private, secrets stay server-side and public release is never the default.
+- Replaceable service adapters without rewriting generated applications.
+- Evidence-gated releases: build, security, backup/restore and end-to-end acceptance evidence before production.
+- Accessible natural-language creation and visual editing without requiring customers to learn DevOps.
+- Owned-first operations; external providers are optional adapters, not permanent dependencies.
+
+## Delivery and readiness truth
+The repository contains foundations for application runtime, database, object storage, edge, AI runtime, FORTRESS security and the IZAKHONO payment engine (including iKhokha). Identity and notifications still require production-grade adapters; monitoring and tested backup/restore remain work items. Payment credentials and tenant gateway activation are not assumed configured. A catalog entry or generated plan is not proof that a service is deployed or operational.
+
+The native stack planner is an executable dependency/readiness contract. It reports adapter work and blocks payment activation when no approved gateway is configured. It does not provision infrastructure or claim production deployment.
+
+## Application factory
+
+The native application factory turns a scoped natural-language brief into a structured, reviewable `izakhono.application-blueprint/v1` artifact before provisioning. It currently defines starting blueprints for websites, mobile apps, business systems, marketplaces, education systems, commerce and enterprise applications.
+
+Each blueprint contains:
+- Explicit routes and access classification (public or authenticated).
+- Tenant-scoped data entities and typed fields.
+- Standard owner, administrator, member and viewer roles.
+- Business workflows with triggers, ordered steps and approval requirements.
+- Platform service requirements inferred from application type and stated intent.
+- Security defaults and acceptance criteria, including server-verified payment confirmation.
+
+The blueprint is attached to the native build job and carried through the queue worker. A second deterministic compiler produces portable JSON manifests for application identity, routes, data models, access control, workflows, platform requirements and acceptance criteria, plus escaped static HTML preview scaffolds for every page and a self-contained multi-page preview document with in-page navigation. The compiler also emits a tenant-scoped SQLite/D1 schema manifest and an unapplied initial SQL migration with mandatory `tenant_id` columns and indexes; unsafe entity/field identifiers are rejected before SQL generation. The preview explicitly states that data operations, authentication and integrations are inactive. This is a reviewable scaffold, not a claim that production screens, schemas or services have already been provisioned. Provisioning adapters must consume the validated blueprint in a later stage. Customer brief text is treated as data; the factory does not execute it as code.
+
+Run `npm run native-builder:test` to test the application factory, artifact compiler, planner, job lifecycle and queue gate. Run `npm run native-builder:typecheck` for the production modules.
+
+
+## Build Anything integration
+
+The owner-authorized `POST /api/build-anything` flow now invokes the native application factory after the existing controlled Builder autopilot has produced its release candidate. It deterministically maps the brief to a supported application kind, creates a tenant-scoped blueprint, compiles static preview artifacts, and persists both into the project's existing `build_recipe_json` without replacing the autopilot-generated release evidence. A compact `application.blueprint.generated` event records the schema, kind and artifact counts.
+
+Owners can retrieve the structured blueprint and preview files through `GET /api/projects/:id/application-artifacts`; the owner workspace adds a Preview generated app action that opens the self-contained preview in a separate tab and a Download schema draft action for the unapplied tenant-scoped SQL migration. The route checks owner authorization, returns no-store JSON and explicitly marks the package as `static-preview-scaffold` with `production_ready: false`. It does not expose a public endpoint or claim that generated forms, database operations, authentication or integrations are active. The SQL migration is a reviewable draft and is not applied by Build Anything.
+
+## NODE identity
+**NODE01 IS SOFTWARE.** It is the stable logical IZAKHONO software identity. Execution environments are separate, replaceable substrates. This platform stack must never redefine NODE01 as a server, machine, host or hardware resource.

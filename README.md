@@ -35,6 +35,30 @@ The native Builder now includes a provider-neutral local-model adapter (Ollama-c
 - native containerized runtime with Caddy, CoreDNS, PostgreSQL, MinIO and Valkey baseline
 - FORTRESS security and owner-gated operations
 
+## Sovereign platform stack
+
+
+The D1 store persists the complete job payload, including its platform plan. The native queue now passes that plan to the worker and refuses to execute a production job whose platform readiness is `blocked`; it records the failed readiness check as execution evidence. Preview/build jobs can still proceed while non-blocking adapters are completed. `npm run native-builder:test` covers the core, planner and queue gate; `npm run native-builder:typecheck` checks the core and persistence/queue adapters.
+
+The native Builder now attaches a tenant-scoped sovereign platform plan to build jobs when `tenantId` and `applicationKind` are supplied. Requested services, dependency order, security defaults, blockers and readiness travel with the job. Payment gateway readiness is deliberately resolved only by trusted server-side adapters; customer request data cannot assert that a gateway is configured. See `npm run native-builder:test` and `npm run native-builder:typecheck`.
+
+**The customer builds the application. IZAKHONO provides the governed platform underneath it.** Every generated application is composed from a standard service contract covering application runtime, edge and domains, database, identity, private file storage, payments, FORTRESS security, AI, notifications, search, monitoring and backup/recovery.
+
+- tenant isolation, private files, least privilege and audit are default controls
+- payment capability stays disabled until an approved gateway adapter is configured
+- services are provider-neutral and replaceable; IZAKHONO-owned services are preferred
+- service dependencies are planned in a deterministic order and release readiness is explicit
+- a plan is not proof of operational deployment; adapters and production evidence remain required
+
+See [Sovereign Platform Stack](products/izakhono-native-builder/SOVEREIGN-PLATFORM-STACK.md), the executable [platform stack planner](products/izakhono-native-builder/src/platform-stack.ts), and run `npm run platform-stack:test`.
+
+
+### Native application factory
+
+The Native Builder now compiles scoped natural-language briefs into a structured `izakhono.application-blueprint/v1` before provisioning. Initial blueprints cover websites, mobile apps, business systems, marketplaces, education, commerce and enterprise systems. Each includes routes/access rules, tenant-scoped data entities, roles, workflows, inferred platform services, security defaults and acceptance criteria. The blueprint is attached to the build job and carried to the queue worker. Build Anything now invokes the native factory after its controlled autopilot build, persists the blueprint and preview artifact bundle with the project recipe, and exposes them through the owner-authorized `GET /api/projects/:id/application-artifacts` endpoint. The endpoint returns the structured blueprint and static preview files; the owner workspace now includes a **Preview generated app** action that opens a self-contained, multi-page static preview and a **Download schema draft** action for the unapplied tenant-scoped SQL migration. These remain reviewable preview artifacts, not active forms or production services; database, identity, integrations and runtime provisioning remain separate verified stages. Customer text is treated as data, never executable code. The compiler also emits an unapplied SQLite/D1 migration draft with reserved `tenant_id` columns and tenant indexes; it is not automatically executed and requires review plus a verified tenant-aware database adapter.
+
+Run `npm run native-builder:test` and `npm run native-builder:typecheck` to validate the native application factory, platform planner, build lifecycle and queue gate.
+
 ## IZAKHONO Visual Engine
 
 The Visual Engine is a first-class reusable presentation capability rather than a one-off website effect. It provides replaceable adapters for React Three Fiber, shader-gradient rendering, liquid-glass surfaces and liquid-logo motion, with progressive fallbacks for constrained devices and reduced-motion users.

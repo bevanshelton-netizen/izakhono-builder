@@ -1,0 +1,35 @@
+name: Native Builder validation
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-native-builder/**"
+      - "src/sovereign.ts"
+      - "package.json"
+      - ".github/workflows/native-builder.yml"
+  push:
+    branches:
+      - main
+      - "feat/sovereign-platform-stack-v2"
+    paths:
+      - "products/izakhono-native-builder/**"
+      - "package.json"
+      - ".github/workflows/native-builder.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-builder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run ESM native Builder, factory, SQL migration and owner preview integration tests
+        run: npm run native-builder:test
+      - name: Typecheck native Builder, persistence and queue
+        run: npm run native-builder:typecheck
+      - name: Validate Build Anything integration syntax and imports
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --noCheck --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/sovereign.ts

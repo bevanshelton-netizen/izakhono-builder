@@ -1,3 +1,6 @@
+import type { ApplicationArtifactBundle } from "./application-artifacts.js";
+import type { ApplicationBlueprint } from "./application-factory.js";
+import type { PlatformStackPlan } from "./platform-stack.js";
 export interface QueueDbStatement {
   bind(...values: unknown[]): QueueDbStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
@@ -13,6 +16,9 @@ export type QueueJob = {
   status: string;
   requiresApproval: boolean;
   approvedBy?: string;
+  platformStack?: PlatformStackPlan;
+  applicationBlueprint?: ApplicationBlueprint;
+  applicationArtifacts?: ApplicationArtifactBundle;
   events: Array<{ at: string; status: string; detail: string }>;
   createdAt: string;
   updatedAt: string;
@@ -48,10 +54,22 @@ export class NativeBuilderQueue {
 
     const job = JSON.parse(row.payload_json) as QueueJob;
     let outcome: { ok: boolean; summary: string; checks: Array<{ name: string; passed: boolean; detail: string }> };
-    try {
-      outcome = await this.processor(job);
-    } catch (error) {
-      outcome = { ok: false, summary: error instanceof Error ? error.message : String(error), checks: [{ name: "processor", passed: false, detail: "Processor reported an error." }] };
+    if (job.platformStack?.readiness === "blocked") {
+      outcome = {
+        ok: false,
+        summary: "Production release blocked by unresolved platform requirements.",
+        checks: [{
+          name: "platform-readiness",
+          passed: false,
+          detail: job.platformStack.blockers.join("; ") || "Platform stack is not production-ready.",
+        }],
+      };
+    } else {
+      try {
+        outcome = await this.processor(job);
+      } catch (error) {
+        outcome = { ok: false, summary: error instanceof Error ? error.message : String(error), checks: [{ name: "processor", passed: false, detail: "Processor reported an error." }] };
+      }
     }
 
     const passed = outcome.ok && outcome.checks.length > 0 && outcome.checks.every(check => check.passed);
