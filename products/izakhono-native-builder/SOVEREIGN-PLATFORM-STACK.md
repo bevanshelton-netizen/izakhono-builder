@@ -1,0 +1,38 @@
+# IZAKHONO Sovereign Platform Stack
+
+## Product principle
+**The customer builds the application. IZAKHONO provides the governed platform underneath it.**
+
+This adopts the useful simplicity of Hercules while extending it into a complete, tenant-aware software platform. Customers describe a business outcome; IZAKHONO plans the application and services it requires. Customers should not assemble hosting, databases, identity, file storage, payments, AI and operations from unrelated vendors.
+
+## Stack
+1. **Application experience** — generated web/mobile interfaces, business rules, APIs and workflows.
+2. **Application runtime** — isolated execution, environment configuration, release and rollback.
+3. **Edge and delivery** — domain lifecycle, routing, TLS, caching and traffic policy.
+4. **Data platform** — PostgreSQL, migrations, tenant-scoped access, search and data export.
+5. **Identity** — registration, login, MFA-ready sessions, roles, service identities and tenant membership.
+6. **Files and media** — private object storage, upload policy, signed access, lifecycle and quotas.
+7. **Payments and commerce** — gateway adapters, verified webhooks, idempotency, immutable ledger, refunds and reconciliation.
+8. **FORTRESS security** — default-deny policy, least privilege, tenant isolation, audit evidence, secrets management and release gates.
+9. **AI and automation** — provider-neutral routing, agents, workflow automation, human approval and usage controls without artificial per-prompt credits.
+10. **Notifications and integrations** — transactional email/SMS and external business integrations through replaceable adapters.
+11. **Operations** — monitoring, diagnostics, backup, restore drills, disaster recovery and support tooling.
+
+## Improvements beyond the reference
+- One coherent platform contract and deterministic dependency plan for every generated app.
+- Tenant isolation from day one, not an optional add-on.
+- Security before commerce; identity and FORTRESS controls precede payment enablement.
+- No fake payment readiness: payments stay disabled until an approved gateway adapter is configured and tested.
+- Private by default: files are private, secrets stay server-side and public release is never the default.
+- Replaceable service adapters without rewriting generated applications.
+- Evidence-gated releases: build, security, backup/restore and end-to-end acceptance evidence before production.
+- Accessible natural-language creation and visual editing without requiring customers to learn DevOps.
+- Owned-first operations; external providers are optional adapters, not permanent dependencies.
+
+## Delivery and readiness truth
+The repository contains foundations for application runtime, database, object storage, edge, AI runtime and security. Identity, payments and notifications still require production-grade adapters; monitoring and tested backup/restore remain work items. A catalog entry or generated plan is not proof that a service is deployed or operational.
+
+The native stack planner is an executable dependency/readiness contract. It reports adapter work and blocks payment activation when no approved gateway is configured. It does not provision infrastructure or claim production deployment.
+
+## NODE identity
+**NODE01 IS SOFTWARE.** It is the stable logical IZAKHONO software identity. Execution environments are separate, replaceable substrates. This platform stack must never redefine NODE01 as a server, machine, host or hardware resource.
