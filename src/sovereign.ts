@@ -770,6 +770,30 @@ const MODULE_EDITOR_SCRIPT = `<script>
       alert(d.message+' Next: Regenerate package.');
     }catch(e){alert(e.message)}
   };
+  window.previewNativeApplication=async function(id){
+    try{
+      const data=await api('/api/projects/'+encodeURIComponent(id)+'/application-artifacts');
+      const html=data?.artifacts?.files?.['preview/index.html'];
+      if(typeof html!=='string'||!html.startsWith('<!doctype html>'))throw new Error('No generated application preview is available yet. Run Build Anything for this project first.');
+      const tab=window.open('about:blank','_blank');
+      if(!tab)throw new Error('Allow pop-ups to open the application preview.');
+      tab.opener=null;
+      tab.document.open();
+      tab.document.write(html);
+      tab.document.close();
+    }catch(e){alert(e.message||'Unable to open application preview.')}
+  };
+  function ensureNativePreviewButtons(){
+    const cards=Array.from(document.querySelectorAll('#projects .project'));
+    const projects=Array.from(state.projects.values());
+    cards.forEach(function(card,index){
+      const p=projects[index];if(!p)return;
+      const actions=card.querySelector('.projectActions');if(!actions||actions.querySelector('[data-native-preview]'))return;
+      const button=document.createElement('button');
+      button.className='btn';button.type='button';button.textContent='Preview generated app';button.setAttribute('data-native-preview','1');
+      button.addEventListener('click',function(){window.previewNativeApplication(p.id)});actions.appendChild(button);
+    });
+  }
   function ensurePaymentButtons(){
     const cards=Array.from(document.querySelectorAll('#projects .project'));
     const projects=Array.from(state.projects.values());
@@ -790,7 +814,7 @@ const MODULE_EDITOR_SCRIPT = `<script>
     });
   }
   const projectsRoot=document.querySelector('#projects');
-  if(projectsRoot)new MutationObserver(ensurePaymentButtons).observe(projectsRoot,{childList:true,subtree:true});
+  if(projectsRoot)new MutationObserver(function(){ensurePaymentButtons();ensureNativePreviewButtons()}).observe(projectsRoot,{childList:true,subtree:true});
   const handoffInput=document.querySelector('#handoffFile');
   if(handoffInput){
     const row=handoffInput.parentElement;
@@ -800,7 +824,7 @@ const MODULE_EDITOR_SCRIPT = `<script>
       button.addEventListener('click',window.importHandoffAndBuild);row.appendChild(button);
     }
   }
-  setTimeout(ensurePaymentButtons,0);
+  setTimeout(function(){ensurePaymentButtons();ensureNativePreviewButtons()},0);
 })();
 </script>`;
 
