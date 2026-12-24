@@ -119,3 +119,95 @@ select c.id,p.id,'edu-build-main','EDU-BUILD Main Institute Recruitment','advert
 from lead_connect.customers c join lead_connect.campaigns p on p.customer_id=c.id and p.slug='edu-build-pilot-main'
 where c.slug='edu-build-shelton'
 on conflict (code) do update set campaign_id=excluded.campaign_id,destination_url=excluded.destination_url,status='draft',updated_at=now();
+
+
+-- Reproducible pilot seed: preserve the verified main campaign as active,
+-- while all campus campaigns remain drafts until each campus is verified.
+update lead_connect.campaigns
+set status='active', updated_at=now()
+where customer_id=(select id from lead_connect.customers where slug='edu-build-shelton')
+  and slug='edu-build-pilot-main';
+update lead_connect.qr_codes
+set status='active', updated_at=now()
+where customer_id=(select id from lead_connect.customers where slug='edu-build-shelton')
+  and code='edu-build-main';
+
+with pilot_locations(code,name) as (
+ values
+ ('bluff','Bluff'),
+ ('buffalo-flats','Buffalo Flats'),
+ ('butterworth','Butterworth'),
+ ('cradock','Cradock'),
+ ('dimbaza','Dimbaza'),
+ ('gqeberha','Gqeberha'),
+ ('graaff-reinet','Graaff-Reinet'),
+ ('humansdorp','Humansdorp'),
+ ('kimberley','Kimberley'),
+ ('king-williams-town','King William''s Town'),
+ ('krugersdorp','Krugersdorp'),
+ ('mdantsane','Mdantsane'),
+ ('mthatha','Mthatha'),
+ ('roodepoort','Roodepoort'),
+ ('sherwood','Sherwood'),
+ ('sunnyridge','Sunnyridge'),
+ ('upington','Upington')
+)
+insert into lead_connect.locations(customer_id,code,name,operational_status,verification_status)
+select c.id,p.code,p.name,'unconfirmed','unverified'
+from lead_connect.customers c cross join pilot_locations p
+where c.slug='edu-build-shelton'
+on conflict(customer_id,code) do update
+set name=excluded.name,updated_at=now();
+
+with pilot_locations(code,name) as (
+ values
+ ('bluff','Bluff'),
+ ('buffalo-flats','Buffalo Flats'),
+ ('butterworth','Butterworth'),
+ ('cradock','Cradock'),
+ ('dimbaza','Dimbaza'),
+ ('gqeberha','Gqeberha'),
+ ('graaff-reinet','Graaff-Reinet'),
+ ('humansdorp','Humansdorp'),
+ ('kimberley','Kimberley'),
+ ('king-williams-town','King William''s Town'),
+ ('krugersdorp','Krugersdorp'),
+ ('mdantsane','Mdantsane'),
+ ('mthatha','Mthatha'),
+ ('roodepoort','Roodepoort'),
+ ('sherwood','Sherwood'),
+ ('sunnyridge','Sunnyridge'),
+ ('upington','Upington')
+)
+insert into lead_connect.campaigns(
+ customer_id,location_id,slug,name,campaign_type,channel,destination_url,
+ utm_source,utm_medium,utm_campaign,utm_content,status
+)
+select c.id,l.id,'campus-'||l.code,'EDU-BUILD '||l.name||' Recruitment',
+ 'advertising','qr',
+ 'https://edubuildshelton.org.za/form/?utm_source=qr&utm_medium=campus_advert&utm_campaign=edu_build_pilot&utm_content='||replace(l.code,'-','_'),
+ 'qr','campus_advert','edu_build_pilot',replace(l.code,'-','_'),'draft'
+from lead_connect.customers c
+join lead_connect.locations l on l.customer_id=c.id
+where c.slug='edu-build-shelton'
+  and l.code in (
+   'bluff','buffalo-flats','butterworth','cradock','dimbaza','gqeberha',
+   'graaff-reinet','humansdorp','kimberley','king-williams-town','krugersdorp',
+   'mdantsane','mthatha','roodepoort','sherwood','sunnyridge','upington'
+  )
+on conflict(customer_id,slug) do update
+set location_id=excluded.location_id,name=excluded.name,destination_url=excluded.destination_url,
+    utm_source=excluded.utm_source,utm_medium=excluded.utm_medium,
+    utm_campaign=excluded.utm_campaign,utm_content=excluded.utm_content,
+    status='draft',updated_at=now();
+
+insert into lead_connect.qr_codes(customer_id,campaign_id,location_id,code,label,qr_purpose,destination_url,status)
+select c.id,p.id,l.id,'edu-build-'||l.code,'EDU-BUILD '||l.name||' Recruitment Advertisement',
+ 'advertisement',p.destination_url,'draft'
+from lead_connect.customers c
+join lead_connect.locations l on l.customer_id=c.id
+join lead_connect.campaigns p on p.customer_id=c.id and p.location_id=l.id and p.slug='campus-'||l.code
+where c.slug='edu-build-shelton'
+on conflict(code) do update
+set campaign_id=excluded.campaign_id,location_id=excluded.location_id,
+    label=excluded.label,destination_url=excluded.destination_url,status='draft',updated_at=now();
