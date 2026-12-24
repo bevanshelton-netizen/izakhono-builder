@@ -25,7 +25,7 @@ A multi-tenant customer acquisition, QR campaign, lead routing and conversion pl
 - Campaign: `edu-build-pilot-main`
 - QR identity: `edu-build-main`
 - Campaign destination: official EDU-BUILD application form with UTM tracking.
-- Initial campaign and QR record are active in the database. The direct QR image is separately supplied as a scan-tested static fallback.
+- The main campaign and QR record are active in the database. Campus campaign and QR records are drafts until each campus is verified. Do not use the old static QR image for tracked advertising: it points directly to the form and bypasses Lead Connect scan logging. Tracked artwork must encode the Lead Connect redirect URL.
 
 ## Commercial product boundaries
 
@@ -45,3 +45,6 @@ The `lead-connect-dashboard` Supabase Edge Function provides a read-only workspa
 It validates the caller's Supabase access token against Auth, then requires an active `customer_memberships` record for the requested tenant. It returns 30-day scan trends, device and campaign aggregates, lead-status counts, and the tenant's campaigns, locations, and QR-code metadata. It does not return applicant contact details or student application records. Test scans are excluded. Suspended and closed customer workspaces are blocked.
 
 The function uses the service-role key only inside the Edge Function and never returns it. Direct browser access to the private schema remains denied. The API is deployed, but no active customer memberships exist yet, so workspace access currently returns 403 until a verified customer administrator is onboarded. The dashboard interface, role-specific write actions, billing enforcement, and live HTTP integration tests remain outstanding.
+
+
+The foundation migration is idempotent and seeds all 17 proposed campus records, their draft campaigns and draft QR identities. It also preserves the main institute campaign and QR as active. Campus records remain unverified and unconfirmed by default; no campus may be advertised as operational until EDU-BUILD confirms its details.
