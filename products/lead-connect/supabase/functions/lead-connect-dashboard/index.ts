@@ -61,6 +61,18 @@ Deno.serve(async (req: Request) => {
     const membership = memberships?.[0];
     if (!membership) return fail("You do not have access to this customer workspace", 403);
 
+    if (customer.customer_status === "suspended" || customer.customer_status === "closed") {
+      return fail("This customer workspace is not currently available", 403);
+    }
+
+    const rawBrand = customer.brand_config ?? {};
+    const publicBrand = {
+      logoUrl: typeof rawBrand.logoUrl === "string" ? rawBrand.logoUrl : null,
+      primaryColor: typeof rawBrand.primaryColor === "string" ? rawBrand.primaryColor : null,
+      accentColor: typeof rawBrand.accentColor === "string" ? rawBrand.accentColor : null,
+      displayName: typeof rawBrand.displayName === "string" ? rawBrand.displayName : null,
+    };
+
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const [campaigns, locations, qrCodes, scans, leads] = await Promise.all([
       rest(`campaigns?select=id,slug,name,campaign_type,channel,status,location_id,created_at&customer_id=eq.${customer.id}&order=created_at.desc&limit=200`),
@@ -93,7 +105,7 @@ Deno.serve(async (req: Request) => {
         plan: customer.plan_code,
         websiteUrl: customer.website_url,
         applicationUrl: customer.application_url,
-        brand: customer.brand_config ?? {},
+        brand: publicBrand,
       },
       access: { role: membership.role },
       period: { days: 30, since },
