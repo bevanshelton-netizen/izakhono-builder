@@ -34,3 +34,14 @@ Each paying customer receives isolated customer, location, campaign, QR, lead an
 ## Verification status
 
 Database migration and schema grants were applied and checked. The Edge Function is deployed and source-controlled. The QR image payload was independently decoded. A live HTTP redirect from an external scanner has not yet been independently verified; do not describe dynamic redirection as end-to-end verified until that test passes.
+
+
+## Customer dashboard API
+
+The `lead-connect-dashboard` Supabase Edge Function provides a read-only workspace API for the future customer dashboard:
+
+`GET /functions/v1/lead-connect-dashboard?customer=<tenant-slug>`
+
+It validates the caller's Supabase access token against Auth, then requires an active `customer_memberships` record for the requested tenant. It returns 30-day scan trends, device and campaign aggregates, lead-status counts, and the tenant's campaigns, locations, and QR-code metadata. It does not return applicant contact details or student application records. Test scans are excluded. Suspended and closed customer workspaces are blocked.
+
+The function uses the service-role key only inside the Edge Function and never returns it. Direct browser access to the private schema remains denied. The API is deployed, but no active customer memberships exist yet, so workspace access currently returns 403 until a verified customer administrator is onboarded. The dashboard interface, role-specific write actions, billing enforcement, and live HTTP integration tests remain outstanding.
