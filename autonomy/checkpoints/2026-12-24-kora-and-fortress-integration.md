@@ -26,3 +26,22 @@
 - `the-chancellor` latest `dpl_2X7MqDF8NCWHmXWhjJosoaDoaLbY` READY production, no custom domain listed, SSO all_except_custom_domains.
 - Runtime error monitoring over 7 days: no errors found for Creator Studio, FORTRESS, IZAKHONO ONE. Kora has the missing Supabase config error above. Absence of runtime errors is not functional acceptance.
 - Vercel deployment detail lookup by legacy deployment IDs returned 404; project metadata was read successfully with the correct team scope. Do not infer deployment history beyond the project records.
+
+
+## 24 December 2026 — follow-up verification
+
+### KORA pinned project and Vercel configuration
+- Re-listed all Supabase projects available to the connected organization. The list contains FAISReady, Edu-Build Institute 360, I-CONNECT and IZAKHONO WebStart only. The pinned KORA production ref `pcvjxvhyvuqvwjbsusmq` is absent. Its project URL/key therefore cannot be safely provisioned from this connection. No substitute project or guessed key was used.
+- Re-read KORA production environment-variable inventory with decryption disabled. The only production keys remain NEXT_PUBLIC_APP_URL, IKHOKHA_APP_SECRET and IKHOKHA_APP_ID. The two iKhokha entries are present as sensitive variables but their values were not inspected. There is no Supabase URL/publishable key in the listed environment.
+- The project cannot be treated as production-ready until authorized access to the pinned Supabase project is restored and the missing public client configuration is supplied through a secure environment workflow, followed by a new build and route acceptance. Do not paste service-role credentials or secrets into chat.
+
+### SHELTONAIR public enquiry consent finding
+- Re-read the full `public.sheltonair_api(text,text,jsonb)` SECURITY DEFINER function definition from WebStart. The public_enquiry branch validates required company/contact/route/commodity fields, applies a website honeypot, writes cargo enquiry data and records `contact_consent`.
+- It currently uses `coalesce((p_payload->>'consent')::boolean,false)` when inserting, but does not reject a missing or false consent value. It also has no visible per-email/IP rate throttle in the public_enquiry branch. This is a confirmed privacy/abuse-hardening gap.
+- Recommended narrow correction: reject the public_enquiry action unless consent is explicitly present and parses to true; add a bounded per-normalized-email throttle (and edge-layer IP throttle where available); add negative-path tests proving missing, false and malformed consent create no row. Preserve the honeypot's non-disclosing response. Review retention and contact-purpose wording before release.
+- No function replacement, migration, grants, data, or production setting was changed. The correction is documented for a reviewed, approved release rather than silently altering the live RPC.
+
+### Builder and architecture verification
+- IZAKHONO Builder CI completed successfully for commit `a7cd92325f0b0b7ea057dc208885dc523ffcb47c` on 24 December 2026.
+- NODE01 Architecture Invariant completed successfully for the same commit.
+- This is repository CI/architecture validation only; it does not prove the KORA runtime executor or production route has been deployed and accepted.
