@@ -202,13 +202,13 @@
       "acceptance": null
     },
     "kora-workload-execution": {
-      "status": "waiting",
+      "status": "blocked",
       "attempts": 1826,
       "action": "kora-workload-execute",
       "adapter": "deploy",
-      "updatedAt": "2026-12-24T02:42:26.675Z",
-      "ownerGate": null,
-      "reason": "kora-runtime-executor-not-attached-to-selected-node",
+      "updatedAt": "2026-12-24T06:14:15.000Z",
+      "ownerGate": "runtime-executor-attachment-required",
+      "reason": "Execution safely halted: the adapter is in dry-run mode and no verified runtime executor is attached to the selected Software NODE. Resume only after an explicit executor binding and image/runtime evidence exist.",
       "provider": "izakhono-node",
       "selectedNode": "snode-3e4df75d-9bc",
       "evidence": [
@@ -225,34 +225,10 @@
       ],
       "evidenceSource": null,
       "acceptance": "not-verified",
-      "retryAt": "2026-12-24T03:12:26.675Z"
+      "retryAt": null
     }
   },
   "history": [
-    {
-      "at": "2026-12-04T16:17:07.969Z",
-      "task": "kora-workload-execution",
-      "from": "running",
-      "to": "waiting",
-      "ownerGate": null,
-      "reason": "kora-runtime-execution-requires-eligible-node",
-      "provider": "izakhono-node",
-      "selectedNode": "snode-3e4df75d-9bc",
-      "evidence": [
-        {
-          "name": "workload-definition",
-          "status": "passed",
-          "source": "/home/runner/work/izakhono-builder/izakhono-builder/products/izakhono-host/kora-workload.json"
-        },
-        {
-          "name": "image-built",
-          "status": "pending",
-          "image": "kora-network:portable"
-        }
-      ],
-      "evidenceSource": null,
-      "acceptance": "not-verified"
-    },
     {
       "at": "2026-12-04T16:17:07.969Z",
       "task": "kora-workload-execution",
@@ -8602,6 +8578,30 @@
       "retryAt": "2026-12-24T03:12:26.675Z",
       "ownerGate": null,
       "reason": "kora-runtime-executor-not-attached-to-selected-node",
+      "provider": "izakhono-node",
+      "selectedNode": "snode-3e4df75d-9bc",
+      "evidence": [
+        {
+          "name": "workload-definition",
+          "status": "passed",
+          "source": "/home/runner/work/izakhono-builder/izakhono-builder/products/izakhono-host/kora-workload.json"
+        },
+        {
+          "name": "image-built",
+          "status": "pending",
+          "image": "kora-network:portable"
+        }
+      ],
+      "evidenceSource": null,
+      "acceptance": "not-verified"
+    },
+    {
+      "at": "2026-12-24T06:14:15.000Z",
+      "task": "kora-workload-execution",
+      "from": "waiting",
+      "to": "blocked",
+      "ownerGate": "runtime-executor-attachment-required",
+      "reason": "Execution safely halted: the adapter is in dry-run mode and no verified runtime executor is attached to the selected Software NODE. Resume only after an explicit executor binding and image/runtime evidence exist.",
       "provider": "izakhono-node",
       "selectedNode": "snode-3e4df75d-9bc",
       "evidence": [
