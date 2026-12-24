@@ -58,3 +58,23 @@ The prior catalog scan showed numerous tables with RLS enabled but no policies. 
 - Performance advisor reports 13 multiple-permissive-policy findings and 20 duplicate-index findings. These are optimization/maintainability work, not permission changes to make blindly.
 - Leaked-password protection is disabled. Enabling it is an Auth behavior change and is deferred pending review of user impact and approval.
 - No functions, grants, policies, extensions, Auth settings, or database data were changed in this follow-up.
+
+
+## 24 December 2026 — anon RPC and underlying-table verification (read-only)
+
+### SECURITY DEFINER function controls
+- Re-queried all public-schema SECURITY DEFINER functions executable by anon. The nine functions previously identified remain the set.
+- All nine have an explicit fixed search_path in function configuration. The SheltonAir function uses pg_catalog, sheltonair, extensions; the book-token functions use pg_catalog, public, extensions; the commerce/intake functions use fixed pg_catalog/public paths. No function in this set relies on the caller-controlled default search_path.
+- Book claim/issue functions both require a matching successful iKhokha receipt marked verified and signature_valid, the exact product slug, ZAR 149.00 amount, paid order state, ready fulfilment state, and a row lock. Tokens are generated from 32 random bytes, stored as SHA-256 hashes, and expire after 30 minutes. The consume function locks and marks a token used before returning the asset; a missing asset raises an exception and the transaction rolls back.
+- Direct anonymous table privileges exist on the book orders, token and asset tables and selected intake/commerce tables, but those tables have RLS enabled. The book order/token/asset policies are explicitly service_role-only. The inspected DOXA lead policies allow authenticated admin reads/updates only; no anon read policy was found. Direct table grants therefore do not by themselves establish anon row access.
+- The SheltonAir schema has no USAGE privilege for anon and its admin_access/cargo_requirements tables have no anon table privileges. Its public intake is mediated by the SECURITY DEFINER function; owner operations require a hashed owner token.
+- commerce_create_order validates the business/customer details, finite non-negative shipping, item count, product ownership/status/currency/price, quantity bounds, and limits repeated attempts by normalized email/phone to five per hour. It creates an unpaid order only.
+- DOXA and IZ Connect intake validate contact fields and apply per-email hourly throttles. FAISReady merch intake validates a caller-supplied order reference and bounded item/quantity/price catalogue, applies a per-mobile throttle, and records a not-paid request only.
+- A specific SHELTONAIR intake gap is confirmed in the function body: public_enquiry accepts a request even when consent is false and stores contact_consent=false; no per-email/IP advisory throttle is present in that branch. This should be fixed before the public enquiry path is described as privacy/abuse hardened. No production change was made.
+
+### Remaining verification limits
+- No live RPC was invoked, because even apparently harmless public intake functions write lead/order records and the book claim/consume functions mutate fulfilment state.
+- No customer/order/lead rows were read.
+- Supabase API exposed-schema settings were not available through the connected project tools in this session; do not infer PostgREST schema exposure solely from SQL-session settings.
+- Custom-domain HTTP checks through the web retrieval service were inaccessible. Vercel runtime error aggregation returned no errors for IZAKHONO ONE, PAY and NAV in the preceding 24-hour window, which is not equivalent to successful page or transaction tests.
+- No database, function, permission, Auth, DNS, deployment, payment or customer-data changes were made.
