@@ -65,7 +65,7 @@ test('records signed evidence immutably and appends an audit event transactional
 test('rejects missing write scope and untrusted signatures', async () => {
   const { registry, records } = fixture();
   await assert.rejects(
-    () => registry.recordEvidence({ actor: { id: 'user', scopes: [] }, attestation: attestation('dns') }),
+    () => registry.recordEvidence({ actor: { id: 'user', tenantId: 'tenant-1', scopes: [] }, attestation: attestation('dns') }),
     /write scope/
   );
   const forged = attestation('dns');
@@ -86,6 +86,7 @@ test('resolves evidence only for its exact provisioning, domain and channel scop
   const evidence = attestation('mail');
   await registry.recordEvidence({ actor, attestation: evidence });
   const resolved = await registry.resolveEvidence({
+    tenantId: 'tenant-1',
     evidenceRef: evidence.evidenceRef,
     provisioningId: evidence.provisioningId,
     domain: evidence.domain,
@@ -96,6 +97,7 @@ test('resolves evidence only for its exact provisioning, domain and channel scop
     { status: 'verified', evidenceRef: evidence.evidenceRef, provisioningId: evidence.provisioningId, domain: evidence.domain, channel: evidence.channel }
   );
   await assert.rejects(() => registry.resolveEvidence({
+    tenantId: 'tenant-1',
     evidenceRef: evidence.evidenceRef,
     provisioningId: 'different-provision',
     domain: evidence.domain,
@@ -112,7 +114,6 @@ test('issues a short-lived signed acceptance proof only after all four records r
     await registry.recordEvidence({ actor, attestation: evidence });
   }
   const proof = await registry.createAcceptanceProof({
-    tenantId: 'tenant-1',
     tenantId: 'tenant-1',
     provisioningId: 'provision-123',
     domain: 'customer.example.org',
