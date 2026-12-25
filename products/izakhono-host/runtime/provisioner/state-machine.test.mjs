@@ -1,11 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import {
   assertLiveEvidence,
-  authorizeLiveEvidence,
+  createLiveEvidenceAuthorizer,
   newProvisioningRecord,
   transition
 } from './state-machine.mjs';
+
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const fixedNow = () => new Date('2026-12-26T12:00:00.000Z');
+const authorizeLiveEvidence = createLiveEvidenceAuthorizer({ fortressPublicKey: publicKey, clock: fixedNow });
+
+function signedProof(record, evidence = accepted, overrides = {}) {
+  const payload = {
+    version: 1,
+    issuer: 'fortress-evidence-registry',
+    provisioningId: record.id,
+    domain: record.domain,
+    issuedAt: '2026-12-26T11:00:00.000Z',
+    expiresAt: '2026-12-26T13:00:00.000Z',
+    evidence: Object.fromEntries(Object.entries(evidence).map(([channel, item]) => [
+      channel, { evidenceRef: item.evidenceRef, verifiedAt: item.verifiedAt }
+    ])),
+    ...overrides
+  };
+  return { payload, signature: sign(null, Buffer.from(JSON.stringify(payload)), privateKey).toString('base64') };
+}
 
 const accepted = {
   https: { verified: true, evidenceRef: 'https-check-001', verifiedAt: '2026-12-26T10:00:00.000Z' },
@@ -48,49 +69,39 @@ test('LIVE rejects reused evidence references and invalid timestamps', () => {
   assert.throws(() => transition(record, 'LIVE', { evidence: invalidTime }), /LIVE requires verified/);
 });
 
-test('complete evidence requires authoritative FORTRESS resolution scoped to this record', async () => {
+test('complete evidence requires a valid signed FORTRESS proof scoped to this record', async () => {
   const record = acceptancePending('p-4');
   assert.equal(assertLiveEvidence(accepted), true);
-  const resolver = async request => ({
-    status: 'verified',
-    evidenceRef: request.evidenceRef,
-    channel: request.channel,
-    provisioningId: request.provisioningId,
-    domain: request.domain,
-    verifiedAt: accepted[request.channel].verifiedAt
-  });
-  const authorization = await authorizeLiveEvidence(record, accepted, resolver);
+  const proof = signedProof(record);
+  const authorization = await authorizeLiveEvidence(record, accepted, proof);
   const live = transition(record, 'LIVE', { evidence: accepted, evidenceAuthorization: authorization });
   assert.equal(live.state, 'LIVE');
   assert.equal(live.public_live, true);
   assert.deepEqual(live.audit.at(-1).metadata.evidence, accepted);
 });
 
-test('authoritative evidence resolution fails closed on scope mismatch', async () => {
+test('FORTRESS proof rejects invalid signatures, expired proof and wrong scope', async () => {
   const record = acceptancePending('p-6');
-  const wrongScopeResolver = async request => ({
-    status: 'verified',
-    evidenceRef: request.evidenceRef,
-    channel: request.channel,
-    provisioningId: 'another-provisioning',
-    domain: request.domain,
-    verifiedAt: accepted[request.channel].verifiedAt
-  });
-  await assert.rejects(
-    () => authorizeLiveEvidence(record, accepted, wrongScopeResolver),
-    /scope mismatched/
-  );
+  const invalid = signedProof(record);
+  invalid.signature = Buffer.from('not-a-signature').toString('base64');
+  await assert.rejects(() => authorizeLiveEvidence(record, accepted, invalid), /signature is invalid/);
+  const expired = signedProof(record, accepted, { expiresAt: '2026-12-26T11:59:59.000Z' });
+  await assert.rejects(() => authorizeLiveEvidence(record, accepted, expired), /expired/);
+  const wrongScope = signedProof(record, accepted, { provisioningId: 'another-provisioning' });
+  await assert.rejects(() => authorizeLiveEvidence(record, accepted, wrongScope), /scope mismatched/);
+});
+
+test('FORTRESS proof must bind every evidence reference and timestamp', async () => {
+  const record = acceptancePending('p-9');
+  const altered = { ...accepted, dns: { ...accepted.dns, evidenceRef: 'dns-other-001' } };
+  const proof = signedProof(record, accepted);
+  await assert.rejects(() => authorizeLiveEvidence(record, altered, proof), /does not bind/);
 });
 
 test('LIVE authorization cannot be replayed for another provisioning record', async () => {
   const first = acceptancePending('p-7');
   const second = acceptancePending('p-8');
-  const resolver = async request => ({
-    status: 'verified', evidenceRef: request.evidenceRef, channel: request.channel,
-    provisioningId: request.provisioningId, domain: request.domain,
-    verifiedAt: accepted[request.channel].verifiedAt
-  });
-  const authorization = await authorizeLiveEvidence(first, accepted, resolver);
+  const authorization = await authorizeLiveEvidence(first, accepted, signedProof(first));
   assert.throws(
     () => transition(second, 'LIVE', { evidence: accepted, evidenceAuthorization: authorization }),
     /authoritative FORTRESS evidence authorization/
