@@ -6,6 +6,9 @@ on:
       - 'products/izakhono-fortress/**'
       - 'products/fortress/evidence-registry.mjs'
       - 'products/fortress/evidence-registry.test.mjs'
+      - 'products/fortress/postgres-evidence-repository.mjs'
+      - 'products/fortress/postgres-evidence-repository.test.mjs'
+      - 'products/fortress/migrations/**'
       - 'FORTRESS-BOUNDARY.md'
       - '.github/workflows/izakhono-fortress-ci.yml'
   push:
@@ -28,8 +31,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test authoritative FORTRESS evidence registry
-        run: node --test products/fortress/evidence-registry.test.mjs
+      - name: Test authoritative FORTRESS evidence registry and PostgreSQL adapter
+        run: node --test products/fortress/evidence-registry.test.mjs products/fortress/postgres-evidence-repository.test.mjs
       - name: Validate policy JSON
         run: python3 -m json.tool products/izakhono-fortress/policy.json >/dev/null
       - name: Validate Python
