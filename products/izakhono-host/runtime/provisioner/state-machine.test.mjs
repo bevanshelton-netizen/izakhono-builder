@@ -92,6 +92,14 @@ test('FORTRESS proof rejects invalid signatures, expired proof and wrong scope',
   await assert.rejects(() => authorizeLiveEvidence(record, accepted, wrongScope), /scope mismatched/);
 });
 
+test('FORTRESS proof cannot authorize another tenant or an untrusted issuer', async () => {
+  const record = acceptancePending('p-10');
+  const wrongTenant = signedProof(record, accepted, { tenantId: 'tenant-2' });
+  await assert.rejects(() => authorizeLiveEvidence(record, accepted, wrongTenant), /scope mismatched/);
+  const wrongIssuer = signedProof(record, accepted, { issuer: 'untrusted-issuer' });
+  await assert.rejects(() => authorizeLiveEvidence(record, accepted, wrongIssuer), /scope mismatched/);
+});
+
 test('FORTRESS proof must bind every evidence reference and timestamp', async () => {
   const record = acceptancePending('p-9');
   const altered = { ...accepted, dns: { ...accepted.dns, evidenceRef: 'dns-other-001' } };
