@@ -75,7 +75,7 @@ const liveAuthorizationTokens = new WeakMap();
 
 export function createLiveEvidenceAuthorizer({ fortressPublicKey, expectedIssuer = 'fortress-evidence-registry', clock = () => new Date() } = {}) {
   if (!fortressPublicKey) throw new TypeError('A pinned FORTRESS public verification key is required');
-  const publicKey = createPublicKey(fortressPublicKey);
+  const publicKey = fortressPublicKey?.type === 'public' ? fortressPublicKey : createPublicKey(fortressPublicKey);
   return async function authorizeLiveEvidence(record, evidence, proof) {
     assertLiveEvidence(evidence);
     if (!record?.id || !record?.domain) throw new Error('A provisioning record is required for evidence authorization');
