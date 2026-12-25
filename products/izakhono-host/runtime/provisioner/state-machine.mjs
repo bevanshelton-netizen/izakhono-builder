@@ -68,8 +68,51 @@ export function newProvisioningRecord({ id, customerId = null, domain, idempoten
   };
 }
 
+const liveAuthorizationTokens = new WeakMap();
+
+export async function authorizeLiveEvidence(record, evidence, resolver) {
+  assertLiveEvidence(evidence);
+  if (!record?.id || !record?.domain) throw new Error('A provisioning record is required for evidence authorization');
+  if (typeof resolver !== 'function') throw new Error('An authoritative evidence resolver is required');
+  const verified = {};
+  for (const channel of ACCEPTANCE_CHANNELS) {
+    const item = evidence[channel];
+    const resolved = await resolver({
+      evidenceRef: item.evidenceRef,
+      channel,
+      provisioningId: record.id,
+      domain: record.domain
+    });
+    if (!resolved || resolved.status !== 'verified'
+      || resolved.evidenceRef !== item.evidenceRef
+      || resolved.channel !== channel
+      || resolved.provisioningId !== record.id
+      || String(resolved.domain || '').toLowerCase() !== String(record.domain).toLowerCase()
+      || resolved.verifiedAt !== item.verifiedAt) {
+      throw new Error(`Authoritative ${channel} evidence resolution failed or scope mismatched`);
+    }
+    verified[channel] = Object.freeze({ ...item });
+  }
+  const token = Object.freeze({});
+  liveAuthorizationTokens.set(token, Object.freeze({ provisioningId: record.id, domain: String(record.domain).toLowerCase(), evidence: Object.freeze(verified) }));
+  return token;
+}
+
 export function transition(record, next, metadata = {}) {
-  if (next === 'LIVE') assertLiveEvidence(metadata.evidence);
+  if (next === 'LIVE') {
+    const authorization = metadata.evidenceAuthorization;
+    const authorized = authorization && liveAuthorizationTokens.get(authorization);
+    if (!authorized || authorized.provisioningId !== record.id
+      || authorized.domain !== String(record.domain).toLowerCase()) {
+      throw new Error('LIVE requires authoritative FORTRESS evidence authorization for this provisioning record');
+    }
+    assertLiveEvidence(metadata.evidence);
+    for (const channel of ACCEPTANCE_CHANNELS) {
+      if (metadata.evidence[channel].evidenceRef !== authorized.evidence[channel].evidenceRef) {
+        throw new Error('LIVE evidence does not match the authoritative authorization');
+      }
+    }
+  }
   if (!canEnter(record.state, next)) {
     throw new Error(`Invalid provisioning transition: ${record.state} -> ${next}`);
   }
