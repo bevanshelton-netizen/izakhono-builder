@@ -7,7 +7,7 @@ function fixture() {
   const records = new Map();
   const audit = [];
   const repository = {
-    async transaction(work) {
+    async transaction(tenantId, work) {
       const pending = [];
       const tx = {
         async insertEvidenceImmutable(record) {
@@ -24,7 +24,7 @@ function fixture() {
         else records.set(item.evidenceRef, item);
       }
     },
-    async getEvidenceByRef(ref) { return records.get(ref) ?? null; }
+    async getEvidenceByRef(tenantId, ref) { const record = records.get(ref); return record?.tenantId === tenantId ? record : null; }
   };
   const { privateKey } = generateKeyPairSync('ed25519');
   const verifier = {
@@ -41,7 +41,7 @@ function fixture() {
   return { registry, records, audit };
 }
 
-const actor = { id: 'fortress-service', scopes: ['fortress:evidence:write'] };
+const actor = { id: 'fortress-service', tenantId: 'tenant-1', scopes: ['fortress:evidence:write'] };
 const attestation = (channel, evidenceRef = `evidence-${channel}`) => ({
   evidenceRef,
   provisioningId: 'provision-123',
@@ -112,6 +112,8 @@ test('issues a short-lived signed acceptance proof only after all four records r
     await registry.recordEvidence({ actor, attestation: evidence });
   }
   const proof = await registry.createAcceptanceProof({
+    tenantId: 'tenant-1',
+    tenantId: 'tenant-1',
     provisioningId: 'provision-123',
     domain: 'customer.example.org',
     evidenceRefs: refs
@@ -121,6 +123,7 @@ test('issues a short-lived signed acceptance proof only after all four records r
   assert.equal(Object.keys(proof.payload.evidence).length, 4);
   assert.equal(typeof proof.signature, 'string');
   await assert.rejects(() => registry.createAcceptanceProof({
+    tenantId: 'tenant-1',
     provisioningId: 'other-provision',
     domain: 'customer.example.org',
     evidenceRefs: refs
