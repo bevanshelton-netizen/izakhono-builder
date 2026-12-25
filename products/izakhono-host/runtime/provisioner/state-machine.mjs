@@ -122,7 +122,7 @@ export function transition(record, next, metadata = {}) {
   if (next === 'LIVE') {
     const authorization = metadata.evidenceAuthorization;
     const authorized = authorization && liveAuthorizationTokens.get(authorization);
-    if (!authorized || authorized.provisioningId !== record.id
+    if (!authorized || authorized.tenantId !== record.tenant_id || authorized.provisioningId !== record.id
       || authorized.domain !== String(record.domain).toLowerCase()) {
       throw new Error('LIVE requires authoritative FORTRESS evidence authorization for this provisioning record');
     }
