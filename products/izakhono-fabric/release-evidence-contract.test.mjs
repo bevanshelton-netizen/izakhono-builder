@@ -8,7 +8,7 @@ import {
 } from "./release-evidence-contract.mjs";
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-const now = Date.parse("2026-12-26T12:00:00.000Z");
+const now = Date.now();
 function packet(overrides = {}) {
   return {
     schema: RELEASE_EVIDENCE_SCHEMA,
