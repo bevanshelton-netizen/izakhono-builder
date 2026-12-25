@@ -78,10 +78,7 @@ export function createReleaseEvidenceAuthority(adapters) {
         throw new Error("FORTRESS trusted signing key is unavailable");
       }
 
-      const envelope = {
-        ...signReleaseEvidence(packet, signingKey.private_key),
-        key_id: signingKey.key_id
-      };
+      const envelope = signReleaseEvidence(packet, signingKey.private_key, signingKey.key_id);
       await adapters.auditSink.record({
         action: "release_evidence.attested",
         issuer: "FORTRESS",
