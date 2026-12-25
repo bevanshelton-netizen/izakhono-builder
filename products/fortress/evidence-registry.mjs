@@ -10,7 +10,7 @@ function requiredString(value, field) {
 
 function normaliseDomain(value) {
   const domain = requiredString(value, 'domain').toLowerCase();
-  if (domain.length > 253 || !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\\.([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))+$/.test(domain)) {
+  if (domain.length > 253 || !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))+$/.test(domain)) {
     throw new TypeError('domain must be a valid fully-qualified DNS name');
   }
   return domain;
