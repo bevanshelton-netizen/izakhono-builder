@@ -76,7 +76,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
       recordDigest: digest(payload)
     });
 
-    await repository.transaction(async tx => {
+    await repository.transaction(tenantId, async tx => {
       await tx.insertEvidenceImmutable(record);
       await tx.appendAuditImmutable({
         tenantId,
@@ -119,6 +119,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     }) !== recordDigest) throw new Error('stored evidence integrity check failed');
     const signatureValid = await verifier.verifyAttestation({
       payload: {
+        tenantId: payload.tenantId,
         evidenceRef: payload.evidenceRef,
         provisioningId: payload.provisioningId,
         domain: payload.domain,
