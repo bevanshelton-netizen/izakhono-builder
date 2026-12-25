@@ -118,6 +118,8 @@ No engine may independently create, transfer, custody, freeze, or recover custom
 - Resolution checks the exact provisioning ID, domain and channel, verifies stored record integrity, and re-verifies the issuer signature.
 - FORTRESS `createAcceptanceProof()` resolves all four channels and signs a short-lived Ed25519 proof. HOST verifies that proof against a pinned FORTRESS public key and checks exact provisioning/domain/reference/timestamp binding before it can obtain the record-bound LIVE authorization.
 
+The production PostgreSQL adapter is `postgres-evidence-repository.mjs`, paired with migration `migrations/0001_acceptance_evidence.sql`. It uses a pg-compatible pool, transaction-local `app.tenant_id`, explicit tenant predicates, a single transaction for evidence plus audit insertion, and rollback on failure. The migration enables and forces row-level security and rejects UPDATE/DELETE on evidence and audit rows. The runtime database role must be a non-owner without BYPASSRLS, with only the required SELECT/INSERT privileges; role provisioning and grants are intentionally deployment-controlled.
+
 The repository and signature verifier are injected adapters. This keeps storage and key custody outside the application module and avoids inventing a second database or identity authority. The in-memory repository used in tests is test-only. A production adapter, managed issuer-key lifecycle, authenticated service transport, operational monitoring, backup/restore and deployment evidence are still required before customer use.
 
 
