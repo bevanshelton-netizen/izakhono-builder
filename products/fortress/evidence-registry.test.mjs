@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { createEvidenceRegistry } from './evidence-registry.mjs';
 
 function fixture() {
@@ -25,6 +26,7 @@ function fixture() {
     },
     async getEvidenceByRef(ref) { return records.get(ref) ?? null; }
   };
+  const { privateKey } = generateKeyPairSync('ed25519');
   const verifier = {
     async verifyAttestation({ payload, signature, issuer }) {
       return signature === `trusted:${issuer}:${payload.evidenceRef}`;
@@ -33,6 +35,7 @@ function fixture() {
   const registry = createEvidenceRegistry({
     repository,
     verifier,
+    proofSigner: { sign: bytes => sign(null, bytes, privateKey).toString('base64') },
     clock: () => new Date('2026-12-26T12:00:00.000Z')
   });
   return { registry, records, audit };
@@ -97,6 +100,30 @@ test('resolves evidence only for its exact provisioning, domain and channel scop
     provisioningId: 'different-provision',
     domain: evidence.domain,
     channel: evidence.channel
+  }), /scope mismatch/);
+});
+
+test('issues a short-lived signed acceptance proof only after all four records resolve', async () => {
+  const { registry } = fixture();
+  const refs = {};
+  for (const channel of ['https', 'dns', 'content', 'mail']) {
+    const evidence = attestation(channel);
+    refs[channel] = evidence.evidenceRef;
+    await registry.recordEvidence({ actor, attestation: evidence });
+  }
+  const proof = await registry.createAcceptanceProof({
+    provisioningId: 'provision-123',
+    domain: 'customer.example.org',
+    evidenceRefs: refs
+  });
+  assert.equal(proof.payload.version, 1);
+  assert.equal(proof.payload.provisioningId, 'provision-123');
+  assert.equal(Object.keys(proof.payload.evidence).length, 4);
+  assert.equal(typeof proof.signature, 'string');
+  await assert.rejects(() => registry.createAcceptanceProof({
+    provisioningId: 'other-provision',
+    domain: 'customer.example.org',
+    evidenceRefs: refs
   }), /scope mismatch/);
 });
 
