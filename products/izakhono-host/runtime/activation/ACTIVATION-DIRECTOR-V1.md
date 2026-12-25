@@ -6,6 +6,15 @@ The Activation Director is the deterministic operating gate between the HOST sou
 
 It is an IZAKHONO-owned software component. NODE01 remains a logical software identity. A physical or virtual execution host is a separate resource and must have its own verified identity.
 
+## NODE01 identity contract
+
+The Activation Director follows the system-wide NODE01 identity standard:
+
+- `node.id = NODE01`
+- `node.identity_type = software-runtime`
+- The execution host is a separate, replaceable infrastructure resource.
+- Legacy labels such as `software`, `physical`, `server` or `vm` are not accepted as NODE01 identity types.
+
 ## What it does
 
 - Evaluates a machine-readable activation packet against a fixed production web-hosting policy.
@@ -75,4 +84,4 @@ The input packet may contain identifiers and evidence metadata only. Never put p
 
 ## Current environment boundary
 
-The repository and CI can validate this software. They cannot prove that a server exists, that provider credentials are connected, or that public hosting is operational. No host, provider, DNS or billing action is performed by this module.
+The repository and CI can validate this software. They cannot prove that an execution environment exists, that provider credentials are connected, or that public hosting is operational. No host, provider, DNS or billing action is performed by this module.
