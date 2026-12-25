@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createReleaseEvidenceAuthority } from "./release-evidence-authority.mjs";
+import { verifyReleaseEvidence } from "../izakhono-fabric/release-evidence-contract.mjs";
 
 const now = Date.now();
 const packet = {
@@ -32,6 +33,7 @@ function adapters(overrides = {}) {
   const audit = [];
   return {
     audit,
+    pair,
     value: {
       now: () => now,
       evidenceResolver: {
@@ -101,8 +103,7 @@ test("rejects packet that attempts to identify NODE01 as a physical host", async
 test("cryptographically binds the signing key identifier", async () => {
   const fixture = adapters();
   const result = await createReleaseEvidenceAuthority(fixture.value).attest(packet);
+  assert.equal(verifyReleaseEvidence(packet, result.envelope, fixture.pair.publicKey, { now }).valid, true);
   const changed = { ...result.envelope, key_id: "other-fortress-key" };
-  const { verifyReleaseEvidence } = await import("../izakhono-fabric/release-evidence-contract.mjs");
-  const { publicKey } = generateKeyPairSync("ed25519");
-  assert.equal(verifyReleaseEvidence(packet, changed, publicKey, { now }).valid, false);
+  assert.equal(verifyReleaseEvidence(packet, changed, fixture.pair.publicKey, { now }).valid, false);
 });
