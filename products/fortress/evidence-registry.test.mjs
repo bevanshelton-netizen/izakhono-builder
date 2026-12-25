@@ -11,7 +11,7 @@ function fixture() {
       const pending = [];
       const tx = {
         async insertEvidenceImmutable(record) {
-          if (records.has(record.evidenceRef) || pending.some(item => item.evidenceRef === record.evidenceRef)) {
+          if (records.has(`${record.tenantId}:${record.evidenceRef}`) || pending.some(item => item.tenantId === record.tenantId && item.evidenceRef === record.evidenceRef)) {
             throw new Error('evidence reference already exists');
           }
           pending.push(record);
@@ -21,10 +21,10 @@ function fixture() {
       await work(tx);
       for (const item of pending) {
         if (item.__audit) audit.push(item.__audit);
-        else records.set(item.evidenceRef, item);
+        else records.set(`${item.tenantId}:${item.evidenceRef}`, item);
       }
     },
-    async getEvidenceByRef(tenantId, ref) { const record = records.get(ref); return record?.tenantId === tenantId ? record : null; }
+    async getEvidenceByRef(tenantId, ref) { return records.get(`${tenantId}:${ref}`) ?? null; }
   };
   const { privateKey } = generateKeyPairSync('ed25519');
   const verifier = {
@@ -105,6 +105,19 @@ test('resolves evidence only for its exact provisioning, domain and channel scop
   }), /scope mismatch/);
 });
 
+test('evidence references cannot be resolved across tenant boundaries', async () => {
+  const { registry } = fixture();
+  const evidence = attestation('https');
+  await registry.recordEvidence({ actor, attestation: evidence });
+  await assert.rejects(() => registry.resolveEvidence({
+    tenantId: 'tenant-2',
+    evidenceRef: evidence.evidenceRef,
+    provisioningId: evidence.provisioningId,
+    domain: evidence.domain,
+    channel: evidence.channel
+  }), /not found or not verified/);
+});
+
 test('issues a short-lived signed acceptance proof only after all four records resolve', async () => {
   const { registry } = fixture();
   const refs = {};
@@ -135,8 +148,9 @@ test('detects tampering with stored evidence', async () => {
   const { registry, records } = fixture();
   const evidence = attestation('https');
   await registry.recordEvidence({ actor, attestation: evidence });
-  records.set(evidence.evidenceRef, { ...records.get(evidence.evidenceRef), domain: 'attacker.example.net' });
+  records.set(`tenant-1:${evidence.evidenceRef}`, { ...records.get(`tenant-1:${evidence.evidenceRef}`), domain: 'attacker.example.net' });
   await assert.rejects(() => registry.resolveEvidence({
+    tenantId: 'tenant-1',
     evidenceRef: evidence.evidenceRef,
     provisioningId: evidence.provisioningId,
     domain: evidence.domain,
