@@ -48,12 +48,12 @@ function acceptancePending(id) {
 test('LIVE transition is rejected when acceptance evidence is absent', () => {
   const record = acceptancePending('p-1');
   assert.equal(record.public_live, false);
-  assert.throws(() => transition(record, 'LIVE'), /LIVE requires verified/);
+  assert.throws(() => transition(record, 'LIVE'), /authoritative FORTRESS evidence authorization/);
 });
 
 test('LIVE transition rejects missing, incomplete or unverified evidence', () => {
   const record = acceptancePending('p-2');
-  assert.throws(() => transition(record, 'LIVE', { evidence: { https: true, dns: true, content: true, mail: true } }), /LIVE requires verified/);
+  assert.throws(() => transition(record, 'LIVE', { evidence: { https: true, dns: true, content: true, mail: true } }), /authoritative FORTRESS evidence authorization/);
   for (const key of Object.keys(accepted)) {
     assert.throws(
       () => transition(record, 'LIVE', { evidence: { ...accepted, [key]: { ...accepted[key], verified: false } } }),
@@ -65,7 +65,7 @@ test('LIVE transition rejects missing, incomplete or unverified evidence', () =>
 test('LIVE rejects reused evidence references and invalid timestamps', () => {
   const record = acceptancePending('p-3');
   const reused = { ...accepted, mail: { ...accepted.mail, evidenceRef: accepted.https.evidenceRef } };
-  assert.throws(() => transition(record, 'LIVE', { evidence: reused }), /LIVE requires verified/);
+  assert.throws(() => transition(record, 'LIVE', { evidence: reused }), /authoritative FORTRESS evidence authorization/);
   const invalidTime = { ...accepted, dns: { ...accepted.dns, verifiedAt: 'not-a-date' } };
   assert.throws(() => transition(record, 'LIVE', { evidence: invalidTime }), /LIVE requires verified/);
 });
