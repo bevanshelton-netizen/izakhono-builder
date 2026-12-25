@@ -42,6 +42,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
 
   async function recordEvidence({ actor, attestation } = {}) {
     const actorId = requiredString(actor?.id, 'authenticated actor id');
+    const tenantId = requiredString(actor?.tenantId, 'authenticated tenant id');
     if (!Array.isArray(actor?.scopes) || !actor.scopes.includes('fortress:evidence:write')) {
       throw new Error('FORTRESS evidence write scope required');
     }
@@ -58,7 +59,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     const issuer = requiredString(attestation?.issuer, 'issuer');
     const signature = requiredString(attestation?.signature, 'signature');
     const payload = {
-      evidenceRef, provisioningId, domain, channel, verifiedAt, issuer,
+      tenantId, evidenceRef, provisioningId, domain, channel, verifiedAt, issuer,
       evidenceDigest: requiredString(attestation?.evidenceDigest, 'evidenceDigest')
     };
     if (!/^[a-f0-9]{64}$/i.test(payload.evidenceDigest)) throw new TypeError('evidenceDigest must be a SHA-256 hex digest');
@@ -78,6 +79,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     await repository.transaction(async tx => {
       await tx.insertEvidenceImmutable(record);
       await tx.appendAuditImmutable({
+        tenantId,
         event: 'ACCEPTANCE_EVIDENCE_RECORDED',
         actorId,
         evidenceRef,
@@ -91,20 +93,22 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     return { evidenceRef, status: 'verified', recordDigest: record.recordDigest };
   }
 
-  async function resolveEvidence({ evidenceRef, channel, provisioningId, domain } = {}) {
+  async function resolveEvidence({ tenantId, evidenceRef, channel, provisioningId, domain } = {}) {
+    const expectedTenantId = requiredString(tenantId, 'tenantId');
     const ref = requiredString(evidenceRef, 'evidenceRef');
     const expectedChannel = requiredString(channel, 'channel');
     if (!CHANNELS.has(expectedChannel)) throw new TypeError('unsupported acceptance channel');
     const expectedProvisioningId = requiredString(provisioningId, 'provisioningId');
     const expectedDomain = normaliseDomain(domain);
-    const record = await repository.getEvidenceByRef(ref);
+    const record = await repository.getEvidenceByRef(expectedTenantId, ref);
     if (!record || record.status !== 'verified') throw new Error('authoritative evidence record not found or not verified');
-    if (record.evidenceRef !== ref || record.channel !== expectedChannel
+    if (record.tenantId !== expectedTenantId || record.evidenceRef !== ref || record.channel !== expectedChannel
       || record.provisioningId !== expectedProvisioningId || record.domain !== expectedDomain) {
       throw new Error('authoritative evidence scope mismatch');
     }
     const { recordDigest, status, recordedBy, recordedAt, ...payload } = record;
     if (digest({
+      tenantId: payload.tenantId,
       evidenceRef: payload.evidenceRef,
       provisioningId: payload.provisioningId,
       domain: payload.domain,
@@ -129,6 +133,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     if (signatureValid !== true) throw new Error('stored evidence signature verification failed');
     return Object.freeze({
       status: 'verified',
+      tenantId: expectedTenantId,
       evidenceRef: ref,
       channel: expectedChannel,
       provisioningId: expectedProvisioningId,
@@ -138,7 +143,8 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     });
   }
 
-  async function createAcceptanceProof({ provisioningId, domain, evidenceRefs, ttlMs = 300000 } = {}) {
+  async function createAcceptanceProof({ tenantId, provisioningId, domain, evidenceRefs, ttlMs = 300000 } = {}) {
+    const expectedTenantId = requiredString(tenantId, 'tenantId');
     const id = requiredString(provisioningId, 'provisioningId');
     const fqdn = normaliseDomain(domain);
     if (!Number.isInteger(ttlMs) || ttlMs < 1000 || ttlMs > 900000) {
@@ -149,7 +155,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     for (const channel of CHANNELS) {
       const evidenceRef = requiredString(evidenceRefs[channel], `${channel} evidenceRef`);
       evidence[channel] = await resolveEvidence({
-        evidenceRef, channel, provisioningId: id, domain: fqdn
+        tenantId: expectedTenantId, evidenceRef, channel, provisioningId: id, domain: fqdn
       });
     }
     const issuedAt = clock().toISOString();
@@ -157,6 +163,7 @@ export function createEvidenceRegistry({ repository, verifier, proofSigner, proo
     const payload = {
       version: 1,
       issuer: proofIssuer,
+      tenantId: expectedTenantId,
       provisioningId: id,
       domain: fqdn,
       issuedAt,
