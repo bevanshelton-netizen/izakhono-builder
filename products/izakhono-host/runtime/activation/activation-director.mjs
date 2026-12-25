@@ -76,7 +76,7 @@ export function evaluateActivation(input, options = {}) {
   const host = input?.execution_host;
   const hostId = host?.id;
   const digest = input?.release?.digest;
-  if (nodeId !== 'NODE01' || input?.node?.identity_type !== 'software') blockers.push({ gate: 'node_identity', reason: 'NODE01_must_be_a_logical_software_identity' });
+  if (nodeId !== 'NODE01' || input?.node?.identity_type !== 'software-runtime') blockers.push({ gate: 'node_identity', reason: 'NODE01_must_be_a_logical_software_runtime_identity' });
   if (!hostId || !['physical', 'virtual', 'container-platform'].includes(host?.kind)) blockers.push({ gate: 'execution_host', reason: 'separate_execution_host_not_identified' });
   if (!validDigest(digest)) blockers.push({ gate: 'release', reason: 'immutable_sha256_release_digest_required' });
 
@@ -120,7 +120,7 @@ export function evaluateActivation(input, options = {}) {
   return {
     schema: 'izakhono.host-activation-decision/v1',
     evaluated_at: new Date(now).toISOString(),
-    node: { id: nodeId || null, identity_type: 'software' },
+    node: { id: nodeId || null, identity_type: 'software-runtime' },
     execution_host: { id: hostId || null, kind: host?.kind || null, ownership: host?.ownership || null },
     release_digest: validDigest(digest) ? digest : null,
     decision: evidencePacketComplete ? 'READY_FOR_TRUSTED_FINALIZATION' : 'BLOCKED',
@@ -165,16 +165,16 @@ export async function readInput(file) {
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const [, , command, file] = process.argv;
   if (!['evaluate', 'plan'].includes(command) || !file) {
-    process.stderr.write('Usage: node activation-director.mjs <evaluate|plan> <input.json>\n');
+    process.stderr.write('Usage: node activation-director.mjs <evaluate|plan> <input.json>\\n');
     process.exit(2);
   }
   try {
     const input = await readInput(file);
     const result = command === 'plan' ? buildActivationPlan(input) : evaluateActivation(input);
-    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    process.stdout.write(JSON.stringify(result, null, 2) + '\\n');
     if (command === 'evaluate' && !result.ready_for_final_review) process.exitCode = 1;
   } catch (error) {
-    process.stderr.write(`Activation Director error: ${error.message}\n`);
+    process.stderr.write(`Activation Director error: ${error.message}\\n`);
     process.exit(2);
   }
 }
