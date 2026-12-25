@@ -1,0 +1,32 @@
+name: IZAKHONO HOST Activation Director
+
+on:
+  push:
+    paths:
+      - 'products/izakhono-host/runtime/activation/**'
+      - 'products/izakhono-host/package.json'
+      - '.github/workflows/izakhono-host-activation-director.yml'
+  pull_request:
+    paths:
+      - 'products/izakhono-host/runtime/activation/**'
+      - 'products/izakhono-host/package.json'
+      - '.github/workflows/izakhono-host-activation-director.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  activation-director:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: |
+          node --check products/izakhono-host/runtime/activation/activation-director.mjs
+          node --check products/izakhono-host/runtime/activation/activation-director.test.mjs
+      - name: Run adversarial acceptance tests
+        run: node --test products/izakhono-host/runtime/activation/activation-director.test.mjs
