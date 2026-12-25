@@ -98,8 +98,18 @@ export function recordAttempt(record) {
   };
 }
 
+const ACCEPTANCE_CHANNELS = Object.freeze(['https', 'dns', 'content', 'mail']);
+
 export function acceptanceComplete(evidence = {}) {
-  return evidence.https === true && evidence.dns === true && evidence.content === true && evidence.mail === true;
+  const refs = [];
+  for (const channel of ACCEPTANCE_CHANNELS) {
+    const item = evidence[channel];
+    if (!item || item.verified !== true) return false;
+    if (typeof item.evidenceRef !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,159}$/.test(item.evidenceRef)) return false;
+    if (typeof item.verifiedAt !== 'string' || !Number.isFinite(Date.parse(item.verifiedAt))) return false;
+    refs.push(item.evidenceRef);
+  }
+  return new Set(refs).size === ACCEPTANCE_CHANNELS.length;
 }
 
 export function assertLiveEvidence(evidence = {}) {
