@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assertLiveEvidence,
+  authorizeLiveEvidence,
   newProvisioningRecord,
   transition
 } from './state-machine.mjs';
@@ -47,13 +48,53 @@ test('LIVE rejects reused evidence references and invalid timestamps', () => {
   assert.throws(() => transition(record, 'LIVE', { evidence: invalidTime }), /LIVE requires verified/);
 });
 
-test('complete distinct timestamped evidence is accepted and audited', () => {
+test('complete evidence requires authoritative FORTRESS resolution scoped to this record', async () => {
   const record = acceptancePending('p-4');
   assert.equal(assertLiveEvidence(accepted), true);
-  const live = transition(record, 'LIVE', { evidence: accepted });
+  const resolver = async request => ({
+    status: 'verified',
+    evidenceRef: request.evidenceRef,
+    channel: request.channel,
+    provisioningId: request.provisioningId,
+    domain: request.domain,
+    verifiedAt: accepted[request.channel].verifiedAt
+  });
+  const authorization = await authorizeLiveEvidence(record, accepted, resolver);
+  const live = transition(record, 'LIVE', { evidence: accepted, evidenceAuthorization: authorization });
   assert.equal(live.state, 'LIVE');
   assert.equal(live.public_live, true);
   assert.deepEqual(live.audit.at(-1).metadata.evidence, accepted);
+});
+
+test('authoritative evidence resolution fails closed on scope mismatch', async () => {
+  const record = acceptancePending('p-6');
+  const wrongScopeResolver = async request => ({
+    status: 'verified',
+    evidenceRef: request.evidenceRef,
+    channel: request.channel,
+    provisioningId: 'another-provisioning',
+    domain: request.domain,
+    verifiedAt: accepted[request.channel].verifiedAt
+  });
+  await assert.rejects(
+    () => authorizeLiveEvidence(record, accepted, wrongScopeResolver),
+    /scope mismatched/
+  );
+});
+
+test('LIVE authorization cannot be replayed for another provisioning record', async () => {
+  const first = acceptancePending('p-7');
+  const second = acceptancePending('p-8');
+  const resolver = async request => ({
+    status: 'verified', evidenceRef: request.evidenceRef, channel: request.channel,
+    provisioningId: request.provisioningId, domain: request.domain,
+    verifiedAt: accepted[request.channel].verifiedAt
+  });
+  const authorization = await authorizeLiveEvidence(first, accepted, resolver);
+  assert.throws(
+    () => transition(second, 'LIVE', { evidence: accepted, evidenceAuthorization: authorization }),
+    /authoritative FORTRESS evidence authorization/
+  );
 });
 
 test('non-live lifecycle states remain non-public', () => {
