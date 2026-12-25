@@ -16,6 +16,7 @@ function signedProof(record, evidence = accepted, overrides = {}) {
   const payload = {
     version: 1,
     issuer: 'fortress-evidence-registry',
+    tenantId: record.tenant_id,
     provisioningId: record.id,
     domain: record.domain,
     issuedAt: '2026-12-26T11:00:00.000Z',
@@ -36,7 +37,7 @@ const accepted = {
 };
 
 function acceptancePending(id) {
-  let record = newProvisioningRecord({ id, domain: 'example.com', idempotencyKey: id });
+  let record = newProvisioningRecord({ id, tenantId: 'tenant-1', domain: 'example.com', idempotencyKey: id });
   for (const state of [
     'PAYMENT_VERIFIED', 'DOMAIN_READY', 'DNS_READY', 'SITE_READY',
     'TLS_READY', 'MAIL_READY', 'INTEGRATIONS_READY', 'ACCEPTANCE_PENDING'
@@ -109,7 +110,7 @@ test('LIVE authorization cannot be replayed for another provisioning record', as
 });
 
 test('non-live lifecycle states remain non-public', () => {
-  let record = newProvisioningRecord({ id: 'p-5', domain: 'example.com', idempotencyKey: 'p-5' });
+  let record = newProvisioningRecord({ id: 'p-5', tenantId: 'tenant-1', domain: 'example.com', idempotencyKey: 'p-5' });
   for (const state of [
     'PAYMENT_VERIFIED', 'DOMAIN_READY', 'DNS_READY', 'SITE_READY',
     'TLS_READY', 'MAIL_READY', 'INTEGRATIONS_READY', 'ACCEPTANCE_PENDING'
