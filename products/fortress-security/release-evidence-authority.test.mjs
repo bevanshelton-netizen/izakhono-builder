@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { createReleaseEvidenceAuthority } from "./release-evidence-authority.mjs";
 
-const now = Date.parse("2026-12-26T12:00:00.000Z");
+const now = Date.now();
 const packet = {
   schema: "izakhono.portfolio-release-evidence/v1",
   tenant_id: "tenant-a",
@@ -96,4 +96,13 @@ test("rejects packet that attempts to identify NODE01 as a physical host", async
   const fixture = adapters();
   const invalid = { ...packet, node: { id: "NODE01", identity_type: "physical" } };
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(invalid), /NODE01 must retain/);
+});
+
+test("cryptographically binds the signing key identifier", async () => {
+  const fixture = adapters();
+  const result = await createReleaseEvidenceAuthority(fixture.value).attest(packet);
+  const changed = { ...result.envelope, key_id: "other-fortress-key" };
+  const { verifyReleaseEvidence } = await import("../izakhono-fabric/release-evidence-contract.mjs");
+  const { publicKey } = generateKeyPairSync("ed25519");
+  assert.equal(verifyReleaseEvidence(packet, changed, publicKey, { now }).valid, false);
 });
