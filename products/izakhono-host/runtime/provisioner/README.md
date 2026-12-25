@@ -17,7 +17,7 @@ This module is the native contract for customer provisioning. It prevents a cust
 - `LIVE` requires verified HTTPS, DNS, content and mail acceptance evidence.
 - Each acceptance signal must carry a distinct evidence reference and a valid verification timestamp.
 - Before the `LIVE` transition, the trusted server-side caller must resolve every reference through the authoritative FORTRESS evidence service using the exact provisioning ID and domain scope.
-- The state machine accepts only an in-process authorization token returned by `authorizeLiveEvidence()`; tokens are bound to one provisioning record and cannot be replayed for another record.
+- The state machine accepts only an in-process authorization token returned by `createLiveEvidenceAuthorizer()`; tokens are bound to one provisioning record and cannot be replayed for another record.
 - The resolver is an injected service boundary. A production FORTRESS resolver, durable approval/evidence store and service-to-service authentication must be deployed and independently verified before customer activation.
 - No module in this state machine claims public availability without acceptance evidence.
 
