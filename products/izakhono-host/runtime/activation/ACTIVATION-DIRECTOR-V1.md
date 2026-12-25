@@ -15,6 +15,19 @@ The Activation Director follows the system-wide NODE01 identity standard:
 - The execution host is a separate, replaceable infrastructure resource.
 - Legacy labels such as `software`, `physical`, `server` or `vm` are not accepted as NODE01 identity types.
 
+## Scope boundary — container execution fabric only
+
+This Activation Director governs the optional, separately provisioned HOST container execution fabric. It is **not** the activation gate for the already documented IZAKHONO WebStart Edge Runtime serving path, and it is not a prerequisite for existing website generation or slug-based publishing.
+
+The HOST product README identifies WebStart Edge Runtime as the active online application-serving path, deployed as server-side edge functions and scheduled software workers. It also identifies the container execution fabric as a future capacity expansion. Keep those paths distinct:
+
+- WebStart Edge Runtime has its own deployment, health, DNS, TLS and customer-content evidence.
+- This Director evaluates a separately identified container execution host and its immutable HOST release.
+- Evidence from one path must not be reused to claim the other path is operational.
+- Neither path changes NODE01's stable software identity.
+
+Do not use this Director's container-host capacity profile to imply that an execution host is missing for the active WebStart path. Do not run container activation scripts merely to keep current WebStart publishing operational.
+
 ## What it does
 
 - Evaluates a machine-readable activation packet against a fixed production web-hosting policy.
