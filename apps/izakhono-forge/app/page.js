@@ -23,12 +23,20 @@ export default function Home() {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState([]);
+  const [mode, setMode] = useState('build');
+  const [referenceUrl, setReferenceUrl] = useState('');
 
   async function run() {
     if (!intent.trim()) return;
+    if (mode === 'reference-rebuild' && !referenceUrl.trim()) {
+      setResult({ error: 'reference_url_required', detail: 'Add the HTTPS reference URL you own or are authorized to recreate.' });
+      return;
+    }
+    const request = { prompt: intent, mode };
+    if (mode === 'reference-rebuild') request.referenceUrl = referenceUrl.trim();
     setBusy(true); setResult(null);
     try {
-      const r = await fetch('/api/forge', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({prompt:intent}) });
+      const r = await fetch('/api/forge', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(request) });
       const data = await r.json();
       setResult(data);
       setHistory(h => [{ intent, type: data.job?.intent || 'BUILD', status: data.job?.status || 'QUEUED', persisted: data.persisted, time: new Date().toLocaleTimeString() }, ...h].slice(0,8));
@@ -42,7 +50,12 @@ export default function Home() {
     <section className="hero">
       <div className="eyebrow">THE IZAKHONO OUTCOME ENGINE</div>
       <h1>Tell it what you want.<br/><em>We build the system.</em></h1>
-      <p className="lede">A Vincen-class builder, redesigned as infrastructure: one command surface for websites, apps, CRMs, documents, research, marketing, agents and deployment — with IZAKHONO owning the orchestration layer.</p>
+      <p className="lede">Create from a brief or rebuild from a reference. Forge turns the request into a controlled build job, with IZAKHONO owning the orchestration and release evidence.</p>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'22px 0 12px'}} role="group" aria-label="Build mode">
+        <button type="button" onClick={()=>setMode('build')} style={{border:'1px solid #2c4b3f',borderRadius:10,padding:'10px 14px',background:mode==='build'?'#54d9a5':'#0d1512',color:mode==='build'?'#07130d':'#b6c9c0',fontWeight:800,cursor:'pointer'}}>CREATE FROM BRIEF</button>
+        <button type="button" onClick={()=>setMode('reference-rebuild')} style={{border:'1px solid #2c4b3f',borderRadius:10,padding:'10px 14px',background:mode==='reference-rebuild'?'#54d9a5':'#0d1512',color:mode==='reference-rebuild'?'#07130d':'#b6c9c0',fontWeight:800,cursor:'pointer'}}>REBUILD FROM REFERENCE</button>
+      </div>
+      {mode==='reference-rebuild' && <div style={{marginBottom:14}}><label htmlFor="forge-reference-url" style={{display:'block',fontSize:11,fontWeight:800,letterSpacing:'.12em',color:'#8de6c2',marginBottom:7}}>REFERENCE WEBSITE URL</label><input id="forge-reference-url" type="url" value={referenceUrl} onChange={e=>setReferenceUrl(e.target.value)} placeholder="https://example.com" style={{width:'100%',background:'#0d1512',border:'1px solid #2c4b3f',borderRadius:12,padding:14,color:'#edf5f1',font: 'inherit'}}/><p style={{fontSize:11,color:'#91a69d',lineHeight:1.5,margin:'7px 0 0'}}>Only use websites or apps you own or have permission to study. Reference capture and visual comparison remain evidence-gated until their worker is verified.</p></div>}
       <div className="composer">
         <div className="prompticon">✦</div><textarea value={intent} onChange={e=>setIntent(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();run()}}} placeholder="Describe the outcome you want built…" />
         <button onClick={run} disabled={busy}>{busy ? 'QUEUING…' : 'BUILD →'}</button>
@@ -57,7 +70,7 @@ export default function Home() {
       </div>
       <div className="panel resultpanel">
         <div className="panelhead"><div><span className="kicker">JOB CONTROL</span><h2>{result?.job?.intent || 'Waiting for a command'}</h2></div></div>
-        {!result ? <div className="empty"><div className="orb">✦</div><p>Forge will classify the request, queue a job, create specialist execution steps and hand the work to the control plane.</p></div> : result.error ? <div className="empty"><div className="orb">!</div><p>{result.detail || result.error}</p></div> : <div className="plan"><div className="source">SOURCE: {result.source} · {result.persisted ? 'PERSISTED' : 'LOCAL FALLBACK'}</div>{(result.job?.steps || []).map((step)=><div className="step" key={step.stepKey}><span>{String(step.order).padStart(2,'0')}</span><div><b>{step.label}</b><p>Worker: {step.workerType} · Status: {result.job.status}</p></div></div>)}<div className="guard"><b>CONTROL PLANE</b><div>✓ Queue state is explicit</div><div>✓ Specialist worker is assigned per step</div><div>✓ Execution remains auditable and reversible</div><div>✓ High-impact actions remain authorization-gated</div></div></div>}
+        {!result ? <div className="empty"><div className="orb">✦</div><p>Forge will classify the request, queue a job, create specialist execution steps and hand the work to the control plane.</p></div> : result.error ? <div className="empty"><div className="orb">!</div><p>{result.detail || result.error}</p></div> : <div className="plan"><div className="source">SOURCE: {result.source} · {result.persisted ? 'PERSISTED' : 'LOCAL FALLBACK'}</div>{result.job?.referenceUrl && <div className="source" style={{marginTop:8,overflowWrap:'anywhere'}}>REFERENCE: {result.job.referenceUrl}</div>}{result.job?.mode==='reference-rebuild' && <div className="guard" style={{marginTop:10}}><b>REFERENCE REBUILD STATUS</b><div>✓ Request validated and queued</div><div>• Capture, rebuild and comparison workers are not yet certified live</div><div>• This queue result is not a completed rebuild or deployment</div></div>}{(result.job?.steps || []).map((step)=><div className="step" key={step.stepKey}><span>{String(step.order).padStart(2,'0')}</span><div><b>{step.label}</b><p>Worker: {step.workerType} · Status: {result.job.status}</p></div></div>)}<div className="guard"><b>CONTROL PLANE</b><div>✓ Queue state is explicit</div><div>✓ Specialist worker is assigned per step</div><div>✓ Execution remains auditable and reversible</div><div>✓ High-impact actions remain authorization-gated</div></div></div>}
       </div>
     </section>
 
