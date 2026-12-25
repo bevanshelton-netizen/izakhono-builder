@@ -1,20 +1,22 @@
 $ORIGIN izakhono.
 $TTL 60
 @ IN SOA ns1.izakhono. admin.izakhono. (
-  2026102202
+  2026120701
   60
   60
   604800
   60
 )
 @ IN NS ns1.izakhono.
-ns1 IN A 172.30.0.10
-mail IN A 172.30.0.20
-webmail IN A 172.30.0.20
-smtp IN A 172.30.0.20
-imap IN A 172.30.0.20
-identity IN A 172.30.0.20
-cloud IN A 172.30.0.20
-pay IN A 172.30.0.20
-nav IN A 172.30.0.20
-voice IN A 172.30.0.20
+ns1 IN A 10.77.0.1
+
+; Service names remain reserved until a real overlay endpoint is provisioned.
+mail IN TXT "state=reserved;owner=IZAKHONO;service=mail"
+webmail IN TXT "state=reserved;owner=IZAKHONO;service=webmail"
+smtp IN TXT "state=reserved;owner=IZAKHONO;service=smtp"
+imap IN TXT "state=reserved;owner=IZAKHONO;service=imap"
+identity IN TXT "state=reserved;owner=IZAKHONO;service=identity"
+cloud IN TXT "state=reserved;owner=IZAKHONO;service=cloud"
+pay IN TXT "state=reserved;owner=IZAKHONO;service=pay"
+nav IN TXT "state=reserved;owner=IZAKHONO;service=nav"
+voice IN TXT "state=reserved;owner=IZAKHONO;service=voice"

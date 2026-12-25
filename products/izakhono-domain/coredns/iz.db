@@ -1,0 +1,21 @@
+$ORIGIN iz.
+$TTL 60
+@ IN SOA ns1.izakhono. admin.izakhono. (
+  2026120701
+  60
+  60
+  604800
+  60
+)
+@ IN NS ns1.izakhono.
+
+; Private namespace reservations. No routable A/AAAA records until
+; a service endpoint has been assigned and independently verified.
+yhvhgospeltv IN TXT "state=reserved;owner=IZAKHONO;service=yhvh-gospel-tv"
+kora IN TXT "state=reserved;owner=IZAKHONO;service=kora"
+command IN TXT "state=reserved;owner=IZAKHONO;service=command-centre"
+studio IN TXT "state=reserved;owner=IZAKHONO;service=izakhono-studio"
+bank IN TXT "state=reserved;owner=IZAKHONO;service=izakhono-bank"
+fortress IN TXT "state=reserved;owner=IZAKHONO;service=shelton-fortress"
+edubuild IN TXT "state=reserved;owner=IZAKHONO;service=edubuild"
+nextradefinx IN TXT "state=reserved;owner=IZAKHONO;service=nextradefinx"

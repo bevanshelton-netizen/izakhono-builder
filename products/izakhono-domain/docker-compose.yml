@@ -1,20 +1,16 @@
 services:
   resolver:
-    image: coredns/coredns:1.12.4
+    image: coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
     container_name: izakhono-resolver
     restart: unless-stopped
     command: ["-conf", "/etc/coredns/Corefile"]
     volumes:
       - ./coredns/Corefile:/etc/coredns/Corefile:ro
       - ./coredns/izakhono.db:/etc/coredns/izakhono.db:ro
+      - ./coredns/iz.db:/etc/coredns/iz.db:ro
     ports:
       - "127.0.0.1:5353:53/udp"
       - "127.0.0.1:5353:53/tcp"
-    healthcheck:
-      test: ["CMD", "/coredns", "-conf", "/etc/coredns/Corefile", "-dns.port", "1053"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
 
 networks:
   default:
