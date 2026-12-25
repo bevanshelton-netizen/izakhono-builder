@@ -51,11 +51,12 @@ export function retryDelay(attempt) {
   return RETRY_DELAYS_MS[index];
 }
 
-export function newProvisioningRecord({ id, customerId = null, domain, idempotencyKey }) {
-  if (!id || !domain || !idempotencyKey) throw new Error('id, domain and idempotencyKey are required');
+export function newProvisioningRecord({ id, tenantId, customerId = null, domain, idempotencyKey }) {
+  if (!id || !tenantId || !domain || !idempotencyKey) throw new Error('id, tenantId, domain and idempotencyKey are required');
   const now = new Date().toISOString();
   return {
     id,
+    tenant_id: tenantId,
     customer_id: customerId,
     domain: String(domain).toLowerCase(),
     idempotency_key: idempotencyKey,
@@ -82,6 +83,7 @@ export function createLiveEvidenceAuthorizer({ fortressPublicKey, clock = () => 
     if (!payload || typeof proof.signature !== 'string') throw new Error('A signed FORTRESS acceptance proof is required');
     const domain = String(record.domain).toLowerCase();
     if (payload.version !== 1 || !payload.issuer
+      || payload.tenantId !== record.tenant_id
       || payload.provisioningId !== record.id
       || String(payload.domain || '').toLowerCase() !== domain
       || !Number.isFinite(Date.parse(payload.issuedAt))
@@ -105,6 +107,7 @@ export function createLiveEvidenceAuthorizer({ fortressPublicKey, clock = () => 
     }
     const token = Object.freeze({});
     liveAuthorizationTokens.set(token, Object.freeze({
+      tenantId: record.tenant_id,
       provisioningId: record.id,
       domain,
       evidence: Object.freeze(Object.fromEntries(ACCEPTANCE_CHANNELS.map(channel => [
