@@ -73,7 +73,7 @@ export function newProvisioningRecord({ id, tenantId, customerId = null, domain,
 
 const liveAuthorizationTokens = new WeakMap();
 
-export function createLiveEvidenceAuthorizer({ fortressPublicKey, clock = () => new Date() } = {}) {
+export function createLiveEvidenceAuthorizer({ fortressPublicKey, expectedIssuer = 'fortress-evidence-registry', clock = () => new Date() } = {}) {
   if (!fortressPublicKey) throw new TypeError('A pinned FORTRESS public verification key is required');
   const publicKey = createPublicKey(fortressPublicKey);
   return async function authorizeLiveEvidence(record, evidence, proof) {
@@ -82,7 +82,7 @@ export function createLiveEvidenceAuthorizer({ fortressPublicKey, clock = () => 
     const payload = proof?.payload;
     if (!payload || typeof proof.signature !== 'string') throw new Error('A signed FORTRESS acceptance proof is required');
     const domain = String(record.domain).toLowerCase();
-    if (payload.version !== 1 || !payload.issuer
+    if (payload.version !== 1 || payload.issuer !== expectedIssuer
       || payload.tenantId !== record.tenant_id
       || payload.provisioningId !== record.id
       || String(payload.domain || '').toLowerCase() !== domain
