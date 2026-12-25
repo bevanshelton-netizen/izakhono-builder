@@ -69,6 +69,7 @@ export function newProvisioningRecord({ id, customerId = null, domain, idempoten
 }
 
 export function transition(record, next, metadata = {}) {
+  if (next === 'LIVE') assertLiveEvidence(metadata.evidence);
   if (!canEnter(record.state, next)) {
     throw new Error(`Invalid provisioning transition: ${record.state} -> ${next}`);
   }
