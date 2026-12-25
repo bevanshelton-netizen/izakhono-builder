@@ -1,3 +1,5 @@
+import { createPublicKey, verify as verifySignature } from 'node:crypto';
+
 export const PROVISIONING_STATES = Object.freeze([
   'PLANNED',
   'PAYMENT_VERIFIED',
@@ -70,32 +72,47 @@ export function newProvisioningRecord({ id, customerId = null, domain, idempoten
 
 const liveAuthorizationTokens = new WeakMap();
 
-export async function authorizeLiveEvidence(record, evidence, resolver) {
-  assertLiveEvidence(evidence);
-  if (!record?.id || !record?.domain) throw new Error('A provisioning record is required for evidence authorization');
-  if (typeof resolver !== 'function') throw new Error('An authoritative evidence resolver is required');
-  const verified = {};
-  for (const channel of ACCEPTANCE_CHANNELS) {
-    const item = evidence[channel];
-    const resolved = await resolver({
-      evidenceRef: item.evidenceRef,
-      channel,
-      provisioningId: record.id,
-      domain: record.domain
-    });
-    if (!resolved || resolved.status !== 'verified'
-      || resolved.evidenceRef !== item.evidenceRef
-      || resolved.channel !== channel
-      || resolved.provisioningId !== record.id
-      || String(resolved.domain || '').toLowerCase() !== String(record.domain).toLowerCase()
-      || resolved.verifiedAt !== item.verifiedAt) {
-      throw new Error(`Authoritative ${channel} evidence resolution failed or scope mismatched`);
+export function createLiveEvidenceAuthorizer({ fortressPublicKey, clock = () => new Date() } = {}) {
+  if (!fortressPublicKey) throw new TypeError('A pinned FORTRESS public verification key is required');
+  const publicKey = createPublicKey(fortressPublicKey);
+  return async function authorizeLiveEvidence(record, evidence, proof) {
+    assertLiveEvidence(evidence);
+    if (!record?.id || !record?.domain) throw new Error('A provisioning record is required for evidence authorization');
+    const payload = proof?.payload;
+    if (!payload || typeof proof.signature !== 'string') throw new Error('A signed FORTRESS acceptance proof is required');
+    const domain = String(record.domain).toLowerCase();
+    if (payload.version !== 1 || !payload.issuer
+      || payload.provisioningId !== record.id
+      || String(payload.domain || '').toLowerCase() !== domain
+      || !Number.isFinite(Date.parse(payload.issuedAt))
+      || !Number.isFinite(Date.parse(payload.expiresAt))
+      || Date.parse(payload.issuedAt) > clock().getTime()
+      || Date.parse(payload.expiresAt) <= clock().getTime()) {
+      throw new Error('FORTRESS proof is expired, not yet valid or scope mismatched');
     }
-    verified[channel] = Object.freeze({ ...item });
-  }
-  const token = Object.freeze({});
-  liveAuthorizationTokens.set(token, Object.freeze({ provisioningId: record.id, domain: String(record.domain).toLowerCase(), evidence: Object.freeze(verified) }));
-  return token;
+    const signedBytes = Buffer.from(JSON.stringify(payload));
+    const signature = Buffer.from(proof.signature, 'base64');
+    if (!signature.length || !verifySignature(null, signedBytes, publicKey, signature)) {
+      throw new Error('FORTRESS acceptance proof signature is invalid');
+    }
+    for (const channel of ACCEPTANCE_CHANNELS) {
+      const proofItem = payload.evidence?.[channel];
+      const evidenceItem = evidence[channel];
+      if (!proofItem || proofItem.evidenceRef !== evidenceItem.evidenceRef
+        || proofItem.verifiedAt !== evidenceItem.verifiedAt) {
+        throw new Error(`FORTRESS proof does not bind the supplied ${channel} evidence`);
+      }
+    }
+    const token = Object.freeze({});
+    liveAuthorizationTokens.set(token, Object.freeze({
+      provisioningId: record.id,
+      domain,
+      evidence: Object.freeze(Object.fromEntries(ACCEPTANCE_CHANNELS.map(channel => [
+        channel, Object.freeze({ ...evidence[channel] })
+      ])))
+    }));
+    return token;
+  };
 }
 
 export function transition(record, next, metadata = {}) {
