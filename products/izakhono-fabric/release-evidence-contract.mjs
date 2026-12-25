@@ -67,15 +67,20 @@ export function releaseEvidenceDigest(packet) {
   return createHash("sha256").update(canonicalJson(unsigned)).digest("hex");
 }
 
-export function signReleaseEvidence(packet, privateKey) {
+export function signReleaseEvidence(packet, privateKey, keyId = null) {
   const validation = validateReleaseEvidencePacket(packet);
   if (!validation.valid) throw new Error("invalid release evidence packet: " + validation.errors.join("; "));
+  if (keyId !== null && (typeof keyId !== "string" || !/^[a-z0-9][a-z0-9._:-]{2,127}$/i.test(keyId))) {
+    throw new Error("invalid FORTRESS signing key id");
+  }
   const digest = releaseEvidenceDigest(packet);
+  const signingInput = keyId ? digest + ":" + keyId : digest;
   return {
     algorithm: "Ed25519",
     issuer: FORTRESS_ISSUER,
+    ...(keyId ? { key_id: keyId } : {}),
     digest,
-    signature: sign(null, Buffer.from(digest, "hex"), privateKey).toString("base64url")
+    signature: sign(null, Buffer.from(signingInput, "utf8"), privateKey).toString("base64url")
   };
 }
 
@@ -83,13 +88,15 @@ export function verifyReleaseEvidence(packet, envelope, publicKey, options = {})
   const validation = validateReleaseEvidencePacket(packet, options);
   if (!validation.valid) return { valid: false, reason: "invalid_packet", errors: validation.errors };
   if (!envelope || envelope.algorithm !== "Ed25519" || envelope.issuer !== FORTRESS_ISSUER ||
-      typeof envelope.digest !== "string" || typeof envelope.signature !== "string") {
+      typeof envelope.digest !== "string" || typeof envelope.signature !== "string" ||
+      (envelope.key_id !== undefined && (typeof envelope.key_id !== "string" || !/^[a-z0-9][a-z0-9._:-]{2,127}$/i.test(envelope.key_id)))) {
     return { valid: false, reason: "invalid_fortress_attestation" };
   }
   const digest = releaseEvidenceDigest(packet);
   if (digest !== envelope.digest) return { valid: false, reason: "packet_digest_mismatch" };
   try {
-    const valid = verify(null, Buffer.from(digest, "hex"), publicKey, Buffer.from(envelope.signature, "base64url"));
+    const signingInput = envelope.key_id ? digest + ":" + envelope.key_id : digest;
+    const valid = verify(null, Buffer.from(signingInput, "utf8"), publicKey, Buffer.from(envelope.signature, "base64url"));
     return {
       valid,
       reason: valid ? null : "fortress_signature_invalid",
