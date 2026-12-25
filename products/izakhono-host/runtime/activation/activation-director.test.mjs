@@ -17,7 +17,7 @@ function completeInput() {
   const items = Object.fromEntries(['source_ci','host_ownership','host_preflight','security_baseline','backup_restore','runtime_health','public_dns','tls','content'].map(key => [key, evidence(`independent-${key}`)]));
   return {
     schema: INPUT_SCHEMA,
-    node: { id: 'NODE01', identity_type: 'software' },
+    node: { id: 'NODE01', identity_type: 'software-runtime' },
     execution_host: { id: hostId, kind: 'virtual', ownership: 'owned', capacity: { vcpu: 8, ram_gib: 16, storage_gib: 250, static_ipv4: true, docker_compose: true, persistent_storage: true, firewall_control: true } },
     release: { digest },
     approvals: { owner: approval(scope) },
@@ -32,14 +32,17 @@ test('complete evidence packet becomes eligible for trusted final review, never 
   assert.equal(result.public_live, false);
   assert.equal(result.promotion_authorized, false);
   assert.equal(result.blockers.length, 0);
+  assert.equal(result.node.identity_type, 'software-runtime');
 });
 
-test('NODE01 cannot be represented as a physical host', () => {
-  const input = completeInput();
-  input.node.identity_type = 'physical';
-  const result = evaluateActivation(input, { now });
-  assert.equal(result.public_live, false);
-  assert.ok(result.blockers.some(item => item.gate === 'node_identity'));
+test('NODE01 rejects non-canonical identity types, including physical and legacy software labels', () => {
+  for (const identityType of ['physical', 'software', 'server', 'vm']) {
+    const input = completeInput();
+    input.node.identity_type = identityType;
+    const result = evaluateActivation(input, { now });
+    assert.equal(result.public_live, false);
+    assert.ok(result.blockers.some(item => item.gate === 'node_identity'));
+  }
 });
 
 test('missing owner approval blocks all production acceptance', () => {
