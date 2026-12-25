@@ -28,13 +28,16 @@ function digest(value) {
  * institution's trusted issuer keys. This module does not treat client
  * booleans or self-asserted status fields as proof.
  */
-export function createEvidenceRegistry({ repository, verifier, clock = () => new Date() } = {}) {
+export function createEvidenceRegistry({ repository, verifier, proofSigner, proofIssuer = 'fortress-evidence-registry', clock = () => new Date() } = {}) {
   if (!repository || typeof repository.transaction !== 'function'
     || typeof repository.getEvidenceByRef !== 'function') {
     throw new TypeError('A transactional FORTRESS evidence repository is required');
   }
   if (typeof verifier?.verifyAttestation !== 'function') {
     throw new TypeError('A trusted attestation signature verifier is required');
+  }
+  if (typeof proofSigner?.sign !== 'function') {
+    throw new TypeError('A managed FORTRESS proof-signing adapter is required');
   }
 
   async function recordEvidence({ actor, attestation } = {}) {
@@ -135,5 +138,40 @@ export function createEvidenceRegistry({ repository, verifier, clock = () => new
     });
   }
 
-  return Object.freeze({ recordEvidence, resolveEvidence });
+  async function createAcceptanceProof({ provisioningId, domain, evidenceRefs, ttlMs = 300000 } = {}) {
+    const id = requiredString(provisioningId, 'provisioningId');
+    const fqdn = normaliseDomain(domain);
+    if (!Number.isInteger(ttlMs) || ttlMs < 1000 || ttlMs > 900000) {
+      throw new TypeError('ttlMs must be between 1 second and 15 minutes');
+    }
+    if (!evidenceRefs || typeof evidenceRefs !== 'object') throw new TypeError('evidenceRefs are required');
+    const evidence = {};
+    for (const channel of CHANNELS) {
+      const evidenceRef = requiredString(evidenceRefs[channel], `${channel} evidenceRef`);
+      evidence[channel] = await resolveEvidence({
+        evidenceRef, channel, provisioningId: id, domain: fqdn
+      });
+    }
+    const issuedAt = clock().toISOString();
+    const expiresAt = new Date(clock().getTime() + ttlMs).toISOString();
+    const payload = {
+      version: 1,
+      issuer: proofIssuer,
+      provisioningId: id,
+      domain: fqdn,
+      issuedAt,
+      expiresAt,
+      evidence: Object.fromEntries([...CHANNELS].map(channel => [
+        channel,
+        { evidenceRef: evidence[channel].evidenceRef, verifiedAt: evidence[channel].verifiedAt }
+      ]))
+    };
+    const signature = await proofSigner.sign(Buffer.from(JSON.stringify(payload)));
+    if (typeof signature !== 'string' || !signature.trim()) {
+      throw new Error('FORTRESS proof signer returned no signature');
+    }
+    return Object.freeze({ payload: Object.freeze(payload), signature });
+  }
+
+  return Object.freeze({ recordEvidence, resolveEvidence, createAcceptanceProof });
 }
