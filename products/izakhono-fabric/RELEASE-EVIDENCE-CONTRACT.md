@@ -12,7 +12,7 @@ This contract binds a single immutable release to the same tenant and platform a
 - `release`: immutable release ID and SHA-256 digest.
 - `host`: reference to a HOST Activation Director decision that is ready for trusted finalization, but still has `public_live:false` and `promotion_authorized:false`.
 - `edge`: references to tenant-scoped zone and route evidence. The route must be verified while `public_activation:false`.
-- `fortress_verification`: Ed25519 attestation issued by FORTRESS over the canonical packet payload.
+- A separate Ed25519 attestation envelope, issued by FORTRESS over the canonical packet payload, is supplied to the verifier alongside the packet; it is not an untrusted field inside the packet.
 
 ## Trust boundary
 
