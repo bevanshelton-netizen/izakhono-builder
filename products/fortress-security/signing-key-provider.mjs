@@ -56,7 +56,9 @@ export function createFortressSigningKeyAdapter({ provider, auditSink, ownerAuth
         throw new TypeError("releaseDigest must be a lowercase SHA-256 hex digest");
       }
       if (typeof actor !== "string" || !actor.trim()) throw new TypeError("authenticated actor is required");
+      await assertOwner(scope, actor, "signing_key.sign", "sign immutable release evidence digest");
       const key = assertKey(await provider.getActiveKey(scope), scope);
+      await record({ eventType: "signing_key.digest_sign_requested", tenantId, platformId, purpose: PURPOSE, keyId: key.keyId, releaseDigest, actor });
       const signingInput = Buffer.from(releaseDigest + ":" + key.keyId, "utf8");
       const signature = await provider.sign({ keyId: key.keyId, scope, message: signingInput });
       if (!Buffer.isBuffer(signature) || signature.length !== 64) {
@@ -98,6 +100,7 @@ export function createFortressSigningKeyAdapter({ provider, auditSink, ownerAuth
         throw new TypeError("authenticated actor and rotation reason are required");
       }
       await assertOwner(scope, actor, "signing_key.rotate", reason);
+      await record({ eventType: "signing_key.rotation_requested", tenantId, platformId, purpose: PURPOSE, actor, reason });
       const result = await provider.rotate({ scope, actor, reason });
       if (!result || typeof result.keyId !== "string" || !result.keyId || result.status !== "active" || result.tenantId !== tenantId || result.platformId !== platformId || result.purpose !== PURPOSE) {
         throw new Error("FORTRESS_SIGNING_KEY_ROTATION_INVALID");
@@ -114,6 +117,7 @@ export function createFortressSigningKeyAdapter({ provider, auditSink, ownerAuth
         throw new TypeError("keyId, authenticated actor and revocation reason are required");
       }
       await assertOwner(scope, actor, "signing_key.revoke", reason);
+      await record({ eventType: "signing_key.revocation_requested", tenantId, platformId, purpose: PURPOSE, keyId, actor, reason });
       await provider.revoke({ keyId, scope, actor, reason });
       await record({ eventType: "signing_key.revoked", tenantId, platformId, purpose: PURPOSE,
         keyId, actor, reason });
