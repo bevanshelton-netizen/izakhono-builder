@@ -1,0 +1,42 @@
+name: FORTRESS PostgreSQL Audit Integration
+
+on:
+  pull_request:
+    paths:
+      - 'infra/provisioner/fortress_audit_store.py'
+      - 'infra/provisioner/test_fortress_audit_store_integration.py'
+      - '.github/workflows/fortress-audit-postgres-ci.yml'
+  push:
+    paths:
+      - 'infra/provisioner/fortress_audit_store.py'
+      - 'infra/provisioner/test_fortress_audit_store_integration.py'
+      - '.github/workflows/fortress-audit-postgres-ci.yml'
+
+jobs:
+  postgres-audit-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fortress_test
+          POSTGRES_PASSWORD: fortress_test
+          POSTGRES_DB: fortress_audit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fortress_test -d fortress_audit_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PROVISIONER_TEST_DSN: postgresql://fortress_test:fortress_test@localhost:5432/fortress_audit_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.3'
+      - name: Run isolated PostgreSQL audit integration tests
+        working-directory: infra/provisioner
+        run: python -m unittest -v test_fortress_audit_store_integration.py
