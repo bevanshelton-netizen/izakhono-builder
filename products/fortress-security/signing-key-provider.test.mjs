@@ -31,7 +31,7 @@ test("signs exact release digest with key ID bound into signature and verifies",
 });
 
 test("fails closed on tenant/platform scope mismatch and inactive keys", async () => {
-  const adapter = createFortressSigningKeyAdapter({ provider, auditSink });
+  const adapter = createFortressSigningKeyAdapter({ provider, auditSink, ownerAuthority });
   await assert.rejects(adapter.signReleaseDigest({ ...scope, tenantId: "tenant-b", releaseDigest: digest, actor: "owner-1" }), /SCOPE_OR_STATUS_INVALID/);
   active = { ...active, tenantId: "tenant-a", platformId: "platform-a", status: "revoked" };
   await assert.rejects(adapter.signReleaseDigest({ ...scope, releaseDigest: digest, actor: "owner-1" }), /SCOPE_OR_STATUS_INVALID/);
@@ -50,4 +50,11 @@ test("rotation and revocation require actor/reason and are audited", async () =>
   assert.deepEqual(await adapter.revoke({ ...scope, keyId: "key-2", actor: "owner-1", reason: "compromise" }), { keyId: "key-2", status: "revoked" });
   assert.equal(revoked, true);
   assert.deepEqual(auditEvents.slice(-2).map(x => x.eventType), ["signing_key.rotated", "signing_key.revoked"]);
+});
+
+test("rejects key lifecycle requests without matching active owner authority", async () => {
+  const adapter = createFortressSigningKeyAdapter({ provider, auditSink, ownerAuthority: {
+    async verify() { return { authenticated: true, active: true, role: "OWNER", tenantId: "another-tenant", platformId: scope.platformId, principalId: "owner-1" }; }
+  } });
+  await assert.rejects(adapter.rotate({ ...scope, actor: "owner-1", reason: "rotation" }), /FORTRESS_OWNER_AUTHORITY_REQUIRED/);
 });
