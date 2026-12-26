@@ -29,10 +29,12 @@ class FortressAuditStoreIntegrationTests(unittest.TestCase):
         cls.connection.close()
 
     def setUp(self):
-        # Rows are append-only; a dedicated disposable database is used for this suite.
         self.event = AuditEvent(
-            event_id=f"event-{self._testMethodName}", job_id=f"job-{self._testMethodName}", event_type="RELEASE_REVIEW",
-            state="ACCEPTED_FOR_REVIEW", observed_at="2026-12-26T12:00:00+00:00",
+            event_id=f"event-{self._testMethodName}",
+            job_id=f"job-{self._testMethodName}",
+            event_type="RELEASE_REVIEW",
+            state="ACCEPTED_FOR_REVIEW",
+            observed_at="2026-12-26T12:00:00+00:00",
             data={"release_digest": "sha256:" + "a" * 64},
         )
 
@@ -50,19 +52,24 @@ class FortressAuditStoreIntegrationTests(unittest.TestCase):
 
     def test_database_rejects_update_delete_and_truncate(self):
         self.store.append(event=self.event, tenant_id="tenant-a", operation_id="op-1", actor="fortress")
-        for statement in (
-            "UPDATE fortress_audit_events SET state='ALTERED' WHERE event_id='event-1'",
-            "DELETE FROM fortress_audit_events WHERE event_id='event-1'",
-            "TRUNCATE fortress_audit_events",
-        ):
+        statements = (
+            ("UPDATE fortress_audit_events SET state='ALTERED' WHERE event_id=%s", (self.event.event_id,)),
+            ("DELETE FROM fortress_audit_events WHERE event_id=%s", (self.event.event_id,)),
+            ("TRUNCATE fortress_audit_events", ()),
+        )
+        for statement, params in statements:
             with self.assertRaises(psycopg.Error):
-                with self.connection.cursor() as cur:
-                    cur.execute(statement)
-                self.connection.rollback()
+                try:
+                    with self.connection.cursor() as cur:
+                        cur.execute(statement, params)
+                finally:
+                    self.connection.rollback()
 
     def test_secret_fields_are_rejected_before_persistence(self):
-        secret_event = AuditEvent(**{**self.event.__dict__, "event_id": "event-secret",
-                                     "data": {"nested": {"private_key": "never-store"}}})
+        secret_event = AuditEvent(
+            **{**self.event.__dict__, "event_id": f"event-secret-{self._testMethodName}",
+               "data": {"nested": {"private_key": "never-store"}}}
+        )
         with self.assertRaisesRegex(ValueError, "secret field prohibited"):
             self.store.append(event=secret_event, tenant_id="tenant-a", operation_id="op-secret", actor="fortress")
 
