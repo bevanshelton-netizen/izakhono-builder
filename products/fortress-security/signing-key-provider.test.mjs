@@ -27,7 +27,7 @@ test("signs exact release digest with key ID bound into signature and verifies",
   assert.equal(envelope.key_id, "key-1");
   assert.equal(await adapter.verifyReleaseDigest({ ...scope, releaseDigest: digest, envelope }), true);
   assert.equal(await adapter.verifyReleaseDigest({ ...scope, releaseDigest: createHash("sha256").update("changed").digest("hex"), envelope }), false);
-  assert.equal(auditEvents[0].eventType, "signing_key.digest_signed");
+  assert.deepEqual(auditEvents.slice(0, 2).map(x => x.eventType), ["signing_key.digest_sign_requested", "signing_key.digest_signed"]);
 });
 
 test("fails closed on tenant/platform scope mismatch and inactive keys", async () => {
