@@ -10,7 +10,7 @@ A provider must implement:
 - `getPublicKey({keyId, scope})`: return the scoped public key for verification.
 - `rotate({scope, actor, reason})` and `revoke({keyId, scope, actor, reason})`: lifecycle operations.
 
-The adapter binds the key ID into the signed message, checks tenant/platform/purpose/status, validates Ed25519 signature length, and requires a durable audit write before reporting signing, rotation or revocation success. Rotation and revocation additionally require an injected trusted owner-authority verifier that returns an active, authenticated OWNER principal scoped to the exact tenant and platform. A caller-supplied boolean is not accepted. It rejects caller-supplied private keys and has no API to export them.
+The adapter binds the key ID into the signed message, checks tenant/platform/purpose/status, validates Ed25519 signature length, and requires a durable audit write before reporting signing, rotation or revocation success. Signing, rotation and revocation require an injected trusted owner-authority verifier that returns an active, authenticated OWNER principal scoped to the exact tenant and platform. The adapter records durable intent before invoking a signing or lifecycle provider operation, then records its outcome. A caller-supplied boolean is not accepted. It rejects caller-supplied private keys and has no API to export them.
 
 ## Explicit implementation boundary
 
