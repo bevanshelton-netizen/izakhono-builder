@@ -45,7 +45,7 @@ test("audit outage prevents successful signing result", async () => {
 });
 
 test("rotation and revocation require actor/reason and are audited", async () => {
-  const adapter = createFortressSigningKeyAdapter({ provider, auditSink });
+  const adapter = createFortressSigningKeyAdapter({ provider, auditSink, ownerAuthority });
   assert.deepEqual(await adapter.rotate({ ...scope, actor: "owner-1", reason: "scheduled rotation" }), { keyId: "key-2", status: "active" });
   assert.deepEqual(await adapter.revoke({ ...scope, keyId: "key-2", actor: "owner-1", reason: "compromise" }), { keyId: "key-2", status: "revoked" });
   assert.equal(revoked, true);
