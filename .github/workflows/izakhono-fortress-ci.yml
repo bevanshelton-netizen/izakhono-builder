@@ -15,6 +15,11 @@ on:
     branches: [main]
     paths:
       - 'products/izakhono-fortress/**'
+      - 'products/fortress/evidence-registry.mjs'
+      - 'products/fortress/evidence-registry.test.mjs'
+      - 'products/fortress/postgres-evidence-repository.mjs'
+      - 'products/fortress/postgres-evidence-repository.test.mjs'
+      - 'products/fortress/migrations/**'
       - 'FORTRESS-BOUNDARY.md'
       - '.github/workflows/izakhono-fortress-ci.yml'
   workflow_dispatch:
