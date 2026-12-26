@@ -56,7 +56,7 @@ test('LIVE transition rejects missing, incomplete or unverified evidence', () =>
   assert.throws(() => transition(record, 'LIVE', { evidence: { https: true, dns: true, content: true, mail: true } }), /authoritative FORTRESS evidence authorization/);
   for (const key of Object.keys(accepted)) {
     assert.throws(
-      () => transition(record, 'LIVE', { evidence: { ...accepted, [key]: { ...accepted[key], verified: false } } }),
+      () => assertLiveEvidence({ ...accepted, [key]: { ...accepted[key], verified: false } }),
       /LIVE requires verified/
     );
   }
@@ -65,9 +65,9 @@ test('LIVE transition rejects missing, incomplete or unverified evidence', () =>
 test('LIVE rejects reused evidence references and invalid timestamps', () => {
   const record = acceptancePending('p-3');
   const reused = { ...accepted, mail: { ...accepted.mail, evidenceRef: accepted.https.evidenceRef } };
-  assert.throws(() => transition(record, 'LIVE', { evidence: reused }), /authoritative FORTRESS evidence authorization/);
+  assert.throws(() => assertLiveEvidence(reused), /LIVE requires verified/);
   const invalidTime = { ...accepted, dns: { ...accepted.dns, verifiedAt: 'not-a-date' } };
-  assert.throws(() => transition(record, 'LIVE', { evidence: invalidTime }), /LIVE requires verified/);
+  assert.throws(() => assertLiveEvidence(invalidTime), /LIVE requires verified/);
 });
 
 test('complete evidence requires a valid signed FORTRESS proof scoped to this record', async () => {
