@@ -90,3 +90,67 @@ A separate identity hostname is not an acceptable substitute for the same-origin
 ## Change and release boundary
 
 This assessment changes documentation only. It does not deploy FORTRESS Identity, provision D1, alter secrets, change domains, remove SSO, enable generation, submit provider jobs, publish content, migrate customer data, or promote a production release. Any such action requires separate explicit approval and recorded acceptance evidence.
+
+
+## Follow-up route audit — 2026-12-26
+
+A deeper read of the Creator Worker entrypoint, gateway, cinematic API and project store found an additional release blocker: **the FORTRESS gateway is prefix-scoped, not a universal Creator API boundary.** It only intercepts `/api/cinematic/*` and `/api/wugga/*` (plus the session endpoint). The Worker exposes other API families directly and they rely on the internal `CREATOR_GENERATION_SECRET` check, or in some cases have no such check.
+
+### Route coverage from the inspected Worker entrypoint
+
+| Route family | Current control observed | FORTRESS gateway? | Required disposition |
+|---|---|---:|---|
+| `/api/fortress/*` | Forwarded to Identity service binding | Identity service itself | Keep same-origin; verify issuer and allowed origins before exposure |
+| `/api/cinematic/session` | FORTRESS session verification + live introspection | Yes | Keep; add tests for missing authority and revoked sessions |
+| `/api/cinematic/*` | FORTRESS session, role permission, CSRF for cookie writes, tenant check for project/episode IDs | Yes | Audit every route against a strict allowlist and ownership contract |
+| `/api/wugga/*` | FORTRESS session, role permission, CSRF and episode tenant filtering | Yes | Verify each episode sub-route and related project references |
+| `/api/assets/:id/content` | Internal generation-secret check; reads/writes R2 | **No** | Route through FORTRESS; resolve asset → project → tenant before read/write |
+| `/api/assets/:id/select` and `regenerate` | Internal generation-secret check; select/regenerate asset | **No** | Route through FORTRESS; enforce tenant and distinct write/generate permissions |
+| `/api/jobs/:provider/:externalId` | Generation enabled + internal generation-secret check | **No** | Route through FORTRESS; bind polling to an owned asset/project and read/generate policy |
+| `/api/projects/*` | Mixed: some routes check internal secret; plan/package routes do not | **No** | Split public-safe planning from tenant data; protect all project, asset and render reads/writes |
+| `/api/projects/:id/renders`, `master`, `master-factory` | Internal generation-secret check | **No** | Route through FORTRESS; verify project tenant before render/master operations |
+| `/api/renders/:id` and `complete` | Internal generation-secret check | **No** | Route through FORTRESS; resolve render → project → tenant; restrict completion to trusted worker role |
+| `/api/plan`, `/api/production-package` | Input validation; no identity requirement observed | **No** | Decide whether these are intentionally anonymous, rate-limited planning-only endpoints; never allow provider spend |
+| `/api/generate` | Generation disabled unless configured; internal secret, explicit approved flag, and cinematic generation approval if a cinematic graph exists | **No** | Route through FORTRESS; require tenant ownership and explicit generation permission/approval on every production path |
+| `/api/providers`, `/api/skills*`, `/health` | Read-only metadata/health responses | **No** | Explicitly classify as public-safe or protect; avoid exposing internal provider/configuration details |
+
+### Important implementation observations
+
+1. The internal `authorized()` helper validates only the shared Creator generation secret. It does not independently establish the browser user's identity, role or tenant.
+2. The project store schema contains project, asset and render identifiers but does not have a dedicated tenant column. Tenant ownership is currently inferred from `packageData` metadata for cinematic projects. The new integration must validate that metadata consistently, including legacy/missing metadata cases.
+3. The generic `/api/projects/:id/assets` and `/api/projects/:id/renders` read paths use the internal secret check at the top-level route, but do not themselves resolve and compare the project's tenant. A valid service credential therefore must not be treated as sufficient user-level authorization.
+4. Asset content reads and writes, asset selection/regeneration, render completion and provider polling mutate or expose stored data outside the FORTRESS prefix. They need a single authenticated route boundary and ownership check before any storage/provider action.
+5. `/api/plan` and `/api/production-package` appear to be planning/compilation-only routes. They may remain anonymous only if explicitly classified as non-sensitive, rate-limited, and incapable of accessing tenant data or submitting provider work.
+6. `/api/providers` reports which provider adapters are enabled. Decide whether this operational detail is public; default to authenticated access or a deliberately minimal public capability response.
+
+### Revised security architecture requirement
+
+Before connecting the standalone Studio, implement a **single route-level FORTRESS enforcement boundary** for every API route that can read or mutate tenant data, upload/download assets, select or regenerate media, poll provider jobs, queue renders, complete renders, assemble masters, or submit generation.
+
+For each such request, the boundary must:
+- Verify the FORTRESS session and live identity status.
+- Resolve the referenced resource to its parent project before any access or mutation.
+- Derive the tenant from trusted stored ownership metadata and compare it to the session tenant; fail closed for missing or inconsistent ownership.
+- Apply an explicit permission such as read, write, approve, generate, render, or trusted-worker completion.
+- Enforce CSRF and same-origin checks for cookie-authenticated mutations.
+- Strip browser credentials and pass only server-generated principal, tenant and service-authentication context to internal handlers.
+- Keep provider credentials and service secrets server-side.
+- Prevent a browser principal from invoking trusted worker callbacks such as render completion.
+- Audit sensitive actions without recording credentials, tokens or private media payloads.
+
+The gateway should use an explicit method/path route table rather than treating every unknown path under a protected prefix as an implicitly permitted read or write. Unknown routes must fail closed.
+
+### New mandatory acceptance tests
+
+- Every protected route rejects anonymous, expired, revoked, tampered and wrong-tenant sessions.
+- Every asset and render ID is resolved to its parent project and tenant before data is returned or changed.
+- Missing, malformed or inconsistent tenant metadata denies access.
+- A viewer cannot upload, select, regenerate, render, complete or generate.
+- A normal creator cannot invoke trusted render-worker completion callbacks.
+- Provider polling cannot query or update another tenant's external job.
+- No route bypasses the FORTRESS boundary by using an alternate URL or HTTP method.
+- Unknown route/method combinations return 404/405 without reaching internal handlers.
+- Anonymous planning endpoints, if retained, are proven not to read/write tenant records or submit provider work and have rate limiting.
+- Direct calls to internal service-secret routes are not exposed to the browser and cannot be used as a substitute for user authorization.
+
+**Release consequence:** the previous integration sequence is now gated by this route-wide authorization work. The current cinematic gateway is a useful foundation, but it is not yet proof that the entire Creator Worker is FORTRESS-protected. No standalone Studio integration, SSO removal, domain attachment, provider enablement or production promotion should occur until the route-wide boundary and tests pass.
