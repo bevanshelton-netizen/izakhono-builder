@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from job_store import AuditEvent
@@ -81,7 +82,7 @@ class FortressAuditStore:
         data = _safe_data(dict(event.data))
         expected = (
             event.event_id, event.job_id, tenant_id, operation_id, event.event_type,
-            actor, adapter, event.state, event.observed_at, data,
+            actor, adapter, event.state, datetime.fromisoformat(event.observed_at.replace('Z', '+00:00')), data,
         )
         try:
             with self.connection.cursor() as cur:
