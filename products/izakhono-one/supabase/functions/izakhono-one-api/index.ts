@@ -1,4 +1,5 @@
 import { createOwnerResolver } from "./_shared/owner-auth.mjs";
+import { classifyApiError } from "./_shared/http-errors.mjs";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, apikey, authorization","Access-Control-Allow-Methods":"POST,GET,OPTIONS"};
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -869,14 +870,14 @@ Deno.serve(async req=>{
    console.warn(JSON.stringify({event:"api_unknown_action",request_id:requestId,method:req.method,action}));
    return json({error:"Unknown action.",request_id:requestId},400);
  }catch(e){
+   const failure=classifyApiError(e);
    console.error(JSON.stringify({
      event:"api_request_failed",
      request_id:requestId,
      method:req.method,
      action,
-     error_name:e?.name==="SyntaxError"?"SyntaxError":"Error",
-     error_class:e instanceof SyntaxError?"invalid_json":"request_handler_error"
+     error_code:failure.code
    }));
-   return json({error:e?.message||"Request failed.",request_id:requestId},400);
+   return json({error:failure.message,code:failure.code,request_id:requestId},failure.status);
  }
 });
