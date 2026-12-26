@@ -31,15 +31,15 @@ class FortressAuditStoreIntegrationTests(unittest.TestCase):
     def setUp(self):
         # Rows are append-only; a dedicated disposable database is used for this suite.
         self.event = AuditEvent(
-            event_id="event-1", job_id="job-1", event_type="RELEASE_REVIEW",
+            event_id=f"event-{self._testMethodName}", job_id=f"job-{self._testMethodName}", event_type="RELEASE_REVIEW",
             state="ACCEPTED_FOR_REVIEW", observed_at="2026-12-26T12:00:00+00:00",
             data={"release_digest": "sha256:" + "a" * 64},
         )
 
     def test_append_and_tenant_scoped_read(self):
         self.store.append(event=self.event, tenant_id="tenant-a", operation_id="op-1", actor="fortress")
-        self.assertEqual(len(self.store.events("job-1", "tenant-a")), 1)
-        self.assertEqual(self.store.events("job-1", "tenant-b"), [])
+        self.assertEqual(len(self.store.events(self.event.job_id, "tenant-a")), 1)
+        self.assertEqual(self.store.events(self.event.job_id, "tenant-b"), [])
 
     def test_replay_is_idempotent_only_for_identical_event(self):
         self.store.append(event=self.event, tenant_id="tenant-a", operation_id="op-1", actor="fortress")
