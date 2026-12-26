@@ -57,4 +57,5 @@ test("rejects key lifecycle requests without matching active owner authority", a
     async verify() { return { authenticated: true, active: true, role: "OWNER", tenantId: "another-tenant", platformId: scope.platformId, principalId: "owner-1" }; }
   } });
   await assert.rejects(adapter.rotate({ ...scope, actor: "owner-1", reason: "rotation" }), /FORTRESS_OWNER_AUTHORITY_REQUIRED/);
+  await assert.rejects(adapter.signReleaseDigest({ ...scope, releaseDigest: digest, actor: "owner-1" }), /FORTRESS_OWNER_AUTHORITY_REQUIRED/);
 });
