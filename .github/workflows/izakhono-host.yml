@@ -40,6 +40,8 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Typecheck HOST
         run: npm --prefix products/izakhono-host run typecheck
+      - name: Test HOST Activation Director
+        run: npm --prefix products/izakhono-host run test:activation
       - name: Wrangler dry run
         run: npx wrangler deploy --dry-run --config products/izakhono-host/wrangler.jsonc
       - name: Validate shell gates
