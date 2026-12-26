@@ -32,11 +32,17 @@ function assertAudit(auditSink) {
   }
 }
 
-export function createFortressSigningKeyAdapter({ provider, auditSink }) {
+export function createFortressSigningKeyAdapter({ provider, auditSink, ownerAuthority }) {
   if (!provider || REQUIRED.some((method) => typeof provider[method] !== "function")) {
     throw new TypeError("signing provider must implement active-key, sign, public-key, rotate and revoke operations");
   }
   assertAudit(auditSink);
+  if (!ownerAuthority || typeof ownerAuthority.verify !== "function") throw new TypeError("trusted ownerAuthority.verify is required for key lifecycle operations");
+  async function assertOwner(scope, principalId, action, reason) {
+    if (typeof principalId !== "string" || !principalId.trim()) throw new TypeError("authenticated owner principal is required");
+    const identity = await ownerAuthority.verify({ scope, principalId, action, reason });
+    if (!identity || identity.authenticated !== true || identity.active !== true || identity.role !== "OWNER" || identity.tenantId !== scope.tenantId || identity.platformId !== scope.platformId || identity.principalId !== principalId) throw new Error("FORTRESS_OWNER_AUTHORITY_REQUIRED");
+  }
 
   async function record(event) {
     // The caller receives no successful result unless the durable audit write succeeds.
@@ -91,8 +97,9 @@ export function createFortressSigningKeyAdapter({ provider, auditSink }) {
       if (typeof actor !== "string" || !actor.trim() || typeof reason !== "string" || !reason.trim()) {
         throw new TypeError("authenticated actor and rotation reason are required");
       }
+      await assertOwner(scope, actor, "signing_key.rotate", reason);
       const result = await provider.rotate({ scope, actor, reason });
-      if (!result || typeof result.keyId !== "string" || !result.keyId) {
+      if (!result || typeof result.keyId !== "string" || !result.keyId || result.status !== "active" || result.tenantId !== tenantId || result.platformId !== platformId || result.purpose !== PURPOSE) {
         throw new Error("FORTRESS_SIGNING_KEY_ROTATION_INVALID");
       }
       await record({ eventType: "signing_key.rotated", tenantId, platformId, purpose: PURPOSE,
@@ -106,6 +113,7 @@ export function createFortressSigningKeyAdapter({ provider, auditSink }) {
           typeof reason !== "string" || !reason.trim()) {
         throw new TypeError("keyId, authenticated actor and revocation reason are required");
       }
+      await assertOwner(scope, actor, "signing_key.revoke", reason);
       await provider.revoke({ keyId, scope, actor, reason });
       await record({ eventType: "signing_key.revoked", tenantId, platformId, purpose: PURPOSE,
         keyId, actor, reason });
