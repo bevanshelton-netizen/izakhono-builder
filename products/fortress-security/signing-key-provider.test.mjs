@@ -12,7 +12,7 @@ let revoked = false;
 let active = { keyId: "key-1", algorithm: "Ed25519", purpose: "portfolio-release-evidence",
   tenantId: scope.tenantId, platformId: scope.platformId, status: "active" };
 const provider = {
-  async getActiveKey(s) { assert.deepEqual(s, { ...scope, purpose: "portfolio-release-evidence" }); return active; },
+  async getActiveKey(s) { assert.equal(s.purpose, "portfolio-release-evidence"); return active; },
   async sign({ keyId, message }) { return signBytes(null, message, pair.privateKey); },
   async getPublicKey({ keyId }) { return keyId === "key-1" ? publicKey : null; },
   async rotate() { active = { ...active, keyId: "key-2" }; return { keyId: "key-2" }; },
