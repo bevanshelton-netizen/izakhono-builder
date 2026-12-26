@@ -1,0 +1,21 @@
+name: FORTRESS Signing Key Provider Contract
+on:
+  pull_request:
+    paths:
+      - 'products/fortress-security/signing-key-provider.*'
+      - 'products/fortress-security/SIGNING-KEY-PROVIDER.md'
+      - '.github/workflows/fortress-signing-key-provider-ci.yml'
+  push:
+    paths:
+      - 'products/fortress-security/signing-key-provider.*'
+      - 'products/fortress-security/SIGNING-KEY-PROVIDER.md'
+      - '.github/workflows/fortress-signing-key-provider-ci.yml'
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test products/fortress-security/signing-key-provider.test.mjs
