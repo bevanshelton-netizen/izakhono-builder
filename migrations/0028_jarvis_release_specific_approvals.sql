@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS jarvis_release_approvals (
   host_evidence_digest TEXT NOT NULL CHECK(length(host_evidence_digest)=64),
   edge_evidence_ref TEXT NOT NULL,
   edge_evidence_digest TEXT NOT NULL CHECK(length(edge_evidence_digest)=64),
-  status TEXT NOT NULL DEFAULT 'proposed' CHECK(status IN ('proposed','approved','rejected','revoked','expired')),
+  status TEXT NOT NULL DEFAULT 'proposed' CHECK(status IN ('proposed','approved','rejected')),
   proposed_by TEXT NOT NULL,
   approver_id TEXT,
   decision_id TEXT UNIQUE,
@@ -20,6 +20,29 @@ CREATE TABLE IF NOT EXISTS jarvis_release_approvals (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   decided_at TEXT
 );
+CREATE TRIGGER IF NOT EXISTS jarvis_release_approvals_guard_update
+BEFORE UPDATE ON jarvis_release_approvals
+WHEN OLD.status <> 'proposed'
+  OR NEW.status NOT IN ('approved','rejected')
+  OR NEW.id <> OLD.id
+  OR NEW.tenant_id <> OLD.tenant_id
+  OR NEW.platform_id <> OLD.platform_id
+  OR NEW.release_id <> OLD.release_id
+  OR NEW.release_digest <> OLD.release_digest
+  OR NEW.execution_host_id <> OLD.execution_host_id
+  OR NEW.host_evidence_ref <> OLD.host_evidence_ref
+  OR NEW.host_evidence_digest <> OLD.host_evidence_digest
+  OR NEW.edge_evidence_ref <> OLD.edge_evidence_ref
+  OR NEW.edge_evidence_digest <> OLD.edge_evidence_digest
+  OR NEW.proposed_by <> OLD.proposed_by
+  OR NEW.expires_at <> OLD.expires_at
+  OR NEW.created_at <> OLD.created_at
+  OR NEW.approver_id IS NULL
+  OR NEW.decision_id IS NULL
+  OR NEW.reason IS NULL
+  OR NEW.decided_at IS NULL
+BEGIN SELECT RAISE(ABORT, 'release approval binding is immutable and decisions are single-transition'); END;
+
 CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_scope
   ON jarvis_release_approvals(tenant_id,platform_id,release_id,release_digest,status,expires_at);
 CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_evidence
