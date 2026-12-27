@@ -52,8 +52,6 @@ export function resolveCreatorRoutePolicy(method: string, pathname: string): Cre
     if (verb === 'POST') return session('creator:write', 'create-project');
     return deny('method-not-allowed');
   }
-  if (/^\/api\/wugga\/episodes\/[^/]+(?:\/[^/]+)?$/.test(pathname)) {
-    if (verb === 'GET') return session('creator:read', 'episode-id');
   if (/^\/api\/wugga\/episodes\/[^/]+$/.test(pathname))
     return verb === 'GET' ? session('creator:read', 'episode-id') : deny('method-not-allowed');
   if (/^\/api\/wugga\/episodes\/[^/]+\/plan$/.test(pathname))
