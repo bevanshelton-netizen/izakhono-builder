@@ -51,7 +51,7 @@ function adapters(overrides = {}) {
         ...overrides.evidenceResolver
       },
       ownerApprovalVerifier: {
-        verify: async () => approval,
+        verifyAndClaim: async () => approval,
         ...overrides.ownerApprovalVerifier
       },
       signingService: {
@@ -99,19 +99,19 @@ test("rejects cross-tenant or mismatched release evidence", async () => {
 });
 
 test("rejects owner approval bound to another release digest", async () => {
-  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({ ...adapters().approval, release_digest: "sha256:" + "b".repeat(64) }) } });
+  const fixture = adapters({ ownerApprovalVerifier: { verifyAndClaim: async () => ({ ...adapters().approval, release_digest: "sha256:" + "b".repeat(64) }) } });
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /owner approval release_digest mismatch/);
   assert.equal(fixture.signed.length, 0);
 });
 
 test("rejects approval with altered HOST or EDGE evidence references and digests", async () => {
-  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({ ...adapters().approval, edge_evidence_ref: "edge-other" }) } });
+  const fixture = adapters({ ownerApprovalVerifier: { verifyAndClaim: async () => ({ ...adapters().approval, edge_evidence_ref: "edge-other" }) } });
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /owner approval edge_evidence_ref mismatch/);
   assert.equal(fixture.signed.length, 0);
 });
 
 test("rejects expired approval", async () => {
-  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({ ...adapters().approval, expires_at: new Date(now - 1).toISOString() }) } });
+  const fixture = adapters({ ownerApprovalVerifier: { verifyAndClaim: async () => ({ ...adapters().approval, expires_at: new Date(now - 1).toISOString() }) } });
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /expired/);
   assert.equal(fixture.signed.length, 0);
 });
@@ -130,7 +130,7 @@ test("rejects packet that attempts to identify NODE01 as a physical host", async
 });
 
 test("rejects owner approval that outlives the release evidence packet", async () => {
-  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({
+  const fixture = adapters({ ownerApprovalVerifier: { verifyAndClaim: async () => ({
     ...adapters().approval, expires_at: new Date(now + 2 * 60 * 60 * 1000).toISOString()
   }) } });
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /expired or has no valid expiry/);
