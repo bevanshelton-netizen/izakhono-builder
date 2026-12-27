@@ -38,7 +38,7 @@ function adapters(overrides = {}) {
     release_id: "release-a", release_digest: packet.release.digest, execution_host_id: "host-a",
     host_evidence_ref: packet.host.activation_decision_ref, host_evidence_digest: digest(host),
     edge_evidence_ref: packet.edge.route_evidence_ref, edge_evidence_digest: digest(edge),
-    approver_id: "owner-1", approval_id: "approval-a",
+    approver_id: "owner-1", approval_id: "approval-a", decision_id: "decision-a",
     expires_at: new Date(now + 30_000).toISOString()
   };
   return {
@@ -78,6 +78,7 @@ test("attests only after exact HOST, EDGE and release-specific owner approval ve
   assert.equal(result.key_id, "fortress-test-key");
   assert.equal(fixture.audit.length, 1);
   assert.equal(fixture.audit[0].owner_approval_id, "approval-a");
+  assert.equal(fixture.audit[0].owner_decision_id, "decision-a");
   assert.equal(fixture.audit[0].host_evidence_digest, digest(host));
   assert.equal(fixture.audit[0].edge_evidence_digest, digest(edge));
   assert.equal(verifyReleaseEvidence(packet, result.envelope, fixture.pair.publicKey, { now }).valid, true);
