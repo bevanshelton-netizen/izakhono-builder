@@ -35,6 +35,10 @@ CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_scope
 CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_evidence
   ON jarvis_release_approvals(tenant_id,platform_id,host_evidence_ref,edge_evidence_ref);
 
+CREATE TRIGGER IF NOT EXISTS jarvis_release_approvals_no_delete
+BEFORE DELETE ON jarvis_release_approvals
+BEGIN SELECT RAISE(ABORT, 'release approval records are retained'); END;
+
 CREATE TABLE IF NOT EXISTS jarvis_release_approval_decisions (
   id TEXT PRIMARY KEY,
   approval_id TEXT NOT NULL UNIQUE REFERENCES jarvis_release_approvals(id),
