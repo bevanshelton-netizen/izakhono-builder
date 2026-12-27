@@ -95,14 +95,32 @@ BEGIN SELECT RAISE(ABORT, 'release approval decisions are immutable'); END;
 
 CREATE TABLE IF NOT EXISTS jarvis_release_approval_events (
   id TEXT PRIMARY KEY,
-  approval_id TEXT NOT NULL,
+  approval_id TEXT NOT NULL REFERENCES jarvis_release_approvals(id),
   tenant_id TEXT NOT NULL,
   platform_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,
+  event_type TEXT NOT NULL CHECK(event_type IN ('approval.proposed','approval.approved','approval.rejected')),
   actor_id TEXT NOT NULL,
-  detail_json TEXT NOT NULL DEFAULT '{}',
+  detail_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(detail_json)),
   occurred_at TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS jarvis_release_approval_events_guard_insert
+BEFORE INSERT ON jarvis_release_approval_events
+WHEN NOT EXISTS (
+  SELECT 1 FROM jarvis_release_approvals a
+  WHERE a.id=NEW.approval_id AND a.tenant_id=NEW.tenant_id AND a.platform_id=NEW.platform_id
+    AND (
+      (NEW.event_type='approval.proposed' AND a.proposed_by=NEW.actor_id AND a.status='proposed')
+      OR
+      (NEW.event_type IN ('approval.approved','approval.rejected') AND EXISTS (
+        SELECT 1 FROM jarvis_release_approval_decisions d
+        WHERE d.id=json_extract(NEW.detail_json,'$.decision_id')
+          AND d.approval_id=a.id AND d.tenant_id=a.tenant_id AND d.platform_id=a.platform_id
+          AND d.decision=substr(NEW.event_type,10) AND d.approver_id=NEW.actor_id
+      ))
+    )
+)
+BEGIN SELECT RAISE(ABORT, 'release approval event must match its immutable proposal or decision'); END;
+
 CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_events_scope
   ON jarvis_release_approval_events(tenant_id,platform_id,approval_id,occurred_at);
 CREATE TRIGGER IF NOT EXISTS jarvis_release_approval_events_no_update
