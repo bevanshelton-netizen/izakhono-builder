@@ -36,6 +36,7 @@ jobs:
               'jarvis_release_approvals',
               'jarvis_release_approval_decisions',
               'jarvis_release_approval_events',
+              'jarvis_release_approvals_guard_update',
               'jarvis_release_decisions_no_update',
               'jarvis_release_decisions_no_delete',
               'jarvis_release_approval_events_no_update',
@@ -44,5 +45,25 @@ jobs:
           missing = required - names
           if missing:
               raise SystemExit(f'missing migration objects: {sorted(missing)}')
-          print('release approval migration and immutability triggers validated')
+          db.execute("""INSERT INTO jarvis_release_approvals(
+              id,tenant_id,platform_id,release_id,release_digest,execution_host_id,
+              host_evidence_ref,host_evidence_digest,edge_evidence_ref,edge_evidence_digest,
+              proposed_by,expires_at
+            ) VALUES('rap_test','tenant-a','platform-a','release-a',?,'host-a',
+              'host-ref',?,'edge-ref',?,'owner-a','2030-01-01T00:00:00Z')""",
+            ('sha256:' + 'a' * 64, 'a' * 64, 'b' * 64))
+          try:
+              db.execute("UPDATE jarvis_release_approvals SET release_digest=? WHERE id='rap_test'", ('sha256:' + 'c' * 64,))
+              raise SystemExit('immutable release binding update unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          db.execute("""UPDATE jarvis_release_approvals SET status='approved',approver_id='owner-b',
+              decision_id='rad_test',reason='approved',decided_at='2026-12-27T00:00:00Z'
+              WHERE id='rap_test'""")
+          try:
+              db.execute("UPDATE jarvis_release_approvals SET status='rejected' WHERE id='rap_test'")
+              raise SystemExit('second approval decision unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          print('release approval migration, immutable binding and single-decision guards validated')
           PY
