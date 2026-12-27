@@ -41,6 +41,7 @@ jobs:
               'jarvis_release_approvals_guard_update',
               'jarvis_release_decisions_no_update',
               'jarvis_release_decisions_no_delete',
+              'jarvis_release_approval_events_guard_insert',
               'jarvis_release_approval_events_no_update',
               'jarvis_release_approval_events_no_delete',
           }
@@ -104,7 +105,7 @@ jobs:
                   pass
           db.execute("""INSERT INTO jarvis_release_approval_events(
               id,approval_id,tenant_id,platform_id,event_type,actor_id,detail_json,occurred_at
-            ) VALUES('rae_test','rap_test','tenant-a','platform-a','approval.approved','owner-b','{}','2026-12-27T00:00:00Z')""")
+            ) VALUES('rae_test','rap_test','tenant-a','platform-a','approval.approved','owner-b','{"decision_id":"rad_test"}','2026-12-27T00:00:00Z')""")
           for sql in (
               "UPDATE jarvis_release_approval_events SET detail_json='{}' WHERE id='rae_test'",
               "DELETE FROM jarvis_release_approval_events WHERE id='rae_test'",
