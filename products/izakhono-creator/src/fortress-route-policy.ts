@@ -78,11 +78,16 @@ export function resolveCreatorRoutePolicy(method: string, pathname: string): Cre
     if (verb === 'POST') return session('creator:write', 'create-project');
     return deny('method-not-allowed');
   }
-  match = pathname.match(/^\/api\/projects\/([^/]+)(?:\/(assets|renders))?$/);
+  match = pathname.match(/^\\/api\\/projects\\/([^/]+)\\/(assets|renders)$/);
   if (match) {
     if (verb === 'GET') return session('creator:read', 'project-id');
+    if (match[2] === 'renders' && verb === 'POST') return session('creator:generate', 'project-id');
     return deny('method-not-allowed');
   }
+  match = pathname.match(/^\\/api\\/projects\\/([^/]+)$/);
+  if (match) return verb === 'GET' ? session('creator:read', 'project-id') : deny('method-not-allowed');
+  match = pathname.match(/^\\/api\\/projects\\/([^/]+)\\/(master|master-factory)$/);
+  if (match) return verb === 'POST' ? session('creator:generate', 'project-id') : deny('method-not-allowed');
   match = pathname.match(/^\/api\/projects\/([^/]+)\/(renders|master|master-factory)$/);
   if (match) {
     if (verb === 'POST') return session('creator:generate', 'project-id');
