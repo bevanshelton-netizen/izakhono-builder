@@ -112,6 +112,8 @@ test("verifies exactly one unexpired approval bound to every release and evidenc
   assert.equal(f.calls[0].values.length, 10);
   assert.ok(f.calls[0].sql.includes("host_evidence_digest=?"));
   assert.ok(f.calls[0].sql.includes("edge_evidence_digest=?"));
+  assert.ok(f.calls[0].sql.includes("d.id=a.decision_id"));
+  assert.ok(f.calls[0].sql.includes("d.approver_id=a.approver_id"));
 });
 
 test("fails closed for missing or ambiguous approval records", async () => {
