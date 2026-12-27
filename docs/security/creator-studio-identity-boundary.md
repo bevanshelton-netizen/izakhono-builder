@@ -188,3 +188,21 @@ This is stronger evidence that the inspected Vercel deployment was built from th
 The inspected Vercel deployment does not provide evidence that the nested Creator Studio Dockerfile or standalone `server.js` was built or started. The separate `izakhono-containers-alpha` project is a one-file Lambda/static deployment, not a mapped Creator Studio container. No verified deployment of the Creator Studio Docker/Node runtime has been identified in the available Vercel inventory.
 
 Do not claim that the Creator Studio Docker runtime is deployed, or that the Vercel API routes are live, based on the current evidence. The remaining unknown is whether the nested app is reachable through another separately configured host or deployment provider. Keep the Vercel SSO boundary enabled and continue to treat both source entry points as security-relevant until that external deployment question is resolved.
+
+
+## Root-directory deployment configuration verification — 2026-12-28
+
+A direct read of the repository root at the Vercel deployment's exact source commit confirms:
+
+- The root contains `wrangler.jsonc`, which declares a Cloudflare Workers application with `main: src/sovereign.ts` and a `public/` asset directory. This is the repository's Wrangler deployment configuration, not a Vercel Creator Studio app configuration.
+- The root has no `vercel.json`, no `.vercelignore`, no root `api/` directory, and no root `package-lock.json`.
+- The root `package.json` identifies the package as `izakhono-builder`, uses `wrangler dev` as its development command, and has no `build` or `start` script. Its Creator-related scripts target `products/izakhono-creator`, not `apps/izakhono-creator-studio`.
+- The nested `apps/izakhono-creator-studio/` directory contains its own `Dockerfile`, `server.js`, `index.html` and nested `api/` handlers, but no app-local `package.json`, lockfile, `vercel.json` or `.vercelignore`.
+
+Combined with the Vercel build event showing entrypoint `.` and framework `null`, this means the inspected Vercel deployment is configured from the Builder repository root, while the Creator Studio-specific server and API handlers are nested below that root and are not selected by an app-specific Vercel root/build configuration in the inspected source commit. The repository root also has no `api/` directory for Vercel's conventional root-level function discovery.
+
+The exact contents of the Vercel deployment output and its public routes remain unverified because the deployment file-tree endpoint returned 404. Therefore this evidence does not justify a categorical claim that no file or route from the nested app could be present in the deployed output. It does establish that the current source configuration does not select the nested Creator Studio application as the Vercel project root, and the deployment must not be represented as a verified Creator Studio application deployment.
+
+### Updated conclusion
+
+The Vercel project currently named `izakhono-creator-studio` is linked to the Builder repository, but the inspected production deployment is built from the repository root with no Creator Studio-specific Vercel build configuration. The nested Creator Studio app is not shown to be deployed by this configuration. No verified public Creator Studio runtime or deployed generator endpoint has been established. Keep SSO protection enabled; do not remove protection or announce a launch based on the READY deployment state.
