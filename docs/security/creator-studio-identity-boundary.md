@@ -134,3 +134,22 @@ The repository tree shows both the Vercel-style `api/` handlers and this Docker/
 5. Keep Vercel protection and any existing private deployment boundary unchanged until independent security review and owner acceptance.
 
 These findings are source-level only. No runtime code, credentials, project settings, deployment, domain, or customer data was changed.
+
+
+## Deployment mapping check — 2026-12-27
+
+Read-only Vercel inspection of project `izakhono-creator-studio` confirmed:
+
+- The project is linked to `bevanshelton-netizen/izakhono-builder`.
+- Its latest deployment record is a Git-sourced production-target deployment from branch `main`, commit `35096608a2218c1c04d8f5efcc1db5abaceff45c`.
+- Vercel reports deployment type `LAMBDAS`, state `READY`, and project framework `null`.
+- The project has three Vercel hostnames and SSO protection remains enabled with deployment type `all_except_custom_domains`; project metadata reports `live=false`.
+- The latest deployment's source file-tree endpoint returned 404 `File tree not found`. Therefore the deployment bundle's exact included files and selected routing/build root could not be independently enumerated from that endpoint.
+
+This establishes that the inspected latest Vercel deployment is Git-sourced and uses Vercel's Lambda deployment type. It does not establish whether the Vercel `api/` handlers are the only deployed routes, whether the root directory is the app subdirectory, or whether the standalone Docker/Node server is separately deployed elsewhere. No matching separate container deployment has yet been identified from the available evidence.
+
+The new documentation commit `037c13d0211bc9671f7214b265fb17427b4f2659` currently has successful NODE01 Architecture Invariant, IZAKHONO Application Manifest Validation and IZAKHONO Continuous Execution workflows; IZAKHONO Builder CI is still in progress at the time of this check. The PR remains draft. These checks are not runtime or security acceptance.
+
+### Remaining deployment gate
+
+Do not assume the Docker/Node server is unreachable merely because the Vercel deployment type is LAMBDAS. Identify any separate container deployment through the authoritative deployment inventory and map its URL, target, source commit, build root and network exposure. If none exists, record the evidence for that conclusion. Until then, treat both generator implementations as security-relevant source and keep all existing deployment protection unchanged.
