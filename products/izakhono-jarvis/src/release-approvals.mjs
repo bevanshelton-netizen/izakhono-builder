@@ -33,8 +33,8 @@ export function createJarvisReleaseApprovalService({ db, ownerAuthority, now = (
     throw new TypeError("trusted ownerAuthority.authenticate(request) is required");
   }
 
-  async function principalFor(req, tenantId, platformId) {
-    return assertOwner(await ownerAuthority.authenticate(req), tenantId, platformId);
+  async function principalFor(req, tenantId, platformId, action) {
+    return assertOwner(await ownerAuthority.authenticate(req, { tenantId, platformId, action }), tenantId, platformId);
   }
 
   async function create(req, payload) {
@@ -45,7 +45,7 @@ export function createJarvisReleaseApprovalService({ db, ownerAuthority, now = (
       return json({ ok: false, error: "expires_at must be in the future and no more than 24 hours away" }, 400);
     }
     let principal;
-    try { principal = await principalFor(req, payload.tenant_id, payload.platform_id); }
+    try { principal = await principalFor(req, payload.tenant_id, payload.platform_id, "jarvis.release_approval.create"); }
     catch { return json({ ok: false, error: "Unauthorized owner scope" }, 401); }
 
     const approvalId = makeId("rap");
@@ -84,13 +84,13 @@ export function createJarvisReleaseApprovalService({ db, ownerAuthority, now = (
     if (!["approved", "rejected"].includes(decision) || !reason || reason.length > 2000) {
       return json({ ok: false, error: "decision must be approved or rejected and reason must contain 1–2000 characters" }, 400);
     }
+    const candidate = await db.prepare("SELECT tenant_id,platform_id,status,expires_at FROM jarvis_release_approvals WHERE id=?")
+      .bind(approvalId).first();
+    if (!candidate) return json({ ok: false, error: "Approval not found" }, 404);
     let principal;
-    try { principal = await ownerAuthority.authenticate(req); }
-    catch { return json({ ok: false, error: "Unauthorized owner scope" }, 401); }
-    if (!principal || principal.authenticated !== true || principal.active !== true ||
-        principal.role !== "OWNER" || typeof principal.tenantId !== "string" ||
-        typeof principal.platformId !== "string" || typeof principal.principalId !== "string" ||
-        !principal.principalId.trim()) return json({ ok: false, error: "Unauthorized owner scope" }, 401);
+    try {
+      principal = await principalFor(req, candidate.tenant_id, candidate.platform_id, "jarvis.release_approval.decide");
+    } catch { return json({ ok: false, error: "Unauthorized owner scope" }, 401); }
 
     const observedAt = now();
     const decidedAt = new Date(observedAt).toISOString();
