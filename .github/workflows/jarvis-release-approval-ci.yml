@@ -58,6 +58,17 @@ jobs:
               db.execute("""INSERT INTO jarvis_release_approvals(
                   id,tenant_id,platform_id,release_id,release_digest,execution_host_id,
                   host_evidence_ref,host_evidence_digest,edge_evidence_ref,edge_evidence_digest,
+                  proposed_by,expires_at
+                ) VALUES('rap_bad_digest','tenant-a','platform-a','release-a',?,'host-a',
+                  'host-ref',?,'edge-ref',?,'owner-a','2030-01-01T00:00:00Z')""",
+                ('sha256:' + 'g' * 64, 'a' * 64, 'b' * 64))
+              raise SystemExit('non-hex release digest unexpectedly accepted')
+          except sqlite3.IntegrityError:
+              pass
+          try:
+              db.execute("""INSERT INTO jarvis_release_approvals(
+                  id,tenant_id,platform_id,release_id,release_digest,execution_host_id,
+                  host_evidence_ref,host_evidence_digest,edge_evidence_ref,edge_evidence_digest,
                   status,proposed_by,approver_id,decision_id,reason,expires_at,decided_at
                 ) VALUES('rap_forged','tenant-a','platform-a','release-a',?,'host-a',
                   'host-ref',?,'edge-ref',?,'approved','owner-a','owner-b','rad-forged','forged',
