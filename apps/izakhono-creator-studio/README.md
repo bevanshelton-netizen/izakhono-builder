@@ -24,6 +24,13 @@ npm start
 
 The standalone Node runtime listens on port 3000 by default. The Supabase URL and publishable key can be overridden with `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 
+## Operational security limits
+
+- Application-level owner authentication is enforced by both the standalone Node routes and the nested Vercel-style API handlers.
+- Request bodies are bounded, JSON content types are required, and private API responses are marked no-store.
+- A shared/distributed rate limiter and edge abuse policy are not implemented in this prototype. Do not expose the application publicly until these controls and cross-origin/session-expiry tests are independently reviewed.
+- The auth tests use a stubbed owner-session response. They do not prove the live Supabase function, live account-link database, or production RLS behaviour.
+
 ## Deployment boundaries
 
 The current Vercel project was observed building from the Builder repository root, not this application directory. This app's Vercel-style `api/` routes are therefore not verified as deployed. Do not change the Vercel project root, remove deployment SSO protection, attach a public domain, or deploy this runtime without separate owner acceptance and a route-level security review.
