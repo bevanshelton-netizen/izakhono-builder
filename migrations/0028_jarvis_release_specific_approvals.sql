@@ -20,6 +20,15 @@ CREATE TABLE IF NOT EXISTS jarvis_release_approvals (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   decided_at TEXT
 );
+CREATE TRIGGER IF NOT EXISTS jarvis_release_approvals_guard_insert
+BEFORE INSERT ON jarvis_release_approvals
+WHEN NEW.status <> 'proposed'
+  OR NEW.approver_id IS NOT NULL
+  OR NEW.decision_id IS NOT NULL
+  OR NEW.reason IS NOT NULL
+  OR NEW.decided_at IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'release approvals must begin as unapproved proposals'); END;
+
 CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_scope
   ON jarvis_release_approvals(tenant_id,platform_id,release_id,release_digest,status,expires_at);
 CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_evidence
