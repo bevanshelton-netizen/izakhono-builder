@@ -153,3 +153,20 @@ The new documentation commit `037c13d0211bc9671f7214b265fb17427b4f2659` currentl
 ### Remaining deployment gate
 
 Do not assume the Docker/Node server is unreachable merely because the Vercel deployment type is LAMBDAS. Identify any separate container deployment through the authoritative deployment inventory and map its URL, target, source commit, build root and network exposure. If none exists, record the evidence for that conclusion. Until then, treat both generator implementations as security-relevant source and keep all existing deployment protection unchanged.
+
+
+## Follow-up Vercel project inventory — 2026-12-27
+
+A read-only search of the connected Vercel team for project names matching `creator`, `studio` and `container` returned:
+
+- `izakhono-creator-studio`: one matching Creator Studio project. Its latest 20 deployment records are Vercel production-target deployments sourced from the Builder Git repository; the latest is the Lambda deployment described above.
+- `izakhono-containers-alpha`: one project matching the container name search. Its only deployment record is `READY`, production-target, and reports deployment type `LAMBDAS`, not a container runtime. Its deployment file tree contains exactly one file, `src/index.html`, with no Git source metadata in the deployment record. Its project also has SSO protection enabled and reports no custom domain.
+- The inspected `izakhono-containers-alpha` deployment is therefore a static Vercel/Lambda-hosted page, not evidence that the Creator Studio Dockerfile or standalone Node server is running as a container service.
+
+The team search is a name-based Vercel project inventory, not a complete inventory of external infrastructure providers or arbitrary project names. It does not prove that no separately named or externally hosted Node/Docker deployment exists. The exact deployment of `apps/izakhono-creator-studio/Dockerfile` and `server.js` remains unverified.
+
+### Updated conclusion and gate
+
+The available Vercel evidence does not identify a separate running container deployment for Creator Studio. It identifies a separate project named `izakhono-containers-alpha`, but that project's only inspected deployment is a single-file Lambda/static page and is not mapped to the Creator Studio repository or Docker runtime. Do not treat it as the Creator Studio runtime, and do not conclude that external container hosting is absent.
+
+Before any auth implementation or exposure change, continue to treat both source entry points as security-relevant. The Docker/Node server must receive equivalent server-side identity, request-size, abuse-control and no-store protections if it is deployed or otherwise reachable. Keep Creator Studio's current Vercel SSO protection enabled. No project settings, domains, deployment, credentials, or customer data were changed by this inventory.
