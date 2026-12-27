@@ -22,7 +22,10 @@ const cases: Array<[string, string, string, string]> = [
   ['POST','/api/cinematic/projects/p-1/approvals/generation','session','project-id'],
   ['POST','/api/cinematic/projects/p-1/tasks/t-1/submit','session','project-id'],
   ['GET','/api/cinematic/projects/p-1/tasks/t-1/status','session','project-id'],
+  ['GET','/api/wugga/episodes','session','tenant-list'],
+  ['POST','/api/wugga/episodes','session','create-project'],
   ['GET','/api/wugga/episodes/e-1','session','episode-id'],
+  ['POST','/api/wugga/episodes/e-1/plan','session','episode-id'],
   ['GET','/api/fortress/session','identity-service',''],
 ];
 
@@ -41,6 +44,8 @@ for (const [method, path] of [
   ['GET','/api/unknown/anything'],
   ['POST','/api/providers'],
   ['GET','/api/plan'],
+  ['GET','/api/wugga/unimplemented'],
+  ['POST','/api/wugga/episodes/e-1'],
 ] as const) {
   assert.equal(resolveCreatorRoutePolicy(method, path).kind, 'deny', `${method} ${path} must fail closed`);
 }
