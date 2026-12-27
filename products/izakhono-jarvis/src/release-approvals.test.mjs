@@ -18,6 +18,7 @@ const request = () => new Request("https://builder.example/api/jarvis/release-ap
 
 function fixture({ identity = principal, changes = [1, 1, 1], rows = [] } = {}) {
   const calls = [];
+  const authCalls = [];
   const db = {
     prepare(sql) {
       return {
@@ -26,7 +27,7 @@ function fixture({ identity = principal, changes = [1, 1, 1], rows = [] } = {}) 
           calls.push(call);
           return {
             async all() { return { results: rows }; },
-            async first() { return null; },
+            async first() { return { tenant_id: "tenant-a", platform_id: "platform-a", status: "proposed", expires_at: new Date(now + 60_000).toISOString() }; },
             async run() { return { meta: { changes: 1 } }; }
           };
         }
@@ -39,10 +40,10 @@ function fixture({ identity = principal, changes = [1, 1, 1], rows = [] } = {}) 
   };
   const service = createJarvisReleaseApprovalService({
     db,
-    ownerAuthority: { authenticate: async () => identity },
+    ownerAuthority: { authenticate: async (_req, scope) => { authCalls.push(scope); return identity; } },
     now: () => now
   });
-  return { service, calls };
+  return { service, calls, authCalls };
 }
 
 test("creates a release approval only for an authenticated owner in the exact tenant/platform scope", async () => {
@@ -54,6 +55,7 @@ test("creates a release approval only for an authenticated owner in the exact te
   const result = await response.json();
   assert.equal(result.status, "proposed");
   assert.equal(result.execution, "not-performed");
+  assert.deepEqual(f.authCalls[0], { tenantId: "tenant-a", platformId: "platform-a", action: "jarvis.release_approval.create" });
   assert.equal(f.calls[0].batch.length, 2);
   assert.match(f.calls[0].batch[0].sql, /INSERT INTO jarvis_release_approvals/);
   assert.match(f.calls[0].batch[1].sql, /INSERT INTO jarvis_release_approval_events/);
@@ -82,6 +84,7 @@ test("records an approval decision and audit event in one D1 batch", async () =>
   const result = await response.json();
   assert.equal(result.decision, "approved");
   assert.equal(result.approver_id, "owner-1");
+  assert.deepEqual(f.authCalls[0], { tenantId: "tenant-a", platformId: "platform-a", action: "jarvis.release_approval.decide" });
   const batch = f.calls[0].batch;
   assert.equal(batch.length, 3);
   assert.match(batch[0].sql, /INSERT INTO jarvis_release_approval_decisions/);
