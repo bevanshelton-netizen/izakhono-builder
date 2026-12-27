@@ -24,6 +24,20 @@ test("health route is process health only and is never cacheable", async () => {
   });
 });
 
+test("owner sign-in browser assets are served with safe cache headers", async () => {
+  await withServer(async () => ({ ok: true, owner }), async base => {
+    const config = await fetch(base + "/auth-config.js");
+    const configText = await config.text();
+    assert.equal(config.status, 200);
+    assert.equal(config.headers.get("cache-control"), "no-store");
+    assert.match(configText, /sb_publishable_/);
+    const ui = await fetch(base + "/auth-ui.js");
+    const uiText = await ui.text();
+    assert.equal(ui.status, 200);
+    assert.match(uiText, /create_user: false/);
+  });
+});
+
 test("session endpoint requires verified owner authentication", async () => {
   await withServer(async () => ({ ok: false, status: 401, code: "owner_authentication_required" }), async base => {
     const response = await fetch(base + "/api/session", {
@@ -33,6 +47,20 @@ test("session endpoint requires verified owner authentication", async () => {
     });
     assert.equal(response.status, 401);
     assert.equal((await response.json()).error, "owner_authentication_required");
+  });
+});
+
+test("session endpoint returns only the resolved owner identity", async () => {
+  await withServer(async () => ({ ok: true, owner }), async base => {
+    const response = await fetch(base + "/api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test" },
+      body: "{}"
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.owner.email, owner.email);
+    assert.equal(data.owner.access_token_hash, undefined);
   });
 });
 
