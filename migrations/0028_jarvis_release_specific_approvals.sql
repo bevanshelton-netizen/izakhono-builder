@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS jarvis_release_approvals (
   reason TEXT,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CHECK(julianday(expires_at)>julianday(created_at) AND julianday(expires_at)<=julianday(created_at)+1),
-  decided_at TEXT
+  decided_at TEXT,
+  CHECK(julianday(expires_at)>julianday(created_at) AND julianday(expires_at)<=julianday(created_at)+1)
 );
 CREATE TRIGGER IF NOT EXISTS jarvis_release_approvals_guard_insert
 BEFORE INSERT ON jarvis_release_approvals
