@@ -122,6 +122,13 @@ test("rejects missing trusted signer and does not accept caller-supplied private
   assert.equal(fixture.audit.length, 0);
 });
 
+test("does not return an attestation when the durable attestation audit write fails", async () => {
+  const fixture = adapters({ auditSink: { record: async () => { throw new Error("audit unavailable"); } } });
+  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /audit unavailable/);
+  assert.equal(fixture.audit.length, 0);
+  assert.equal(fixture.signed.length, 1);
+});
+
 test("rejects packet that attempts to identify NODE01 as a physical host", async () => {
   const fixture = adapters();
   const invalid = { ...packet, node: { id: "NODE01", identity_type: "physical" } };
