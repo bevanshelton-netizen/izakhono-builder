@@ -170,3 +170,21 @@ The team search is a name-based Vercel project inventory, not a complete invento
 The available Vercel evidence does not identify a separate running container deployment for Creator Studio. It identifies a separate project named `izakhono-containers-alpha`, but that project's only inspected deployment is a single-file Lambda/static page and is not mapped to the Creator Studio repository or Docker runtime. Do not treat it as the Creator Studio runtime, and do not conclude that external container hosting is absent.
 
 Before any auth implementation or exposure change, continue to treat both source entry points as security-relevant. The Docker/Node server must receive equivalent server-side identity, request-size, abuse-control and no-store protections if it is deployed or otherwise reachable. Keep Creator Studio's current Vercel SSO protection enabled. No project settings, domains, deployment, credentials, or customer data were changed by this inventory.
+
+
+## Latest Creator Studio build-entrypoint evidence — 2026-12-27
+
+The Vercel build-event log for deployment `dpl_6xShCJvasGYA4g5Svtp159FcM83y` records:
+
+- Build entrypoint: `.` (repository root).
+- Source clone: `bevanshelton-netizen/izakhono-builder`, branch `main`, commit `35096608a2218c1c04d8f5efcc1db5abaceff45c`.
+- Vercel ran `vercel build`; the log reports `Build Completed in /vercel/output [90ms]`, then deployed outputs.
+- The build log does not report a Docker build, Docker image, container startup, Node server process, API route discovery, or application subdirectory selection.
+
+This is stronger evidence that the inspected Vercel deployment was built from the repository root rather than by selecting `apps/izakhono-creator-studio` as its root directory. It does not, by itself, reveal the exact files in `/vercel/output` or prove which routes are reachable. The Vercel deployment file-tree endpoint for this Git deployment remains unavailable (404), so the output route inventory is still unresolved.
+
+### Updated runtime conclusion
+
+The inspected Vercel deployment does not provide evidence that the nested Creator Studio Dockerfile or standalone `server.js` was built or started. The separate `izakhono-containers-alpha` project is a one-file Lambda/static deployment, not a mapped Creator Studio container. No verified deployment of the Creator Studio Docker/Node runtime has been identified in the available Vercel inventory.
+
+Do not claim that the Creator Studio Docker runtime is deployed, or that the Vercel API routes are live, based on the current evidence. The remaining unknown is whether the nested app is reachable through another separately configured host or deployment provider. Keep the Vercel SSO boundary enabled and continue to treat both source entry points as security-relevant until that external deployment question is resolved.
