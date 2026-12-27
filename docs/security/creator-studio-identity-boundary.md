@@ -90,3 +90,14 @@ This review confirms the above two source files only. A complete recursive appli
 ### Product-truth requirements
 
 Until real execution, persistence, asset storage, publishing integrations and analytics are implemented and independently tested, describe this surface as a template-based campaign drafting prototype. Do not represent it as an operational command centre that executes business instructions or publishes campaigns. The UI status and success messages should eventually be changed to accurately describe “draft generated” and distinguish draft generation from any separately authorised action.
+
+
+## Further verification — 2026-12-27
+
+- The separate `apps/izakhono-creator-studio/api/health.js` handler returns static metadata (`ok`, service name, control-plane label, deployment model and version). The inspected handler does not perform a dependency, database, queue, model-provider, storage or publishing health check. Its HTTP 200 response therefore confirms only that the handler responded; it does not establish that those systems are connected or healthy.
+- The shared `owner-auth.mjs` resolver is not a drop-in route handler: it requires a configured Supabase URL, server-side credential, database adapter and WebCrypto implementation. Its caller must provide the database adapter and safely map the existing account/link/RPC operations. Any integration must review this adapter contract, ensure secrets remain server-side, and preserve the verified-email, active-account, identity-match and atomic recovery checks. Do not pass a legacy owner credential from the browser as a substitute for the current signed-in user session.
+- The documentation-only commit `8096822dda1ef0d1463d4e65f44648f2bfb5f901` was checked after push. The associated IZAKHONO Builder CI, NODE01 Architecture Invariant and Application Manifest Validation workflows all completed successfully. The branch is two commits ahead of `main`, zero commits behind, with the identity-boundary document as the only changed file. These checks validate repository/documentation constraints, not Creator Studio runtime authentication or deployment behaviour.
+
+## Additional non-claims
+
+A successful static health response is not proof of a healthy control plane. A green documentation/architecture CI run is not proof of a tested Creator Studio auth integration. No runtime implementation, app exposure, deployment protection change, domain attachment, or production deployment has occurred as part of this review.
