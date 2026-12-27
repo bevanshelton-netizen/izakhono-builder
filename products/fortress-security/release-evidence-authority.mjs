@@ -1,12 +1,49 @@
+import { createHash } from "node:crypto";
 import {
-  signReleaseEvidence,
+  canonicalJson,
+  releaseEvidenceDigest,
   validateReleaseEvidencePacket
 } from "../izakhono-fabric/release-evidence-contract.mjs";
 
-const REQUIRED = ["evidenceResolver", "ownerApprovalVerifier", "keyRegistry", "auditSink"];
+const REQUIRED = ["evidenceResolver", "ownerApprovalVerifier", "signingService", "auditSink"];
 
 function requireMatch(actual, expected, label) {
   if (actual !== expected) throw new Error("FORTRESS rejected " + label + " mismatch");
+}
+
+function evidenceDigest(evidence) {
+  return createHash("sha256").update(canonicalJson(evidence)).digest("hex");
+}
+
+function validateApproval(approval, packet, host, edge, now) {
+  if (!approval || approval.approved !== true || approval.decision !== "approved") {
+    throw new Error("FORTRESS owner approval is missing or not approved");
+  }
+  const expected = {
+    tenant_id: packet.tenant_id,
+    platform_id: packet.platform_id,
+    release_id: packet.release.id,
+    release_digest: packet.release.digest,
+    execution_host_id: packet.execution_host.id,
+    host_evidence_ref: packet.host.activation_decision_ref,
+    host_evidence_digest: evidenceDigest(host),
+    edge_evidence_ref: packet.edge.route_evidence_ref,
+    edge_evidence_digest: evidenceDigest(edge)
+  };
+  for (const [field, value] of Object.entries(expected)) {
+    requireMatch(approval[field], value, "owner approval " + field);
+  }
+  if (typeof approval.approver_id !== "string" || !approval.approver_id.trim()) {
+    throw new Error("FORTRESS owner approval must identify the authenticated approver");
+  }
+  if (typeof approval.approval_id !== "string" || !approval.approval_id.trim()) {
+    throw new Error("FORTRESS owner approval must identify its immutable decision record");
+  }
+  if (typeof approval.expires_at !== "string" || !Number.isFinite(Date.parse(approval.expires_at)) ||
+      Date.parse(approval.expires_at) <= now) {
+    throw new Error("FORTRESS owner approval is expired or has no valid expiry");
+  }
+  return approval;
 }
 
 export function createReleaseEvidenceAuthority(adapters) {
@@ -16,7 +53,7 @@ export function createReleaseEvidenceAuthority(adapters) {
   if (typeof adapters.evidenceResolver.resolveHost !== "function" ||
       typeof adapters.evidenceResolver.resolveEdge !== "function" ||
       typeof adapters.ownerApprovalVerifier.verify !== "function" ||
-      typeof adapters.keyRegistry.getActiveSigningKey !== "function" ||
+      typeof adapters.signingService.signReleaseDigest !== "function" ||
       typeof adapters.auditSink.record !== "function") {
     throw new Error("FORTRESS authority adapter contract is incomplete");
   }
@@ -25,7 +62,8 @@ export function createReleaseEvidenceAuthority(adapters) {
 
   return {
     async attest(packet) {
-      const validation = validateReleaseEvidencePacket(packet, { now: now() });
+      const observedAt = now();
+      const validation = validateReleaseEvidencePacket(packet, { now: observedAt });
       if (!validation.valid) {
         throw new Error("FORTRESS rejected release packet: " + validation.errors.join("; "));
       }
@@ -52,52 +90,62 @@ export function createReleaseEvidenceAuthority(adapters) {
       requireMatch(edge.route_status, "verified", "EDGE route status");
       requireMatch(edge.public_activation, false, "EDGE public activation");
 
-      const approval = await adapters.ownerApprovalVerifier.verify({
+      const approval = validateApproval(await adapters.ownerApprovalVerifier.verify({
         tenant_id: packet.tenant_id,
         platform_id: packet.platform_id,
         release: packet.release,
         execution_host: packet.execution_host,
+        host_evidence_ref: packet.host.activation_decision_ref,
+        host_evidence_digest: evidenceDigest(host),
         host_evidence: host,
+        edge_evidence_ref: packet.edge.route_evidence_ref,
+        edge_evidence_digest: evidenceDigest(edge),
         edge_evidence: edge
-      });
-      if (!approval || approval.approved !== true ||
-          approval.tenant_id !== packet.tenant_id ||
-          approval.platform_id !== packet.platform_id ||
-          approval.release_digest !== packet.release.digest) {
-        throw new Error("FORTRESS owner approval is missing, invalid, or out of scope");
-      }
+      }), packet, host, edge, observedAt);
 
-      const signingKey = await adapters.keyRegistry.getActiveSigningKey({
+      const digest = releaseEvidenceDigest(packet);
+      const signature = await adapters.signingService.signReleaseDigest({
+        tenantId: packet.tenant_id,
+        platformId: packet.platform_id,
+        releaseDigest: digest,
+        actor: approval.approver_id
+      });
+      if (!signature || signature.algorithm !== "Ed25519" ||
+          signature.digest !== digest || typeof signature.key_id !== "string" ||
+          !signature.key_id.trim() || typeof signature.signature !== "string" ||
+          !signature.signature.trim()) {
+        throw new Error("FORTRESS signing service returned an invalid release signature");
+      }
+      const envelope = {
+        algorithm: "Ed25519",
         issuer: "FORTRESS",
-        purpose: "portfolio-release-evidence",
-        tenant_id: packet.tenant_id,
-        platform_id: packet.platform_id
-      });
-      if (!signingKey || typeof signingKey.key_id !== "string" ||
-          !signingKey.key_id.trim() || !signingKey.private_key) {
-        throw new Error("FORTRESS trusted signing key is unavailable");
-      }
+        key_id: signature.key_id,
+        digest,
+        signature: signature.signature
+      };
 
-      const envelope = signReleaseEvidence(packet, signingKey.private_key, signingKey.key_id);
       await adapters.auditSink.record({
         action: "release_evidence.attested",
         issuer: "FORTRESS",
         tenant_id: packet.tenant_id,
         platform_id: packet.platform_id,
         release_id: packet.release.id,
-        release_digest: packet.release.digest,
-        key_id: signingKey.key_id,
+        release_digest: digest,
+        key_id: signature.key_id,
         host_evidence_ref: packet.host.activation_decision_ref,
+        host_evidence_digest: evidenceDigest(host),
         edge_evidence_ref: packet.edge.route_evidence_ref,
-        owner_approval_id: approval.approval_id ?? null,
-        occurred_at: new Date(now()).toISOString(),
+        edge_evidence_digest: evidenceDigest(edge),
+        owner_approval_id: approval.approval_id,
+        approver_id: approval.approver_id,
+        occurred_at: new Date(observedAt).toISOString(),
         public_live: false,
         promotion_authorized: false
       });
 
       return {
         envelope,
-        key_id: signingKey.key_id,
+        key_id: signature.key_id,
         accepted_for_release_review: true,
         public_live: false,
         promotion_authorized: false
