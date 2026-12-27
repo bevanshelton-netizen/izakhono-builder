@@ -38,6 +38,7 @@ jobs:
               'jarvis_release_approval_events',
               'jarvis_release_decisions_guard_insert',
               'jarvis_release_approvals_guard_insert',
+              'jarvis_release_approvals_no_delete',
               'jarvis_release_approvals_guard_update',
               'jarvis_release_decisions_no_update',
               'jarvis_release_decisions_no_delete',
@@ -92,6 +93,11 @@ jobs:
           try:
               db.execute("UPDATE jarvis_release_approvals SET status='rejected' WHERE id='rap_test'")
               raise SystemExit('second approval decision unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          try:
+              db.execute("DELETE FROM jarvis_release_approvals WHERE id='rap_test'")
+              raise SystemExit('release approval deletion unexpectedly succeeded')
           except sqlite3.IntegrityError:
               pass
           for sql in (
