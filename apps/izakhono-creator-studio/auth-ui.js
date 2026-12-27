@@ -188,6 +188,15 @@
   })();
 
   window.CREATOR_STUDIO_OWNER_SESSION = Object.freeze({
-    getAccessToken: () => readSession()?.access_token || ""
+    getAccessToken: async () => {
+      const session = readSession();
+      if (!session) return "";
+      try {
+        return (await refreshSession(session)).access_token;
+      } catch {
+        lockWorkspace("Your owner session expired. Sign in again to continue.");
+        return "";
+      }
+    }
   });
 })();
