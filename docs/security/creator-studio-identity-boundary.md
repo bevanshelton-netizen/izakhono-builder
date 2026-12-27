@@ -101,3 +101,36 @@ Until real execution, persistence, asset storage, publishing integrations and an
 ## Additional non-claims
 
 A successful static health response is not proof of a healthy control plane. A green documentation/architecture CI run is not proof of a tested Creator Studio auth integration. No runtime implementation, app exposure, deployment protection change, domain attachment, or production deployment has occurred as part of this review.
+
+
+## Complete application-tree and owned-runtime review — 2026-12-27
+
+A recursive Git tree query against commit `c66be4e377bda19281776b5b35f9b96b8012888d` completed without truncation. The complete `apps/izakhono-creator-studio/` subtree contains six entries:
+
+- `Dockerfile`
+- `server.js`
+- `index.html`
+- `api/generate.js`
+- `api/health.js`
+- the `api/` directory
+
+No package manifest, lockfile, or app-local Vercel configuration appears in this application subtree at that commit. This is a scoped source-tree finding, not proof that no root-level or externally managed build configuration exists.
+
+The additional `server.js` and `Dockerfile` were inspected:
+
+- The Dockerfile uses `node:22-alpine`, copies the application directory, exposes port 3000 and starts `node server.js`.
+- The standalone Node HTTP server serves the same static page and implements `GET /api/health` and `POST /api/generate`. The generator again produces deterministic template output; the `view` mode returns a fixed strategic response. No AI provider, durable campaign store, publishing adapter, payment entitlement or analytics integration is present in this handler.
+- The standalone `POST /api/generate` route has no application-level authentication or account-ownership check. Its `readBody` helper concatenates request chunks into an unbounded string before JSON parsing; no explicit request-body limit, rate/abuse control, or `Cache-Control: no-store` header is implemented in this server.
+- The standalone server's health route returns static metadata, not dependency health. Its error response is generic, but that alone does not establish broader security controls.
+
+The repository tree shows both the Vercel-style `api/` handlers and this Docker/Node server entry point. The tree and source inspection do not establish which runtime is currently selected by each deployment target, or whether the Docker server is currently exposed. Do not assume either is live. Before implementation, map each deployment target to its actual entry point and test the selected runtime independently.
+
+### Updated implementation gates
+
+1. Map the Vercel deployment and any owned/container deployment to their actual build root, entry point, route inventory and access boundary.
+2. Apply the same server-side identity contract to every reachable generator route; do not secure one entry point while leaving a parallel route unprotected.
+3. Enforce bounded request bodies before buffering/parsing, method and content-type validation, abuse controls and no-store responses in the actual selected runtime.
+4. Add positive and negative auth tests for each reachable route and test the runtime actually used by each deployment target.
+5. Keep Vercel protection and any existing private deployment boundary unchanged until independent security review and owner acceptance.
+
+These findings are source-level only. No runtime code, credentials, project settings, deployment, domain, or customer data was changed.
