@@ -71,3 +71,22 @@ This proposal does not install an identity vendor, create credentials, change Su
 4. Obtain independent review and run the complete test suite.
 5. Test behind the existing Vercel protection.
 6. Only after owner acceptance, plan a separate change for public domain/access posture.
+
+
+## Additional source review — 2026-12-27
+
+The following observations were confirmed by reading the current Creator Studio source files on the repository default branch:
+
+- `apps/izakhono-creator-studio/api/generate.js` exposes a POST-only generator. It creates campaign text and a strategic-view response from local deterministic templates; it does not call an AI provider, persist campaign records, publish content, or verify payment. This is a template generator, not a connected production AI/publishing engine.
+- The generator accepts caller-supplied `brand`, `channels`, and `mode` values without an application identity or account-ownership check. The current template endpoint does not itself demonstrate private account data access, but it is still an unauthenticated compute/abuse surface if deployment protection is ever removed.
+- `apps/izakhono-creator-studio/index.html` calls `/api/generate` directly from the browser without attaching a user access token. It displays an “ENGINE READY” status and uses “EXECUTE” / “Instruction executed” language even though the endpoint only returns generated template output; these labels must not be treated as evidence of real execution, publishing, or durable campaign creation.
+- The visible navigation controls for Campaigns, Brand Kit, Assets, Publish and Analytics are presentation-only in the inspected page; no corresponding interaction or persistence flow is implemented in this file. The page does not currently provide a verified user sign-in/session flow.
+- The inspected API route returns JSON and has a generic server-error response, but does not add explicit `Cache-Control: no-store`, request-size enforcement, or rate/abuse controls in this handler. These remain implementation requirements before any exposure beyond the existing deployment protection.
+
+### Scope and verification limits
+
+This review confirms the above two source files only. A complete recursive application-tree inventory, all-route inventory, package/runtime manifest and lockfile review have not yet been established; do not infer that no other routes or private data operations exist. Before implementation, obtain a complete tree and inspect every API route, build/deployment configuration, dependency manifest and lockfile. Keep Vercel deployment protection unchanged until that inventory, the authoritative Supabase Auth project and the approved browser sign-in integration are confirmed.
+
+### Product-truth requirements
+
+Until real execution, persistence, asset storage, publishing integrations and analytics are implemented and independently tested, describe this surface as a template-based campaign drafting prototype. Do not represent it as an operational command centre that executes business instructions or publishes campaigns. The UI status and success messages should eventually be changed to accurately describe “draft generated” and distinguish draft generation from any separately authorised action.
