@@ -1,0 +1,73 @@
+# IZAKHONO Creator Studio — Identity Boundary Design
+
+**Status:** design-only proposal; not an implementation or release approval  
+**Date:** 2026-12-27  
+**Scope:** `apps/izakhono-creator-studio` in `bevanshelton-netizen/izakhono-builder`
+
+## Current verified boundary
+
+- The Creator Studio API handler at `api/generate.js` accepts POST requests and generates template-based campaign output.
+- The handler does not perform an application-level identity or account-ownership check before processing a request.
+- The Vercel project was previously inspected read-only: Vercel deployment protection is enabled with `all_except_custom_domains`; only the Vercel project hostname was attached; no environment variables were configured; project metadata reported `live=false`.
+- Deployment protection is therefore the current access boundary. Do not remove it, attach a public/custom domain, or claim a public launch until application-level authentication is implemented and accepted.
+
+## Reuse the existing IZAKHONO identity authority
+
+The existing IZAKHONO ONE owner resolver provides a verified, reusable security contract. Its source is:
+
+`products/izakhono-one/supabase/functions/izakhono-one-api/_shared/owner-auth.mjs`
+
+The resolver:
+1. validates the supplied access token by asking the configured Supabase Auth `/auth/v1/user` endpoint;
+2. requires a user ID, email, and `email_confirmed_at`;
+3. resolves an existing `iz_core_vf_one_links` mapping by authenticated user ID;
+4. if no mapping exists, permits recovery only with an existing active owner credential whose stored owner email matches the verified email, then uses the atomic `iz_one_owner_recover` RPC to rotate that credential;
+5. confirms the linked account remains active and its owner email still matches the verified identity.
+
+Creator Studio must not invent a second owner registry, trust a client-supplied account ID/email, or bypass the existing owner-link/recovery safeguards.
+
+## Proposed request flow
+
+1. Keep Vercel deployment protection enabled throughout implementation and testing.
+2. Establish which Supabase Auth project is the approved identity authority for Creator Studio. Do not infer project selection from a frontend URL or copy secrets from another project.
+3. The browser obtains a current Supabase user session through the already-approved IZAKHONO sign-in flow. The browser sends only its short-lived user access token as a bearer credential to the Creator Studio server endpoint over HTTPS.
+4. The server validates that token against the approved Supabase Auth `/auth/v1/user` endpoint (or a reviewed shared resolver). It must require a verified email and stable user ID.
+5. The server resolves the existing IZAKHONO account link using the authenticated user ID, then re-checks active account status and email ownership. Do not accept owner email, account ID, legacy token, role, or permissions from request JSON as proof.
+6. Only after authentication and authorization succeed may the generator process the brief. The current generator is template-based; identity integration must not be represented as an AI model integration or publishing integration.
+7. Return generic 401 for missing/invalid session and 403 for verified but unauthorized identity. Do not expose raw Supabase/database errors, credentials, tokens, or account records.
+8. Apply request-size limits, method/content-type validation, abuse/rate controls, and no-store response headers. Never log bearer tokens, cookies, email addresses, prompts, or generated private campaign content. Log only a request ID, safe result code, route/action and timestamp.
+9. Re-check authorization on every server endpoint that reads or changes private assets, brand kits, drafts, approvals, publishing, billing or account settings. A protected page or hidden UI control is not authorization.
+10. Preserve server-side secret isolation. No Supabase service-role/secret key, signing key, or legacy owner token may be sent to the browser.
+
+## Implementation gates
+
+Before coding:
+- inspect the complete Creator Studio source tree, package manifest/lockfile, all API routes and deployment configuration;
+- confirm the approved Auth project and its existing session-client integration from source/configuration, without printing secret values;
+- confirm whether a reviewed reusable resolver can be imported safely by this app's actual runtime and module format;
+- document exact endpoints and data ownership for all private operations.
+
+Required tests before any public-domain or SSO change:
+- unauthenticated request rejected;
+- malformed, expired, revoked and invalid JWT rejected;
+- unverified email rejected;
+- verified user without an IZAKHONO account link rejected;
+- mismatched owner email and inactive account rejected;
+- linked active owner accepted;
+- account/role fields supplied by a client cannot elevate access;
+- every private API route independently enforces authorization;
+- no-store, safe error responses and redacted logs verified;
+- session expiry/revocation and cross-origin/CSRF behavior tested for the actual deployment topology.
+
+## Explicit non-actions
+
+This proposal does not install an identity vendor, create credentials, change Supabase configuration, add Vercel environment variables, change deployment protection, attach domains, deploy, publish, or alter customer data. No production cutover is authorised by this document.
+
+## Acceptance sequence
+
+1. Confirm the authoritative identity project and the approved browser sign-in path.
+2. Implement a server-side adapter that reuses the verified owner-link contract without weakening it.
+3. Add route-level authorization and negative/positive security tests.
+4. Obtain independent review and run the complete test suite.
+5. Test behind the existing Vercel protection.
+6. Only after owner acceptance, plan a separate change for public domain/access posture.
