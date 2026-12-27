@@ -20,6 +20,33 @@ CREATE TABLE IF NOT EXISTS jarvis_release_approvals (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   decided_at TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_scope
+  ON jarvis_release_approvals(tenant_id,platform_id,release_id,release_digest,status,expires_at);
+CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_evidence
+  ON jarvis_release_approvals(tenant_id,platform_id,host_evidence_ref,edge_evidence_ref);
+
+CREATE TABLE IF NOT EXISTS jarvis_release_approval_decisions (
+  id TEXT PRIMARY KEY,
+  approval_id TEXT NOT NULL UNIQUE REFERENCES jarvis_release_approvals(id),
+  tenant_id TEXT NOT NULL,
+  platform_id TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')),
+  approver_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  decided_at TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS jarvis_release_decisions_guard_insert
+BEFORE INSERT ON jarvis_release_approval_decisions
+WHEN NOT EXISTS (
+  SELECT 1 FROM jarvis_release_approvals a
+  WHERE a.id=NEW.approval_id
+    AND a.tenant_id=NEW.tenant_id
+    AND a.platform_id=NEW.platform_id
+    AND a.status='proposed'
+    AND a.expires_at>NEW.decided_at
+)
+BEGIN SELECT RAISE(ABORT, 'decision must target an unexpired proposed release approval'); END;
+
 CREATE TRIGGER IF NOT EXISTS jarvis_release_approvals_guard_update
 BEFORE UPDATE ON jarvis_release_approvals
 WHEN OLD.status <> 'proposed'
@@ -41,23 +68,15 @@ WHEN OLD.status <> 'proposed'
   OR NEW.decision_id IS NULL
   OR NEW.reason IS NULL
   OR NEW.decided_at IS NULL
+  OR NOT EXISTS (
+    SELECT 1 FROM jarvis_release_approval_decisions d
+    WHERE d.id=NEW.decision_id AND d.approval_id=NEW.id
+      AND d.tenant_id=NEW.tenant_id AND d.platform_id=NEW.platform_id
+      AND d.decision=NEW.status AND d.approver_id=NEW.approver_id
+      AND d.reason=NEW.reason AND d.decided_at=NEW.decided_at
+  )
 BEGIN SELECT RAISE(ABORT, 'release approval binding is immutable and decisions are single-transition'); END;
 
-CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_scope
-  ON jarvis_release_approvals(tenant_id,platform_id,release_id,release_digest,status,expires_at);
-CREATE INDEX IF NOT EXISTS idx_jarvis_release_approval_evidence
-  ON jarvis_release_approvals(tenant_id,platform_id,host_evidence_ref,edge_evidence_ref);
-
-CREATE TABLE IF NOT EXISTS jarvis_release_approval_decisions (
-  id TEXT PRIMARY KEY,
-  approval_id TEXT NOT NULL UNIQUE REFERENCES jarvis_release_approvals(id),
-  tenant_id TEXT NOT NULL,
-  platform_id TEXT NOT NULL,
-  decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')),
-  approver_id TEXT NOT NULL,
-  reason TEXT NOT NULL,
-  decided_at TEXT NOT NULL
-);
 CREATE TRIGGER IF NOT EXISTS jarvis_release_decisions_no_update
 BEFORE UPDATE ON jarvis_release_approval_decisions
 BEGIN SELECT RAISE(ABORT, 'release approval decisions are immutable'); END;
