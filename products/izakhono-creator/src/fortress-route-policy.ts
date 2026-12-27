@@ -67,11 +67,15 @@ export function resolveCreatorRoutePolicy(method: string, pathname: string): Cre
   match = pathname.match(/^\/api\/cinematic\/projects\/([^/]+)\/tasks\/([^/]+)$/);
   if (match) return verb === 'PATCH' ? session('creator:write', 'project-id') : deny('method-not-allowed');
 
-  if (pathname.startsWith('/api/wugga/')) {
-    if (!['GET', 'POST', 'PATCH'].includes(verb)) return deny('method-not-allowed');
-    const episode = pathname.match(/^\/api\/wugga\/episodes\/([^/]+)/);
-    return session(verb === 'GET' ? 'creator:read' : 'creator:write', episode ? 'episode-id' : 'tenant-list');
+  if (pathname === '/api/wugga/episodes') {
+    if (verb === 'GET') return session('creator:read', 'tenant-list');
+    if (verb === 'POST') return session('creator:write', 'create-project');
+    return deny('method-not-allowed');
   }
+  match = pathname.match(/^\\/api\\/wugga\\/episodes\\/([^/]+)$/);
+  if (match) return verb === 'GET' ? session('creator:read', 'episode-id') : deny('method-not-allowed');
+  match = pathname.match(/^\\/api\\/wugga\\/episodes\\/([^/]+)\\/plan$/);
+  if (match) return verb === 'POST' ? session('creator:read', 'episode-id') : deny('method-not-allowed');
 
   if (pathname === '/api/projects') {
     if (verb === 'GET') return session('creator:read', 'tenant-list');
