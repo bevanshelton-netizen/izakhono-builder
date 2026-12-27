@@ -40,7 +40,7 @@ function validateApproval(approval, packet, host, edge, now) {
     throw new Error("FORTRESS owner approval must identify its immutable decision record");
   }
   if (typeof approval.expires_at !== "string" || !Number.isFinite(Date.parse(approval.expires_at)) ||
-      Date.parse(approval.expires_at) <= now) {
+      Date.parse(approval.expires_at) <= now || Date.parse(approval.expires_at) > Date.parse(packet.expires_at)) {
     throw new Error("FORTRESS owner approval is expired or has no valid expiry");
   }
   return approval;
