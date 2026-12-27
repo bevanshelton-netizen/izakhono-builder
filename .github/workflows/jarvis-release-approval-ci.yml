@@ -1,0 +1,48 @@
+name: JARVIS Release Approval Contract
+on:
+  pull_request:
+    paths:
+      - 'products/izakhono-jarvis/src/release-approvals.*'
+      - 'migrations/0028_jarvis_release_specific_approvals.sql'
+      - '.github/workflows/jarvis-release-approval-ci.yml'
+  push:
+    paths:
+      - 'products/izakhono-jarvis/src/release-approvals.*'
+      - 'migrations/0028_jarvis_release_specific_approvals.sql'
+      - '.github/workflows/jarvis-release-approval-ci.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check module syntax
+        run: node --check products/izakhono-jarvis/src/release-approvals.mjs
+      - name: Run release approval contract tests
+        run: node --test products/izakhono-jarvis/src/release-approvals.test.mjs
+      - name: Validate migration against SQLite
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(':memory:')
+          db.executescript(Path('migrations/0028_jarvis_release_specific_approvals.sql').read_text())
+          names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table','trigger')")}
+          required = {
+              'jarvis_release_approvals',
+              'jarvis_release_approval_decisions',
+              'jarvis_release_approval_events',
+              'jarvis_release_decisions_no_update',
+              'jarvis_release_decisions_no_delete',
+              'jarvis_release_approval_events_no_update',
+              'jarvis_release_approval_events_no_delete',
+          }
+          missing = required - names
+          if missing:
+              raise SystemExit(f'missing migration objects: {sorted(missing)}')
+          print('release approval migration and immutability triggers validated')
+          PY
