@@ -2,7 +2,7 @@ const DEFAULT_SUPABASE_URL = "https://yfawrenhudjomhnglfhq.supabase.co";
 const DEFAULT_PUBLISHABLE_KEY = "sb_publishable_3KY--8Y_uuKEdfdumC2txg__OWTRo2p";
 
 export function getSupabaseConfig(env = process.env) {
-  const url = String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\\/+$/, "");
+  const url = String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, "");
   const publishableKey = String(env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_PUBLISHABLE_KEY).trim();
   return Object.freeze({ url, publishableKey });
 }
@@ -70,8 +70,7 @@ export async function verifyOwnerRequest({
   }
 
   if (!response.ok || data?.ok !== true || !data?.owner) {
-    const upstreamCode = String(data?.error || data?.code || "");
-    return classifyOwnerError(upstreamCode);
+    return classifyOwnerError(String(data?.error || data?.code || ""));
   }
 
   const owner = data.owner;
