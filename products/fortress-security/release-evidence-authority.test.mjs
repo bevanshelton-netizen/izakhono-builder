@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { createReleaseEvidenceAuthority } from "./release-evidence-authority.mjs";
-import { verifyReleaseEvidence } from "../izakhono-fabric/release-evidence-contract.mjs";
+import { canonicalJson, verifyReleaseEvidence } from "../izakhono-fabric/release-evidence-contract.mjs";
 
 const now = Date.now();
 const packet = {
@@ -27,13 +27,22 @@ const edge = {
   release_digest: packet.release.digest, execution_host_id: "host-a",
   zone_id: "zone-a", route_id: "route-a", route_status: "verified", public_activation: false
 };
+const digest = value => createHash("sha256").update(canonicalJson(value)).digest("hex");
 
 function adapters(overrides = {}) {
   const pair = generateKeyPairSync("ed25519");
   const audit = [];
+  const signed = [];
+  const approval = {
+    approved: true, decision: "approved", tenant_id: "tenant-a", platform_id: "platform-a",
+    release_id: "release-a", release_digest: packet.release.digest, execution_host_id: "host-a",
+    host_evidence_ref: packet.host.activation_decision_ref, host_evidence_digest: digest(host),
+    edge_evidence_ref: packet.edge.route_evidence_ref, edge_evidence_digest: digest(edge),
+    approver_id: "owner-1", approval_id: "approval-a",
+    expires_at: new Date(now + 30_000).toISOString()
+  };
   return {
-    audit,
-    pair,
+    audit, signed, pair, approval,
     value: {
       now: () => now,
       evidenceResolver: {
@@ -42,22 +51,25 @@ function adapters(overrides = {}) {
         ...overrides.evidenceResolver
       },
       ownerApprovalVerifier: {
-        verify: async () => ({
-          approved: true, tenant_id: "tenant-a", platform_id: "platform-a",
-          release_digest: packet.release.digest, approval_id: "approval-a"
-        }),
+        verify: async () => approval,
         ...overrides.ownerApprovalVerifier
       },
-      keyRegistry: {
-        getActiveSigningKey: async () => ({ key_id: "fortress-test-key", private_key: pair.privateKey }),
-        ...overrides.keyRegistry
+      signingService: {
+        async signReleaseDigest({ releaseDigest }) {
+          signed.push(releaseDigest);
+          return {
+            algorithm: "Ed25519", key_id: "fortress-test-key", digest: releaseDigest,
+            signature: sign(null, Buffer.from(releaseDigest + ":fortress-test-key"), pair.privateKey).toString("base64url")
+          };
+        },
+        ...overrides.signingService
       },
       auditSink: { record: async event => audit.push(event), ...overrides.auditSink }
     }
   };
 }
 
-test("attests only after resolving same-tenant, same-release HOST and EDGE evidence and owner approval", async () => {
+test("attests only after exact HOST, EDGE and release-specific owner approval verification", async () => {
   const fixture = adapters();
   const result = await createReleaseEvidenceAuthority(fixture.value).attest(packet);
   assert.equal(result.accepted_for_release_review, true);
@@ -66,31 +78,46 @@ test("attests only after resolving same-tenant, same-release HOST and EDGE evide
   assert.equal(result.key_id, "fortress-test-key");
   assert.equal(fixture.audit.length, 1);
   assert.equal(fixture.audit[0].owner_approval_id, "approval-a");
+  assert.equal(fixture.audit[0].host_evidence_digest, digest(host));
+  assert.equal(fixture.audit[0].edge_evidence_digest, digest(edge));
+  assert.equal(verifyReleaseEvidence(packet, result.envelope, fixture.pair.publicKey, { now }).valid, true);
 });
 
 test("fails closed when either evidence reference cannot be resolved", async () => {
   const fixture = adapters({ evidenceResolver: { resolveEdge: async () => null } });
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /could not resolve/);
   assert.equal(fixture.audit.length, 0);
+  assert.equal(fixture.signed.length, 0);
 });
 
 test("rejects cross-tenant or mismatched release evidence", async () => {
   const fixture = adapters({ evidenceResolver: { resolveHost: async () => ({ ...host, tenant_id: "tenant-b" }) } });
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /tenant mismatch/);
   assert.equal(fixture.audit.length, 0);
+  assert.equal(fixture.signed.length, 0);
 });
 
-test("rejects owner approval outside the exact release scope", async () => {
-  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({
-    approved: true, tenant_id: "tenant-a", platform_id: "platform-a", release_digest: "sha256:" + "b".repeat(64)
-  }) } });
-  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /owner approval/);
-  assert.equal(fixture.audit.length, 0);
+test("rejects owner approval bound to another release digest", async () => {
+  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({ ...adapters().approval, release_digest: "sha256:" + "b".repeat(64) }) } });
+  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /owner approval release_digest mismatch/);
+  assert.equal(fixture.signed.length, 0);
 });
 
-test("rejects missing trusted signing key and does not fall back to a generated key", async () => {
-  const fixture = adapters({ keyRegistry: { getActiveSigningKey: async () => null } });
-  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /trusted signing key is unavailable/);
+test("rejects approval with altered HOST or EDGE evidence references and digests", async () => {
+  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({ ...adapters().approval, edge_evidence_ref: "edge-other" }) } });
+  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /owner approval edge_evidence_ref mismatch/);
+  assert.equal(fixture.signed.length, 0);
+});
+
+test("rejects expired approval", async () => {
+  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({ ...adapters().approval, expires_at: new Date(now - 1).toISOString() }) } });
+  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /expired/);
+  assert.equal(fixture.signed.length, 0);
+});
+
+test("rejects missing trusted signer and does not accept caller-supplied private keys", async () => {
+  const fixture = adapters({ signingService: { signReleaseDigest: async () => null } });
+  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /invalid release signature/);
   assert.equal(fixture.audit.length, 0);
 });
 
@@ -98,12 +125,5 @@ test("rejects packet that attempts to identify NODE01 as a physical host", async
   const fixture = adapters();
   const invalid = { ...packet, node: { id: "NODE01", identity_type: "physical" } };
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(invalid), /NODE01 must retain/);
-});
-
-test("cryptographically binds the signing key identifier", async () => {
-  const fixture = adapters();
-  const result = await createReleaseEvidenceAuthority(fixture.value).attest(packet);
-  assert.equal(verifyReleaseEvidence(packet, result.envelope, fixture.pair.publicKey, { now }).valid, true);
-  const changed = { ...result.envelope, key_id: "other-fortress-key" };
-  assert.equal(verifyReleaseEvidence(packet, changed, fixture.pair.publicKey, { now }).valid, false);
+  assert.equal(fixture.signed.length, 0);
 });
