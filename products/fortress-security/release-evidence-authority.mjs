@@ -53,7 +53,7 @@ export function createReleaseEvidenceAuthority(adapters) {
   }
   if (typeof adapters.evidenceResolver.resolveHost !== "function" ||
       typeof adapters.evidenceResolver.resolveEdge !== "function" ||
-      typeof adapters.ownerApprovalVerifier.verify !== "function" ||
+      typeof adapters.ownerApprovalVerifier.verifyAndClaim !== "function" ||
       typeof adapters.signingService.signReleaseDigest !== "function" ||
       typeof adapters.auditSink.record !== "function") {
     throw new Error("FORTRESS authority adapter contract is incomplete");
@@ -91,7 +91,9 @@ export function createReleaseEvidenceAuthority(adapters) {
       requireMatch(edge.route_status, "verified", "EDGE route status");
       requireMatch(edge.public_activation, false, "EDGE public activation");
 
-      const approval = validateApproval(await adapters.ownerApprovalVerifier.verify({
+      const digest = releaseEvidenceDigest(packet);
+      const approval = validateApproval(await adapters.ownerApprovalVerifier.verifyAndClaim({
+        attestation_id: digest,
         tenant_id: packet.tenant_id,
         platform_id: packet.platform_id,
         release: packet.release,
@@ -107,7 +109,6 @@ export function createReleaseEvidenceAuthority(adapters) {
         edge_evidence: edge
       }), packet, host, edge, observedAt);
 
-      const digest = releaseEvidenceDigest(packet);
       const signature = await adapters.signingService.signReleaseDigest({
         tenantId: packet.tenant_id,
         platformId: packet.platform_id,
