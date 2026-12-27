@@ -12,7 +12,7 @@ The internal verify method returns an approval only when exactly one unexpired a
 
 ## Runtime boundary
 
-The module requires an injected D1 database with atomic batch support and a trusted ownerAuthority.authenticate(request) adapter that returns an authenticated, active OWNER principal with exact tenant/platform scope. The repository's current generic JARVIS approvals route supplies only a boolean ownerAuthorized result and is not silently treated as this stronger identity contract.
+The module requires an injected D1 database with atomic batch support and a trusted ownerAuthority.authenticate(request, scope) adapter that returns an authenticated, active OWNER principal with exact tenant/platform scope. The adapter receives the requested tenant, platform and action so it can enforce platform membership rather than merely echoing caller-supplied scope. The current FORTRESS Identity token/session response carries tenant and role claims but does not itself establish platform membership; a trusted platform-authorization policy must be connected. The repository's current generic JARVIS approvals route supplies only a boolean ownerAuthorized result and is not silently treated as this stronger identity contract.
 
 This PR adds source, schema and tests only. It does not wire the new route into the Builder worker, run the migration against any production database, configure the currently placeholder D1 binding, deploy an identity service, or enable release signing. A production integration still needs verified D1 configuration, trusted identity adapter, route wiring, authoritative HOST/EDGE evidence resolvers, production signing-key provider and durable FORTRESS audit integration.
 
