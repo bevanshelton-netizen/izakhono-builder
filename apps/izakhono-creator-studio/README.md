@@ -38,3 +38,11 @@ The current Vercel project was observed building from the Builder repository roo
 The standalone Docker build context is this directory. The Dockerfile copies the app directory and starts the hardened Node server. Do not expose it publicly until independent security review, runtime configuration checks, abuse controls, and owner acceptance are complete.
 
 No publishing, external actions, payment operations, or customer-data changes are performed by this prototype.
+
+### Supabase authority verification snapshot — 2026-12-28
+
+Read-only inspection confirmed the existing IZAKHONO WebStart Supabase project is `ACTIVE_HEALTHY`. Its `izakhono-one-api` Edge Function is `ACTIVE`, version 40, and contains the `owner_session` action. The project's modern publishable key used by the existing IZAKHONO ONE browser configuration is enabled.
+
+The function's gateway setting is `verify_jwt=false`; therefore Creator Studio must not rely on gateway JWT verification. The owner-session action explicitly calls the shared owner resolver, which validates the bearer token against Supabase Auth, requires a confirmed email, resolves the existing account link, and checks active account status and email match. Creator Studio forwards the user bearer token to that action on every protected operation and trusts only its successful, sanitized owner response.
+
+This is source/configuration verification, not a live OTP delivery or authenticated account test. No OTP was sent, no user session was created, and no Supabase function or project setting was changed.
