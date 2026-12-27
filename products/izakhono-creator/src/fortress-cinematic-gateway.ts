@@ -112,7 +112,10 @@ export async function handleFortressCinematicGateway(request: Request, env: Fort
   catch (error) { return json({ error: error instanceof Error ? error.message : 'FORTRESS permission denied.' }, 403); }
   const projectMatch = path.match(/^\/api\/cinematic\/projects\/([^/]+)/) || path.match(/^\/api\/wugga\/episodes\/([^/]+)/);
   if (projectMatch) {
-    const projectId = decodeURIComponent(projectMatch[1]);
+    const rawResourceId = decodeURIComponent(projectMatch[1]);
+    const projectId = path.startsWith('/api/wugga/episodes/') && !rawResourceId.startsWith('wugga-')
+      ? `wugga-${rawResourceId}`
+      : rawResourceId;
     const project = await getProject(env, projectId);
     if (!project) return json({ error: 'project not found.' }, 404);
     const packageData = project.packageData as Record<string, unknown> | null;
