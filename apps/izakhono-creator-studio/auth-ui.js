@@ -1,6 +1,6 @@
 (() => {
   const config = window.CREATOR_STUDIO_AUTH_CONFIG || {};
-  const root = String(config.url || "").replace(/\\/+$/, "");
+  const root = String(config.url || "").replace(/\/+$/, "");
   const key = String(config.publishableKey || "");
   const sessionKey = "izakhono-creator-studio:owner-session:v1";
   const $ = id => document.getElementById(id);
@@ -27,9 +27,7 @@
       expires_at: Date.now() + seconds * 1000
     }));
   }
-  function clearSession() {
-    sessionStorage.removeItem(sessionKey);
-  }
+  function clearSession() { sessionStorage.removeItem(sessionKey); }
   function lockWorkspace(message = "Sign in with an existing, verified IZAKHONO owner account to continue.") {
     clearSession();
     $("creator-app").hidden = true;
@@ -41,7 +39,7 @@
     showMessage(message);
   }
   async function authRequest(path, body, accessToken = "") {
-    if (!root || !key) throw new Error("Owner sign-in configuration is unavailable.");
+    if (!root || !key) throw new Error("auth_config_missing");
     const headers = { apikey: key, "content-type": "application/json", accept: "application/json" };
     if (accessToken) headers.authorization = "Bearer " + accessToken;
     const response = await fetch(root + path, {
@@ -122,7 +120,7 @@
     if (busy) return;
     const email = requestedEmail || String($("owner-email").value || "").trim().toLowerCase();
     const token = String($("owner-code").value || "").trim();
-    if (!email || !/^\\d{6}$/.test(token)) {
+    if (!email || !/^\d{6}$/.test(token)) {
       showMessage("Enter the six-digit code sent to the registered owner email.", "error");
       return;
     }
