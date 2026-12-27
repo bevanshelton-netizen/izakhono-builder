@@ -1,4 +1,5 @@
 import { authorize, type FortressPrincipal, type FortressRole } from '../../fortress-security/src/access-control';
+import { resolveCreatorRoutePolicy } from './fortress-route-policy';
 import { getProject, type CreatorStorageEnv } from './project-store';
 import { handleCinematicApi } from './cinematic-api';
 import { handleWuggaApi } from '../../wugga-studio/src/api';
@@ -75,12 +76,8 @@ function requireCsrf(request: Request): boolean {
   return Boolean(cookie && header && cookie.length >= 32 && cookie === header);
 }
 function permissionFor(method: string, path: string): string {
-  if (path === '/api/cinematic/projects') return method === 'GET' ? 'creator:read' : 'creator:write';
-  if (/\/approvals\//.test(path)) return 'creator:approve';
-  if (/\/tasks\/[^/]+\/submit$/.test(path)) return 'creator:generate';
-  if (/\/tasks\/[^/]+\/status$/.test(path)) return 'creator:read';
-  if (/\/tasks\//.test(path)) return 'creator:write';
-  return method === 'GET' ? 'creator:read' : 'creator:write';
+  const policy = resolveCreatorRoutePolicy(method, path);
+  return policy.kind === 'session' ? policy.permission : 'creator:__deny__';
 }
 function internalRequest(request: Request, secret: string, principal: FortressPrincipal, body?: unknown): Request {
   const headers = new Headers(request.headers);
