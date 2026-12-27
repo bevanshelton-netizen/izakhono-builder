@@ -19,7 +19,7 @@ const provider = {
   async revoke() { revoked = true; active = { ...active, status: "revoked" }; },
 };
 const auditSink = { async record(event) { auditEvents.push(event); } };
-const ownerAuthority = { async verify({ principalId }) { return { authenticated: true, active: true, role: "OWNER", tenantId: scope.tenantId, platformId: scope.platformId, principalId }; } };
+const ownerAuthority = { async verify({ scope: requestedScope, principalId }) { return { authenticated: true, active: true, role: "OWNER", tenantId: requestedScope.tenantId, platformId: requestedScope.platformId, principalId }; } };
 
 test("signs exact release digest with key ID bound into signature and verifies", async () => {
   const adapter = createFortressSigningKeyAdapter({ provider, auditSink, ownerAuthority });
@@ -32,7 +32,7 @@ test("signs exact release digest with key ID bound into signature and verifies",
 
 test("fails closed on tenant/platform scope mismatch and inactive keys", async () => {
   const adapter = createFortressSigningKeyAdapter({ provider, auditSink, ownerAuthority });
-  await assert.rejects(adapter.signReleaseDigest({ ...scope, tenantId: "tenant-b", releaseDigest: digest, actor: "owner-1" }), /SCOPE_OR_STATUS_INVALID/);
+  await assert.rejects(adapter.signReleaseDigest({ ...scope, tenantId: "tenant-b", releaseDigest: digest, actor: "owner-1" }), /FORTRESS_SIGNING_KEY_SCOPE_OR_STATUS_INVALID/);
   active = { ...active, tenantId: "tenant-a", platformId: "platform-a", status: "revoked" };
   await assert.rejects(adapter.signReleaseDigest({ ...scope, releaseDigest: digest, actor: "owner-1" }), /SCOPE_OR_STATUS_INVALID/);
 });
@@ -49,7 +49,7 @@ test("rotation and revocation require actor/reason and are audited", async () =>
   assert.deepEqual(await adapter.rotate({ ...scope, actor: "owner-1", reason: "scheduled rotation" }), { keyId: "key-2", status: "active" });
   assert.deepEqual(await adapter.revoke({ ...scope, keyId: "key-2", actor: "owner-1", reason: "compromise" }), { keyId: "key-2", status: "revoked" });
   assert.equal(revoked, true);
-  assert.deepEqual(auditEvents.slice(-2).map(x => x.eventType), ["signing_key.rotated", "signing_key.revoked"]);
+  assert.deepEqual(auditEvents.slice(-3).map(x => x.eventType), ["signing_key.rotation_requested", "signing_key.revocation_requested", "signing_key.revoked"]);
 });
 
 test("rejects key lifecycle requests without matching active owner authority", async () => {
