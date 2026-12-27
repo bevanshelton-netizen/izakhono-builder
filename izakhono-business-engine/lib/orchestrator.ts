@@ -16,7 +16,7 @@ export async function enqueueGrowthExecution(workspaceId: string, campaignId?: s
   const jobs = await dbFetch('business_engine_jobs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ workspace_id: workspaceId, job_type: 'growth_engine', status: 'queued', priority: 50, attempts: 0, payload: { campaignId: campaignId ?? null, steps: DEFAULT_ENGINE_STEPS }, result: {} }) });
   const job = Array.isArray(jobs) ? jobs[0] : jobs;
   if (!job?.id) throw new Error('Execution job could not be created.');
-  await dbFetch('business_engine_job_steps', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(DEFAULT_ENGINE_STEPS.map((step, index) => ({ job_id: job.id, step_key: step.key, title: step.title, provider: step.provider, status: 'queued', output: { action: step.action, position: index + 1 }))) });
+  await dbFetch('business_engine_job_steps', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(DEFAULT_ENGINE_STEPS.map((step, index) => ({ job_id: job.id, step_key: step.key, title: step.title, provider: step.provider, status: 'queued', output: { action: step.action, position: index + 1 } }))) });
   return job;
 }
 

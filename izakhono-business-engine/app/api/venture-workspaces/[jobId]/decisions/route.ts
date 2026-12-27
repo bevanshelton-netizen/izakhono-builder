@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { dbFetch } from "@/lib/server-db";
-import { requireVerifiedOwner } from "@/lib/owner-auth";
+import { dbFetch } from "../../../../../lib/server-db";
+import { requireVerifiedOwner } from "../../../../../lib/owner-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

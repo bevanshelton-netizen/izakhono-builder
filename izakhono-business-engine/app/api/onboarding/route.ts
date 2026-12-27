@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {dbFetch,slugify} from '@/lib/server-db';
+import {dbFetch,slugify} from '../../../lib/server-db';
 
 export async function POST(request:Request){
   try{
