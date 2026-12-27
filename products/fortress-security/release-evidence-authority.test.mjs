@@ -127,3 +127,11 @@ test("rejects packet that attempts to identify NODE01 as a physical host", async
   await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(invalid), /NODE01 must retain/);
   assert.equal(fixture.signed.length, 0);
 });
+
+test("rejects owner approval that outlives the release evidence packet", async () => {
+  const fixture = adapters({ ownerApprovalVerifier: { verify: async () => ({
+    ...adapters().approval, expires_at: new Date(now + 2 * 60 * 60 * 1000).toISOString()
+  }) } });
+  await assert.rejects(() => createReleaseEvidenceAuthority(fixture.value).attest(packet), /expired or has no valid expiry/);
+  assert.equal(fixture.signed.length, 0);
+});
