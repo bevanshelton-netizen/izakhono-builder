@@ -62,6 +62,15 @@ export function createServer({ verifyOwner = verifyOwnerRequest } = {}) {
         });
         return res.end(fs.readFileSync(path.join(root, "index.html")));
       }
+      if (req.method === "GET" && (pathname === "/auth-config.js" || pathname === "/auth-ui.js")) {
+        const file = path.join(root, pathname.slice(1));
+        res.writeHead(200, {
+          "content-type": "text/javascript; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        return res.end(fs.readFileSync(file));
+      }
       if (pathname !== "/api/session" && pathname !== "/api/generate") {
         return json(res, 404, { ok: false, error: "not_found" });
       }
