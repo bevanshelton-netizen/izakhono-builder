@@ -33,6 +33,7 @@ for (const [method, path, expectedKind, expectedScope] of cases) {
   const policy = resolveCreatorRoutePolicy(method, path);
   assert.equal(policy.kind, expectedKind, `${method} ${path} classification`);
   if ('scope' in policy) assert.equal(policy.scope, expectedScope, `${method} ${path} resource scope`);
+  else if (policy.kind === 'public') assert.equal(policy.reason, expectedScope, `${method} ${path} public reason`);
   else assert.equal(expectedScope, '');
 }
 
