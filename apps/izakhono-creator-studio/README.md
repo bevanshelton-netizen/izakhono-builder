@@ -28,7 +28,7 @@ The standalone Node runtime listens on port 3000 by default. The Supabase URL an
 
 - Application-level owner authentication is enforced by both the standalone Node routes and the nested Vercel-style API handlers.
 - Request bodies are bounded, JSON content types are required, and private API responses are marked no-store.
-- A shared/distributed rate limiter and edge abuse policy are not implemented in this prototype. Do not expose the application publicly until these controls and cross-origin/session-expiry tests are independently reviewed.
+- The app code does not implement a shared/distributed rate limiter. The connected Vercel firewall configuration could not be inspected because the integration denied access; edge-level rate limiting is therefore unverified, not confirmed absent. Do not expose the application publicly until effective rate/abuse controls and cross-origin/session-expiry tests are independently reviewed.
 - The auth tests use a stubbed owner-session response. They do not prove the live Supabase function, live account-link database, or production RLS behaviour.
 
 ## Deployment boundaries
@@ -46,3 +46,7 @@ Read-only inspection confirmed the existing IZAKHONO WebStart Supabase project i
 The function's gateway setting is `verify_jwt=false`; therefore Creator Studio must not rely on gateway JWT verification. The owner-session action explicitly calls the shared owner resolver, which validates the bearer token against Supabase Auth, requires a confirmed email, resolves the existing account link, and checks active account status and email match. Creator Studio forwards the user bearer token to that action on every protected operation and trusts only its successful, sanitized owner response.
 
 This is source/configuration verification, not a live OTP delivery or authenticated account test. No OTP was sent, no user session was created, and no Supabase function or project setting was changed.
+
+### Edge firewall verification limit — 2026-12-28
+
+A read-only request for the active Vercel firewall configuration was denied by the connected Vercel integration (404/not-found response with an explicit access/re-authentication diagnostic). This does not establish that no firewall configuration exists. Do not change or assume the firewall state. Before any public exposure, obtain an authorised firewall configuration review and confirm effective rate limiting for both OTP requests and Creator Studio API routes.
