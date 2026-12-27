@@ -76,9 +76,11 @@
         lockWorkspace("Your owner session is no longer valid. Please sign in again.");
         return false;
       }
-      showMessage(code === "owner_identity_not_authorized"
-        ? "This verified email is not authorised for the linked active owner account."
-        : "The owner identity service could not verify access. Workspace access remains locked.", "error");
+      if (response.status === 403) {
+        lockWorkspace("This verified email is not authorised for the linked active owner account.");
+        return false;
+      }
+      showMessage("The owner identity service could not verify access. Workspace access remains locked.", "error");
       return false;
     }
     $("owner-auth").hidden = true;
@@ -131,7 +133,11 @@
       const session = await authRequest("/auth/v1/verify", { email, token, type: "email" });
       if (!session.access_token || !session.refresh_token) throw new Error("session_missing");
       saveSession(session);
-      await validateOwner(session);
+      try {
+        await validateOwner(session);
+      } catch {
+        showMessage("Your email was verified, but the owner service could not be reached. Workspace access remains locked; retry after connectivity is restored.", "error");
+      }
     } catch {
       showMessage("The code could not be verified. Request a new code and try again.", "error");
     } finally {
@@ -148,9 +154,11 @@
     showMessage("Verifying the existing owner credential and completing the protected account link…");
     try {
       const ok = await validateOwner(session, claimToken);
-      $("owner-claim-token").value = "";
       if (ok) $("owner-claim-form").hidden = true;
+    } catch {
+      showMessage("The protected owner-link service could not be reached. The credential was not confirmed; try again when connectivity is restored.", "error");
     } finally {
+      $("owner-claim-token").value = "";
       $("owner-claim-submit").disabled = false;
     }
   }
