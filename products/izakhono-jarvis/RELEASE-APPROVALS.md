@@ -6,7 +6,7 @@ This module adds a separate approval record for an immutable HOST/EDGE release. 
 
 Each approval proposal records the exact tenant and platform, immutable release ID and SHA-256 digest, separate execution-host ID, HOST evidence reference and canonical SHA-256 digest, EDGE evidence reference and canonical SHA-256 digest, proposer, expiry and decision state. An approval is valid for no more than 24 hours.
 
-The decision endpoint requires an authenticated, active FORTRESS OWNER principal scoped to the same tenant and platform. Approval decision, state transition and immutable event are written in one D1 batch. The decision row and event ledger have database triggers that reject UPDATE and DELETE. Repeated, stale, expired, cross-scope and ambiguous decisions fail closed.
+The decision endpoint requires an authenticated, active FORTRESS OWNER principal scoped to the same tenant and platform. Approval decision, state transition and immutable event are written in one D1 batch. The database also rejects pre-approved inserts, changes to immutable release/evidence bindings, decisions without a matching unexpired proposal, mismatched state transitions, and events that do not match the exact proposal or decision. Decision rows and event rows reject UPDATE and DELETE. Repeated, stale, expired, cross-scope and ambiguous decisions fail closed.
 
 The internal verify method returns an approval only when exactly one unexpired approved decision matches every release and evidence field. It is designed to satisfy the FORTRESS release authority's ownerApprovalVerifier interface. The signing service independently re-verifies the approver's OWNER authority before signing.
 
