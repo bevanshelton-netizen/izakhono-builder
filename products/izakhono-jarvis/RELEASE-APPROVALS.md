@@ -1,0 +1,19 @@
+# J.A.R.V.I.S. release-specific owner approvals
+
+This module adds a separate approval record for an immutable HOST/EDGE release. It does not replace the general JARVIS proposal ledger.
+
+## What is bound into an approval
+
+Each approval proposal records the exact tenant and platform, immutable release ID and SHA-256 digest, separate execution-host ID, HOST evidence reference and canonical SHA-256 digest, EDGE evidence reference and canonical SHA-256 digest, proposer, expiry and decision state. An approval is valid for no more than 24 hours.
+
+The decision endpoint requires an authenticated, active FORTRESS OWNER principal scoped to the same tenant and platform. Approval decision, state transition and immutable event are written in one D1 batch. The decision row and event ledger have database triggers that reject UPDATE and DELETE. Repeated, stale, expired, cross-scope and ambiguous decisions fail closed.
+
+The internal verify method returns an approval only when exactly one unexpired approved decision matches every release and evidence field. It is designed to satisfy the FORTRESS release authority's ownerApprovalVerifier interface. The signing service independently re-verifies the approver's OWNER authority before signing.
+
+## Runtime boundary
+
+The module requires an injected D1 database with atomic batch support and a trusted ownerAuthority.authenticate(request) adapter that returns an authenticated, active OWNER principal with exact tenant/platform scope. The repository's current generic JARVIS approvals route supplies only a boolean ownerAuthorized result and is not silently treated as this stronger identity contract.
+
+This PR adds source, schema and tests only. It does not wire the new route into the Builder worker, run the migration against any production database, configure the currently placeholder D1 binding, deploy an identity service, or enable release signing. A production integration still needs verified D1 configuration, trusted identity adapter, route wiring, authoritative HOST/EDGE evidence resolvers, production signing-key provider and durable FORTRESS audit integration.
+
+NODE01 remains software infrastructure. The execution host is a distinct field and cannot be substituted for NODE01.
