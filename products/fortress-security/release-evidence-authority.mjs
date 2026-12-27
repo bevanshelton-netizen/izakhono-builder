@@ -36,8 +36,9 @@ function validateApproval(approval, packet, host, edge, now) {
   if (typeof approval.approver_id !== "string" || !approval.approver_id.trim()) {
     throw new Error("FORTRESS owner approval must identify the authenticated approver");
   }
-  if (typeof approval.approval_id !== "string" || !approval.approval_id.trim()) {
-    throw new Error("FORTRESS owner approval must identify its immutable decision record");
+  if (typeof approval.approval_id !== "string" || !approval.approval_id.trim() ||
+      typeof approval.decision_id !== "string" || !approval.decision_id.trim()) {
+    throw new Error("FORTRESS owner approval must identify its immutable approval and decision records");
   }
   if (typeof approval.expires_at !== "string" || !Number.isFinite(Date.parse(approval.expires_at)) ||
       Date.parse(approval.expires_at) <= now || Date.parse(approval.expires_at) > Date.parse(packet.expires_at)) {
@@ -140,6 +141,7 @@ export function createReleaseEvidenceAuthority(adapters) {
         edge_evidence_ref: packet.edge.route_evidence_ref,
         edge_evidence_digest: evidenceDigest(edge),
         owner_approval_id: approval.approval_id,
+        owner_decision_id: approval.decision_id,
         approver_id: approval.approver_id,
         occurred_at: new Date(observedAt).toISOString(),
         public_live: false,
