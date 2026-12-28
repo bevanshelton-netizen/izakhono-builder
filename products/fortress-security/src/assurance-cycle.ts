@@ -47,7 +47,7 @@ export function updateLayer(c: AssuranceCycle, id: number, update: {
     const latestRetest = retests.at(-1);
     const latestChange = evidence.filter(e => e.kind === "inspection" || e.kind === "test" || e.kind === "remediation")
       .sort((a,b) => Date.parse(a.recordedAt)-Date.parse(b.recordedAt)).at(-1);
-    if (!latestRetest || !/^(pass|passed|success|verified)(\\b|:)/i.test(latestRetest.summary.trim()) ||
+    if (!latestRetest || !/^(pass|passed|success|verified)(\b|:)/i.test(latestRetest.summary.trim()) ||
         (latestChange && Date.parse(latestRetest.recordedAt) < Date.parse(latestChange.recordedAt))) {
       throw new AssuranceCycleError("Verification requires a passing retest after the latest inspection, test or remediation.");
     }
