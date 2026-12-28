@@ -98,7 +98,7 @@ export class PostgresAssuranceStore {
         if (expected !== row.snapshot_digest) return false;
         previous = row.snapshot_digest;
       }
-      return rows.rows.length > 0;
+      return true;
     } finally { client.release(); }
   }
 }
