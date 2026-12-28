@@ -15,16 +15,38 @@ CREATE TABLE IF NOT EXISTS fortress_cycle_journal (
 );
 CREATE INDEX IF NOT EXISTS fortress_cycle_journal_cycle_idx
   ON fortress_cycle_journal (tenant_id, cycle_number, sequence);
+
 ALTER TABLE fortress_cycle_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fortress_cycle_journal FORCE ROW LEVEL SECURITY;
--- Every request transaction must set app.tenant_id after authentication. Missing
--- tenant context evaluates to NULL and therefore denies access (default deny).
+-- Every request transaction must set app.tenant_id after authenticating the
+-- principal and resolving tenant membership. Missing context denies access.
 DROP POLICY IF EXISTS fortress_cycle_tenant_isolation ON fortress_cycle_journal;
 CREATE POLICY fortress_cycle_tenant_isolation ON fortress_cycle_journal
   FOR ALL
   USING (tenant_id = current_setting('app.tenant_id', true))
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
--- The migration runner must provision fortress_runtime as a non-owner role.
--- The application role gets append/read only; updates and deletes are prohibited.
-REVOKE UPDATE, DELETE, TRUNCATE ON fortress_cycle_journal FROM PUBLIC;
+
+-- Fail closed if the runtime role has not been provisioned or can bypass RLS.
+-- The deployment/migration controller must create this role as a non-owner,
+-- non-superuser role with NOBYPASSRLS before applying this migration.
+DO $$
+DECLARE
+  runtime_role record;
+BEGIN
+  SELECT rolname, rolsuper, rolbypassrls
+    INTO runtime_role
+    FROM pg_roles
+   WHERE rolname = 'fortress_runtime';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Required role fortress_runtime is not provisioned';
+  END IF;
+  IF runtime_role.rolsuper OR runtime_role.rolbypassrls THEN
+    RAISE EXCEPTION 'fortress_runtime must not be superuser or bypass RLS';
+  END IF;
+END
+$$;
+
+-- Runtime can append and read only. It must not own this table.
+REVOKE ALL ON fortress_cycle_journal FROM PUBLIC;
+REVOKE UPDATE, DELETE, TRUNCATE ON fortress_cycle_journal FROM fortress_runtime;
 GRANT SELECT, INSERT ON fortress_cycle_journal TO fortress_runtime;
