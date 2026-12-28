@@ -14,9 +14,16 @@ let state = createOnionCycle(at);
 assert.equal(currentLayer(state), 'EXTERNAL_EXPOSURE');
 assert.equal(currentPhase(state), 'DISCOVER');
 
+for (const phase of ['DISCOVER', 'INSPECT'] as const) {
+  state = advanceOnionCycle(state, {
+    reference: phase, actor: 'guardian', occurredAt: at, result: 'OBSERVED',
+  });
+}
+assert.equal(currentPhase(state), 'TEST');
 assert.throws(() => advanceOnionCycle(state, {
   reference: 'test-1', actor: 'guardian', occurredAt: at, result: 'FAIL',
 }), /must pass/);
+state = createOnionCycle(at);
 
 for (let layerIndex = 0; layerIndex < FORTRESS_LAYERS.length; layerIndex += 1) {
   for (let phaseIndex = 0; phaseIndex < LAYER_PHASES.length; phaseIndex += 1) {
