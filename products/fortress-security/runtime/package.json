@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node server.mjs",
     "migrate": "node bootstrap-db.mjs",
-    "test": "node server.test.mjs"
+    "test": "node session.test.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3"
