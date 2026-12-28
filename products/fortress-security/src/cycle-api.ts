@@ -7,9 +7,42 @@ export interface FortressSessionResolver {
 }
 
 const MAX_BODY_BYTES = 32 * 1024;
+class RequestTooLargeError extends Error {}
+async function readLimitedBody(request: Request): Promise<string> {
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (declaredLength > MAX_BODY_BYTES) throw new RequestTooLargeError();
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new RequestTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder('utf-8', { fatal: true }).decode(merged);
+}
+
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), {
   status,
-  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'",
+  },
 });
 
 /** Framework-neutral HTTP boundary; host router mounts this under /api/fortress/cycle. */
@@ -29,16 +62,21 @@ export function createFortressCycleHandler(
         return json({ state });
       }
       if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+      const origin = request.headers.get('origin');
+      if (origin && new URL(origin).origin !== url.origin) return json({ error: 'Cross-origin request denied' }, 403);
+      if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+        return json({ error: 'application/json content type required' }, 415);
+      }
 
-      const raw = await request.text();
-      if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: 'Request body too large' }, 413);
       let body: Record<string, unknown>;
       try {
+        const raw = await readLimitedBody(request);
         const parsed: unknown = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json({ error: 'JSON object required' }, 400);
         body = parsed as Record<string, unknown>;
-      } catch {
-        return json({ error: 'Invalid JSON' }, 400);
+      } catch (error) {
+        if (error instanceof RequestTooLargeError) return json({ error: 'Request body too large' }, 413);
+        return json({ error: 'Invalid JSON or UTF-8 request body' }, 400);
       }
 
       const action = body.action;
