@@ -1,6 +1,6 @@
 import http from 'node:http';
-import { createPublicKey, verify as verifySignature } from 'node:crypto';
 import { Pool } from 'pg';
+import { parseJwks, createEd25519SessionResolver } from './session.mjs';
 import { PostgresCycleJournal, PostgresCycleJournalDatabase } from './dist/cycle-journal.js';
 import { FortressCycleService } from './dist/cycle-service.js';
 import { FortressAuthorizedCycleService } from './dist/cycle-access-service.js';
@@ -22,40 +22,11 @@ const authorizedService = new FortressAuthorizedCycleService(cycleService, {
     return false;
   },
 });
-
-const sessions = {
-  async resolve(request) {
-    const authorization = request.headers.get('authorization') || '';
-    if (!authorization.startsWith('Bearer ')) return null;
-    const token = authorization.slice(7);
-    if (token.length > 16_384) return null;
-    try {
-      const [encodedHeader, encodedClaims, encodedSignature, extra] = token.split('.');
-      if (!encodedHeader || !encodedClaims || !encodedSignature || extra !== undefined) return null;
-      const header = decodeJson(encodedHeader);
-      const claims = decodeJson(encodedClaims);
-      if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
-      const pem = jwks[header.kid];
-      if (!pem) return null;
-      const signature = Buffer.from(encodedSignature, 'base64url');
-      const signed = Buffer.from(encodedHeader + '.' + encodedClaims, 'utf8');
-      const key = createPublicKey(pem);
-      if (key.asymmetricKeyType !== 'ed25519' || !verifySignature(null, signed, key, signature)) return null;
-      const now = Math.floor(Date.now() / 1000);
-      if (claims.iss !== ISSUER || !audienceMatches(claims.aud, AUDIENCE)) return null;
-      if (!Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 900) return null;
-      if (!Number.isInteger(claims.iat) || claims.iat > now + 30 || claims.iat < now - 900) return null;
-      if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > now + 30)) return null;
-      if (claims.active !== true || typeof claims.sub !== 'string' || !claims.sub.trim() ||
-          typeof claims.tenant_id !== 'string' || !claims.tenant_id.trim() ||
-          !['OWNER', 'SECURITY_ADMIN', 'ANALYST', 'VIEWER'].includes(claims.role)) return null;
-      if (claims.sub.length > 200 || claims.tenant_id.length > 200) return null;
-      return { id: claims.sub, tenantId: claims.tenant_id, role: claims.role, active: true };
-    } catch {
-      return null;
-    }
-  },
-};
+const sessions = createEd25519SessionResolver({
+  jwks,
+  issuer: ISSUER,
+  audience: AUDIENCE,
+});
 
 const handler = createFortressCycleHandler(authorizedService, sessions);
 
@@ -121,7 +92,10 @@ const server = http.createServer(async (incoming, outgoing) => {
     for (const [name, value] of Object.entries(incoming.headers)) {
       if (typeof value === 'string') headers.set(name, value);
     }
-    const request = new Request('http://fortress.internal' + url.pathname + url.search, {
+    const forwardedProto = incoming.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+    const publicHost = incoming.headers.host;
+    if (!publicHost) return send(outgoing, 400, { error: 'Host header required' });
+    const request = new Request(forwardedProto + '://' + publicHost + url.pathname + url.search, {
       method: incoming.method,
       headers,
       ...(body ? { body, duplex: 'half' } : {}),
