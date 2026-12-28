@@ -3,7 +3,7 @@ import { currentLayer, currentPhase, type AdvanceInput, type FortressLayer } fro
 import { FortressCycleService, type CycleServiceResult } from './cycle-service.js';
 
 export interface FortressApprovalVerifier {
-  /** Resolve an approval reference against the authoritative change-control ledger. */
+  /** Resolve an approval reference against the authoritative change-control ledger; reject self-approval unless policy explicitly permits it. */
   verify(input: {
     tenantId: string;
     requestingPrincipal: FortressPrincipal;
