@@ -70,6 +70,18 @@ assert.ok(blockedDb.writes.some(write => write.sql.includes("native_builder_exec
 
 const previewJob = jobFor(false);
 assert.notEqual(previewJob.platformStack?.readiness, "blocked");
+const isolatedDb = new FakeDb(previewJob);
+const wrongTenantQueue = new NativeBuilderQueue(
+  isolatedDb,
+  async () => ({ ok: true, summary: "must not run", checks: [{ name: "build", passed: true, detail: "unexpected" }] }),
+  "wrong-tenant-worker",
+  () => "2026-12-23T01:00:00.000Z",
+  "tenant-other",
+);
+const isolatedResult = await wrongTenantQueue.processOne();
+assert.equal(isolatedResult.claimed, false, "a worker must not claim another tenant's job");
+assert.equal(isolatedDb.writes.length, 0, "tenant mismatch must be rejected before any queue mutation");
+
 const previewDb = new FakeDb(previewJob);
 let receivedPlan = false;
 const previewQueue = new NativeBuilderQueue(
