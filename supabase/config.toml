@@ -2,3 +2,9 @@ project_id = "yfawrenhudjomhnglfhq"
 
 [functions.izakhono-revenue]
 verify_jwt = false
+
+[functions.izakhono-ikhokha-checkout]
+verify_jwt = false
+
+[functions.izakhono-cash-order-claim]
+verify_jwt = false
