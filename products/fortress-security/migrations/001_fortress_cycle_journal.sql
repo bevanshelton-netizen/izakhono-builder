@@ -55,7 +55,15 @@ BEGIN
 END
 $$;
 
+-- Reset any pre-existing grants on this dedicated role before applying
+-- the explicit least-privilege table grants below.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM fortress_runtime;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM fortress_runtime;
+REVOKE ALL ON SCHEMA public FROM fortress_runtime;
+GRANT USAGE ON SCHEMA public TO fortress_runtime;
+
 -- Runtime can append and read only. It must not own this table.
+REVOKE ALL ON fortress_cycle_journal FROM fortress_runtime;
 REVOKE ALL ON fortress_cycle_journal FROM PUBLIC;
 REVOKE UPDATE, DELETE, TRUNCATE ON fortress_cycle_journal FROM fortress_runtime;
 GRANT SELECT, INSERT ON fortress_cycle_journal TO fortress_runtime;
@@ -77,6 +85,7 @@ CREATE POLICY fortress_session_revocation_tenant_isolation ON fortress_session_r
   USING (tenant_id = current_setting('app.tenant_id', true))
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 REVOKE ALL ON fortress_session_revocations FROM PUBLIC;
+REVOKE ALL ON fortress_session_revocations FROM fortress_runtime;
 GRANT SELECT ON fortress_session_revocations TO fortress_runtime;
 
 -- One-time hardening approvals are consumed transactionally. The trusted
@@ -101,6 +110,7 @@ CREATE POLICY fortress_change_approval_tenant_isolation ON fortress_change_appro
   USING (tenant_id = current_setting('app.tenant_id', true))
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 REVOKE ALL ON fortress_change_approval_consumptions FROM PUBLIC;
+REVOKE ALL ON fortress_change_approval_consumptions FROM fortress_runtime;
 GRANT SELECT, INSERT ON fortress_change_approval_consumptions TO fortress_runtime;
 
 -- GUARDIAN event IDs are consumed once per tenant. Only verified signed events
@@ -119,4 +129,5 @@ CREATE POLICY fortress_guardian_event_tenant_isolation ON fortress_guardian_even
   USING (tenant_id = current_setting('app.tenant_id', true))
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 REVOKE ALL ON fortress_guardian_event_consumptions FROM PUBLIC;
+REVOKE ALL ON fortress_guardian_event_consumptions FROM fortress_runtime;
 GRANT SELECT, INSERT ON fortress_guardian_event_consumptions TO fortress_runtime;
