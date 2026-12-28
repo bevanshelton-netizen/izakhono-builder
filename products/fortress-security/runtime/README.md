@@ -19,7 +19,7 @@ Before starting the service:
 1. Provision `fortress_runtime` with a unique secret and no role memberships.
 2. Apply `migrations/001_fortress_cycle_journal.sql` using the IZAKHONO migration controller as the database migration owner.
 3. Set `FORTRESS_DATABASE_URL` to the runtime role connection string.
-4. Configure the trusted issuer, audience and current/next Ed25519 public keys.
+4. Configure the trusted access-token issuer/audience/JWKS and the separate change-approval issuer/audience/JWKS. The identity/change-control service must write revocations to `fortress_session_revocations` using its privileged tenant-scoped role and issue one-time approval tokens bound to the requested hardening evidence.
 5. Mount `/api/fortress/cycle` through the owned Caddy edge.
 6. Verify `/health`, tenant-isolation tests, signed-session acceptance/rejection, audit-chain verification and recovery before enabling customer traffic.
 
