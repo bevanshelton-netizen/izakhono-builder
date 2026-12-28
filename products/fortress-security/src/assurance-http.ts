@@ -40,7 +40,7 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
 function statusFor(error: unknown): number {
   const message = error instanceof Error ? error.message : String(error);
   if (/exceeds the 64 KiB/i.test(message)) return 413;
-  if (/access denied|unauthorized|authentication/i.test(message)) return 403;
+  if (/access denied|unauthorized|unauthenticated|authentication/i.test(message)) return 403;
   if (/already exists|conflict|duplicate/i.test(message)) return 409;
   if (/requires|must|invalid|unknown|rejected|not found|verification|findings|layer/i.test(message)) return 400;
   return 500;
