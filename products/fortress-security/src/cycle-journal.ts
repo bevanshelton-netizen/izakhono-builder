@@ -160,6 +160,8 @@ export class PostgresCycleJournal implements CycleJournal {
     const occurredAtMs = Date.parse(input.occurredAt);
     if (!Number.isFinite(occurredAtMs)) throw new Error('A valid journal timestamp is required');
     const normalizedInput = { ...input, occurredAt: new Date(occurredAtMs).toISOString() };
+    const integrity = await this.verify(input.tenantId);
+    if (!integrity.valid) throw new Error(`FORTRESS journal integrity failure: ${integrity.reason}`);
     const existing = await this.database.listCycleEntries(input.tenantId);
     const last = existing.at(-1);
     const expectedSequence = (last?.sequence ?? 0) + 1;
