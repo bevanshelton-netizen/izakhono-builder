@@ -31,6 +31,10 @@ export class PostgresAssuranceStore {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query(
+        "INSERT INTO fortress_assurance_cycles (tenant_id,cycle_id,cycle_number,started_at) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,cycle_id) DO NOTHING",
+        [cycle.tenantId, cycle.cycleId, cycle.cycleNumber, cycle.startedAt],
+      );
       const latest = await client.query<{ snapshot_number: number; snapshot_digest: string }>(
         "SELECT snapshot_number, snapshot_digest FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number DESC LIMIT 1 FOR UPDATE",
         [cycle.tenantId, cycle.cycleId],
