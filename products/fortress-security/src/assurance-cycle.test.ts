@@ -12,6 +12,7 @@ c = updateLayer(c, 2, { status: "VERIFIED", evidence: [ev("r2")], now });
 c = applyGuardianSignal(c, { id: "g1", summary: "Exposure changed", affectedLayerIds: [1,2,5], digest: "sha256:g1", now });
 assert.equal(c.currentLayerId, 1); assert.equal(c.layers[0].status, "NEEDS_REVISIT");
 assert.equal(c.layers[4].status, "NEEDS_REVISIT"); assert.equal(c.events.at(-1)?.type, "GUARDIAN_SIGNAL");
+assert.throws(() => applyGuardianSignal(c,{id:"g1",summary:"duplicate",affectedLayerIds:[1],digest:"sha256:g1",now}),/Duplicate GUARDIAN signal/);
 c = updateLayer(c, 1, { status: "VERIFIED", evidence: [ev("r1b")], now }); c = advanceCycle(c, now);
 fails(() => advanceCycle(c, now), "verified");
 for (let id=2; id<=12; id++) { c = updateLayer(c,id,{status:"VERIFIED",evidence:[ev("r"+id)],now}); if(id<12)c=advanceCycle(c,now); }
