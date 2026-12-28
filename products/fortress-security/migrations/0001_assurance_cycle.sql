@@ -24,9 +24,7 @@ CREATE TABLE IF NOT EXISTS fortress_assurance_events (
   layer_id SMALLINT CHECK (layer_id BETWEEN 1 AND 12),
   occurred_at TIMESTAMPTZ NOT NULL,
   detail TEXT NOT NULL,
-  PRIMARY KEY (tenant_id, cycle_id, event_id),
-  FOREIGN KEY (tenant_id, cycle_id) REFERENCES fortress_assurance_snapshots (tenant_id, cycle_id)
-    DEFERRABLE INITIALLY DEFERRED
+  PRIMARY KEY (tenant_id, cycle_id, event_id)
 );
 CREATE INDEX IF NOT EXISTS fortress_assurance_events_time_idx
   ON fortress_assurance_events (tenant_id, cycle_id, occurred_at);
