@@ -67,6 +67,7 @@ export function createGuardianEventReceiver({ pool, cycles, jwks, issuer, audien
         affectedLayer: claims.affected_layer,
         signature: token,
       };
+      await cycles.status(event.tenantId);
       return bridge.receive(event);
     },
   };
