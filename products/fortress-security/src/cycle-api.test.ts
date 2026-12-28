@@ -19,7 +19,10 @@ class MemoryDatabase implements CycleJournalDatabase {
     return this.rows.filter(row => row.tenantId === tenantId).sort((a, b) => a.sequence - b.sequence);
   }
 }
-const service = new FortressAuthorizedCycleService(new FortressCycleService(new PostgresCycleJournal(new MemoryDatabase())));
+const service = new FortressAuthorizedCycleService(
+  new FortressCycleService(new PostgresCycleJournal(new MemoryDatabase())),
+  { verify: async () => true },
+);
 const owner = { id: 'owner-api', tenantId: 'tenant-api', role: 'OWNER' as const, active: true };
 const viewer = { id: 'viewer-api', tenantId: 'tenant-api', role: 'VIEWER' as const, active: true };
 let session: typeof owner | null = owner;
