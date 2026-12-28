@@ -15,6 +15,7 @@ COPY --from=build /app/dist ./dist
 COPY products/fortress-security/runtime/server.mjs ./server.mjs
 COPY products/fortress-security/runtime/session.mjs ./session.mjs
 COPY products/fortress-security/runtime/approval.mjs ./approval.mjs
+COPY products/fortress-security/runtime/guardian.mjs ./guardian.mjs
 USER node
 EXPOSE 8092
 CMD ["node","server.mjs"]
