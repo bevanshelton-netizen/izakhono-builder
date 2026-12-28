@@ -49,7 +49,18 @@ export class FortressCycleService {
     const entries = await this.journal.read(tenantId);
     const latest = entries.at(-1);
     if (!latest) throw new Error('FORTRESS cycle has not been initialized');
-    return latest.state;
+    const legacy = [...entries].reverse().find(entry =>
+      entry.state.evidence.length > 0 || entry.state.completedCycles.length > 0);
+    const legacySequence = legacy?.sequence ?? 0;
+    const evidence = [
+      ...(legacy?.state.evidence ?? []),
+      ...entries.filter(entry => entry.sequence > legacySequence).flatMap(entry => entry.evidence ? [entry.evidence] : []),
+    ];
+    const completedCycles = [
+      ...(legacy?.state.completedCycles ?? []),
+      ...entries.filter(entry => entry.sequence > legacySequence).flatMap(entry => entry.completedCycle ? [entry.completedCycle] : []),
+    ];
+    return { ...latest.state, evidence, completedCycles };
   }
 
   private async record(tenantId: string, previous: OnionCycleState | null, state: OnionCycleState, actor: string, occurredAt: string): Promise<CycleServiceResult> {
