@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { OnionCycleState } from './onion-cycle.js';
+import type { CompletedCycle, LayerEvidence, OnionCycleState } from './onion-cycle.js';
 
 export interface CycleJournalEntry {
   sequence: number;
@@ -7,42 +7,38 @@ export interface CycleJournalEntry {
   actor: string;
   cycleNumber: number;
   eventType: 'CYCLE_CREATED' | 'PHASE_RECORDED' | 'LAYER_REOPENED' | 'CYCLE_COMPLETED';
+  /** Compact cursor snapshot. Evidence and completed-cycle history live once per event below. */
   state: OnionCycleState;
+  evidence?: LayerEvidence;
+  completedCycle?: CompletedCycle;
   occurredAt: string;
   previousHash: string;
   entryHash: string;
 }
 
 export interface CycleJournal {
-  append(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash'>): Promise<CycleJournalEntry>;
+  append(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash' | 'evidence' | 'completedCycle'>): Promise<CycleJournalEntry>;
   read(tenantId: string): Promise<CycleJournalEntry[]>;
   verify(tenantId: string): Promise<{ valid: boolean; entries: number; reason?: string }>;
 }
 
 const GENESIS = '0'.repeat(64);
 
-/** Stable canonical JSON prevents property ordering (including PostgreSQL JSONB ordering) changing a digest. */
 function canonical(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   const record = value as Record<string, unknown>;
   return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`;
 }
-
 function digest(value: Omit<CycleJournalEntry, 'entryHash'>): string {
   return createHash('sha256').update(canonical(value)).digest('hex');
 }
-
 function safeEqual(a: string, b: string): boolean {
   if (!/^[a-f0-9]{64}$/i.test(a) || !/^[a-f0-9]{64}$/i.test(b)) return false;
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 }
 
-/**
- * Atomic append contract. Implementations MUST lock the tenant stream, compare
- * expectedSequence and previousHash with the latest committed row, and insert
- * in the same transaction. A stale concurrent writer must fail, never fork.
- */
+/** Implementations lock the tenant stream and compare sequence/hash atomically before insert. */
 export interface CycleJournalDatabase {
   appendCycleEntry(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash'> & {
     expectedSequence: number;
@@ -51,17 +47,13 @@ export interface CycleJournalDatabase {
   }): Promise<CycleJournalEntry>;
   listCycleEntries(tenantId: string): Promise<CycleJournalEntry[]>;
 }
-
-export interface PgQueryResult<Row = Record<string, unknown>> {
-  rows: Row[];
-}
+export interface PgQueryResult<Row = Record<string, unknown>> { rows: Row[]; }
 export interface PgConnection {
   query<Row = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<PgQueryResult<Row>>;
   release(): void;
 }
-export interface PgPool {
-  connect(): Promise<PgConnection>;
-}
+export interface PgPool { connect(): Promise<PgConnection>; }
+
 interface JournalRow {
   tenant_id: string;
   actor_id: string;
@@ -70,15 +62,12 @@ interface JournalRow {
   event_type: CycleJournalEntry['eventType'];
   occurred_at: Date | string;
   state_json: OnionCycleState | string;
+  evidence_json: LayerEvidence | string | null;
+  completed_cycle_json: CompletedCycle | string | null;
   previous_hash: string;
   entry_hash: string;
 }
 
-/**
- * Concrete PostgreSQL adapter. Tenant context is transaction-local and
- * parameterized. Advisory transaction locks serialize even the first append
- * where no journal row exists yet. RLS remains an independent tenant boundary.
- */
 export class PostgresCycleJournalDatabase implements CycleJournalDatabase {
   constructor(private readonly pool: PgPool) {}
 
@@ -99,11 +88,14 @@ export class PostgresCycleJournalDatabase implements CycleJournalDatabase {
       }
       const inserted = await client.query<JournalRow>(
         `INSERT INTO fortress_cycle_journal
-          (tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
-         RETURNING tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash`,
+          (tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json,
+           evidence_json, completed_cycle_json, previous_hash, entry_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11)
+         RETURNING tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json,
+           evidence_json, completed_cycle_json, previous_hash, entry_hash`,
         [input.tenantId, input.actor, input.expectedSequence, input.cycleNumber, input.eventType, input.occurredAt,
-          JSON.stringify(input.state), input.previousHash, input.entryHash],
+          JSON.stringify(input.state), input.evidence ? JSON.stringify(input.evidence) : null,
+          input.completedCycle ? JSON.stringify(input.completedCycle) : null, input.previousHash, input.entryHash],
       );
       await client.query('COMMIT');
       return mapRow(inserted.rows[0]);
@@ -122,7 +114,7 @@ export class PostgresCycleJournalDatabase implements CycleJournalDatabase {
       await client.query('BEGIN READ ONLY');
       await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const result = await client.query<JournalRow>(
-        'SELECT tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash FROM fortress_cycle_journal WHERE tenant_id = $1 ORDER BY sequence ASC',
+        'SELECT tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, evidence_json, completed_cycle_json, previous_hash, entry_hash FROM fortress_cycle_journal WHERE tenant_id = $1 ORDER BY sequence ASC',
         [tenantId],
       );
       await client.query('COMMIT');
@@ -136,8 +128,14 @@ export class PostgresCycleJournalDatabase implements CycleJournalDatabase {
   }
 }
 
+function parseJson<T>(value: T | string | null): T | undefined {
+  if (value === null || value === undefined) return undefined;
+  return typeof value === 'string' ? JSON.parse(value) as T : value;
+}
 function mapRow(row: JournalRow): CycleJournalEntry {
-  const state = typeof row.state_json === 'string' ? JSON.parse(row.state_json) as OnionCycleState : row.state_json;
+  const state = parseJson<OnionCycleState>(row.state_json)!;
+  const evidence = parseJson<LayerEvidence>(row.evidence_json);
+  const completedCycle = parseJson<CompletedCycle>(row.completed_cycle_json);
   return {
     sequence: Number(row.sequence),
     tenantId: row.tenant_id,
@@ -145,7 +143,9 @@ function mapRow(row: JournalRow): CycleJournalEntry {
     cycleNumber: row.cycle_number,
     eventType: row.event_type,
     state,
-    occurredAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : new Date(row.occurred_at).toISOString(),
+    ...(evidence ? { evidence } : {}),
+    ...(completedCycle ? { completedCycle } : {}),
+    occurredAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : new Date(String(row.occurred_at)).toISOString(),
     previousHash: row.previous_hash,
     entryHash: row.entry_hash,
   };
@@ -161,7 +161,7 @@ export function cycleEventType(previous: OnionCycleState | null, next: OnionCycl
 export class PostgresCycleJournal implements CycleJournal {
   constructor(private readonly database: CycleJournalDatabase) {}
 
-  async append(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash'>): Promise<CycleJournalEntry> {
+  async append(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash' | 'evidence' | 'completedCycle'>): Promise<CycleJournalEntry> {
     assertTenant(input.tenantId);
     if (!input.actor?.trim()) throw new Error('A verified journal actor is required');
     const occurredAtMs = Date.parse(input.occurredAt);
@@ -171,11 +171,41 @@ export class PostgresCycleJournal implements CycleJournal {
     if (!integrity.valid) throw new Error(`FORTRESS journal integrity failure: ${integrity.reason}`);
     const existing = await this.database.listCycleEntries(input.tenantId);
     const last = existing.at(-1);
+    const legacy = [...existing].reverse().find(entry =>
+      entry.state.evidence.length > 0 || entry.state.completedCycles.length > 0);
+    const legacySequence = legacy?.sequence ?? 0;
+    const storedEvidenceCount = (legacy?.state.evidence.length ?? 0) +
+      existing.filter(entry => entry.sequence > legacySequence && entry.evidence).length;
+    const storedCompletedCount = (legacy?.state.completedCycles.length ?? 0) +
+      existing.filter(entry => entry.sequence > legacySequence && entry.completedCycle).length;
+    if (input.state.evidence.length < storedEvidenceCount || input.state.evidence.length > storedEvidenceCount + 1) {
+      throw new Error('FORTRESS evidence history does not match the append-only journal');
+    }
+    if (input.state.completedCycles.length < storedCompletedCount || input.state.completedCycles.length > storedCompletedCount + 1) {
+      throw new Error('FORTRESS completed-cycle history does not match the append-only journal');
+    }
+    const evidence = input.state.evidence.length === storedEvidenceCount + 1 ? input.state.evidence.at(-1) : undefined;
+    const completedCycle = input.state.completedCycles.length === storedCompletedCount + 1
+      ? input.state.completedCycles.at(-1) : undefined;
+    const compactState: OnionCycleState = { ...input.state, evidence: [], completedCycles: [] };
     const expectedSequence = (last?.sequence ?? 0) + 1;
     const previousHash = last?.entryHash ?? GENESIS;
-    const unsigned = { ...normalizedInput, sequence: expectedSequence, previousHash };
+    const unsigned = {
+      ...normalizedInput,
+      state: compactState,
+      ...(evidence ? { evidence } : {}),
+      ...(completedCycle ? { completedCycle } : {}),
+      sequence: expectedSequence,
+      previousHash,
+    };
     return this.database.appendCycleEntry({
-      ...normalizedInput, expectedSequence, previousHash, entryHash: digest(unsigned),
+      ...normalizedInput,
+      state: compactState,
+      ...(evidence ? { evidence } : {}),
+      ...(completedCycle ? { completedCycle } : {}),
+      expectedSequence,
+      previousHash,
+      entryHash: digest(unsigned),
     });
   }
 
