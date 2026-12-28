@@ -13,10 +13,10 @@ const repository={
 };
 const audit:any[]=[];
 const gate=createFortressAssuranceGate({append:async event=>{audit.push(event);}});
-let generated=0;
-const service=new FortressAssuranceService(repository,gate,async ({signal})=>signal.signature==="signed",()=>"cycle-next-"+(++generated));
+const service=new FortressAssuranceService(repository,gate,async ({signal})=>signal.signature==="signed",(completed)=>"cycle-next-"+completed.cycleNumber);
 let cycle=await service.startCycle(owner,"tenant-a","cycle-1",at);
 assert.equal(cycle.currentLayerId,1);
+await assert.rejects(()=>service.startCycle(owner,"tenant-a","cycle-1",at),/already exists/);
 await assert.rejects(()=>service.handleGuardianSignal(guardian,"tenant-a","cycle-1",{
  id:"bad",summary:"unsigned",affectedLayerIds:[1],digest:"x",signature:"invalid",now:at
 }),/unauthenticated GUARDIAN/);
@@ -40,6 +40,8 @@ assert.equal(result?.completedCycle?.status,"COMPLETED");
 assert.equal(result?.activeCycle.cycleNumber,2);
 assert.equal(result?.activeCycle.currentLayerId,1);
 assert.equal(result?.activeCycle.layers[0].status,"PENDING");
+const retry=await service.advance(owner,result!.completedCycle!,at);
+assert.equal(retry.activeCycle.cycleId,result!.activeCycle.cycleId);
 assert.ok(audit.some(event=>event.action==="assurance:guardian_signal"&&event.outcome==="ALLOWED"));
 assert.ok(audit.some(event=>event.action==="assurance:risk_accept"&&event.outcome==="DENIED"));
 console.log("FORTRESS assurance service orchestration tests passed.");
