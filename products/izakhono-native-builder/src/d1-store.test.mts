@@ -36,6 +36,8 @@ const project = (tenantId: string): BuilderProject => ({
 });
 await tenantA.saveProject(project("tenant-a"));
 await tenantB.saveProject(project("tenant-b"));
+await tenantB.saveProject({ ...project("tenant-b"), id: "tenant-b-only" });
+assert.equal(await tenantA.getProject("tenant-b-only"), null, "tenant A must not read a project that exists only in tenant B");
 assert.equal((await tenantA.getProject("same-project-id"))?.tenantId, "tenant-a");
 assert.equal((await tenantB.getProject("same-project-id"))?.tenantId, "tenant-b");
 assert.notEqual(db.projects.size, 1, "same logical project ID must occupy separate tenant keys");
@@ -47,6 +49,8 @@ const job = (tenantId: string): BuildJob => ({
 });
 await tenantA.saveJob(job("tenant-a"));
 await tenantB.saveJob(job("tenant-b"));
+await tenantB.saveJob({ ...job("tenant-b"), id: "tenant-b-only-job" });
+assert.equal(await tenantA.getJob("tenant-b-only-job"), null, "tenant A must not read a job that exists only in tenant B");
 assert.equal((await tenantA.getJob("same-job-id"))?.tenantId, "tenant-a");
 assert.equal((await tenantB.getJob("same-job-id"))?.tenantId, "tenant-b");
 await assert.rejects(() => tenantA.saveProject(project("tenant-b")), /does not match D1 store scope/);
