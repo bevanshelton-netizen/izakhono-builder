@@ -29,7 +29,7 @@ try {
 
   const checks = await client.query(`
     SELECT r.rolsuper, r.rolbypassrls, r.rolinherit,
-      EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = r.oid) AS has_memberships,
+      EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = r.oid OR m.roleid = r.oid) AS has_memberships,
       count(c.oid)::int AS protected_tables,
       bool_and(c.relowner <> r.oid AND c.relrowsecurity AND c.relforcerowsecurity) AS all_tables_hardened
     FROM pg_roles r
