@@ -27,14 +27,20 @@ assert.equal(cycle.currentLayerId,1);
 assert.equal(cycle.layers[0].status,"NEEDS_REVISIT");
 assert.equal(cycle.layers[2].status,"NEEDS_REVISIT");
 await assert.rejects(()=>service.setLayer(analyst,cycle,1,{status:"RISK_ACCEPTED",evidence:[
- {id:"approval",kind:"approval",digest:"b".repeat(64),recordedAt:at,summary:"approved"}
+ {id:"approval-denied",kind:"approval",digest:"b".repeat(64),recordedAt:at,summary:"approved"}
 ],now:at}),/lacks assurance:risk-accept/);
+cycle=await service.setLayer(owner,cycle,1,{status:"RISK_ACCEPTED",riskAcceptedBy:owner.id,evidence:[
+ {id:"inspect-risk",kind:"inspection",digest:"a".repeat(64),recordedAt:at,summary:"inspection complete"},
+ {id:"test-risk",kind:"test",digest:"b".repeat(64),recordedAt:at,summary:"test complete"},
+ {id:"approval-risk",kind:"approval",digest:"c".repeat(64),recordedAt:at,summary:"owner approved"}
+],findings:[{id:"finding-risk",severity:"HIGH",state:"RISK_ACCEPTED"}],now:at});
+assert.equal(cycle.layers[0].riskAcceptedBy,owner.id);
 for(let id=1;id<=12;id++){
  cycle=await service.setLayer(owner,cycle,id,{status:"VERIFIED",evidence:[
   {id:"inspect-"+id,kind:"inspection",digest:"a".repeat(64),recordedAt:at,summary:"inspection complete"},
   {id:"test-"+id,kind:"test",digest:"b".repeat(64),recordedAt:at,summary:"test complete"},
   {id:"retest-"+id,kind:"retest",digest:String(id).padStart(64,"0"),recordedAt:at,summary:"pass"}
- ],now:at});
+ ],...(id===1?{findings:[{id:"finding-risk",severity:"HIGH",state:"RESOLVED" as const}]}:{}),now:at});
 }
 let result:{completedCycle?:AssuranceCycle;activeCycle:AssuranceCycle}|undefined;
 for(let id=1;id<=12;id++){result=await service.advance(owner,cycle,at);cycle=result.activeCycle;}
