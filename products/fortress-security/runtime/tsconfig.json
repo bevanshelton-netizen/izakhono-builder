@@ -24,6 +24,7 @@
     "src/cycle-service.ts",
     "src/access-control.ts",
     "src/cycle-access-service.ts",
-    "src/cycle-api.ts"
+    "src/cycle-api.ts",
+    "src/guardian-cycle-bridge.ts"
   ]
 }
