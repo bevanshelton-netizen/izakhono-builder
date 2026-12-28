@@ -47,7 +47,6 @@ const planned = await tenantCore.requestBuild({
   instruction: "Build a customer portal with checkout",
   requestedBy: "owner",
   risk: "routine",
-  tenantId: "tenant-demo",
   applicationKind: "commerce",
   requestedFeatures: ["payments"],
   applicationName: "Demo Customer Store",
