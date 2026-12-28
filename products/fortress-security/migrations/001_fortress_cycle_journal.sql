@@ -8,12 +8,17 @@ CREATE TABLE IF NOT EXISTS fortress_cycle_journal (
   event_type text NOT NULL CHECK (event_type IN ('CYCLE_CREATED','PHASE_RECORDED','LAYER_REOPENED','CYCLE_COMPLETED')),
   occurred_at timestamptz NOT NULL,
   state_json jsonb NOT NULL,
+  evidence_json jsonb,
+  completed_cycle_json jsonb,
   previous_hash char(64) NOT NULL,
   entry_hash char(64) NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, sequence),
   UNIQUE (tenant_id, entry_hash)
 );
+ALTER TABLE fortress_cycle_journal ADD COLUMN IF NOT EXISTS evidence_json jsonb;
+ALTER TABLE fortress_cycle_journal ADD COLUMN IF NOT EXISTS completed_cycle_json jsonb;
+
 CREATE INDEX IF NOT EXISTS fortress_cycle_journal_cycle_idx
   ON fortress_cycle_journal (tenant_id, cycle_number, sequence);
 
