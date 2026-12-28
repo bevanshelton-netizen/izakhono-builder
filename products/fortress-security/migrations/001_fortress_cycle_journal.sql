@@ -49,7 +49,7 @@ BEGIN
   IF runtime_role.oid = table_owner THEN
     RAISE EXCEPTION 'fortress_runtime must not own fortress_cycle_journal';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = runtime_role.oid) THEN
+  IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = runtime_role.oid OR roleid = runtime_role.oid) THEN
     RAISE EXCEPTION 'fortress_runtime must not inherit or assume privileges through role membership';
   END IF;
 END
