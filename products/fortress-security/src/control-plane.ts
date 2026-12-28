@@ -92,3 +92,7 @@ export function renderControlPlane(snapshot: ControlPlaneSnapshot): string {
     `Severity: CRITICAL=${snapshot.findingsBySeverity.CRITICAL} HIGH=${snapshot.findingsBySeverity.HIGH} MEDIUM=${snapshot.findingsBySeverity.MEDIUM} LOW=${snapshot.findingsBySeverity.LOW} INFO=${snapshot.findingsBySeverity.INFO}`,
   ].join('\n');
 }
+
+
+// Continuous outside-in assurance lifecycle is part of the FORTRESS control plane.
+export * from "./assurance-cycle.js";
