@@ -23,6 +23,10 @@
   tls {
     on_demand
   }
+  @fortress path /api/fortress/*
+  handle @fortress {
+    reverse_proxy fortress-cycle:8092
+  }
   @contact path /api/contact
   handle @contact {
     reverse_proxy contact-gateway:8090
