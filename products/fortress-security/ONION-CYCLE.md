@@ -70,7 +70,7 @@ FORTRESS reports cycle-by-cycle evidence: scope, coverage, findings, severity, r
 
 ## 8. Implementation contract
 
-The deterministic state machine is implemented in `src/onion-cycle.ts` with tests in `src/onion-cycle.test.ts`. It enforces the ordered twelve-layer / eight-phase progression, evidence references, hardening approval, passing retest/verification, dependency verification, automatic cycle restart and layer reopening.
+The deterministic state machine is implemented in `src/onion-cycle.ts` with tests in `src/onion-cycle.test.ts`. It enforces the ordered twelve-layer / eight-phase progression, evidence references, hardening approval, passing retest/verification, dependency verification, automatic cycle restart and layer reopening. The append-only journal, canonical hash verification, PostgreSQL transaction adapter and orchestration service are implemented in `src/cycle-journal.ts` and `src/cycle-service.ts`. `src/guardian-cycle-bridge.ts` accepts only signature-verified CRITICAL/HIGH events at or above the configured confidence threshold and reopens the mapped layer; it does not perform remediation.
 
 The state machine is not itself a production scheduler, scanner, durable evidence store, identity provider or signing service. Those capabilities must be connected through authenticated IZAKHONO-owned runtime adapters and verified before production deployment. It deliberately performs no network scan and no infrastructure mutation.
 
@@ -83,5 +83,7 @@ The state machine is not itself a production scheduler, scanner, durable evidenc
 - Reopening any layer returns to DISCOVER and preserves previous evidence.
 - Automated tests cover normal progression, rejection paths, restart and reopening.
 - Production adapters persist signed, tenant-scoped evidence and expose freshness/coverage.
-- GUARDIAN can trigger a scoped reopen from verified events.
+- GUARDIAN can trigger a scoped reopen from signature-verified, high-confidence events through an authenticated production event-verifier adapter.
+- PostgreSQL runtime access is tenant-scoped, append/read-only and protected by RLS; the runtime role cannot bypass RLS.
+- Concurrent journal writers are serialized per tenant and stale writers fail closed.
 - The live operational cycle is independently observable and continuously repeatable.
