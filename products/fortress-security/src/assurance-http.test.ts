@@ -21,4 +21,8 @@ const denied=await handler(post("/api/fortress/assurance/cycles/cycle-http/guard
 assert.equal(denied?.status,403);
 const badBody=await handler(new Request("https://fortress.local/api/fortress/assurance/cycles/cycle-http",{method:"POST",headers:{"content-type":"application/json"},body:"not-json"}));
 assert.equal(badBody?.status,405);
+const invalidLayer=await handler(post("/api/fortress/assurance/cycles/cycle-http/layers/1",{status:"MADE_UP"}));
+assert.equal(invalidLayer?.status,400);
+const oversized=await handler(new Request("https://fortress.local/api/fortress/assurance/cycles",{method:"POST",headers:{"content-type":"application/json"},body:"x".repeat(65*1024)}));
+assert.equal(oversized?.status,413);
 console.log("FORTRESS assurance HTTP adapter tests passed.");
