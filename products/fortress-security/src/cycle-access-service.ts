@@ -46,7 +46,7 @@ export class FortressAuthorizedCycleService {
       if (!verifiedApproval) throw new Error('FORTRESS hardening approval could not be independently verified');
       const safeReference = typeof verifiedApproval === 'string'
         ? `approval:${verifiedApproval}`
-        : `sha256:${createHash('sha256').update(approvalReference).digest('hex')}`;
+        : `sha256:${createHash('sha256').update(approvalReference!).digest('hex')}`;
       return this.cycles.advance(principal.tenantId, { ...input, approvalReference: safeReference, actor: principal.id });
     }
     if (input.approvalReference !== undefined) throw new Error('Approval references are accepted only during HARDEN');
