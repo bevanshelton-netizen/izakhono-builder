@@ -1,11 +1,12 @@
 import { strict as assert } from "node:assert";
+import { createRequire } from "node:module";
 import {
   applicationBlueprintFileName,
   createApplicationBlueprint,
   inferApplicationKindFromBrief,
   inferPlatformFeatures,
   validateApplicationBlueprint,
-} from "./application-factory.js";
+} = createRequire(import.meta.url)("./application-factory.ts") as typeof import("./application-factory.js");
 
 assert.equal(inferApplicationKindFromBrief("A multi-vendor marketplace for local sellers"), "marketplace");
 assert.equal(inferApplicationKindFromBrief("An online store with checkout"), "commerce");
