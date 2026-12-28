@@ -62,7 +62,7 @@ const legacyCustomerJob = {
   ...job("izakhono-owner"),
   id: "legacy-customer-job",
   tenantId: undefined,
-  platformStack: { tenantId: "tenant-a" } as BuildJob["platformStack"],
+  platformStack: { tenantId: "tenant-a" } as unknown as BuildJob["platformStack"],
 };
 db.jobs.set("legacy-customer-job", JSON.stringify(legacyCustomerJob));
 assert.equal(await ownerStore.getJob("legacy-customer-job"), null, "owner scope must not read a legacy job carrying a customer tenant plan");
