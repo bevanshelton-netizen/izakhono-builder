@@ -24,7 +24,7 @@ A layer requires inspection evidence, test evidence and a passing retest recorde
 ## Repeat and re-open
 - Work proceeds from layer 1 through layer 12; each layer must be verified or formally risk-accepted before advancing.
 - After layer 12, the orchestrator persists the completed cycle and immediately creates cycle N+1 at layer 1. The next-cycle identifier is deterministic, so retries after interrupted execution recover the same next cycle rather than creating duplicates.
-- GUARDIAN signals pass an injected signature-verification adapter and a dedicated GUARDIAN service identity. Valid signals reopen only explicitly affected layers, attach signal evidence and move the current pointer back to the earliest affected layer. Duplicate signal IDs are rejected. GUARDIAN does not perform remediation.
+- GUARDIAN signals are verified with Ed25519 against a tenant-scoped active-key provider and a dedicated GUARDIAN service identity. Valid signals reopen only explicitly affected layers, attach signal evidence and move the current pointer back to the earliest affected layer. Duplicate signal IDs are rejected. GUARDIAN does not perform remediation.
 - Dependency or change-impact findings may reopen any affected layer. Reopened layers must be inspected and retested.
 - Completed cycle records are immutable; evidence history is retained.
 - The cycle engine authorizes no destructive tests, production mutations or automated remediation. Existing FORTRESS policy, tenant-scoped authorization, audit, approval and recovery gates remain mandatory.
