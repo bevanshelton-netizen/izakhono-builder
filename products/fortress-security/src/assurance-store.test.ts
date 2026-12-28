@@ -14,14 +14,16 @@ function fixture() {
     return {
       async query(query:string, values:unknown[] = []) {
         sql.push({query,values});
-        if(query.startsWith("SELECT snapshot_number")) return {rows:snapshots.length?[{snapshot_number:snapshots.length,snapshot_digest:snapshots.at(-1).snapshot_digest}]:[]};
+        if(query.startsWith("SELECT cycle_number")) return {rows:[{cycle_number:1}]};
+        if(query.startsWith("SELECT snapshot_number, snapshot_digest")) return {rows:snapshots.length?[{snapshot_number:snapshots.length,snapshot_digest:snapshots.at(-1).snapshot_digest}]:[]};
+        if(query.startsWith("SELECT snapshot_number,previous_digest")) return {rows:snapshots.filter(s=>s.tenant_id===values[0]&&s.cycle_id===values[1]).map(s=>({...s}))};
         if(query.startsWith("INSERT INTO fortress_assurance_snapshots")) {
           snapshots.push({tenant_id:values[0],cycle_id:values[1],cycle_number:values[2],snapshot_number:values[3],previous_digest:values[4],snapshot_digest:values[5],state_json:JSON.parse(String(values[6]))});
           return {rows:[],rowCount:1};
         }
         if(query.startsWith("INSERT INTO fortress_assurance_events")) {events.push(values);return {rows:[],rowCount:1};}
         if(query.startsWith("SELECT state_json")) return {rows:snapshots.filter(s=>s.tenant_id===values[0]&&s.cycle_id===values[1]).slice(-1).map(s=>({state_json:s.state_json}))};
-        if(query.startsWith("SELECT cycle_id")) return {rows:snapshots.filter(s=>s.tenant_id===values[0]&&s.cycle_id===values[1]).map(s=>({...s}))};
+        
         return {rows:[],rowCount:0};
       },
       release() {}
