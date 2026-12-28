@@ -33,14 +33,14 @@ try {
       count(c.oid)::int AS protected_tables,
       bool_and(c.relowner <> r.oid AND c.relrowsecurity AND c.relforcerowsecurity) AS all_tables_hardened
     FROM pg_roles r
-    LEFT JOIN pg_class c ON c.relname = ANY(ARRAY['fortress_cycle_journal','fortress_session_revocations','fortress_change_approval_consumptions'])
+    LEFT JOIN pg_class c ON c.relname = ANY(ARRAY['fortress_cycle_journal','fortress_session_revocations','fortress_change_approval_consumptions','fortress_guardian_event_consumptions'])
       AND c.relnamespace = 'public'::regnamespace
     WHERE r.rolname = 'fortress_runtime'
     GROUP BY r.oid, r.rolsuper, r.rolbypassrls, r.rolinherit
   `);
   const state = checks.rows[0];
   if (!state || state.rolsuper || state.rolbypassrls || state.rolinherit || state.has_memberships ||
-      state.protected_tables !== 3 || !state.all_tables_hardened) {
+      state.protected_tables !== 4 || !state.all_tables_hardened) {
     throw new Error('FORTRESS database role or row-level security verification failed');
   }
   process.stdout.write('FORTRESS PostgreSQL migration and runtime-role verification: PASS\n');
