@@ -2,6 +2,7 @@ import http from 'node:http';
 import { Pool } from 'pg';
 import { parseJwks, createEd25519SessionResolver } from './session.mjs';
 import { createPostgresApprovalVerifier } from './approval.mjs';
+import { createGuardianEventReceiver } from './guardian.mjs';
 import { PostgresCycleJournal, PostgresCycleJournalDatabase } from './dist/cycle-journal.js';
 import { FortressCycleService } from './dist/cycle-service.js';
 import { FortressAuthorizedCycleService } from './dist/cycle-access-service.js';
@@ -14,6 +15,7 @@ const AUDIENCE = required('FORTRESS_AUDIENCE');
 const DATABASE_URL = required('FORTRESS_DATABASE_URL');
 const jwks = parseJwks(required('FORTRESS_JWKS_JSON'));
 const approvalJwks = parseJwks(required('FORTRESS_APPROVAL_JWKS_JSON'));
+const guardianJwks = parseJwks(required('FORTRESS_GUARDIAN_JWKS_JSON'));
 const pool = new Pool({ connectionString: DATABASE_URL, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
 const journal = new PostgresCycleJournal(new PostgresCycleJournalDatabase(pool));
 const cycleService = new FortressCycleService(journal);
@@ -48,6 +50,7 @@ const sessions = createEd25519SessionResolver({
   },
 });
 
+const guardianReceiver = createGuardianEventReceiver({ pool, cycles: cycleService, jwks: guardianJwks, issuer: required('FORTRESS_GUARDIAN_ISSUER'), audience: required('FORTRESS_GUARDIAN_AUDIENCE') });
 const handler = createFortressCycleHandler(authorizedService, sessions);
 
 function required(name) {
@@ -79,6 +82,19 @@ const server = http.createServer(async (incoming, outgoing) => {
       return send(outgoing, 200, { ok: true, service: 'IZAKHONO FORTRESS', mode: 'owned-postgresql', cycleJournal: 'available' });
     } catch {
       return send(outgoing, 503, { ok: false, service: 'FORTRESS', state: 'DATABASE_UNAVAILABLE' });
+    }
+  }
+  if (url.pathname === '/api/fortress/guardian/events') {
+    if (incoming.method !== 'POST') return send(outgoing, 405, { error: 'Method not allowed' });
+    try {
+      if (!(incoming.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(outgoing, 415, { error: 'application/json content type required' });
+      const raw = await readBody(incoming);
+      const payload = JSON.parse(raw.toString('utf8'));
+      if (!payload || typeof payload.token !== 'string') return send(outgoing, 400, { error: 'Signed GUARDIAN token required' });
+      const result = await guardianReceiver.receive(payload.token);
+      return send(outgoing, 202, { result });
+    } catch {
+      return send(outgoing, 401, { error: 'GUARDIAN event rejected' });
     }
   }
   if (url.pathname !== '/api/fortress/cycle') return send(outgoing, 404, { error: 'Not found' });
