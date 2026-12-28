@@ -19,7 +19,7 @@ FORTRESS is never permanently finished. It continuously examines the IZAKHONO se
 ## Mandatory lifecycle
 DISCOVER → INSPECT → TEST → REMEDIATE → RETEST → VERIFY → RECORD EVIDENCE
 
-A layer requires passing retest evidence and no open or in-progress findings before verification. Risk acceptance requires a named approver and approval evidence. Critical findings cannot be risk-accepted to close a cycle.
+A layer requires inspection evidence, test evidence and a passing retest recorded after the latest inspection, test or remediation before verification. Every finding must be resolved for a VERIFIED status. Risk acceptance requires OWNER approval evidence; every unresolved non-critical finding must be explicitly marked RISK_ACCEPTED, and critical findings must be resolved. Reopening a layer invalidates its prior retest and clears its prior verified/risk-accepted marker so fresh evidence is mandatory.
 
 ## Repeat and re-open
 - Work proceeds from layer 1 through layer 12; each layer must be verified or formally risk-accepted before advancing.
