@@ -160,11 +160,6 @@ export class NativeBuilderCore {
   async requestBuild(input: BuildRequest): Promise<BuildJob> {
     const project = await this.store.getProject(input.projectId);
     if (!project) throw new BuilderError("Project not found.", "PROJECT_NOT_FOUND");
-    const projectTenantId = project.tenantId ?? "izakhono-owner";
-    const requestedTenantId = input.tenantId ?? "izakhono-owner";
-    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
-      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
-    }
     if (project.status === "retired") {
       throw new BuilderError("Retired projects cannot be changed.", "PROJECT_RETIRED");
     }
@@ -179,6 +174,11 @@ export class NativeBuilderCore {
       );
     }
 
+    const projectTenantId = project.tenantId ?? "izakhono-owner";
+    const requestedTenantId = input.tenantId ?? "izakhono-owner";
+    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
+      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
+    }
     const applicationBlueprint = input.tenantId && input.applicationKind
       ? createApplicationBlueprint({
           applicationId: input.projectId,
