@@ -43,6 +43,26 @@ try {
       state.protected_tables !== 4 || !state.all_tables_hardened) {
     throw new Error('FORTRESS database role or row-level security verification failed');
   }
+  const privileges = await client.query(`
+    SELECT
+      has_table_privilege('fortress_runtime','fortress_cycle_journal','SELECT') AS journal_read,
+      has_table_privilege('fortress_runtime','fortress_cycle_journal','INSERT') AS journal_insert,
+      has_table_privilege('fortress_runtime','fortress_cycle_journal','UPDATE') AS journal_update,
+      has_table_privilege('fortress_runtime','fortress_cycle_journal','DELETE') AS journal_delete,
+      has_table_privilege('fortress_runtime','fortress_cycle_journal','TRUNCATE') AS journal_truncate,
+      has_table_privilege('fortress_runtime','fortress_session_revocations','SELECT') AS revocation_read,
+      has_table_privilege('fortress_runtime','fortress_session_revocations','INSERT') AS revocation_insert,
+      has_table_privilege('fortress_runtime','fortress_change_approval_consumptions','SELECT') AS approval_read,
+      has_table_privilege('fortress_runtime','fortress_change_approval_consumptions','INSERT') AS approval_insert,
+      has_table_privilege('fortress_runtime','fortress_guardian_event_consumptions','SELECT') AS guardian_read,
+      has_table_privilege('fortress_runtime','fortress_guardian_event_consumptions','INSERT') AS guardian_insert
+  `);
+  const p = privileges.rows[0];
+  if (!p.journal_read || !p.journal_insert || p.journal_update || p.journal_delete || p.journal_truncate ||
+      !p.revocation_read || p.revocation_insert || !p.approval_read || !p.approval_insert ||
+      !p.guardian_read || !p.guardian_insert) {
+    throw new Error('FORTRESS runtime database privileges are not least-privilege');
+  }
   process.stdout.write('FORTRESS PostgreSQL migration and runtime-role verification: PASS\n');
 } finally {
   client.release();
