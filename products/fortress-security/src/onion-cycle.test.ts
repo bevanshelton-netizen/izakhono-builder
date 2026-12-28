@@ -82,5 +82,15 @@ hardened = advanceOnionCycle(hardened, {
 });
 assert.equal(hardened.status, 'IN_PROGRESS');
 assert.equal(currentPhase(hardened), 'RETEST');
+for (const phase of ['RETEST', 'DOCUMENT'] as const) {
+  hardened = advanceOnionCycle(hardened, { reference: phase, actor: 'test', occurredAt: at, result: 'PASS' });
+}
+assert.equal(currentPhase(hardened), 'VERIFY');
+hardened = advanceOnionCycle(hardened, { reference: 'verify-dependencies-missing', actor: 'test', occurredAt: at, result: 'PASS', dependenciesVerified: false });
+assert.equal(hardened.status, 'BLOCKED');
+assert.equal(currentPhase(hardened), 'VERIFY');
+assert.equal(hardened.evidence.at(-1)?.dependenciesVerified, false);
+hardened = advanceOnionCycle(hardened, { reference: 'verify-dependencies-confirmed', actor: 'test', occurredAt: at, result: 'PASS', dependenciesVerified: true });
+assert.equal(hardened.status, 'IN_PROGRESS');
 
 console.log('FORTRESS recursive onion-cycle tests: PASS');
