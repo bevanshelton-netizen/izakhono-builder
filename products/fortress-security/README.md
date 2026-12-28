@@ -44,3 +44,9 @@ Production deployment, encryption-at-rest guarantees and multi-tenant isolation 
 FORTRESS now includes a twelve-layer, outside-in assurance cycle. It advances only on evidence-backed verification or explicitly approved risk acceptance, reopens affected layers when GUARDIAN signals changes, and restarts at layer 1 after layer 12. The cycle engine is exported through the control plane. See [FORTRESS-ONION-CYCLE.md](./FORTRESS-ONION-CYCLE.md) for the operating rules and production integration boundary.
 
 The engine is a state-transition core; it does not claim a live scheduler, durable production persistence, or an active GUARDIAN connection until those adapters are connected and verified.
+
+## Continuous assurance persistence
+
+The ONION CYCLE state machine is exported through the FORTRESS control plane. `PostgresAssuranceStore` adds tenant-scoped PostgreSQL snapshot persistence, append-only event records, and a SHA-256 linked snapshot chain. Loads fail closed when the stored chain is absent or fails verification. Apply `migrations/0001_assurance_cycle.sql` only through the IZAKHONO migration authority after reviewing the target database and permissions; application startup never applies migrations or creates privileged roles.
+
+The adapter accepts an injected PostgreSQL pool and does not obtain credentials, elevate roles, or connect to production by itself. The database owner must provision a least-privilege tenant-scoped application role, backups, monitoring and restore testing. Database superusers can bypass ordinary table triggers; independent backups and access controls remain necessary.
