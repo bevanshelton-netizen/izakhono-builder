@@ -1,7 +1,7 @@
 import {
+  resolveCustomerSession,
   resolveCustomerTenantScope,
   type CustomerAuthDB,
-  type CustomerIdentity,
 } from "../../../src/customer-auth.js";
 import {
   BuilderError,
@@ -27,11 +27,15 @@ export interface TenantScopedBuilderRuntime {
  */
 export async function createTenantScopedBuilderRuntime(
   db: D1Database & CustomerAuthDB,
-  identity: CustomerIdentity,
+  sessionToken: string,
   requestedTenantId: string,
   clock: BuilderClock,
   capabilities?: PlatformStackCapabilityResolver,
 ): Promise<TenantScopedBuilderRuntime> {
+  const identity = await resolveCustomerSession(db, sessionToken);
+  if (!identity) {
+    throw new BuilderError("A valid active customer session is required.", "CUSTOMER_SESSION_REQUIRED");
+  }
   const membership = await resolveCustomerTenantScope(db, identity, requestedTenantId);
   if (!membership) {
     throw new BuilderError(
