@@ -4,13 +4,28 @@ import { createOnionCycle } from './onion-cycle.js';
 
 class MemoryDatabase implements CycleJournalDatabase {
   rows: CycleJournalEntry[] = [];
-  async appendCycleEntry(input: Omit<CycleJournalEntry, 'sequence'>): Promise<CycleJournalEntry> {
-    const entry = { ...input, sequence: this.rows.length + 1 };
+  async appendCycleEntry(input: Parameters<CycleJournalDatabase['appendCycleEntry']>[0]): Promise<CycleJournalEntry> {
+    const tenantRows = this.rows.filter(row => row.tenantId === input.tenantId);
+    const latest = tenantRows.at(-1);
+    if ((latest?.sequence ?? 0) + 1 !== input.expectedSequence ||
+        (latest?.entryHash ?? '0'.repeat(64)) !== input.previousHash) {
+      throw new Error('Concurrent or stale FORTRESS journal append');
+    }
+    const entry: CycleJournalEntry = {
+      sequence: input.expectedSequence,
+      tenantId: input.tenantId,
+      cycleNumber: input.cycleNumber,
+      eventType: input.eventType,
+      state: input.state,
+      occurredAt: input.occurredAt,
+      previousHash: input.previousHash,
+      entryHash: input.entryHash,
+    };
     this.rows.push(entry);
     return entry;
   }
   async listCycleEntries(tenantId: string): Promise<CycleJournalEntry[]> {
-    return this.rows.filter(row => row.tenantId === tenantId);
+    return this.rows.filter(row => row.tenantId === tenantId).sort((a, b) => a.sequence - b.sequence);
   }
 }
 const db = new MemoryDatabase();
@@ -28,6 +43,9 @@ await journal.append({ ...base, eventType: 'PHASE_RECORDED', occurredAt: '2026-1
 assert.deepEqual(await journal.verify('izakhono-owner'), { valid: true, entries: 2 });
 assert.equal((await journal.read('another-tenant')).length, 0);
 await assert.rejects(() => journal.read(' '), /tenant identity/);
+await assert.rejects(() => db.appendCycleEntry({
+  ...base, expectedSequence: 2, previousHash: 'f'.repeat(64), entryHash: 'a'.repeat(64),
+}), /stale FORTRESS journal append/);
 db.rows[1] = { ...db.rows[1], occurredAt: '2026-12-28T12:02:00.000Z' };
 const tampered = await journal.verify('izakhono-owner');
 assert.equal(tampered.valid, false);
