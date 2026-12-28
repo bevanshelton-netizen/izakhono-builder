@@ -10,6 +10,7 @@ export interface QueueDb { prepare(sql: string): QueueDbStatement; }
 
 export type QueueJob = {
   id: string;
+  tenantId?: string;
   projectId: string;
   instruction: string;
   requestedBy: string;
@@ -36,6 +37,7 @@ export class NativeBuilderQueue {
     private readonly processor: JobProcessor,
     private readonly workerId: string,
     private readonly now: () => string = () => new Date().toISOString(),
+    private readonly tenantId = "izakhono-owner",
   ) {
     if (!workerId.trim()) throw new Error("workerId is required");
   }
@@ -43,16 +45,17 @@ export class NativeBuilderQueue {
   async processOne(): Promise<{ claimed: false } | { claimed: true; jobId: string; status: "succeeded" | "failed"; summary: string }> {
     const stamp = this.now();
     const row = await this.db.prepare(
-      "SELECT id, payload_json FROM native_builder_jobs WHERE status = 'queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) ORDER BY created_at LIMIT 1",
-    ).first<{ id: string; payload_json: string }>();
+      "SELECT id, payload_json FROM native_builder_jobs WHERE status = 'queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) AND COALESCE(json_extract(payload_json, '$.tenantId'), 'izakhono-owner') = ?1 ORDER BY created_at LIMIT 1",
+    ).bind(this.tenantId).first<{ id: string; payload_json: string }>();
     if (!row) return { claimed: false };
 
     const claim = await this.db.prepare(
-      "UPDATE native_builder_jobs SET status='running', updated_at=?1 WHERE id=?2 AND status='queued' AND (requires_approval = 0 OR approved_by IS NOT NULL)",
-    ).bind(stamp, row.id).run();
+      "UPDATE native_builder_jobs SET status='running', updated_at=?1 WHERE id=?2 AND status='queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) AND COALESCE(json_extract(payload_json, '$.tenantId'), 'izakhono-owner') = ?3",
+    ).bind(stamp, row.id, this.tenantId).run();
     if (claim.meta?.changes !== 1) return { claimed: false };
 
     const job = JSON.parse(row.payload_json) as QueueJob;
+    if ((job.tenantId ?? "izakhono-owner") !== this.tenantId) return { claimed: false };
     let outcome: { ok: boolean; summary: string; checks: Array<{ name: string; passed: boolean; detail: string }> };
     if (job.platformStack?.readiness === "blocked") {
       outcome = {
@@ -83,11 +86,11 @@ export class NativeBuilderQueue {
     };
     await this.db.prepare(
       "UPDATE native_builder_jobs SET status=?1, updated_at=?2, payload_json=?3 WHERE id=?4 AND status='running'",
-    ).bind(status, finished, JSON.stringify(updated), job.id).run();
+    ).bind(status, finished, JSON.stringify(updated), row.id).run();
 
     await this.db.prepare(
       "INSERT INTO native_builder_execution_evidence (id, job_id, worker_id, evidence_type, evidence_json, created_at) VALUES (?1, ?2, ?3, 'result', ?4, ?5)",
-    ).bind(crypto.randomUUID(), job.id, this.workerId, JSON.stringify(outcome), finished).run();
+    ).bind(crypto.randomUUID(), row.id, this.workerId, JSON.stringify(outcome), finished).run();
 
     return { claimed: true, jobId: job.id, status, summary: outcome.summary };
   }
