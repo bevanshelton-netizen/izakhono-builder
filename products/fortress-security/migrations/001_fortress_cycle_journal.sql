@@ -33,8 +33,9 @@ CREATE POLICY fortress_cycle_tenant_isolation ON fortress_cycle_journal
 DO $$
 DECLARE
   runtime_role record;
+  table_owner oid;
 BEGIN
-  SELECT rolname, rolsuper, rolbypassrls
+  SELECT oid, rolname, rolsuper, rolbypassrls
     INTO runtime_role
     FROM pg_roles
    WHERE rolname = 'fortress_runtime';
@@ -43,6 +44,13 @@ BEGIN
   END IF;
   IF runtime_role.rolsuper OR runtime_role.rolbypassrls THEN
     RAISE EXCEPTION 'fortress_runtime must not be superuser or bypass RLS';
+  END IF;
+  SELECT relowner INTO table_owner FROM pg_class WHERE oid = 'fortress_cycle_journal'::regclass;
+  IF runtime_role.oid = table_owner THEN
+    RAISE EXCEPTION 'fortress_runtime must not own fortress_cycle_journal';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_auth_members WHERE member = runtime_role.oid) THEN
+    RAISE EXCEPTION 'fortress_runtime must not inherit or assume privileges through role membership';
   END IF;
 END
 $$;
