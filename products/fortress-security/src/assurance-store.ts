@@ -14,10 +14,11 @@ export interface AssuranceSnapshotRow {
 export interface PersistResult { snapshotNumber: number; snapshotDigest: string; eventsInserted: number; }
 
 function canonical(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (value === undefined) return "null";
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
   const object = value as Record<string, unknown>;
-  return "{" + Object.keys(object).sort().map(key => JSON.stringify(key) + ":" + canonical(object[key])).join(",") + "}";
+  return "{" + Object.keys(object).filter(key => object[key] !== undefined).sort().map(key => JSON.stringify(key) + ":" + canonical(object[key])).join(",") + "}";
 }
 function digest(value: string): string { return createHash("sha256").update(value).digest("hex"); }
 function verifyRows(tenantId: string, cycleId: string, rows: Array<{
