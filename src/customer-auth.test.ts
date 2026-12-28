@@ -92,7 +92,7 @@ class TenantMembershipDB {
         if (sql.includes("FROM builder_tenant_memberships")) {
           const membership = self.memberships.find(item =>
             item.customerId === values[0] && item.tenantId === values[1]
-            && item.status === "active" && self.tenants.get(item.tenantId)?.status === "active",
+            && item.status === "active" && self.tenants.get(item.tenantId)?.status === "active" && self.subscriptionActive,
           );
           if (!membership) return null;
           const tenant = self.tenants.get(membership.tenantId)!;
@@ -104,7 +104,7 @@ class TenantMembershipDB {
         if (!sql.includes("FROM builder_tenant_memberships")) return { results: [] as T[] };
         const results = self.memberships.filter(item =>
           item.customerId === values[0] && item.status === "active"
-          && self.tenants.get(item.tenantId)?.status === "active",
+          && self.tenants.get(item.tenantId)?.status === "active" && self.subscriptionActive,
         ).map(item => {
           const tenant = self.tenants.get(item.tenantId)!;
           return { tenant_id: tenant.id, tenant_name: tenant.name, role: item.role } as T;
@@ -153,6 +153,12 @@ async function testTenantMemberships() {
     /active, verified customer subscription/,
   );
   assert.equal(unpaid.tenants.size, 0, "unsubscribed customers must not create tenant records");
+
+  const lapsed = new TenantMembershipDB();
+  const lapsedTenant = await createCustomerTenant(lapsed as any, "customer-active", "Lapsed Tenant", now);
+  lapsed.subscriptionActive = false;
+  assert.deepEqual(await listCustomerTenantMemberships(lapsed as any, identity, now), [], "tenant access ends when the owner's subscription is inactive");
+  assert.equal(await resolveCustomerTenantScope(lapsed as any, identity, lapsedTenant, now), null);
 }
 
 async function main() {
