@@ -34,6 +34,7 @@ function jobFor(productionRelease: boolean): QueueJob {
   });
   return {
     id: productionRelease ? "job-blocked" : "job-preview",
+    tenantId: "tenant-queue-test",
     projectId: "app-queue-test",
     instruction: "Build a business application",
     requestedBy: "owner",
@@ -56,6 +57,7 @@ const blockedQueue = new NativeBuilderQueue(
   async () => { blockedProcessorCalls += 1; return { ok: true, summary: "should not run", checks: [{ name: "build", passed: true, detail: "unexpected" }] }; },
   "test-worker",
   () => "2026-12-23T01:00:00.000Z",
+  "tenant-queue-test",
 );
 const blockedResult = await blockedQueue.processOne();
 assert.equal(blockedResult.claimed, true);
