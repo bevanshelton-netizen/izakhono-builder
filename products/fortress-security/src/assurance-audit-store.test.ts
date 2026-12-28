@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { PostgresAssuranceAuditStore } from "./assurance-audit-store.js";
 import type { AuditEvent } from "./audit-log.js";
-const event:AuditEvent={id:"audit-1",occurredAt:"2026-12-28T12:00:00.000Z",principalId:"owner-1",tenantId:"tenant-a",action:"assurance:manage",resource:"cycle-1",outcome:"ALLOWED",evidenceDigest:"a".repeat(64)};
+const event:AuditEvent={id:"a".repeat(24),occurredAt:"2026-12-28T12:00:00.000Z",principalId:"owner-1",tenantId:"tenant-a",action:"assurance:manage",resource:"cycle-1",outcome:"ALLOWED",evidenceDigest:"a".repeat(64)};
 const calls:any[]=[];
 const pool={async connect(){
  return {async query(query:string,values:unknown[]=[]){
