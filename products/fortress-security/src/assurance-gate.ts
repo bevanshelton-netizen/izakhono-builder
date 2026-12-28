@@ -1,7 +1,7 @@
 import { authorize, type FortressPrincipal } from "./access-control.js";
 import { createAuditEvent, type AuditEvent } from "./audit-log.js";
 
-export type AssuranceAction = "read" | "manage" | "risk_accept";
+export type AssuranceAction = "read" | "manage" | "risk_accept" | "guardian_signal";
 export interface AssuranceAuditStore { append(event: AuditEvent): Promise<void>; }
 export interface AssuranceAuthorizationInput {
   principal: FortressPrincipal;
@@ -15,6 +15,7 @@ const PERMISSIONS: Record<AssuranceAction,string> = {
   read: "assurance:read",
   manage: "assurance:manage",
   risk_accept: "assurance:risk-accept",
+  guardian_signal: "assurance:signal",
 };
 
 /** Authorization and audit boundary for assurance operations. The caller must persist
