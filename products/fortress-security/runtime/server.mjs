@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { Pool } from 'pg';
 import { parseJwks, createEd25519SessionResolver } from './session.mjs';
+import { createPostgresApprovalVerifier } from './approval.mjs';
 import { PostgresCycleJournal, PostgresCycleJournalDatabase } from './dist/cycle-journal.js';
 import { FortressCycleService } from './dist/cycle-service.js';
 import { FortressAuthorizedCycleService } from './dist/cycle-access-service.js';
@@ -12,20 +13,39 @@ const ISSUER = required('FORTRESS_ISSUER');
 const AUDIENCE = required('FORTRESS_AUDIENCE');
 const DATABASE_URL = required('FORTRESS_DATABASE_URL');
 const jwks = parseJwks(required('FORTRESS_JWKS_JSON'));
+const approvalJwks = parseJwks(required('FORTRESS_APPROVAL_JWKS_JSON'));
 const pool = new Pool({ connectionString: DATABASE_URL, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
 const journal = new PostgresCycleJournal(new PostgresCycleJournalDatabase(pool));
 const cycleService = new FortressCycleService(journal);
-const authorizedService = new FortressAuthorizedCycleService(cycleService, {
-  async verify() {
-    // Production hardening approval is intentionally fail-closed until the
-    // authoritative IZAKHONO change-control verifier is connected.
-    return false;
-  },
+const approvalVerifier = createPostgresApprovalVerifier({
+  pool,
+  jwks: approvalJwks,
+  issuer: required('FORTRESS_APPROVAL_ISSUER'),
+  audience: required('FORTRESS_APPROVAL_AUDIENCE'),
 });
+const authorizedService = new FortressAuthorizedCycleService(cycleService, approvalVerifier);
 const sessions = createEd25519SessionResolver({
   jwks,
   issuer: ISSUER,
   audience: AUDIENCE,
+  isRevoked: async (jti, tenantId) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN READ ONLY');
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      const result = await client.query(
+        'SELECT 1 FROM fortress_session_revocations WHERE tenant_id = $1 AND jti = $2 LIMIT 1',
+        [tenantId, jti],
+      );
+      await client.query('COMMIT');
+      return result.rows.length > 0;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 });
 
 const handler = createFortressCycleHandler(authorizedService, sessions);
