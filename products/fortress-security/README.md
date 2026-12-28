@@ -10,7 +10,7 @@ FORTRESS SECURITY is the defensive scanning layer of the IZAKHONO security fabri
 
 ## Recursive onion-cycle (governing operating model)
 
-FORTRESS must continuously examine the system from the outermost layer inward. Every layer passes through DISCOVER, INSPECT, TEST, VALIDATE, HARDEN, RETEST, DOCUMENT and VERIFY. After the innermost layer is verified, the next cycle automatically restarts at external exposure. New findings can reopen any earlier layer without discarding historical evidence. There is no permanent-finished state. The deterministic implementation and full operating standard are in [ONION-CYCLE.md](./ONION-CYCLE.md) and `src/onion-cycle.ts`.
+FORTRESS must continuously examine the system from the outermost layer inward. Every layer passes through DISCOVER, INSPECT, TEST, VALIDATE, HARDEN, RETEST, DOCUMENT and VERIFY. After the innermost layer is verified, the next cycle automatically restarts at external exposure. New findings can reopen any earlier layer without discarding historical evidence. There is no permanent-finished state. The deterministic implementation and full operating standard are in [ONION-CYCLE.md](./ONION-CYCLE.md) and `src/onion-cycle.ts`. The append-only hash-chained journal and PostgreSQL adapter are in `src/cycle-journal.ts`; the cycle service is in `src/cycle-service.ts`; verified high-confidence GUARDIAN event reopening is handled by `src/guardian-cycle-bridge.ts`.
 
 ## Persistent security history
 
