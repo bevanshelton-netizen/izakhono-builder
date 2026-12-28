@@ -81,13 +81,14 @@ export class D1BuilderStore implements BuilderStore {
     }
     if (!row) return null;
     const job = parsePayload<BuildJob>(row.payload_json, "job");
-    const storedTenant = job.tenantId ?? "izakhono-owner";
+    const storedTenant = job.tenantId ?? job.platformStack?.tenantId ?? "izakhono-owner";
     if (storedTenant !== this.tenantId) return null;
     return { ...job, tenantId: this.tenantId };
   }
 
   async saveJob(job: BuildJob): Promise<void> {
-    if (job.tenantId && job.tenantId !== this.tenantId) {
+    const jobTenantId = job.tenantId ?? job.platformStack?.tenantId ?? this.tenantId;
+    if (jobTenantId !== this.tenantId) {
       throw new Error("Build job tenant does not match D1 store scope.");
     }
     const scopedJob = { ...job, tenantId: this.tenantId };
