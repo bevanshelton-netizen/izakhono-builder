@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# IZAKHONO NODE01 physical activation gate.
+# Optional execution-host suitability gate for the container-runtime path.
+# This script does not create, identify, or activate the NODE01 software runtime.
 # This script proves only host prerequisites; it never declares production LIVE.
 
 fail=0
@@ -79,7 +80,7 @@ else
   warn "curl unavailable; skipping public-IP discovery"
 fi
 
-printf '\nIZAKHONO_NODE01_PREFLIGHT=%s\n' "$([[ "$fail" -eq 0 ]] && echo PASS || echo FAIL)"
+printf '\nIZAKHONO_EXECUTION_HOST_PREFLIGHT=%s\n' "$([[ "$fail" -eq 0 ]] && echo PASS || echo FAIL)"
 printf 'NOTE=This is a host prerequisite gate only. Do not claim LIVE until service, DNS, TLS, backup/restore and external acceptance tests pass.\n'
 
 exit "$fail"
