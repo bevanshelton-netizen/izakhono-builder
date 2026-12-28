@@ -162,3 +162,10 @@ If Supabase credentials are absent or the RPC read fails, IZAKHONO ONE uses
 the explicit `foundation-fallback` snapshot. A read failure never upgrades
 service health or enables execution. This adapter does not perform deployments,
 mutate runtime state, or claim that a service is publicly live.
+
+
+## Prompt Assistant
+
+The owner workspace links to a dedicated Prompt Assistant at /prompt-assistant.html. This first release structures a natural-language brief into an execution-ready instruction, checks for missing essentials and common conflicts, supports browser speech input where available, and offers copy-ready output. It does not call an external model, transmit or persist the draft, or execute the resulting instruction. Treat it as a deterministic local drafting and quality-check layer, not proof of AI reasoning. A future model-backed improvement adapter must be server-side, project-scoped, privacy-reviewed and governed by explicit execution approvals.
+
+Run its static contract check with `node test-prompt-assistant.mjs`.
