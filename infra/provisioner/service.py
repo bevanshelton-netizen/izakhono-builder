@@ -30,8 +30,23 @@ class ProvisionerService:
                  registry:Optional[Mapping[str,Any]]=None,
                  recovery_store:Optional[RollbackStore]=None,
                  recovery_executors:Optional[Mapping[str,Callable[[Any],Mapping[str,Any]]]]=None,
-                 handover_store:Optional[HandoverStore]=None)->None:
+                 handover_store:Optional[HandoverStore]=None,
+                 sentinel_runtime:Any=None,
+                 sentinel_tenant_id:Optional[str]=None,
+                 sentinel_job_id:Optional[str]=None,
+                 sentinel_actor:str="sentinel")->None:
         self.store,self.queue=store,queue
+        # SENTINEL is attached only when the owner runtime explicitly injects
+        # its module and audit identity. The store's existing FORTRESS member
+        # is reused; this service never opens a database connection.
+        if sentinel_runtime is not None:
+            if not sentinel_tenant_id or not sentinel_job_id:
+                raise ValueError("sentinel_runtime_identity_required")
+            attach = getattr(sentinel_runtime, "attach_fortress_audit_store", None)
+            if not callable(attach):
+                raise TypeError("sentinel_runtime_attachment_unavailable")
+            attach(store, tenant_id=sentinel_tenant_id,
+                   job_id=sentinel_job_id, actor=sentinel_actor)
         self.adapter_implementations=dict(adapter_implementations or {})
         self.registry=registry
         self.recovery_store=recovery_store
