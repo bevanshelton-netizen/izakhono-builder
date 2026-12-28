@@ -175,7 +175,7 @@ export class NativeBuilderCore {
     }
 
     const projectTenantId = project.tenantId ?? "izakhono-owner";
-    const requestedTenantId = input.tenantId ?? "izakhono-owner";
+    const requestedTenantId = input.tenantId ?? this.store.tenantId ?? "izakhono-owner";
     if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
       throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
     }
