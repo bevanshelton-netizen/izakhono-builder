@@ -30,6 +30,9 @@ export function createFortressAssuranceGate(auditStore: AssuranceAuditStore) {
       let failure: Error | undefined;
       try {
         authorize(input.principal,input.tenantId,PERMISSIONS[input.action]);
+        if (input.evidenceDigest && !/^[a-f0-9]{64}$/i.test(input.evidenceDigest)) {
+          throw new Error("FORTRESS evidence digest must be a SHA-256 hexadecimal value.");
+        }
         if (input.action === "risk_accept") {
           if (input.principal.role !== "OWNER" || !input.riskAcceptedBy || input.riskAcceptedBy !== input.principal.id) {
             throw new Error("FORTRESS risk acceptance requires the authenticated OWNER to approve as themselves.");
