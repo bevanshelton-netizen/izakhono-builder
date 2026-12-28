@@ -58,6 +58,15 @@ await assert.rejects(() => tenantA.saveJob(job("tenant-b")), /does not match D1 
 
 const ownerStore = new D1BuilderStore(db);
 assert.equal(await ownerStore.getProject("same-project-id"), null, "owner scope must not see tenant rows by logical ID");
+const legacyCustomerJob = {
+  ...job("izakhono-owner"),
+  id: "legacy-customer-job",
+  tenantId: undefined,
+  platformStack: { tenantId: "tenant-a" } as BuildJob["platformStack"],
+};
+db.jobs.set("legacy-customer-job", JSON.stringify(legacyCustomerJob));
+assert.equal(await ownerStore.getJob("legacy-customer-job"), null, "owner scope must not read a legacy job carrying a customer tenant plan");
+await assert.rejects(() => ownerStore.saveJob(legacyCustomerJob), /does not match D1 store scope/);
 db.projects.set("legacy-owner-project", JSON.stringify({ ...project("izakhono-owner"), id: "legacy-owner-project", tenantId: undefined }));
 assert.equal((await ownerStore.getProject("legacy-owner-project"))?.tenantId, "izakhono-owner");
 assert.ok(db.projects.has("tenant:izakhono-owner:project:legacy-owner-project"), "owner legacy records migrate into the new namespace");
