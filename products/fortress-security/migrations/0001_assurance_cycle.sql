@@ -1,5 +1,13 @@
 -- FORTRESS continuous assurance snapshots and event history.
 -- Apply using the IZAKHONO database migration authority; do not run from application startup.
+CREATE TABLE IF NOT EXISTS fortress_assurance_cycles (
+  tenant_id TEXT NOT NULL,
+  cycle_id TEXT NOT NULL,
+  cycle_number BIGINT NOT NULL CHECK (cycle_number > 0),
+  started_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (tenant_id, cycle_id),
+  UNIQUE (tenant_id, cycle_number)
+);
 CREATE TABLE IF NOT EXISTS fortress_assurance_snapshots (
   tenant_id TEXT NOT NULL,
   cycle_id TEXT NOT NULL,
@@ -10,8 +18,8 @@ CREATE TABLE IF NOT EXISTS fortress_assurance_snapshots (
   state_json JSONB NOT NULL,
   recorded_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (tenant_id, cycle_id, snapshot_number),
-  UNIQUE (tenant_id, cycle_number),
-  CHECK ((snapshot_number = 1 AND previous_digest IS NULL) OR (snapshot_number > 1 AND previous_digest IS NOT NULL))
+  CHECK ((snapshot_number = 1 AND previous_digest IS NULL) OR (snapshot_number > 1 AND previous_digest IS NOT NULL)),
+  FOREIGN KEY (tenant_id, cycle_id) REFERENCES fortress_assurance_cycles (tenant_id, cycle_id)
 );
 CREATE INDEX IF NOT EXISTS fortress_assurance_latest_idx
   ON fortress_assurance_snapshots (tenant_id, cycle_id, snapshot_number DESC);
@@ -24,7 +32,8 @@ CREATE TABLE IF NOT EXISTS fortress_assurance_events (
   layer_id SMALLINT CHECK (layer_id BETWEEN 1 AND 12),
   occurred_at TIMESTAMPTZ NOT NULL,
   detail TEXT NOT NULL,
-  PRIMARY KEY (tenant_id, cycle_id, event_id)
+  PRIMARY KEY (tenant_id, cycle_id, event_id),
+  FOREIGN KEY (tenant_id, cycle_id) REFERENCES fortress_assurance_cycles (tenant_id, cycle_id)
 );
 CREATE INDEX IF NOT EXISTS fortress_assurance_events_time_idx
   ON fortress_assurance_events (tenant_id, cycle_id, occurred_at);
