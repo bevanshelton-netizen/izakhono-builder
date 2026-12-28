@@ -15,7 +15,7 @@ export interface AssuranceGatePort {
     evidenceDigest?: string; riskAcceptedBy?: string }): Promise<unknown>;
 }
 export interface GuardianSignal {
-  id: string; summary: string; affectedLayerIds: number[]; digest: string; now?: string; signature: string;
+  id: string; summary: string; affectedLayerIds: number[]; digest: string; now?: string; signature: string; keyId?: string;
 }
 export type GuardianSignalVerifier = (input: { tenantId: string; cycleId: string; signal: GuardianSignal }) => Promise<boolean>;
 
