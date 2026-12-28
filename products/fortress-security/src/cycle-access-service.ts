@@ -11,7 +11,7 @@ export interface FortressApprovalVerifier {
     layer: FortressLayer;
     evidenceReference: string;
     approvalReference: string;
-  }): Promise<boolean>;
+  }): Promise<boolean | string>;
 }
 
 /** Authenticated application boundary for FORTRESS cycle operations. */
@@ -36,16 +36,17 @@ export class FortressAuthorizedCycleService {
     const current = await this.cycles.status(principal.tenantId);
     if (currentPhase(current) === 'HARDEN') {
       const approvalReference = input.approvalReference?.trim();
-      if (!approvalReference || !await this.approvals.verify({
+      const verifiedApproval = approvalReference ? await this.approvals.verify({
         tenantId: principal.tenantId,
         requestingPrincipal: principal,
         layer: currentLayer(current),
         evidenceReference: input.reference,
         approvalReference,
-      })) {
-        throw new Error('FORTRESS hardening approval could not be independently verified');
-      }
-      const safeReference = `sha256:${createHash('sha256').update(approvalReference).digest('hex')}`;
+      }) : false;
+      if (!verifiedApproval) throw new Error('FORTRESS hardening approval could not be independently verified');
+      const safeReference = typeof verifiedApproval === 'string'
+        ? `approval:${verifiedApproval}`
+        : `sha256:${createHash('sha256').update(approvalReference).digest('hex')}`;
       return this.cycles.advance(principal.tenantId, { ...input, approvalReference: safeReference, actor: principal.id });
     }
     if (input.approvalReference !== undefined) throw new Error('Approval references are accepted only during HARDEN');
