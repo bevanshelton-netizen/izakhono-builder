@@ -31,6 +31,7 @@ state = advanceOnionCycle(state, {
 });
 assert.equal(state.status, 'IN_PROGRESS');
 assert.equal(currentPhase(state), 'VALIDATE');
+state = createOnionCycle(at);
 
 for (let layerIndex = 0; layerIndex < FORTRESS_LAYERS.length; layerIndex += 1) {
   for (let phaseIndex = 0; phaseIndex < LAYER_PHASES.length; phaseIndex += 1) {
