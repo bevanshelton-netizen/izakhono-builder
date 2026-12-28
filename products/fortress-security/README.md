@@ -38,3 +38,9 @@ The v1.4 persistence layer stores every completed scan under a timestamped recor
 `AUTHORIZE → SCOPE → SCAN → STORE → REMEDIATE → RESCAN → VERIFY → STORE → AUDIT`
 
 Production deployment, encryption-at-rest guarantees and multi-tenant isolation are not claimed by this reference store. Those controls must be implemented and verified before production security data is used.
+
+## Continuous assurance — FORTRESS ONION CYCLE
+
+FORTRESS now includes a twelve-layer, outside-in assurance cycle. It advances only on evidence-backed verification or explicitly approved risk acceptance, reopens affected layers when GUARDIAN signals changes, and restarts at layer 1 after layer 12. The cycle engine is exported through the control plane. See [FORTRESS-ONION-CYCLE.md](./FORTRESS-ONION-CYCLE.md) for the operating rules and production integration boundary.
+
+The engine is a state-transition core; it does not claim a live scheduler, durable production persistence, or an active GUARDIAN connection until those adapters are connected and verified.
