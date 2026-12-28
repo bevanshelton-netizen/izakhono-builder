@@ -70,6 +70,7 @@ export function createFortressAssuranceHttpHandler(
         const cycle = await service.startCycle(principal, principal.tenantId, body.cycleId, typeof body.now === "string" ? body.now : undefined);
         return response({ok:true,cycle},201);
       }
+      if (url.pathname === prefix + "/cycles") return response({ok:false,error:"Method not allowed."},405);
       const match = url.pathname.match(/^\/api\/fortress\/assurance\/cycles\/([^/]+)(?:\/(layers\/([0-9]+)|advance|reopen|guardian-signals))?$/);
       if (!match) return response({ok:false,error:"FORTRESS assurance route not found."},404);
       const cycleId = decodeURIComponent(match[1]);
