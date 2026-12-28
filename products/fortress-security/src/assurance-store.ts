@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { AssuranceCycle, CycleEvent } from "./assurance-cycle.js";
+import type { AssuranceCycle } from "./assurance-cycle.js";
 
 export interface PgResult<Row = Record<string, unknown>> { rows: Row[]; rowCount?: number | null; }
 export interface PgClientLike {
@@ -20,6 +20,19 @@ function canonical(value: unknown): string {
   return "{" + Object.keys(object).sort().map(key => JSON.stringify(key) + ":" + canonical(object[key])).join(",") + "}";
 }
 function digest(value: string): string { return createHash("sha256").update(value).digest("hex"); }
+function verifyRows(tenantId: string, cycleId: string, rows: Array<{
+  snapshot_number: number; previous_digest: string | null; snapshot_digest: string; state_json: AssuranceCycle;
+}>): boolean {
+  let previous: string | null = null;
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    if (Number(row.snapshot_number) !== index + 1 || row.previous_digest !== previous) return false;
+    const expected = digest([tenantId, cycleId, String(row.snapshot_number), previous ?? "", canonical(row.state_json)].join("|"));
+    if (expected !== row.snapshot_digest) return false;
+    previous = row.snapshot_digest;
+  }
+  return true;
+}
 
 /** Append-only, tenant-scoped PostgreSQL snapshot repository. Supply an authenticated,
  * least-privilege application pool; this adapter does not create or elevate DB roles. */
@@ -35,6 +48,13 @@ export class PostgresAssuranceStore {
         "INSERT INTO fortress_assurance_cycles (tenant_id,cycle_id,cycle_number,started_at) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,cycle_id) DO NOTHING",
         [cycle.tenantId, cycle.cycleId, cycle.cycleNumber, cycle.startedAt],
       );
+      const registered = await client.query<{ cycle_number: number }>(
+        "SELECT cycle_number FROM fortress_assurance_cycles WHERE tenant_id=$1 AND cycle_id=$2",
+        [cycle.tenantId, cycle.cycleId],
+      );
+      if (!registered.rows[0] || Number(registered.rows[0].cycle_number) !== cycle.cycleNumber) {
+        throw new Error("FORTRESS assurance cycle identity conflicts with its tenant registry.");
+      }
       const latest = await client.query<{ snapshot_number: number; snapshot_digest: string }>(
         "SELECT snapshot_number, snapshot_digest FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number DESC LIMIT 1 FOR UPDATE",
         [cycle.tenantId, cycle.cycleId],
@@ -68,37 +88,39 @@ export class PostgresAssuranceStore {
 
   async loadLatest(tenantId: string, cycleId: string): Promise<AssuranceCycle | null> {
     if (!tenantId.trim() || !cycleId.trim()) throw new Error("Tenant and cycle IDs are required.");
-    if (!(await this.verifyLatestChain(tenantId, cycleId))) throw new Error("FORTRESS assurance snapshot chain is missing or invalid.");
-    const result = await this.pool.connect();
+    const client = await this.pool.connect();
     try {
-      const row = await result.query<{ state_json: AssuranceCycle }>(
-        "SELECT state_json FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number DESC LIMIT 1",
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const result = await client.query<{
+        snapshot_number: number; previous_digest: string | null;
+        snapshot_digest: string; state_json: AssuranceCycle;
+      }>(
+        "SELECT snapshot_number,previous_digest,snapshot_digest,state_json FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number ASC",
         [tenantId, cycleId],
       );
-      return row.rows[0]?.state_json ?? null;
-    } finally { result.release(); }
+      if (!verifyRows(tenantId, cycleId, result.rows)) {
+        throw new Error("FORTRESS assurance snapshot chain is invalid.");
+      }
+      await client.query("COMMIT");
+      return result.rows.at(-1)?.state_json ?? null;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally { client.release(); }
   }
 
   async verifyLatestChain(tenantId: string, cycleId: string): Promise<boolean> {
     if (!tenantId.trim() || !cycleId.trim()) throw new Error("Tenant and cycle IDs are required.");
     const client = await this.pool.connect();
     try {
-      const rows = await client.query<{
-        cycle_id: string; snapshot_number: number; previous_digest: string | null;
+      const result = await client.query<{
+        snapshot_number: number; previous_digest: string | null;
         snapshot_digest: string; state_json: AssuranceCycle;
       }>(
-        "SELECT cycle_id,snapshot_number,previous_digest,snapshot_digest,state_json FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number ASC",
+        "SELECT snapshot_number,previous_digest,snapshot_digest,state_json FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number ASC",
         [tenantId, cycleId],
       );
-      let previous: string | null = null;
-      for (let index = 0; index < rows.rows.length; index += 1) {
-        const row = rows.rows[index];
-        if (Number(row.snapshot_number) !== index + 1 || row.previous_digest !== previous) return false;
-        const expected = digest([tenantId, cycleId, String(row.snapshot_number), previous ?? "", canonical(row.state_json)].join("|"));
-        if (expected !== row.snapshot_digest) return false;
-        previous = row.snapshot_digest;
-      }
-      return true;
+      return verifyRows(tenantId, cycleId, result.rows);
     } finally { client.release(); }
   }
 }
