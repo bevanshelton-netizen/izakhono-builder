@@ -52,21 +52,21 @@ BEGIN
     USING (tenant_id = current_setting('izakhono.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
 EXCEPTION WHEN duplicate_object THEN NULL;
-END $;
+END $policy$;
 DO $
 BEGIN
   CREATE POLICY fortress_assurance_snapshots_tenant ON fortress_assurance_snapshots
     USING (tenant_id = current_setting('izakhono.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
 EXCEPTION WHEN duplicate_object THEN NULL;
-END $;
+END $policy$;
 DO $
 BEGIN
   CREATE POLICY fortress_assurance_events_tenant ON fortress_assurance_events
     USING (tenant_id = current_setting('izakhono.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
 EXCEPTION WHEN duplicate_object THEN NULL;
-END $;
+END $policy$;
 
 CREATE OR REPLACE FUNCTION fortress_reject_assurance_mutation() RETURNS trigger
 LANGUAGE plpgsql AS $$
