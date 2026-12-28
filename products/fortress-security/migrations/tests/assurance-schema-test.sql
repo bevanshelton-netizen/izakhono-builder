@@ -1,5 +1,5 @@
 CREATE ROLE fortress_assurance_test NOLOGIN;
-GRANT SELECT, INSERT, UPDATE, DELETE ON fortress_assurance_cycles, fortress_assurance_snapshots, fortress_assurance_events TO fortress_assurance_test;
+GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON fortress_assurance_cycles, fortress_assurance_snapshots, fortress_assurance_events TO fortress_assurance_test;
 BEGIN;
 SET ROLE fortress_assurance_test;
 SELECT set_config('izakhono.tenant_id','tenant-ci',true);
@@ -40,9 +40,16 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM = 'event delete trigger did not fire' THEN RAISE; END IF;
   END;
-END $$;
 
-DO $$
+  BEGIN
+    TRUNCATE fortress_assurance_events;
+    RAISE EXCEPTION 'event truncate trigger did not fire';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'event truncate trigger did not fire' THEN RAISE; END IF;
+  END;
+END $;
+
+DO $
 BEGIN
   BEGIN
     INSERT INTO fortress_assurance_events
