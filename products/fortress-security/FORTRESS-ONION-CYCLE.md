@@ -1,0 +1,33 @@
+# FORTRESS ONION CYCLE
+
+FORTRESS is never permanently finished. It continuously examines the IZAKHONO security fabric from the outside inward, then returns to layer 1 and repeats.
+
+## Twelve layers (outside → inside)
+1. External exposure — domains, DNS, EDGE, public endpoints and attack surface.
+2. Network protection — segmentation, firewall rules, service communication and default-deny.
+3. Infrastructure integrity — software runtimes, provisioning, configuration and NODE01–NODE04.
+4. Identity and access — owner authority, administrators, customers, service identities and MFA.
+5. Application security — APIs, web applications, validation, sessions and dependencies.
+6. Data protection — PostgreSQL, object storage, encryption, tenant isolation and retention.
+7. Secrets and cryptography — signing keys, certificates, secret custody, rotation and revocation.
+8. Software supply chain — source integrity, dependencies, build provenance and release verification.
+9. Monitoring and intelligence — GUARDIAN, event correlation, vulnerability intelligence and alerts.
+10. Incident response — investigation, containment, authorised remediation and recovery.
+11. Continuity and resilience — backups, restoration, disaster recovery and service continuity.
+12. Governance and assurance — audit evidence, compliance, independent testing and accountability.
+
+## Mandatory lifecycle
+DISCOVER → INSPECT → TEST → REMEDIATE → RETEST → VERIFY → RECORD EVIDENCE
+
+A layer requires passing retest evidence and no open or in-progress findings before verification. Risk acceptance requires a named approver and approval evidence. Critical findings cannot be risk-accepted to close a cycle.
+
+## Repeat and re-open
+- Work proceeds from layer 1 through layer 12; each layer must be verified or formally risk-accepted before advancing.
+- After layer 12, a new uniquely identified cycle starts at layer 1.
+- GUARDIAN signals reopen only explicitly affected layers, attach signal evidence and move the current pointer back to the earliest affected layer. GUARDIAN does not perform remediation.
+- Dependency or change-impact findings may reopen any affected layer. Reopened layers must be inspected and retested.
+- Completed cycle records are immutable; evidence history is retained.
+- The cycle engine authorizes no destructive tests, production mutations or automated remediation. Existing FORTRESS policy, tenant-scoped authorization, audit, approval and recovery gates remain mandatory.
+
+## Production boundary
+The cycle engine is an immutable state-transition core, not a deployed scheduler, database, live scanner, key custodian or live GUARDIAN connection. Production activation requires integration with the existing FORTRESS control plane and GUARDIAN event stream, plus verified durable tenant-scoped persistence, identity, authorization, tamper-evident audit, scheduler execution and release approvals on IZAKHONO infrastructure. Evidence digests alone do not prove authenticity.
