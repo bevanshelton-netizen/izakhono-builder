@@ -23,11 +23,11 @@ A layer requires passing retest evidence and no open or in-progress findings bef
 
 ## Repeat and re-open
 - Work proceeds from layer 1 through layer 12; each layer must be verified or formally risk-accepted before advancing.
-- After layer 12, a new uniquely identified cycle starts at layer 1.
-- GUARDIAN signals reopen only explicitly affected layers, attach signal evidence and move the current pointer back to the earliest affected layer. GUARDIAN does not perform remediation.
+- After layer 12, the orchestrator persists the completed cycle and immediately creates cycle N+1 at layer 1. The next-cycle identifier is deterministic, so retries after interrupted execution recover the same next cycle rather than creating duplicates.
+- GUARDIAN signals pass an injected signature-verification adapter and a dedicated GUARDIAN service identity. Valid signals reopen only explicitly affected layers, attach signal evidence and move the current pointer back to the earliest affected layer. Duplicate signal IDs are rejected. GUARDIAN does not perform remediation.
 - Dependency or change-impact findings may reopen any affected layer. Reopened layers must be inspected and retested.
 - Completed cycle records are immutable; evidence history is retained.
 - The cycle engine authorizes no destructive tests, production mutations or automated remediation. Existing FORTRESS policy, tenant-scoped authorization, audit, approval and recovery gates remain mandatory.
 
 ## Production boundary
-The cycle engine is an immutable state-transition core, not a deployed scheduler, database, live scanner, key custodian or live GUARDIAN connection. Production activation requires integration with the existing FORTRESS control plane and GUARDIAN event stream, plus verified durable tenant-scoped persistence, identity, authorization, tamper-evident audit, scheduler execution and release approvals on IZAKHONO infrastructure. Evidence digests alone do not prove authenticity.
+The cycle engine, orchestrator, PostgreSQL persistence adapter, role-scoped authorization gate and GUARDIAN signature-verifier contract are implemented as source components. Source code is not proof of a configured production database, running scheduler, live scanner, key custodian or connected GUARDIAN event stream. Production activation requires provisioning and verifying the least-privilege database role, applying the migration through IZAKHONO migration authority, binding the trusted GUARDIAN verifier, configuring recurring execution, and validating audit, recovery and release approvals on IZAKHONO infrastructure. Evidence digests alone do not prove authenticity.
