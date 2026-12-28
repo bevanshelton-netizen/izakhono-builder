@@ -1,7 +1,9 @@
 // Explicit .mts extension keeps this test in native ESM mode on Node 22.
 import { strict as assert } from "node:assert";
-import { createApplicationBlueprint } from "./application-factory.js";
-import { compileApplicationBlueprint, compileDatabaseMigration } from "./application-artifacts.js";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { createApplicationBlueprint } = require("./application-factory.ts") as typeof import("./application-factory.js");
+const { compileApplicationBlueprint, compileDatabaseMigration } = require("./application-artifacts.ts") as typeof import("./application-artifacts.js");
 
 const blueprint = createApplicationBlueprint({
   applicationId: "storefront-01",
