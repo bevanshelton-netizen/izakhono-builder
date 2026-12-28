@@ -32,6 +32,10 @@ let response = await handler(new Request('https://fortress.invalid/api/fortress/
 assert.equal(response.status, 201);
 response = await handler(new Request('https://fortress.invalid/api/fortress/cycle'));
 assert.equal(response.status, 200);
+response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'start', unexpected: true }) }));
+assert.equal(response.status, 400);
+response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'advance', input: { reference: 'x', occurredAt: '2026-12-28T12:01:00.000Z', result: 'PASS', actor: 'spoofed' } }) }));
+assert.equal(response.status, 400);
 response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' }));
 assert.equal(response.status, 400);
 response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(33000) }));
