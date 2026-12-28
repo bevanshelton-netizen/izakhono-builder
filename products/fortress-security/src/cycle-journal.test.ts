@@ -43,7 +43,11 @@ const base = {
   occurredAt: '2026-12-28T12:00:00.000Z',
 };
 await journal.append(base);
-await journal.append({ ...base, eventType: 'PHASE_RECORDED', occurredAt: '2026-12-28T14:01:00.000+02:00' });
+const evidence = { cycleNumber: 1, layer: 'EXTERNAL_EXPOSURE' as const, phase: 'DISCOVER' as const,
+  reference: 'scan-1', actor: 'test-operator', occurredAt: '2026-12-28T12:01:00.000Z', result: 'OBSERVED' as const };
+await journal.append({ ...base, eventType: 'PHASE_RECORDED', state: { ...state, evidence: [evidence] }, occurredAt: '2026-12-28T14:01:00.000+02:00' });
+assert.equal(db.rows[1].state.evidence.length, 0, 'state snapshots must remain compact');
+assert.equal(db.rows[1].evidence?.reference, 'scan-1', 'phase evidence is stored once per event');
 assert.equal((await journal.read('izakhono-owner'))[1].occurredAt, '2026-12-28T12:01:00.000Z');
 assert.deepEqual(await journal.verify('izakhono-owner'), { valid: true, entries: 2 });
 assert.equal((await journal.read('another-tenant')).length, 0);
