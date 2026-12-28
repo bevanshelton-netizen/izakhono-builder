@@ -21,7 +21,8 @@ export function createGuardianEventReceiver({ pool, cycles, jwks, issuer, audien
           claims.evidence_digest !== event.evidenceDigest || claims.severity !== event.severity ||
           claims.confidence !== event.confidence || claims.occurred_at !== event.occurredAt ||
           claims.affected_layer !== event.affectedLayer || !LAYERS.has(claims.affected_layer) ||
-          !SEVERITIES.has(claims.severity)) return false;
+          !SEVERITIES.has(claims.severity) || event.eventId.length > 200 || event.tenantId.length > 200 ||
+          event.assetId.length > 200 || event.findingReference.length > 200) return false;
       const occurredAt = Date.parse(claims.occurred_at);
       if (!Number.isFinite(occurredAt) || Math.abs(clock() - occurredAt) > 10 * 60 * 1000) return false;
       const client = await pool.connect();
