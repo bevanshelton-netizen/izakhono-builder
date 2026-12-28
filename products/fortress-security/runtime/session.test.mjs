@@ -11,7 +11,7 @@ function token(overrides = {}, key = privateKey) {
   const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT', kid: 'izakhono-2026-01' })).toString('base64url');
   const claims = Buffer.from(JSON.stringify({
     iss: 'https://identity.izakhono.africa', aud: 'fortress-api',
-    sub: 'owner-1', tenant_id: 'izakhono-owner', role: 'OWNER',
+    sub: 'owner-1', tenant_id: 'izakhono-owner', role: 'OWNER', jti: 'session-001',
     active: true, iat: now, exp: now + 300, ...overrides,
   })).toString('base64url');
   const payload = header + '.' + claims;
@@ -31,6 +31,7 @@ assert.equal(await resolve(token({ aud: 'other-api' })), null);
 assert.equal(await resolve(token({ active: false })), null);
 assert.equal(await resolve(token({ role: 'SUPERUSER' })), null);
 assert.equal(await resolve(token({ tenant_id: '' })), null);
+assert.equal(await resolve(token({ jti: '' })), null);
 const wrong = generateKeyPairSync('ed25519');
 assert.equal(await resolve(token({}, wrong.privateKey)), null);
 assert.equal(await resolver.resolve(new Request('https://fortress.izakhono.africa')), null);
