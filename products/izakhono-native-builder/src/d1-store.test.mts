@@ -14,6 +14,7 @@ class FakeStatement implements D1PreparedStatement {
     const value = table.get(String(this.values[0]));
     return value ? ({ payload_json: value } as T) : null;
   }
+  async all<T>(): Promise<{ results?: T[] }> { return { results: [] }; }
   async run(): Promise<unknown> {
     const table = this.sql.includes("native_builder_projects") ? this.db.projects : this.db.jobs;
     table.set(String(this.values[0]), String(this.values[this.values.length - 1]));
