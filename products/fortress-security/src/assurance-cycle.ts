@@ -37,13 +37,25 @@ export function updateLayer(c: AssuranceCycle, id: number, update: {
   if (c.status === "COMPLETED") throw new AssuranceCycleError("Completed cycles are immutable.");
   if (!valid(id)) throw new AssuranceCycleError("Unknown FORTRESS layer.");
   const at = time(update.now), old = c.layers[id - 1], evidence = update.evidence ?? old.evidence, findings = update.findings ?? old.findings;\n  validateEvidence(evidence);
+  if (update.status === "VERIFIED" || update.status === "RISK_ACCEPTED") {
+    if (!evidence.some(e => e.kind === "inspection") || !evidence.some(e => e.kind === "test")) {
+      throw new AssuranceCycleError("Verification requires inspection and test evidence.");
+    }
+  }
   if (update.status === "VERIFIED") {
-    const tests = evidence.filter(e => e.kind === "retest");
-    if (!tests.length || tests[tests.length - 1].summary.toLowerCase().includes("fail")) throw new AssuranceCycleError("Verification requires passing retest evidence.");
-    if (findings.some(f => f.state === "OPEN" || f.state === "IN_PROGRESS")) throw new AssuranceCycleError("Open findings prevent verification.");
+    const retests = evidence.filter(e => e.kind === "retest").sort((a,b) => Date.parse(a.recordedAt)-Date.parse(b.recordedAt));
+    const latestRetest = retests.at(-1);
+    const latestChange = evidence.filter(e => e.kind === "inspection" || e.kind === "test" || e.kind === "remediation")
+      .sort((a,b) => Date.parse(a.recordedAt)-Date.parse(b.recordedAt)).at(-1);
+    if (!latestRetest || !/^(pass|passed|success|verified)(\\b|:)/i.test(latestRetest.summary.trim()) ||
+        (latestChange && Date.parse(latestRetest.recordedAt) < Date.parse(latestChange.recordedAt))) {
+      throw new AssuranceCycleError("Verification requires a passing retest after the latest inspection, test or remediation.");
+    }
+    if (findings.some(f => f.state !== "RESOLVED")) throw new AssuranceCycleError("All findings must be resolved before verification.");
   }
   if (update.status === "RISK_ACCEPTED") {
     if (!update.riskAcceptedBy?.trim() || !evidence.some(e => e.kind === "approval")) throw new AssuranceCycleError("Risk acceptance requires named approver and approval evidence.");
+    if (findings.some(f => f.state === "OPEN" || f.state === "IN_PROGRESS")) throw new AssuranceCycleError("Every unresolved finding must be explicitly risk-accepted.");
     if (findings.some(f => f.severity === "CRITICAL" && f.state !== "RESOLVED")) throw new AssuranceCycleError("Critical findings cannot be risk-accepted.");
   }
   const layer: Layer = { ...old, status: update.status, evidence, findings, lastReviewedAt: at,
@@ -58,7 +70,7 @@ export function reopenLayers(c: AssuranceCycle, ids: number[], reason: string, n
   if (!reason.trim() || !ids.length || ids.some(id => !valid(id))) throw new AssuranceCycleError("Reason and valid impacted layer IDs are required.");
   const at = time(now); let next = c;
   for (const id of [...new Set(ids)].sort((a,b) => a-b)) {
-    const old = next.layers[id - 1], layer = { ...old, status: "NEEDS_REVISIT" as const, verifiedAt: undefined, lastReviewedAt: at };
+    const old = next.layers[id - 1], layer = { ...old, status: "NEEDS_REVISIT" as const, evidence: old.evidence.filter(item => item.kind !== "retest"), verifiedAt: undefined, riskAcceptedBy: undefined, lastReviewedAt: at };
     next = { ...next, layers: next.layers.map(x => x.layerId === id ? layer : x),
       events: [...next.events, addEvent(next, "LAYER_REOPENED", reason, at, id)] };
   }
