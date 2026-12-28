@@ -1,11 +1,12 @@
+export interface CustomerAuthStatement {
+  bind(...values: unknown[]): CustomerAuthStatement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
+  run(): Promise<unknown>;
+}
+
 export interface CustomerAuthDB {
-  prepare(sql: string): {
-    bind(...values: unknown[]): {
-      first<T = Record<string, unknown>>(): Promise<T | null>;
-      all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
-      run(): Promise<unknown>;
-    };
-  };
+  prepare(sql: string): CustomerAuthStatement;
 }
 
 export interface CustomerIdentity {
