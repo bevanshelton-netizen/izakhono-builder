@@ -1,0 +1,41 @@
+name: fortress-assurance-postgres-ci
+
+on:
+  push:
+    paths:
+      - 'products/fortress-security/migrations/**'
+      - 'products/fortress-security/src/assurance-store.ts'
+      - '.github/workflows/fortress-assurance-postgres-ci.yml'
+  pull_request:
+    paths:
+      - 'products/fortress-security/migrations/**'
+      - 'products/fortress-security/src/assurance-store.ts'
+      - '.github/workflows/fortress-assurance-postgres-ci.yml'
+
+jobs:
+  postgres-assurance-schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fortress
+          POSTGRES_PASSWORD: fortress-ci-only
+          POSTGRES_DB: fortress_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fortress -d fortress_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply FORTRESS assurance schema
+        env:
+          PGPASSWORD: fortress-ci-only
+        run: psql -h localhost -U fortress -d fortress_ci -v ON_ERROR_STOP=1 -f products/fortress-security/migrations/0001_assurance_cycle.sql
+      - name: Verify append-only and tenant constraints
+        env:
+          PGPASSWORD: fortress-ci-only
+        run: psql -h localhost -U fortress -d fortress_ci -v ON_ERROR_STOP=1 -f products/fortress-security/migrations/tests/assurance-schema-test.sql
