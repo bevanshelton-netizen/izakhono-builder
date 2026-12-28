@@ -33,6 +33,8 @@ export type JobStatus =
 export type RiskClass = "routine" | "sensitive" | "destructive" | "financial" | "external";
 
 export interface BuilderProject {
+  /** Trusted tenant scope assigned by the store/runtime, never taken from a browser payload. */
+  tenantId?: string;
   id: string;
   name: string;
   description: string;
@@ -60,6 +62,8 @@ export interface BuildRequest {
 }
 
 export interface BuildJob {
+  /** Tenant boundary copied from the owning project at job creation. */
+  tenantId?: string;
   id: string;
   projectId: string;
   instruction: string;
@@ -79,6 +83,8 @@ export interface BuildJob {
 }
 
 export interface BuilderStore {
+  /** The store instance is created per authenticated tenant scope. */
+  readonly tenantId?: string;
   getProject(id: string): Promise<BuilderProject | null>;
   saveProject(project: BuilderProject): Promise<void>;
   getJob(id: string): Promise<BuildJob | null>;
@@ -135,10 +141,18 @@ export class NativeBuilderCore {
     if (!input.id.trim() || !input.name.trim()) {
       throw new BuilderError("Project id and name are required.", "INVALID_PROJECT");
     }
+    if (this.store.tenantId && input.tenantId && input.tenantId !== this.store.tenantId) {
+      throw new BuilderError("Project tenant does not match the authenticated store scope.", "TENANT_SCOPE_MISMATCH");
+    }
     const existing = await this.store.getProject(input.id);
     if (existing) throw new BuilderError("Project already exists.", "PROJECT_EXISTS");
     const now = this.clock.now();
-    const project: BuilderProject = { ...input, createdAt: now, updatedAt: now };
+    const project: BuilderProject = {
+      ...input,
+      tenantId: this.store.tenantId ?? input.tenantId ?? "izakhono-owner",
+      createdAt: now,
+      updatedAt: now,
+    };
     await this.store.saveProject(project);
     return project;
   }
@@ -146,6 +160,11 @@ export class NativeBuilderCore {
   async requestBuild(input: BuildRequest): Promise<BuildJob> {
     const project = await this.store.getProject(input.projectId);
     if (!project) throw new BuilderError("Project not found.", "PROJECT_NOT_FOUND");
+    const projectTenantId = project.tenantId ?? "izakhono-owner";
+    const requestedTenantId = input.tenantId ?? "izakhono-owner";
+    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
+      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
+    }
     if (project.status === "retired") {
       throw new BuilderError("Retired projects cannot be changed.", "PROJECT_RETIRED");
     }
@@ -190,6 +209,7 @@ export class NativeBuilderCore {
 
     const now = this.clock.now();
     const job: BuildJob = {
+      tenantId: projectTenantId,
       id: this.clock.id(),
       projectId: input.projectId,
       instruction: input.instruction.trim(),
@@ -273,6 +293,7 @@ export class NativeBuilderCore {
 
 /** In-memory adapter for unit tests and local development only. */
 export class MemoryBuilderStore implements BuilderStore {
+  constructor(readonly tenantId = "izakhono-owner") {}
   private projects = new Map<string, BuilderProject>();
   private jobs = new Map<string, BuildJob>();
   async getProject(id: string) { return this.projects.get(id) ?? null; }
