@@ -60,6 +60,11 @@ assert.ok(planned.applicationBlueprint?.entities.every(item => item.tenantScoped
 assert.ok(planned.platformStack, "new scoped builds receive a platform plan");
 assert.equal(planned.platformStack?.tenantId, "tenant-demo");
 assert.equal(planned.tenantId, "tenant-demo", "job scope is inherited from its owning project");
+const scopedRoutine = await tenantCore.requestBuild({
+  projectId: "demo-app", instruction: "Update a tenant-owned page", requestedBy: "tenant-admin", risk: "routine",
+});
+assert.equal(scopedRoutine.tenantId, "tenant-demo", "ordinary jobs inherit trusted store scope without trusting request tenant fields");
+assert.equal(scopedRoutine.platformStack, undefined);
 await assert.rejects(
   () => core.requestBuild({
     projectId: "demo-app", instruction: "Cross-tenant access attempt", requestedBy: "intruder", risk: "routine", tenantId: "tenant-demo", applicationKind: "commerce",
