@@ -18,7 +18,7 @@ export interface GuardianSecurityEvent {
 }
 
 export interface GuardianEventVerifier {
-  /** Must verify the event signature against a trusted, rotated GUARDIAN key. */
+  /** Must verify the event signature against a trusted, rotated GUARDIAN key and atomically consume the event ID/nonce to prevent replay. */
   verify(event: GuardianSecurityEvent): Promise<boolean>;
 }
 
