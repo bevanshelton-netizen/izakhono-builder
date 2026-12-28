@@ -57,7 +57,7 @@ export interface OnionCycleState {
   cycleNumber: number;
   layerIndex: number;
   phaseIndex: number;
-  status: 'IN_PROGRESS';
+  status: 'IN_PROGRESS' | 'BLOCKED';
   startedAt: string;
   evidence: LayerEvidence[];
   completedCycles: CompletedCycle[];
@@ -117,15 +117,13 @@ export function advanceOnionCycle(
     throw new Error('Evidence reference and actor are required');
   }
   assertTimestamp(input.occurredAt);
-  if ((phase === 'TEST' || phase === 'RETEST' || phase === 'VERIFY') && input.result !== 'PASS') {
-    throw new Error(`${phase} must pass before FORTRESS can advance`);
-  }
   if (phase === 'HARDEN' && !input.approvalReference?.trim()) {
     throw new Error('Hardening requires a separately recorded approval reference');
   }
-  if (phase === 'VERIFY' && input.dependenciesVerified !== true) {
-    throw new Error('Final layer verification requires verified dependencies');
-  }
+
+  const gateRequiresPass = phase === 'TEST' || phase === 'RETEST' || phase === 'VERIFY' || phase === 'HARDEN';
+  const blocked = (gateRequiresPass && input.result !== 'PASS') ||
+    (phase === 'VERIFY' && input.dependenciesVerified !== true);
 
   const evidence: LayerEvidence = {
     cycleNumber: state.cycleNumber,
@@ -139,7 +137,8 @@ export function advanceOnionCycle(
     ...(input.dependenciesVerified !== undefined ? { dependenciesVerified: input.dependenciesVerified } : {}),
     ...(input.notes ? { notes: input.notes } : {}),
   };
-  const next = { ...state, evidence: [...state.evidence, evidence] };
+  const next = { ...state, evidence: [...state.evidence, evidence], status: blocked ? 'BLOCKED' as const : 'IN_PROGRESS' as const };
+  if (blocked) return next;
   const nextPhase = state.phaseIndex + 1;
   if (nextPhase < LAYER_PHASES.length) {
     return { ...next, phaseIndex: nextPhase };
