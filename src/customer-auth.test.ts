@@ -73,26 +73,6 @@ async function testEmailVerification() {
   );
 }
 
-async function main() {
-  await testEmailVerification();
-  await testTenantMemberships();
-  assert.throws(() => validateCustomerPassword('short'));
-  assert.throws(() => validateCustomerPassword('x'.repeat(129)));
-  const password = 'IZAKHONO-Customer-Password-2026!';
-  const hash = await hashCustomerPassword(password);
-  assert.match(hash, /^pbkdf2-sha256\$310000\$/);
-  assert.equal(await verifyCustomerPassword(password, hash), true);
-  assert.equal(await verifyCustomerPassword('incorrect-password', hash), false);
-  assert.equal(await verifyCustomerPassword(password, 'legacy-plaintext'), false);
-  console.log('customer auth and email verification tests passed');
-}
-
-main().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-});
-
-
 class TenantMembershipDB {
   subscriptionActive = true;
   tenants = new Map<string, { id: string; name: string; owner: string; status: string }>();
@@ -174,3 +154,22 @@ async function testTenantMemberships() {
   );
   assert.equal(unpaid.tenants.size, 0, "unsubscribed customers must not create tenant records");
 }
+
+async function main() {
+  await testEmailVerification();
+  await testTenantMemberships();
+  assert.throws(() => validateCustomerPassword('short'));
+  assert.throws(() => validateCustomerPassword('x'.repeat(129)));
+  const password = 'IZAKHONO-Customer-Password-2026!';
+  const hash = await hashCustomerPassword(password);
+  assert.match(hash, /^pbkdf2-sha256\$310000\$/);
+  assert.equal(await verifyCustomerPassword(password, hash), true);
+  assert.equal(await verifyCustomerPassword('incorrect-password', hash), false);
+  assert.equal(await verifyCustomerPassword(password, 'legacy-plaintext'), false);
+  console.log('customer auth and email verification tests passed');
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
