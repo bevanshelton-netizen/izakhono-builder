@@ -47,7 +47,7 @@ const base = {
   tenantId: 'tenant-a', requestingPrincipal: principal,
   layer: 'APPLICATION_SECURITY', evidenceReference: 'test-evidence',
 };
-assert.equal(await verifier.verify({ ...base, approvalReference: token() }), true);
+assert.equal(await verifier.verify({ ...base, approvalReference: token() }), 'approval-001');
 assert.equal(await verifier.verify({ ...base, approvalReference: token() }), false, 'approval replay must be rejected');
 assert.equal(await verifier.verify({ ...base, approvalReference: token({ approver_sub: 'operator-a', approval_id: 'approval-002' }) }), false);
 assert.equal(await verifier.verify({ ...base, approvalReference: token({ evidence_reference: 'other-evidence', approval_id: 'approval-003' }) }), false);
