@@ -41,7 +41,7 @@ assert.equal(loaded?.cycleId,"cycle-a");
 const second=await f.store.persist(cycle);
 assert.equal(second.snapshotNumber,2);
 assert.equal(await f.store.verifyLatestChain("tenant-a","cycle-a"),true);
-assert.ok(f.sql.every(s=>s.query.includes("tenant_id=$1") || s.query.startsWith("BEGIN") || s.query==="COMMIT" || s.query==="ROLLBACK" || s.query.startsWith("INSERT INTO")));
+assert.ok(f.sql.every(s=>s.query.includes("tenant_id=$1") || s.query.startsWith("BEGIN") || s.query.startsWith("SELECT set_config") || s.query==="COMMIT" || s.query==="ROLLBACK" || s.query.startsWith("INSERT INTO")));
 assert.equal(await f.store.loadLatest("tenant-b","cycle-a"),null);
 f.snapshots[0].snapshot_digest = "f".repeat(64);
 assert.equal(await f.store.verifyLatestChain("tenant-a","cycle-a"),false);
