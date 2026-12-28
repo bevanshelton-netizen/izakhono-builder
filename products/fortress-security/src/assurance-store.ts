@@ -45,6 +45,7 @@ export class PostgresAssuranceStore {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SELECT set_config('izakhono.tenant_id',$1,true)", [cycle.tenantId]);
       await client.query(
         "INSERT INTO fortress_assurance_cycles (tenant_id,cycle_id,cycle_number,started_at) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,cycle_id) DO NOTHING",
         [cycle.tenantId, cycle.cycleId, cycle.cycleNumber, cycle.startedAt],
@@ -92,6 +93,7 @@ export class PostgresAssuranceStore {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await client.query("SELECT set_config('izakhono.tenant_id',$1,true)", [tenantId]);
       const result = await client.query<{
         snapshot_number: number; previous_digest: string | null;
         snapshot_digest: string; state_json: AssuranceCycle;
@@ -114,6 +116,8 @@ export class PostgresAssuranceStore {
     if (!tenantId.trim() || !cycleId.trim()) throw new Error("Tenant and cycle IDs are required.");
     const client = await this.pool.connect();
     try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await client.query("SELECT set_config('izakhono.tenant_id',$1,true)", [tenantId]);
       const result = await client.query<{
         snapshot_number: number; previous_digest: string | null;
         snapshot_digest: string; state_json: AssuranceCycle;
@@ -121,7 +125,10 @@ export class PostgresAssuranceStore {
         "SELECT snapshot_number,previous_digest,snapshot_digest,state_json FROM fortress_assurance_snapshots WHERE tenant_id=$1 AND cycle_id=$2 ORDER BY snapshot_number ASC",
         [tenantId, cycleId],
       );
+      await client.query("COMMIT");
       return verifyRows(tenantId, cycleId, result.rows);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
     } finally { client.release(); }
-  }
-}
+  }}
