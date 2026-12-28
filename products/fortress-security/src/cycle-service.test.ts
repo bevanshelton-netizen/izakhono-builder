@@ -15,6 +15,7 @@ class MemoryDatabase implements CycleJournalDatabase {
     const entry: CycleJournalEntry = {
       sequence: input.expectedSequence,
       tenantId: input.tenantId,
+      actor: input.actor,
       cycleNumber: input.cycleNumber,
       eventType: input.eventType,
       state: input.state,
