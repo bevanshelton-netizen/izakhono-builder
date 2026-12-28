@@ -82,3 +82,21 @@ DROP TRIGGER IF EXISTS fortress_assurance_events_immutable ON fortress_assurance
 CREATE TRIGGER fortress_assurance_events_immutable
   BEFORE UPDATE OR DELETE ON fortress_assurance_events
   FOR EACH ROW EXECUTE FUNCTION fortress_reject_assurance_mutation();
+
+DROP TRIGGER IF EXISTS fortress_assurance_cycles_immutable ON fortress_assurance_cycles;
+CREATE TRIGGER fortress_assurance_cycles_immutable
+  BEFORE UPDATE OR DELETE ON fortress_assurance_cycles
+  FOR EACH ROW EXECUTE FUNCTION fortress_reject_assurance_mutation();
+DROP TRIGGER IF EXISTS fortress_assurance_cycles_no_truncate ON fortress_assurance_cycles;
+CREATE TRIGGER fortress_assurance_cycles_no_truncate
+  BEFORE TRUNCATE ON fortress_assurance_cycles
+  FOR EACH STATEMENT EXECUTE FUNCTION fortress_reject_assurance_mutation();
+DROP TRIGGER IF EXISTS fortress_assurance_snapshots_no_truncate ON fortress_assurance_snapshots;
+CREATE TRIGGER fortress_assurance_snapshots_no_truncate
+  BEFORE TRUNCATE ON fortress_assurance_snapshots
+  FOR EACH STATEMENT EXECUTE FUNCTION fortress_reject_assurance_mutation();
+DROP TRIGGER IF EXISTS fortress_assurance_events_no_truncate ON fortress_assurance_events;
+CREATE TRIGGER fortress_assurance_events_no_truncate
+  BEFORE TRUNCATE ON fortress_assurance_events
+  FOR EACH STATEMENT EXECUTE FUNCTION fortress_reject_assurance_mutation();
+
