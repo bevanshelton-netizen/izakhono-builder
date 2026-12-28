@@ -55,6 +55,12 @@ export function reopenLayers(c: AssuranceCycle, ids: number[], reason: string, n
   return { ...next, status: "ACTIVE", currentLayerId: Math.min(c.currentLayerId, ...ids) };
 }
 export function applyGuardianSignal(c: AssuranceCycle, signal: { id: string; summary: string; affectedLayerIds: number[]; digest: string; now?: string }): AssuranceCycle {
+  if (!signal.id?.trim() || !signal.digest?.trim() || !signal.summary?.trim()) {
+    throw new AssuranceCycleError("GUARDIAN signal ID, digest and summary are required.");
+  }
+  if (cycle.layers.some(layer => layer.evidence.some(item => item.kind === "guardian-event" && item.id === signal.id))) {
+    throw new AssuranceCycleError("Duplicate GUARDIAN signal rejected.");
+  }
   const at = time(signal.now);
   let next = reopenLayers(c, signal.affectedLayerIds, "GUARDIAN: " + signal.summary, at);
   next = { ...next, layers: next.layers.map(layer => signal.affectedLayerIds.includes(layer.layerId)
