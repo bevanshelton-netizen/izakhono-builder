@@ -50,7 +50,7 @@ export class NativeBuilderQueue {
     if (!row) return { claimed: false };
 
     const claim = await this.db.prepare(
-      "UPDATE native_builder_jobs SET status='running', updated_at=?1 WHERE id=?2 AND status='queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) AND COALESCE(json_extract(payload_json, '$.tenantId'), 'izakhono-owner') = ?3",
+      "UPDATE native_builder_jobs SET status='running', updated_at=?1 WHERE id=?2 AND status='queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) AND COALESCE(json_extract(payload_json, '$.tenantId'), json_extract(payload_json, '$.platformStack.tenantId'), 'izakhono-owner') = ?3",
     ).bind(stamp, row.id, this.tenantId).run();
     if (claim.meta?.changes !== 1) return { claimed: false };
 
