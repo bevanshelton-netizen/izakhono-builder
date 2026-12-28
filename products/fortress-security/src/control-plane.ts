@@ -96,3 +96,5 @@ export function renderControlPlane(snapshot: ControlPlaneSnapshot): string {
 
 // Continuous outside-in assurance lifecycle is part of the FORTRESS control plane.
 export * from "./assurance-cycle.js";
+
+export * from "./assurance-store.js";
