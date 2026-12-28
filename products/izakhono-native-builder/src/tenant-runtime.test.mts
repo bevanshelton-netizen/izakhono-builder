@@ -10,12 +10,13 @@ class MembershipDb implements D1Database, CustomerAuthDB {
   allowedTenant = "tenant-verified";
   prepare(sql: string) {
     let values: unknown[] = [];
+    const self = this;
     return {
       bind(...args: unknown[]) { values = args; return this; },
       async first<T>() {
         if (!sql.includes("FROM builder_tenant_memberships")) return null;
-        if (values[0] !== "customer-verified" || values[1] !== this.allowedTenant) return null;
-        return { tenant_id: this.allowedTenant, tenant_name: "Verified Tenant", role: "admin" } as T;
+        if (values[0] !== "customer-verified" || values[1] !== self.allowedTenant) return null;
+        return { tenant_id: self.allowedTenant, tenant_name: "Verified Tenant", role: "admin" } as T;
       },
       async all<T>() { return { results: [] as T[] }; },
       async run() { return {}; },
