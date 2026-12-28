@@ -59,3 +59,46 @@ $$;
 REVOKE ALL ON fortress_cycle_journal FROM PUBLIC;
 REVOKE UPDATE, DELETE, TRUNCATE ON fortress_cycle_journal FROM fortress_runtime;
 GRANT SELECT, INSERT ON fortress_cycle_journal TO fortress_runtime;
+
+-- Session revocation is checked on every authenticated request. The identity
+-- service owns writes; the FORTRESS runtime receives read-only access.
+CREATE TABLE IF NOT EXISTS fortress_session_revocations (
+  tenant_id text NOT NULL,
+  jti text NOT NULL,
+  revoked_at timestamptz NOT NULL DEFAULT now(),
+  reason text NOT NULL DEFAULT 'revoked',
+  PRIMARY KEY (tenant_id, jti)
+);
+ALTER TABLE fortress_session_revocations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_session_revocations FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS fortress_session_revocation_tenant_isolation ON fortress_session_revocations;
+CREATE POLICY fortress_session_revocation_tenant_isolation ON fortress_session_revocations
+  FOR ALL
+  USING (tenant_id = current_setting('app.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+REVOKE ALL ON fortress_session_revocations FROM PUBLIC;
+GRANT SELECT ON fortress_session_revocations TO fortress_runtime;
+
+-- One-time hardening approvals are consumed transactionally. The trusted
+-- identity/change-control issuer signs the approval; the runtime stores only
+-- the approval identifier and its binding, never the bearer token.
+CREATE TABLE IF NOT EXISTS fortress_change_approval_consumptions (
+  tenant_id text NOT NULL,
+  approval_id text NOT NULL,
+  approver_id text NOT NULL,
+  requester_id text NOT NULL,
+  layer_id text NOT NULL,
+  evidence_reference text NOT NULL,
+  consumed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, approval_id),
+  CHECK (approver_id <> requester_id)
+);
+ALTER TABLE fortress_change_approval_consumptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_change_approval_consumptions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS fortress_change_approval_tenant_isolation ON fortress_change_approval_consumptions;
+CREATE POLICY fortress_change_approval_tenant_isolation ON fortress_change_approval_consumptions
+  FOR ALL
+  USING (tenant_id = current_setting('app.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+REVOKE ALL ON fortress_change_approval_consumptions FROM PUBLIC;
+GRANT SELECT, INSERT ON fortress_change_approval_consumptions TO fortress_runtime;
