@@ -69,7 +69,7 @@ async function readBody(request) {
   return Buffer.concat(chunks);
 }
 function send(res, status, value) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
   res.end(JSON.stringify(value));
 }
 
@@ -122,8 +122,11 @@ const server = http.createServer(async (incoming, outgoing) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => process.stdout.write('FORTRESS runtime listening on ' + PORT + '\n'));
+let shuttingDown = false;
 async function shutdown() {
-  server.close();
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await new Promise(resolve => server.close(resolve));
   await pool.end();
   process.exit(0);
 }
