@@ -34,7 +34,7 @@ export function createPostgresApprovalVerifier({
             input.layer, input.evidenceReference],
         );
         await client.query('COMMIT');
-        return inserted.rows.length === 1;
+        return inserted.rows.length === 1 ? claims.approval_id : false;
       } catch {
         await client.query('ROLLBACK').catch(() => undefined);
         return false;
