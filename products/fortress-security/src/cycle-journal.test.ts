@@ -18,6 +18,8 @@ class MemoryDatabase implements CycleJournalDatabase {
       cycleNumber: input.cycleNumber,
       eventType: input.eventType,
       state: input.state,
+      ...(input.evidence ? { evidence: input.evidence } : {}),
+      ...(input.completedCycle ? { completedCycle: input.completedCycle } : {}),
       occurredAt: input.occurredAt,
       previousHash: input.previousHash,
       entryHash: input.entryHash,
