@@ -12,7 +12,7 @@ INSERT INTO fortress_assurance_events
 (tenant_id,cycle_id,event_id,event_type,layer_id,occurred_at,detail)
 VALUES ('tenant-ci','cycle-ci','event-ci','LAYER_STATUS_CHANGED',1,now(),'schema integration test');
 
-DO $$
+DO $test$
 BEGIN
   BEGIN
     UPDATE fortress_assurance_snapshots SET state_json='{}'::jsonb
@@ -47,9 +47,9 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM = 'event truncate trigger did not fire' THEN RAISE; END IF;
   END;
-END $;
+END $test$;
 
-DO $
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO fortress_assurance_events
@@ -59,5 +59,5 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
-END $$;
+END $test$;
 COMMIT;
