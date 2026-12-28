@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
-import {
+const {
   applicationBlueprintFileName,
   createApplicationBlueprint,
   inferApplicationKindFromBrief,
