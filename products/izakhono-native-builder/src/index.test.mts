@@ -1,5 +1,8 @@
 import { strict as assert } from "node:assert";
-import { NativeBuilderCore, MemoryBuilderStore, type BuilderClock } from "./index.ts";
+import { createRequire } from "node:module";
+import type { BuilderClock } from "./index.ts";
+const require = createRequire(import.meta.url);
+const { NativeBuilderCore, MemoryBuilderStore } = require("./index.ts") as typeof import("./index.ts");
 
 const store = new MemoryBuilderStore();
 let sequence = 0;
