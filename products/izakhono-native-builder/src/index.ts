@@ -170,14 +170,14 @@ export class NativeBuilderCore {
     const projectTenantId = project.tenantId ?? "izakhono-owner";
     const effectiveTenantId = input.tenantId ?? this.store.tenantId;
     const requestedTenantId = effectiveTenantId ?? "izakhono-owner";
-    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
-      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
-    }
     if ((input.tenantId && !input.applicationKind) || (input.applicationKind && !effectiveTenantId)) {
       throw new BuilderError(
         "A trusted tenant scope and application kind must be supplied together.",
         "INCOMPLETE_PLATFORM_SCOPE",
       );
+    }
+    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
+      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
     }
 
     const applicationBlueprint = effectiveTenantId && input.applicationKind
