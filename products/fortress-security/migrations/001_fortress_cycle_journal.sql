@@ -17,7 +17,14 @@ CREATE INDEX IF NOT EXISTS fortress_cycle_journal_cycle_idx
   ON fortress_cycle_journal (tenant_id, cycle_number, sequence);
 ALTER TABLE fortress_cycle_journal ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fortress_cycle_journal FORCE ROW LEVEL SECURITY;
--- Runtime role must set app.tenant_id for every transaction. No permissive policy
--- is created here: deployment must provision a narrowly scoped tenant policy.
+-- Every request transaction must set app.tenant_id after authentication. Missing
+-- tenant context evaluates to NULL and therefore denies access (default deny).
+DROP POLICY IF EXISTS fortress_cycle_tenant_isolation ON fortress_cycle_journal;
+CREATE POLICY fortress_cycle_tenant_isolation ON fortress_cycle_journal
+  FOR ALL
+  USING (tenant_id = current_setting('app.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+-- The migration runner must provision fortress_runtime as a non-owner role.
+-- The application role gets append/read only; updates and deletes are prohibited.
 REVOKE UPDATE, DELETE, TRUNCATE ON fortress_cycle_journal FROM PUBLIC;
 GRANT SELECT, INSERT ON fortress_cycle_journal TO fortress_runtime;
