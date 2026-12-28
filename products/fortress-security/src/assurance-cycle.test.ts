@@ -18,6 +18,7 @@ assert.equal(c.currentLayerId, 1); assert.equal(c.layers[0].status, "NEEDS_REVIS
 assert.equal(c.layers[4].status, "NEEDS_REVISIT"); assert.equal(c.events.at(-1)?.type, "GUARDIAN_SIGNAL");
 assert.equal(c.layers[0].verifiedAt, undefined);
 assert.equal(c.layers[0].evidence.some(item => item.kind === "retest"), false);
+assert.equal(c.layers[0].evidence.some(item => item.kind === "inspection" || item.kind === "test"), false);
 assert.throws(() => applyGuardianSignal(c,{id:"g1",summary:"duplicate",affectedLayerIds:[1],digest:"a".repeat(64),now}),/Duplicate GUARDIAN signal/);
 c = updateLayer(c, 1, { status: "VERIFIED", evidence: [ev("r1b")], now }); c = advanceCycle(c, now);
 fails(() => advanceCycle(c, now), "verified");
