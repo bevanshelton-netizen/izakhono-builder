@@ -38,6 +38,36 @@ CREATE TABLE IF NOT EXISTS fortress_assurance_events (
 CREATE INDEX IF NOT EXISTS fortress_assurance_events_time_idx
   ON fortress_assurance_events (tenant_id, cycle_id, occurred_at);
 
+
+ALTER TABLE fortress_assurance_cycles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_assurance_cycles FORCE ROW LEVEL SECURITY;
+ALTER TABLE fortress_assurance_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_assurance_snapshots FORCE ROW LEVEL SECURITY;
+ALTER TABLE fortress_assurance_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_assurance_events FORCE ROW LEVEL SECURITY;
+
+DO $
+BEGIN
+  CREATE POLICY fortress_assurance_cycles_tenant ON fortress_assurance_cycles
+    USING (tenant_id = current_setting('izakhono.tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $;
+DO $
+BEGIN
+  CREATE POLICY fortress_assurance_snapshots_tenant ON fortress_assurance_snapshots
+    USING (tenant_id = current_setting('izakhono.tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $;
+DO $
+BEGIN
+  CREATE POLICY fortress_assurance_events_tenant ON fortress_assurance_events
+    USING (tenant_id = current_setting('izakhono.tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $;
+
 CREATE OR REPLACE FUNCTION fortress_reject_assurance_mutation() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
