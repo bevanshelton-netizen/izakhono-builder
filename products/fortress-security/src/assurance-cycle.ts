@@ -12,6 +12,16 @@ export interface AssuranceCycle { schemaVersion: "1.0"; tenantId: string; cycleI
 export class AssuranceCycleError extends Error { constructor(message: string) { super(message); this.name = "AssuranceCycleError"; } }
 const valid = (id: number) => Number.isInteger(id) && id >= 1 && id <= 12;
 const time = (value?: string) => { const v = value || new Date().toISOString(); if (!Number.isFinite(Date.parse(v))) throw new AssuranceCycleError("Invalid ISO timestamp."); return v; };
+const validateEvidence = (evidence: Evidence[]) => {
+  const ids = new Set<string>();
+  for (const item of evidence) {
+    if (!item.id?.trim() || ids.has(item.id) || !/^[a-f0-9]{64}$/i.test(item.digest) ||
+        !item.summary?.trim() || !Number.isFinite(Date.parse(item.recordedAt))) {
+      throw new AssuranceCycleError("Evidence requires a unique ID, SHA-256 digest, valid timestamp and summary.");
+    }
+    ids.add(item.id);
+  }
+};
 const addEvent = (c: AssuranceCycle, type: CycleEvent["type"], detail: string, at: string, layerId?: number): CycleEvent =>
   ({ id: c.cycleId + ":event:" + (c.events.length + 1), type, detail, at, ...(layerId ? { layerId } : {}) });
 export function createAssuranceCycle(input: { tenantId: string; cycleId: string; now?: string }): AssuranceCycle {
@@ -26,7 +36,7 @@ export function updateLayer(c: AssuranceCycle, id: number, update: {
 }): AssuranceCycle {
   if (c.status === "COMPLETED") throw new AssuranceCycleError("Completed cycles are immutable.");
   if (!valid(id)) throw new AssuranceCycleError("Unknown FORTRESS layer.");
-  const at = time(update.now), old = c.layers[id - 1], evidence = update.evidence ?? old.evidence, findings = update.findings ?? old.findings;
+  const at = time(update.now), old = c.layers[id - 1], evidence = update.evidence ?? old.evidence, findings = update.findings ?? old.findings;\n  validateEvidence(evidence);
   if (update.status === "VERIFIED") {
     const tests = evidence.filter(e => e.kind === "retest");
     if (!tests.length || tests[tests.length - 1].summary.toLowerCase().includes("fail")) throw new AssuranceCycleError("Verification requires passing retest evidence.");
@@ -55,7 +65,7 @@ export function reopenLayers(c: AssuranceCycle, ids: number[], reason: string, n
   return { ...next, status: "ACTIVE", currentLayerId: Math.min(c.currentLayerId, ...ids) };
 }
 export function applyGuardianSignal(c: AssuranceCycle, signal: { id: string; summary: string; affectedLayerIds: number[]; digest: string; now?: string }): AssuranceCycle {
-  if (!signal.id?.trim() || !signal.digest?.trim() || !signal.summary?.trim()) {
+  if (!signal.id?.trim() || !/^[a-f0-9]{64}$/i.test(signal.digest) || !signal.summary?.trim()) {
     throw new AssuranceCycleError("GUARDIAN signal ID, digest and summary are required.");
   }
   if (cycle.layers.some(layer => layer.evidence.some(item => item.kind === "guardian-event" && item.id === signal.id))) {
