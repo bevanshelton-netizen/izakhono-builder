@@ -29,6 +29,7 @@ export class FortressAssuranceService {
 
   async startCycle(principal: FortressPrincipal, tenantId: string, cycleId: string, now?: string): Promise<AssuranceCycle> {
     await this.gate.authorize({ principal, tenantId, cycleId, action: "manage" });
+    if (await this.repository.loadLatest(tenantId, cycleId)) throw new Error("FORTRESS assurance cycle ID already exists.");
     const cycle = createAssuranceCycle({ tenantId, cycleId, now });
     await this.repository.persist(cycle);
     return cycle;
