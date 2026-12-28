@@ -20,10 +20,17 @@ for (const phase of ['DISCOVER', 'INSPECT'] as const) {
   });
 }
 assert.equal(currentPhase(state), 'TEST');
-assert.throws(() => advanceOnionCycle(state, {
-  reference: 'test-1', actor: 'guardian', occurredAt: at, result: 'FAIL',
-}), /must pass/);
-state = createOnionCycle(at);
+state = advanceOnionCycle(state, {
+  reference: 'test-1-failed', actor: 'guardian', occurredAt: at, result: 'FAIL',
+});
+assert.equal(state.status, 'BLOCKED');
+assert.equal(currentPhase(state), 'TEST');
+assert.equal(state.evidence.at(-1)?.result, 'FAIL');
+state = advanceOnionCycle(state, {
+  reference: 'test-1-retest', actor: 'guardian', occurredAt: at, result: 'PASS',
+});
+assert.equal(state.status, 'IN_PROGRESS');
+assert.equal(currentPhase(state), 'VALIDATE');
 
 for (let layerIndex = 0; layerIndex < FORTRESS_LAYERS.length; layerIndex += 1) {
   for (let phaseIndex = 0; phaseIndex < LAYER_PHASES.length; phaseIndex += 1) {
@@ -64,5 +71,15 @@ for (const phase of ['DISCOVER', 'INSPECT', 'TEST', 'VALIDATE'] as const) {
 assert.throws(() => advanceOnionCycle(hardened, {
   reference: 'change-1', actor: 'test', occurredAt: at, result: 'PASS',
 }), /approval reference/);
+hardened = advanceOnionCycle(hardened, {
+  reference: 'change-1-failed', actor: 'test', occurredAt: at, result: 'FAIL', approvalReference: 'owner-approval-001',
+});
+assert.equal(hardened.status, 'BLOCKED');
+assert.equal(currentPhase(hardened), 'HARDEN');
+hardened = advanceOnionCycle(hardened, {
+  reference: 'change-1-applied', actor: 'test', occurredAt: at, result: 'PASS', approvalReference: 'owner-approval-002',
+});
+assert.equal(hardened.status, 'IN_PROGRESS');
+assert.equal(currentPhase(hardened), 'RETEST');
 
 console.log('FORTRESS recursive onion-cycle tests: PASS');
