@@ -84,7 +84,7 @@ export interface BuildJob {
 
 export interface BuilderStore {
   /** The store instance is created per authenticated tenant scope. */
-  readonly tenantId?: string;
+  readonly tenantId: string;
   getProject(id: string): Promise<BuilderProject | null>;
   saveProject(project: BuilderProject): Promise<void>;
   getJob(id: string): Promise<BuildJob | null>;
@@ -141,7 +141,7 @@ export class NativeBuilderCore {
     if (!input.id.trim() || !input.name.trim()) {
       throw new BuilderError("Project id and name are required.", "INVALID_PROJECT");
     }
-    if (this.store.tenantId && input.tenantId && input.tenantId !== this.store.tenantId) {
+    if (input.tenantId && input.tenantId !== this.store.tenantId) {
       throw new BuilderError("Project tenant does not match the authenticated store scope.", "TENANT_SCOPE_MISMATCH");
     }
     const existing = await this.store.getProject(input.id);
@@ -149,7 +149,7 @@ export class NativeBuilderCore {
     const now = this.clock.now();
     const project: BuilderProject = {
       ...input,
-      tenantId: this.store.tenantId ?? input.tenantId ?? "izakhono-owner",
+      tenantId: this.store.tenantId,
       createdAt: now,
       updatedAt: now,
     };
