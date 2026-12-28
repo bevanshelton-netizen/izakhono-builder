@@ -13,6 +13,7 @@ COPY products/fortress-security/runtime/package.json ./package.json
 RUN npm install --omit=dev --no-audit --no-fund
 COPY --from=build /app/dist ./dist
 COPY products/fortress-security/runtime/server.mjs ./server.mjs
+COPY products/fortress-security/runtime/session.mjs ./session.mjs
 USER node
 EXPOSE 8092
 CMD ["node","server.mjs"]
