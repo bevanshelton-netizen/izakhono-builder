@@ -70,7 +70,7 @@ export function reopenLayers(c: AssuranceCycle, ids: number[], reason: string, n
   if (!reason.trim() || !ids.length || ids.some(id => !valid(id))) throw new AssuranceCycleError("Reason and valid impacted layer IDs are required.");
   const at = time(now); let next = c;
   for (const id of [...new Set(ids)].sort((a,b) => a-b)) {
-    const old = next.layers[id - 1], layer = { ...old, status: "NEEDS_REVISIT" as const, evidence: old.evidence.filter(item => item.kind !== "retest"), verifiedAt: undefined, riskAcceptedBy: undefined, lastReviewedAt: at };
+    const old = next.layers[id - 1], layer = { ...old, status: "NEEDS_REVISIT" as const, evidence: old.evidence.filter(item => item.kind === "remediation"), verifiedAt: undefined, riskAcceptedBy: undefined, lastReviewedAt: at };
     next = { ...next, layers: next.layers.map(x => x.layerId === id ? layer : x),
       events: [...next.events, addEvent(next, "LAYER_REOPENED", reason, at, id)] };
   }
