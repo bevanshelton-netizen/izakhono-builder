@@ -94,7 +94,8 @@ class MainActivity : Activity() {
         line("Battery level: ${battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}%")
         section("Applications")
         line("Inventory is read locally. System apps are marked for review, never automatically removed.")
-        val apps = packageManager.getInstalledApplications(0).sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
+        // Include disabled packages so an owner can still find and re-enable an app after disabling it.
+        val apps = packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS).sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
         val userAppCount = apps.count { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
         val systemAppCount = apps.size - userAppCount
         line("Inventory summary: ${apps.size} applications · $userAppCount user-installed · $systemAppCount system/review")
