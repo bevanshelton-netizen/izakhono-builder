@@ -93,7 +93,8 @@ jobs:
               "jarvis_tasks", "jarvis_context_items", "jarvis_task_context",
               "jarvis_action_proposals", "jarvis_proposal_decisions",
               "jarvis_audit_events", "jarvis_conversations", "jarvis_messages",
-              "jarvis_orchestration_runs", "jarvis_orchestration_steps",\n              "jarvis_release_approvals", "jarvis_release_approval_decisions", "jarvis_release_approval_events",
+              "jarvis_orchestration_runs", "jarvis_orchestration_steps",
+              "jarvis_release_approvals", "jarvis_release_approval_decisions", "jarvis_release_approval_events",
           }
           missing = required - tables
           if missing:
