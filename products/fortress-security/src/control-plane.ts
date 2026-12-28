@@ -106,3 +106,5 @@ export * from "./assurance-service.js";
 export * from "./assurance-audit-store.js";
 
 export * from "./assurance-http.js";
+
+export * from "./guardian-signal-verifier.js";
