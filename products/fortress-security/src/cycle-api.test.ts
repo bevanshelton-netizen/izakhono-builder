@@ -11,7 +11,7 @@ class MemoryDatabase implements CycleJournalDatabase {
     const last = tenantRows.at(-1);
     if ((last?.sequence ?? 0) + 1 !== input.expectedSequence || (last?.entryHash ?? '0'.repeat(64)) !== input.previousHash) throw new Error('stale append');
     const row: CycleJournalEntry = { sequence: input.expectedSequence, tenantId: input.tenantId, actor: input.actor,
-      cycleNumber: input.cycleNumber, eventType: input.eventType, state: input.state, occurredAt: input.occurredAt,
+      cycleNumber: input.cycleNumber, eventType: input.eventType, state: input.state, ...(input.evidence ? { evidence: input.evidence } : {}), ...(input.completedCycle ? { completedCycle: input.completedCycle } : {}), occurredAt: input.occurredAt,
       previousHash: input.previousHash, entryHash: input.entryHash };
     this.rows.push(row); return row;
   }
