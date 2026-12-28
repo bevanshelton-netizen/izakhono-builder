@@ -1,10 +1,24 @@
 import { authorize, type FortressPrincipal } from './access-control.js';
-import type { AdvanceInput, FortressLayer } from './onion-cycle.js';
+import { currentLayer, currentPhase, type AdvanceInput, type FortressLayer } from './onion-cycle.js';
 import { FortressCycleService, type CycleServiceResult } from './cycle-service.js';
+
+export interface FortressApprovalVerifier {
+  /** Resolve an approval reference against the authoritative change-control ledger. */
+  verify(input: {
+    tenantId: string;
+    approverPrincipal: FortressPrincipal;
+    layer: FortressLayer;
+    evidenceReference: string;
+    approvalReference: string;
+  }): Promise<boolean>;
+}
 
 /** Authenticated application boundary for FORTRESS cycle operations. */
 export class FortressAuthorizedCycleService {
-  constructor(private readonly cycles: FortressCycleService) {}
+  constructor(
+    private readonly cycles: FortressCycleService,
+    private readonly approvals: FortressApprovalVerifier,
+  ) {}
 
   async status(principal: FortressPrincipal) {
     authorize(principal, principal.tenantId, 'cycle:read');
@@ -18,6 +32,19 @@ export class FortressAuthorizedCycleService {
 
   async advance(principal: FortressPrincipal, input: Omit<AdvanceInput, 'actor'>): Promise<CycleServiceResult> {
     authorize(principal, principal.tenantId, 'cycle:advance');
+    const current = await this.cycles.status(principal.tenantId);
+    if (currentPhase(current) === 'HARDEN') {
+      const approvalReference = input.approvalReference?.trim();
+      if (!approvalReference || !await this.approvals.verify({
+        tenantId: principal.tenantId,
+        approverPrincipal: principal,
+        layer: currentLayer(current),
+        evidenceReference: input.reference,
+        approvalReference,
+      })) {
+        throw new Error('FORTRESS hardening approval could not be independently verified');
+      }
+    }
     return this.cycles.advance(principal.tenantId, { ...input, actor: principal.id });
   }
 
