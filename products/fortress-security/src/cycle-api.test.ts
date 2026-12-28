@@ -32,8 +32,12 @@ let response = await handler(new Request('https://fortress.invalid/api/fortress/
 assert.equal(response.status, 201);
 response = await handler(new Request('https://fortress.invalid/api/fortress/cycle'));
 assert.equal(response.status, 200);
-response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', body: '{' }));
+response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' }));
 assert.equal(response.status, 400);
+response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(33000) }));
+assert.equal(response.status, 413);
+response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://attacker.invalid' }, body: JSON.stringify({ action: 'start' }) }));
+assert.equal(response.status, 403);
 session = viewer;
 response = await handler(new Request('https://fortress.invalid/api/fortress/cycle', { method: 'POST',
   headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'reopen', layer: 'DATA_PROTECTION', reason: 'unauthorized' }) }));
