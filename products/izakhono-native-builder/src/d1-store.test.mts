@@ -56,7 +56,7 @@ assert.equal((await tenantB.getJob("same-job-id"))?.tenantId, "tenant-b");
 await assert.rejects(() => tenantA.saveProject(project("tenant-b")), /does not match D1 store scope/);
 await assert.rejects(() => tenantA.saveJob(job("tenant-b")), /does not match D1 store scope/);
 
-const ownerStore = new D1BuilderStore(db);
+const ownerStore = new D1BuilderStore(db, "izakhono-owner");
 assert.equal(await ownerStore.getProject("same-project-id"), null, "owner scope must not see tenant rows by logical ID");
 const legacyCustomerJob = {
   ...job("izakhono-owner"),
