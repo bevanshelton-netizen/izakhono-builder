@@ -80,6 +80,7 @@ const previewQueue = new NativeBuilderQueue(
   },
   "test-worker",
   () => "2026-12-23T01:00:00.000Z",
+  "tenant-queue-test",
 );
 const previewResult = await previewQueue.processOne();
 assert.equal(previewResult.claimed, true);
