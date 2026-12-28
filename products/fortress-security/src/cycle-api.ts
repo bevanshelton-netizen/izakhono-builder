@@ -81,15 +81,22 @@ export function createFortressCycleHandler(
 
       const action = body.action;
       if (action === 'start') {
+        if (Object.keys(body).some(key => !['action', 'occurredAt'].includes(key)) ||
+            (body.occurredAt !== undefined && typeof body.occurredAt !== 'string')) return json({ error: 'Invalid start payload' }, 400);
         const result = typeof body.occurredAt === 'string' ? await cycles.start(principal, body.occurredAt) : await cycles.start(principal);
         return json({ result }, 201);
       }
       if (action === 'advance') {
+        if (Object.keys(body).some(key => !['action', 'input'].includes(key))) return json({ error: 'Unexpected advance payload field' }, 400);
         const input = body.input;
         if (!input || typeof input !== 'object' || Array.isArray(input)) return json({ error: 'input object required' }, 400);
         const candidate = input as Record<string, unknown>;
-        if (typeof candidate.reference !== 'string' || typeof candidate.occurredAt !== 'string' ||
-            !['PASS', 'FAIL', 'OBSERVED'].includes(String(candidate.result))) {
+        if (typeof candidate.reference !== 'string' || !candidate.reference.trim() || candidate.reference.length > 500 ||
+            typeof candidate.occurredAt !== 'string' || candidate.occurredAt.length > 64 ||
+            !['PASS', 'FAIL', 'OBSERVED'].includes(String(candidate.result)) ||
+            (candidate.approvalReference !== undefined && typeof candidate.approvalReference !== 'string') ||
+            (candidate.dependenciesVerified !== undefined && typeof candidate.dependenciesVerified !== 'boolean') ||
+            (candidate.notes !== undefined && (typeof candidate.notes !== 'string' || candidate.notes.length > 2000))) {
           return json({ error: 'Invalid phase evidence payload' }, 400);
         }
         const allowed = new Set(['reference', 'occurredAt', 'result', 'approvalReference', 'dependenciesVerified', 'notes']);
@@ -106,8 +113,10 @@ export function createFortressCycleHandler(
         return json({ result });
       }
       if (action === 'reopen') {
-        if (typeof body.layer !== 'string' || !FORTRESS_LAYERS.includes(body.layer as FortressLayer) ||
-            typeof body.reason !== 'string') return json({ error: 'Valid layer and reason required' }, 400);
+        if (Object.keys(body).some(key => !['action', 'layer', 'reason', 'occurredAt'].includes(key)) ||
+            typeof body.layer !== 'string' || !FORTRESS_LAYERS.includes(body.layer as FortressLayer) ||
+            typeof body.reason !== 'string' || body.reason.trim().length < 8 || body.reason.length > 1000 ||
+            (body.occurredAt !== undefined && typeof body.occurredAt !== 'string')) return json({ error: 'Valid layer, reason and timestamp required' }, 400);
         const result = typeof body.occurredAt === 'string'
           ? await cycles.reopen(principal, body.layer as FortressLayer, body.reason, body.occurredAt)
           : await cycles.reopen(principal, body.layer as FortressLayer, body.reason);
