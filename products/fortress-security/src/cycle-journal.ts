@@ -157,13 +157,16 @@ export class PostgresCycleJournal implements CycleJournal {
   async append(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash'>): Promise<CycleJournalEntry> {
     assertTenant(input.tenantId);
     if (!input.actor?.trim()) throw new Error('A verified journal actor is required');
+    const occurredAtMs = Date.parse(input.occurredAt);
+    if (!Number.isFinite(occurredAtMs)) throw new Error('A valid journal timestamp is required');
+    const normalizedInput = { ...input, occurredAt: new Date(occurredAtMs).toISOString() };
     const existing = await this.database.listCycleEntries(input.tenantId);
     const last = existing.at(-1);
     const expectedSequence = (last?.sequence ?? 0) + 1;
     const previousHash = last?.entryHash ?? GENESIS;
-    const unsigned = { ...input, sequence: expectedSequence, previousHash };
+    const unsigned = { ...normalizedInput, sequence: expectedSequence, previousHash };
     return this.database.appendCycleEntry({
-      ...input, expectedSequence, previousHash, entryHash: digest(unsigned),
+      ...normalizedInput, expectedSequence, previousHash, entryHash: digest(unsigned),
     });
   }
 
