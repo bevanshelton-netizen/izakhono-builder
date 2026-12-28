@@ -45,7 +45,7 @@ export class NativeBuilderQueue {
   async processOne(): Promise<{ claimed: false } | { claimed: true; jobId: string; status: "succeeded" | "failed"; summary: string }> {
     const stamp = this.now();
     const row = await this.db.prepare(
-      "SELECT id, payload_json FROM native_builder_jobs WHERE status = 'queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) AND COALESCE(json_extract(payload_json, '$.tenantId'), 'izakhono-owner') = ?1 ORDER BY created_at LIMIT 1",
+      "SELECT id, payload_json FROM native_builder_jobs WHERE status = 'queued' AND (requires_approval = 0 OR approved_by IS NOT NULL) AND COALESCE(json_extract(payload_json, '$.tenantId'), json_extract(payload_json, '$.platformStack.tenantId'), 'izakhono-owner') = ?1 ORDER BY created_at LIMIT 1",
     ).bind(this.tenantId).first<{ id: string; payload_json: string }>();
     if (!row) return { claimed: false };
 
@@ -55,7 +55,7 @@ export class NativeBuilderQueue {
     if (claim.meta?.changes !== 1) return { claimed: false };
 
     const job = JSON.parse(row.payload_json) as QueueJob;
-    if ((job.tenantId ?? "izakhono-owner") !== this.tenantId) return { claimed: false };
+    if ((job.tenantId ?? job.platformStack?.tenantId ?? "izakhono-owner") !== this.tenantId) return { claimed: false };
     let outcome: { ok: boolean; summary: string; checks: Array<{ name: string; passed: boolean; detail: string }> };
     if (job.platformStack?.readiness === "blocked") {
       outcome = {
