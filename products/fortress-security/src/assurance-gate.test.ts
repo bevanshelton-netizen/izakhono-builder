@@ -11,10 +11,12 @@ await assert.rejects(()=>gate.authorize({...base,principal:analyst,action:"risk_
 await assert.rejects(()=>gate.authorize({...base,principal:owner,action:"risk_accept",riskAcceptedBy:"someone-else"}),/authenticated OWNER/);
 const accepted=await gate.authorize({...base,principal:owner,action:"risk_accept",riskAcceptedBy:owner.id,evidenceDigest:"a".repeat(64)});
 assert.equal(accepted.authorized,true);
+await assert.rejects(()=>gate.authorize({...base,principal:owner,action:"manage",evidenceDigest:"bad"}),/SHA-256/);
 await assert.rejects(()=>gate.authorize({...base,principal:{...owner,tenantId:"tenant-b"},action:"manage"}),/cross-tenant/);
-assert.equal(events.length,5);
+assert.equal(events.length,6);
 assert.equal(events[1].outcome,"DENIED");
 assert.equal(events[2].outcome,"DENIED");
+assert.equal(events[4].outcome,"DENIED");
 const failing=createFortressAssuranceGate({append:async()=>{throw new Error("audit unavailable");}});
 await assert.rejects(()=>failing.authorize({...base,principal:owner,action:"manage"}),/audit unavailable/);
 console.log("FORTRESS assurance authorization tests passed.");
