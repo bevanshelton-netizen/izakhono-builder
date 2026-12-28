@@ -68,3 +68,12 @@ The native Builder persistence adapter now binds each instance to one trusted te
 The application core copies the trusted store scope onto newly registered projects, verifies that every build request matches both the owning project's tenant and the adapter scope, and copies that tenant boundary onto the resulting build job. Tenant scope is not accepted as authority from a browser field. Runtime integration must construct the store only after authenticating the caller and resolving membership on the server.
 
 Queue workers are also tenant-bound. A worker claims only jobs whose persisted tenant scope matches its configured scope, including a compatibility fallback for older jobs whose tenant is embedded in the platform plan. Queue updates and execution evidence use the durable storage key, not the public logical job ID. This is an application-level isolation control; production rollout still requires the surrounding authentication/membership layer, database access policy, and FORTRESS tests to be independently verified.
+
+
+## Authenticated tenant runtime binding
+
+The Builder customer identity layer now has an explicit organization-tenant membership contract. Migration `0033_builder_tenant_memberships.sql` creates tenant and membership records with owner/admin/member/viewer roles and active/suspended/revoked states. A verified active customer with an active IZAKHONO Builder subscription can create a tenant and receives its initial owner membership. A customer may belong to multiple tenants; the requested tenant ID is only a selector and is never treated as proof of access.
+
+`resolveCustomerTenantScope` checks the verified customer identity against an active membership and active tenant. `createTenantScopedBuilderRuntime` performs that membership check before it constructs a D1-backed store and Native Builder core. The durable store requires an explicit tenant ID; the runtime factory supplies only the tenant ID returned by the membership query. Callers must first resolve the session using `resolveCustomerSession`, then invoke the runtime factory with that verified identity and the selected tenant. No customer-controlled tenant identifier may be used to construct the store directly.
+
+This establishes the server-side application boundary. The migration must still be applied to the target database, the customer session flow must call the runtime factory for tenant operations, and database-level access policies/FORTRESS checks must be verified before commercial customer traffic is enabled.
