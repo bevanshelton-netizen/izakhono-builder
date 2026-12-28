@@ -61,7 +61,8 @@ export function createEd25519SessionResolver({ jwks, issuer, audience, clock = (
           typeof claims.sub !== 'string' || !claims.sub.trim() || typeof claims.tenant_id !== 'string' ||
           !claims.tenant_id.trim() || !['OWNER', 'SECURITY_ADMIN', 'ANALYST', 'VIEWER'].includes(claims.role)) return null;
       if (claims.sub.length > 200 || claims.tenant_id.length > 200 || claims.jti.length > 200) return null;
-      if (await isRevoked(claims.jti, claims.tenant_id)) return null;
+      try { if (await isRevoked(claims.jti, claims.tenant_id)) return null; }
+      catch { return null; }
       return { id: claims.sub, tenantId: claims.tenant_id, role: claims.role, active: true };
     },
   };
