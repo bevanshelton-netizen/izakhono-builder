@@ -204,15 +204,22 @@ export async function createCustomerTenant(
 export async function listCustomerTenantMemberships(
   db: CustomerAuthDB,
   identity: CustomerIdentity,
+  now = new Date(),
 ): Promise<CustomerTenantMembership[]> {
   if (identity.status !== "active" || !identity.id) return [];
   const result = await db.prepare(
     `SELECT t.id AS tenant_id,t.name AS tenant_name,m.role
      FROM builder_tenant_memberships m
      JOIN builder_tenants t ON t.id=m.tenant_id
+     JOIN builder_customers c ON c.id=m.customer_id AND c.status='active'
      WHERE m.customer_id=? AND m.status='active' AND t.status='active'
+       AND EXISTS (
+         SELECT 1 FROM builder_subscriptions s
+         WHERE s.customer_id=t.owner_customer_id AND s.status='active'
+           AND (s.current_period_end IS NULL OR s.current_period_end>?)
+       )
      ORDER BY t.created_at,t.id`,
-  ).bind(identity.id).all<CustomerTenantMembership>();
+  ).bind(identity.id, now.toISOString()).all<CustomerTenantMembership>();
   return result.results || [];
 }
 
@@ -224,14 +231,21 @@ export async function resolveCustomerTenantScope(
   db: CustomerAuthDB,
   identity: CustomerIdentity,
   tenantId: string,
+  now = new Date(),
 ): Promise<CustomerTenantMembership | null> {
   if (identity.status !== "active" || !identity.id || !tenantId.trim()) return null;
   return db.prepare(
     `SELECT t.id AS tenant_id,t.name AS tenant_name,m.role
      FROM builder_tenant_memberships m
      JOIN builder_tenants t ON t.id=m.tenant_id
+     JOIN builder_customers c ON c.id=m.customer_id AND c.status='active'
      WHERE m.customer_id=? AND m.tenant_id=?
        AND m.status='active' AND t.status='active'
+       AND EXISTS (
+         SELECT 1 FROM builder_subscriptions s
+         WHERE s.customer_id=t.owner_customer_id AND s.status='active'
+           AND (s.current_period_end IS NULL OR s.current_period_end>?)
+       )
      LIMIT 1`,
-  ).bind(identity.id, tenantId).first<CustomerTenantMembership>();
+  ).bind(identity.id, tenantId, now.toISOString()).first<CustomerTenantMembership>();
 }
