@@ -46,21 +46,21 @@ ALTER TABLE fortress_assurance_snapshots FORCE ROW LEVEL SECURITY;
 ALTER TABLE fortress_assurance_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fortress_assurance_events FORCE ROW LEVEL SECURITY;
 
-DO $
+DO $policy$
 BEGIN
   CREATE POLICY fortress_assurance_cycles_tenant ON fortress_assurance_cycles
     USING (tenant_id = current_setting('izakhono.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $policy$;
-DO $
+DO $policy$
 BEGIN
   CREATE POLICY fortress_assurance_snapshots_tenant ON fortress_assurance_snapshots
     USING (tenant_id = current_setting('izakhono.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $policy$;
-DO $
+DO $policy$
 BEGIN
   CREATE POLICY fortress_assurance_events_tenant ON fortress_assurance_events
     USING (tenant_id = current_setting('izakhono.tenant_id', true))
