@@ -18,13 +18,17 @@ export interface CycleServiceResult {
 export class FortressCycleService {
   constructor(private readonly journal: CycleJournal) {}
 
-  async start(tenantId: string, occurredAt = new Date().toISOString()): Promise<CycleServiceResult> {
+  async start(tenantId: string, occurredAt = new Date().toISOString(), actor = 'SYSTEM:INITIALIZE'): Promise<CycleServiceResult> {
     const verified = await this.journal.verify(tenantId);
     if (!verified.valid) throw new Error(`FORTRESS journal integrity failure: ${verified.reason}`);
     const entries = await this.journal.read(tenantId);
     if (entries.length) throw new Error('FORTRESS cycle already exists for this tenant');
     const state = createOnionCycle(occurredAt);
-    return this.record(tenantId, null, state, 'SYSTEM:INITIALIZE', occurredAt);
+    return this.record(tenantId, null, state, actor, occurredAt);
+  }
+
+  async status(tenantId: string): Promise<OnionCycleState> {
+    return this.latestVerifiedState(tenantId);
   }
 
   async advance(tenantId: string, input: AdvanceInput): Promise<CycleServiceResult> {
