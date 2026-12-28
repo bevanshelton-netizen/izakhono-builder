@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { NativeBuilderCore, MemoryBuilderStore, type BuilderClock } from "./index.js";
+import { NativeBuilderCore, MemoryBuilderStore, type BuilderClock } from "./index.ts";
 
 const store = new MemoryBuilderStore();
 let sequence = 0;
