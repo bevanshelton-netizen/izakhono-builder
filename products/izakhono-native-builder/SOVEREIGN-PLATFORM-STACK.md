@@ -59,3 +59,12 @@ Owners can retrieve the structured blueprint and preview files through `GET /api
 
 ## NODE identity
 **NODE01 IS SOFTWARE.** It is the stable logical IZAKHONO software identity. Execution environments are separate, replaceable substrates. This platform stack must never redefine NODE01 as a server, machine, host or hardware resource.
+
+
+## Tenant-scoped durable Builder storage
+
+The native Builder persistence adapter now binds each instance to one trusted tenant scope supplied by the authenticated server runtime. Project and job records are stored under deterministic, URL-encoded tenant namespace keys, so identical logical project/job IDs in different tenants occupy different durable records. Payloads carry the tenant identifier; writes that attempt to cross the adapter's tenant boundary are rejected. The owner scope is explicit as `izakhono-owner`; legacy unscoped records are readable only through that owner scope, never through a customer tenant adapter.
+
+The application core copies the trusted store scope onto newly registered projects, verifies that every build request matches both the owning project's tenant and the adapter scope, and copies that tenant boundary onto the resulting build job. Tenant scope is not accepted as authority from a browser field. Runtime integration must construct the store only after authenticating the caller and resolving membership on the server.
+
+Queue workers are also tenant-bound. A worker claims only jobs whose persisted tenant scope matches its configured scope, including a compatibility fallback for older jobs whose tenant is embedded in the platform plan. Queue updates and execution evidence use the durable storage key, not the public logical job ID. This is an application-level isolation control; production rollout still requires the surrounding authentication/membership layer, database access policy, and FORTRESS tests to be independently verified.
