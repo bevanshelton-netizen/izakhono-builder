@@ -5,8 +5,8 @@ export class PostgresAssuranceAuditStore {
   constructor(private readonly pool: PgPoolLike) {}
 
   async append(event: AuditEvent): Promise<void> {
-    if (!event.id.trim() || !event.tenantId.trim() || !event.principalId.trim() ||
-        !event.action.trim() || !event.resource.trim()) {
+    if (!/^[a-f0-9]{24}$/i.test(event.id) || !event.tenantId.trim() || !event.principalId.trim() ||
+        !event.action.trim() || !event.resource.trim() || !Number.isFinite(Date.parse(event.occurredAt))) {
       throw new Error("FORTRESS assurance audit event is incomplete.");
     }
     if (event.evidenceDigest && !/^[a-f0-9]{64}$/i.test(event.evidenceDigest)) {
