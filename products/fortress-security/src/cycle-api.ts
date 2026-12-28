@@ -43,7 +43,7 @@ export function createFortressCycleHandler(
 
       const action = body.action;
       if (action === 'start') {
-        const result = await cycles.start(principal, typeof body.occurredAt === 'string' ? body.occurredAt : undefined);
+        const result = typeof body.occurredAt === 'string' ? await cycles.start(principal, body.occurredAt) : await cycles.start(principal);
         return json({ result }, 201);
       }
       if (action === 'advance') {
@@ -70,8 +70,9 @@ export function createFortressCycleHandler(
       if (action === 'reopen') {
         if (typeof body.layer !== 'string' || !FORTRESS_LAYERS.includes(body.layer as FortressLayer) ||
             typeof body.reason !== 'string') return json({ error: 'Valid layer and reason required' }, 400);
-        const result = await cycles.reopen(principal, body.layer as FortressLayer, body.reason,
-          typeof body.occurredAt === 'string' ? body.occurredAt : undefined);
+        const result = typeof body.occurredAt === 'string'
+          ? await cycles.reopen(principal, body.layer as FortressLayer, body.reason, body.occurredAt)
+          : await cycles.reopen(principal, body.layer as FortressLayer, body.reason);
         return json({ result });
       }
       return json({ error: 'Unknown action' }, 400);
