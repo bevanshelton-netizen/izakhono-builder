@@ -26,6 +26,7 @@ function fixture({ identity = principal, changes = [1, 1, 1], rows = [] } = {}) 
           const call = { sql, values };
           calls.push(call);
           return {
+            sql, values,
             async all() { return { results: rows }; },
             async first() { return { tenant_id: "tenant-a", platform_id: "platform-a", status: "proposed", expires_at: new Date(now + 60_000).toISOString() }; },
             async run() { return { meta: { changes: 1 } }; }
@@ -56,9 +57,10 @@ test("creates a release approval only for an authenticated owner in the exact te
   assert.equal(result.status, "proposed");
   assert.equal(result.execution, "not-performed");
   assert.deepEqual(f.authCalls[0], { tenantId: "tenant-a", platformId: "platform-a", action: "jarvis.release_approval.create" });
-  assert.equal(f.calls[0].batch.length, 2);
-  assert.match(f.calls[0].batch[0].sql, /INSERT INTO jarvis_release_approvals/);
-  assert.match(f.calls[0].batch[1].sql, /INSERT INTO jarvis_release_approval_events/);
+  const batch = f.calls.find(call => call.batch)?.batch;
+  assert.equal(batch.length, 2);
+  assert.match(batch[0].sql, /INSERT INTO jarvis_release_approvals/);
+  assert.match(batch[1].sql, /INSERT INTO jarvis_release_approval_events/);
 });
 
 test("rejects a non-owner and cross-tenant/platform approval proposal", async () => {
