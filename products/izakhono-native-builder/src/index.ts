@@ -167,6 +167,12 @@ export class NativeBuilderCore {
       throw new BuilderError("Instruction and requester are required.", "INVALID_REQUEST");
     }
 
+    const projectTenantId = project.tenantId ?? "izakhono-owner";
+    const effectiveTenantId = input.tenantId ?? this.store.tenantId;
+    const requestedTenantId = effectiveTenantId ?? "izakhono-owner";
+    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
+      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
+    }
     if ((input.tenantId && !input.applicationKind) || (input.applicationKind && !effectiveTenantId)) {
       throw new BuilderError(
         "A trusted tenant scope and application kind must be supplied together.",
@@ -174,12 +180,6 @@ export class NativeBuilderCore {
       );
     }
 
-    const projectTenantId = project.tenantId ?? "izakhono-owner";
-    const effectiveTenantId = input.tenantId ?? this.store.tenantId;
-    const requestedTenantId = effectiveTenantId ?? "izakhono-owner";
-    if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
-      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
-    }
     const applicationBlueprint = effectiveTenantId && input.applicationKind
       ? createApplicationBlueprint({
           applicationId: input.projectId,
@@ -199,7 +199,7 @@ export class NativeBuilderCore {
     const platformStack = effectiveTenantId && input.applicationKind && applicationBlueprint
       ? createPlatformStackPlan({
           applicationId: input.projectId,
-          tenantId: input.tenantId,
+          tenantId: effectiveTenantId,
           kind: input.applicationKind,
           features: applicationBlueprint.platformFeatures,
           // This value comes only from the trusted server-side capability resolver.
