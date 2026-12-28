@@ -80,14 +80,14 @@ export function applyGuardianSignal(c: AssuranceCycle, signal: { id: string; sum
   if (!signal.id?.trim() || !/^[a-f0-9]{64}$/i.test(signal.digest) || !signal.summary?.trim()) {
     throw new AssuranceCycleError("GUARDIAN signal ID, digest and summary are required.");
   }
-  if (cycle.layers.some(layer => layer.evidence.some(item => item.kind === "guardian-event" && item.id === signal.id))) {
+  if (cycle.events.some(event => event.type === "GUARDIAN_SIGNAL" && event.detail.startsWith(signal.id + "|"))) {
     throw new AssuranceCycleError("Duplicate GUARDIAN signal rejected.");
   }
   const at = time(signal.now);
   let next = reopenLayers(c, signal.affectedLayerIds, "GUARDIAN: " + signal.summary, at);
   next = { ...next, layers: next.layers.map(layer => signal.affectedLayerIds.includes(layer.layerId)
     ? { ...layer, evidence: [...layer.evidence, { id: signal.id, kind: "guardian-event", digest: signal.digest, recordedAt: at, summary: signal.summary }] } : layer),
-    events: [...next.events, addEvent(next, "GUARDIAN_SIGNAL", signal.summary, at)] };
+    events: [...next.events, addEvent(next, "GUARDIAN_SIGNAL", signal.id + "|" + signal.summary, at)] };
   return next;
 }
 export function advanceCycle(c: AssuranceCycle, now?: string): AssuranceCycle {
