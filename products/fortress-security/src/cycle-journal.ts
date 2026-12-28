@@ -4,6 +4,7 @@ import type { OnionCycleState } from './onion-cycle.js';
 export interface CycleJournalEntry {
   sequence: number;
   tenantId: string;
+  actor: string;
   cycleNumber: number;
   eventType: 'CYCLE_CREATED' | 'PHASE_RECORDED' | 'LAYER_REOPENED' | 'CYCLE_COMPLETED';
   state: OnionCycleState;
@@ -63,6 +64,7 @@ export interface PgPool {
 }
 interface JournalRow {
   tenant_id: string;
+  actor_id: string;
   sequence: string | number;
   cycle_number: number;
   event_type: CycleJournalEntry['eventType'];
@@ -97,10 +99,10 @@ export class PostgresCycleJournalDatabase implements CycleJournalDatabase {
       }
       const inserted = await client.query<JournalRow>(
         `INSERT INTO fortress_cycle_journal
-          (tenant_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash)
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)
-         RETURNING tenant_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash`,
-        [input.tenantId, input.expectedSequence, input.cycleNumber, input.eventType, input.occurredAt,
+          (tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+         RETURNING tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash`,
+        [input.tenantId, input.actor, input.expectedSequence, input.cycleNumber, input.eventType, input.occurredAt,
           JSON.stringify(input.state), input.previousHash, input.entryHash],
       );
       await client.query('COMMIT');
@@ -120,7 +122,7 @@ export class PostgresCycleJournalDatabase implements CycleJournalDatabase {
       await client.query('BEGIN READ ONLY');
       await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
       const result = await client.query<JournalRow>(
-        'SELECT tenant_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash FROM fortress_cycle_journal WHERE tenant_id = $1 ORDER BY sequence ASC',
+        'SELECT tenant_id, actor_id, sequence, cycle_number, event_type, occurred_at, state_json, previous_hash, entry_hash FROM fortress_cycle_journal WHERE tenant_id = $1 ORDER BY sequence ASC',
         [tenantId],
       );
       await client.query('COMMIT');
@@ -139,6 +141,7 @@ function mapRow(row: JournalRow): CycleJournalEntry {
   return {
     sequence: Number(row.sequence),
     tenantId: row.tenant_id,
+    actor: row.actor_id,
     cycleNumber: row.cycle_number,
     eventType: row.event_type,
     state,
@@ -153,6 +156,7 @@ export class PostgresCycleJournal implements CycleJournal {
 
   async append(input: Omit<CycleJournalEntry, 'sequence' | 'previousHash' | 'entryHash'>): Promise<CycleJournalEntry> {
     assertTenant(input.tenantId);
+    if (!input.actor?.trim()) throw new Error('A verified journal actor is required');
     const existing = await this.database.listCycleEntries(input.tenantId);
     const last = existing.at(-1);
     const expectedSequence = (last?.sequence ?? 0) + 1;
