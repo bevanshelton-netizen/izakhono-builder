@@ -2,6 +2,7 @@
 -- Apply through the IZAKHONO PostgreSQL migration controller, not ad hoc.
 CREATE TABLE IF NOT EXISTS fortress_cycle_journal (
   tenant_id text NOT NULL,
+  actor_id text NOT NULL,
   sequence bigint NOT NULL CHECK (sequence > 0),
   cycle_number integer NOT NULL CHECK (cycle_number > 0),
   event_type text NOT NULL CHECK (event_type IN ('CYCLE_CREATED','PHASE_RECORDED','LAYER_REOPENED','CYCLE_COMPLETED')),
