@@ -107,6 +107,14 @@ services:
       context: ../..
       dockerfile: products/fortress-security/runtime/Dockerfile
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 100
+    mem_limit: 512m
     environment:
       PORT: 8092
       FORTRESS_DATABASE_URL: ${FORTRESS_DATABASE_URL:?set FORTRESS_DATABASE_URL}
