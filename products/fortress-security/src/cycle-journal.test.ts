@@ -14,6 +14,7 @@ class MemoryDatabase implements CycleJournalDatabase {
     const entry: CycleJournalEntry = {
       sequence: input.expectedSequence,
       tenantId: input.tenantId,
+      actor: input.actor,
       cycleNumber: input.cycleNumber,
       eventType: input.eventType,
       state: input.state,
@@ -33,6 +34,7 @@ const journal = new PostgresCycleJournal(db);
 const state = createOnionCycle('2026-12-28T12:00:00.000Z');
 const base = {
   tenantId: 'izakhono-owner',
+  actor: 'test-operator',
   cycleNumber: 1,
   eventType: 'CYCLE_CREATED' as const,
   state,
