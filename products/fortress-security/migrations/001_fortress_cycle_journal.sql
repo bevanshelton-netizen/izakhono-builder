@@ -102,3 +102,21 @@ CREATE POLICY fortress_change_approval_tenant_isolation ON fortress_change_appro
   WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
 REVOKE ALL ON fortress_change_approval_consumptions FROM PUBLIC;
 GRANT SELECT, INSERT ON fortress_change_approval_consumptions TO fortress_runtime;
+
+-- GUARDIAN event IDs are consumed once per tenant. Only verified signed events
+-- can enter this table through the FORTRESS runtime bridge.
+CREATE TABLE IF NOT EXISTS fortress_guardian_event_consumptions (
+  tenant_id text NOT NULL,
+  event_id text NOT NULL,
+  consumed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, event_id)
+);
+ALTER TABLE fortress_guardian_event_consumptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_guardian_event_consumptions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS fortress_guardian_event_tenant_isolation ON fortress_guardian_event_consumptions;
+CREATE POLICY fortress_guardian_event_tenant_isolation ON fortress_guardian_event_consumptions
+  FOR ALL
+  USING (tenant_id = current_setting('app.tenant_id', true))
+  WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+REVOKE ALL ON fortress_guardian_event_consumptions FROM PUBLIC;
+GRANT SELECT, INSERT ON fortress_guardian_event_consumptions TO fortress_runtime;
