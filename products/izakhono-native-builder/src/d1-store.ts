@@ -31,17 +31,21 @@ export class D1BuilderStore implements BuilderStore {
     let row = await this.db.prepare(
       "SELECT payload_json FROM native_builder_projects WHERE id = ?1",
     ).bind(key).first<{ payload_json: string }>();
+    let legacyRecord = false;
     // Owner-only compatibility for records created before tenant-keyed storage.
     if (!row && this.tenantId === "izakhono-owner") {
       row = await this.db.prepare(
         "SELECT payload_json FROM native_builder_projects WHERE id = ?1",
       ).bind(id).first<{ payload_json: string }>();
+      legacyRecord = Boolean(row);
     }
     if (!row) return null;
     const project = parsePayload<BuilderProject>(row.payload_json, "project");
     const storedTenant = project.tenantId ?? "izakhono-owner";
     if (storedTenant !== this.tenantId) return null;
-    return { ...project, tenantId: this.tenantId };
+    const scopedProject = { ...project, tenantId: this.tenantId };
+    if (legacyRecord) await this.saveProject(scopedProject);
+    return scopedProject;
   }
 
   async saveProject(project: BuilderProject): Promise<void> {
