@@ -129,13 +129,13 @@ export function advanceOnionCycle(
     cycleNumber: state.cycleNumber,
     layer,
     phase,
-    reference: input.reference.trim(),
+    reference: sanitizeAuditText(input.reference.trim()),
     actor: input.actor.trim(),
     occurredAt: input.occurredAt,
     result: input.result,
-    ...(input.approvalReference ? { approvalReference: input.approvalReference } : {}),
+    ...(input.approvalReference ? { approvalReference: sanitizeAuditText(input.approvalReference) } : {}),
     ...(input.dependenciesVerified !== undefined ? { dependenciesVerified: input.dependenciesVerified } : {}),
-    ...(input.notes ? { notes: input.notes } : {}),
+    ...(input.notes ? { notes: sanitizeAuditText(input.notes) } : {}),
   };
   const next = { ...state, evidence: [...state.evidence, evidence], status: blocked ? 'BLOCKED' as const : 'IN_PROGRESS' as const };
   if (blocked) return next;
@@ -187,8 +187,17 @@ export function reopenLayer(
     phaseIndex: 0,
     status: 'IN_PROGRESS',
     reopenCount: state.reopenCount + 1,
-    lastReopenReason: reason.trim(),
+    lastReopenReason: sanitizeAuditText(reason.trim()),
   };
+}
+
+function sanitizeAuditText(value: string): string {
+  return value
+    .replace(/\\bBearer\\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/\\b(authorization|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token)\\b(\\s*[:=]\\s*)[^\\s,;]+/gi, '$1$2[REDACTED]')
+    .replace(/([?&](?:token|key|secret|password|auth|signature)=)[^&#\\s]*/gi, '$1[REDACTED]')
+    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b/g, '[REDACTED_JWT]')
+    .replace(/\\bAKIA[0-9A-Z]{16}\\b/g, '[REDACTED_ACCESS_KEY]');
 }
 
 function assertTimestamp(value: string): void {
