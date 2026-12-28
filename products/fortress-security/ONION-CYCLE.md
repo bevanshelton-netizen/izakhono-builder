@@ -40,7 +40,7 @@ A newly discovered issue may invalidate an earlier layer. FORTRESS must reopen t
 7. **DOCUMENT** — preserve findings, change references, test outputs, timestamps, actors, residual risk and evidence digests.
 8. **VERIFY** — an authorized verifier confirms the evidence is complete, the fix is effective and dependencies are verified.
 
-A phase cannot be skipped. TEST, RETEST and VERIFY require a passing result. HARDEN requires a separate approval reference. Final VERIFY requires dependency verification.
+A phase cannot be skipped. Failed TEST, RETEST, HARDEN or VERIFY attempts are written to the evidence journal and leave the cycle BLOCKED at that phase; a later passing retry is required to advance. HARDEN also requires a separate approval reference. Final VERIFY requires dependency verification.
 
 ## 4. Reopening and cross-layer effects
 
