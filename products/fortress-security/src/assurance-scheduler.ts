@@ -16,6 +16,7 @@ export interface AssuranceJobInput {
   runId: string;
   now?: string;
 }
+export type AssuranceJobAuthenticator = (input: AssuranceJobInput) => Promise<FortressPrincipal | null>;
 export interface AssuranceJobResult {
   ok: true;
   runId: string;
@@ -33,16 +34,17 @@ export async function runFortressAssuranceScheduledJob(
   service: FortressAssuranceService,
   assessor: LayerAssessor,
   input: AssuranceJobInput,
+  authenticate: AssuranceJobAuthenticator,
 ): Promise<AssuranceJobResult> {
   if (!input.tenantId?.trim() || !input.cycleId?.trim() || !input.runId?.trim()) {
     throw new Error("FORTRESS scheduled job requires tenantId, cycleId and runId.");
   }
-  const principal: FortressPrincipal = {
-    id: "izakhono-scheduler:" + input.runId,
-    tenantId: input.tenantId,
-    role: "ASSURANCE_WORKER",
-    active: true,
-  };
+  if (typeof authenticate !== "function") throw new Error("Trusted IZAKHONO Scheduler run authenticator is required.");
+  const principal = await authenticate(input);
+  if (!principal?.active || principal.role !== "ASSURANCE_WORKER" ||
+      principal.tenantId !== input.tenantId || !principal.id?.trim()) {
+    throw new Error("FORTRESS rejected an unauthenticated or cross-tenant scheduler run.");
+  }
   let cycle = await service.readCycle(principal,input.tenantId,input.cycleId);
   if (!cycle) cycle = await service.startCycle(principal,input.tenantId,input.cycleId,input.now);
   if (cycle.status === "COMPLETED") {
