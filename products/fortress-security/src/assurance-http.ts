@@ -116,7 +116,8 @@ export function createFortressAssuranceHttpHandler(
       return response({ok:false,error:"Method not allowed."},405);
     } catch(error) {
       const message=error instanceof Error?error.message:"FORTRESS request failed.";
-      const status=statusFor(error);\n      return response({ok:false,error:status===500?"FORTRESS operation failed.":message},status);
+      const status=statusFor(error);
+      return response({ok:false,error:status===500?"FORTRESS operation failed.":message},status);
     }
   };
 }
