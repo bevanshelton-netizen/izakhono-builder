@@ -26,38 +26,43 @@ function audienceMatches(value, expected) {
   return value === expected || (Array.isArray(value) && value.includes(expected));
 }
 
-export function createEd25519SessionResolver({ jwks, issuer, audience, clock = () => Date.now() }) {
+export function verifyEd25519Jwt(token, jwks, issuer, audience, { clock = () => Date.now(), maxLifetimeSeconds = 900 } = {}) {
+  if (typeof token !== 'string' || token.length > 16_384) return null;
+  try {
+    const [encodedHeader, encodedClaims, encodedSignature, extra] = token.split('.');
+    if (!encodedHeader || !encodedClaims || !encodedSignature || extra !== undefined) return null;
+    const header = decodeJson(encodedHeader);
+    const claims = decodeJson(encodedClaims);
+    if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
+    const key = jwks[header.kid];
+    if (!key) return null;
+    const signature = Buffer.from(encodedSignature, 'base64url');
+    const signed = Buffer.from(encodedHeader + '.' + encodedClaims, 'utf8');
+    if (!verifySignature(null, signed, key, signature)) return null;
+    const now = Math.floor(clock() / 1000);
+    if (claims.iss !== issuer || !audienceMatches(claims.aud, audience)) return null;
+    if (!Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + maxLifetimeSeconds) return null;
+    if (!Number.isInteger(claims.iat) || claims.iat > now + 30 || claims.iat < now - maxLifetimeSeconds) return null;
+    if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > now + 30)) return null;
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+export function createEd25519SessionResolver({ jwks, issuer, audience, clock = () => Date.now(), isRevoked = async () => false }) {
   if (!jwks || !issuer || !audience) throw new Error('FORTRESS_SESSION_VERIFIER_CONFIGURATION_REQUIRED');
   return {
     async resolve(request) {
       const authorization = request.headers.get('authorization') || '';
       if (!authorization.startsWith('Bearer ')) return null;
-      const token = authorization.slice(7);
-      if (token.length > 16_384) return null;
-      try {
-        const [encodedHeader, encodedClaims, encodedSignature, extra] = token.split('.');
-        if (!encodedHeader || !encodedClaims || !encodedSignature || extra !== undefined) return null;
-        const header = decodeJson(encodedHeader);
-        const claims = decodeJson(encodedClaims);
-        if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
-        const key = jwks[header.kid];
-        if (!key) return null;
-        const signature = Buffer.from(encodedSignature, 'base64url');
-        const signed = Buffer.from(encodedHeader + '.' + encodedClaims, 'utf8');
-        if (!verifySignature(null, signed, key, signature)) return null;
-        const now = Math.floor(clock() / 1000);
-        if (claims.iss !== issuer || !audienceMatches(claims.aud, audience)) return null;
-        if (!Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 900) return null;
-        if (!Number.isInteger(claims.iat) || claims.iat > now + 30 || claims.iat < now - 900) return null;
-        if (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > now + 30)) return null;
-        if (claims.active !== true || typeof claims.sub !== 'string' || !claims.sub.trim() ||
-            typeof claims.tenant_id !== 'string' || !claims.tenant_id.trim() ||
-            !['OWNER', 'SECURITY_ADMIN', 'ANALYST', 'VIEWER'].includes(claims.role)) return null;
-        if (claims.sub.length > 200 || claims.tenant_id.length > 200) return null;
-        return { id: claims.sub, tenantId: claims.tenant_id, role: claims.role, active: true };
-      } catch {
-        return null;
-      }
+      const claims = verifyEd25519Jwt(authorization.slice(7), jwks, issuer, audience, { clock, maxLifetimeSeconds: 900 });
+      if (!claims || claims.active !== true || typeof claims.jti !== 'string' || !claims.jti.trim() ||
+          typeof claims.sub !== 'string' || !claims.sub.trim() || typeof claims.tenant_id !== 'string' ||
+          !claims.tenant_id.trim() || !['OWNER', 'SECURITY_ADMIN', 'ANALYST', 'VIEWER'].includes(claims.role)) return null;
+      if (claims.sub.length > 200 || claims.tenant_id.length > 200 || claims.jti.length > 200) return null;
+      if (await isRevoked(claims.jti, claims.tenant_id)) return null;
+      return { id: claims.sub, tenantId: claims.tenant_id, role: claims.role, active: true };
     },
   };
 }
