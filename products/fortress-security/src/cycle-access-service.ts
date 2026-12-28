@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { authorize, type FortressPrincipal } from './access-control.js';
 import { currentLayer, currentPhase, type AdvanceInput, type FortressLayer } from './onion-cycle.js';
 import { FortressCycleService, type CycleServiceResult } from './cycle-service.js';
@@ -44,7 +45,10 @@ export class FortressAuthorizedCycleService {
       })) {
         throw new Error('FORTRESS hardening approval could not be independently verified');
       }
+      const safeReference = `sha256:${createHash('sha256').update(approvalReference).digest('hex')}`;
+      return this.cycles.advance(principal.tenantId, { ...input, approvalReference: safeReference, actor: principal.id });
     }
+    if (input.approvalReference !== undefined) throw new Error('Approval references are accepted only during HARDEN');
     return this.cycles.advance(principal.tenantId, { ...input, actor: principal.id });
   }
 
