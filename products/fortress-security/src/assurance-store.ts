@@ -64,6 +64,7 @@ export class PostgresAssuranceStore {
 
   async loadLatest(tenantId: string, cycleId: string): Promise<AssuranceCycle | null> {
     if (!tenantId.trim() || !cycleId.trim()) throw new Error("Tenant and cycle IDs are required.");
+    if (!(await this.verifyLatestChain(tenantId, cycleId))) throw new Error("FORTRESS assurance snapshot chain is missing or invalid.");
     const result = await this.pool.connect();
     try {
       const row = await result.query<{ state_json: AssuranceCycle }>(
