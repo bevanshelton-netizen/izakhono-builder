@@ -16,7 +16,7 @@ class MembershipDb implements D1Database, CustomerAuthDB {
       bind(...args: unknown[]) { values = args; return this; },
       async first<T>() {
         if (sql.includes("FROM builder_customer_sessions")) {
-          if (values[0] !== "session-token-digest" || self.customerStatus !== "active") return null;
+          if (String(values[0]).length !== 64 || self.customerStatus !== "active") return null;
           return {
             id: "customer-verified", email: "admin@example.test", display_name: "Admin",
             organization: "Verified Tenant", status: "active", session_id: "session-1",
