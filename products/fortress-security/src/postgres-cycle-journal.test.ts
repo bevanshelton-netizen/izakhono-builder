@@ -25,7 +25,7 @@ class MockPostgres implements PgPool {
           const row = {
             tenant_id: values[0], actor_id: values[1], sequence: values[2], cycle_number: values[3],
             event_type: values[4], occurred_at: values[5], state_json: values[6],
-            previous_hash: values[7], entry_hash: values[8],
+            evidence_json: values[7], completed_cycle_json: values[8], previous_hash: values[9], entry_hash: values[10],
           };
           db.rows.push(row);
           return { rows: [row as Row] };
@@ -47,6 +47,7 @@ const input: Parameters<CycleJournalDatabase['appendCycleEntry']>[0] = {
   cycleNumber: 1,
   eventType: 'CYCLE_CREATED',
   state,
+  evidence: { cycleNumber: 1, layer: 'EXTERNAL_EXPOSURE', phase: 'DISCOVER', reference: 'scan-1', actor: 'owner-verified', occurredAt: '2026-12-28T12:00:00.000Z', result: 'OBSERVED' },
   occurredAt: '2026-12-28T12:00:00.000Z',
   expectedSequence: 1,
   previousHash: '0'.repeat(64),
@@ -55,12 +56,14 @@ const input: Parameters<CycleJournalDatabase['appendCycleEntry']>[0] = {
 const entry = await adapter.appendCycleEntry(input);
 assert.equal(entry.sequence, 1);
 assert.equal(entry.actor, 'owner-verified');
+assert.equal(entry.evidence?.reference, 'scan-1');
 assert.ok(pg.statements.some(sql => sql.includes("set_config('app.tenant_id', $1, true)")));
 assert.ok(pg.statements.some(sql => sql.includes('pg_advisory_xact_lock')));
 assert.ok(pg.statements.includes('COMMIT'));
 const rows = await adapter.listCycleEntries('tenant-pg');
 assert.equal(rows.length, 1);
 assert.equal(rows[0].tenantId, 'tenant-pg');
+assert.equal(rows[0].evidence?.reference, 'scan-1');
 await assert.rejects(() => adapter.appendCycleEntry(input), /Concurrent or stale/);
 assert.ok(pg.statements.includes('ROLLBACK'));
 console.log('FORTRESS PostgreSQL adapter contract tests: PASS');
