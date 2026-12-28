@@ -29,7 +29,6 @@ assert.equal(cycle.layers[2].status,"NEEDS_REVISIT");
 await assert.rejects(()=>service.setLayer(analyst,cycle,1,{status:"RISK_ACCEPTED",evidence:[
  {id:"approval",kind:"approval",digest:"b".repeat(64),recordedAt:at,summary:"approved"}
 ],now:at}),/lacks assurance:risk-accept/);
-cycle=await service.startCycle(owner,"tenant-a","cycle-complete",at);
 for(let id=1;id<=12;id++){
  cycle=await service.setLayer(owner,cycle,id,{status:"VERIFIED",evidence:[
   {id:"retest-"+id,kind:"retest",digest:String(id).padStart(64,"0"),recordedAt:at,summary:"pass"}
