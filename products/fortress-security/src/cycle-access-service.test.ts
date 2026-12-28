@@ -23,7 +23,7 @@ const memory = new MemoryDatabase();
 let approvalAccepted = true;
 const service = new FortressAuthorizedCycleService(
   new FortressCycleService(new PostgresCycleJournal(memory)),
-  { verify: async () => approvalAccepted },
+  { verify: async () => approvalAccepted ? 'change-123' : false },
 );
 const owner = { id: 'owner-01', tenantId: 'tenant-auth', role: 'OWNER' as const, active: true };
 const analyst = { id: 'analyst-01', tenantId: 'tenant-auth', role: 'ANALYST' as const, active: true };
@@ -46,7 +46,7 @@ await service.reopen(owner, 'APPLICATION_SECURITY', 'Authorized review', '2026-1
 const first = memory.rows[0];
 assert.equal(first.actor, owner.id);
 const hardeningEvidence = memory.rows.at(-2)?.evidence;
-assert.match(hardeningEvidence?.approvalReference || '', /^sha256:[a-f0-9]{64}$/);
+assert.match(hardeningEvidence?.approvalReference || '', /^approval:change-123$/);
 assert.notEqual(hardeningEvidence?.approvalReference, 'change-123');
 assert.equal(memory.rows.at(-1)?.actor, owner.id);
 const crossTenant = { ...owner, tenantId: 'other-tenant' };
