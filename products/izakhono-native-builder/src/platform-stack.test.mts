@@ -1,5 +1,8 @@
 import { strict as assert } from "node:assert";
-import { createPlatformStackPlan, PlatformStackError, type PlatformServiceId } from "./platform-stack.js";
+import { createRequire } from "node:module";
+import type { PlatformServiceId } from "./platform-stack.js";
+const require = createRequire(import.meta.url);
+const { createPlatformStackPlan, PlatformStackError } = require("./platform-stack.ts") as typeof import("./platform-stack.js");
 const base=createPlatformStackPlan({applicationId:"school-portal",tenantId:"tenant-school-01",kind:"education"});
 assert.equal(base.securityDefaults.tenantIsolation,true);
 assert.equal(base.securityDefaults.privateFiles,true);
