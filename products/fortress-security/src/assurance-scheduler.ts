@@ -70,14 +70,15 @@ export async function runFortressAssuranceScheduledJob(
     throw new Error("FORTRESS layer assessor returned an invalid assessment.");
   }
   const hasUnresolved=assessment.findings.some(f=>f.state==="OPEN"||f.state==="IN_PROGRESS");
-  const status=hasUnresolved?"BLOCKED":"VERIFIED";
+  const needsOwnerAcceptance=assessment.findings.some(f=>f.state==="RISK_ACCEPTED");
+  const status=hasUnresolved||needsOwnerAcceptance?"BLOCKED":"VERIFIED";
   cycle=await service.setLayer(principal,cycle,current.layerId,{
     status,evidence:assessment.evidence,findings:assessment.findings,now:input.now,
   });
   if (status==="BLOCKED") {
     return {
       ok:true,runId:input.runId,cycle,layerId:current.layerId,layerStatus:status,
-      advanced:false,blocked:true,summary:assessment.summary,
+      advanced:false,blocked:true,summary:needsOwnerAcceptance?"Owner approval is required for residual findings.":assessment.summary,
     };
   }
   const result=await service.advance(principal,cycle,input.now);
