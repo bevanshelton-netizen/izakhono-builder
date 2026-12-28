@@ -155,7 +155,7 @@ export function advanceOnionCycle(
     {
       cycleNumber: state.cycleNumber,
       completedAt,
-      evidenceCount: next.evidence.length,
+      evidenceCount: next.evidence.filter(item => item.cycleNumber === state.cycleNumber).length,
     },
   ];
   return {
