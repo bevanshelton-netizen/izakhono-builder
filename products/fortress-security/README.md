@@ -41,4 +41,4 @@ The v1.4 persistence layer stores every completed scan under a timestamped recor
 
 `AUTHORIZE → SCOPE → SCAN → STORE → REMEDIATE → RESCAN → VERIFY → STORE → AUDIT`
 
-Production deployment, encryption-at-rest guarantees and multi-tenant isolation are not claimed by this reference store. Those controls must be implemented and verified before production security data is used.
+The reference file store is not a production multi-tenant database. The owned PostgreSQL runtime includes tenant row-level security and append-only journal controls, but its migration, key integrations, encryption-at-rest configuration and deployment have not yet been executed or independently verified. Do not place production customer security data in the reference file store.
