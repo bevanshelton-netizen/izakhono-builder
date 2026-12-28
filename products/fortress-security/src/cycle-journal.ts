@@ -151,6 +151,13 @@ function mapRow(row: JournalRow): CycleJournalEntry {
   };
 }
 
+export function cycleEventType(previous: OnionCycleState | null, next: OnionCycleState): CycleJournalEntry['eventType'] {
+  if (!previous) return 'CYCLE_CREATED';
+  if (next.reopenCount > previous.reopenCount) return 'LAYER_REOPENED';
+  if (next.cycleNumber > previous.cycleNumber) return 'CYCLE_COMPLETED';
+  return 'PHASE_RECORDED';
+}
+
 export class PostgresCycleJournal implements CycleJournal {
   constructor(private readonly database: CycleJournalDatabase) {}
 
