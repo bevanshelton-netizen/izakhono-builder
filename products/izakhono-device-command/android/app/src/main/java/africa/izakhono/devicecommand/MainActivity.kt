@@ -142,13 +142,30 @@ class MainActivity : Activity() {
                                     val action = if (disabling) "APP_DISABLE" else "APP_ENABLE"
                                     val beforeState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
                                     val runtimeIdentity = shizukuAdapter.runtimeIdentity()
+                                    // Fail closed: persist the approval/intent evidence before changing package state.
+                                    try {
+                                        auditTrail.record(
+                                            action = "${action}_REQUESTED",
+                                            packageName = app.packageName,
+                                            runtimeIdentity = runtimeIdentity,
+                                            beforeState = beforeState,
+                                            afterState = beforeState,
+                                            result = "owner_confirmed_pending_execution"
+                                        )
+                                    } catch (auditError: Exception) {
+                                        runOnUiThread {
+                                            Toast.makeText(this@MainActivity, "Action blocked: audit could not be written. ${auditError.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                        return@execute
+                                    }
                                     val result = shizukuAdapter.setPackageEnabled(app.packageName, !disabling)
                                     val afterState = try { packageManager.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { beforeState }
                                     val succeeded = if (disabling) result == "disabled" else result == "enabled"
                                     if (succeeded) appEnabled = !disabling
+                                    var auditResult = "recorded"
                                     try {
                                         auditTrail.record(
-                                            action = action,
+                                            action = "${action}_RESULT",
                                             packageName = app.packageName,
                                             runtimeIdentity = runtimeIdentity,
                                             beforeState = beforeState,
@@ -156,13 +173,12 @@ class MainActivity : Activity() {
                                             result = result
                                         )
                                     } catch (auditError: Exception) {
-                                        runOnUiThread {
-                                            Toast.makeText(this@MainActivity, "Action result: $result. Audit write failed: ${auditError.message}", Toast.LENGTH_LONG).show()
-                                        }
+                                        auditResult = "FAILED: ${auditError.message}"
                                     }
                                     runOnUiThread {
                                         if (succeeded) toggleButton.text = if (appEnabled) "Disable app (owner approval)" else "Re-enable app (recovery)"
-                                        Toast.makeText(this@MainActivity, "$action · $result", Toast.LENGTH_LONG).show()
+                                        val auditNotice = if (auditResult == "recorded") "" else " · WARNING: result audit failed ($auditResult)"
+                                        Toast.makeText(this@MainActivity, "$action · $result$auditNotice", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
