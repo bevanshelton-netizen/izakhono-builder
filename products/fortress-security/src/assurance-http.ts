@@ -4,6 +4,24 @@ import type { LayerUpdate } from "./assurance-cycle.js";
 
 export type FortressRequestAuthenticator = (request: Request) => Promise<FortressPrincipal | null>;
 const MAX_BODY_BYTES = 64 * 1024;
+const LAYER_STATUSES = new Set(["PENDING","INSPECTING","TESTING","REMEDIATING","RETESTING","VERIFIED","RISK_ACCEPTED","BLOCKED","NEEDS_REVISIT"]);
+const EVIDENCE_KINDS = new Set(["inspection","test","remediation","retest","approval","guardian-event"]);
+const FINDING_SEVERITIES = new Set(["CRITICAL","HIGH","MEDIUM","LOW","INFO"]);
+const FINDING_STATES = new Set(["OPEN","IN_PROGRESS","RESOLVED","RISK_ACCEPTED"]);
+function validLayerUpdate(body: Record<string, unknown>): boolean {
+  if (typeof body.status !== "string" || !LAYER_STATUSES.has(body.status)) return false;
+  if (body.now !== undefined && typeof body.now !== "string") return false;
+  if (body.riskAcceptedBy !== undefined && typeof body.riskAcceptedBy !== "string") return false;
+  if (body.evidence !== undefined && (!Array.isArray(body.evidence) || body.evidence.some(item =>
+    !isObject(item) || typeof item.id !== "string" || typeof item.kind !== "string" ||
+    !EVIDENCE_KINDS.has(item.kind) || typeof item.digest !== "string" ||
+    typeof item.recordedAt !== "string" || typeof item.summary !== "string"))) return false;
+  if (body.findings !== undefined && (!Array.isArray(body.findings) || body.findings.some(item =>
+    !isObject(item) || typeof item.id !== "string" || typeof item.severity !== "string" ||
+    !FINDING_SEVERITIES.has(item.severity) || typeof item.state !== "string" ||
+    !FINDING_STATES.has(item.state)))) return false;
+  return true;
+}
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 function response(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers });
@@ -21,9 +39,11 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
 }
 function statusFor(error: unknown): number {
   const message = error instanceof Error ? error.message : String(error);
+  if (/exceeds the 64 KiB/i.test(message)) return 413;
   if (/access denied|unauthorized|authentication/i.test(message)) return 403;
   if (/already exists|conflict|duplicate/i.test(message)) return 409;
-  return 400;
+  if (/requires|must|invalid|unknown|rejected|not found|verification|findings|layer/i.test(message)) return 400;
+  return 500;
 }
 
 /** Framework-neutral authenticated HTTP adapter. The host must supply trusted identity
@@ -58,10 +78,11 @@ export function createFortressAssuranceHttpHandler(
         const cycle = await service.readCycle(principal, principal.tenantId, cycleId);
         return cycle ? response({ok:true,cycle}) : response({ok:false,error:"Cycle not found."},404);
       }
+      if (!operation) return response({ok:false,error:"Method not allowed."},405);
       const body = await readJson(request);
       if (!body) return response({ok:false,error:"Expected a JSON object body."},400);
       if (operation.startsWith("layers/") && request.method === "POST") {
-        if (typeof body.status !== "string") return response({ok:false,error:"Layer status is required."},400);
+        if (!validLayerUpdate(body)) return response({ok:false,error:"Layer update schema is invalid."},400);
         const cycle = await service.readCycle(principal,principal.tenantId,cycleId);
         if (!cycle) return response({ok:false,error:"Cycle not found."},404);
         const update = body as unknown as LayerUpdate;
@@ -85,7 +106,7 @@ export function createFortressAssuranceHttpHandler(
       }
       if (operation === "guardian-signals" && request.method === "POST") {
         const signal = body as unknown as GuardianSignal;
-        if (typeof signal.id!=="string" || typeof signal.signature!=="string" || !Array.isArray(signal.affectedLayerIds)) {
+        if (typeof signal.id!=="string" || typeof signal.signature!=="string" || typeof signal.summary!=="string" || typeof signal.digest!=="string" || !Array.isArray(signal.affectedLayerIds) || signal.affectedLayerIds.some(id=>typeof id!=="number")) {
           return response({ok:false,error:"Signed GUARDIAN signal is incomplete."},400);
         }
         const next = await service.handleGuardianSignal(principal,principal.tenantId,cycleId,signal);
@@ -94,7 +115,7 @@ export function createFortressAssuranceHttpHandler(
       return response({ok:false,error:"Method not allowed."},405);
     } catch(error) {
       const message=error instanceof Error?error.message:"FORTRESS request failed.";
-      return response({ok:false,error:message},statusFor(error));
+      const status=statusFor(error);\n      return response({ok:false,error:status===500?"FORTRESS operation failed.":message},status);
     }
   };
 }
