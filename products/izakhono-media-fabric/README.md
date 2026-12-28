@@ -39,7 +39,7 @@ IZAKHONO SUPER AI
               NODE01           NODE02          approved worker
               worker           worker              ...
                  |                |
-          local speech/video  local speech/video
+          local image/speech/video  local image/speech/video
                  +--------+-------+
                           |
                    artifact store
@@ -143,7 +143,7 @@ Workers publish capabilities and current GPU evidence. The broker only leases jo
 
 Higher priority runs first, then oldest queued work.
 
-The first worker implementation executes the native IZAKHONO Speech Runtime and Video Runtime. Image and transcription are reserved in the capability schema for their owned workers.
+The worker can register the owned IZAKHONO Media Runtime for `image`, Speech Runtime for `speech`, and Video Runtime for `video`, but only when each local service's health endpoint passes. Image jobs use the Media Runtime's `character_concept` text-to-image workflow with the owner-selected local ComfyUI checkpoint. The image runtime remains loopback-only and receives its own machine-local credential; that credential is loaded from `/etc/izakhono/apps/izakhono-create-media.env` and is never included in job payloads. Transcription remains reserved for a future owned worker.
 
 ## Artifact integrity
 

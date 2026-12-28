@@ -28,6 +28,8 @@ SPEECH_URL = os.getenv("IZAKHONO_SPEECH_URL", "http://127.0.0.1:9731").rstrip("/
 SPEECH_KEY = os.getenv("IZAKHONO_SPEECH_INTERNAL_KEY", "")
 VIDEO_URL = os.getenv("IZAKHONO_VIDEO_URL", "http://127.0.0.1:9741").rstrip("/")
 VIDEO_KEY = os.getenv("IZAKHONO_VIDEO_INTERNAL_KEY", "")
+IMAGE_URL = os.getenv("IZAKHONO_IMAGE_URL", "http://127.0.0.1:9696").rstrip("/")
+IMAGE_KEY = os.getenv("IZAKHONO_MEDIA_INTERNAL_KEY", "")
 VERSION = "0.1"
 
 
@@ -120,6 +122,8 @@ def capabilities() -> list[str]:
     result: list[str] = []
     if SPEECH_KEY and local_health(SPEECH_URL):
         result.append("speech")
+    if IMAGE_KEY and local_health(IMAGE_URL):
+        result.append("image")
     if VIDEO_KEY and local_health(VIDEO_URL):
         result.append("video")
     return result
@@ -244,6 +248,35 @@ def download_binary(url: str, timeout: int = 1800) -> tuple[bytes, str]:
     return raw, mime
 
 
+
+def execute_image(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
+    if not IMAGE_KEY or not local_health(IMAGE_URL):
+        raise RuntimeError("image_runtime_unavailable")
+    if payload.get("schema") != "izakhono.image.scene.v1":
+        raise ValueError("invalid_image_scene_schema")
+    prompt = str(payload.get("prompt") or "").strip()
+    if not prompt or len(prompt) > 4000:
+        raise ValueError("invalid_image_prompt")
+    response = request_json(
+        IMAGE_URL + "/api/v1/generate",
+        {"mode": "character_concept", "prompt": prompt},
+        {"x-izakhono-media-key": IMAGE_KEY},
+        timeout=900,
+    )
+    if response.get("ok") is not True:
+        raise RuntimeError("image_generation_failed:" + str(response.get("error") or "unknown")[:160])
+    outputs = response.get("outputs") or []
+    if not outputs or not isinstance(outputs[0], dict):
+        raise RuntimeError("image_generation_empty")
+    raw = decode_data_url(str(outputs[0].get("data_url") or ""), "data:image/")
+    mime = str(outputs[0].get("mime") or "image/png")
+    if mime not in ("image/png", "image/jpeg", "image/webp"):
+        raise RuntimeError("image_generation_unsupported_mime")
+    extension = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[mime]
+    artifact = upload_artifact(job_id, "character-concept." + extension, mime, raw)
+    return {"backend": response.get("backend"), "image": {"artifact": artifact, "mime": mime, "label": outputs[0].get("label")}}
+
+
 def execute_video(payload: dict[str, Any], job_id: str) -> dict[str, Any]:
     if not VIDEO_KEY or not local_health(VIDEO_URL):
         raise RuntimeError("video_runtime_unavailable")
@@ -276,6 +309,8 @@ def execute_job(job: dict[str, Any]) -> dict[str, Any]:
     payload = job.get("payload") if isinstance(job.get("payload"), dict) else {}
     if capability == "speech":
         return execute_speech(payload, job["id"])
+    if capability == "image":
+        return execute_image(payload, job["id"])
     if capability == "video":
         return execute_video(payload, job["id"])
     raise RuntimeError("worker_capability_not_implemented")

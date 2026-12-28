@@ -10,6 +10,7 @@ FABRIC_ENV="$ENV_DIR/izakhono-media-worker-fabric.env"
 WORKER_ENV="$ENV_DIR/izakhono-media-worker.env"
 SPEECH_ENV="$ENV_DIR/izakhono-speech-runtime.env"
 VIDEO_ENV="$ENV_DIR/izakhono-video-runtime.env"
+IMAGE_ENV="$ENV_DIR/izakhono-create-media.env"
 SERVICE="/etc/systemd/system/izakhono-media-worker.service"
 
 if [ "$(id -u)" -ne 0 ]; then echo "[STOP] Run as root." >&2; exit 1; fi
@@ -66,6 +67,7 @@ EnvironmentFile=$FABRIC_ENV
 EnvironmentFile=$WORKER_ENV
 EnvironmentFile=-$SPEECH_ENV
 EnvironmentFile=-$VIDEO_ENV
+EnvironmentFile=-$IMAGE_ENV
 WorkingDirectory=$APP_DIR
 ExecStart=$VENV/bin/python $APP_DIR/worker.py
 Restart=always

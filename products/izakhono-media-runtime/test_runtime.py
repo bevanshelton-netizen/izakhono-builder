@@ -17,6 +17,20 @@ class RuntimeContractTests(unittest.TestCase):
         self.assertIn("campaign", mod.MODE_SPECS)
         self.assertIn("360view", mod.MODE_SPECS)
 
+    def test_character_concept_workflow_is_text_to_image(self):
+        old=mod.CHECKPOINT
+        mod.CHECKPOINT="owner-model.safetensors"
+        try:
+            wf=mod.build_text_to_image_prompt("original 3D cartoon comedian", "izakhono_character/test")
+            self.assertEqual(wf["1"]["inputs"]["ckpt_name"], "owner-model.safetensors")
+            self.assertEqual(wf["4"]["class_type"], "EmptyLatentImage")
+            self.assertEqual(wf["4"]["inputs"]["width"], 576)
+            self.assertEqual(wf["4"]["inputs"]["height"], 1024)
+            self.assertEqual(wf["5"]["inputs"]["denoise"], 1.0)
+            self.assertEqual(wf["7"]["class_type"], "SaveImage")
+        finally:
+            mod.CHECKPOINT=old
+
     def test_data_url_validation(self):
         raw=b"fake-image-bytes"
         value="data:image/png;base64,"+base64.b64encode(raw).decode()
