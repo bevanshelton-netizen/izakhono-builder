@@ -20,7 +20,11 @@ class MemoryDatabase implements CycleJournalDatabase {
   }
 }
 const memory = new MemoryDatabase();
-const service = new FortressAuthorizedCycleService(new FortressCycleService(new PostgresCycleJournal(memory)));
+let approvalAccepted = true;
+const service = new FortressAuthorizedCycleService(
+  new FortressCycleService(new PostgresCycleJournal(memory)),
+  { verify: async () => approvalAccepted },
+);
 const owner = { id: 'owner-01', tenantId: 'tenant-auth', role: 'OWNER' as const, active: true };
 const analyst = { id: 'analyst-01', tenantId: 'tenant-auth', role: 'ANALYST' as const, active: true };
 const viewer = { id: 'viewer-01', tenantId: 'tenant-auth', role: 'VIEWER' as const, active: true };
@@ -30,6 +34,14 @@ await assert.rejects(() => service.advance(analyst, {
   reference: 'test', occurredAt: '2026-12-28T12:01:00.000Z', result: 'OBSERVED',
 }), /lacks cycle:advance/);
 assert.equal((await service.status(viewer)).cycleNumber, 1);
+await service.advance(owner, { reference: 'discover', occurredAt: '2026-12-28T12:01:00.000Z', result: 'OBSERVED' });
+await service.advance(owner, { reference: 'inspect', occurredAt: '2026-12-28T12:01:00.000Z', result: 'OBSERVED' });
+await service.advance(owner, { reference: 'test', occurredAt: '2026-12-28T12:01:00.000Z', result: 'PASS' });
+await service.advance(owner, { reference: 'validate', occurredAt: '2026-12-28T12:01:00.000Z', result: 'OBSERVED' });
+approvalAccepted = false;
+await assert.rejects(() => service.advance(owner, { reference: 'hardening', occurredAt: '2026-12-28T12:01:00.000Z', result: 'PASS', approvalReference: 'change-123' }), /independently verified/);
+approvalAccepted = true;
+await service.advance(owner, { reference: 'hardening', occurredAt: '2026-12-28T12:01:00.000Z', result: 'PASS', approvalReference: 'change-123' });
 await service.reopen(owner, 'APPLICATION_SECURITY', 'Authorized review', '2026-12-28T12:02:00.000Z');
 const first = memory.rows[0];
 assert.equal(first.actor, owner.id);
