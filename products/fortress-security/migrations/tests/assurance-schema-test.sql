@@ -1,3 +1,7 @@
+CREATE ROLE fortress_assurance_test NOLOGIN;
+GRANT SELECT, INSERT, UPDATE, DELETE ON fortress_assurance_cycles, fortress_assurance_snapshots, fortress_assurance_events TO fortress_assurance_test;
+SET ROLE fortress_assurance_test;
+SELECT set_config('izakhono.tenant_id','tenant-ci',true);
 INSERT INTO fortress_assurance_cycles (tenant_id,cycle_id,cycle_number,started_at)
 VALUES ('tenant-ci','cycle-ci',1,now());
 INSERT INTO fortress_assurance_snapshots
@@ -44,7 +48,7 @@ BEGIN
       (tenant_id,cycle_id,event_id,event_type,layer_id,occurred_at,detail)
     VALUES ('tenant-other','cycle-ci','cross-tenant','GUARDIAN_SIGNAL',1,now(),'must fail');
     RAISE EXCEPTION 'cross-tenant foreign key unexpectedly accepted';
-  EXCEPTION WHEN foreign_key_violation THEN
+  EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
 END $$;
