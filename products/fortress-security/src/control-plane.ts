@@ -102,3 +102,5 @@ export * from "./assurance-store.js";
 export * from "./assurance-gate.js";
 
 export * from "./assurance-service.js";
+
+export * from "./assurance-audit-store.js";
