@@ -9,7 +9,7 @@ fails(() => updateLayer(c, 1, { status: "VERIFIED", now }), "retest evidence");
 c = updateLayer(c, 1, { status: "VERIFIED", evidence: [ev("r1"), ev("i1","inspection")], now });
 c = advanceCycle(c, now); assert.equal(c.currentLayerId, 2);
 c = updateLayer(c, 2, { status: "VERIFIED", evidence: [ev("r2")], now });
-c = applyGuardianSignal(c, { id: "g1", summary: "Exposure changed", affectedLayerIds: [1,2,5], digest: "sha256:g1", now });
+c = applyGuardianSignal(c, { id: "g1", summary: "Exposure changed", affectedLayerIds: [1,2,5], digest: "a".repeat(64), now });
 assert.equal(c.currentLayerId, 1); assert.equal(c.layers[0].status, "NEEDS_REVISIT");
 assert.equal(c.layers[4].status, "NEEDS_REVISIT"); assert.equal(c.events.at(-1)?.type, "GUARDIAN_SIGNAL");
 assert.throws(() => applyGuardianSignal(c,{id:"g1",summary:"duplicate",affectedLayerIds:[1],digest:"a".repeat(64),now}),/Duplicate GUARDIAN signal/);
