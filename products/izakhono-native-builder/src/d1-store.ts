@@ -101,7 +101,7 @@ export class D1BuilderStore implements BuilderStore {
         updated_at=excluded.updated_at,
         payload_json=excluded.payload_json
     `).bind(
-      this.storageId("job", job.id), scopedJob.projectId, scopedJob.status, scopedJob.requiresApproval ? 1 : 0,
+      this.storageId("job", job.id), this.storageId("project", job.projectId), scopedJob.status, scopedJob.requiresApproval ? 1 : 0,
       scopedJob.requestedBy, scopedJob.approvedBy ?? null, scopedJob.createdAt, scopedJob.updatedAt,
       JSON.stringify(scopedJob),
     ).run();
