@@ -25,6 +25,7 @@ const pool = {
 };
 const reopened = [];
 const cycles = {
+  async status() { return { cycleNumber: 1 }; },
   async reopen(tenantId, layer, reason, actor, occurredAt) {
     reopened.push({ tenantId, layer, reason, actor, occurredAt });
     return { state: { cycleNumber: 1 }, journalSequence: reopened.length, journalHash: 'a'.repeat(64) };
