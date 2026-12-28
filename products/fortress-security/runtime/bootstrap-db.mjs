@@ -30,15 +30,17 @@ try {
   const checks = await client.query(`
     SELECT r.rolsuper, r.rolbypassrls, r.rolinherit,
       EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = r.oid) AS has_memberships,
-      c.relowner = r.oid AS owns_journal,
-      c.relrowsecurity, c.relforcerowsecurity
+      count(c.oid)::int AS protected_tables,
+      bool_and(c.relowner <> r.oid AND c.relrowsecurity AND c.relforcerowsecurity) AS all_tables_hardened
     FROM pg_roles r
-    CROSS JOIN pg_class c
-    WHERE r.rolname = 'fortress_runtime' AND c.oid = 'fortress_cycle_journal'::regclass
+    LEFT JOIN pg_class c ON c.relname = ANY(ARRAY['fortress_cycle_journal','fortress_session_revocations','fortress_change_approval_consumptions'])
+      AND c.relnamespace = 'public'::regnamespace
+    WHERE r.rolname = 'fortress_runtime'
+    GROUP BY r.oid, r.rolsuper, r.rolbypassrls, r.rolinherit
   `);
   const state = checks.rows[0];
   if (!state || state.rolsuper || state.rolbypassrls || state.rolinherit || state.has_memberships ||
-      state.owns_journal || !state.relrowsecurity || !state.relforcerowsecurity) {
+      state.protected_tables !== 3 || !state.all_tables_hardened) {
     throw new Error('FORTRESS database role or row-level security verification failed');
   }
   process.stdout.write('FORTRESS PostgreSQL migration and runtime-role verification: PASS\n');
