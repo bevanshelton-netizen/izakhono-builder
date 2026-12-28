@@ -5,7 +5,7 @@ export function parseJwks(raw) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Object.keys(parsed).length) {
     throw new Error('FORTRESS_JWKS_JSON_INVALID');
   }
-  const out = {};
+  const out = Object.create(null);
   for (const [kid, pem] of Object.entries(parsed)) {
     if (!/^[A-Za-z0-9._-]{1,100}$/.test(kid) || typeof pem !== 'string' || !pem.includes('BEGIN PUBLIC KEY')) {
       throw new Error('FORTRESS_JWKS_JSON_INVALID');
@@ -34,6 +34,7 @@ export function verifyEd25519Jwt(token, jwks, issuer, audience, { clock = () => 
     const header = decodeJson(encodedHeader);
     const claims = decodeJson(encodedClaims);
     if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') return null;
+    if (!Object.hasOwn(jwks, header.kid)) return null;
     const key = jwks[header.kid];
     if (!key) return null;
     const signature = Buffer.from(encodedSignature, 'base64url');
