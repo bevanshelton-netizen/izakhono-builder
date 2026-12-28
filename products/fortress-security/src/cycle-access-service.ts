@@ -6,7 +6,7 @@ export interface FortressApprovalVerifier {
   /** Resolve an approval reference against the authoritative change-control ledger. */
   verify(input: {
     tenantId: string;
-    approverPrincipal: FortressPrincipal;
+    requestingPrincipal: FortressPrincipal;
     layer: FortressLayer;
     evidenceReference: string;
     approvalReference: string;
@@ -37,7 +37,7 @@ export class FortressAuthorizedCycleService {
       const approvalReference = input.approvalReference?.trim();
       if (!approvalReference || !await this.approvals.verify({
         tenantId: principal.tenantId,
-        approverPrincipal: principal,
+        requestingPrincipal: principal,
         layer: currentLayer(current),
         evidenceReference: input.reference,
         approvalReference,
