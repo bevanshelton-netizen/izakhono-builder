@@ -55,3 +55,5 @@ The adapter accepts an injected PostgreSQL pool and does not obtain credentials,
 ## Assurance API adapter
 
 `createEd25519GuardianSignalVerifier` verifies signed GUARDIAN signals against an injected tenant-scoped active public-key provider. The scheduler adapter is compatible with the IZAKHONO Scheduler job/worker contract; recurrence and owned runtime placement are configured there, not silently activated by this source change. `createFortressAssuranceHttpHandler` exposes authenticated, framework-neutral endpoints for cycle creation, tenant-scoped reads, layer evidence updates, reopening, GUARDIAN signals and cycle advancement. The host must inject its trusted identity resolver and mount the handler behind the existing network, request-rate and runtime controls. The adapter enforces JSON schema boundaries, a 64 KiB body limit, no-store responses and non-disclosing server-error messages. It does not create a public listener or bypass the host's authentication system.
+
+See [IZAKHONO-SCHEDULER-INTEGRATION.md](./IZAKHONO-SCHEDULER-INTEGRATION.md) for the existing Scheduler worker contract and activation gates.
