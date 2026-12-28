@@ -85,7 +85,7 @@ test("records an approval decision and audit event in one D1 batch", async () =>
   assert.equal(result.decision, "approved");
   assert.equal(result.approver_id, "owner-1");
   assert.deepEqual(f.authCalls[0], { tenantId: "tenant-a", platformId: "platform-a", action: "jarvis.release_approval.decide" });
-  const batch = f.calls[0].batch;
+  const batch = f.calls.find(call => call.batch)?.batch;
   assert.equal(batch.length, 3);
   assert.match(batch[0].sql, /INSERT INTO jarvis_release_approval_decisions/);
   assert.match(batch[1].sql, /UPDATE jarvis_release_approvals/);
