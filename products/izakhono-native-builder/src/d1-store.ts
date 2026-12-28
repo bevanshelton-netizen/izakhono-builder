@@ -17,7 +17,7 @@ export interface D1Database {
 export class D1BuilderStore implements BuilderStore {
   constructor(
     private readonly db: D1Database,
-    readonly tenantId = "izakhono-owner",
+    readonly tenantId: string,
   ) {
     if (!tenantId.trim()) throw new Error("tenantId is required");
   }
