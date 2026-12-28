@@ -36,7 +36,13 @@ await core.advance(routine.id, "testing", "Tests started.");
 await core.advance(routine.id, "packaging", "Release packaged.");
 await core.advance(routine.id, "succeeded", "Local validation succeeded.");
 
-const planned = await core.requestBuild({
+const tenantStore = new MemoryBuilderStore("tenant-demo");
+const tenantCore = new NativeBuilderCore(tenantStore, clock);
+await tenantCore.registerProject({
+  id: "demo-app", name: "Demo App", description: "Tenant scoped test project",
+  sourceOfTruth: "izakhono_internal", status: "editable", dependencies: [],
+});
+const planned = await tenantCore.requestBuild({
   projectId: "demo-app",
   instruction: "Build a customer portal with checkout",
   requestedBy: "owner",
@@ -53,13 +59,25 @@ assert.ok(planned.applicationBlueprint?.pages.some(item => item.route === "/cart
 assert.ok(planned.applicationBlueprint?.entities.every(item => item.tenantScoped));
 assert.ok(planned.platformStack, "new scoped builds receive a platform plan");
 assert.equal(planned.platformStack?.tenantId, "tenant-demo");
+assert.equal(planned.tenantId, "tenant-demo", "job scope is inherited from its owning project");
+await assert.rejects(
+  () => core.requestBuild({
+    projectId: "demo-app", instruction: "Cross-tenant access attempt", requestedBy: "intruder", risk: "routine", tenantId: "tenant-demo", applicationKind: "commerce",
+  }),
+  (error: unknown) => error instanceof Error && "code" in error && error.code === "TENANT_SCOPE_MISMATCH",
+);
 assert.equal(planned.platformStack?.securityDefaults.tenantIsolation, true);
 assert.ok(!planned.platformStack?.executionOrder.includes("payments"), "payments stay disabled without a trusted gateway adapter");
 assert.ok(planned.platformStack?.blockers.some(item => item.includes("no approved gateway")));
 assert.equal(planned.requiresApproval, false, "unconfigured payment capability is not activated");
 
-const configuredPaymentCore = new NativeBuilderCore(store, clock, {
+const paymentStore = new MemoryBuilderStore("tenant-payments");
+const configuredPaymentCore = new NativeBuilderCore(paymentStore, clock, {
   isPaymentGatewayConfigured: async tenantId => tenantId === "tenant-payments",
+});
+await configuredPaymentCore.registerProject({
+  id: "demo-app", name: "Payments Demo", description: "Payment tenant project",
+  sourceOfTruth: "izakhono_internal", status: "editable", dependencies: [],
 });
 const paymentEnabled = await configuredPaymentCore.requestBuild({
   projectId: "demo-app",
