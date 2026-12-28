@@ -35,30 +35,6 @@ function required(name) {
   if (!value || !value.trim()) throw new Error(name + '_REQUIRED');
   return value;
 }
-function parseJwks(raw) {
-  const parsed = JSON.parse(raw);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Object.keys(parsed).length) {
-    throw new Error('FORTRESS_JWKS_JSON_INVALID');
-  }
-  const out = {};
-  for (const [kid, pem] of Object.entries(parsed)) {
-    if (!/^[A-Za-z0-9._-]{1,100}$/.test(kid) || typeof pem !== 'string' || !pem.includes('BEGIN PUBLIC KEY')) {
-      throw new Error('FORTRESS_JWKS_JSON_INVALID');
-    }
-    const key = createPublicKey(pem);
-    if (key.asymmetricKeyType !== 'ed25519') throw new Error('FORTRESS_SIGNING_KEY_MUST_BE_ED25519');
-    out[kid] = pem;
-  }
-  return Object.freeze(out);
-}
-function decodeJson(value) {
-  const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('INVALID_TOKEN');
-  return parsed;
-}
-function audienceMatches(value, expected) {
-  return value === expected || (Array.isArray(value) && value.includes(expected));
-}
 async function readBody(request) {
   const chunks = [];
   let total = 0;
