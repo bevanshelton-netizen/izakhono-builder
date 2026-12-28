@@ -53,4 +53,5 @@ db.rows[1] = { ...db.rows[1], occurredAt: '2026-12-28T12:02:00.000Z' };
 const tampered = await journal.verify('izakhono-owner');
 assert.equal(tampered.valid, false);
 assert.equal(tampered.reason, 'Entry digest mismatch');
+await assert.rejects(() => journal.append({ ...base, occurredAt: '2026-12-28T12:03:00.000Z' }), /journal integrity failure/);
 console.log('FORTRESS cycle journal tests: PASS');
