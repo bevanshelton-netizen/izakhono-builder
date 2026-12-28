@@ -45,5 +45,5 @@ assert.ok(f.sql.every(s=>s.query.includes("tenant_id=$1") || s.query.startsWith(
 assert.equal(await f.store.loadLatest("tenant-b","cycle-a"),null);
 f.snapshots[0].snapshot_digest = "f".repeat(64);
 assert.equal(await f.store.verifyLatestChain("tenant-a","cycle-a"),false);
-await assert.rejects(() => f.store.loadLatest("tenant-a","cycle-a"), /chain is missing or invalid/);
+await assert.rejects(() => f.store.loadLatest("tenant-a","cycle-a"), /snapshot chain is invalid/);
 console.log("FORTRESS PostgreSQL assurance store tests passed.");
