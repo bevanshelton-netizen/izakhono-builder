@@ -167,22 +167,23 @@ export class NativeBuilderCore {
       throw new BuilderError("Instruction and requester are required.", "INVALID_REQUEST");
     }
 
-    if (Boolean(input.tenantId) !== Boolean(input.applicationKind)) {
+    if ((input.tenantId && !input.applicationKind) || (input.applicationKind && !effectiveTenantId)) {
       throw new BuilderError(
-        "Tenant id and application kind must be supplied together.",
+        "A trusted tenant scope and application kind must be supplied together.",
         "INCOMPLETE_PLATFORM_SCOPE",
       );
     }
 
     const projectTenantId = project.tenantId ?? "izakhono-owner";
-    const requestedTenantId = input.tenantId ?? this.store.tenantId ?? "izakhono-owner";
+    const effectiveTenantId = input.tenantId ?? this.store.tenantId;
+    const requestedTenantId = effectiveTenantId ?? "izakhono-owner";
     if (projectTenantId !== requestedTenantId || (this.store.tenantId && projectTenantId !== this.store.tenantId)) {
       throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
     }
-    const applicationBlueprint = input.tenantId && input.applicationKind
+    const applicationBlueprint = effectiveTenantId && input.applicationKind
       ? createApplicationBlueprint({
           applicationId: input.projectId,
-          tenantId: input.tenantId,
+          tenantId: effectiveTenantId,
           kind: input.applicationKind,
           name: input.applicationName || project.name,
           brief: input.applicationBrief || input.instruction,
@@ -192,10 +193,10 @@ export class NativeBuilderCore {
     const applicationArtifacts = applicationBlueprint
       ? compileApplicationBlueprint(applicationBlueprint)
       : undefined;
-    const paymentGatewayConfigured = input.tenantId
-      ? await this.platformCapabilities.isPaymentGatewayConfigured(input.tenantId)
+    const paymentGatewayConfigured = effectiveTenantId
+      ? await this.platformCapabilities.isPaymentGatewayConfigured(effectiveTenantId)
       : false;
-    const platformStack = input.tenantId && input.applicationKind && applicationBlueprint
+    const platformStack = effectiveTenantId && input.applicationKind && applicationBlueprint
       ? createPlatformStackPlan({
           applicationId: input.projectId,
           tenantId: input.tenantId,
