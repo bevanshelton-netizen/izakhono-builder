@@ -49,13 +49,18 @@ await journal.append({ ...base, eventType: 'PHASE_RECORDED', state: { ...state, 
 assert.equal(db.rows[1].state.evidence.length, 0, 'state snapshots must remain compact');
 assert.equal(db.rows[1].evidence?.reference, 'scan-1', 'phase evidence is stored once per event');
 assert.equal((await journal.read('izakhono-owner'))[1].occurredAt, '2026-12-28T12:01:00.000Z');
-assert.deepEqual(await journal.verify('izakhono-owner'), { valid: true, entries: 2 });
+const completedState = { ...state, cycleNumber: 2, startedAt: '2026-12-28T12:02:00.000Z', evidence: [evidence],
+  completedCycles: [{ cycleNumber: 1, completedAt: '2026-12-28T12:02:00.000Z', evidenceCount: 1 }] };
+await journal.append({ ...base, cycleNumber: 2, eventType: 'CYCLE_COMPLETED', state: completedState, occurredAt: '2026-12-28T12:02:00.000Z' });
+assert.equal(db.rows[2].state.completedCycles.length, 0, 'completed-cycle history must not be duplicated in state snapshots');
+assert.equal(db.rows[2].completedCycle?.cycleNumber, 1, 'completed-cycle summary is stored once');
+assert.deepEqual(await journal.verify('izakhono-owner'), { valid: true, entries: 3 });
 assert.equal((await journal.read('another-tenant')).length, 0);
 await assert.rejects(() => journal.read(' '), /tenant identity/);
 await assert.rejects(() => db.appendCycleEntry({
   ...base, expectedSequence: 2, previousHash: 'f'.repeat(64), entryHash: 'a'.repeat(64),
 }), /stale FORTRESS journal append/);
-db.rows[1] = { ...db.rows[1], occurredAt: '2026-12-28T12:02:00.000Z' };
+db.rows[1] = { ...db.rows[1], occurredAt: '2026-12-28T12:03:00.000Z' };
 const tampered = await journal.verify('izakhono-owner');
 assert.equal(tampered.valid, false);
 assert.equal(tampered.reason, 'Entry digest mismatch');
