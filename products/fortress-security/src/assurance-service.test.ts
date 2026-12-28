@@ -31,6 +31,8 @@ await assert.rejects(()=>service.setLayer(analyst,cycle,1,{status:"RISK_ACCEPTED
 ],now:at}),/lacks assurance:risk-accept/);
 for(let id=1;id<=12;id++){
  cycle=await service.setLayer(owner,cycle,id,{status:"VERIFIED",evidence:[
+  {id:"inspect-"+id,kind:"inspection",digest:"a".repeat(64),recordedAt:at,summary:"inspection complete"},
+  {id:"test-"+id,kind:"test",digest:"b".repeat(64),recordedAt:at,summary:"test complete"},
   {id:"retest-"+id,kind:"retest",digest:String(id).padStart(64,"0"),recordedAt:at,summary:"pass"}
  ],now:at});
 }
