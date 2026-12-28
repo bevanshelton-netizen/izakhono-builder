@@ -62,6 +62,12 @@ assert.equal(currentPhase(state), 'DISCOVER');
 assert.equal(state.reopenCount, 1);
 assert.equal(state.evidence.length, evidenceBeforeReopen);
 assert.throws(() => reopenLayer(state, 'DATA_PROTECTION', '  '), /reason is required/);
+const redacted = advanceOnionCycle(createOnionCycle(at), {
+  reference: 'https://example.invalid/check?token=abc123', actor: 'test', occurredAt: at,
+  result: 'OBSERVED', notes: 'Authorization: Bearer abc123 password=hunter2 api_key=key-value',
+});
+assert.doesNotMatch(redacted.evidence[0].reference, /abc123/);
+assert.doesNotMatch(redacted.evidence[0].notes || '', /abc123|hunter2|key-value/);
 
 let hardened = createOnionCycle(at);
 for (const phase of ['DISCOVER', 'INSPECT', 'TEST', 'VALIDATE'] as const) {
