@@ -58,4 +58,8 @@ await assert.rejects(() => tenantA.saveJob(job("tenant-b")), /does not match D1 
 
 const ownerStore = new D1BuilderStore(db);
 assert.equal(await ownerStore.getProject("same-project-id"), null, "owner scope must not see tenant rows by logical ID");
+db.projects.set("legacy-owner-project", JSON.stringify({ ...project("izakhono-owner"), id: "legacy-owner-project", tenantId: undefined }));
+assert.equal((await ownerStore.getProject("legacy-owner-project"))?.tenantId, "izakhono-owner");
+assert.ok(db.projects.has("tenant:izakhono-owner:project:legacy-owner-project"), "owner legacy records migrate into the new namespace");
+assert.equal(await tenantA.getProject("legacy-owner-project"), null, "customer tenants cannot read legacy owner records");
 console.log("IZAKHONO Native Builder tenant-scoped durable store: all tests passed.");
