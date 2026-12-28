@@ -45,6 +45,9 @@ await service.advance(owner, { reference: 'hardening', occurredAt: '2026-12-28T1
 await service.reopen(owner, 'APPLICATION_SECURITY', 'Authorized review', '2026-12-28T12:02:00.000Z');
 const first = memory.rows[0];
 assert.equal(first.actor, owner.id);
+const hardeningEvidence = memory.rows.at(-2)?.evidence;
+assert.match(hardeningEvidence?.approvalReference || '', /^sha256:[a-f0-9]{64}$/);
+assert.notEqual(hardeningEvidence?.approvalReference, 'change-123');
 assert.equal(memory.rows.at(-1)?.actor, owner.id);
 const crossTenant = { ...owner, tenantId: 'other-tenant' };
 await assert.rejects(() => service.status(crossTenant), /journal integrity failure|has not been initialized/);
