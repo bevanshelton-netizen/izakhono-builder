@@ -1,6 +1,9 @@
 import { strict as assert } from "node:assert";
-import { createPlatformStackPlan } from "./platform-stack.js";
-import { NativeBuilderQueue, type QueueDb, type QueueDbStatement, type QueueJob } from "./queue.js";
+import { createRequire } from "node:module";
+import type { QueueDb, QueueDbStatement, QueueJob } from "./queue.js";
+const require = createRequire(import.meta.url);
+const { createPlatformStackPlan } = require("./platform-stack.ts") as typeof import("./platform-stack.js");
+const { NativeBuilderQueue } = require("./queue.ts") as typeof import("./queue.js");
 
 class FakeStatement implements QueueDbStatement {
   private values: unknown[] = [];
