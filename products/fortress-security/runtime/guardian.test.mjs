@@ -58,5 +58,5 @@ const low = await receiver.receive(token({ event_id: 'event-low', severity: 'MED
 assert.deepEqual(low, { accepted: false, reason: 'LOW_SEVERITY' });
 const confidence = await receiver.receive(token({ event_id: 'event-confidence', confidence: 0.89 }));
 assert.deepEqual(confidence, { accepted: false, reason: 'LOW_CONFIDENCE' });
-await assert.rejects(() => receiver.receive(token({ event_id: 'event-wrong-layer', affected_layer: 'NOT_A_LAYER' })), /invalid/);
+await assert.rejects(() => receiver.receive(token({ event_id: 'event-wrong-layer', affected_layer: 'NOT_A_LAYER' })), /signature verification failed/);
 console.log('FORTRESS GUARDIAN signed-event runtime tests: PASS');
