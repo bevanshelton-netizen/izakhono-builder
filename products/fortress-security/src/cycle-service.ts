@@ -51,6 +51,7 @@ export class FortressCycleService {
   private async record(tenantId: string, previous: OnionCycleState | null, state: OnionCycleState, actor: string, occurredAt: string): Promise<CycleServiceResult> {
     const entry = await this.journal.append({
       tenantId,
+      actor,
       cycleNumber: state.cycleNumber,
       eventType: cycleEventType(previous, state),
       state,
