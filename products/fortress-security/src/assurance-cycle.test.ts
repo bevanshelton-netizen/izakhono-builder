@@ -19,7 +19,6 @@ c=advanceCycle(c,now); assert.equal(c.status,"COMPLETED"); assert.equal(cycleRea
 const next=restartCycle(c,"cycle-2",now); assert.equal(next.cycleNumber,2); assert.equal(next.currentLayerId,1); assert.equal(next.layers[0].status,"PENDING");
 fails(()=>advanceCycle(next,now),"verified");
 let critical=createAssuranceCycle({tenantId:"izakhono",cycleId:"critical",now});
-critical=updateLayer(critical,1,{status:"VERIFIED",evidence:[ev("rc")],findings:[{id:"f",severity:"CRITICAL",state:"OPEN"}],now});
-fails(()=>advanceCycle(critical,now),"Open findings");
+fails(()=>updateLayer(critical,1,{status:"VERIFIED",evidence:[ev("rc")],findings:[{id:"f",severity:"CRITICAL",state:"OPEN"}],now}),"Open findings");
 fails(()=>reopenLayers(next,[99],"invalid",now),"valid impacted");
 console.log("FORTRESS onion cycle tests passed.");
