@@ -6,6 +6,7 @@ const now = 1_798_500_000;
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const jwks = parseJwks(JSON.stringify({ 'izakhono-2026-01': publicKey.export({ type: 'spki', format: 'pem' }) }));
 const resolver = createEd25519SessionResolver({ jwks, issuer: 'https://identity.izakhono.africa', audience: 'fortress-api', clock: () => now * 1000 });
+const revocationResolver = createEd25519SessionResolver({ jwks, issuer: 'https://identity.izakhono.africa', audience: 'fortress-api', clock: () => now * 1000, isRevoked: async jti => jti === 'session-revoked' });
 
 function token(overrides = {}, key = privateKey) {
   const header = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'JWT', kid: 'izakhono-2026-01' })).toString('base64url');
@@ -32,6 +33,8 @@ assert.equal(await resolve(token({ active: false })), null);
 assert.equal(await resolve(token({ role: 'SUPERUSER' })), null);
 assert.equal(await resolve(token({ tenant_id: '' })), null);
 assert.equal(await resolve(token({ jti: '' })), null);
+const revokedToken = token({ jti: 'session-revoked' });
+assert.equal(await revocationResolver.resolve(new Request('https://fortress.izakhono.africa', { headers: { authorization: 'Bearer ' + revokedToken } })), null);
 const wrong = generateKeyPairSync('ed25519');
 assert.equal(await resolve(token({}, wrong.privateKey)), null);
 assert.equal(await resolver.resolve(new Request('https://fortress.izakhono.africa')), null);
