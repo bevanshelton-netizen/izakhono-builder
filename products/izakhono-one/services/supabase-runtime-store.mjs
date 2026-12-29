@@ -1,5 +1,5 @@
 function cleanBase(value) {
-  return String(value || '').trim().replace(/\\/+$/, '');
+  return String(value || '').trim().replace(/\/+$/, '');
 }
 
 function parseBody(text) {
