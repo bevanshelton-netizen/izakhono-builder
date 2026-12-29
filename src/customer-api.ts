@@ -12,6 +12,7 @@ import {
 const COOKIE = "__Host-izakhono_customer";
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
+const MAX_ADDRESS_ATTEMPTS = 40;
 const encoder = new TextEncoder();
 
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
@@ -110,7 +111,7 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
       sha256Hex(`ip:${clientAddress}`).then(key => recordAuthAttempt(env.DB!, key, now)),
       sha256Hex(`pair:${email}\n${clientAddress}`).then(key => recordAuthAttempt(env.DB!, key, now)),
     ]);
-    if (Math.max(accountAttempts, addressAttempts, pairAttempts) > MAX_ATTEMPTS) {
+    if (accountAttempts > MAX_ATTEMPTS || pairAttempts > MAX_ATTEMPTS || addressAttempts > MAX_ADDRESS_ATTEMPTS) {
       return json({ ok: false, error: "Too many sign-in attempts. Try again in 15 minutes." }, 429, {
         "retry-after": String(Math.ceil(WINDOW_MS / 1000)),
       });
@@ -166,6 +167,8 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
     if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
       return json({ ok: false, error: "JSON request body required." }, 415);
     }
+    const declaredLength = Number(req.headers.get("content-length") || "0");
+    if (declaredLength > 4096) return json({ ok: false, error: "Request body too large." }, 413);
     let body: any;
     try { body = await req.json(); } catch { return json({ ok: false, error: "Invalid request body." }, 400); }
     const name = typeof body?.name === "string" ? body.name.trim().slice(0, 120) : "";
