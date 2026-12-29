@@ -23,6 +23,16 @@
       <div class="sidebar-section-label">YOUR WORK</div>
       <a class="nav-button command-nav-link" href="./command.html"><span class="nav-icon">▦</span> Command Centre</a>
       <a class="nav-button" href="https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-device-ai" target="_blank" rel="noopener noreferrer"><span class="nav-icon">✦</span> ONE AI · Device Mode</a>
+      <div class="sidebar-section-label pillar-nav-label">ONE PILLARS</div>
+      <nav class="pillar-nav" aria-label="IZAKHONO ONE pillars">
+        <a class="nav-button" href="/search" data-pillar="search"><span class="nav-icon">⌕</span> Search</a>
+        <a class="nav-button" href="/connecta" data-pillar="connecta"><span class="nav-icon">◉</span> Connecta</a>
+        <a class="nav-button" href="/ai" data-pillar="ai"><span class="nav-icon">✦</span> ONE AI</a>
+        <a class="nav-button" href="/cloud" data-pillar="cloud"><span class="nav-icon">☁</span> ONE Cloud</a>
+        <a class="nav-button" href="/commerce" data-pillar="commerce"><span class="nav-icon">◇</span> ONE Commerce</a>
+        <a class="nav-button" href="/nav" data-pillar="nav"><span class="nav-icon">⌖</span> IZAKHONO NAV</a>
+        <a class="nav-button" href="/fortress" data-pillar="fortress"><span class="nav-icon">◆</span> FORTRESS</a>
+      </nav>
       <nav class="quick-nav" aria-label="Quick actions">
         <button class="nav-button" type="button" data-prompt="Help me research an opportunity and recommend the best next steps."><span class="nav-icon">⌕</span> Research</button>
         <button class="nav-button" type="button" data-prompt="Help me start or improve a business. Ask me only for the information you need."><span class="nav-icon">◇</span> Business</button>
@@ -45,7 +55,7 @@
     <section class="main-panel">
       <header class="topbar">
         <button class="icon-button menu-button" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
-        <div class="topbar-brand">IZAKHONO <span>ONE</span><small>Your AI assistant</small></div>
+        <div class="topbar-brand">IZAKHONO <span>ONE</span><small id="topbar-subtitle">Your AI assistant</small></div>
         <div class="topbar-actions">
           <div class="ai-status" id="ai-status" role="status"><span class="status-dot"></span><span>Checking AI…</span></div>
           <button class="top-new-chat" id="new-chat-top" type="button">＋ <span>New chat</span></button>
@@ -70,9 +80,28 @@
         <section class="conversation" id="conversation" hidden aria-label="Conversation">
           <div class="messages" id="messages" aria-live="polite" aria-relevant="additions"></div>
         </section>
+        
+        <section class="pillar-view" id="pillar-view" hidden aria-labelledby="pillar-title">
+          <div class="pillar-toolbar">
+            <div class="eyebrow">IZAKHONO ONE · PILLAR WORKSPACE</div>
+            <button class="text-button" id="return-to-assistant" type="button">← Return to assistant</button>
+          </div>
+          <header class="pillar-header">
+            <div>
+              <h1 id="pillar-title">Pillar workspace</h1>
+              <p id="pillar-description">Loading service contract…</p>
+            </div>
+            <div class="pillar-status" id="pillar-status" role="status">Loading live status…</div>
+          </header>
+          <p class="pillar-summary" id="pillar-summary"></p>
+          <div class="pillar-grid" id="pillar-cards"></div>
+          <section class="pillar-search-area" id="pillar-search-area" hidden aria-label="Search the IZAKHONO service directory"></section>
+          <div class="pillar-actions" id="pillar-actions"></div>
+          <p class="pillar-footnote" id="pillar-footnote"></p>
+        </section>
       </main>
 
-      <div class="composer-area">
+      <div class="composer-area" id="composer-area">
         <form class="composer-form" id="chat-form">
           <div class="composer">
             <label class="visually-hidden" for="message-input">Message IZAKHONO ONE</label>
