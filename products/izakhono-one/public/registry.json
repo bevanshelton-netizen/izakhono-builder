@@ -12,7 +12,8 @@
       "builder-integration",
       "flow-integration",
       "workflow-orchestration",
-      "desktop-mobile-build"
+      "desktop-mobile-build",
+      "device-local-ai"
     ],
     "tracking": false
   },
@@ -176,6 +177,33 @@
       "description": "Reasoning, generation and automation services.",
       "status": "gated",
       "publicUrl": null
+    },
+    {
+      "slug": "one-ai-device",
+      "name": "ONE AI · Device Mode",
+      "category": "Artificial Intelligence",
+      "description": "Private browser-local AI assistant for compatible WebGPU devices. Prompts and generated answers stay on the device; model files download from WebLLM/Hugging Face on first load. This is a device-local fallback, not the sovereign server AI runtime.",
+      "status": "external-resilience",
+      "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-device-ai",
+      "featured": true,
+      "integration": {
+        "mode": "device-local-inference",
+        "engineIndependent": true,
+        "sourceOfTruth": "izakhono-one-device-ai",
+        "publicRouteStatus": "active-edge-function",
+        "privacy": {
+          "tracking": false,
+          "behaviouralProfiling": false,
+          "advertisingIdentifiers": false,
+          "promptProcessing": "device-local",
+          "modelDistribution": "WebLLM/Hugging Face"
+        },
+        "limitations": {
+          "requiresWebGPU": true,
+          "firstLoadModelDownload": true,
+          "serverInference": "not-provided"
+        }
+      }
     },
     {
       "slug": "cloud",

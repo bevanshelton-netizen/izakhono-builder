@@ -162,3 +162,7 @@ If Supabase credentials are absent or the RPC read fails, IZAKHONO ONE uses
 the explicit `foundation-fallback` snapshot. A read failure never upgrades
 service health or enables execution. This adapter does not perform deployments,
 mutate runtime state, or claim that a service is publicly live.
+
+## ONE AI availability
+
+The main assistant uses the approved IZAKHONO local model runtime and fails closed when that runtime is unavailable; it does not silently send prompts to an external provider. For immediate phone use, the interface now links to **ONE AI · Device Mode**, a browser-local WebGPU assistant. Prompts and generated answers stay on the device, while model files are downloaded from WebLLM/Hugging Face on first load. WebGPU and sufficient device memory are required. Device Mode is a fallback and does not satisfy the separate owned-server AI completion gate.
