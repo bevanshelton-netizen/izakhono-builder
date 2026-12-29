@@ -41,10 +41,10 @@ assert.equal(canVerifyDatabaseRuntime(secureInput), true);
 assert.equal(canServeRuntime('verified', 'healthy', secure), true);
 
 const publicRuntimeSql = await readFile(new URL('../../supabase/migrations/20261229123000_izakhono_one_public_runtime_status.sql', import.meta.url), 'utf8');
-assert.match(publicRuntimeSql, /create or replace function public\\.iz_one_public_runtime_status\\(\\)/i);
+assert.match(publicRuntimeSql, /create or replace function public\.iz_one_public_runtime_status\(\)/i);
 assert.match(publicRuntimeSql, /security definer/i);
 assert.match(publicRuntimeSql, /set search_path = pg_catalog, public, one, pg_temp/i);
-assert.match(publicRuntimeSql, /revoke all on function public\\.iz_one_public_runtime_status\\(\\) from public/i);
-assert.match(publicRuntimeSql, /grant execute on function public\\.iz_one_public_runtime_status\\(\\) to anon, authenticated, service_role/i);
-assert.doesNotMatch(publicRuntimeSql, /\\b(insert into|update|delete from)\\b/i);
+assert.match(publicRuntimeSql, /revoke all on function public\.iz_one_public_runtime_status\(\) from public/i);
+assert.match(publicRuntimeSql, /grant execute on function public\.iz_one_public_runtime_status\(\) to anon, authenticated, service_role/i);
+assert.doesNotMatch(publicRuntimeSql, /\b(insert into|update|delete from)\b/i);
 console.log('database-security tests passed');
