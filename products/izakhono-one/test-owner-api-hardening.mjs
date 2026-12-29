@@ -10,6 +10,10 @@ assert.ok(source.startsWith('import { createOwnerResolver } from "./_shared/owne
 assert.ok(source.includes("Deno.serve(async req=>"));
 assert.ok(source.includes('const ownerAuth=createOwnerResolver({base,secret,db})'));
 assert.ok(source.includes('action==="owner_session"'));
+assert.ok(source.includes('u.searchParams.get("runtime_status")==="1"'));
+assert.ok(source.includes('nodeDb("service_overview")'));
+assert.ok(source.includes('read_only:true,runtime'));
+assert.ok(source.includes('service_slug:row.service_slug,state:row.state,health:row.health,version:row.version,last_check_at:row.last_check_at||null'));
 assert.ok(source.includes("entitlements},auth_mode"));
 assert.ok(helper.includes('rpc/iz_one_owner_entitlements_read'));
 assert.ok(entitlementMigration.includes("create table if not exists one.owner_entitlements"));
