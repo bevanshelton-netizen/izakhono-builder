@@ -5,6 +5,10 @@ on:
     paths:
       - 'src/customer-auth.ts'
       - 'src/customer-auth.test.ts'
+      - 'src/customer-api.ts'
+      - 'src/customer-api.test.ts'
+      - 'migrations/0022_builder_customer_tenancy.sql'
+      - 'migrations/0034_builder_customer_auth_limits.sql'
       - '.github/workflows/builder-customer-auth.yml'
   pull_request:
     paths:
