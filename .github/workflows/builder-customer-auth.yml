@@ -9,6 +9,7 @@ on:
       - 'src/customer-api.test.ts'
       - 'migrations/0022_builder_customer_tenancy.sql'
       - 'migrations/0034_builder_customer_auth_limits.sql'
+      - 'scripts/validate-builder-customer-migrations.py'
       - '.github/workflows/builder-customer-auth.yml'
   pull_request:
     paths:
@@ -28,5 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify customer password hashing and validation
+      - name: Validate customer authentication migration SQL
+        run: python3 scripts/validate-builder-customer-migrations.py
+      - name: Verify customer password hashing, sessions and tenant API
         run: npm run builder:customer-auth:test
