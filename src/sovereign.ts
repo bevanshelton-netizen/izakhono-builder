@@ -21,6 +21,7 @@ import {
 } from './internal-repository';
 import { createApplicationBlueprint, inferApplicationKindFromBrief } from '../products/izakhono-native-builder/src/application-factory';
 import { compileApplicationBlueprint } from '../products/izakhono-native-builder/src/application-artifacts';
+import { customerAuthRoute } from './customer-api';
 
 const ALLOWED_MODULES = new Set([
   'leads', 'auth', 'uploads', 'payments', 'email', 'notifications', 'chat',
@@ -1446,6 +1447,9 @@ async function publicAiCoreHost(req: Request, env: any, url: URL): Promise<Respo
 export default {
   async fetch(req: Request, env: any): Promise<Response> {
     const url = new URL(req.url);
+
+    const customerAuth = await customerAuthRoute(req, env, url);
+    if (customerAuth) return customerAuth;
 
     // Owner portfolio command centre: static, dependency-free dashboard.
     if ((url.pathname === '/portfolio' || url.pathname === '/portfolio/') && req.method === 'GET') {
