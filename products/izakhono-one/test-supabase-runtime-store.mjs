@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createSupabaseRuntimeStore } from './services/supabase-runtime-store.mjs';
 
-const unavailable = createSupabaseRuntimeStore({ url: '', key: '' });
+const unavailable = createSupabaseRuntimeStore({ url: '', key: '', edgeUrl: '', anonKey: '' });
 assert.equal(unavailable.contract.available, false);
 assert.equal((await unavailable.list()).reason, 'supabase_runtime_store_not_configured');
 
@@ -55,3 +55,34 @@ assert.equal(denied.status, 403);
 assert.deepEqual(denied.rows, []);
 
 console.log('supabase runtime store adapter tests passed');
+
+const edgeCalls = [];
+const edgeStore = createSupabaseRuntimeStore({
+  url: '',
+  key: '',
+  edgeUrl: 'https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api?runtime_status=1',
+  anonKey: 'sb_publishable_test_key',
+  fetchImpl: async (url, options = {}) => {
+    edgeCalls.push({ url, options });
+    return new Response(JSON.stringify({ ok: true, source: 'supabase', read_only: true, runtime: [
+      { service_slug: 'search', state: 'foundation', health: 'unknown', version: 'v1', last_check_at: null },
+      { service_slug: 'nav', state: 'verified', health: 'healthy', version: 'v2', last_check_at: '2026-12-29T00:00:00Z' }
+    ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+});
+assert.equal(edgeStore.contract.available, true);
+assert.equal(edgeStore.contract.transport, 'public-sanitized-edge-status');
+assert.equal(edgeStore.contract.access, 'public-sanitized-read-only');
+assert.equal(edgeStore.contract.secretConfigured, false);
+const edgeResult = await edgeStore.list();
+assert.equal(edgeResult.ok, true);
+assert.equal(edgeResult.source, 'supabase-edge-status');
+assert.equal(edgeResult.sideEffects, false);
+assert.equal(edgeResult.rows.length, 2);
+assert.equal(edgeResult.rows[1].state, 'verified');
+assert.deepEqual(edgeResult.rows[1].metadata, {});
+assert.equal(edgeCalls.length, 1);
+assert.equal(edgeCalls[0].options.method, 'GET');
+assert.equal(edgeCalls[0].options.headers.apikey, 'sb_publishable_test_key');
+assert.equal(edgeCalls[0].options.headers.authorization, 'Bearer sb_publishable_test_key');
+assert.match(edgeCalls[0].url, /runtime_status=1$/);
