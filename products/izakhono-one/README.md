@@ -166,3 +166,27 @@ mutate runtime state, or claim that a service is publicly live.
 ## ONE AI availability
 
 The main assistant uses the approved IZAKHONO local model runtime and fails closed when that runtime is unavailable; it does not silently send prompts to an external provider. For immediate phone use, the interface now links to **ONE AI · Device Mode**, a browser-local WebGPU assistant. Prompts and generated answers stay on the device, while model files are downloaded from WebLLM/Hugging Face on first load. WebGPU and sufficient device memory are required. Device Mode is a fallback and does not satisfy the separate owned-server AI completion gate.
+
+## Seven-pillar workspaces
+
+The main IZAKHONO ONE interface exposes dedicated workspaces at
+`/search`, `/connecta`, `/ai`, `/cloud`, `/commerce`, `/nav` and
+`/fortress`. Each page reads the pillar contract and runtime state from the
+main API. The Search workspace provides an internal IZAKHONO service-directory
+search; it does not claim that full public web search is live. ONE AI links to
+the browser-local Device Mode while the sovereign server model remains gated.
+FORTRESS links to the owner Command Centre and reports the audit persistence
+state. Other pillars show their registered capabilities and remaining
+verification gates. Foundation or unknown states never enable production
+actions.
+
+## Public pillar-status read
+
+The main app can read the seven sanitized pillar statuses through
+`public.iz_one_public_runtime_status()` using the Supabase publishable key.
+This is a separate, read-only `SECURITY DEFINER` RPC with a fixed search path.
+It returns only service slug, state, health, version and last-check timestamp
+for the seven named pillars. It exposes no private metadata, job payloads,
+owner data, credentials or write operations. The private service-role runtime
+RPC remains the preferred privileged server-side path when explicitly
+configured; the public RPC is read-only and does not grant execution.
