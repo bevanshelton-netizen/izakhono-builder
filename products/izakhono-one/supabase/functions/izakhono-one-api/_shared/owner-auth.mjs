@@ -84,7 +84,22 @@ export function createOwnerResolver({ base, secret, db, fetchImpl = fetch, diges
     if (String(account.owner_email || "").trim().toLowerCase() !== user.email) {
       throw new Error("owner_account_identity_mismatch");
     }
-    return { a: account, h: account.access_token_hash || null, user };
+    const entitlementRows = await db("rpc/iz_one_owner_entitlements_read", "POST", {
+      p_user_id: user.id,
+      p_one_account_id: accountId
+    });
+    const entitlements = Array.isArray(entitlementRows) ? entitlementRows[0] || null : null;
+    return {
+      a: account,
+      h: account.access_token_hash || null,
+      user,
+      entitlements: entitlements || {
+        entitlement_key: "customer",
+        status: "none",
+        unlimited_access: false,
+        quota_policy: { mode: "account_plan" }
+      }
+    };
   }
 
   return Object.freeze({ resolve, verifiedIdentity });
