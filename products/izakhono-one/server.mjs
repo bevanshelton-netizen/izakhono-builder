@@ -34,6 +34,7 @@ const runtime = new Map(parallel.map(service => [service.slug, {service_slug:ser
 const searchApi = createSearchApi();
 const oneAIChat = createOneAIChat({env:process.env});
 const runtimeStore = createSupabaseRuntimeStore({
+  publicRpcUrl: process.env.IZAKHONO_ONE_RUNTIME_STATUS_RPC_URL ?? "https://yfawrenhudjomhnglfhq.supabase.co/rest/v1/rpc/iz_one_public_runtime_status",
   edgeUrl: process.env.IZAKHONO_ONE_RUNTIME_STATUS_URL ?? "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/izakhono-one-api?runtime_status=1",
   anonKey: process.env.IZAKHONO_SUPABASE_ANON_KEY ?? "sb_publishable_3KY--8Y_uuKEdfdumC2txg__OWTRo2p"
 });
