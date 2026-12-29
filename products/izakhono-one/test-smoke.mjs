@@ -1,4 +1,10 @@
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+const publicHtml = await readFile(new URL('./public/index.html', import.meta.url), 'utf8');
+const registry = JSON.parse(await readFile(new URL('./public/registry.json', import.meta.url), 'utf8'));
+const deviceAI = registry.services.find(service => service.slug === 'one-ai-device');
+if (!publicHtml.includes('ONE AI · Device Mode') || !publicHtml.includes('Use ONE AI on this device')) throw new Error('device-local AI entry point missing');
+if (!deviceAI || deviceAI.status !== 'external-resilience' || !deviceAI.publicUrl.includes('izakhono-one-device-ai') || deviceAI.integration?.privacy?.promptProcessing !== 'device-local') throw new Error('device-local AI registry contract failed');
 const port=8899;
 const child=spawn(process.execPath,['server-entry.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port),SUPABASE_URL:'',SUPABASE_SERVICE_ROLE_KEY:''},stdio:['ignore','pipe','pipe']});
 const waitForServer=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('server start timeout')),5000);const onData=chunk=>{if(String(chunk).includes('IZAKHONO_ONE_ENGINE=READY')){clearTimeout(timer);child.stdout.off('data',onData);resolve();}};child.stdout.on('data',onData);child.once('error',reject);});
@@ -10,6 +16,7 @@ const contracts=await get('/api/contracts');if(contracts.status!==200||contracts
 const runtime=await get('/api/runtime');if(runtime.status!==200||runtime.body.runtime.length!==7||runtime.body.runtime.some(x=>x.state!=='foundation'||x.health!=='unknown')||runtime.body.source!=='foundation-fallback'||runtime.body.persistence?.readOk!==false)throw new Error('runtime state endpoint failed');
 const runtimeNav=await get('/api/runtime/nav');if(runtimeNav.status!==200||runtimeNav.body.runtime.service_slug!=='nav'||runtimeNav.body.source!=='foundation-fallback')throw new Error('runtime service endpoint failed');
 const services=await get('/api/search?q=nav');if(services.status!==200||!services.body.results.some(x=>x.slug==='nav'))throw new Error('search contract failed');
+const deviceAISearch=await get('/api/search?q=device');if(deviceAISearch.status!==200||!deviceAISearch.body.results.some(x=>x.slug==='one-ai-device'))throw new Error('device-local AI service discovery failed');
 const resolved=await get('/api/resolve/fortress');if(resolved.status!==200||resolved.body.slug!=='fortress'||!resolved.body.contract||!resolved.body.pillar||resolved.body.runtime.state!=='foundation')throw new Error('resolve contract failed');
 const route=await get('/api/route/nav');if(route.status!==200||route.body.status!=='foundation'||route.body.runtime.state!=='foundation')throw new Error('route contract failed');
 const policy=await get('/api/policy/commerce?action=payments');if(policy.status!==200||policy.body.decision!=='review')throw new Error('policy gate contract failed');
