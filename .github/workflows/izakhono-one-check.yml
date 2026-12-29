@@ -4,11 +4,14 @@ on:
   push:
     paths:
       - 'products/izakhono-one/**'
+      - 'supabase/functions/izakhono-static-publish/**'
       - '.github/workflows/izakhono-one-check.yml'
   pull_request:
     paths:
       - 'products/izakhono-one/**'
+      - 'supabase/functions/izakhono-static-publish/**'
       - '.github/workflows/izakhono-one-check.yml'
+  workflow_dispatch:
 
 jobs:
   validate:
@@ -24,8 +27,11 @@ jobs:
       - run: node --check server.mjs
       - run: npm run preflight
       - run: npm test
+      - name: Check canonical static publisher includes owner entitlement UI
+        run: grep -q 'platform_owner' ../../supabase/functions/izakhono-static-publish/index.ts
 
-      - name: Verify deployed owner Command Centre endpoint
+      - name: Publish and verify deployed owner Command Centre endpoint
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           node --input-type=module <<'NODE'
