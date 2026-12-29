@@ -98,3 +98,26 @@ assert.equal(failingEdge.ok, false);
 assert.equal(failingEdge.status, 503);
 assert.equal(failingEdge.errorCode, 'node_control_database_not_configured');
 assert.equal(failingEdge.databaseStatus, 503);
+
+const rpcCalls = [];
+const publicRpcStore = createSupabaseRuntimeStore({
+  url: '', key: '',
+  publicRpcUrl: 'https://yfawrenhudjomhnglfhq.supabase.co/rest/v1/rpc/iz_one_public_runtime_status',
+  anonKey: 'sb_publishable_test_key',
+  fetchImpl: async (url, options = {}) => {
+    rpcCalls.push({ url, options });
+    return new Response(JSON.stringify({ ok: true, source: 'supabase', read_only: true, runtime: [
+      { service_slug: 'search', state: 'foundation', health: 'unknown', version: 'v1', last_check_at: null }
+    ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+});
+assert.equal(publicRpcStore.contract.transport, 'public-sanitized-rpc');
+assert.equal(publicRpcStore.contract.access, 'public-sanitized-read-only');
+const publicRpcResult = await publicRpcStore.list();
+assert.equal(publicRpcResult.ok, true);
+assert.equal(publicRpcResult.source, 'supabase-public-rpc');
+assert.equal(publicRpcResult.rows[0].service_slug, 'search');
+assert.equal(rpcCalls[0].options.method, 'POST');
+assert.equal(rpcCalls[0].options.body, '{}');
+assert.equal(rpcCalls[0].options.headers.apikey, 'sb_publishable_test_key');
+assert.match(rpcCalls[0].url, /iz_one_public_runtime_status$/);
