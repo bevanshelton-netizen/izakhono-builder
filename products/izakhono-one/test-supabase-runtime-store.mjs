@@ -86,3 +86,15 @@ assert.equal(edgeCalls[0].options.method, 'GET');
 assert.equal(edgeCalls[0].options.headers.apikey, 'sb_publishable_test_key');
 assert.equal(edgeCalls[0].options.headers.authorization, 'Bearer sb_publishable_test_key');
 assert.match(edgeCalls[0].url, /runtime_status=1$/);
+
+const failingEdgeStore = createSupabaseRuntimeStore({
+  url: '', key: '',
+  edgeUrl: 'https://example.invalid/runtime_status=1',
+  anonKey: 'sb_publishable_test_key',
+  fetchImpl: async () => new Response(JSON.stringify({ ok: false, error: 'runtime_status_unavailable', database_status: 503, database_reason: 'node_control_database_not_configured' }), { status: 503 })
+});
+const failingEdge = await failingEdgeStore.list();
+assert.equal(failingEdge.ok, false);
+assert.equal(failingEdge.status, 503);
+assert.equal(failingEdge.errorCode, 'node_control_database_not_configured');
+assert.equal(failingEdge.databaseStatus, 503);
