@@ -151,8 +151,11 @@ async function openOwnerWorkspace(claimToken = "") {
   $("#owner-claim-form").hidden = true;
   $("#owner-claim-token").value = "";
   const lock = $("#owner-lock");
-  lock.querySelector("strong").textContent = "Owner identity verified";
-  lock.querySelector("small").textContent = "Signed in as " + data.owner.email + " · " + data.owner.business_name + ". Operational controls remain separately gated by FORTRESS and verified runtime evidence.";
+  const ownerEntitled = data.owner.entitlements?.status === "active" && data.owner.entitlements?.entitlement_key === "platform_owner" && data.owner.entitlements?.unlimited_access === true;
+  lock.querySelector("strong").textContent = ownerEntitled ? "Owner access verified · Unlimited" : "Owner identity verified";
+  lock.querySelector("small").textContent = ownerEntitled
+    ? "Full IZAKHONO ONE owner entitlement active. No product-imposed feature or usage quotas; actual infrastructure capacity and security approvals still apply."
+    : "Signed in as " + data.owner.email + " · " + data.owner.business_name + ". Operational controls remain separately gated by FORTRESS and verified runtime evidence.";
   message("Secure owner session verified. The overview is available; production controls remain locked.", "success");
   window.dispatchEvent(new Event("one-owner-authenticated"));
 }
