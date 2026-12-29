@@ -8,12 +8,13 @@ const legacyHash = createHash("sha256").update(legacyToken).digest("hex");
 const identity = { id: "user-1", email: "owner@example.test", email_confirmed_at: "2026-12-01T00:00:00Z" };
 const account = { id: "account-1", business_name: "IZAKHONO", owner_email: "owner@example.test", status: "active", plan: "owner", access_token_hash: legacyHash };
 
-function harness({ linked = [], insertError = null, authResponse = { ok: true, body: identity } } = {}) {
+function harness({ linked = [], insertError = null, authResponse = { ok: true, body: identity }, entitlementRows = [{ entitlement_key: "platform_owner", status: "active", unlimited_access: true, quota_policy: { mode: "unlimited", product_imposed_limits: false } }] } = {}) {
   const calls = [];
   let links = [...linked];
   const db = async (path, method = "GET", body) => {
     calls.push({ path, method, body });
     if (path.startsWith("iz_core_vf_one_links?")) return links;
+    if (path === "rpc/iz_one_owner_entitlements_read" && method === "POST") return entitlementRows;
     if (path === "rpc/iz_one_owner_recover" && method === "POST") {
       if (insertError) throw insertError;
       links.push({ user_id: body.p_user_id, one_account_id: body.p_one_account_id });
@@ -43,7 +44,10 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
   assert.equal(result.a.id, account.id);
   assert.equal(result.user.id, identity.id);
   assert.equal(result.h, legacyHash);
-  assert.equal(h.calls.filter(x => x.method === "POST").length, 0);
+  assert.equal(result.entitlements.entitlement_key, "platform_owner");
+  assert.equal(result.entitlements.unlimited_access, true);
+  assert.equal(result.entitlements.quota_policy.product_imposed_limits, false);
+  assert.equal(h.calls.filter(x => x.method === "POST").length, 1);
 }
 {
   const h = harness();
@@ -54,6 +58,7 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
   const h = harness();
   const result = await h.resolver.resolve(token, legacyToken);
   assert.equal(result.a.id, account.id);
+  assert.equal(result.entitlements.unlimited_access, true);
   assert.notEqual(result.h, legacyHash, "first link rotates the legacy token hash");
   assert.equal(account.access_token_hash, result.h);
   assert.deepEqual(h.links, [{ user_id: identity.id, one_account_id: account.id }]);
@@ -82,3 +87,10 @@ function harness({ linked = [], insertError = null, authResponse = { ok: true, b
   await assert.rejects(() => h.resolver.resolve("not-a-jwt", legacyToken), /owner_authentication_required/);
 }
 console.log("IZAKHONO ONE owner authentication tests: PASS");
+
+{
+  const h = harness({ linked: [{ one_account_id: account.id }], entitlementRows: [] });
+  const result = await h.resolver.resolve(token);
+  assert.equal(result.entitlements.entitlement_key, "customer");
+  assert.equal(result.entitlements.unlimited_access, false, "missing owner entitlement must fail closed");
+}
