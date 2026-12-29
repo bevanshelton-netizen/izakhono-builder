@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS builder_customers (
   display_name TEXT NOT NULL,
   organization TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
-  password_scheme TEXT NOT NULL DEFAULT 'pbkdf2-sha256',
+  password_scheme TEXT NOT NULL DEFAULT 'scrypt-v1',
   status TEXT NOT NULL DEFAULT 'pending_verification'
     CHECK(status IN ('pending_verification','active','suspended','closed')),
   email_verified_at TEXT,
