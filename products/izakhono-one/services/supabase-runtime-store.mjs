@@ -85,7 +85,7 @@ export function createSupabaseRuntimeStore({
         const text = await response.text();
         const body = parseBody(text);
         if (!response.ok || !body?.ok || !Array.isArray(body.runtime)) {
-          return { ok: false, reason: 'supabase_runtime_edge_read_failed', status: response.status, rows: [] };
+          return { ok: false, reason: body?.error || 'supabase_runtime_edge_read_failed', status: response.status, errorCode: body?.database_reason || body?.error || null, databaseStatus: body?.database_status || null, rows: [] };
         }
         return { ok: true, rows: normalizeRows(body.runtime), source: 'supabase-edge-status', sideEffects: false };
       } catch {
