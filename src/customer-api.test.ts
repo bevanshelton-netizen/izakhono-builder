@@ -11,7 +11,7 @@ class ApiDB implements CustomerAuthDB {
     status: "active",
     password_hash: "",
   };
-  attempts = 0;
+  attempts = new Map<string, number>();
   sessions = new Map<string, { customerId: string; expiresAt: string; revokedAt: string | null }>();
 
   prepare(sql: string): CustomerAuthStatement {
@@ -21,8 +21,10 @@ class ApiDB implements CustomerAuthDB {
       bind(...args: unknown[]) { values = args; return this; },
       async first<T>() {
         if (sql.includes("INSERT INTO builder_customer_auth_limits")) {
-          self.attempts += 1;
-          return { attempts: self.attempts } as T;
+          const key = String(values[0]);
+          const count = (self.attempts.get(key) || 0) + 1;
+          self.attempts.set(key, count);
+          return { attempts: count } as T;
         }
         if (sql.startsWith("SELECT id,email,display_name,organization,status,password_hash")) {
           return values[0] === self.customer.email ? { ...self.customer } as T : null;
