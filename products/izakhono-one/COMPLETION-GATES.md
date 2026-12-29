@@ -33,3 +33,7 @@ Payment actions require verification. Destructive actions require authentication
 ## Infrastructure rule
 
 Owned infrastructure is preferred. External infrastructure remains a reversible fallback. No deployment, public-live claim or production promotion is inferred from source commits alone.
+
+## Device-local ONE AI fallback
+
+`ONE AI · Device Mode` is exposed as an explicitly classified `external-resilience` route for compatible WebGPU browsers. It performs inference on the user's device; prompts and generated answers stay local to the device. Model files are distributed through WebLLM/Hugging Face and may require a substantial first download. This is a usable phone-first fallback, not proof that the sovereign server AI runtime is live. The server AI pillar remains gated until an IZAKHONO-owned model runtime passes independent health, inference, privacy and recovery tests.
