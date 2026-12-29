@@ -102,10 +102,15 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
       return json({ ok: false, error: "Email or password is incorrect." }, 401);
     }
     const clientAddress = req.headers.get("cf-connecting-ip") || "unknown";
-    const rateKey = await sha256Hex(`${email}\n${clientAddress}`);
     const now = new Date();
-    const attempts = await recordAuthAttempt(env.DB, rateKey, now);
-    if (attempts > MAX_ATTEMPTS) {
+    // Three independent durable buckets prevent IP rotation and email rotation
+    // from bypassing account-level and edge-address throttles.
+    const [accountAttempts, addressAttempts, pairAttempts] = await Promise.all([
+      sha256Hex(`email:${email}`).then(key => recordAuthAttempt(env.DB!, key, now)),
+      sha256Hex(`ip:${clientAddress}`).then(key => recordAuthAttempt(env.DB!, key, now)),
+      sha256Hex(`pair:${email}\n${clientAddress}`).then(key => recordAuthAttempt(env.DB!, key, now)),
+    ]);
+    if (Math.max(accountAttempts, addressAttempts, pairAttempts) > MAX_ATTEMPTS) {
       return json({ ok: false, error: "Too many sign-in attempts. Try again in 15 minutes." }, 429, {
         "retry-after": String(Math.ceil(WINDOW_MS / 1000)),
       });
