@@ -77,3 +77,17 @@ The Builder customer identity layer now has an explicit organization-tenant memb
 `resolveCustomerTenantScope` checks the verified customer identity against an active membership, active tenant and the tenant owner's current active subscription; lapsed or suspended subscriptions no longer authorize tenant access. `createTenantScopedBuilderRuntime` performs that membership check before it constructs a D1-backed store and Native Builder core. The durable store requires an explicit tenant ID; the runtime factory supplies only the tenant ID returned by the membership query. Callers must first resolve the session using `resolveCustomerSession`, then invoke the runtime factory with that verified identity and the selected tenant. No customer-controlled tenant identifier may be used to construct the store directly.
 
 This establishes the server-side application boundary. The migration must still be applied to the target database, the customer session flow must call the runtime factory for tenant operations, and database-level access policies/FORTRESS checks must be verified before commercial customer traffic is enabled.
+
+## Customer session API
+
+The sovereign Worker now mounts a customer-facing session boundary before falling through to owner and application routes:
+
+- `POST /api/customer/session` verifies an active customer using the existing PBKDF2-SHA256 password format and issues a 14-day `__Host-` cookie marked Secure, HttpOnly, Path=/ and SameSite=Strict.
+- `GET /api/customer/session` resolves the cookie against the hashed, revocable server-side session record.
+- `DELETE /api/customer/session` revokes the server-side session and expires the cookie.
+- `GET /api/customer/tenants` lists only memberships that remain active under the tenant owner's subscription.
+- `POST /api/customer/tenants` creates an organization only for an authenticated customer with an active subscription; the database assigns the initial owner membership.
+
+Mutating requests require a matching Origin and JSON content type. Sign-in attempts are throttled using independent hashed account, edge-address and account/address buckets in `builder_customer_auth_limits` (migration `0034_builder_customer_auth_limits.sql`). Raw passwords, session tokens, email addresses and client IP addresses are not stored in the throttling table. Customer session creation and organization creation emit customer audit events.
+
+This is the authenticated entry layer, not a complete customer onboarding funnel. Public registration, email delivery, password recovery, MFA, invitations, role administration and the tenant-scoped project/build endpoints remain disabled until their delivery and authorization contracts are implemented and tested. Customer sessions do not grant owner privileges, and the owner-only Build Anything endpoints remain owner-only. Apply migrations through the approved migration process before enabling the customer API in a production environment.
