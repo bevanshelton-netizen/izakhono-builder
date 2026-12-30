@@ -152,3 +152,38 @@ export async function createLessonMediaRead({
   await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'lesson_media_asset',entityId:assetId,occurredAt:clock().toISOString()});
   return {url:signed.url,expiresAt:signed.expiresAt};
 }
+
+export async function createLessonContentRead({
+  principal,tenantId,lessonId,repository,objectStore,clock=()=>new Date(),expiresInSeconds=60,
+}) {
+  assertTenantScope(principal,tenantId);
+  if(!repository||typeof repository.getLessonContentAccessContext!=='function'
+    ||typeof repository.recordPrivateMediaAccess!=='function'
+    ||!objectStore||typeof objectStore.createPrivateReadUrl!=='function') {
+    throw new EduBuildLearningMediaError('Private lesson content access is unavailable.',503,'LESSON_CONTENT_ACCESS_UNAVAILABLE');
+  }
+  const context=await repository.getLessonContentAccessContext({
+    tenantId,lessonId,userId:principal.userId,
+  });
+  if(!context?.objectKey) throw new EduBuildLearningMediaError('This lesson has no private legacy content resource.',404,'LESSON_CONTENT_NOT_FOUND');
+  if(principal.role==='student') {
+    assertPermission(principal,'learning:access');
+    if(context.lessonStatus!=='published'||context.courseStatus!=='published'||context.studentHasAccess!==true) {
+      throw new EduBuildLearningMediaError('This lesson content is not available to this student.',403,'LESSON_CONTENT_ACCESS_DENIED');
+    }
+  } else if(['programme_manager','administrator'].includes(principal.role)) {
+    assertPermission(principal,'course:manage');
+  } else {
+    assertAssignedToPrincipal(principal,context.assignedStaffUserIds,'course:manage:assigned');
+  }
+  if(!Number.isInteger(expiresInSeconds)||expiresInSeconds<15||expiresInSeconds>300) {
+    throw new EduBuildLearningMediaError('Private media links must expire within five minutes.');
+  }
+  const signed=await objectStore.createPrivateReadUrl({key:context.objectKey,expiresInSeconds});
+  if(!signed?.url||!signed?.expiresAt) throw new EduBuildLearningMediaError('Private lesson content link is unavailable.',503,'LESSON_CONTENT_READ_UNAVAILABLE');
+  await repository.recordPrivateMediaAccess({
+    tenantId,userId:principal.userId,entityType:'lesson_content',entityId:lessonId,
+    occurredAt:clock().toISOString(),
+  });
+  return {url:signed.url,expiresAt:signed.expiresAt};
+}
