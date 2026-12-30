@@ -1,3 +1,4 @@
+-- CI validation branch: check latest pre-authorized staff/mentor routes and student-services contracts.
 -- CI validation branch: final consolidated API, finance, support and workplace contract pass.
 -- CI validation branch: exercise the complete EDU-BUILD PostgreSQL, Node, support and workplace contract suites.
 -- CI validation branch: exercise the complete EDU-BUILD PostgreSQL contract suite, including the latest student-service migration.
