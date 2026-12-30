@@ -15,7 +15,7 @@ declare target_role text; target_status text; partner_state text; inviter_role t
 begin
   select role, account_status into target_role, target_status
   from edu_build.users where tenant_id = new.tenant_id and id = new.user_id;
-  if not found or target_status not in ('active','invited') then
+  if not found or (target_status not in ('active','invited') and new.membership_status <> 'revoked') then
     raise exception 'Partner membership requires an active or invited institutional identity.';
   end if;
   if (new.partner_role = 'partner_admin' and target_role <> 'workplace_partner_admin')
