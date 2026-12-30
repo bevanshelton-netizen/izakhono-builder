@@ -43,7 +43,7 @@ export async function ensureDnsZone(db:D1Database,customerId:string,domainInput:
     return existing;
   }
   const zoneId=id('zone'),serial=nextSerial(0);
-  await db.prepare('INSERT INTO dns_zones(id,customer_id,zone_name,status,serial,primary_nameserver,secondary_nameserver) VALUES(?,?,? ,?, ?,?,?)')
+  await db.prepare('INSERT INTO dns_zones(id,customer_id,zone_name,status,serial,primary_nameserver,secondary_nameserver,created_at,updated_at) VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)')
     .bind(zoneId,customerId,zoneName,'planned',serial,nameservers[0],nameservers[1]).run();
   await db.prepare('INSERT INTO dns_delegations(id,zone_id,nameserver,role,verified) VALUES(?,?,?,?,0),(?,?,?,?,0)')
     .bind(id('deleg'),zoneId,nameservers[0],'primary',id('deleg'),zoneId,nameservers[1],'secondary').run();
