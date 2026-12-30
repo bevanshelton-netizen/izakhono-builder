@@ -33,7 +33,7 @@ test('activates only authenticated signed zone payloads and writes an audit even
   const response=await fetch(url+'/v1/zones/activate',{method:'POST',headers:{authorization:'Bearer '+'b'.repeat(48),'content-type':'application/json'},body:JSON.stringify({zone:{zone:'example.org',tenantId:'tenant_edge01',revision:1,serial:2026123001},envelope:{algorithm:'Ed25519'}})});
   assert.equal(response.status,200);assert.equal(args.zoneFile,path.join(dir,'example.org.zone'));assert.ok(args.publicKey.includes('BEGIN PUBLIC KEY'));
   const audit=await fs.readFile(path.join(dir,'activation-audit.jsonl'),'utf8');
-  assert.match(audit,/example\\.org/);assert.match(audit,/local-authoritative-server/);
+  assert.match(audit,/example\.org/);assert.match(audit,/local-authoritative-server/);
 });
 test('rejects unsafe zone paths before invoking the activation adapter',async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'izakhono-authority-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
