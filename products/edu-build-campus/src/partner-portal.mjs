@@ -178,7 +178,7 @@ export async function claimPartnerInvitation({
     subjectId: session.subjectId, tenantId: session.tenantId,
   });
   if (!profile || profile.emailVerified !== true || typeof profile.email !== 'string'
-    || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(profile.email.trim())
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())
     || typeof profile.displayName !== 'string' || !profile.displayName.trim()) {
     throw new EduBuildPartnerPortalError('A verified Registry email and profile are required to claim this invitation.',403,'REGISTRY_PROFILE_NOT_VERIFIED');
   }
