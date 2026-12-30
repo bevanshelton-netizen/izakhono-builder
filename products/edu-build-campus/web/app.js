@@ -2,13 +2,20 @@ const year = globalThis.document?.querySelector('#year');
 if (year) year.textContent = String(new Date().getFullYear());
 
 const catalogueRoot = globalThis.document?.querySelector('#catalogue') ?? null;
+const accreditationRequired = new Set([
+  'formal_qualification',
+  'occupational_qualification',
+  'skills_programme'
+]);
+
+function isPubliclyPublishable(item) {
+  if (!item || item.public_status !== 'published' || item.publication_verified !== true) return false;
+  return !accreditationRequired.has(item.offering_type) || item.approval_state === 'verified_approved';
+}
 
 function renderCatalogue(items, root = catalogueRoot) {
   if (!root) return;
-  const verified = Array.isArray(items)
-    ? items.filter((item) => item && item.public_status === 'published' && item.approval_state === 'verified_approved')
-    : [];
-
+  const verified = Array.isArray(items) ? items.filter(isPubliclyPublishable) : [];
   if (verified.length === 0) return;
 
   root.replaceChildren();
@@ -42,4 +49,4 @@ if (catalogueRoot) {
     });
 }
 
-export { renderCatalogue };
+export { isPubliclyPublishable, renderCatalogue };
