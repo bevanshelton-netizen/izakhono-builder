@@ -89,11 +89,12 @@ export async function invitePartnerUser({
   principal, tenantId, email, partnerRole, repository, deliverInvitation,
   publicOrigin, clock = () => new Date(),
 }) {
-  scope(principal, tenantId, 'partner:manage:members');
-  requireRepository(repository, 'createPartnerInvitation');
+  assertTenantScope(principal, tenantId);
   if (principal.role !== 'workplace_partner_admin') {
     throw new EduBuildPartnerPortalError('Only a partner administrator may invite organisation users.',403,'PARTNER_ADMIN_REQUIRED');
   }
+  assertPermission(principal, 'partner:manage:members');
+  requireRepository(repository, 'createPartnerInvitation');
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
     throw new EduBuildPartnerPortalError('Enter a valid invitation email address.',400,'PARTNER_INVITATION_EMAIL_INVALID');
@@ -146,11 +147,12 @@ export async function invitePartnerUser({
 }
 
 export async function revokePartnerInvitation({ principal, tenantId, invitationId, repository, clock = () => new Date() }) {
-  scope(principal, tenantId, 'partner:manage:members');
-  requireRepository(repository, 'revokePartnerInvitation');
+  assertTenantScope(principal, tenantId);
   if (principal.role !== 'workplace_partner_admin') {
     throw new EduBuildPartnerPortalError('Only a partner administrator may revoke organisation invitations.',403,'PARTNER_ADMIN_REQUIRED');
   }
+  assertPermission(principal, 'partner:manage:members');
+  requireRepository(repository, 'revokePartnerInvitation');
   return repository.revokePartnerInvitation({
     tenantId, userId: principal.userId, invitationId, revokedAt: clock().toISOString(),
   });
