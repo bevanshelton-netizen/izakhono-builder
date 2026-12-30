@@ -35,3 +35,26 @@ test('staff workspace uses same-origin APIs and safe text rendering without toke
   assert.doesNotMatch(source, /localStorage/);
   assert.doesNotMatch(source, /Authorization:\\s*Bearer/);
 });
+
+test('student campus exposes support and workplace services without unsafe HTML rendering', async () => {
+  const html = await readFile(new URL('../web/student.html', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../web/student.js', import.meta.url), 'utf8');
+  assert.match(html, /id="support-case-form"/);
+  assert.match(html, /id="support-case-list"/);
+  assert.match(html, /id="workplace-placement-list"/);
+  assert.match(html, /id="workplace-logbook"/);
+  assert.match(source, /credentials: 'same-origin'/);
+  assert.match(source, /\/me\/support-cases/);
+  assert.match(source, /\/me\/workplace-placements/);
+  assert.match(source, /message_body/);
+  assert.match(source, /activity_summary/);
+  assert.doesNotMatch(source, /innerHTML/);
+  assert.doesNotMatch(source, /evidence_object_key/);
+});
+
+test('student service workspaces fail independently from the academic dashboard', async () => {
+  const source = await readFile(new URL('../web/student.js', import.meta.url), 'utf8');
+  assert.match(source, /Promise\.allSettled\(\[loadSupportWorkspace\(\), loadWorkplaceWorkspace\(\)\]\)/);
+  assert.match(source, /Student support is not connected/);
+  assert.match(source, /Workplace learning is not connected/);
+});
