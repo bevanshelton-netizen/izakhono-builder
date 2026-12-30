@@ -104,7 +104,7 @@ export async function createAssessmentSubmissionAttachmentRead({
   if(!Number.isInteger(expiresInSeconds)||expiresInSeconds<15||expiresInSeconds>300) throw new EduBuildLearningMediaError('Private media links must expire within five minutes.');
   const signed=await objectStore.createPrivateReadUrl({key:context.objectKey,expiresInSeconds});
   if(!signed?.url||!signed?.expiresAt) throw new EduBuildLearningMediaError('Private assessment attachment link is unavailable.',503,'LEARNING_MEDIA_READ_UNAVAILABLE');
-  await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'assessment_submission_attachment',entityId:attachmentId,occurredAt:new Date().toISOString()});
+  await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'assessment_submission_attachment',entityId:attachmentId,occurredAt:clock().toISOString()});
   return {url:signed.url,expiresAt:signed.expiresAt};
 }
 
@@ -130,9 +130,9 @@ export async function uploadLessonMediaAsset({
 }
 
 export async function createLessonMediaRead({
-  principal,tenantId,assetId,repository,objectStore,expiresInSeconds=60,
+  principal,tenantId,assetId,repository,objectStore,clock=()=>new Date(),expiresInSeconds=60,
 }) {
-  if(!repository||typeof repository.getLessonMediaAccessContext!=='function'||!objectStore||typeof objectStore.createPrivateReadUrl!=='function') {
+  if(!repository||typeof repository.getLessonMediaAccessContext!=='function'||typeof repository.recordPrivateMediaAccess!=='function'||!objectStore||typeof objectStore.createPrivateReadUrl!=='function') {
     throw new EduBuildLearningMediaError('Lesson media read service is unavailable.',503,'LESSON_MEDIA_READ_UNAVAILABLE');
   }
   assertTenantScope(principal,tenantId);
@@ -149,8 +149,6 @@ export async function createLessonMediaRead({
   if(!Number.isInteger(expiresInSeconds)||expiresInSeconds<15||expiresInSeconds>300) throw new EduBuildLearningMediaError('Private media links must expire within five minutes.');
   const signed=await objectStore.createPrivateReadUrl({key:context.objectKey,expiresInSeconds});
   if(!signed?.url||!signed?.expiresAt) throw new EduBuildLearningMediaError('Private lesson media link is unavailable.',503,'LESSON_MEDIA_READ_UNAVAILABLE');
-  if(typeof repository.recordPrivateMediaAccess==='function') {
-    await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'lesson_media_asset',entityId:assetId,occurredAt:new Date().toISOString()});
-  }
+  await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'lesson_media_asset',entityId:assetId,occurredAt:clock().toISOString()});
   return {url:signed.url,expiresAt:signed.expiresAt};
 }
