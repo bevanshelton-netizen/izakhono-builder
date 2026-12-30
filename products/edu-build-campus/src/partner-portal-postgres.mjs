@@ -265,6 +265,25 @@ export class EduBuildPartnerPortalPostgres {
     });
   }
 
+  async listPendingPartnerMemberships({ tenantId, actorUserId }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `SELECT m.id AS membership_id, m.partner_id, p.legal_name AS partner_name,
+                m.partner_role, m.created_at, u.display_name, u.email,
+                u.account_status
+         FROM edu_build.workplace_partner_memberships m
+         JOIN edu_build.workplace_partners p
+           ON p.tenant_id=m.tenant_id AND p.id=m.partner_id
+         JOIN edu_build.users u ON u.tenant_id=m.tenant_id AND u.id=m.user_id
+         WHERE m.tenant_id=$1 AND m.membership_status='invited'
+         ORDER BY m.created_at, p.legal_name, u.display_name
+         LIMIT 200`,
+        [tenantId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
   async activatePartnerMembership({ tenantId, actorUserId, membershipId, activatedAt }) {
     return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
       const found = await client.query(
