@@ -21,26 +21,33 @@ const env = {
   IZAKHONO_OWNED_NODE_OBSERVATION_TOKEN: "configured-token",
 };
 
-assertProductionProviderObservationConfiguration(env);
-let calls = 0;
-const registry = createProductionProviderObservationRegistry(env, async (_input, init) => {
-  calls += 1;
-  const body = JSON.parse(String(init?.body));
-  return new Response(JSON.stringify({ executionId: body.executionId, idempotencyKey: body.idempotencyKey, observedAt: "2026-10-27T10:00:02.000Z", status: "success" }), { status: 200 });
-});
-const observation = await registry.observe(record);
-assert.equal(observation.providerResult, "success");
-assert.equal(calls, 1);
-
-let partialConfigurationRejected = false;
-try {
-  assertProductionProviderObservationConfiguration({
-    ...env,
-    METRICOOL_OBSERVATION_ENDPOINT: "https://metricool.example/observe",
+async function main(): Promise<void> {
+  assertProductionProviderObservationConfiguration(env);
+  let calls = 0;
+  const registry = createProductionProviderObservationRegistry(env, async (_input, init) => {
+    calls += 1;
+    const body = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ executionId: body.executionId, idempotencyKey: body.idempotencyKey, observedAt: "2026-10-27T10:00:02.000Z", status: "success" }), { status: 200 });
   });
-} catch (error) {
-  partialConfigurationRejected = error instanceof Error && error.message.includes("must be configured together");
-}
-assert.equal(partialConfigurationRejected, true);
+  const observation = await registry.observe(record);
+  assert.equal(observation.providerResult, "success");
+  assert.equal(calls, 1);
 
-console.log("production provider observation tests passed without Metricool credentials");
+  let partialConfigurationRejected = false;
+  try {
+    assertProductionProviderObservationConfiguration({
+      ...env,
+      METRICOOL_OBSERVATION_ENDPOINT: "https://metricool.example/observe",
+    });
+  } catch (error) {
+    partialConfigurationRejected = error instanceof Error && error.message.includes("must be configured together");
+  }
+  assert.equal(partialConfigurationRejected, true);
+
+  console.log("production provider observation tests passed without Metricool credentials");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
