@@ -70,6 +70,13 @@ function renderCourses(courses) {
   if (status) status.textContent = courses.length + ' course' + (courses.length === 1 ? '' : 's') + ' available';
 }
 
+function newIdempotencyKey() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function renderAssignments(assignments) {
   const root = document.querySelector('#assignment-list');
   if (!root) return;
@@ -80,8 +87,81 @@ function renderAssignments(assignments) {
     const title = element('h3', '', assignment.title);
     const meta = element('p', '', (assignment.course_title || assignment.course_code || 'Course')
       + ' · Due ' + formatCampusDate(assignment.due_at));
-    const status = element('span', 'student-status-pill', assignment.submission_status.replaceAll('_', ' '));
+    const status = element('span', 'student-status-pill', String(assignment.submission_status || 'not_submitted').replaceAll('_', ' '));
     item.append(title, meta, status);
+
+    const maxAttempts = Math.max(1, Number(assignment.max_attempts || 1));
+    let attemptsUsed = Math.max(0, Number(assignment.attempts_used || 0));
+    if (attemptsUsed < maxAttempts && assignment.submission_status !== 'released') {
+      const form = element('form', 'student-submission-form');
+      const textarea = element('textarea', 'student-submission-input');
+      textarea.rows = 4;
+      textarea.maxLength = 50000;
+      textarea.required = true;
+      textarea.setAttribute('aria-label', 'Your response for ' + assignment.title);
+      textarea.placeholder = 'Write your assessment response here…';
+      const button = element('button', 'student-submit-button', attemptsUsed ? 'Submit another attempt' : 'Submit assignment');
+      button.type = 'submit';
+      const feedback = element('p', 'student-submission-feedback', '');
+      feedback.setAttribute('role', 'status');
+      form.append(textarea, button, feedback);
+
+      let pendingKey = null;
+      const storageKey = 'edu-build-assessment-key:' + assignment.id;
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submissionText = textarea.value.trim();
+        if (!submissionText) {
+          feedback.textContent = 'Enter your response before submitting.';
+          return;
+        }
+        if (!pendingKey) {
+          try { pendingKey = sessionStorage.getItem(storageKey); } catch { /* session storage may be unavailable */ }
+        }
+        if (!pendingKey) {
+          pendingKey = newIdempotencyKey();
+          try { sessionStorage.setItem(storageKey, pendingKey); } catch { /* keep the key in this page session */ }
+        }
+        button.disabled = true;
+        feedback.textContent = 'Submitting your work…';
+        try {
+          const response = await fetch(API_ROOT + '/me/assignments/' + encodeURIComponent(assignment.id) + '/submissions', {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+              'Idempotency-Key': pendingKey,
+            },
+            body: JSON.stringify({ submission_text: submissionText }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'Your submission could not be saved.');
+          attemptsUsed += 1;
+          status.textContent = 'submitted';
+          textarea.value = '';
+          pendingKey = null;
+          try { sessionStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
+          if (attemptsUsed >= maxAttempts) {
+            textarea.disabled = true;
+            button.disabled = true;
+            button.textContent = 'Attempts used';
+            feedback.textContent = 'Submission received. You have used all permitted attempts.';
+          } else {
+            button.disabled = false;
+            button.textContent = 'Submit next attempt';
+            feedback.textContent = 'Submission received. You have ' + (maxAttempts - attemptsUsed) + ' attempt(s) remaining.';
+          }
+        } catch (error) {
+          button.disabled = false;
+          feedback.textContent = error.message || 'Submission failed. Your response is still here; retry when ready.';
+        }
+      });
+      item.append(form);
+    } else {
+      item.append(element('p', 'student-submission-feedback', 'No further attempts are available.'));
+    }
     root.append(item);
   }
 }
