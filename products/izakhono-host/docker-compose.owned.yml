@@ -57,6 +57,7 @@ services:
     environment:
       PORT: 8188
       EDGE_ADMIN_TOKEN: ${EDGE_ADMIN_TOKEN:?set EDGE_ADMIN_TOKEN}
+      EDGE_TRUSTED_PROXY_SECRET: ${EDGE_TRUSTED_PROXY_SECRET:?set EDGE_TRUSTED_PROXY_SECRET}
       EDGE_CONFIG_DIR: /etc/izakhono-edge/configs
       EDGE_CONFIG_PUBLIC_KEY_B64: ${EDGE_CONFIG_PUBLIC_KEY_B64:-}
       EDGE_ROUTES_JSON: ${EDGE_ROUTES_JSON:?set EDGE_ROUTES_JSON}
@@ -87,6 +88,7 @@ services:
     restart: unless-stopped
     environment:
       TLS_EMAIL: ${TLS_EMAIL:?set TLS_EMAIL}
+      EDGE_TRUSTED_PROXY_SECRET: ${EDGE_TRUSTED_PROXY_SECRET:?set EDGE_TRUSTED_PROXY_SECRET}
     ports:
       - "80:80"
       - "443:443"
