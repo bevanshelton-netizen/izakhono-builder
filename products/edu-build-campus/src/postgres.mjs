@@ -177,6 +177,164 @@ export class EduBuildPostgres {
     });
   }
 
+  async listOwnEnrolments({ tenantId, userId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const studentResult = await client.query(
+        `SELECT id FROM edu_build.students
+         WHERE tenant_id = $1 AND user_id = $2 AND student_status IN ('active','completed')
+         LIMIT 1`,
+        [tenantId, userId],
+      );
+      const studentId = studentResult.rows?.[0]?.id;
+      if (!studentId) return [];
+      const result = await client.query(
+        `SELECT e.id, e.intake_code, e.enrolment_status, e.start_date,
+                e.expected_end_date, e.actual_end_date,
+                p.programme_code, p.title AS programme_title, p.offering_type,
+                p.nqf_level, p.credits
+         FROM edu_build.enrolments e
+         JOIN edu_build.programmes p
+           ON p.tenant_id = e.tenant_id AND p.id = e.programme_id
+         WHERE e.tenant_id = $1 AND e.student_id = $2
+         ORDER BY e.created_at DESC`,
+        [tenantId, studentId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
+  async getStudentDashboard({ tenantId, userId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const studentResult = await client.query(
+        `SELECT id, student_number, student_status, admission_date
+         FROM edu_build.students
+         WHERE tenant_id = $1 AND user_id = $2 AND student_status IN ('active','completed')
+         LIMIT 1`,
+        [tenantId, userId],
+      );
+      const student = studentResult.rows?.[0];
+      if (!student) return null;
+      const studentId = student.id;
+
+      const enrolmentsResult = await client.query(
+        `SELECT e.id, e.intake_code, e.enrolment_status, e.start_date,
+                e.expected_end_date, e.actual_end_date,
+                p.programme_code, p.title AS programme_title, p.offering_type,
+                p.nqf_level, p.credits
+         FROM edu_build.enrolments e
+         JOIN edu_build.programmes p
+           ON p.tenant_id = e.tenant_id AND p.id = e.programme_id
+         WHERE e.tenant_id = $1 AND e.student_id = $2
+         ORDER BY e.created_at DESC`,
+        [tenantId, studentId],
+      );
+
+      const coursesResult = await client.query(
+        `SELECT c.id, c.course_code, c.title, c.description, c.delivery_mode,
+                g.group_code,
+                count(DISTINCT l.id) FILTER (WHERE l.lesson_status = 'published') AS total_lessons,
+                count(DISTINCT lp.lesson_id) FILTER (WHERE lp.progress_state = 'completed') AS completed_lessons
+         FROM edu_build.class_memberships cm
+         JOIN edu_build.class_groups g
+           ON g.tenant_id = cm.tenant_id AND g.id = cm.class_group_id
+         JOIN edu_build.courses c
+           ON c.tenant_id = g.tenant_id AND c.id = g.course_id
+         LEFT JOIN edu_build.course_modules m
+           ON m.tenant_id = c.tenant_id AND m.course_id = c.id
+         LEFT JOIN edu_build.lessons l
+           ON l.tenant_id = m.tenant_id AND l.module_id = m.id
+         LEFT JOIN edu_build.lesson_progress lp
+           ON lp.tenant_id = l.tenant_id AND lp.lesson_id = l.id AND lp.student_id = cm.student_id
+         WHERE cm.tenant_id = $1 AND cm.student_id = $2
+           AND cm.membership_status = 'active'
+           AND g.group_status IN ('open','active','completed')
+           AND c.course_status = 'published'
+         GROUP BY c.id, g.group_code
+         ORDER BY c.title, g.group_code`,
+        [tenantId, studentId],
+      );
+
+      const assignmentsResult = await client.query(
+        `SELECT DISTINCT ON (a.id)
+                a.id, a.assignment_code, a.title, a.due_at, a.max_score,
+                c.course_code, c.title AS course_title,
+                coalesce(latest.submission_status, 'not_submitted') AS submission_status
+         FROM edu_build.assignments a
+         JOIN edu_build.courses c
+           ON c.tenant_id = a.tenant_id AND c.id = a.course_id
+         JOIN edu_build.class_groups g
+           ON g.tenant_id = c.tenant_id AND g.course_id = c.id
+         JOIN edu_build.class_memberships cm
+           ON cm.tenant_id = g.tenant_id AND cm.class_group_id = g.id
+         LEFT JOIN LATERAL (
+           SELECT s.submission_status
+           FROM edu_build.assessment_submissions s
+           WHERE s.tenant_id = a.tenant_id AND s.assignment_id = a.id AND s.student_id = $2
+           ORDER BY s.attempt_number DESC
+           LIMIT 1
+         ) latest ON true
+         WHERE a.tenant_id = $1 AND cm.student_id = $2
+           AND cm.membership_status = 'active'
+           AND a.assignment_status = 'published'
+           AND c.course_status = 'published'
+           AND coalesce(latest.submission_status, '') <> 'released'
+         ORDER BY a.id, a.due_at NULLS LAST
+         LIMIT 20`,
+        [tenantId, studentId],
+      );
+
+      const resultsResult = await client.query(
+        `SELECT s.id, a.assignment_code, a.title AS assignment_title,
+                c.course_code, c.title AS course_title, s.score, a.max_score,
+                s.feedback, s.released_at
+         FROM edu_build.assessment_submissions s
+         JOIN edu_build.assignments a
+           ON a.tenant_id = s.tenant_id AND a.id = s.assignment_id
+         JOIN edu_build.courses c
+           ON c.tenant_id = a.tenant_id AND c.id = a.course_id
+         WHERE s.tenant_id = $1 AND s.student_id = $2
+           AND s.submission_status = 'released'
+         ORDER BY s.released_at DESC
+         LIMIT 10`,
+        [tenantId, studentId],
+      );
+
+      const announcementsResult = await client.query(
+        `SELECT DISTINCT a.id, a.title, a.body, a.published_at
+         FROM edu_build.course_announcements a
+         WHERE a.tenant_id = $1 AND a.announcement_status = 'published'
+           AND (
+             EXISTS (
+               SELECT 1 FROM edu_build.class_memberships cm
+               JOIN edu_build.class_groups g
+                 ON g.tenant_id = cm.tenant_id AND g.id = cm.class_group_id
+               WHERE cm.tenant_id = a.tenant_id AND cm.student_id = $2
+                 AND cm.membership_status = 'active'
+                 AND ((a.class_group_id IS NOT NULL AND a.class_group_id = g.id)
+                   OR (a.course_id IS NOT NULL AND a.course_id = g.course_id))
+             )
+           )
+         ORDER BY a.published_at DESC
+         LIMIT 10`,
+        [tenantId, studentId],
+      );
+
+      return {
+        student: {
+          id: student.id,
+          studentNumber: student.student_number,
+          status: student.student_status,
+          admissionDate: student.admission_date,
+        },
+        enrolments: enrolmentsResult.rows ?? [],
+        courses: coursesResult.rows ?? [],
+        upcomingAssignments: assignmentsResult.rows ?? [],
+        releasedResults: resultsResult.rows ?? [],
+        announcements: announcementsResult.rows ?? [],
+      };
+    });
+  }
+
   async listPublicCatalogue(tenantId) {
     return this.withTenantContext({ tenantId }, async (client) => {
       const result = await client.query(
