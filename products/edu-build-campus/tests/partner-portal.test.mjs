@@ -11,6 +11,7 @@ import {
   claimPartnerInvitation,
   activatePartnerMembership,
   listPendingPartnerMemberships,
+  revokePartnerMembership,
 } from '../src/partner-portal.mjs';
 
 const admin = { userId: 'partner-admin-user', tenantId: 'tenant-a', role: 'workplace_partner_admin' };
@@ -213,5 +214,36 @@ test('partner invitation claim rejects an unverified Registry email', async () =
       repository,
     }),
     (error) => error.code === 'REGISTRY_PROFILE_NOT_VERIFIED',
+  );
+});
+
+test('partner administrators can revoke only within their partner scope', async () => {
+  let input;
+  const repository = { async revokePartnerMembership(value) { input = value; return { membershipStatus: 'revoked' }; } };
+  const result = await revokePartnerMembership({
+    principal: admin, tenantId: 'tenant-a', membershipId: 'member-1', repository,
+    clock: () => new Date('2026-12-30T12:00:00.000Z'),
+  });
+  assert.equal(result.membershipStatus, 'revoked');
+  assert.equal(input.partnerScoped, true);
+  assert.equal(input.actorUserId, admin.userId);
+});
+
+test('institutional staff can revoke partner membership across the tenant', async () => {
+  let input;
+  const institutionAdmin = { userId: 'institution-admin', tenantId: 'tenant-a', role: 'administrator' };
+  const repository = { async revokePartnerMembership(value) { input = value; return { membershipStatus: 'revoked', accountSuspended: true }; } };
+  const result = await revokePartnerMembership({
+    principal: institutionAdmin, tenantId: 'tenant-a', membershipId: 'member-1', repository,
+  });
+  assert.equal(result.accountSuspended, true);
+  assert.equal(input.partnerScoped, false);
+});
+
+test('student cannot revoke partner membership', async () => {
+  const repository = { async revokePartnerMembership() { throw new Error('must not run'); } };
+  await assert.rejects(
+    revokePartnerMembership({ principal: student, tenantId: 'tenant-a', membershipId: 'member-1', repository }),
+    (error) => error.code === 'ROLE_PERMISSION_DENIED',
   );
 });
