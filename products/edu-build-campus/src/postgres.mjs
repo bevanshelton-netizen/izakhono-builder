@@ -893,7 +893,7 @@ export class EduBuildPostgres {
          FROM edu_build.users actor
          WHERE c.tenant_id = $1 AND c.id = $3
            AND actor.tenant_id = c.tenant_id AND actor.id = $2
-           AND actor.role IN ('quality_assurance','registrar','administrator')
+           AND actor.role IN ('quality_assurance','administrator')
            AND c.course_status IN ('draft','review')
          RETURNING c.id, c.course_code, c.course_status, c.published_at`,
         [tenantId, actorUserId, courseId],
@@ -1044,7 +1044,7 @@ export class EduBuildPostgres {
              OR EXISTS (
                SELECT 1 FROM edu_build.users actor
                WHERE actor.tenant_id = c.tenant_id AND actor.id = $2
-                 AND actor.role IN ('quality_assurance','administrator')
+                 AND actor.role IN ('quality_assurance','registrar','administrator')
              )
            )
          ORDER BY s.submitted_at DESC
