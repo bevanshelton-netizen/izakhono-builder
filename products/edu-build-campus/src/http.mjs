@@ -190,7 +190,7 @@ export function createEduBuildApi(dependencies) {
           privacyNoticeVersion: dependencies.privacyNoticeVersion,
           consent: true,
         });
-        return json({ ok: true, application: result }, 201);
+        return json({ ok: true, application: result }, result.alreadySubmitted ? 200 : 201);
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/me') {
