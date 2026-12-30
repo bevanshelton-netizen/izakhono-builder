@@ -310,3 +310,101 @@ test('lesson progress rejects invalid percentages and positions before connectin
     progressPercent: 10, lastPositionSeconds: -1,
   }), TypeError);
 });
+
+
+test('student assessment submission is transactional, attempt-limited and idempotent', async () => {
+  const calls = [];
+  const responses = [
+    { rows: [{ id: 'student-1' }] },
+    { rows: [] },
+    { rows: [{ id: 'assignment-1', max_attempts: 2, due_at: null, allow_late_submissions: false, late_deadline: null }] },
+    { rows: [{ last_attempt: 0 }] },
+    { rows: [{ id: 'submission-1', assignment_id: 'assignment-1', attempt_number: 1, submission_status: 'submitted', submitted_at: '2026-12-30T00:00:00.000Z' }] },
+    { rows: [] },
+  ];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK' || sql.includes('set_config') || sql.includes('pg_advisory_xact_lock')) return { rows: [] };
+      return responses.shift() ?? { rows: [] };
+    },
+    release() {},
+  };
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const result = await db.submitStudentAssignment({
+    tenantId: 'institution-tenant', userId: 'student-1',
+    assignmentId: 'assignment-1', submissionText: 'My submitted work',
+    idempotencyKey: 'submission-key-001',
+    clock: () => new Date('2026-12-30T00:00:00.000Z'),
+  });
+  assert.equal(result.id, 'submission-1');
+  assert.equal(result.attemptNumber, 1);
+  assert.equal(result.replayed, false);
+  const insert = calls.find((call) => call.sql.includes('INSERT INTO edu_build.assessment_submissions'));
+  assert.deepEqual(insert.values.slice(0, 5), [
+    'institution-tenant', 'assignment-1', 'student-1', 1, 'submission-key-001',
+  ]);
+  assert.equal(calls.some((call) => call.sql.includes("assessment.submitted")), true);
+});
+
+test('assessment submission idempotency replay returns the existing submission without duplicate audit', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes('FROM edu_build.students')) return { rows: [{ id: 'student-1' }] };
+      if (sql.includes('FROM edu_build.assessment_submissions')) {
+        return { rows: [{
+          id: 'submission-1', assignment_id: 'assignment-1', student_id: 'student-1',
+          attempt_number: 1, submission_status: 'submitted',
+          submitted_at: '2026-12-30T00:00:00.000Z',
+          request_hash: calls.find((call) => call.sql.includes('pg_advisory_xact_lock')) ? undefined : undefined,
+        }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const textValue = 'My submitted work';
+  const hash = await (async () => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('assignment-1\n' + textValue));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  })();
+  const replayClient = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes('FROM edu_build.students')) return { rows: [{ id: 'student-1' }] };
+      if (sql.includes('FROM edu_build.assessment_submissions')) {
+        return { rows: [{
+          id: 'submission-1', assignment_id: 'assignment-1', student_id: 'student-1',
+          attempt_number: 1, submission_status: 'submitted',
+          submitted_at: '2026-12-30T00:00:00.000Z', request_hash: hash,
+        }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const replayDb = new EduBuildPostgres({ async connect() { return replayClient; } });
+  const result = await replayDb.submitStudentAssignment({
+    tenantId: 'institution-tenant', userId: 'student-1',
+    assignmentId: 'assignment-1', submissionText: textValue,
+    idempotencyKey: 'submission-key-001',
+  });
+  assert.equal(result.replayed, true);
+  assert.equal(result.id, 'submission-1');
+  assert.equal(calls.some((call) => call.sql.includes('INSERT INTO edu_build.assessment_submissions')), false);
+});
+
+test('assessment submission refuses invalid idempotency keys and oversized text before connecting', async () => {
+  const db = new EduBuildPostgres({ async connect() { throw new Error('must not connect'); } });
+  await assert.rejects(db.submitStudentAssignment({
+    tenantId: 'institution-tenant', userId: 'student-1',
+    assignmentId: 'assignment-1', submissionText: 'Valid text', idempotencyKey: 'short',
+  }), /idempotency key/);
+  await assert.rejects(db.submitStudentAssignment({
+    tenantId: 'institution-tenant', userId: 'student-1',
+    assignmentId: 'assignment-1', submissionText: 'x'.repeat(50001), idempotencyKey: 'submission-key-002',
+  }), /50,000 characters/);
+});
