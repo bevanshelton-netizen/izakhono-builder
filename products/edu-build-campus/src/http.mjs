@@ -363,6 +363,20 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, results: results ?? [] });
       }
 
+      const staffCourseStructureMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/courses/([^/]+)/structure$'));
+      if (request.method === 'GET' && staffCourseStructureMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['course:manage', 'course:manage:assigned', 'assessment:read:assigned', 'assessment:moderate']);
+        if (typeof dependencies.database.getStaffCourseStructure !== 'function') {
+          return json({ ok: false, error: 'Staff course structure is not connected.' }, 503);
+        }
+        const structure = await dependencies.database.getStaffCourseStructure({
+          tenantId: principal.tenantId, userId: principal.userId,
+          courseId: decodeURIComponent(staffCourseStructureMatch[1]),
+        });
+        return structure ? json({ ok: true, ...structure }) : json({ ok: false, error: 'Course is not assigned to this staff member.' }, 404);
+      }
+
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/courses') {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['course:manage', 'course:manage:assigned', 'assessment:read:assigned', 'assessment:moderate']);
