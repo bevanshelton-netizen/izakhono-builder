@@ -86,7 +86,7 @@ test('edge rejects request bodies larger than the configured streaming limit', a
 test('gateway loads only valid signed tenant configuration bundles', async () => {
   const port=await freePort(), dir=await mkdtemp(path.join(os.tmpdir(),'izakhono-edge-signed-'));
   const {privateKey,publicKey}=generateKeyPairSync('ed25519');
-  const config={schemaVersion:1,revision:1,tenantId:'tenant_edge01',zone:'example.test',createdAt:new Date().toISOString(),routes:[{hostname:'app.example.test',origin:'https://origin.example.net',wafPolicyId:'waf_edge01',cacheMode:'static-only'}]};
+  const config={schemaVersion:1,revision:1,tenantId:'tenant_edge01',zone:'example.test',createdAt:new Date().toISOString(),routes:[{hostname:'app.example.test',origin:'https://127.0.0.1:1',wafPolicyId:'waf_edge01',cacheMode:'static-only'}]};
   const envelope=signEdgeConfig(config,privateKey);
   await writeFile(path.join(dir,'tenant_edge01.json'),JSON.stringify({schemaVersion:1,tenantId:config.tenantId,revision:1,config,signature:envelope}));
   let edge;
@@ -102,7 +102,7 @@ test('gateway loads only valid signed tenant configuration bundles', async () =>
 test('gateway refuses invalid signed tenant configuration at startup', async () => {
   const port=await freePort(), dir=await mkdtemp(path.join(os.tmpdir(),'izakhono-edge-invalid-'));
   try {
-    const config={schemaVersion:1,revision:1,tenantId:'tenant_edge01',zone:'example.test',createdAt:new Date().toISOString(),routes:[{hostname:'app.example.test',origin:'https://origin.example.net',wafPolicyId:'waf_edge01',cacheMode:'static-only'}]};
+    const config={schemaVersion:1,revision:1,tenantId:'tenant_edge01',zone:'example.test',createdAt:new Date().toISOString(),routes:[{hostname:'app.example.test',origin:'https://127.0.0.1:1',wafPolicyId:'waf_edge01',cacheMode:'static-only'}]};
     await writeFile(path.join(dir,'tenant_edge01.json'),JSON.stringify({schemaVersion:1,tenantId:config.tenantId,revision:1,config,signature:{algorithm:'Ed25519',digest:'0'.repeat(64),signature:'invalid'}}));
     const child=spawn(process.execPath,['server.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port),EDGE_CONFIG_DIR:dir,EDGE_CONFIG_PUBLIC_KEY_B64:Buffer.from('not-a-key').toString('base64')},stdio:['ignore','pipe','pipe']});
     const exit=await Promise.race([once(child,'exit'),new Promise(resolve=>setTimeout(()=>resolve(null),1500))]);
