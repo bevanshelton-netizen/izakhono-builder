@@ -119,3 +119,69 @@ test('programme detail lookup is parameterised by tenant and programme code', as
   const query = f.calls.find((call) => call.sql.includes('FROM edu_build.programmes'));
   assert.deepEqual(query.values, ['institution-tenant', 'SC-001']);
 });
+
+
+test('applicant application lookup is scoped by tenant, application and authenticated user', async () => {
+  const f = poolFixture({ rows: [{
+    id: 'app-1',
+    applicant_user_id: 'user-1',
+    application_status: 'documents_required',
+    privacy_notice_version: 'approved-v1',
+    privacy_acknowledged_at: '2026-12-30T00:00:00.000Z',
+  }] });
+  const db = new EduBuildPostgres(f.pool);
+  const application = await db.getApplicationForApplicant({
+    tenantId: 'institution-tenant',
+    applicationId: 'app-1',
+    applicantUserId: 'user-1',
+  });
+  assert.deepEqual(application, {
+    id: 'app-1',
+    applicantUserId: 'user-1',
+    applicationStatus: 'documents_required',
+    privacyNoticeVersion: 'approved-v1',
+    consentAt: '2026-12-30T00:00:00.000Z',
+  });
+  const query = f.calls.find((call) => call.sql.includes('FROM edu_build.applications'));
+  assert.deepEqual(query.values, ['institution-tenant', 'app-1', 'user-1']);
+});
+
+test('application document metadata insert never returns its private object key', async () => {
+  const client = {
+    async query(sql, values) {
+      assert.match(sql, /INSERT INTO edu_build\.application_documents/);
+      assert.equal(values[3], 'edu-build/tenant-a/private-object');
+      return { rows: [{ id: 'doc-1' }] };
+    },
+  };
+  const db = new EduBuildPostgres({ async connect() { throw new Error('not used'); } });
+  const result = await db.createApplicationDocument(client, {
+    tenantId: 'tenant-a', applicationId: 'app-1', documentType: 'identity_document',
+    objectKey: 'edu-build/tenant-a/private-object', sha256: 'a'.repeat(64),
+    mediaType: 'application/pdf', fileSizeBytes: 100, verificationStatus: 'pending',
+    createdAt: '2026-12-30T00:00:00.000Z',
+  });
+  assert.deepEqual(result, { id: 'doc-1' });
+  assert.equal(Object.hasOwn(result, 'objectKey'), false);
+});
+
+test('document access context returns ownership and assigned reviewer without public URLs', async () => {
+  const f = poolFixture({ rows: [{
+    document_id: 'doc-1',
+    object_key: 'edu-build/tenant-a/private-object',
+    verification_status: 'pending',
+    application_id: 'app-1',
+    applicant_user_id: 'applicant-1',
+    assigned_admissions_user_id: 'admissions-1',
+  }] });
+  const db = new EduBuildPostgres(f.pool);
+  const context = await db.getDocumentAccessContext({
+    tenantId: 'tenant-a', documentId: 'doc-1', userId: 'admissions-1',
+  });
+  assert.deepEqual(context, {
+    document: { id: 'doc-1', objectKey: 'edu-build/tenant-a/private-object', verificationStatus: 'pending' },
+    application: { id: 'app-1', applicantUserId: 'applicant-1' },
+    assignedStaffUserIds: ['admissions-1'],
+  });
+  assert.equal(Object.hasOwn(context.document, 'url'), false);
+});
