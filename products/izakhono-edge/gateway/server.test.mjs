@@ -32,6 +32,7 @@ function fetch(url, options = {}) {
         const body = Buffer.concat(chunks).toString('utf8');
         resolve({
           status: response.statusCode,
+          ok: response.statusCode >= 200 && response.statusCode < 300,
           headers: { get: name => response.headers[String(name).toLowerCase()] ?? null },
           text: async () => body,
           json: async () => JSON.parse(body)
