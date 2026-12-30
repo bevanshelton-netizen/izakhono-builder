@@ -146,6 +146,9 @@ services:
       PORT: 8288
       EDGE_DNS_ADMIN_TOKEN: ${EDGE_DNS_ADMIN_TOKEN:-}
       EDGE_DNS_PUBLIC_KEY_B64: ${EDGE_DNS_PUBLIC_KEY_B64:-}
+      EDGE_DNS_SECONDARY_IP: ${EDGE_DNS_SECONDARY_IP:-}
+      EDGE_DNS_TSIG_KEY_NAME: ${EDGE_DNS_TSIG_KEY_NAME:-izakhono-xfr}
+      EDGE_DNS_TSIG_SECRET_B64: ${EDGE_DNS_TSIG_SECRET_B64:-}
       EDGE_DNS_ZONE_DIR: /var/lib/knot/zones
       EDGE_DNS_AUDIT_FILE: /var/lib/knot/zones/activation-audit.jsonl
       KNOTC_PATH: knotc
