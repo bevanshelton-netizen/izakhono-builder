@@ -24,6 +24,8 @@
       <a href="#courses">My courses</a>
       <a href="#assignments">Assignments</a>
       <a href="#results">Results</a>
+      <a href="#support">Support</a>
+      <a href="#workplace">Workplace</a>
     </nav>
     <span class="student-private-label">PRIVATE STUDENT AREA</span>
   </header>
@@ -77,6 +79,43 @@
           <div><p class="eyebrow">ACADEMIC RECORD</p><h2>Released results</h2></div>
         </div>
         <div id="result-list" class="student-list" aria-live="polite"></div>
+      </div>
+    </section>
+
+
+    <section class="student-section student-two-column">
+      <div id="support">
+        <div class="student-section-heading">
+          <div><p class="eyebrow">STUDENT SERVICES</p><h2>Support requests</h2></div>
+          <span class="student-section-note">Private conversation with your support team</span>
+        </div>
+        <form id="support-case-form" class="student-service-form">
+          <label>What do you need help with?
+            <select name="category" required>
+              <option value="academic">Academic support</option>
+              <option value="administrative">Administration</option>
+              <option value="technical">Technical access</option>
+              <option value="finance">Student finance</option>
+              <option value="accessibility">Accessibility</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Subject
+            <input name="subject" minlength="4" maxlength="160" required>
+          </label>
+          <button class="student-submit-button" type="submit">Create support request</button>
+          <p id="support-form-message" class="student-submission-feedback" role="status"></p>
+        </form>
+        <div id="support-case-list" class="student-list" aria-live="polite"></div>
+        <div id="support-conversation" class="student-conversation" aria-live="polite"></div>
+      </div>
+      <div id="workplace">
+        <div class="student-section-heading">
+          <div><p class="eyebrow">SUPERVISED EXPERIENCE</p><h2>Workplace learning</h2></div>
+          <span class="student-section-note">Approved placements and activity records</span>
+        </div>
+        <div id="workplace-placement-list" class="student-list" aria-live="polite"></div>
+        <div id="workplace-logbook" class="student-conversation" aria-live="polite"></div>
       </div>
     </section>
 
