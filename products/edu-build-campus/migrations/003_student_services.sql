@@ -423,7 +423,7 @@ for each row execute function edu_build.guard_student_payment_attempt_update();
 
 create or replace function edu_build.guard_workplace_logbook_actor()
 returns trigger language plpgsql as $edu$
-declare actor_id uuid; student_user_id uuid; mentor_user_id uuid;
+declare actor_id uuid; actor_role text; student_user_id uuid; mentor_user_id uuid;
 begin
   actor_id := nullif(current_setting('app.user_id', true), '')::uuid;
   select s.user_id, p.mentor_user_id
@@ -432,23 +432,25 @@ begin
   join edu_build.students s on s.tenant_id = p.tenant_id and s.id = p.student_id
   where p.tenant_id = coalesce(new.tenant_id, old.tenant_id)
     and p.id = coalesce(new.placement_id, old.placement_id);
+  select role into actor_role from edu_build.users
+  where tenant_id = coalesce(new.tenant_id, old.tenant_id) and id = actor_id;
 
   if tg_op = 'INSERT' then
-    if actor_id is null or actor_id <> student_user_id
+    if actor_id is null or actor_role <> 'student' or actor_id <> student_user_id
        or new.student_id is distinct from (select student_id from edu_build.workplace_placements where tenant_id = new.tenant_id and id = new.placement_id)
        or new.entry_status not in ('draft','submitted') then
       raise exception 'Only the student assigned to a placement may create a draft or submitted logbook entry.';
     end if;
     return new;
   elsif tg_op = 'UPDATE' then
-    if actor_id = student_user_id and old.entry_status = 'draft'
+    if actor_role = 'student' and actor_id = student_user_id and old.entry_status = 'draft'
        and new.entry_status in ('draft','submitted') then
       if new.verified_by is not null or new.verified_at is not null then
         raise exception 'Students cannot verify their own workplace evidence.';
       end if;
       return new;
     end if;
-    if actor_id = mentor_user_id and old.entry_status = 'submitted'
+    if actor_role = 'workplace_mentor' and actor_id = mentor_user_id and old.entry_status = 'submitted'
        and new.entry_status in ('verified','returned')
        and new.student_id = old.student_id
        and new.placement_id = old.placement_id
@@ -461,7 +463,7 @@ begin
     end if;
     raise exception 'Submitted workplace evidence may only be reviewed by its assigned mentor.';
   elsif tg_op = 'DELETE' then
-    if actor_id = student_user_id and old.entry_status = 'draft' then return old; end if;
+    if actor_role = 'student' and actor_id = student_user_id and old.entry_status = 'draft' then return old; end if;
     raise exception 'Submitted workplace evidence cannot be deleted.';
   end if;
   return null;
