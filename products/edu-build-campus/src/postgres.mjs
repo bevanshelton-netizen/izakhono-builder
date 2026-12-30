@@ -335,6 +335,206 @@ export class EduBuildPostgres {
     });
   }
 
+  async listStudentCourses({ tenantId, userId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const studentResult = await client.query(
+        `SELECT id FROM edu_build.students
+         WHERE tenant_id = $1 AND user_id = $2 AND student_status = 'active'
+         LIMIT 1`,
+        [tenantId, userId],
+      );
+      const studentId = studentResult.rows?.[0]?.id;
+      if (!studentId) return [];
+      const result = await client.query(
+        `SELECT DISTINCT c.id, c.course_code, c.title, c.description,
+                c.delivery_mode, g.group_code
+         FROM edu_build.class_memberships cm
+         JOIN edu_build.class_groups g
+           ON g.tenant_id = cm.tenant_id AND g.id = cm.class_group_id
+         JOIN edu_build.courses c
+           ON c.tenant_id = g.tenant_id AND c.id = g.course_id
+         WHERE cm.tenant_id = $1 AND cm.student_id = $2
+           AND cm.membership_status = 'active'
+           AND g.group_status IN ('open','active','completed')
+           AND c.course_status = 'published'
+         ORDER BY c.title, g.group_code`,
+        [tenantId, studentId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
+  async getStudentCourseContent({ tenantId, userId, courseCode }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const studentResult = await client.query(
+        `SELECT id FROM edu_build.students
+         WHERE tenant_id = $1 AND user_id = $2 AND student_status = 'active'
+         LIMIT 1`,
+        [tenantId, userId],
+      );
+      const studentId = studentResult.rows?.[0]?.id;
+      if (!studentId) return null;
+      const result = await client.query(
+        `SELECT c.id AS course_id, c.course_code, c.title AS course_title,
+                c.description AS course_description, c.delivery_mode,
+                g.group_code,
+                m.id AS module_id, m.module_code, m.title AS module_title,
+                m.summary AS module_summary, m.sort_order AS module_order,
+                l.id AS lesson_id, l.lesson_code, l.title AS lesson_title,
+                l.lesson_type, l.content_json, l.content_object_key,
+                l.duration_seconds, l.sort_order AS lesson_order, l.is_required,
+                lp.progress_state, lp.progress_percent, lp.last_position_seconds
+         FROM edu_build.courses c
+         JOIN edu_build.class_groups g
+           ON g.tenant_id = c.tenant_id AND g.course_id = c.id
+         JOIN edu_build.class_memberships cm
+           ON cm.tenant_id = g.tenant_id AND cm.class_group_id = g.id
+         LEFT JOIN edu_build.course_modules m
+           ON m.tenant_id = c.tenant_id AND m.course_id = c.id
+         LEFT JOIN edu_build.lessons l
+           ON l.tenant_id = m.tenant_id AND l.module_id = m.id AND l.lesson_status = 'published'
+         LEFT JOIN edu_build.lesson_progress lp
+           ON lp.tenant_id = l.tenant_id AND lp.lesson_id = l.id AND lp.student_id = cm.student_id
+         WHERE c.tenant_id = $1 AND c.course_code = $3
+           AND c.course_status = 'published'
+           AND cm.student_id = $2 AND cm.membership_status = 'active'
+           AND g.group_status IN ('open','active','completed')
+         ORDER BY m.sort_order, l.sort_order`,
+        [tenantId, studentId, courseCode],
+      );
+      const rows = result.rows ?? [];
+      if (rows.length === 0) return null;
+      const first = rows[0];
+      const course = {
+        id: first.course_id,
+        courseCode: first.course_code,
+        title: first.course_title,
+        description: first.course_description,
+        deliveryMode: first.delivery_mode,
+        groups: [],
+        modules: [],
+      };
+      const groups = new Set();
+      const modules = new Map();
+      for (const row of rows) {
+        if (row.group_code) groups.add(row.group_code);
+        if (!row.module_id) continue;
+        if (!modules.has(row.module_id)) {
+          const module = {
+            id: row.module_id,
+            moduleCode: row.module_code,
+            title: row.module_title,
+            summary: row.module_summary,
+            sortOrder: row.module_order,
+            lessons: [],
+          };
+          modules.set(row.module_id, module);
+          course.modules.push(module);
+        }
+        if (!row.lesson_id) continue;
+        const module = modules.get(row.module_id);
+        if (module.lessons.some((lesson) => lesson.id === row.lesson_id)) continue;
+        module.lessons.push({
+          id: row.lesson_id,
+          lessonCode: row.lesson_code,
+          title: row.lesson_title,
+          lessonType: row.lesson_type,
+          content: row.content_json,
+          contentObjectKey: row.content_object_key,
+          durationSeconds: row.duration_seconds,
+          sortOrder: row.lesson_order,
+          required: row.is_required,
+          progress: row.progress_state ? {
+            state: row.progress_state,
+            percent: row.progress_percent,
+            lastPositionSeconds: row.last_position_seconds,
+          } : { state: 'not_started', percent: 0, lastPositionSeconds: 0 },
+        });
+      }
+      course.groups = [...groups];
+      return course;
+    });
+  }
+
+  async updateStudentLessonProgress({
+    tenantId, userId, lessonId, progressPercent, lastPositionSeconds = 0,
+  }) {
+    if (!Number.isFinite(progressPercent) || progressPercent < 0 || progressPercent > 100
+      || !Number.isInteger(lastPositionSeconds) || lastPositionSeconds < 0) {
+      throw new TypeError('Lesson progress values are invalid.');
+    }
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const studentResult = await client.query(
+        `SELECT id FROM edu_build.students
+         WHERE tenant_id = $1 AND user_id = $2 AND student_status = 'active'
+         LIMIT 1`,
+        [tenantId, userId],
+      );
+      const studentId = studentResult.rows?.[0]?.id;
+      if (!studentId) return null;
+      const state = progressPercent >= 100 ? 'completed' : progressPercent > 0 ? 'in_progress' : 'not_started';
+      const result = await client.query(
+        `INSERT INTO edu_build.lesson_progress
+           (tenant_id, student_id, lesson_id, progress_state, progress_percent,
+            last_position_seconds, started_at, completed_at)
+         SELECT $1, $2, l.id, $4, $5, $6,
+                CASE WHEN $5 > 0 THEN now() ELSE null END,
+                CASE WHEN $5 >= 100 THEN now() ELSE null END
+         FROM edu_build.lessons l
+         JOIN edu_build.course_modules m
+           ON m.tenant_id = l.tenant_id AND m.id = l.module_id
+         JOIN edu_build.courses c
+           ON c.tenant_id = m.tenant_id AND c.id = m.course_id
+         WHERE l.tenant_id = $1 AND l.id = $3
+           AND l.lesson_status = 'published' AND c.course_status = 'published'
+           AND ($6 <= coalesce(l.duration_seconds, 2147483647))
+           AND EXISTS (
+             SELECT 1
+             FROM edu_build.class_groups g
+             JOIN edu_build.class_memberships cm
+               ON cm.tenant_id = g.tenant_id AND cm.class_group_id = g.id
+             WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id
+               AND g.group_status IN ('open','active','completed')
+               AND cm.student_id = $2 AND cm.membership_status = 'active'
+           )
+         ON CONFLICT (tenant_id, student_id, lesson_id)
+         DO UPDATE SET
+           progress_state = CASE
+             WHEN edu_build.lesson_progress.progress_state = 'completed'
+               OR EXCLUDED.progress_state = 'completed' THEN 'completed'
+             ELSE EXCLUDED.progress_state
+           END,
+           progress_percent = greatest(edu_build.lesson_progress.progress_percent, EXCLUDED.progress_percent),
+           last_position_seconds = EXCLUDED.last_position_seconds,
+           started_at = coalesce(edu_build.lesson_progress.started_at, EXCLUDED.started_at),
+           completed_at = coalesce(edu_build.lesson_progress.completed_at, EXCLUDED.completed_at),
+           updated_at = now()
+         RETURNING id, progress_state, progress_percent, last_position_seconds, started_at, completed_at`,
+        [tenantId, studentId, lessonId, state, progressPercent, lastPositionSeconds],
+      );
+      const row = result.rows?.[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        state: row.progress_state,
+        percent: row.progress_percent,
+        lastPositionSeconds: row.last_position_seconds,
+        startedAt: row.started_at,
+        completedAt: row.completed_at,
+      };
+    });
+  }
+
+  async listStudentAssignments({ tenantId, userId }) {
+    const dashboard = await this.getStudentDashboard({ tenantId, userId });
+    return dashboard?.upcomingAssignments ?? [];
+  }
+
+  async listStudentResults({ tenantId, userId }) {
+    const dashboard = await this.getStudentDashboard({ tenantId, userId });
+    return dashboard?.releasedResults ?? [];
+  }
+
   async listPublicCatalogue(tenantId) {
     return this.withTenantContext({ tenantId }, async (client) => {
       const result = await client.query(
