@@ -110,3 +110,25 @@ test('gateway refuses invalid signed tenant configuration at startup', async () 
     assert.notEqual(child.exitCode,0);
   } finally { await rm(dir,{recursive:true,force:true}); }
 });
+
+test('forwarded client IP is used only with the private Caddy attestation', async () => {
+  const originPort=await freePort(), edgePort=await freePort();
+  const origin=createServer((req,res)=>{res.writeHead(200);res.end('ok');});
+  origin.listen(originPort,'127.0.0.1'); await once(origin,'listening');
+  let edge;
+  try {
+    edge=await startServer(edgePort,{
+      EDGE_ROUTES_JSON:JSON.stringify({'site.example.test':`http://127.0.0.1:${originPort}`}),
+      EDGE_TRUSTED_PROXY_SECRET:'private-proxy-secret',EDGE_RATE_MAX:'1',EDGE_RATE_WINDOW_MS:'60000'
+    });
+    const request=(ip,attestation='private-proxy-secret')=>fetch(edge.base+'/',{headers:{
+      host:'site.example.test','x-forwarded-for':ip,'x-edge-trusted-proxy':attestation
+    }});
+    assert.equal((await request('198.51.100.10')).status,200);
+    assert.equal((await request('198.51.100.10')).status,429,'same authenticated client IP is rate limited');
+    assert.equal((await request('198.51.100.11')).status,200,'a different authenticated client IP has a separate bucket');
+  } finally {
+    if(edge) await stop(edge.child);
+    await new Promise(resolve=>origin.close(resolve));
+  }
+});
