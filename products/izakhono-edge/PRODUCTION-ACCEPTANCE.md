@@ -125,6 +125,7 @@ The current implementation is a control-plane gate, not a live network probe. It
 
 Implemented in `gateway/`:
 - host and path routing with explicit static infrastructure routes;
+- conservative WAF baseline checks for traversal, common reconnaissance paths, obvious injection markers, method abuse and header bounds;
 - signed tenant route bundle loading, Ed25519 verification and in-process revision rollback rejection;
 - fixed configured HTTPS tenant origins, with no client-selected upstream;
 - unknown-host denial, request method/path/body limits, bounded request rate limits and upstream timeouts;
