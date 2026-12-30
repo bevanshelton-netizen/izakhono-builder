@@ -45,6 +45,7 @@ jobs:
           node --check products/edu-build-campus/web/student.js
           node --check products/edu-build-campus/web/student-course.js
           node --check products/edu-build-campus/web/staff.js
+          node --check products/edu-build-campus/web/partner.js
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
