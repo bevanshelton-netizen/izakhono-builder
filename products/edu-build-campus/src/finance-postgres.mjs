@@ -87,13 +87,26 @@ export class EduBuildFinancePostgres {
   async reservePaymentAttempt(input) {
     return this.database.withTenantContext({ tenantId: input.tenantId, userId: input.userId }, async (client) => {
       const existing = await client.query([
-        "SELECT p.id, p.external_transaction_id, p.request_hash, p.amount_cents, p.payment_status, p.provider_reference, p.checkout_reference",
+        "SELECT p.id, p.invoice_id, p.external_transaction_id, p.request_hash, p.amount_cents, p.payment_status, p.provider_reference, p.checkout_reference",
         "FROM edu_build.student_payment_attempts p",
         "JOIN edu_build.students s ON s.tenant_id = p.tenant_id AND s.id = p.student_id",
         "WHERE p.tenant_id = $1 AND p.idempotency_key = $2 AND s.user_id = $3 LIMIT 1",
       ].join(" "), [input.tenantId, input.idempotencyKey, input.userId]);
       let row = existing.rows?.[0];
-      if (row) return { requestHashMismatch: row.request_hash !== input.requestHash, attempt: mapAttempt(row) };
+      if (row) {
+        await client.query(
+          "SELECT id FROM edu_build.student_invoices WHERE tenant_id = $1 AND id = $2 FOR UPDATE",
+          [input.tenantId, row.invoice_id],
+        );
+        const refreshed = await client.query([
+          "SELECT p.id, p.external_transaction_id, p.request_hash, p.amount_cents, p.payment_status, p.provider_reference, p.checkout_reference",
+          "FROM edu_build.student_payment_attempts p",
+          "JOIN edu_build.students s ON s.tenant_id = p.tenant_id AND s.id = p.student_id",
+          "WHERE p.tenant_id = $1 AND p.idempotency_key = $2 AND s.user_id = $3 FOR UPDATE OF p",
+        ].join(" "), [input.tenantId, input.idempotencyKey, input.userId]);
+        row = refreshed.rows?.[0];
+        if (row) return { requestHashMismatch: row.request_hash !== input.requestHash, attempt: mapAttempt(row) };
+      }
 
       const invoice = await client.query([
         "SELECT i.id, i.invoice_status, s.id AS student_id,",
