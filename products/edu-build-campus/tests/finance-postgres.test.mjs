@@ -47,11 +47,19 @@ test('finance repository scopes invoice balance lookup to the authenticated stud
 });
 
 test('finance reservation replays the existing idempotency record without requiring a still-open invoice', async () => {
-  const f = databaseWithResponses([{ rows: [{
-    id: 'attempt-existing', external_transaction_id: 'EDU-existing',
-    request_hash: 'same-hash', amount_cents: '250000', payment_status: 'succeeded',
-    provider_reference: 'paylink-1', checkout_reference: 'https://securepay.ikhokha.red/pay-1',
-  }] }]);
+  const f = databaseWithResponses([
+    { rows: [{
+      id: 'attempt-existing', invoice_id: 'invoice-1', external_transaction_id: 'EDU-existing',
+      request_hash: 'same-hash', amount_cents: '250000', payment_status: 'succeeded',
+      provider_reference: 'paylink-1', checkout_reference: 'https://securepay.ikhokha.red/pay-1',
+    }] },
+    { rows: [{ id: 'invoice-1' }] },
+    { rows: [{
+      id: 'attempt-existing', external_transaction_id: 'EDU-existing',
+      request_hash: 'same-hash', amount_cents: '250000', payment_status: 'succeeded',
+      provider_reference: 'paylink-1', checkout_reference: 'https://securepay.ikhokha.red/pay-1',
+    }] },
+  ]);
   const repository = new EduBuildFinancePostgres(f.database);
   const result = await repository.reservePaymentAttempt({
     tenantId: TENANT, userId: USER, studentId: 'student-1', invoiceId: 'invoice-1',
@@ -62,7 +70,7 @@ test('finance reservation replays the existing idempotency record without requir
   assert.equal(result.requestHashMismatch, false);
   assert.equal(result.attempt.paymentStatus, 'succeeded');
   assert.equal(result.attempt.externalTransactionId, 'EDU-existing');
-  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls.length, 3);
 });
 
 test('new finance reservation locks the invoice before inserting the payment attempt', async () => {
