@@ -25,6 +25,10 @@ jobs:
         run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/execution-orchestrator.test.ts
       - name: Validate native marketing runtime contract
         run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/index.test.ts
+      - name: Validate approval-gated adapter execution
+        run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/adapter-execution.test.ts
+      - name: Validate owned-only production provider observation
+        run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/production-provider-observation.test.ts
       - name: Validate reconciliation journal
         run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/file-reconciliation-journal.test.ts
       - name: Validate reconciliation runtime
