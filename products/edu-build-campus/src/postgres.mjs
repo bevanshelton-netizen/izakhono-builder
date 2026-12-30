@@ -893,7 +893,7 @@ export class EduBuildPostgres {
          FROM edu_build.users actor
          WHERE c.tenant_id = $1 AND c.id = $3
            AND actor.tenant_id = c.tenant_id AND actor.id = $2
-           AND actor.role IN ('quality_assurance','administrator')
+           AND actor.role IN ('quality_assurance','registrar','administrator')
            AND c.course_status IN ('draft','review')
          RETURNING c.id, c.course_code, c.course_status, c.published_at`,
         [tenantId, actorUserId, courseId],
@@ -1021,7 +1021,7 @@ export class EduBuildPostgres {
       const result = await client.query(
         `SELECT s.id, s.assignment_id, s.attempt_number, s.submission_text,
                 s.submission_status, s.submitted_at, s.score, s.feedback,
-                a.assignment_code, a.title AS assignment_title, a.max_score,
+                a.assignment_code, a.title AS assignment_title, a.max_score, a.moderation_required,
                 c.course_code, c.title AS course_title,
                 st.student_number, u.display_name AS student_name
          FROM edu_build.assessment_submissions s
