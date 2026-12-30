@@ -29,7 +29,7 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/staff/courses/:courseId/publish` and `/staff/lessons/:lessonId/publish` — quality-assurance publication gate.
 - `POST /api/edu-build/v1/staff/courses/:courseId/assignments` — assigned lecturer assignment creation with due dates, attempts and moderation policy.
 - `POST /api/edu-build/v1/staff/assignments/:assignmentId/publish` — quality-assurance assignment publication.
-- `POST /api/edu-build/v1/staff/courses/:courseId/cohorts` and `/staff/cohorts/:cohortId/memberships` — cohort creation and student enrolment membership.
+- `POST /api/edu-build/v1/staff/courses/:courseId/cohorts` and `/staff/cohorts/:cohortId/memberships` — cohort creation and student enrolment membership (programme managers and authorised registrars).
 - `GET /api/edu-build/v1/staff/assessments/submissions` — assigned lecturer/assessor/moderator submission queue.
 - `POST /api/edu-build/v1/staff/assessments/:submissionId/mark` — assigned lecturer/assessor marking.
 - `POST /api/edu-build/v1/staff/assessments/:submissionId/moderate` — assigned moderator or quality-assurance moderation.
