@@ -47,3 +47,33 @@ test('refuses non-monotonic SOA serial before modifying an active zone',async t=
  assert.equal(result.reason,'serial_not_newer');
  assert.equal(await fs.readFile(zoneFile,'utf8'),'previous-zone');
 });
+
+test('configures a TSIG-authenticated independent secondary and verifies its SOA serial',async t=>{
+ const {privateKey,publicKey,zoneFile}=await fixture(t); const envelope=signZoneBundle(zone,privateKey);
+ const config=new Map();const transactions=[];const calls=[];
+ const runCommand=async(cmd,args)=>{
+  calls.push(args);
+  if(args[0]==='conf-read')return {stdout:config.get(args[1])||''};
+  return {stdout:''};
+ };
+ const runTransaction=async(cmd,commands)=>{
+  transactions.push(commands);
+  for(const line of commands){
+   const m=line.match(/^conf-set\\s+(\\S+)\\s+(.+)$/);
+   if(m)config.set(m[1],m[2]);
+   const section=line.match(/^conf-set\\s+(key\\[[^\\]]+\\]|remote\\[[^\\]]+\\]|zone\\[[^\\]]+\\])$/);
+   if(section)config.set(section[1],'');
+  }
+ };
+ const transfer={secondaryIp:'8.8.4.4',keyName:'izakhono-xfr',secret:'A'.repeat(44)};
+ const result=await activateSignedZone({
+  zone,envelope,publicKey,zoneFile,transfer,runCommand,runTransaction,
+  resolveSoa:async(name,server)=>({authoritative:true,serial:zone.serial,primary:server?'ns1.example.org':undefined})
+ });
+ assert.equal(result.activated,true);
+ assert.equal(result.secondaryConfigured,true);
+ assert.equal(result.externalSecondaryVerified,true);
+ assert.equal(result.secondaryAddress,'8.8.4.4');
+ assert.ok(transactions.some(commands=>commands.includes('conf-set remote[ns2].key izakhono-xfr')));
+ assert.ok(transactions.some(commands=>commands.includes('conf-set zone[example.org].notify ns2')));
+});
