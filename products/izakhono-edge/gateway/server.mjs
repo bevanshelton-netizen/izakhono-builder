@@ -3,6 +3,9 @@ import net from 'node:net';
 import { Transform } from 'node:stream';
 import { Readable } from 'node:stream';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { verifyEdgeConfig } from '../src/config-contract.mjs';
 
 const PORT = Number(process.env.PORT || 8188);
 const ADMIN_TOKEN = process.env.EDGE_ADMIN_TOKEN || '';
@@ -12,7 +15,9 @@ const RATE_MAX = Number(process.env.EDGE_RATE_MAX || 240);
 const UPSTREAM_TIMEOUT_MS = Number(process.env.EDGE_UPSTREAM_TIMEOUT_MS || 15_000);
 const CACHE_MAX_BYTES = Number(process.env.EDGE_CACHE_MAX_BYTES || 16_777_216);
 const CACHE_MAX_ITEM_BYTES = Number(process.env.EDGE_CACHE_MAX_ITEM_BYTES || 2_097_152);
-const CACHE_TTL_SECONDS = Number(process.env.EDGE_CACHE_TTL_SECONDS || 30);
+const CONFIG_DIR = process.env.EDGE_CONFIG_DIR || '';
+const CONFIG_PUBLIC_KEY = process.env.EDGE_CONFIG_PUBLIC_KEY_PEM || '';
+const CONFIG_RELOAD_MS = Number(process.env.EDGE_CONFIG_RELOAD_MS || 5000);
 
 function parseRoutes() {
   let parsed;
@@ -38,7 +43,10 @@ function parseRoutes() {
   }
   return routes;
 }
-const routes = parseRoutes();
+const staticRoutes = parseRoutes();
+const routes = new Map(staticRoutes);
+const tenantRevisions = new Map();
+let signedTenantCount = 0;
 const rateBuckets = new Map();
 const cache = new Map();
 let cacheBytes = 0;
@@ -54,6 +62,42 @@ function json(res, status, value) {
 function clientIp(req) {
   const remote = req.socket.remoteAddress || 'unknown';
   return remote.startsWith('::ffff:') ? remote.slice(7) : remote;
+}
+async function reloadSignedConfigs() {
+  if (!CONFIG_DIR) return;
+  const names = (await fs.readdir(CONFIG_DIR)).filter(name => name.endsWith('.json')).sort();
+  if (names.length && !CONFIG_PUBLIC_KEY) throw new Error('EDGE_CONFIG_PUBLIC_KEY_PEM is required when signed tenant configs exist');
+  const next = new Map(staticRoutes);
+  const revisions = new Map();
+  for (const name of names) {
+    const file = path.join(CONFIG_DIR, name);
+    const bundle = JSON.parse(await fs.readFile(file, 'utf8'));
+    const config = bundle?.config;
+    if (bundle?.schemaVersion !== 1 || !config || bundle.tenantId !== config.tenantId ||
+        name !== config.tenantId + '.json' || bundle.revision !== config.revision) {
+      throw new Error('invalid signed tenant configuration bundle');
+    }
+    const verification = verifyEdgeConfig(config, bundle.signature, CONFIG_PUBLIC_KEY);
+    if (!verification.valid) throw new Error('signed tenant configuration verification failed');
+    const previous = tenantRevisions.get(config.tenantId) || 0;
+    if (config.revision < previous) throw new Error('signed tenant configuration revision rollback rejected');
+    revisions.set(config.tenantId, config.revision);
+    for (const item of config.routes) {
+      const hostname = item.hostname.toLowerCase();
+      if (next.has(hostname)) throw new Error('duplicate hostname in signed tenant configuration');
+      const origin = new URL(item.origin);
+      if (origin.protocol !== 'https:' || origin.username || origin.password || origin.search || origin.hash) {
+        throw new Error('signed route origin is not an approved HTTPS origin');
+      }
+      const cacheSeconds = item.cacheMode === 'bypass' ? 0 : item.cacheMode === 'static-only' ? 30 : 60;
+      next.set(hostname, { upstream: origin.origin, originPath: origin.pathname === '/' ? '' : origin.pathname.replace(/\/$/, ''), cacheSeconds, pathRoutes: [], tenantId: config.tenantId, configRevision: config.revision });
+    }
+  }
+  routes.clear();
+  for (const [host, route] of next) routes.set(host, route);
+  tenantRevisions.clear();
+  for (const [tenantId, revision] of revisions) tenantRevisions.set(tenantId, revision);
+  signedTenantCount = revisions.size;
 }
 function routeFor(host) {
   if (routes.has(host)) return routes.get(host);
@@ -118,7 +162,7 @@ async function sendUpstream(req, res, host, route, ip, key) {
   const pathRoute = route.pathRoutes?.find(item => requestPath === item.prefix || requestPath.startsWith(item.prefix.endsWith('/') ? item.prefix : item.prefix + '/'));
   if (pathRoute) route = pathRoute;
   const upstream = new URL(route.upstream);
-  const target = new URL(req.url || '/', upstream);
+  const requestUrl = new URL(req.url || '/', upstream);\n  if (route.originPath) requestUrl.pathname = route.originPath + requestUrl.pathname;\n  const target = requestUrl;
   if (target.origin !== upstream.origin) return json(res, 400, { ok: false, error: 'invalid_target' });
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -169,7 +213,7 @@ async function sendUpstream(req, res, host, route, ip, key) {
 }
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://edge.invalid');
-  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, cache_entries: cache.size });
+  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, signed_tenants: signedTenantCount, cache_entries: cache.size });
   if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, cache_entries: cache.size, cache_bytes: cacheBytes });
   if (req.method === 'POST' && url.pathname === '/_edge/cache/purge') {
     if (!ADMIN_TOKEN || !safeEqual(req.headers.authorization?.replace(/^Bearer\\s+/, ''), ADMIN_TOKEN)) return json(res, 401, { ok: false, error: 'unauthorized' });
@@ -211,4 +255,12 @@ const server = http.createServer(async (req, res) => {
 server.requestTimeout = 30_000;
 server.headersTimeout = 10_000;
 server.keepAliveTimeout = 5_000;
-server.listen(PORT, '0.0.0.0', () => console.log(`IZAKHONO EDGE listening on ${PORT}`));
+async function start() {
+  try { await reloadSignedConfigs(); }
+  catch (error) { console.error('IZAKHONO EDGE signed configuration load failed:', error.message); process.exitCode = 1; return; }
+  if (CONFIG_DIR) {
+    setInterval(() => reloadSignedConfigs().catch(error => console.error('IZAKHONO EDGE config reload rejected:', error.message)), CONFIG_RELOAD_MS).unref();
+  }
+  server.listen(PORT, '0.0.0.0', () => console.log(`IZAKHONO EDGE listening on ${PORT}`));
+}
+start();
