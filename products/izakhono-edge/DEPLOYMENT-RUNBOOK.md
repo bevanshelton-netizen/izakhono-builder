@@ -8,7 +8,7 @@ This is the controlled path from the current source implementation to a verified
 - A registered IZAKHONO authority domain, with ns1 and ns2 provisioned on independent networks/regions and stable public IPv4/IPv6 addresses.
 - Public UDP and TCP 53 reachability to both authoritative servers.
 - TLS contact address and Caddy on-demand admission policy.
-- FORTRESS/KMS-managed Ed25519 signing key. The private key must never be copied into HOST environment files or repository secrets.
+- FORTRESS secret-injected Ed25519 signing key. The current signer is process-local software key custody, not an HSM/KMS. The private key must never be copied into HOST environment files or repository secrets.
 - A public Ed25519 key encoded as base64 for EDGE runtime verification.
 - Long random EDGE admin and Caddy-to-EDGE attestation secrets stored in the approved secret store.
 - Explicit platform host routes and signed tenant route bundles. No wildcard customer-domain route is permitted.
@@ -26,7 +26,9 @@ node --check products/izakhono-edge/dns/zone-publisher.mjs
 node --check products/izakhono-edge/dns/knot-activation.mjs
 node --test products/izakhono-edge/gateway/*.test.mjs products/izakhono-edge/dns/*.test.mjs
 docker compose -f products/izakhono-host/docker-compose.owned.yml config
+docker compose -f products/izakhono-host/authority/docker-compose.yml config
 docker build -f products/izakhono-edge/gateway/Dockerfile -t izakhono-edge-gateway products/izakhono-edge
+docker build -f products/izakhono-host/authority/Dockerfile -t izakhono-host-dns-authority .
 ```
 
 All commands must pass on the exact release commit. Preserve the build logs and image digest.
@@ -55,18 +57,17 @@ Do not expose port 8188 publicly. Only the private HOST network and Caddy ingres
 ## 5. Activate DNS separately
 
 1. Provision `EDGE_DNS_ADMIN_TOKEN` and `EDGE_DNS_PUBLIC_KEY_B64` through FORTRESS; do not commit either value.
-2. Build and start the optional owned authority services with `docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml up -d knot-authority edge-dns-agent`.
-3. Verify the Knot server and private agent health checks; do not publish the agent port.
-4. Verify tenant ownership by the EDGE TXT challenge.
+2. Start the existing HOST DNS Authority v1 deployment with `docker compose -f products/izakhono-host/authority/docker-compose.yml up -d --build knot dns-agent`.
+3. Bind the agent only to a private management interface. Do not expose port 8288 publicly.
+4. Use the existing HOST D1 DNS control plane as the source of truth for customers, zones, records, delegations and audit events. The D1 ownership-challenge and signed-revision publisher integration is still a required implementation gate.
 5. If an independent ns2 is provisioned, inject `EDGE_DNS_SECONDARY_IP`, `EDGE_DNS_TSIG_KEY_NAME` and `EDGE_DNS_TSIG_SECRET_B64` through FORTRESS/secret injection. Install the existing IZAKHONO BIND secondary with the same TSIG key name and base64 secret; never commit the shared secret.
-6. Produce a signed zone revision with monotonic revision and SOA serial.
-7. Submit the signed bundle to the private `edge-dns-agent` `/v1/zones/activate` endpoint. It registers the zone in Knot's persistent configuration, writes the signed zone file, checks and reloads it.
-8. Confirm the rollback-safe local Knot activation result and exact SOA serial from the primary authoritative server.
-9. If TSIG secondary settings are configured, require `externalSecondaryVerified=true` and the same SOA serial from ns2. Otherwise leave the secondary gate on hold.
-10. Verify public recursive resolvers over both UDP and TCP and confirm registrar parent delegation.
-11. Only then mark DNS live and allow owner-approved traffic cutover.
+6. Submit only a signed zone bundle carrying the verified ownership-challenge ID and timestamp to the private `/v1/zones/activate` endpoint.
+7. Confirm the rollback-safe local Knot activation result and exact SOA serial from the primary authoritative server.
+8. If TSIG secondary settings are configured, require `externalSecondaryVerified=true` and the same SOA serial from ns2. Otherwise leave the secondary gate on hold.
+9. Verify public recursive resolvers over both UDP and TCP and confirm registrar parent delegation.
+10. Only then mark DNS live and allow owner-approved traffic cutover.
 
-A local Knot activation is not proof of two-server public DNS availability.
+A local Knot activation is not proof of two-server public DNS availability. HOST's existing D1 DNS control plane remains canonical; do not create a second DNS customer/record database in EDGE.
 
 ## 6. Production acceptance
 
@@ -83,4 +84,4 @@ A local Knot activation is not proof of two-server public DNS availability.
 
 ## 7. Current status
 
-Source implementation and automated test definitions are present. Production activation remains blocked until final CI completes, an owned runtime target is verified, FORTRESS key custody is connected, two independent authoritative DNS networks are available, and external DNS/TLS acceptance evidence is recorded. No deployment is implied by this runbook.
+Source implementation and automated test definitions are present. Production activation remains blocked until final CI completes, HOST's existing D1 ownership/revision publisher is connected to FORTRESS and the private authority agent, an owned runtime target is verified, two independent authoritative DNS networks are available, and external DNS/TLS acceptance evidence is recorded. No deployment is implied by this runbook.
