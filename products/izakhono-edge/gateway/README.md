@@ -33,7 +33,13 @@ Set the following in the private HOST runtime environment (never commit populate
 
 ```json
 {
-  "*.izakhono.africa": {
+  "izakhono.africa": {
+    "upstream": "http://host-runtime:8080",
+    "pathRoutes": [
+      { "prefix": "/api/contact", "upstream": "http://contact-gateway:8090" }
+    ]
+  },
+  "www.izakhono.africa": {
     "upstream": "http://host-runtime:8080",
     "pathRoutes": [
       { "prefix": "/api/contact", "upstream": "http://contact-gateway:8090" }
@@ -70,3 +76,5 @@ Do not describe the platform as globally distributed, DDoS-proof, or production-
 
 
 The built-in WAF baseline is deliberately conservative and is not a substitute for Coraza with a version-pinned OWASP Core Rule Set. Full CRS integration and a false-positive-reviewed attack corpus remain release gates.
+
+Only explicitly configured platform hostnames are admitted by the static bootstrap table. Customer domains are admitted through verified, signed tenant configuration bundles; do not use a wildcard bootstrap route for customer traffic.
