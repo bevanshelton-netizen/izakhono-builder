@@ -1,0 +1,30 @@
+name: IZAKHONO EDGE CI
+on:
+  push:
+    branches: [main, feat/sovereign-platform-stack-v2]
+    paths:
+      - "products/izakhono-super-cloud/edge-gateway/**"
+      - "products/izakhono-host/docker-compose.owned.yml"
+      - "products/izakhono-host/edge/Caddyfile"
+      - ".github/workflows/izakhono-edge.yml"
+  pull_request:
+    paths:
+      - "products/izakhono-super-cloud/edge-gateway/**"
+      - "products/izakhono-host/docker-compose.owned.yml"
+      - "products/izakhono-host/edge/Caddyfile"
+      - ".github/workflows/izakhono-edge.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  edge-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check products/izakhono-super-cloud/edge-gateway/server.mjs
+      - name: Edge security and routing tests
+        run: node --test products/izakhono-super-cloud/edge-gateway/server.test.mjs
