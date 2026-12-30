@@ -12,9 +12,9 @@ The safe target architecture is to retain IZAKHONO PAY as the iKhokha payment au
 ### Book orders and download entitlements
 - Supabase project: `yfawrenhudjomhnglfhq` (IZAKHONO WebStart; ACTIVE_HEALTHY).
 - Contains `public.business_of_music_orders`, `public.business_of_music_assets`, `public.business_of_music_download_tokens`, and `public.iz_payment_receipts`.
-- The inspected production records previously showed two book orders, both `test_mode=true`; zero book asset rows; zero verified `business-of-music` payment receipts; three token rows (none valid unused at the time of the prior count).
+- The latest aggregate read found two book order rows, zero book asset rows, zero `business-of-music` receipt rows, and three download-token rows. The aggregate count does not establish whether any token is currently usable. Earlier order inspection found both existing orders were test-mode.
 - `claim_business_of_music_download(text)` and `consume_business_of_music_download(text)` are service-role-only.
-- `issue_business_of_music_download(text)` is executable by anon/authenticated and performs paid-order/verified-iKhokha-receipt checks before issuing a 30-minute hashed token. This still creates a first-claim risk if a valid payment reference is disclosed.
+- `issue_business_of_music_download(text)` remains executable by `anon` and `authenticated`; current routine-privilege inspection reconfirmed those grants. It checks the paid order and verified iKhokha receipt before issuing a 30-minute hashed token, but a valid payment reference could still be claimed by an unintended caller.
 - Repository-wide source search found no tracked application caller for the three book-download RPCs. This is not proof that no external or untracked caller exists.
 
 ### IZAKHONO PAY / iKhokha authority
@@ -26,6 +26,17 @@ The safe target architecture is to retain IZAKHONO PAY as the iKhokha payment au
 - Current I-Pay live activation record: provider `ikhokha`, `live_enabled=false`, `gate_decision=NO_GO`.
 - Current I-Pay inventory showed one merchant account, no provider-connection rows, and no merchant API credential rows. This is not a verified production checkout path for the book.
 - The I-Pay payment-link function refuses to create a live payment link unless its environment flag, provider connection and database gate are all GO.
+
+### Additional WebStart webhook and asset inspection (30 December 2026)
+- A separate deployed `webstart-ikhokha-webhook` exists in the WebStart project (ACTIVE v3, `verify_jwt=false`). It checks the iKhokha app ID and HMAC callback signature, then updates the general WebStart `orders` table using the callback `SUCCESS` / response-code fields. It does not perform the newer I-Pay webhook's authoritative external-reference status lookup, does not call the book-order RPCs, and does not implement the cross-project book mapping. It is therefore not an acceptable substitute for the I-Pay authoritative path.
+- `webstart-payment-result` is a browser-facing return page. Its success message is not payment evidence and cannot authorize fulfilment.
+- `business_of_music_assets` stores the book payload in a `content_html` database column. The inspected Storage bucket inventory contains no dedicated Business of Music bucket; a general public `webstart-assets` bucket exists but is not evidence of a secure book-delivery location. No book asset payload is present in the asset table.
+- The `activate_business_of_music_orders_when_asset_ready` trigger moves matching paid, non-test R149 orders from `pending_asset` to `ready` only when a non-empty `SA-DIGITAL-2026-01` asset is inserted. It does not verify payment and cannot replace the payment bridge.
+
+### Merchant and provider provisioning boundary (30 December 2026)
+- The current I-Pay database exposes privileged routines for preparing an iKhokha provider connection, marking it ready, issuing a merchant API key, activating a merchant, and changing live activation. The inspected routines are `SECURITY DEFINER` and executable by `service_role`, not by `authenticated` users.
+- The existing `izakhono-pay-launch-ops` function uses a verified Supabase user session and an allowlisted operator role to submit/verify launch evidence and reevaluate the gate. It is not a merchant-credential or provider-connection provisioning route.
+- No provisioning routine was invoked, no merchant API key was issued, and no provider connection or activation record was created or changed. Do not call privileged provisioning routines until the merchant account, provider credentials, evidence and owner approval are confirmed.
 
 ### Existing book checkout page
 - The inspected campaign page links directly to the iKhokha hosted checkout URL.
@@ -58,7 +69,7 @@ The safe target architecture is to retain IZAKHONO PAY as the iKhokha payment au
 
 ## Current action status
 
-- Read-only source and database metadata inspections completed.
+- Read-only source, function-definition, routine-privilege, storage-bucket and aggregate database inspections completed on 30 December 2026.
 - No production grants, functions, secrets, payment settings, orders, receipts, tokens, assets, or deployments changed.
 - No external payment request or money movement performed.
 - Current decision: HOLD implementation of cross-project live bridge until merchant/payment configuration and service-to-service authentication are established. Continue with isolated code-level contract and tests only; keep public RPC exposure as a tracked remediation candidate until safe caller replacement is proven.
