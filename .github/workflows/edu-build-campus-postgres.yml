@@ -49,8 +49,18 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/001_core.sql
+      - name: Apply online classroom migration to disposable CI database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/002_learning_classroom.sql
       - name: Verify tenant isolation and immutable audit
         env:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/tenant-isolation.sql
+      - name: Verify classroom, enrolment and assessment contracts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/learning-contract.sql
