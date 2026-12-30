@@ -5,6 +5,7 @@ import { EduBuildSupportError } from './support.mjs';
 import { EduBuildWorkplaceError } from './workplace.mjs';
 import { EduBuildPartnerPortalError } from './partner-portal.mjs';
 import { EduBuildAdmissionsConversionError } from './admissions-conversion.mjs';
+import { EduBuildLearningMediaError } from './learning-media.mjs';
 import {
   IdentityError,
   assertPermission,
@@ -376,6 +377,59 @@ export function createEduBuildApi(dependencies) {
           principal, tenantId: principal.tenantId, caseId: decodeURIComponent(supportResolution[1]),
         });
         return json({ ok: true, supportCase: resolved });
+      }
+
+      const assessmentAttachmentRoute = url.pathname.match(new RegExp('^' + API_ROOT + '/me/assessment-submissions/([^/]+)/attachments$'));
+      if (request.method === 'POST' && assessmentAttachmentRoute) {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.uploadAssessmentSubmissionAttachment !== 'function') {
+          return json({ ok: false, error: 'Private assessment attachment upload is not connected.' }, 503);
+        }
+        const mediaType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        const bytes = await readBytes(request);
+        const attachment = await dependencies.services.uploadAssessmentSubmissionAttachment({
+          principal, tenantId: principal.tenantId,
+          submissionId: decodeURIComponent(assessmentAttachmentRoute[1]), mediaType, bytes,
+        });
+        return json({ ok: true, attachment }, 201);
+      }
+      const assessmentAttachmentRead = url.pathname.match(new RegExp('^' + API_ROOT + '/me/assessment-attachments/([^/]+)$'));
+      if (request.method === 'GET' && assessmentAttachmentRead) {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.createAssessmentSubmissionAttachmentRead !== 'function') {
+          return json({ ok: false, error: 'Private assessment attachment access is not connected.' }, 503);
+        }
+        const document = await dependencies.services.createAssessmentSubmissionAttachmentRead({
+          principal, tenantId: principal.tenantId, attachmentId: decodeURIComponent(assessmentAttachmentRead[1]),
+        });
+        return json({ ok: true, document });
+      }
+      const lessonMediaUpload = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/lessons/([^/]+)/media$'));
+      if (request.method === 'POST' && lessonMediaUpload) {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.uploadLessonMediaAsset !== 'function') {
+          return json({ ok: false, error: 'Private lesson media upload is not connected.' }, 503);
+        }
+        const mediaType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        const bytes = await readBytes(request);
+        const asset = await dependencies.services.uploadLessonMediaAsset({
+          principal, tenantId: principal.tenantId,
+          lessonId: decodeURIComponent(lessonMediaUpload[1]), mediaType, bytes,
+        });
+        return json({ ok: true, asset }, 201);
+      }
+      const lessonMediaRead = url.pathname.match(new RegExp('^' + API_ROOT + '/lesson-media/([^/]+)$'));
+      if (request.method === 'GET' && lessonMediaRead) {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.createLessonMediaRead !== 'function') {
+          return json({ ok: false, error: 'Private lesson media access is not connected.' }, 503);
+        }
+        const document = await dependencies.services.createLessonMediaRead({
+          principal, tenantId: principal.tenantId, assetId: decodeURIComponent(lessonMediaRead[1]),
+        });
+        return json({ ok: true, document });
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/dashboard') {
@@ -1103,7 +1157,7 @@ export function createEduBuildApi(dependencies) {
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError || error instanceof EduBuildWorkplaceError || error instanceof EduBuildPartnerPortalError || error instanceof EduBuildAdmissionsConversionError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError || error instanceof EduBuildWorkplaceError || error instanceof EduBuildPartnerPortalError || error instanceof EduBuildAdmissionsConversionError || error instanceof EduBuildLearningMediaError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       if (error?.code === 'P0001' && DATABASE_POLICY_MESSAGES.has(error.message)) {
