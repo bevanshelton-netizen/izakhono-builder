@@ -305,7 +305,7 @@ end;
 $$;
 
 insert into edu_build.assessment_moderation_events
- (tenant_id, submission_id, moderator_user_id, decision, comments)
+ (tenant_id, submission_id, moderator_user_id, moderation_decision, comments)
 values
  ('11111111-1111-4111-8111-111111111111',
   (select id from edu_build.assessment_submissions where tenant_id='11111111-1111-4111-8111-111111111111'
