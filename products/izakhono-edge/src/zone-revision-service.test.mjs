@@ -26,7 +26,7 @@ function mockPool({zoneStatus='verified',proof=true,latest=null,recordRows=recor
   const client={
     async query(sql,params){
       calls.push({sql,params});
-      if(sql.includes('SELECT z.fqdn,status')||sql.includes('SELECT z.fqdn,z.status')){
+      if(sql.includes('SELECT fqdn,status')||sql.includes('SELECT z.fqdn,z.status')){
         return {rows:[{fqdn:'example.org',status:zoneStatus,ownership_verified_at:proof?'2026-12-30T12:00:00.000Z':null,tenant_slug:'tenant-one'}]};
       }
       if(sql.includes('SELECT id,verified_at FROM edge.zone_ownership_challenges'))return {rows:proof?[{id:proofId,verified_at:'2026-12-30T12:00:00.000Z'}]:[]};
