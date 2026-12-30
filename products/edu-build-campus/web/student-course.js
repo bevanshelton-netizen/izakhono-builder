@@ -49,6 +49,37 @@ function renderLesson(lesson) {
   } else if (lesson.resourceStatus === 'not_connected') {
     article.append(make('p', 'course-resource-note', 'This private learning resource is not connected yet.'));
   }
+  for (const asset of lesson.mediaAssets ?? []) {
+    const source = API_ROOT + '/lesson-media/' + encodeURIComponent(asset.id);
+    if (asset.mediaType === 'video/mp4') {
+      const video = make('video', 'course-media');
+      video.controls = true;
+      video.preload = 'metadata';
+      video.src = source;
+      video.referrerPolicy = 'no-referrer';
+      article.append(video);
+    } else if (asset.mediaType === 'audio/mpeg' || asset.mediaType === 'audio/wav') {
+      const audio = make('audio', 'course-media');
+      audio.controls = true;
+      audio.preload = 'metadata';
+      audio.src = source;
+      audio.referrerPolicy = 'no-referrer';
+      article.append(audio);
+    } else if (asset.mediaType === 'image/jpeg' || asset.mediaType === 'image/png') {
+      const image = make('img', 'course-media-image');
+      image.src = source;
+      image.alt = lesson.title + ' learning material';
+      image.referrerPolicy = 'no-referrer';
+      article.append(image);
+    } else {
+      const link = make('a', 'student-course-link', 'Open private learning file');
+      link.href = source;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.referrerPolicy = 'no-referrer';
+      article.append(link);
+    }
+  }
   const progress = lesson.progress ?? { state: 'not_started', percent: 0 };
   const state = make('span', 'student-status-pill', progress.state.replaceAll('_', ' ') + ' · ' + progress.percent + '%');
   article.append(state);
