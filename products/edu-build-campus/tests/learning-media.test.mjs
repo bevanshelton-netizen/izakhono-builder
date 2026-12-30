@@ -5,6 +5,7 @@ import {
   uploadLessonMediaAsset,
   createLessonMediaRead,
   createAssessmentSubmissionAttachmentRead,
+  createLessonContentRead,
 } from '../src/learning-media.mjs';
 
 const student = { userId: 'student-1', tenantId: 'tenant-a', role: 'student' };
@@ -163,4 +164,37 @@ test('student can read own assessment attachment through a short-lived audited l
   assert.equal(result.url, 'https://private.invalid/signed');
   assert.equal(audit[0].entityType, 'assessment_submission_attachment');
   assert.equal(audit[0].entityId, 'attachment-1');
+});
+
+test('legacy lesson content read uses server-side key resolution and enrolment authorization', async () => {
+  const f = stores();
+  const audit=[];
+  const repository = {
+    async getLessonContentAccessContext() {
+      return { objectKey:'edu-build/tenant-a/legacy/lesson-1', lessonStatus:'published', courseStatus:'published', assignedStaffUserIds:[], studentHasAccess:true };
+    },
+    async recordPrivateMediaAccess(input) { audit.push(input); },
+  };
+  const result=await createLessonContentRead({
+    principal:student,tenantId:'tenant-a',lessonId:'lesson-1',repository,objectStore:f.objectStore,
+    clock:()=>new Date('2026-12-30T12:00:00.000Z'),
+  });
+  assert.equal(result.url,'https://private.invalid/signed');
+  assert.equal(f.calls.signed[0].key,'edu-build/tenant-a/legacy/lesson-1');
+  assert.equal(audit[0].entityType,'lesson_content');
+});
+
+test('legacy lesson content read rejects students outside an active published cohort', async () => {
+  const f=stores();
+  const repository={
+    async getLessonContentAccessContext() {
+      return { objectKey:'edu-build/tenant-a/legacy/lesson-1',lessonStatus:'published',courseStatus:'published',assignedStaffUserIds:[],studentHasAccess:false };
+    },
+    async recordPrivateMediaAccess() {},
+  };
+  await assert.rejects(
+    createLessonContentRead({principal:student,tenantId:'tenant-a',lessonId:'lesson-1',repository,objectStore:f.objectStore}),
+    (error)=>error.code==='LESSON_CONTENT_ACCESS_DENIED',
+  );
+  assert.equal(f.calls.signed.length,0);
 });
