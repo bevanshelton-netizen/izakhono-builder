@@ -97,3 +97,69 @@ test('result release is restricted to registrar, quality assurance or administra
   assert.match(update.sql, /actor\.role IN \('quality_assurance','registrar','administrator'\)/);
   assert.match(update.sql, /moderation_required = false OR s\.submission_status = 'moderated'/);
 });
+
+
+test('programme manager course creation binds the course to a tenant programme and trusted actor', async () => {
+  const { client, calls } = makeClient((sql) => sql.includes('INSERT INTO edu_build.courses')
+    ? { rows: [{ id: 'course-1', course_code: 'SC-001-A', course_status: 'draft' }] }
+    : { rows: [] });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const course = await db.createCourse({
+    tenantId: TENANT, actorUserId: 'manager-1', programmeCode: 'SC-001',
+    courseCode: 'SC-001-A', title: 'Foundations', deliveryMode: 'online',
+  });
+  assert.equal(course.id, 'course-1');
+  const query = calls.find((call) => call.sql.includes('INSERT INTO edu_build.courses'));
+  assert.deepEqual(query.values, [TENANT, 'manager-1', 'SC-001-A', 'Foundations', null, 'online', 'SC-001']);
+  assert.match(query.sql, /actor\.role IN \('programme_manager','administrator'\)/);
+});
+
+test('course staff assignment is created only by an authorised programme manager', async () => {
+  const { client, calls } = makeClient((sql) => sql.includes('INSERT INTO edu_build.course_staff_assignments')
+    ? { rows: [{ id: 'staff-assignment-1', assignment_role: 'assessor' }] }
+    : { rows: [] });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const assignment = await db.assignCourseStaff({
+    tenantId: TENANT, actorUserId: 'manager-1', courseId: 'course-1',
+    staffUserId: 'assessor-1', assignmentRole: 'assessor',
+  });
+  assert.equal(assignment.assignment_role, 'assessor');
+  const query = calls.find((call) => call.sql.includes('INSERT INTO edu_build.course_staff_assignments'));
+  assert.deepEqual(query.values, [TENANT, 'manager-1', 'assessor-1', 'assessor', 'course-1']);
+});
+
+test('assignment authoring carries maximum attempts and moderation policy to the database', async () => {
+  const { client, calls } = makeClient((sql) => sql.includes('INSERT INTO edu_build.assignments')
+    ? { rows: [{ id: 'assignment-1', assignment_status: 'draft', max_attempts: 2 }] }
+    : { rows: [] });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const assignment = await db.createAssignment({
+    tenantId: TENANT, actorUserId: 'lecturer-1', courseId: 'course-1',
+    assignmentCode: 'AS-01', title: 'Reflection', maxScore: 100,
+    maxAttempts: 2, allowLateSubmissions: true,
+    dueAt: '2027-02-01T12:00:00.000Z', lateDeadline: '2027-02-03T12:00:00.000Z',
+    moderationRequired: true,
+  });
+  assert.equal(assignment.id, 'assignment-1');
+  const query = calls.find((call) => call.sql.includes('INSERT INTO edu_build.assignments'));
+  assert.deepEqual(query.values, [
+    TENANT, 'lecturer-1', 'course-1', 'AS-01', 'Reflection', null, null,
+    '2027-02-01T12:00:00.000Z', 100, 2, true,
+    '2027-02-03T12:00:00.000Z', true,
+  ]);
+});
+
+test('cohort membership writes use the verified registrar and tenant context', async () => {
+  const { client, calls } = makeClient((sql) => sql.includes('INSERT INTO edu_build.class_memberships')
+    ? { rows: [{ id: 'membership-1', membership_status: 'invited' }] }
+    : { rows: [] });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const membership = await db.addStudentToClassGroup({
+    tenantId: TENANT, actorUserId: 'registrar-1', classGroupId: 'group-1',
+    studentId: 'student-1', enrolmentId: 'enrolment-1',
+  });
+  assert.equal(membership.id, 'membership-1');
+  const query = calls.find((call) => call.sql.includes('INSERT INTO edu_build.class_memberships'));
+  assert.deepEqual(query.values, [TENANT, 'registrar-1', 'group-1', 'student-1', 'enrolment-1']);
+  assert.match(query.sql, /e\.student_id = s\.id/);
+});
