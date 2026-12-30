@@ -16,7 +16,7 @@ const UPSTREAM_TIMEOUT_MS = Number(process.env.EDGE_UPSTREAM_TIMEOUT_MS || 15_00
 const CACHE_MAX_BYTES = Number(process.env.EDGE_CACHE_MAX_BYTES || 16_777_216);
 const CACHE_MAX_ITEM_BYTES = Number(process.env.EDGE_CACHE_MAX_ITEM_BYTES || 2_097_152);
 const CONFIG_DIR = process.env.EDGE_CONFIG_DIR || '';
-const CONFIG_PUBLIC_KEY = process.env.EDGE_CONFIG_PUBLIC_KEY_PEM || '';
+const CONFIG_PUBLIC_KEY = process.env.EDGE_CONFIG_PUBLIC_KEY_B64 ? Buffer.from(process.env.EDGE_CONFIG_PUBLIC_KEY_B64, 'base64').toString('utf8') : (process.env.EDGE_CONFIG_PUBLIC_KEY_PEM || '');
 const CONFIG_RELOAD_MS = Number(process.env.EDGE_CONFIG_RELOAD_MS || 5000);
 
 function parseRoutes() {
