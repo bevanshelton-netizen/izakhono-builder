@@ -16,14 +16,14 @@ const ROLES = new Set([
 const ROLE_PERMISSIONS = Object.freeze({
   applicant: ['application:read:self', 'application:withdraw:self', 'document:read:self', 'document:upload:self'],
   student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'assessment:read:self', 'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self'],
-  lecturer: ['class:read:assigned', 'learning:manage:assigned', 'progress:read:assigned', 'assessment:read:assigned', 'assessment:grade:assigned'],
+  lecturer: ['class:read:assigned', 'learning:manage:assigned', 'course:manage:assigned', 'lesson:manage:assigned', 'assignment:manage:assigned', 'progress:read:assigned', 'assessment:read:assigned', 'assessment:grade:assigned'],
   assessor: ['assessment:read:assigned', 'assessment:grade:assigned', 'assessment:moderate:assigned'],
   academic_advisor: ['student:read:assigned', 'progress:read:assigned', 'support:manage:assigned'],
   admissions_officer: ['application:read', 'application:decide', 'student:activate', 'document:verify', 'document:verify:assigned'],
   finance_officer: ['finance:read', 'finance:manage', 'student:read:finance'],
-  programme_manager: ['programme:manage', 'class:manage:assigned', 'progress:read:programme'],
+  programme_manager: ['programme:manage', 'course:manage', 'cohort:manage', 'class:manage:assigned', 'progress:read:programme'],
   registrar: ['application:read', 'student:read', 'student:manage', 'enrolment:manage'],
-  quality_assurance: ['quality:read', 'quality:manage', 'publication:verify', 'assessment:moderate'],
+  quality_assurance: ['quality:read', 'quality:manage', 'publication:verify', 'course:publish', 'assignment:publish', 'assessment:moderate', 'assessment:release'],
   workplace_mentor: ['placement:read:assigned', 'logbook:verify:assigned'],
   administrator: [
     'institution:manage', 'users:manage', 'audit:read', 'programme:manage',
