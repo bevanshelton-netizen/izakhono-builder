@@ -1,5 +1,7 @@
 name: EDU-BUILD Campus PostgreSQL Contract
 
+# Contract chain: core, classroom, student services, workplace partners and admissions conversion.
+
 on:
   pull_request:
     paths:
