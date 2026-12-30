@@ -170,31 +170,23 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         return json({
           ok: true,
-          user: {
-            id: principal.userId,
-            role: principal.role,
-            tenant_id: principal.tenantId,
-          },
+          user: { id: principal.userId, role: principal.role, tenant_id: principal.tenantId },
         });
       }
 
-      const uploadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents$'));
-      if (request.method === 'POST' && uploadMatch) {
+      if (request.method === 'POST' && url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents$'))) {
         const principal = await principalFor(request, dependencies);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.uploadApplicationDocument !== 'function') {
           return json({ ok: false, error: 'Private document upload is not connected.' }, 503);
         }
+        const match = url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents$'));
         const mediaType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
         const documentType = request.headers.get('x-document-type')?.trim() ?? '';
         const bytes = await readBytes(request);
         const document = await dependencies.services.uploadApplicationDocument({
-          principal,
-          tenantId: principal.tenantId,
-          applicationId: decodeURIComponent(uploadMatch[1]),
-          documentType,
-          mediaType,
-          bytes,
+          principal, tenantId: principal.tenantId,
+          applicationId: decodeURIComponent(match[1]), documentType, mediaType, bytes,
         });
         return json({ ok: true, document }, 201);
       }
@@ -206,9 +198,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Private document access is not connected.' }, 503);
         }
         const access = await dependencies.services.createApplicationDocumentRead({
-          principal,
-          tenantId: principal.tenantId,
-          documentId: decodeURIComponent(documentReadMatch[1]),
+          principal, tenantId: principal.tenantId, documentId: decodeURIComponent(documentReadMatch[1]),
         });
         return json({ ok: true, document: access });
       }
@@ -220,8 +210,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Student dashboard is not connected.' }, 503);
         }
         const dashboard = await dependencies.database.getStudentDashboard({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
         });
         return dashboard
           ? json({ ok: true, dashboard })
@@ -235,8 +224,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Student enrolments are not connected.' }, 503);
         }
         const enrolments = await dependencies.database.listOwnEnrolments({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
         });
         return json({ ok: true, enrolments: enrolments ?? [] });
       }
@@ -248,64 +236,12 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Student course directory is not connected.' }, 503);
         }
         const courses = await dependencies.database.listStudentCourses({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
         });
         return json({ ok: true, courses: courses ?? [] });
       }
 
-      const courseMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/courses/([^/]+)
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:read');
-        if (typeof dependencies.services?.listAdmissions !== 'function') {
-          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
-        }
-        const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-        });
-        return json({ ok: true, applications: result ?? [] });
-      }
-
-      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
-      if (request.method === 'POST' && decisionMatch) {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:decide');
-        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        if (typeof dependencies.services?.decideApplication !== 'function') {
-          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
-        }
-        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
-          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
-        }
-        const body = await readJson(request);
-        const decision = typeof body.decision === 'string' ? body.decision : '';
-        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
-          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
-        }
-        const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
-        });
-        return json({ ok: true, application: result });
-      }
-
-      return json({ ok: false, error: 'Route not found.' }, 404);
-    } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError) {
-        return json({ ok: false, error: error.message, code: error.code }, error.status);
-      }
-      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
-    }
-  };
-}
-));
+      const courseMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/courses/([^/]+)$'));
       if (request.method === 'GET' && courseMatch) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'learning:access');
@@ -313,8 +249,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Student course content is not connected.' }, 503);
         }
         const course = await dependencies.database.getStudentCourseContent({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
           courseCode: decodeURIComponent(courseMatch[1]),
         });
         if (!course) return json({ ok: false, error: 'Course not found for this student.' }, 404);
@@ -323,10 +258,8 @@ export function createEduBuildApi(dependencies) {
             if (!lesson.contentObjectKey) continue;
             if (typeof dependencies.services?.createLessonContentRead === 'function') {
               const access = await dependencies.services.createLessonContentRead({
-                principal,
-                tenantId: principal.tenantId,
-                lessonId: lesson.id,
-                objectKey: lesson.contentObjectKey,
+                principal, tenantId: principal.tenantId,
+                lessonId: lesson.id, objectKey: lesson.contentObjectKey,
               });
               lesson.resource = access ? { url: access.url, expiresAt: access.expiresAt } : null;
               lesson.resourceStatus = access ? 'available' : 'unavailable';
@@ -340,116 +273,14 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, course });
       }
 
-      if (request.method === 'POST' && url.pathname.match(new RegExp('^' + API_ROOT + '/me/lessons/([^/]+)/progress
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:read');
-        if (typeof dependencies.services?.listAdmissions !== 'function') {
-          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
-        }
-        const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-        });
-        return json({ ok: true, applications: result ?? [] });
-      }
-
-      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
-      if (request.method === 'POST' && decisionMatch) {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:decide');
-        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        if (typeof dependencies.services?.decideApplication !== 'function') {
-          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
-        }
-        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
-          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
-        }
-        const body = await readJson(request);
-        const decision = typeof body.decision === 'string' ? body.decision : '';
-        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
-          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
-        }
-        const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
-        });
-        return json({ ok: true, application: result });
-      }
-
-      return json({ ok: false, error: 'Route not found.' }, 404);
-    } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
-        return json({ ok: false, error: error.message, code: error.code }, error.status);
-      }
-      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
-    }
-  };
-}
-))) {
+      const lessonProgressMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/lessons/([^/]+)/progress$'));
+      if (request.method === 'POST' && lessonProgressMatch) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'learning:access');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.database.updateStudentLessonProgress !== 'function') {
           return json({ ok: false, error: 'Lesson progress service is not connected.' }, 503);
         }
-        const match = url.pathname.match(new RegExp('^' + API_ROOT + '/me/lessons/([^/]+)/progress
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:read');
-        if (typeof dependencies.services?.listAdmissions !== 'function') {
-          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
-        }
-        const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-        });
-        return json({ ok: true, applications: result ?? [] });
-      }
-
-      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
-      if (request.method === 'POST' && decisionMatch) {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:decide');
-        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        if (typeof dependencies.services?.decideApplication !== 'function') {
-          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
-        }
-        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
-          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
-        }
-        const body = await readJson(request);
-        const decision = typeof body.decision === 'string' ? body.decision : '';
-        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
-          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
-        }
-        const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
-        });
-        return json({ ok: true, application: result });
-      }
-
-      return json({ ok: false, error: 'Route not found.' }, 404);
-    } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
-        return json({ ok: false, error: error.message, code: error.code }, error.status);
-      }
-      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
-    }
-  };
-}
-));
         const body = await readJson(request);
         const progressPercent = body.progress_percent;
         const lastPositionSeconds = body.last_position_seconds ?? 0;
@@ -459,11 +290,9 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Lesson progress values are invalid.' }, 400);
         }
         const progress = await dependencies.database.updateStudentLessonProgress({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
-          lessonId: decodeURIComponent(match[1]),
-          progressPercent,
-          lastPositionSeconds,
+          tenantId: principal.tenantId, userId: principal.userId,
+          lessonId: decodeURIComponent(lessonProgressMatch[1]),
+          progressPercent, lastPositionSeconds,
         });
         return progress
           ? json({ ok: true, progress })
@@ -477,77 +306,12 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Student assignments are not connected.' }, 503);
         }
         const assignments = await dependencies.database.listStudentAssignments({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
         });
         return json({ ok: true, assignments: assignments ?? [] });
       }
 
-      const submissionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/assignments/([^/]+)/submissions
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'assessment:read:self');
-        if (typeof dependencies.database.listStudentResults !== 'function') {
-          return json({ ok: false, error: 'Student results are not connected.' }, 503);
-        }
-        const results = await dependencies.database.listStudentResults({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
-        });
-        return json({ ok: true, results: results ?? [] });
-      }
-
-      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/admissions') {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:read');
-        if (typeof dependencies.services?.listAdmissions !== 'function') {
-          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
-        }
-        const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-        });
-        return json({ ok: true, applications: result ?? [] });
-      }
-
-      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
-      if (request.method === 'POST' && decisionMatch) {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:decide');
-        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        if (typeof dependencies.services?.decideApplication !== 'function') {
-          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
-        }
-        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
-          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
-        }
-        const body = await readJson(request);
-        const decision = typeof body.decision === 'string' ? body.decision : '';
-        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
-          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
-        }
-        const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
-        });
-        return json({ ok: true, application: result });
-      }
-
-      return json({ ok: false, error: 'Route not found.' }, 404);
-    } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
-        return json({ ok: false, error: error.message, code: error.code }, error.status);
-      }
-      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
-    }
-  };
-}
-));
+      const submissionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/assignments/([^/]+)/submissions$'));
       if (request.method === 'POST' && submissionMatch) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'assessment:submit');
@@ -561,11 +325,9 @@ export function createEduBuildApi(dependencies) {
         }
         const body = await readJson(request, 200000);
         const submission = await dependencies.database.submitStudentAssignment({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
           assignmentId: decodeURIComponent(submissionMatch[1]),
-          submissionText: body.submission_text,
-          idempotencyKey,
+          submissionText: body.submission_text, idempotencyKey,
         });
         if (!submission) return json({ ok: false, error: 'Assignment is not available to this student.' }, 404);
         return json({ ok: true, submission }, submission.replayed ? 200 : 201);
@@ -578,8 +340,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Student results are not connected.' }, 503);
         }
         const results = await dependencies.database.listStudentResults({
-          tenantId: principal.tenantId,
-          userId: principal.userId,
+          tenantId: principal.tenantId, userId: principal.userId,
         });
         return json({ ok: true, results: results ?? [] });
       }
@@ -591,8 +352,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
         }
         const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
+          tenantId: principal.tenantId, actorUserId: principal.userId,
         });
         return json({ ok: true, applications: result ?? [] });
       }
@@ -616,19 +376,15 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
         }
         const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          applicationId: decodeURIComponent(decisionMatch[1]), idempotencyKey, decision, reason,
         });
         return json({ ok: true, application: result });
       }
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
