@@ -19,8 +19,6 @@ const record: RecoveryRecord = { schema: "izakhono.marketing.recovery-record.v1"
 const env = {
   IZAKHONO_OWNED_NODE_OBSERVATION_ENDPOINT: "https://owned.example/observe",
   IZAKHONO_OWNED_NODE_OBSERVATION_TOKEN: "configured-token",
-  METRICOOL_OBSERVATION_ENDPOINT: "https://metricool.example/observe",
-  METRICOOL_OBSERVATION_TOKEN: "configured-token",
 };
 
 assertProductionProviderObservationConfiguration(env);
@@ -33,6 +31,16 @@ const registry = createProductionProviderObservationRegistry(env, async (_input,
 const observation = await registry.observe(record);
 assert.equal(observation.providerResult, "success");
 assert.equal(calls, 1);
-await assert.rejects(() => createProductionProviderObservationRegistry({ ...env, METRICOOL_OBSERVATION_TOKEN: "" }), /METRICOOL_OBSERVATION_TOKEN is required/);
 
-console.log("production provider observation tests passed");
+let partialConfigurationRejected = false;
+try {
+  assertProductionProviderObservationConfiguration({
+    ...env,
+    METRICOOL_OBSERVATION_ENDPOINT: "https://metricool.example/observe",
+  });
+} catch (error) {
+  partialConfigurationRejected = error instanceof Error && error.message.includes("must be configured together");
+}
+assert.equal(partialConfigurationRejected, true);
+
+console.log("production provider observation tests passed without Metricool credentials");
