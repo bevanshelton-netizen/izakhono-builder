@@ -263,6 +263,10 @@ create table if not exists edu_build.workplace_logbook_entries (
   activity_summary text not null check (length(activity_summary) between 1 and 10000),
   hours_claimed numeric(6,2) not null check (hours_claimed > 0 and hours_claimed <= 24),
   evidence_object_key text,
+  evidence_sha256 char(64),
+  evidence_media_type text check (evidence_media_type is null or evidence_media_type in ('application/pdf','image/jpeg','image/png')),
+  evidence_file_size_bytes integer check (evidence_file_size_bytes is null or evidence_file_size_bytes between 1 and 10485760),
+  evidence_uploaded_at timestamptz,
   entry_status text not null default 'submitted'
     check (entry_status in ('draft','submitted','verified','returned')),
   submitted_at timestamptz,
@@ -279,6 +283,32 @@ create table if not exists edu_build.workplace_logbook_entries (
   check (entry_status <> 'verified' or (verified_by is not null and verified_at is not null)),
   check (evidence_object_key is null or evidence_object_key like ('edu-build/' || tenant_id::text || '/%'))
 );
+
+
+
+alter table edu_build.workplace_logbook_entries
+  add column if not exists evidence_sha256 char(64),
+  add column if not exists evidence_media_type text,
+  add column if not exists evidence_file_size_bytes integer,
+  add column if not exists evidence_uploaded_at timestamptz;
+
+do $edu$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'workplace_evidence_media_type_check') then
+    alter table edu_build.workplace_logbook_entries add constraint workplace_evidence_media_type_check
+      check (evidence_media_type is null or evidence_media_type in ('application/pdf','image/jpeg','image/png'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'workplace_evidence_file_size_check') then
+    alter table edu_build.workplace_logbook_entries add constraint workplace_evidence_file_size_check
+      check (evidence_file_size_bytes is null or evidence_file_size_bytes between 1 and 10485760);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'workplace_evidence_metadata_complete_check') then
+    alter table edu_build.workplace_logbook_entries add constraint workplace_evidence_metadata_complete_check
+      check ((evidence_object_key is null and evidence_sha256 is null and evidence_media_type is null and evidence_file_size_bytes is null and evidence_uploaded_at is null)
+        or (evidence_object_key is not null and evidence_sha256 ~ '^[0-9a-f]{64}$' and evidence_media_type is not null and evidence_file_size_bytes between 1 and 10485760 and evidence_uploaded_at is not null));
+  end if;
+end;
+$edu$;
 
 create or replace function edu_build.validate_workplace_logbook_entry()
 returns trigger language plpgsql as $edu$
@@ -443,11 +473,21 @@ begin
     end if;
     return new;
   elsif tg_op = 'UPDATE' then
-    if actor_role = 'student' and actor_id = student_user_id and old.entry_status = 'draft'
-       and new.entry_status in ('draft','submitted') then
+    if actor_role = 'student' and actor_id = student_user_id
+       and old.entry_status = 'draft' and new.entry_status in ('draft','submitted') then
       if new.verified_by is not null or new.verified_at is not null then
         raise exception 'Students cannot verify their own workplace evidence.';
       end if;
+      return new;
+    end if;
+    if actor_role = 'student' and actor_id = student_user_id
+       and old.entry_status = 'submitted' and new.entry_status = 'submitted'
+       and old.evidence_object_key is null and new.evidence_object_key like ('edu-build/' || new.tenant_id::text || '/workplace/%')
+       and new.student_id = old.student_id and new.placement_id = old.placement_id
+       and new.entry_date = old.entry_date and new.activity_summary = old.activity_summary
+       and new.hours_claimed = old.hours_claimed and new.submitted_at = old.submitted_at
+       and new.verified_by is not distinct from old.verified_by
+       and new.verified_at is not distinct from old.verified_at then
       return new;
     end if;
     if actor_role = 'workplace_mentor' and actor_id = mentor_user_id and old.entry_status = 'submitted'
@@ -458,6 +498,10 @@ begin
        and new.activity_summary = old.activity_summary
        and new.hours_claimed = old.hours_claimed
        and new.evidence_object_key is not distinct from old.evidence_object_key
+       and new.evidence_sha256 is not distinct from old.evidence_sha256
+       and new.evidence_media_type is not distinct from old.evidence_media_type
+       and new.evidence_file_size_bytes is not distinct from old.evidence_file_size_bytes
+       and new.evidence_uploaded_at is not distinct from old.evidence_uploaded_at
        and new.verified_by = actor_id and new.verified_at is not null then
       return new;
     end if;
