@@ -20,7 +20,8 @@ values
  ('11111111-1111-4111-8111-111111111111','partner-coordinator','partner-coord@example.invalid','Partner Coordinator','workplace_partner_coordinator','active'),
  ('11111111-1111-4111-8111-111111111111','partner-mentor','partner-mentor@example.invalid','Partner Mentor','workplace_mentor','active'),
  ('11111111-1111-4111-8111-111111111111','institution-admin','institution-admin@example.invalid','Institution Admin','administrator','active'),
- ('22222222-2222-4222-8222-222222222222','partner-admin-b','partner-admin-b@example.invalid','Other Tenant Partner Admin','workplace_partner_admin','active');
+ ('22222222-2222-4222-8222-222222222222','partner-admin-b','partner-admin-b@example.invalid','Other Tenant Partner Admin','workplace_partner_admin','active'),
+ ('22222222-2222-4222-8222-222222222222','institution-admin-b','institution-admin-b@example.invalid','Other Tenant Institution Admin','administrator','active');
 
 select id as partner_admin from edu_build.users where identity_subject='partner-admin' \gset
 select id as partner_coordinator from edu_build.users where identity_subject='partner-coordinator' \gset
@@ -102,7 +103,7 @@ begin
     insert into edu_build.workplace_partner_memberships
       (tenant_id,partner_id,user_id,partner_role,membership_status,invited_by)
     select '22222222-2222-4222-8222-222222222222', p.id, u.id,
-      'partner_admin','invited',u.id
+      'partner_admin','invited',(select id from edu_build.users where identity_subject='institution-admin-b')
     from edu_build.workplace_partners p
     cross join edu_build.users u
     where p.partner_code='PARTNER-PORTAL-001' and u.identity_subject='partner-admin-b';
