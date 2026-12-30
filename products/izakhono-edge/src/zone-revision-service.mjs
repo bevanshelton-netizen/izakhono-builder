@@ -48,8 +48,10 @@ export async function createSignedZoneRevision({pool,tenantContext,zoneId,namese
     const records=recordResult.rows.map(row=>row.record_data);
     const latestResult=await db.query("SELECT revision,serial FROM edge.zone_revisions WHERE tenant_id=$1::uuid AND zone_id=$2::uuid ORDER BY revision DESC LIMIT 1",[context.tenantId,zoneId]);
     const latest=latestResult.rows[0];
+    const revision=Number(latest?.revision||0)+1;
+    if(!Number.isSafeInteger(revision)||revision<1)fail('ZONE_REVISION_EXHAUSTED');
     const zoneBundle={
-      schemaVersion:1,tenantId:zoneRow.tenant_slug,revision:Number(latest?.revision||0)+1,
+      schemaVersion:1,tenantId:zoneRow.tenant_slug,revision,
       createdAt:new Date().toISOString(),ownershipVerifiedAt:new Date(proof.verified_at).toISOString(),
       ownershipProofId:proof.id,zone:zoneRow.fqdn,serial:serialAfter(latest?.serial),ttl,nameservers,records
     };
@@ -88,9 +90,12 @@ export async function activateSignedZoneRevision({zone,envelope,endpoint,token,f
 export async function recordZoneActivation({pool,tenantContext,zoneId,revision,status,evidence={}}){
   requireWrite(tenantContext);
   if(!['activated','rejected','failed','rolled_back'].includes(status)||!Number.isSafeInteger(revision)||revision<1)fail('INVALID_INPUT');
+  let serializedEvidence;
+  try{serializedEvidence=JSON.stringify(evidence);}catch{fail('INVALID_EVIDENCE');}
+  if(typeof serializedEvidence!=='string'||Buffer.byteLength(serializedEvidence)>12000)fail('EVIDENCE_TOO_LARGE');
   return withTenantTransaction({pool,tenantContext},async(db,context)=>{
     const result=await db.query("INSERT INTO edge.zone_activation_events(tenant_id,zone_id,revision,status,evidence,actor_id) VALUES($1::uuid,$2::uuid,$3,$4,$5::jsonb,$6) RETURNING id,status,occurred_at",
-      [context.tenantId,zoneId,revision,status,JSON.stringify(evidence).slice(0,12000),context.subject]);
+      [context.tenantId,zoneId,revision,status,serializedEvidence,context.subject]);
     await db.query("INSERT INTO edge.audit_events(tenant_id,actor_id,action,target_type,target_id,event_data) VALUES($1::uuid,$2,'zone.activation.evidence','zone',$3,$4::jsonb)",
       [context.tenantId,context.subject,zoneId,JSON.stringify({revision,status,evidence})]);
     return result.rows[0];
