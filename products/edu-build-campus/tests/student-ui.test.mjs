@@ -72,3 +72,15 @@ test('staff workspace includes role-scoped student support and mentor review pan
   assert.doesNotMatch(source, /innerHTML/);
   assert.doesNotMatch(source, /localStorage/);
 });
+
+test('workplace evidence UI uses authenticated private endpoints and never accepts object keys', async () => {
+  const student = await readFile(new URL('../web/student.js', import.meta.url), 'utf8');
+  const staff = await readFile(new URL('../web/staff.js', import.meta.url), 'utf8');
+  assert.match(student, /\/me\/workplace-logbook\//);
+  assert.match(student, /Upload private evidence/);
+  assert.match(student, /application\/pdf,image\/jpeg,image\/png/);
+  assert.match(staff, /\/mentor\/logbook\//);
+  assert.match(staff, /View private evidence/);
+  assert.doesNotMatch(student, /evidence_object_key/);
+  assert.doesNotMatch(staff, /evidence_object_key/);
+});
