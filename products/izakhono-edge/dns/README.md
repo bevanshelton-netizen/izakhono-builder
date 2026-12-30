@@ -26,3 +26,8 @@ The renderer converts a validated, tenant-scoped zone revision into a determinis
 8. Only then mark DNS publication verified and allow an owner-approved traffic cutover.
 
 A rendered zone file is not a live authoritative DNS service.
+
+
+## Signed zone bundles
+
+`zone-contract.mjs` validates and Ed25519-signs tenant-scoped zone revisions. `zone-publisher.mjs` verifies the signature, enforces monotonic revision and SOA serial, and writes immutable versioned zone artifacts plus an atomic current manifest. This stage renders a candidate only; the Knot activation adapter must separately validate/reload it and return authoritative DNS evidence.
