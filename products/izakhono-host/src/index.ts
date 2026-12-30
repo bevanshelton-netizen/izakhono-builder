@@ -113,7 +113,7 @@ async function api(req:Request,env:Env,url:URL):Promise<Response>{
     await audit(env,null,'job.status_changed',{job_id:idv,status}); return json({ok:true,id:idv,status});
   }
 
-  if(url.pathname==='/api/provisioning-plan' && req.method==='GET') return json({ok:true,plan:{service:'IZAKHONO HOST',owned_first:true,reversible_external_fallback:true,stages:['customer + domain','owned DNS','native site runtime','HTTPS/SSL','IZAKHONO mail','billing + payment reconciliation','acceptance evidence'],provider_adapters:{registrar:'owner-managed-or-replaceable-registrar',dns:'izakhono-host-dns-authority',deployment:'izakhono-native-runtime',mail:'izakhono-mail',payments:'ikhokha-or-payfast'}}});
+  if(url.pathname==='/api/provisioning-plan' && req.method==='GET') return json({ok:true,plan:{service:'IZAKHONO HOST',owned_first:true,reversible_external_fallback:true,stages:['customer + domain','owned DNS','native site runtime','HTTPS/SSL','IZAKHONO mail','billing + payment reconciliation','acceptance evidence'],provider_adapters:{registrar:'owner-managed-or-replaceable-registrar',dns:'izakhono-edge-authority',deployment:'izakhono-native-runtime',mail:'izakhono-mail',payments:'ikhokha-or-payfast'}}});
   return json({ok:false,error:'Not found'},404);
 }
 
