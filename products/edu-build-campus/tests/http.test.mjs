@@ -227,3 +227,47 @@ test('private document read route returns only a short-lived access result', asy
   assert.equal(body.document.url, 'https://private.invalid/signed');
   assert.equal(Object.hasOwn(body.document, 'objectKey'), false);
 });
+
+
+test('student dashboard reads are scoped to the authenticated institutional user', async () => {
+  let dashboardInput = null;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async getStudentDashboard(input) {
+        dashboardInput = input;
+        return { student: { studentNumber: 'EB-2027-0001' }, courses: [], upcomingAssignments: [] };
+      },
+      async listOwnEnrolments(input) {
+        assert.deepEqual(input, { tenantId: TENANT, userId: 'student-1' });
+        return [{ programme_code: 'SC-001' }];
+      },
+    },
+  });
+  const dashboardResponse = await f.handle(new Request(API + '/me/dashboard?user_id=attacker'));
+  assert.equal(dashboardResponse.status, 200);
+  assert.deepEqual(dashboardInput, { tenantId: TENANT, userId: 'student-1' });
+  const enrolmentResponse = await f.handle(new Request(API + '/me/enrolments'));
+  assert.equal(enrolmentResponse.status, 200);
+  assert.equal((await enrolmentResponse.json()).enrolments.length, 1);
+});
+
+test('applicant and staff roles cannot use the student-only dashboard', async () => {
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'applicant-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'applicant', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async getStudentDashboard() { throw new Error('must not be called'); },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/dashboard'));
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'ROLE_PERMISSION_DENIED');
+});
