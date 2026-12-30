@@ -53,7 +53,7 @@ async function readJsonBody(
 ): Promise<{ ok: true; value: any } | { ok: false; status: 400 | 413 }> {
   const declaredLength = req.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength)) return { ok: false, status: 400 };
+    if (!/^\d+$/.test(declaredLength)) return { ok: false, status: 400 };
     if (Number(declaredLength) > maxBytes) return { ok: false, status: 413 };
   }
   if (!req.body) return { ok: false, status: 400 };
