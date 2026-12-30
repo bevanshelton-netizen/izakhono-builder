@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+
+async function freePort() {
+  const s = createServer(); s.listen(0, '127.0.0.1'); await once(s, 'listening');
+  const port = s.address().port; await new Promise(resolve => s.close(resolve)); return port;
+}
+async function startServer(port, env) {
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: new URL('.', import.meta.url), env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore','pipe','pipe'] });
+  let output = ''; child.stdout.on('data', c => output += c); child.stderr.on('data', c => output += c);
+  const base = `http://127.0.0.1:${port}`;
+  for (let i=0;i<100;i++) { if (child.exitCode !== null) throw new Error(output); try { if ((await fetch(base+'/health')).ok) return { child, base }; } catch {} await new Promise(r=>setTimeout(r,30)); }
+  child.kill(); throw new Error('edge did not start '+output);
+}
+async function stop(child) { if (child.exitCode !== null) return; child.kill('SIGTERM'); await Promise.race([once(child,'exit'),new Promise(r=>setTimeout(r,1500))]); }
+test('edge rejects unknown hosts, enforces limits and routes only configured upstreams', async () => {
+  const upstreamPort = await freePort(), edgePort = await freePort();
+  const upstream = createServer((req,res) => { res.writeHead(200, {'content-type':'text/plain'}); res.end('origin:'+req.url); });
+  upstream.listen(upstreamPort,'127.0.0.1'); await once(upstream,'listening');
+  let edge;
+  try {
+    edge = await startServer(edgePort, { EDGE_ROUTES_JSON: JSON.stringify({ 'site.example.test': { upstream: `http://127.0.0.1:${upstreamPort}` } }), EDGE_RATE_MAX:'2', EDGE_RATE_WINDOW_MS:'60000' });
+    let r = await fetch(edge.base+'/health'); assert.equal(r.status,200);
+    r = await fetch(edge.base+'/', { headers:{host:'unknown.example.test'} }); assert.equal(r.status,421);
+    r = await fetch(edge.base+'/hello', { headers:{host:'site.example.test'} }); assert.equal(r.status,200); assert.equal(await r.text(),'origin:/hello');
+    r = await fetch(edge.base+'/again', { headers:{host:'site.example.test'} }); assert.equal(r.status,200);
+    r = await fetch(edge.base+'/blocked', { headers:{host:'site.example.test'} }); assert.equal(r.status,429);
+  } finally { if(edge) await stop(edge.child); await new Promise(resolve=>upstream.close(resolve)); }
+});
+test('edge fails closed when an upstream is missing and protects cache purge', async () => {
+  const port=await freePort(); let edge;
+  try {
+    edge=await startServer(port,{EDGE_ROUTES_JSON:'{}',EDGE_ADMIN_TOKEN:'test-edge-secret'});
+    let r=await fetch(edge.base+'/_edge/cache/purge',{method:'POST'}); assert.equal(r.status,401);
+    r=await fetch(edge.base+'/',{headers:{host:'unknown.example.test'}}); assert.equal(r.status,421);
+    r=await fetch(edge.base+'/_edge/cache/purge',{method:'POST',headers:{authorization:'Bearer test-edge-secret'}}); assert.equal(r.status,200);
+  } finally { if(edge) await stop(edge.child); }
+});
+
+test('wildcard host and explicit path routes select only the configured service', async () => {
+  const originPort=await freePort(), contactPort=await freePort(), edgePort=await freePort();
+  const makeOrigin=(label)=>createServer((req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end(label+':'+req.url);});
+  const origin=makeOrigin('origin'), contact=makeOrigin('contact');
+  origin.listen(originPort,'127.0.0.1'); contact.listen(contactPort,'127.0.0.1');
+  await Promise.all([once(origin,'listening'),once(contact,'listening')]);
+  let edge;
+  try {
+    edge=await startServer(edgePort,{EDGE_ROUTES_JSON:JSON.stringify({
+      '*.example.test':{upstream:`http://127.0.0.1:${originPort}`,pathRoutes:[{prefix:'/api/contact',upstream:`http://127.0.0.1:${contactPort}`}]}
+    })});
+    let r=await fetch(edge.base+'/home',{headers:{host:'tenant.example.test'}});
+    assert.equal(r.status,200); assert.equal(await r.text(),'origin:/home');
+    r=await fetch(edge.base+'/api/contact',{headers:{host:'tenant.example.test'}});
+    assert.equal(r.status,200); assert.equal(await r.text(),'contact:/api/contact');
+  } finally {
+    if(edge) await stop(edge.child);
+    await Promise.all([new Promise(resolve=>origin.close(resolve)),new Promise(resolve=>contact.close(resolve))]);
+  }
+});
+test('edge rejects request bodies larger than the configured streaming limit', async () => {
+  const originPort=await freePort(), edgePort=await freePort();
+  const origin=createServer((req,res)=>{res.writeHead(200);res.end('accepted');});
+  origin.listen(originPort,'127.0.0.1'); await once(origin,'listening');
+  let edge;
+  try {
+    edge=await startServer(edgePort,{EDGE_ROUTES_JSON:JSON.stringify({'site.example.test':`http://127.0.0.1:${originPort}`}),EDGE_MAX_BODY_BYTES:'8'});
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode('123456789')); controller.close(); }
+    });
+    const r=await fetch(edge.base+'/upload',{method:'POST',headers:{host:'site.example.test','content-type':'text/plain'},body,duplex:'half'});
+    assert.equal(r.status,413);
+  } finally {
+    if(edge) await stop(edge.child);
+    await new Promise(resolve=>origin.close(resolve));
+  }
+});
