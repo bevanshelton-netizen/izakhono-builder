@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, createPublicKey } from 'node:crypto';
 import { activateSignedZone } from './knot-activation.mjs';
 
 const execFileAsync=promisify(execFile);
@@ -49,7 +49,9 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
   return http.createServer(async(req,res)=>{
     const url=new URL(req.url||'/', 'http://127.0.0.1');
     if(req.method==='GET'&&url.pathname==='/health'){
-      return json(res,200,{ok:true,service:'IZAKHONO EDGE DNS Authority Agent',configured:Boolean(env.EDGE_DNS_ADMIN_TOKEN&&env.EDGE_DNS_PUBLIC_KEY_B64&&env.EDGE_DNS_ZONE_DIR)});
+      let keyReady=false;try{keyReady=createPublicKey(Buffer.from(env.EDGE_DNS_PUBLIC_KEY_B64||'','base64').toString('utf8')).asymmetricKeyType==='ed25519';}catch{}
+      const configured=Boolean(typeof env.EDGE_DNS_ADMIN_TOKEN==='string'&&env.EDGE_DNS_ADMIN_TOKEN.length>=32&&keyReady&&env.EDGE_DNS_ZONE_DIR);
+      return json(res,configured?200:503,{ok:configured,service:'IZAKHONO EDGE DNS Authority Agent',configured});
     }
     if(req.method!=='POST'||url.pathname!=='/v1/zones/activate')return json(res,404,{ok:false,error:'not_found'});
     if(!tokenMatches(req.headers.authorization,env.EDGE_DNS_ADMIN_TOKEN))return json(res,401,{ok:false,error:'unauthorized'});
@@ -63,9 +65,11 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
     const zoneFile=path.resolve(root,zoneName+'.zone');
     if(!zoneFile.startsWith(root+path.sep))return json(res,400,{ok:false,error:'invalid_zone_path'});
     let publicKey;
-    try{publicKey=Buffer.from(env.EDGE_DNS_PUBLIC_KEY_B64,'base64').toString('utf8');if(!publicKey.includes('BEGIN PUBLIC KEY'))throw new Error('invalid public key');}
+    try{publicKey=createPublicKey(Buffer.from(env.EDGE_DNS_PUBLIC_KEY_B64,'base64').toString('utf8'));if(publicKey.asymmetricKeyType!=='ed25519')throw new Error('Ed25519 public key required');}
     catch{return json(res,503,{ok:false,error:'invalid_public_key_configuration'});}
-    const result=await activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query});
+    let result;
+    try{result=await activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query});}
+    catch(error){result={activated:false,reason:'authority_activation_error',detail:error instanceof Error?error.message:'unknown error'};}
     const audit={at:new Date().toISOString(),zone:zoneName,tenantId:payload.zone.tenantId||null,revision:payload.zone.revision||null,serial:payload.zone.serial||null,result};
     try{
       await fs.mkdir(root,{recursive:true,mode:0o700});
