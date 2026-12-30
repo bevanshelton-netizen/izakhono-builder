@@ -564,7 +564,7 @@ export function createEduBuildApi(dependencies) {
       const cohortMembershipMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/cohorts/([^/]+)/memberships$'));
       if (request.method === 'POST' && cohortMembershipMatch) {
         const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'cohort:manage');
+        assertAnyPermission(principal, ['cohort:manage', 'enrolment:manage']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.database.addStudentToClassGroup !== 'function') return json({ ok: false, error: 'Cohort membership service is not connected.' }, 503);
         const body = await readJson(request);
