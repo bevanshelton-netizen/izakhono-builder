@@ -33,10 +33,24 @@ export async function activateSignedZone({
   let previous=null;
   try { previous=await fs.readFile(zoneFile,'utf8'); }
   catch(error) { if(error?.code!=='ENOENT') return {activated:false,reason:'zone_file_unreadable'}; }
+  if (previous !== null) {
+    const marker = previous.match(/^; IZAKHONO-EDGE tenant=([a-z0-9_-]+) revision=(\\d+) digest=([a-f0-9]{64})$/m);
+    if (marker && (marker[1] !== zone.tenantId || zone.revision <= Number(marker[2]))) {
+      return {activated:false,reason:'zone_revision_not_newer',currentRevision:Number(marker[2])};
+    }
+    let current;
+    try { current = await resolveSoa(zone.zone); }
+    catch { return {activated:false,reason:'current_authority_unavailable'}; }
+    if (!current || current.authoritative !== true || !Number.isSafeInteger(Number(current.serial))) {
+      return {activated:false,reason:'current_authority_unverified'};
+    }
+    if (zone.serial <= Number(current.serial)) return {activated:false,reason:'serial_not_newer',currentSerial:Number(current.serial)};
+  }
 
   const temp=zoneFile+'.'+process.pid+'.tmp';
   try {
-    await fs.writeFile(temp,renderZone(zone),{encoding:'utf8',mode:0o600,flag:'wx'});
+    const header = `; IZAKHONO-EDGE tenant=${zone.tenantId} revision=${zone.revision} digest=${envelope.digest}\\n`;
+    await fs.writeFile(temp,header+renderZone(zone),{encoding:'utf8',mode:0o600,flag:'wx'});
     await fs.rename(temp,zoneFile);
     await runCommand(knotcPath,['zone-check',zone.zone]);
     await runCommand(knotcPath,['zone-reload',zone.zone]);
