@@ -82,8 +82,8 @@ test('students cannot invoke staff assignment or staff-only message retrieval', 
   await assert.rejects(assignSupportCase({
     principal: student, tenantId: TENANT, caseId: 'case-1',
     assigneeUserId: 'advisor-1', repository,
-  }), /not authorized/);
+  }), /not authorised/);
   await assert.rejects(listStaffSupportMessages({
     principal: student, tenantId: TENANT, caseId: 'case-1', repository,
-  }), /not authorized/);
+  }), /not authorised/);
 });
