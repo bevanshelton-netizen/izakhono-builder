@@ -79,7 +79,15 @@ export class EduBuildPostgres {
          LIMIT 1`,
         [tenantId, identitySubject],
       );
-      return result.rows?.[0] ?? null;
+      const row = result.rows?.[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        tenantId: row.tenant_id,
+        identitySubject: row.identity_subject,
+        role: row.role,
+        accountStatus: row.account_status,
+      };
     });
   }
 
