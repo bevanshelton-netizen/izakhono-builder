@@ -90,8 +90,8 @@ export async function verifyDnsOwnershipChallenge(db:D1Database,env:DnsAuthority
     .bind(verifiedAt,challengeId).run();
   await db.prepare('UPDATE dns_zones SET ownership_verified_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
     .bind(verifiedAt,zoneId).run();
-  await db.prepare("UPDATE host_domains SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE domain=(SELECT zone_name FROM dns_zones WHERE id=?)")
-    .bind(zoneId).run();
+  await db.prepare("UPDATE host_domains SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE domain=? AND customer_id=?")
+    .bind(zone.zone_name,zone.customer_id).run();
   await audit(db,zoneId,'ownership.challenge.verified',{challengeId,verifiedAt,resolvers:result.resolvers||[]});
   return {verified:true,challengeId,verifiedAt,resolvers:result.resolvers||[]};
 }
