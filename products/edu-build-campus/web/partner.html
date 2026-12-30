@@ -62,6 +62,17 @@
     <section id="partner-members-panel" class="partner-panel" hidden>
       <div class="student-section-heading"><div><p class="eyebrow">ORGANISATION ACCESS</p><h2>Partner members</h2></div></div>
       <div id="partner-members" class="partner-list" aria-live="polite"></div>
+      <form id="partner-invite-form" class="partner-form">
+        <h3>Invite a partner team member</h3>
+        <label>Work email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <label>Partner role
+          <select name="partner_role" required>
+            <option value="placement_coordinator">Placement coordinator</option>
+            <option value="workplace_mentor">Workplace mentor</option>
+          </select>
+        </label>
+        <button class="course-complete-button" type="submit">Send secure invitation</button>
+      </form>
       <p class="partner-note">Partner invitations and user activation are being connected to the institution's verified identity and notification services. No partner user can activate their own account or grant themselves a role.</p>
     </section>
   </main>
