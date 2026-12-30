@@ -52,3 +52,28 @@ jobs:
         run: docker build -f products/izakhono-edge/gateway/Dockerfile -t izakhono-edge-gateway-ci products/izakhono-edge
       - name: Build native Knot DNS authority and agent image
         run: docker build -f products/izakhono-edge/dns/authority.Dockerfile -t izakhono-edge-dns-authority-ci products/izakhono-edge
+      - name: Prepare ephemeral DNS authority test credentials
+        run: |
+          openssl genpkey -algorithm ED25519 -out /tmp/edge-dns-ci-private.pem
+          openssl pkey -in /tmp/edge-dns-ci-private.pem -pubout -out /tmp/edge-dns-ci-public.pem
+          echo "EDGE_DNS_ADMIN_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "EDGE_DNS_PUBLIC_KEY_B64=$(base64 -w0 /tmp/edge-dns-ci-public.pem)" >> "$GITHUB_ENV"
+          echo "EDGE_DNS_TEST_PRIVATE_KEY=/tmp/edge-dns-ci-private.pem" >> "$GITHUB_ENV"
+      - name: Start and health-check the owned Knot DNS authority
+        run: |
+          docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml up -d --build knot-authority edge-dns-agent
+          for attempt in $(seq 1 40); do
+            if docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml exec -T edge-dns-agent node -e "fetch('http://127.0.0.1:8288/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml logs knot-authority edge-dns-agent
+          exit 1
+      - name: Exercise signed zone registration, reload and authoritative SOA proof
+        env:
+          EDGE_DNS_TEST_PRIVATE_KEY: /tmp/edge-dns-ci-private.pem
+        run: node products/izakhono-edge/dns/authority-smoke.mjs
+      - name: Stop DNS authority smoke services
+        if: always()
+        run: docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml down -v --remove-orphans
