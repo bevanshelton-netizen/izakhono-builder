@@ -434,7 +434,14 @@ export function createEduBuildApi(dependencies) {
         const document = await dependencies.services.createLessonMediaRead({
           principal, tenantId: principal.tenantId, assetId: decodeURIComponent(lessonMediaRead[1]),
         });
-        return json({ ok: true, document });
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: document.url,
+            'cache-control': 'no-store',
+            'referrer-policy': 'no-referrer',
+          },
+        });
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/dashboard') {
