@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { generateKeyPairSync } from 'node:crypto';
+import { signEdgeConfig } from '../src/config-contract.mjs';
 
 async function freePort() {
   const s = createServer(); s.listen(0, '127.0.0.1'); await once(s, 'listening');
@@ -76,4 +81,32 @@ test('edge rejects request bodies larger than the configured streaming limit', a
     if(edge) await stop(edge.child);
     await new Promise(resolve=>origin.close(resolve));
   }
+});
+
+test('gateway loads only valid signed tenant configuration bundles', async () => {
+  const port=await freePort(), dir=await mkdtemp(path.join(os.tmpdir(),'izakhono-edge-signed-'));
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+  const config={schemaVersion:1,revision:1,tenantId:'tenant_edge01',zone:'example.test',createdAt:new Date().toISOString(),routes:[{hostname:'app.example.test',origin:'https://origin.example.net',wafPolicyId:'waf_edge01',cacheMode:'static-only'}]};
+  const envelope=signEdgeConfig(config,privateKey);
+  await writeFile(path.join(dir,'tenant_edge01.json'),JSON.stringify({schemaVersion:1,tenantId:config.tenantId,revision:1,config,signature:envelope}));
+  let edge;
+  try {
+    edge=await startServer(port,{EDGE_CONFIG_DIR:dir,EDGE_CONFIG_PUBLIC_KEY_B64:publicKey.export({type:'spki',format:'pem'}).toString('base64')});
+    const health=await (await fetch(edge.base+'/health')).json();
+    assert.equal(health.routes,1); assert.equal(health.signed_tenants,1);
+    const unknown=await fetch(edge.base+'/',{headers:{host:'unknown.example.test'}}); assert.equal(unknown.status,421);
+    const known=await fetch(edge.base+'/',{headers:{host:'app.example.test'}}); assert.equal(known.status,502);
+  } finally { if(edge) await stop(edge.child); await rm(dir,{recursive:true,force:true}); }
+});
+
+test('gateway refuses invalid signed tenant configuration at startup', async () => {
+  const port=await freePort(), dir=await mkdtemp(path.join(os.tmpdir(),'izakhono-edge-invalid-'));
+  try {
+    const config={schemaVersion:1,revision:1,tenantId:'tenant_edge01',zone:'example.test',createdAt:new Date().toISOString(),routes:[{hostname:'app.example.test',origin:'https://origin.example.net',wafPolicyId:'waf_edge01',cacheMode:'static-only'}]};
+    await writeFile(path.join(dir,'tenant_edge01.json'),JSON.stringify({schemaVersion:1,tenantId:config.tenantId,revision:1,config,signature:{algorithm:'Ed25519',digest:'0'.repeat(64),signature:'invalid'}}));
+    const child=spawn(process.execPath,['server.mjs'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port),EDGE_CONFIG_DIR:dir,EDGE_CONFIG_PUBLIC_KEY_B64:Buffer.from('not-a-key').toString('base64')},stdio:['ignore','pipe','pipe']});
+    const exit=await Promise.race([once(child,'exit'),new Promise(resolve=>setTimeout(()=>resolve(null),1500))]);
+    if(exit===null){child.kill('SIGTERM');assert.fail('gateway must fail closed on invalid signed configuration');}
+    assert.notEqual(child.exitCode,0);
+  } finally { await rm(dir,{recursive:true,force:true}); }
 });
