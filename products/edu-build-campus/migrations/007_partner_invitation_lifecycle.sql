@@ -11,12 +11,7 @@ create unique index if not exists edu_build_partner_invite_pending_email_uq
 
 create or replace function edu_build.validate_workplace_partner_membership()
 returns trigger language plpgsql as $edu$
-declare
-  target_role text;
-  target_status text;
-  partner_state text;
-  inviter_role text;
-  activator_role text;
+declare target_role text; target_status text; partner_state text; inviter_role text; activator_role text;
 begin
   select role, account_status into target_role, target_status
   from edu_build.users where tenant_id = new.tenant_id and id = new.user_id;
@@ -35,19 +30,21 @@ begin
   where tenant_id = new.tenant_id and id = new.partner_id;
   if not found then raise exception 'Workplace partner was not found.'; end if;
 
-  select role into inviter_role from edu_build.users
-  where tenant_id = new.tenant_id and id = new.invited_by and account_status = 'active';
-  if not found then raise exception 'Partner membership invitation requires an active inviter.'; end if;
-  if inviter_role = 'workplace_partner_admin' and not exists (
-    select 1 from edu_build.workplace_partner_memberships m
-    where m.tenant_id = new.tenant_id and m.partner_id = new.partner_id
-      and m.user_id = new.invited_by and m.partner_role = 'partner_admin'
-      and m.membership_status = 'active'
-  ) then
-    raise exception 'Only an active administrator of this partner may invite partner users.';
-  end if;
-  if inviter_role not in ('administrator','programme_manager','quality_assurance','workplace_partner_admin') then
-    raise exception 'Partner membership invitation requires authorised institutional staff or this partner administrator.';
+  if tg_op = 'INSERT' then
+    select role into inviter_role from edu_build.users
+    where tenant_id = new.tenant_id and id = new.invited_by and account_status = 'active';
+    if not found then raise exception 'Partner membership invitation requires an active inviter.'; end if;
+    if inviter_role = 'workplace_partner_admin' and not exists (
+      select 1 from edu_build.workplace_partner_memberships m
+      where m.tenant_id = new.tenant_id and m.partner_id = new.partner_id
+        and m.user_id = new.invited_by and m.partner_role = 'partner_admin'
+        and m.membership_status = 'active'
+    ) then
+      raise exception 'Only an active administrator of this partner may invite partner users.';
+    end if;
+    if inviter_role not in ('administrator','programme_manager','quality_assurance','workplace_partner_admin') then
+      raise exception 'Partner membership invitation requires authorised institutional staff or this partner administrator.';
+    end if;
   end if;
 
   if new.membership_status = 'active' then
@@ -70,32 +67,42 @@ begin
   return new;
 end;
 $edu$;
-
 create or replace function edu_build.validate_workplace_partner_invitation()
 returns trigger language plpgsql as $edu$
 declare creator_role text; partner_state text;
 begin
-  select role into creator_role from edu_build.users
-  where tenant_id = new.tenant_id and id = new.created_by and account_status = 'active';
-  if not found then raise exception 'Partner invitation creator must be an active institutional identity.'; end if;
-  if creator_role = 'workplace_partner_admin' and not exists (
-    select 1 from edu_build.workplace_partner_memberships m
-    where m.tenant_id = new.tenant_id and m.partner_id = new.partner_id
-      and m.user_id = new.created_by and m.partner_role = 'partner_admin'
-      and m.membership_status = 'active'
-  ) then
-    raise exception 'Only an active partner administrator may issue partner invitations.';
-  end if;
-  if creator_role not in ('administrator','programme_manager','quality_assurance','workplace_partner_admin') then
-    raise exception 'Partner invitation requires authorised institutional staff or an active partner administrator.';
+  if tg_op = 'INSERT' then
+    select role into creator_role from edu_build.users
+    where tenant_id = new.tenant_id and id = new.created_by and account_status = 'active';
+    if not found then raise exception 'Partner invitation creator must be an active institutional identity.'; end if;
+    if creator_role = 'workplace_partner_admin' and not exists (
+      select 1 from edu_build.workplace_partner_memberships m
+      where m.tenant_id = new.tenant_id and m.partner_id = new.partner_id
+        and m.user_id = new.created_by and m.partner_role = 'partner_admin'
+        and m.membership_status = 'active'
+    ) then
+      raise exception 'Only an active partner administrator may issue partner invitations.';
+    end if;
+    if creator_role not in ('administrator','programme_manager','quality_assurance','workplace_partner_admin') then
+      raise exception 'Partner invitation requires authorised institutional staff or an active partner administrator.';
+    end if;
+    if new.expires_at <= now() then raise exception 'Partner invitation expiry must be in the future.'; end if;
+  else
+    if new.tenant_id is distinct from old.tenant_id
+       or new.partner_id is distinct from old.partner_id
+       or new.invited_email is distinct from old.invited_email
+       or new.partner_role is distinct from old.partner_role
+       or new.token_sha256 is distinct from old.token_sha256
+       or new.expires_at is distinct from old.expires_at
+       or new.created_by is distinct from old.created_by then
+      raise exception 'Partner invitation identity and token fields are immutable.';
+    end if;
   end if;
   select partner_status into partner_state from edu_build.workplace_partners
   where tenant_id = new.tenant_id and id = new.partner_id;
-  if not found or partner_state <> 'approved' then
-    raise exception 'Only an approved workplace partner may invite users.';
-  end if;
-  if new.expires_at <= now() then raise exception 'Partner invitation expiry must be in the future.'; end if;
+  if not found then raise exception 'Workplace partner was not found.'; end if;
   if new.invitation_status = 'accepted' then
+    if partner_state <> 'approved' then raise exception 'Only an approved partner may accept invitations.'; end if;
     if new.accepted_by is null or new.accepted_at is null then
       raise exception 'Accepted partner invitation requires a verified identity claim.';
     end if;
