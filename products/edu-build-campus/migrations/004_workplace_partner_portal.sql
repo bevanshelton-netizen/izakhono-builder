@@ -125,7 +125,7 @@ $edu$;
 
 create or replace function edu_build.validate_workplace_partner_membership()
 returns trigger language plpgsql as $edu$
-declare target_role text; target_status text; partner_state text;
+declare target_role text; target_status text; partner_state text; inviter_role text; activator_role text;
 begin
   select role, account_status into target_role, target_status
   from edu_build.users where tenant_id = new.tenant_id and id = new.user_id;
@@ -164,8 +164,13 @@ begin
   if not found or partner_state <> 'approved' then
     raise exception 'Partner sites may only be registered by an approved workplace partner.';
   end if;
-  if new.site_status = 'approved' and (new.reviewed_by is null or new.reviewed_at is null) then
-    raise exception 'A partner site requires institutional review before approval.';
+  if new.site_status = 'approved' then
+    if new.reviewed_by is null or new.reviewed_at is null then
+      raise exception 'A partner site requires institutional review before approval.';
+    end if;
+    if not exists (select 1 from edu_build.users u where u.tenant_id = new.tenant_id and u.id = new.reviewed_by and u.role in ('administrator','programme_manager','quality_assurance') and u.account_status = 'active') then
+      raise exception 'Only authorised institutional staff may approve a partner site.';
+    end if;
   end if;
   return new;
 end;
@@ -226,5 +231,47 @@ begin
   end loop;
 end;
 $edu$;
+
+
+create or replace function edu_build.validate_workplace_placement()
+returns trigger language plpgsql as $edu$
+declare enrolled_student uuid; partner_state text; mentor_role text; mentor_state text;
+begin
+  select student_id into enrolled_student
+  from edu_build.enrolments
+  where tenant_id = new.tenant_id and id = new.enrolment_id;
+  if not found or enrolled_student <> new.student_id then
+    raise exception 'Workplace placement enrolment must belong to the same student.';
+  end if;
+  select partner_status into partner_state
+  from edu_build.workplace_partners
+  where tenant_id = new.tenant_id and id = new.partner_id;
+  if not found then raise exception 'Workplace partner was not found.'; end if;
+  if new.placement_status in ('approved','active','completed') and partner_state <> 'approved' then
+    raise exception 'Only an approved workplace partner may host an approved placement.';
+  end if;
+  if new.placement_status in ('active','completed') and new.mentor_user_id is null then
+    raise exception 'Active workplace placements require an assigned mentor.';
+  end if;
+  if new.mentor_user_id is not null then
+    select role, account_status into mentor_role, mentor_state
+    from edu_build.users
+    where tenant_id = new.tenant_id and id = new.mentor_user_id;
+    if not found or mentor_role <> 'workplace_mentor' or mentor_state <> 'active' then
+      raise exception 'Placement mentor must be an active workplace mentor account.';
+    end if;
+    if not exists (
+      select 1 from edu_build.workplace_partner_memberships m
+      where m.tenant_id = new.tenant_id and m.partner_id = new.partner_id
+        and m.user_id = new.mentor_user_id and m.partner_role = 'workplace_mentor'
+        and m.membership_status = 'active'
+    ) then
+      raise exception 'Placement mentor must hold an active membership with the selected workplace partner.';
+    end if;
+  end if;
+  return new;
+end;
+$edu$;
+
 
 commit;
