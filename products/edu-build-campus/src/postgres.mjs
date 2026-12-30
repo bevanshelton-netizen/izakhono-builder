@@ -1,3 +1,17 @@
+export class EduBuildDataError extends Error {
+  constructor(message, status = 409, code = 'DATA_CONFLICT') {
+    super(message);
+    this.name = 'EduBuildDataError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 const REGULATED_OFFERINGS = new Set([
   'formal_qualification',
   'occupational_qualification',
@@ -521,6 +535,118 @@ export class EduBuildPostgres {
         lastPositionSeconds: row.last_position_seconds,
         startedAt: row.started_at,
         completedAt: row.completed_at,
+      };
+    });
+  }
+
+  async submitStudentAssignment({
+    tenantId, userId, assignmentId, submissionText, idempotencyKey,
+    clock = () => new Date(),
+  }) {
+    if (typeof submissionText !== 'string' || !submissionText.trim() || submissionText.length > 50000) {
+      throw new EduBuildDataError('Submission text must contain 1 to 50,000 characters.', 400, 'SUBMISSION_TEXT_INVALID');
+    }
+    if (typeof idempotencyKey !== 'string' || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+      throw new EduBuildDataError('A valid idempotency key is required.', 400, 'IDEMPOTENCY_KEY_INVALID');
+    }
+    const requestHash = await sha256Hex(assignmentId + '\n' + submissionText);
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const studentResult = await client.query(
+        `SELECT id FROM edu_build.students
+         WHERE tenant_id = $1 AND user_id = $2 AND student_status = 'active'
+         FOR UPDATE`,
+        [tenantId, userId],
+      );
+      const studentId = studentResult.rows?.[0]?.id;
+      if (!studentId) return null;
+
+      const existingResult = await client.query(
+        `SELECT id, assignment_id, student_id, attempt_number, submission_status,
+                submitted_at, request_hash
+         FROM edu_build.assessment_submissions
+         WHERE tenant_id = $1 AND idempotency_key = $2
+         LIMIT 1`,
+        [tenantId, idempotencyKey],
+      );
+      const existing = existingResult.rows?.[0];
+      if (existing) {
+        if (existing.assignment_id !== assignmentId || existing.student_id !== studentId || existing.request_hash !== requestHash) {
+          throw new EduBuildDataError('Idempotency key was already used for a different submission.', 409, 'IDEMPOTENCY_CONFLICT');
+        }
+        return {
+          id: existing.id,
+          assignmentId: existing.assignment_id,
+          attemptNumber: existing.attempt_number,
+          status: existing.submission_status,
+          submittedAt: existing.submitted_at,
+          replayed: true,
+        };
+      }
+
+      const assignmentResult = await client.query(
+        `SELECT a.id, a.max_attempts, a.due_at, a.allow_late_submissions, a.late_deadline
+         FROM edu_build.assignments a
+         WHERE a.tenant_id = $1 AND a.id = $2 AND a.assignment_status = 'published'
+           AND EXISTS (
+             SELECT 1
+             FROM edu_build.class_groups g
+             JOIN edu_build.class_memberships cm
+               ON cm.tenant_id = g.tenant_id AND cm.class_group_id = g.id
+             WHERE g.tenant_id = a.tenant_id AND g.course_id = a.course_id
+               AND g.group_status IN ('open','active','completed')
+               AND cm.student_id = $3 AND cm.membership_status = 'active'
+           )
+         LIMIT 1`,
+        [tenantId, assignmentId, studentId],
+      );
+      const assignment = assignmentResult.rows?.[0];
+      if (!assignment) return null;
+
+      const now = clock();
+      if (assignment.due_at && now.getTime() > new Date(assignment.due_at).getTime()) {
+        if (!assignment.allow_late_submissions || !assignment.late_deadline
+          || now.getTime() > new Date(assignment.late_deadline).getTime()) {
+          throw new EduBuildDataError('The assignment submission window has closed.', 409, 'ASSIGNMENT_CLOSED');
+        }
+      }
+
+      const attemptsResult = await client.query(
+        `SELECT coalesce(max(attempt_number), 0) AS last_attempt
+         FROM edu_build.assessment_submissions
+         WHERE tenant_id = $1 AND assignment_id = $2 AND student_id = $3`,
+        [tenantId, assignmentId, studentId],
+      );
+      const attemptNumber = Number(attemptsResult.rows?.[0]?.last_attempt ?? 0) + 1;
+      if (attemptNumber > assignment.max_attempts) {
+        throw new EduBuildDataError('The maximum number of attempts has been reached.', 409, 'ATTEMPTS_EXHAUSTED');
+      }
+
+      const submittedAt = now.toISOString();
+      const createdResult = await client.query(
+        `INSERT INTO edu_build.assessment_submissions
+           (tenant_id, assignment_id, student_id, attempt_number,
+            idempotency_key, request_hash, submission_text, submitted_at, submission_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'submitted')
+         RETURNING id, assignment_id, attempt_number, submission_status, submitted_at`,
+        [tenantId, assignmentId, studentId, attemptNumber, idempotencyKey, requestHash, submissionText.trim(), submittedAt],
+      );
+      const created = createdResult.rows?.[0];
+      if (!created) throw new Error('Assessment submission was not recorded.');
+
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+         (tenant_id, actor_user_id, event_type, entity_type, entity_id, occurred_at, event_data)
+         VALUES ($1,$2,'assessment.submitted','assessment_submission',$3,$4,$5::jsonb)`,
+        [tenantId, userId, created.id, submittedAt, JSON.stringify({ assignmentId, attemptNumber })],
+      );
+
+      return {
+        id: created.id,
+        assignmentId: created.assignment_id,
+        attemptNumber: created.attempt_number,
+        status: created.submission_status,
+        submittedAt: created.submitted_at,
+        replayed: false,
       };
     });
   }
