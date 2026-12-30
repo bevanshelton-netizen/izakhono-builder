@@ -77,7 +77,7 @@ jobs:
       - name: Build contact gateway image
         run: docker build -t izakhono-contact-gateway-ci products/izakhono-host/runtime/contact-gateway
       - name: Build native IZAKHONO EDGE gateway image
-        run: docker build -t izakhono-edge-gateway-ci products/izakhono-edge/gateway
+        run: docker build -f products/izakhono-edge/gateway/Dockerfile -t izakhono-edge-gateway-ci products/izakhono-edge
       - name: Validate host contract
         shell: bash
         run: |
