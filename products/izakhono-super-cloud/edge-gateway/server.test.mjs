@@ -67,7 +67,10 @@ test('edge rejects request bodies larger than the configured streaming limit', a
   let edge;
   try {
     edge=await startServer(edgePort,{EDGE_ROUTES_JSON:JSON.stringify({'site.example.test':`http://127.0.0.1:${originPort}`}),EDGE_MAX_BODY_BYTES:'8'});
-    const r=await fetch(edge.base+'/upload',{method:'POST',headers:{host:'site.example.test','content-type':'text/plain'},body:'123456789'});
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode('123456789')); controller.close(); }
+    });
+    const r=await fetch(edge.base+'/upload',{method:'POST',headers:{host:'site.example.test','content-type':'text/plain'},body,duplex:'half'});
     assert.equal(r.status,413);
   } finally {
     if(edge) await stop(edge.child);
