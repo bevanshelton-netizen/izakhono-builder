@@ -43,7 +43,7 @@ test('finance repository scopes invoice balance lookup to the authenticated stud
   assert.equal(f.scopes[0].userId, USER);
   assert.equal(result.studentUserId, USER);
   assert.equal(result.outstandingCents, 200000);
-  assert.match(f.calls[0].sql, /s\.user_id = \$3/);
+  assert.ok(f.calls[0].sql.includes('s.user_id = $3'));
 });
 
 test('finance reservation replays the existing idempotency record without requiring a still-open invoice', async () => {
