@@ -67,7 +67,7 @@ test('wildcard host and explicit path routes select only the configured service'
 });
 test('edge rejects request bodies larger than the configured streaming limit', async () => {
   const originPort=await freePort(), edgePort=await freePort();
-  const origin=createServer((req,res)=>{res.writeHead(200);res.end('accepted');});
+  const origin=createServer((req,res)=>{req.resume();req.on('end',()=>{res.writeHead(200);res.end('accepted');});});
   origin.listen(originPort,'127.0.0.1'); await once(origin,'listening');
   let edge;
   try {
