@@ -44,8 +44,10 @@ export async function submitWorkplaceLogbookEntry({
   assertPermission(principal, 'logbook:submit:self');
   requireId(placementId, 'placement');
   requireMethods(repository, ['submitWorkplaceLogbookEntry']);
-  if (typeof entryDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)
-    || Number.isNaN(Date.parse(entryDate + 'T00:00:00Z'))) {
+  const parsedEntryDate = typeof entryDate === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(entryDate)
+    ? new Date(entryDate + 'T00:00:00Z') : null;
+  if (!parsedEntryDate || Number.isNaN(parsedEntryDate.getTime())
+    || parsedEntryDate.toISOString().slice(0, 10) !== entryDate) {
     throw new EduBuildWorkplaceError('A valid workplace activity date is required.', 400, 'ENTRY_DATE_INVALID');
   }
   if (typeof activitySummary !== 'string' || !activitySummary.trim() || activitySummary.trim().length > 10000) {
