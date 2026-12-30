@@ -15,8 +15,8 @@ function readCommand(buffer) {
   }
   return {args,bytes:Buffer.byteLength(lines.slice(0,i).join('\r\n')+'\r\n')};
 }
-test('Valkey adapter authenticates, stores, reads, indexes and deletes cache entries',async t=>{
-  const values=new Map(),sets=new Map(),commands=[];
+test('Valkey adapter authenticates, stores, reads, scans and deletes cache entries',async t=>{
+  const values=new Map(),commands=[];
   const server=net.createServer(socket=>{
     let input=Buffer.alloc(0);
     socket.on('data',chunk=>{
@@ -42,10 +42,8 @@ test('Valkey adapter authenticates, stores, reads, indexes and deletes cache ent
   const cache=createValkeyCache('redis://edge-user:edge-pass@127.0.0.1:'+port+'/2');
   assert.equal(await cache.setex('edge:key',30,'value'),'OK');
   assert.equal(await cache.get('edge:key'),'value');
-  await cache.sadd('edge:index','edge:key');
-  assert.deepEqual(await cache.smembers('edge:index'),['edge:key']);
-  await cache.srem('edge:index','edge:key');
-  await cache.del('edge:key','edge:index');
+  assert.deepEqual(await cache.scan('0','edge:*',100),['0',['edge:key']]);
+  await cache.del('edge:key');
   assert.ok(commands.includes('AUTH'));assert.ok(commands.includes('SELECT'));assert.ok(commands.includes('SETEX'));
 });
 test('Valkey adapter rejects unsupported schemes and invalid databases',()=>{
