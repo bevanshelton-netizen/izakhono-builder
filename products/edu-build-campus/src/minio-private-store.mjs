@@ -103,10 +103,10 @@ export class IzakhonoPrivateMinioStore {
     const requestHeaders = { ...headers, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amz };
     const canonicalHeaderValues = { ...requestHeaders, host: url.host };
     const names = Object.keys(canonicalHeaderValues).map((name) => name.toLowerCase()).sort();
-    const canonicalHeaders = names.map((name) => name + ':' + String(canonicalHeaderValues[name]).trim().replace(/\\s+/g, ' ') + '\\n').join('');
+    const canonicalHeaders = names.map((name) => name + ':' + String(canonicalHeaderValues[name]).trim().replace(/\s+/g, ' ') + '\n').join('');
     const signedHeaders = names.join(';');
-    const canonicalRequest = method + '\\n' + url.pathname + '\\n\\n'
-      + canonicalHeaders + signedHeaders + '\\n' + payloadHash;
+    const canonicalRequest = method + '\n' + url.pathname + '\n\n'
+      + canonicalHeaders + signedHeaders + '\n' + payloadHash;
     const scope = dateStamp + '/' + this.region + '/s3/aws4_request';
     const stringToSign = 'AWS4-HMAC-SHA256\n' + amz + '\n' + scope + '\n' + await sha256Hex(canonicalRequest);
     const key = await signingKey(this.secretAccessKey, dateStamp, this.region);
