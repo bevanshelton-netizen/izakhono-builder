@@ -32,6 +32,8 @@
     respond "Mail protocols are served over SMTP/IMAP TLS." 404
   }
   handle {
-    reverse_proxy edge-gateway:8188
+    reverse_proxy edge-gateway:8188 {
+      header_up X-Edge-Trusted-Proxy {$EDGE_TRUSTED_PROXY_SECRET}
+    }
   }
 }
