@@ -1,0 +1,84 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { timingSafeEqual } from 'node:crypto';
+import { activateSignedZone } from './knot-activation.mjs';
+
+const execFileAsync=promisify(execFile);
+const MAX_BODY=1024*1024;
+function json(res,status,data){
+  const body=JSON.stringify(data);
+  res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','content-length':Buffer.byteLength(body)});
+  res.end(body);
+}
+function tokenMatches(header,expected){
+  if(typeof expected!=='string'||expected.length<32||typeof header!=='string')return false;
+  const match=header.match(/^Bearer\s+(.+)$/i);
+  if(!match)return false;
+  const supplied=Buffer.from(match[1]);
+  const actual=Buffer.from(expected);
+  return supplied.length===actual.length&&timingSafeEqual(supplied,actual);
+}
+async function readBody(req){
+  const chunks=[];let size=0;
+  for await(const chunk of req){
+    size+=chunk.length;
+    if(size>MAX_BODY)throw Object.assign(new Error('request body too large'),{status:413});
+    chunks.push(chunk);
+  }
+  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+  catch{throw Object.assign(new Error('invalid JSON body'),{status:400});}
+}
+export function parseKdigSoa(output){
+  const lines=String(output||'').split(/\r?\n/);
+  const flagsLine=lines.find(line=>/flags:/i.test(line))||'';
+  const authoritative=/\baa\b/i.test(flagsLine);
+  const soaLine=lines.find(line=>/\sIN\s+SOA\s+/i.test(line))||'';
+  const match=soaLine.match(/\sIN\s+SOA\s+\S+\s+\S+\s+(\d+)\s+/i);
+  if(!match)return {authoritative,serial:null};
+  return {authoritative,serial:Number(match[1])};
+}
+export function createAuthorityServer({env=process.env,activate=activateSignedZone,runCommand,resolveSoa}={}){
+  const command=runCommand||((cmd,args)=>execFileAsync(cmd,args,{timeout:15000,windowsHide:true,maxBuffer:1024*1024}));
+  const query=resolveSoa||async zone=>{
+    const result=await command(env.KDIG_PATH||'kdig',['+norecurse','@'+(env.EDGE_DNS_QUERY_SERVER||'knot-authority'),zone,'SOA']);
+    return parseKdigSoa(result?.stdout||result);
+  };
+  return http.createServer(async(req,res)=>{
+    const url=new URL(req.url||'/', 'http://127.0.0.1');
+    if(req.method==='GET'&&url.pathname==='/health'){
+      return json(res,200,{ok:true,service:'IZAKHONO EDGE DNS Authority Agent',configured:Boolean(env.EDGE_DNS_ADMIN_TOKEN&&env.EDGE_DNS_PUBLIC_KEY_B64&&env.EDGE_DNS_ZONE_DIR)});
+    }
+    if(req.method!=='POST'||url.pathname!=='/v1/zones/activate')return json(res,404,{ok:false,error:'not_found'});
+    if(!tokenMatches(req.headers.authorization,env.EDGE_DNS_ADMIN_TOKEN))return json(res,401,{ok:false,error:'unauthorized'});
+    if(!env.EDGE_DNS_PUBLIC_KEY_B64||!env.EDGE_DNS_ZONE_DIR)return json(res,503,{ok:false,error:'authority_not_configured'});
+    let payload;
+    try{payload=await readBody(req);}catch(error){return json(res,error.status||400,{ok:false,error:error.message});}
+    if(!payload||typeof payload!=='object'||!payload.zone||!payload.envelope)return json(res,400,{ok:false,error:'zone_and_signature_required'});
+    const zoneName=String(payload.zone.zone||'').toLowerCase();
+    if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(zoneName))return json(res,400,{ok:false,error:'invalid_zone_name'});
+    const root=path.resolve(env.EDGE_DNS_ZONE_DIR);
+    const zoneFile=path.resolve(root,zoneName+'.zone');
+    if(!zoneFile.startsWith(root+path.sep))return json(res,400,{ok:false,error:'invalid_zone_path'});
+    let publicKey;
+    try{publicKey=Buffer.from(env.EDGE_DNS_PUBLIC_KEY_B64,'base64').toString('utf8');if(!publicKey.includes('BEGIN PUBLIC KEY'))throw new Error('invalid public key');}
+    catch{return json(res,503,{ok:false,error:'invalid_public_key_configuration'});}
+    const result=await activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query});
+    const audit={at:new Date().toISOString(),zone:zoneName,tenantId:payload.zone.tenantId||null,revision:payload.zone.revision||null,serial:payload.zone.serial||null,result};
+    try{
+      await fs.mkdir(root,{recursive:true,mode:0o700});
+      await fs.appendFile(env.EDGE_DNS_AUDIT_FILE||path.join(root,'activation-audit.jsonl'),JSON.stringify(audit)+'\n',{encoding:'utf8',mode:0o600});
+    }catch{return json(res,500,{ok:false,error:'audit_write_failed',activation:result});}
+    return json(res,result.activated?200:409,{ok:result.activated,...result});
+  });
+}
+
+if(process.argv[1]&&new URL(import.meta.url).pathname===path.resolve(process.argv[1])){
+  const server=createAuthorityServer();
+  const port=Number(process.env.PORT||8288);
+  server.listen(port,'0.0.0.0',()=>process.stdout.write('IZAKHONO EDGE DNS Authority Agent listening on '+port+'\n'));
+  const stop=()=>server.close(()=>process.exit(0));
+  process.on('SIGTERM',stop);process.on('SIGINT',stop);
+}
