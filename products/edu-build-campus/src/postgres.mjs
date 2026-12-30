@@ -685,7 +685,11 @@ export class EduBuildPostgres {
            ON csa.tenant_id = c.tenant_id AND csa.course_id = c.id AND csa.staff_user_id = $2
          LEFT JOIN edu_build.class_groups g
            ON g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
-         WHERE c.tenant_id = $1 AND (csa.id IS NOT NULL OR g.id IS NOT NULL)
+         WHERE c.tenant_id = $1 AND (csa.id IS NOT NULL OR g.id IS NOT NULL OR EXISTS (
+             SELECT 1 FROM edu_build.users actor
+             WHERE actor.tenant_id = c.tenant_id AND actor.id = $2
+               AND actor.role IN ('programme_manager','quality_assurance','administrator')
+           ))
          GROUP BY c.id, p.programme_code, p.title
          ORDER BY c.title`,
         [tenantId, userId],
