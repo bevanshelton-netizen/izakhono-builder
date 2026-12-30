@@ -86,6 +86,9 @@ begin
     if creator_role not in ('administrator','programme_manager','quality_assurance','workplace_partner_admin') then
       raise exception 'Partner invitation requires authorised institutional staff or an active partner administrator.';
     end if;
+    if creator_role = 'workplace_partner_admin' and new.partner_role = 'partner_admin' then
+      raise exception 'Partner administrators cannot grant partner administrator privileges.';
+    end if;
     if new.expires_at <= now() then raise exception 'Partner invitation expiry must be in the future.'; end if;
   else
     if new.tenant_id is distinct from old.tenant_id
