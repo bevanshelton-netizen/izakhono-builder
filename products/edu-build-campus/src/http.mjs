@@ -3,6 +3,7 @@ import { EduBuildDataError } from './postgres.mjs';
 import {
   IdentityError,
   assertPermission,
+  assertAnyPermission,
   resolveInstitutionPrincipal,
 } from './identity.mjs';
 
@@ -343,6 +344,269 @@ export function createEduBuildApi(dependencies) {
           tenantId: principal.tenantId, userId: principal.userId,
         });
         return json({ ok: true, results: results ?? [] });
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/courses') {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['course:manage', 'course:manage:assigned', 'assessment:read:assigned', 'assessment:moderate']);
+        if (typeof dependencies.database.listStaffCourses !== 'function') {
+          return json({ ok: false, error: 'Staff course workspace is not connected.' }, 503);
+        }
+        const courses = await dependencies.database.listStaffCourses({
+          tenantId: principal.tenantId, userId: principal.userId,
+        });
+        return json({ ok: true, courses: courses ?? [] });
+      }
+
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/staff/courses') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'course:manage');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.createCourse !== 'function') return json({ ok: false, error: 'Course authoring is not connected.' }, 503);
+        const body = await readJson(request);
+        const programmeCode = typeof body.programme_code === 'string' ? body.programme_code.trim() : '';
+        const courseCode = typeof body.course_code === 'string' ? body.course_code.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const description = typeof body.description === 'string' ? body.description.trim() : null;
+        const deliveryMode = body.delivery_mode ?? 'online';
+        if (!programmeCode || programmeCode.length > 80 || !courseCode || courseCode.length > 80
+          || !title || title.length > 200 || (description && description.length > 4000)
+          || !['online','blended','workplace','in_person'].includes(deliveryMode)) {
+          return json({ ok: false, error: 'Course details are invalid.' }, 400);
+        }
+        const course = await dependencies.database.createCourse({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          programmeCode, courseCode, title, description, deliveryMode,
+        });
+        return course ? json({ ok: true, course }, 201) : json({ ok: false, error: 'Course could not be created for this programme.' }, 403);
+      }
+
+      const courseStaffMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/courses/([^/]+)/staff$'));
+      if (request.method === 'POST' && courseStaffMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'course:manage');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        if (typeof body.staff_user_id !== 'string'
+          || !['lecturer','assessor','moderator'].includes(body.assignment_role)) {
+          return json({ ok: false, error: 'Course staff assignment details are invalid.' }, 400);
+        }
+        const assignment = await dependencies.database.assignCourseStaff({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          courseId: decodeURIComponent(courseStaffMatch[1]),
+          staffUserId: body.staff_user_id, assignmentRole: body.assignment_role,
+        });
+        return assignment ? json({ ok: true, assignment }, 201) : json({ ok: false, error: 'Course or staff assignment not found.' }, 404);
+      }
+
+      const moduleMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/courses/([^/]+)/modules$'));
+      if (request.method === 'POST' && moduleMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['course:manage', 'course:manage:assigned']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        const moduleCode = typeof body.module_code === 'string' ? body.module_code.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const sortOrder = body.sort_order ?? 0;
+        if (!moduleCode || moduleCode.length > 80 || !title || title.length > 200
+          || !Number.isInteger(sortOrder) || sortOrder < 0) {
+          return json({ ok: false, error: 'Course module details are invalid.' }, 400);
+        }
+        const module = await dependencies.database.createCourseModule({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          courseId: decodeURIComponent(moduleMatch[1]), moduleCode, title,
+          summary: typeof body.summary === 'string' ? body.summary.slice(0, 2000) : null,
+          sortOrder,
+        });
+        return module ? json({ ok: true, module }, 201) : json({ ok: false, error: 'Course is not assigned to this staff member.' }, 403);
+      }
+
+      const lessonCreateMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/modules/([^/]+)/lessons$'));
+      if (request.method === 'POST' && lessonCreateMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['lesson:manage:assigned', 'course:manage']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        const lessonCode = typeof body.lesson_code === 'string' ? body.lesson_code.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const lessonType = body.lesson_type;
+        const contentJson = body.content_json;
+        const durationSeconds = body.duration_seconds ?? null;
+        const sortOrder = body.sort_order ?? 0;
+        if (!lessonCode || lessonCode.length > 80 || !title || title.length > 200
+          || !['article','interactive','live_session'].includes(lessonType)
+          || !contentJson || typeof contentJson !== 'object' || Array.isArray(contentJson)
+          || (durationSeconds !== null && (!Number.isInteger(durationSeconds) || durationSeconds < 0))
+          || !Number.isInteger(sortOrder) || sortOrder < 0) {
+          return json({ ok: false, error: 'Lesson details are invalid. Private media lessons require the media-upload connector.' }, 400);
+        }
+        const lesson = await dependencies.database.createLesson({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          moduleId: decodeURIComponent(lessonCreateMatch[1]), lessonCode, title,
+          lessonType, contentJson, durationSeconds, sortOrder,
+          isRequired: body.is_required !== false,
+        });
+        return lesson ? json({ ok: true, lesson }, 201) : json({ ok: false, error: 'Course module is not assigned to this staff member.' }, 403);
+      }
+
+      const coursePublishMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/courses/([^/]+)/publish$'));
+      if (request.method === 'POST' && coursePublishMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'course:publish');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const course = await dependencies.database.publishCourse({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          courseId: decodeURIComponent(coursePublishMatch[1]),
+        });
+        return course ? json({ ok: true, course }) : json({ ok: false, error: 'Course could not be published. Verify the programme approval state.' }, 409);
+      }
+
+      const lessonPublishMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/lessons/([^/]+)/publish$'));
+      if (request.method === 'POST' && lessonPublishMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'course:publish');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const lesson = await dependencies.database.publishLesson({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          lessonId: decodeURIComponent(lessonPublishMatch[1]),
+        });
+        return lesson ? json({ ok: true, lesson }) : json({ ok: false, error: 'Lesson could not be published. Verify its course is published.' }, 409);
+      }
+
+      const assignmentCreateMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/courses/([^/]+)/assignments$'));
+      if (request.method === 'POST' && assignmentCreateMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['assignment:manage:assigned', 'course:manage']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        const assignmentCode = typeof body.assignment_code === 'string' ? body.assignment_code.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const maxScore = body.max_score;
+        const maxAttempts = body.max_attempts ?? 1;
+        const allowLate = body.allow_late_submissions === true;
+        const dueAt = body.due_at ?? null;
+        const lateDeadline = body.late_deadline ?? null;
+        if (!assignmentCode || assignmentCode.length > 80 || !title || title.length > 200
+          || typeof maxScore !== 'number' || !Number.isFinite(maxScore) || maxScore <= 0
+          || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10
+          || (allowLate && (!dueAt || !lateDeadline || new Date(lateDeadline) < new Date(dueAt)))) {
+          return json({ ok: false, error: 'Assignment details or submission policy are invalid.' }, 400);
+        }
+        const assignment = await dependencies.database.createAssignment({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          courseId: decodeURIComponent(assignmentCreateMatch[1]), assignmentCode, title,
+          instructions: typeof body.instructions === 'string' ? body.instructions.slice(0, 4000) : null,
+          dueAt, maxScore, maxAttempts, allowLateSubmissions: allowLate, lateDeadline,
+          moderationRequired: body.moderation_required !== false,
+        });
+        return assignment ? json({ ok: true, assignment }, 201) : json({ ok: false, error: 'Course is not assigned to this staff member or is not published.' }, 403);
+      }
+
+      const assignmentPublishMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/assignments/([^/]+)/publish$'));
+      if (request.method === 'POST' && assignmentPublishMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'assignment:publish');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const assignment = await dependencies.database.publishAssignment({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          assignmentId: decodeURIComponent(assignmentPublishMatch[1]),
+        });
+        return assignment ? json({ ok: true, assignment }) : json({ ok: false, error: 'Assignment could not be published. Verify its course is published.' }, 409);
+      }
+
+      const cohortCreateMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/courses/([^/]+)/cohorts$'));
+      if (request.method === 'POST' && cohortCreateMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['cohort:manage', 'course:manage:assigned']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        const groupCode = typeof body.group_code === 'string' ? body.group_code.trim() : '';
+        if (!groupCode || groupCode.length > 80 || typeof body.lead_lecturer_user_id !== 'string') {
+          return json({ ok: false, error: 'Cohort details are invalid.' }, 400);
+        }
+        const group = await dependencies.database.createClassGroup({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          courseId: decodeURIComponent(cohortCreateMatch[1]), groupCode,
+          leadLecturerUserId: body.lead_lecturer_user_id,
+          startDate: body.start_date ?? null, endDate: body.end_date ?? null,
+        });
+        return group ? json({ ok: true, cohort: group }, 201) : json({ ok: false, error: 'Cohort could not be created.' }, 403);
+      }
+
+      const cohortMembershipMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/cohorts/([^/]+)/memberships$'));
+      if (request.method === 'POST' && cohortMembershipMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'cohort:manage');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        if (typeof body.student_id !== 'string' || typeof body.enrolment_id !== 'string') {
+          return json({ ok: false, error: 'Student and enrolment IDs are required.' }, 400);
+        }
+        const membership = await dependencies.database.addStudentToClassGroup({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          classGroupId: decodeURIComponent(cohortMembershipMatch[1]),
+          studentId: body.student_id, enrolmentId: body.enrolment_id,
+        });
+        return membership ? json({ ok: true, membership }, 201) : json({ ok: false, error: 'Student enrolment or cohort could not be matched.' }, 409);
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/assessments/submissions') {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['assessment:read:assigned', 'assessment:moderate:assigned', 'assessment:moderate']);
+        if (typeof dependencies.database.listStaffSubmissions !== 'function') return json({ ok: false, error: 'Assessment workspace is not connected.' }, 503);
+        const submissions = await dependencies.database.listStaffSubmissions({
+          tenantId: principal.tenantId, userId: principal.userId,
+        });
+        return json({ ok: true, submissions: submissions ?? [] });
+      }
+
+      const markMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/assessments/([^/]+)/mark$'));
+      if (request.method === 'POST' && markMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'assessment:grade:assigned');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        if (typeof body.score !== 'number' || !Number.isFinite(body.score) || body.score < 0
+          || (body.feedback !== undefined && (typeof body.feedback !== 'string' || body.feedback.length > 4000))) {
+          return json({ ok: false, error: 'Mark and feedback values are invalid.' }, 400);
+        }
+        const submission = await dependencies.database.markAssessmentSubmission({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          submissionId: decodeURIComponent(markMatch[1]), score: body.score,
+          feedback: body.feedback ?? null,
+        });
+        return submission ? json({ ok: true, submission }) : json({ ok: false, error: 'Submission is not assigned to this assessor or is not ready to mark.' }, 409);
+      }
+
+      const moderateMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/assessments/([^/]+)/moderate$'));
+      if (request.method === 'POST' && moderateMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['assessment:moderate:assigned', 'assessment:moderate']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const body = await readJson(request);
+        const decision = body.decision;
+        if (!['approved','returned'].includes(decision)
+          || (body.comments !== undefined && (typeof body.comments !== 'string' || body.comments.length > 4000))) {
+          return json({ ok: false, error: 'Moderation decision or comments are invalid.' }, 400);
+        }
+        const submission = await dependencies.database.moderateAssessmentSubmission({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          submissionId: decodeURIComponent(moderateMatch[1]), decision,
+          comments: body.comments ?? null,
+        });
+        return submission ? json({ ok: true, submission }) : json({ ok: false, error: 'Submission is not assigned for moderation or is not marked.' }, 409);
+      }
+
+      const releaseMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/assessments/([^/]+)/release$'));
+      if (request.method === 'POST' && releaseMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'assessment:release');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const submission = await dependencies.database.releaseAssessmentResult({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          submissionId: decodeURIComponent(releaseMatch[1]),
+        });
+        return submission ? json({ ok: true, submission }) : json({ ok: false, error: 'Result is not ready or moderation is required.' }, 409);
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/admissions') {
