@@ -176,7 +176,7 @@ async function cacheGet(key) {
 }
 async function cachePut(key, entry) {
   cachePutLocal(key, entry);
-  if (!valkey || entry.body.length > CACHE_MAX_ITEM_BYTES) return;
+  if (!valkey || entry.body.length > CACHE_MAX_ITEM_BYTES || entry.body.length > CACHE_MAX_BYTES) return;
   try {
     const keyHash = sharedCacheKey(key);
     const ttl = Math.max(1, Math.ceil((entry.expiresAt - now()) / 1000));
@@ -186,10 +186,11 @@ async function cachePut(key, entry) {
   } catch { cacheBackendErrors += 1; }
 }
 async function purgeCache(tenantId = null) {
-  const purged = new Set();
+  let localPurged = 0;
+  let sharedPurged = 0;
   for (const [key, entry] of cache) {
     if (!tenantId || entry.tenantId === tenantId) {
-      cache.delete(key); cacheBytes -= entry.body.length; purged.add(key);
+      cache.delete(key); cacheBytes -= entry.body.length; localPurged += 1;
     }
   }
   if (valkey) {
@@ -209,10 +210,10 @@ async function purgeCache(tenantId = null) {
         for (const keyHash of selected) await valkey.srem(CACHE_INDEX_KEY, keyHash);
       }
       if (!tenantId) await valkey.del(CACHE_INDEX_KEY);
-      for (const keyHash of selected) purged.add(keyHash);
+      sharedPurged = selected.length;
     } catch { cacheBackendErrors += 1; }
   }
-  return purged.size;
+  return Math.max(localPurged, sharedPurged);
 }
 function responseHeaders(upstreamHeaders) {
   const headers = {};
