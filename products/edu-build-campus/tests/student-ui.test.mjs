@@ -58,3 +58,17 @@ test('student service workspaces fail independently from the academic dashboard'
   assert.match(source, /Student support is not connected/);
   assert.match(source, /Workplace learning is not connected/);
 });
+
+test('staff workspace includes role-scoped student support and mentor review panels', async () => {
+  const html = await readFile(new URL('../web/staff.html', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../web/staff.js', import.meta.url), 'utf8');
+  assert.match(html, /id="support-operations"/);
+  assert.match(html, /id="mentor-operations"/);
+  assert.match(source, /\/staff\/support-cases/);
+  assert.match(source, /\/mentor\/placements/);
+  assert.match(source, /\/mentor\/logbook/);
+  assert.match(source, /student_and_staff/);
+  assert.match(source, /staff_only/);
+  assert.doesNotMatch(source, /innerHTML/);
+  assert.doesNotMatch(source, /localStorage/);
+});
