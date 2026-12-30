@@ -103,7 +103,7 @@ function responseHeaders(upstreamHeaders) {
   const headers = {};
   for (const [name, value] of upstreamHeaders) {
     const lower = name.toLowerCase();
-    if (['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade','set-cookie'].includes(lower)) continue;
+    if (['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade'].includes(lower)) continue;
     headers[lower] = value;
   }
   headers['x-content-type-options'] = 'nosniff';
@@ -142,7 +142,7 @@ async function sendUpstream(req, res, host, route, ip, key) {
       ...(bodyAllowed ? { duplex: 'half' } : {}),
       redirect: 'manual', signal: controller.signal
     });
-    const canCache = method === 'GET' && route.cacheSeconds > 0 && !req.headers.authorization && !req.headers.cookie && !response.headers.has('set-cookie') && response.status === 200;
+    const canCache = method === 'GET' && route.cacheSeconds > 0 && !req.headers.authorization && !req.headers.cookie && !response.headers.has('set-cookie') && !response.headers.has('vary') && response.status === 200;
     const type = response.headers.get('content-type') || '';
     const cacheableType = /^(text\\/(css|javascript)|application\\/(javascript|wasm)|image\\/(png|jpeg|gif|webp|svg\\+xml)|font\\/|application\\/font)/i.test(type);
     const cacheable = canCache && cacheableType && !/no-store|private/i.test(response.headers.get('cache-control') || '');
