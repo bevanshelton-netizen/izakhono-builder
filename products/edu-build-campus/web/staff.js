@@ -28,7 +28,17 @@ function node(tag, className, text) {
 function button(text, action, className = 'course-complete-button') {
   const item = node('button', className, text);
   item.type = 'button';
-  item.addEventListener('click', action);
+  item.addEventListener('click', async () => {
+    if (item.disabled) return;
+    item.disabled = true;
+    try {
+      await action();
+    } catch (error) {
+      showMessage(error.message || 'The action could not be completed.');
+    } finally {
+      item.disabled = false;
+    }
+  });
   return item;
 }
 
