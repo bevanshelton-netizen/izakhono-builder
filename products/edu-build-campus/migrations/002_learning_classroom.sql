@@ -466,7 +466,7 @@ $$;
 
 drop trigger if exists edu_build_class_membership_guard on edu_build.class_memberships;
 create trigger edu_build_class_membership_guard
-before insert or update of class_group_id, student_id, enrolment_id on edu_build.class_memberships
+before insert or update of class_group_id, student_id, enrolment_id, membership_status on edu_build.class_memberships
 for each row execute function edu_build.validate_class_membership();
 
 create or replace function edu_build.validate_lesson_progress_membership()
@@ -486,7 +486,7 @@ begin
       from edu_build.class_memberships cm
       join edu_build.class_groups g on g.tenant_id = cm.tenant_id and g.id = cm.class_group_id
       where cm.tenant_id = new.tenant_id and cm.student_id = new.student_id
-        and cm.membership_status in ('active','completed') and g.course_id = lesson_course
+        and cm.membership_status in ('active','completed') and g.group_status in ('open','active','completed') and g.course_id = lesson_course
   ) then
     raise exception 'Lesson progress requires published content and an active course membership.';
   end if;
@@ -514,7 +514,7 @@ begin
       from edu_build.class_memberships cm
       join edu_build.class_groups g on g.tenant_id = cm.tenant_id and g.id = cm.class_group_id
       where cm.tenant_id = new.tenant_id and cm.student_id = new.student_id
-        and cm.membership_status in ('active','completed') and g.course_id = assignment_course
+        and cm.membership_status in ('active','completed') and g.group_status in ('open','active','completed') and g.course_id = assignment_course
   ) then
     raise exception 'Assessment submission requires an active course membership.';
   end if;
