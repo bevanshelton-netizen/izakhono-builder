@@ -14,7 +14,7 @@ test('activates a signed zone only after Knot check, reload and authoritative se
  const {privateKey,publicKey,zoneFile}=await fixture(t); const envelope=signZoneBundle(zone,privateKey); const calls=[],transactions=[]; let reads=0;
  const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async(cmd,args)=>{calls.push([cmd,...args]);if(args[0]==='conf-read')return {stdout:++reads===1?'':zoneFile};},runTransaction:async(cmd,commands)=>transactions.push(commands),resolveSoa:async()=>({authoritative:true,serial:zone.serial,primary:'ns1.dns.example.org'})});
  assert.equal(result.activated,true); assert.equal(result.externalSecondaryVerified,false);
- assert.deepEqual(calls,[['knotc','conf-read','zone[example.org].file'],['knotc','conf-read','zone[example.org].file'],['knotc','zone-check','example.org'],['knotc','zone-reload','example.org']]);
+ assert.deepEqual(calls,[['knotc','conf-read','zone[example.org].file'],['knotc','conf-read','zone[example.org].file'],['knotc','-b','zone-check','example.org'],['knotc','-b','zone-reload','example.org']]);
  assert.deepEqual(transactions,[['conf-begin','conf-set zone[example.org]','conf-set zone[example.org].file '+zoneFile,'conf-commit']]);
  assert.equal(result.zoneConfigured,true);
  assert.match(await fs.readFile(zoneFile,'utf8'),/1\.1\.1\.1/);
