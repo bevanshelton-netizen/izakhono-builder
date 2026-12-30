@@ -67,7 +67,7 @@ test('verifies domain ownership TXT through two independent public resolvers',as
   const queried=[];
   const url=await withServer(t,{env:{EDGE_DNS_ADMIN_TOKEN:'v'.repeat(48),EDGE_DNS_PUBLIC_KEY_B64:key,EDGE_DNS_ZONE_DIR:dir},command:async(bin,args)=>{
     const resolver=args.find(x=>x.startsWith('@')).slice(1);queried.push(resolver);
-    return {stdout:'"'+expected+'"\\n',stderr:''};
+    return {stdout:'"'+expected+'"\n',stderr:''};
   }});
   const response=await fetch(url+'/v1/zones/verify-ownership',{method:'POST',headers:{authorization:'Bearer '+'v'.repeat(48),'content-type':'application/json'},body:JSON.stringify({recordName:'_izakhono-verification.example.org',expectedValue:expected})});
   const body=await response.json();
