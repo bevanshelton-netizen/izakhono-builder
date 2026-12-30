@@ -11,7 +11,7 @@ function readCommand(buffer) {
   for(let n=0;n<count;n++){
     const length=Number(lines[i++]?.slice(1));if(!Number.isInteger(length))return null;
     const value=lines[i++];if(value===undefined||Buffer.byteLength(value)!==length)return null;
-    args.push(value);i++;
+    args.push(value);
   }
   return {args,bytes:Buffer.byteLength(lines.slice(0,i).join('\r\n')+'\r\n')};
 }
@@ -43,6 +43,7 @@ test('Valkey adapter authenticates, stores, reads, indexes and deletes cache ent
   assert.equal(await cache.get('edge:key'),'value');
   await cache.sadd('edge:index','edge:key');
   assert.deepEqual(await cache.smembers('edge:index'),['edge:key']);
+  await cache.srem('edge:index','edge:key');
   await cache.del('edge:key','edge:index');
   assert.ok(commands.includes('AUTH'));assert.ok(commands.includes('SELECT'));assert.ok(commands.includes('SETEX'));
 });
