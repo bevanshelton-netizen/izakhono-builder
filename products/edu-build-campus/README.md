@@ -15,6 +15,7 @@ The existing IZAKHONO Learning application is a separate product and is not reus
 
 ## Application software modules
 
+- `migrations/002_learning_classroom.sql`: online classroom schema for courses, modules, lessons, class cohorts, enrolment membership, lesson progress, assignments, rubric criteria/marks, assessment submissions, moderation evidence and course announcements. Database triggers gate course/lesson/assignment/cohort publication, verify programme/enrolment consistency, require active cohort membership for learning/assessment activity, enforce score/moderation rules and keep moderation events append-only.
 - `src/registry-fortress.mjs`: ES256 session verification using an injected trusted Registry JWKS provider, strict issuer/audience/time checks and mandatory FORTRESS revocation check. Role claims in tokens are ignored.
 - `src/identity.mjs`: resolves the verified subject against EDU-BUILD's own user directory; institutional role and account status come from EDU-BUILD PostgreSQL, not from browser input or token role claims. Provides least-privilege permission and self/assignment checks.
 - `src/postgres.mjs`: transaction-scoped PostgreSQL adapter. Begins a transaction, sets `app.tenant_id` and `app.user_id` using parameterised transaction-local `set_config`, and always commits/rolls back/releases the connection. Includes institutional user lookup, applicant-owned application lookup, private document metadata/audit operations and a public catalogue query that enforces both publication and regulatory approval gates.
@@ -34,7 +35,7 @@ These are source-level modules with injected service boundaries. The production 
 5. Student dashboard read model.
 6. Append-only institutional audit events.
 
-Classroom delivery, assessments, finance, student support, workplace placements, library, AI tutoring and management reporting are subsequent modules using the same identity, tenant, audit and data contracts.
+Finance, student support, workplace placements, library, AI tutoring and management reporting are subsequent modules using the same identity, tenant, audit and data contracts. The first classroom/assessment schema is now present, but student-facing classroom APIs, content-authoring interfaces and lecturer/assessor workspaces remain to be implemented.
 
 ## Infrastructure contract
 
@@ -80,4 +81,4 @@ Publication verification and regulatory approval are separate gates. Every publi
 
 ## Status
 
-The public website is a static preview; its catalogue feed is not yet connected to the institutional database. Identity, authorization, PostgreSQL, private MinIO, document service and API modules are source-level adapters with tests, but production service bindings are not connected. The database migration and API contracts are source artefacts only. Nothing here is merged, migrated, runtime-connected or deployed. Production readiness still requires an actual Registry issuer/JWKS and FORTRESS revocation adapter, PostgreSQL pool configuration, provisioned private MinIO bucket and credentials, malware scanner, audited admissions service, backup/restore evidence, approved privacy documentation, full API/security tests and an authorised IZAKHONO runtime.
+The public website is a static preview; its catalogue feed is not yet connected to the institutional database. Identity, authorization, PostgreSQL, private MinIO, document service and API modules are source-level adapters with tests. The core and online classroom migrations are source artefacts; disposable PostgreSQL CI validates them, but no IZAKHONO production migration or service binding has been applied. Nothing here is merged, migrated, runtime-connected or deployed. Production readiness still requires an actual Registry issuer/JWKS and FORTRESS revocation adapter, PostgreSQL pool configuration, provisioned private MinIO bucket and credentials, malware scanner, audited admissions service, backup/restore evidence, approved privacy documentation, full API/security tests and an authorised IZAKHONO runtime.
