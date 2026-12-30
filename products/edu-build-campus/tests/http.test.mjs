@@ -715,3 +715,72 @@ test('iKhokha webhook route is server-to-server and uses only the configured ins
   assert.equal(received.body.paylinkID, 'paylink-1');
   assert.equal(received.headers.get('ik-sign'), 'signed');
 });
+
+
+test('student support routes expose only student-owned support operations', async () => {
+  let created = 0;
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    services: {
+      async createStudentSupportCase(input) {
+        created += 1;
+        assert.equal(input.principal.userId, 'student-1');
+        return { id: 'case-1', category: input.category, subject: input.subject };
+      },
+      async listStudentSupportMessages(input) {
+        assert.equal(input.caseId, 'case-1');
+        return [{ id: 'message-1', visibility: 'student_and_staff' }];
+      },
+    },
+  });
+  const create = await student.handle(new Request(API + '/me/support-cases', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ category: 'academic', subject: 'Need help with course access' }),
+  }));
+  assert.equal(create.status, 201);
+  assert.equal(created, 1);
+
+  const messages = await student.handle(new Request(API + '/me/support-cases/case-1/messages'));
+  assert.equal(messages.status, 200);
+  assert.equal((await messages.json()).messages[0].visibility, 'student_and_staff');
+});
+
+test('staff support routes require assigned-support permissions and restrict case assignment', async () => {
+  const calls = [];
+  const advisor = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'advisor-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'academic_advisor', accountStatus: 'active' };
+    } },
+    services: {
+      async listUnassignedSupportCases() { return [{ id: 'case-1' }]; },
+      async assignSupportCase(input) { calls.push(['assign', input]); return { id: input.caseId, assigned_to: input.assigneeUserId }; },
+      async postStaffSupportMessage(input) { calls.push(['message', input]); return input; },
+    },
+  });
+  const queue = await advisor.handle(new Request(API + '/staff/support-cases/unassigned'));
+  assert.equal(queue.status, 200);
+  const assign = await advisor.handle(new Request(API + '/staff/support-cases/case-1/assign', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ assignee_user_id: 'advisor-1' }),
+  }));
+  assert.equal(assign.status, 200);
+  const note = await advisor.handle(new Request(API + '/staff/support-cases/case-1/messages', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ message_body: 'Internal review note', visibility: 'staff_only' }),
+  }));
+  assert.equal(note.status, 201);
+  assert.equal(calls[1][1].visibility, 'staff_only');
+
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+  });
+  const denied = await student.handle(new Request(API + '/staff/support-cases/unassigned'));
+  assert.equal(denied.status, 403);
+});
