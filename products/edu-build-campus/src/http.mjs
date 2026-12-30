@@ -406,7 +406,14 @@ export function createEduBuildApi(dependencies) {
         const document = await dependencies.services.createAssessmentSubmissionAttachmentRead({
           principal, tenantId: principal.tenantId, attachmentId: decodeURIComponent(assessmentAttachmentRead[1]),
         });
-        return json({ ok: true, document });
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: document.url,
+            'cache-control': 'no-store',
+            'referrer-policy': 'no-referrer',
+          },
+        });
       }
       const lessonMediaUpload = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/lessons/([^/]+)/media$'));
       if (request.method === 'POST' && lessonMediaUpload) {
