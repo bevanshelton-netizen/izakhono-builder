@@ -93,8 +93,8 @@ export async function activateSignedZone({
     const header = '; IZAKHONO-EDGE tenant='+zone.tenantId+' revision='+zone.revision+' digest='+envelope.digest+'\n';
     await fs.writeFile(temp,header+renderZone(zone),{encoding:'utf8',mode:0o600,flag:'wx'});
     await fs.rename(temp,zoneFile);
-    await runCommand(knotcPath,['zone-check',zone.zone]);
-    await runCommand(knotcPath,['zone-reload',zone.zone]);
+    await runCommand(knotcPath,['-b','zone-check',zone.zone]);
+    await runCommand(knotcPath,['-b','zone-reload',zone.zone]);
     const answer=await resolveSoa(zone.zone);
     if(!answer || answer.authoritative!==true || Number(answer.serial)!==zone.serial) {
       await restore(zoneFile,previous);
