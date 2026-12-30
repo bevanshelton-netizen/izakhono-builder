@@ -472,13 +472,13 @@ test('student course content is authorized and private lesson keys are never ret
         assert.deepEqual(input, { tenantId: TENANT, userId: 'student-1', courseCode: 'SC-001' });
         return {
           courseCode: 'SC-001',
-          modules: [{ lessons: [{ id: 'lesson-1', lessonType: 'video', contentObjectKey: 'edu-build/private/video-1' }] }],
+          modules: [{ lessons: [{ id: 'lesson-1', lessonType: 'video', hasLegacyContent: true }] }],
         };
       },
     },
     services: {
       async createLessonContentRead(input) {
-        assert.equal(input.objectKey, 'edu-build/private/video-1');
+        assert.equal(input.lessonId, 'lesson-1');
         return { url: 'https://private.invalid/lesson', expiresAt: '2026-12-30T00:01:00.000Z' };
       },
     },
@@ -499,7 +499,7 @@ test('student course content never exposes a private key when signed media servi
       async listPublicCatalogue() { return []; },
       async getPublicProgramme() { return null; },
       async getStudentCourseContent() {
-        return { modules: [{ lessons: [{ id: 'lesson-1', contentObjectKey: 'edu-build/private/video-1' }] }] };
+        return { modules: [{ lessons: [{ id: 'lesson-1', hasLegacyContent: true }] }] };
       },
     },
   });
