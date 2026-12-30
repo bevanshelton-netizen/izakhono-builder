@@ -197,13 +197,13 @@ const server = http.createServer(async (req, res) => {
   const limiter = new Transform({
     transform(chunk, encoding, callback) {
       this.bytes = (this.bytes || 0) + chunk.length;
-      if (this.bytes > MAX_BODY_BYTES) callback(Object.assign(new Error('request_too_large'), { statusCode: 413 }));
+      if (this.bytes > MAX_BODY_BYTES) { bodyTooLarge = true; callback(Object.assign(new Error('request_too_large'), { statusCode: 413 })); }
       else callback(null, chunk);
     }
   });
   try { await sendUpstream(req, res, host, route, ip, key); }
   catch (error) {
-    if (!res.headersSent) json(res, error.statusCode === 413 ? 413 : error.name === 'AbortError' ? 504 : 502, { ok: false, error: error.statusCode === 413 ? 'request_too_large' : error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' });
+    if (!res.headersSent) json(res, bodyTooLarge || error.statusCode === 413 ? 413 : error.name === 'AbortError' ? 504 : 502, { ok: false, error: bodyTooLarge || error.statusCode === 413 ? 'request_too_large' : error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' });
     else res.destroy(error);
   }
 });
