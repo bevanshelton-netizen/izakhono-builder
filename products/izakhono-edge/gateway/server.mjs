@@ -229,7 +229,7 @@ function responseHeaders(upstreamHeaders) {
   headers['x-izakhono-edge'] = 'IZAKHONO-EDGE';
   return headers;
 }
-async function sendUpstream(req, res, host, route, ip, key) {
+async function sendUpstream(req, res, host, route, ip, key, limiter) {
   const requestPath = new URL(req.url || '/', 'http://edge.invalid').pathname;
   const pathRoute = route.pathRoutes?.find(item => requestPath === item.prefix || requestPath.startsWith(item.prefix.endsWith('/') ? item.prefix : item.prefix + '/'));
   if (pathRoute) route = pathRoute;
@@ -323,7 +323,7 @@ const server = http.createServer(async (req, res) => {
       else callback(null, chunk);
     }
   });
-  try { await sendUpstream(req, res, host, route, ip, key); }
+  try { await sendUpstream(req, res, host, route, ip, key, limiter); }
   catch (error) {
     if (!res.headersSent) json(res, bodyTooLarge || error.statusCode === 413 ? 413 : error.name === 'AbortError' ? 504 : 502, { ok: false, error: bodyTooLarge || error.statusCode === 413 ? 'request_too_large' : error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' });
     else res.destroy(error);
