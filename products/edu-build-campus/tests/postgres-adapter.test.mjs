@@ -228,3 +228,85 @@ test('student dashboard returns no record for an identity without an active inst
   assert.equal(result, null);
   assert.equal(f.calls.at(-1).sql, 'COMMIT');
 });
+
+
+test('student course content is membership-scoped and deduplicates lessons across cohorts', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes('FROM edu_build.students')) return { rows: [{ id: 'student-1' }] };
+      return { rows: [
+        {
+          course_id: 'course-1', course_code: 'SC-001-A', course_title: 'Online Foundations',
+          course_description: 'Course overview', delivery_mode: 'online', group_code: 'COHORT-A',
+          module_id: 'module-1', module_code: 'M-01', module_title: 'Welcome', module_summary: null,
+          module_order: 1, lesson_id: 'lesson-1', lesson_code: 'L-01', lesson_title: 'Welcome lesson',
+          lesson_type: 'article', content_json: { body: 'Welcome' }, content_object_key: null,
+          duration_seconds: 60, lesson_order: 1, is_required: true,
+          progress_state: 'in_progress', progress_percent: '50.00', last_position_seconds: 30,
+        },
+        {
+          course_id: 'course-1', course_code: 'SC-001-A', course_title: 'Online Foundations',
+          course_description: 'Course overview', delivery_mode: 'online', group_code: 'COHORT-B',
+          module_id: 'module-1', module_code: 'M-01', module_title: 'Welcome', module_summary: null,
+          module_order: 1, lesson_id: 'lesson-1', lesson_code: 'L-01', lesson_title: 'Welcome lesson',
+          lesson_type: 'article', content_json: { body: 'Welcome' }, content_object_key: null,
+          duration_seconds: 60, lesson_order: 1, is_required: true,
+          progress_state: 'in_progress', progress_percent: '50.00', last_position_seconds: 30,
+        },
+      ] };
+    },
+    release() {},
+  };
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const course = await db.getStudentCourseContent({
+    tenantId: 'institution-tenant', userId: 'student-1', courseCode: 'SC-001-A',
+  });
+  assert.deepEqual(course.groups, ['COHORT-A', 'COHORT-B']);
+  assert.equal(course.modules.length, 1);
+  assert.equal(course.modules[0].lessons.length, 1);
+  assert.equal(course.modules[0].lessons[0].content.body, 'Welcome');
+  const query = calls.find((call) => call.sql.includes('FROM edu_build.courses c'));
+  assert.deepEqual(query.values, ['institution-tenant', 'student-1', 'SC-001-A']);
+  assert.match(query.sql, /cm\.membership_status = 'active'/);
+});
+
+test('lesson progress write is monotonic, parameterised and constrained to active membership', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes('FROM edu_build.students')) return { rows: [{ id: 'student-1' }] };
+      return { rows: [{
+        id: 'progress-1', progress_state: 'completed', progress_percent: '100.00',
+        last_position_seconds: 120, started_at: '2026-12-30T00:00:00.000Z',
+        completed_at: '2026-12-30T00:02:00.000Z',
+      }] };
+    },
+    release() {},
+  };
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const progress = await db.updateStudentLessonProgress({
+    tenantId: 'institution-tenant', userId: 'student-1',
+    lessonId: 'lesson-1', progressPercent: 100, lastPositionSeconds: 120,
+  });
+  assert.equal(progress.state, 'completed');
+  assert.equal(progress.percent, '100.00');
+  const query = calls.find((call) => call.sql.includes('INSERT INTO edu_build.lesson_progress'));
+  assert.deepEqual(query.values, ['institution-tenant', 'student-1', 'lesson-1', 'completed', 100, 120]);
+  assert.match(query.sql, /greatest\(edu_build\.lesson_progress\.progress_percent, EXCLUDED\.progress_percent\)/);
+  assert.match(query.sql, /cm\.membership_status = 'active'/);
+});
+
+test('lesson progress rejects invalid percentages and positions before connecting', async () => {
+  const db = new EduBuildPostgres({ async connect() { throw new Error('must not connect'); } });
+  await assert.rejects(db.updateStudentLessonProgress({
+    tenantId: 'institution-tenant', userId: 'student-1', lessonId: 'lesson-1',
+    progressPercent: 101, lastPositionSeconds: 0,
+  }), TypeError);
+  await assert.rejects(db.updateStudentLessonProgress({
+    tenantId: 'institution-tenant', userId: 'student-1', lessonId: 'lesson-1',
+    progressPercent: 10, lastPositionSeconds: -1,
+  }), TypeError);
+});
