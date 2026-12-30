@@ -377,7 +377,54 @@ async function openWorkplacePlacement(placement) {
         entry.activity_summary + (entry.mentor_comment ? ' · Mentor: ' + entry.mentor_comment : ''),
         entry.entry_status,
       );
-      if (entry.has_evidence) card.append(element('small', 'student-service-note', 'Private evidence is recorded for this entry. Access is controlled by the institution.'));
+      if (entry.has_evidence) {
+        const view = element('button', 'student-submit-button', 'View private evidence');
+        view.type = 'button';
+        view.addEventListener('click', async () => {
+          view.disabled = true;
+          try {
+            const access = await getJson('/me/workplace-logbook/' + encodeURIComponent(entry.id) + '/evidence');
+            globalThis.location.assign(access.document.url);
+          } catch (error) {
+            view.disabled = false;
+            view.textContent = error.message || 'Evidence unavailable';
+          }
+        });
+        card.append(view, element('small', 'student-service-note', 'The private evidence link is issued after your institutional access is checked.'));
+      } else if (entry.entry_status === 'submitted') {
+        const evidenceForm = element('form', 'student-logbook-form');
+        const evidenceLabel = element('label', '', 'Attach supporting evidence (PDF, JPEG or PNG · maximum 10 MB)');
+        const file = element('input', '', '');
+        file.type = 'file';
+        file.accept = 'application/pdf,image/jpeg,image/png';
+        file.required = true;
+        evidenceLabel.append(file);
+        const upload = element('button', 'student-submit-button', 'Upload private evidence');
+        upload.type = 'submit';
+        const feedback = element('p', 'student-submission-feedback', '');
+        evidenceForm.append(evidenceLabel, upload, feedback);
+        evidenceForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const selected = file.files?.[0];
+          if (!selected) return;
+          upload.disabled = true;
+          feedback.textContent = 'Scanning and securely storing your evidence…';
+          try {
+            const response = await fetch(API_ROOT + '/me/workplace-logbook/' + encodeURIComponent(entry.id) + '/evidence', {
+              method: 'POST', credentials: 'same-origin', cache: 'no-store',
+              headers: { 'Content-Type': selected.type },
+              body: selected,
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Evidence upload could not be completed.');
+            await openWorkplacePlacement(placement);
+          } catch (error) {
+            feedback.textContent = error.message || 'Evidence upload failed.';
+            upload.disabled = false;
+          }
+        });
+        card.append(evidenceForm);
+      }
       root.append(card);
     }
     if (['approved','active'].includes(placement.placement_status)) {
@@ -425,7 +472,7 @@ async function openWorkplacePlacement(placement) {
         }
       });
       root.append(form);
-      root.append(element('p', 'student-service-note', 'This form records activity details only. Supporting evidence upload will be enabled after the institution connects its private document service.'));
+
     }
   } catch (error) {
     root.replaceChildren(element('p', 'student-empty', error.message || 'Your workplace activity record is unavailable.'));
