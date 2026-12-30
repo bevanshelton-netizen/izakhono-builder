@@ -64,14 +64,21 @@ test('failed operation rolls back and releases the connection', async () => {
 });
 
 test('institutional directory lookup is tenant-scoped and returns the database role', async () => {
-  const user = {
+  const row = {
     id: 'user-123',
     tenant_id: 'institution-tenant',
     identity_subject: 'registry-subject-123',
     role: 'registrar',
     account_status: 'active',
   };
-  const f = poolFixture({ rows: [user] });
+  const user = {
+    id: 'user-123',
+    tenantId: 'institution-tenant',
+    identitySubject: 'registry-subject-123',
+    role: 'registrar',
+    accountStatus: 'active',
+  };
+  const f = poolFixture({ rows: [row] });
   const db = new EduBuildPostgres(f.pool);
   const result = await db.findByIdentity({
     tenantId: 'institution-tenant',
