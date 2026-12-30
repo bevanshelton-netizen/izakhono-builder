@@ -1,0 +1,161 @@
+const API_ROOT = '/api/edu-build/v1';
+
+export function courseCompletion(course) {
+  const total = Number(course?.total_lessons ?? 0);
+  const completed = Number(course?.completed_lessons ?? 0);
+  if (!Number.isFinite(total) || total <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((completed / total) * 100)));
+}
+
+export function formatCampusDate(value) {
+  if (!value) return 'To be confirmed';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'To be confirmed';
+  return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' }).format(date);
+}
+
+async function getJson(path) {
+  const response = await fetch(API_ROOT + path, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error || 'The student service is unavailable.');
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function showEmpty(root, message) {
+  root.replaceChildren(element('p', 'student-empty', message));
+}
+
+function renderCourses(courses) {
+  const root = document.querySelector('#course-list');
+  if (!root) return;
+  root.replaceChildren();
+  if (!courses.length) {
+    showEmpty(root, 'No published courses are assigned to your student account yet.');
+    return;
+  }
+  for (const course of courses) {
+    const card = element('article', 'student-course-card');
+    const code = element('span', 'student-course-code', course.course_code);
+    const title = element('h3', '', course.title);
+    const description = element('p', '', course.description || 'Open your course to view its learning modules.');
+    const cohort = element('small', 'student-cohort', 'Cohort: ' + (course.group_code || 'Assigned'));
+    const link = element('a', 'student-course-link', 'Open course');
+    link.href = './student-course.html?course=' + encodeURIComponent(course.course_code);
+    card.append(code, title, description, cohort, link);
+    root.append(card);
+  }
+  const status = document.querySelector('#course-section-status');
+  if (status) status.textContent = courses.length + ' course' + (courses.length === 1 ? '' : 's') + ' available';
+}
+
+function renderAssignments(assignments) {
+  const root = document.querySelector('#assignment-list');
+  if (!root) return;
+  root.replaceChildren();
+  if (!assignments.length) return showEmpty(root, 'No outstanding assignments are listed.');
+  for (const assignment of assignments) {
+    const item = element('article', 'student-list-item');
+    const title = element('h3', '', assignment.title);
+    const meta = element('p', '', (assignment.course_title || assignment.course_code || 'Course')
+      + ' · Due ' + formatCampusDate(assignment.due_at));
+    const status = element('span', 'student-status-pill', assignment.submission_status.replaceAll('_', ' '));
+    item.append(title, meta, status);
+    root.append(item);
+  }
+}
+
+function renderResults(results) {
+  const root = document.querySelector('#result-list');
+  if (!root) return;
+  root.replaceChildren();
+  if (!results.length) return showEmpty(root, 'No results have been released yet.');
+  for (const result of results) {
+    const item = element('article', 'student-list-item');
+    const title = element('h3', '', result.assignment_title);
+    const meta = element('p', '', result.course_title + ' · Released ' + formatCampusDate(result.released_at));
+    const score = element('strong', 'student-result-score', result.score + ' / ' + result.max_score);
+    item.append(title, meta, score);
+    root.append(item);
+  }
+}
+
+function renderNotices(notices) {
+  const root = document.querySelector('#notice-list');
+  if (!root) return;
+  root.replaceChildren();
+  if (!notices.length) return showEmpty(root, 'There are no new institutional notices.');
+  for (const notice of notices) {
+    const item = element('article', 'student-notice');
+    item.append(
+      element('h3', '', notice.title),
+      element('p', '', notice.body),
+      element('small', '', formatCampusDate(notice.published_at)),
+    );
+    root.append(item);
+  }
+}
+
+function setCount(id, value) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = String(value);
+}
+
+export async function loadStudentCampus() {
+  const message = document.querySelector('#student-message');
+  try {
+    const [dashboardData, courseData, assignmentData, resultData, enrolmentData] = await Promise.all([
+      getJson('/me/dashboard'),
+      getJson('/me/courses'),
+      getJson('/me/assignments'),
+      getJson('/me/results'),
+      getJson('/me/enrolments'),
+    ]);
+    const dashboard = dashboardData.dashboard;
+    if (!dashboard) throw new Error('Your student record is not available.');
+    const courses = courseData.courses ?? [];
+    const assignments = assignmentData.assignments ?? [];
+    const results = resultData.results ?? [];
+    const enrolments = enrolmentData.enrolments ?? [];
+    const number = document.querySelector('#student-number');
+    if (number) number.textContent = dashboard.student?.studentNumber || 'Not assigned';
+    const status = document.querySelector('#student-status');
+    if (status) status.textContent = dashboard.student?.status || 'Active student';
+    setCount('enrolment-count', enrolments.length);
+    setCount('course-count', courses.length);
+    setCount('assignment-count', assignments.length);
+    setCount('result-count', results.length);
+    renderCourses(courses);
+    renderAssignments(assignments);
+    renderResults(results);
+    renderNotices(dashboard.announcements ?? []);
+    if (message) message.textContent = '';
+  } catch (error) {
+    if (message) {
+      message.textContent = error.status === 401 || error.status === 403
+        ? 'Institutional sign-in is required to access this private student area.'
+        : 'Your student campus could not load. Please try again later or contact institutional support.';
+    }
+    const status = document.querySelector('#student-status');
+    if (status) status.textContent = 'Access not verified';
+  }
+}
+
+if (typeof document !== 'undefined') {
+  loadStudentCampus();
+}
