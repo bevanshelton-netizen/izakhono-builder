@@ -1,11 +1,17 @@
 export interface HostProviderEnv {
   OWNED_RUNTIME_URL?: string;
   OWNED_RUNTIME_TOKEN?: string;
+  IZAKHONO_DNS_AUTHORITY_DOMAIN?: string;
+  DNS_AUTHORITY_URL?: string;
+  EDGE_DNS_ADMIN_TOKEN?: string;
+  FORTRESS_SIGNING_URL?: string;
+  FORTRESS_SIGNING_API_TOKEN?: string;
 }
 
 interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   first<T = any>(): Promise<T | null>;
+  all<T = any>(): Promise<{ results?: T[] }>;
   run(): Promise<unknown>;
 }
 interface D1Database { prepare(query: string): D1PreparedStatement; }
@@ -47,45 +53,60 @@ export async function applyOwnedDns(
   domainId: string,
   domain: string,
   records: OwnedDnsRecord[],
-  db: D1Database
+  db: D1Database,
+  env: HostProviderEnv = {}
 ) {
-  const zone = await db.prepare('SELECT id, domain FROM host_domains WHERE id=? AND domain=?')
+  const zone = await db.prepare('SELECT id, domain, customer_id FROM host_domains WHERE id=? AND domain=?')
     .bind(domainId, domain).first<any>();
   if (!zone) throw new Error('Owned DNS zone does not match the HOST domain record');
   if (!Array.isArray(records) || records.length === 0) throw new Error('No owned DNS records were supplied');
+  const dnsZone = await db.prepare('SELECT id,primary_nameserver,secondary_nameserver FROM dns_zones WHERE zone_name=? AND customer_id=?')
+    .bind(domain, zone.customer_id).first<any>();
+  if (!dnsZone) throw new Error('HOST DNS Authority zone is missing; create the zone before applying records');
   const results = [];
   for (const record of records) {
-    if (!record || !['A','AAAA'].includes(record.type) ||
-        !['@'].includes(record.name) ||
+    if (!record || !['A','AAAA'].includes(record.type) || record.name !== '@' ||
         (record.type === 'A' ? !validIpv4(record.content) : !validIpv6(record.content))) {
       throw new Error('Owned DNS record failed validation');
     }
     const ttl = record.ttl ?? 300;
     if (!Number.isInteger(ttl) || ttl < 30 || ttl > 86400) throw new Error('DNS TTL must be 30..86400 seconds');
     const existing = await db.prepare(
+      'SELECT id FROM dns_records WHERE zone_id=? AND name=? AND type=? AND value=? AND priority IS NULL'
+    ).bind(dnsZone.id, record.name, record.type, record.content).first<any>();
+    const id = existing?.id || 'dnsrec_' + crypto.randomUUID().replaceAll('-', '');
+    if (existing) {
+      await db.prepare("UPDATE dns_records SET ttl=?,enabled=1,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+        .bind(ttl, id).run();
+    } else {
+      await db.prepare("INSERT INTO dns_records(id,zone_id,name,type,ttl,priority,value,proxied,enabled,created_at,updated_at) VALUES(?,?,?,?,?,NULL,?,0,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+        .bind(id, dnsZone.id, record.name, record.type, ttl, record.content).run();
+    }
+    const legacy = await db.prepare(
       'SELECT id FROM host_dns_records WHERE domain_id=? AND record_type=? AND name=?'
     ).bind(domainId, record.type, record.name).first<any>();
-    const id = existing?.id || 'dns_' + crypto.randomUUID().replaceAll('-', '');
-    if (existing) {
-      await db.prepare(
-        "UPDATE host_dns_records SET content=?,ttl=?,proxied=0,status='planned' WHERE id=?"
-      ).bind(record.content, ttl, id).run();
+    const legacyId = legacy?.id || 'dns_' + crypto.randomUUID().replaceAll('-', '');
+    if (legacy) {
+      await db.prepare("UPDATE host_dns_records SET content=?,ttl=?,proxied=0,status='planned' WHERE id=?")
+        .bind(record.content, ttl, legacyId).run();
     } else {
-      await db.prepare(
-        "INSERT INTO host_dns_records(id,domain_id,record_type,name,content,ttl,proxied,status) VALUES(?,?,?,?,?,?,0,'planned')"
-      ).bind(id, domainId, record.type, record.name, record.content, ttl).run();
+      await db.prepare("INSERT INTO host_dns_records(id,domain_id,record_type,name,content,ttl,proxied,status) VALUES(?,?,?,?,?,?,0,'planned')")
+        .bind(legacyId, domainId, record.type, record.name, record.content, ttl).run();
     }
     results.push({ id, type: record.type, name: record.name, content: record.content, ttl, status: 'planned' });
   }
+  await db.prepare("UPDATE dns_zones SET status='planned',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(dnsZone.id).run();
   await db.prepare(
-    "UPDATE host_domains SET dns_provider='izakhono-edge',dns_status='planned',updated_at=CURRENT_TIMESTAMP WHERE id=?"
+    "UPDATE host_domains SET dns_provider='izakhono-host-dns-authority',dns_status='planned',updated_at=CURRENT_TIMESTAMP WHERE id=?"
   ).bind(domainId).run();
   return {
-    provider: 'izakhono-edge-dns',
+    provider: 'izakhono-host-dns-authority',
+    zoneId: dnsZone.id,
+    nameservers: [dnsZone.primary_nameserver, dnsZone.secondary_nameserver],
     status: 'planned',
     published: false,
     records: results,
-    evidenceRequired: ['signed zone revision', 'ns1 and ns2 authoritative answers', 'independent public resolver verification']
+    evidenceRequired: ['verified TXT ownership challenge', 'FORTRESS-signed zone revision', 'ns1 and ns2 authoritative answers', 'independent public resolver and parent-delegation verification']
   };
 }
 
