@@ -19,6 +19,11 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
 - `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
 - `GET /api/edu-build/v1/me/dashboard` — own progress, timetable, notices, finance summary and support counts.
+- `GET /api/edu-build/v1/me/courses` and `/me/courses/:courseCode` — published course content available through the student's active cohort memberships.
+- `POST /api/edu-build/v1/me/lessons/:lessonId/progress` — update only the authenticated student's progress for a published lesson in an assigned cohort.
+- `GET /api/edu-build/v1/me/assignments` and `/me/results` — own assignments and released results only.
+- `POST /api/edu-build/v1/me/assignments/:assignmentId/submissions` — private, scanned submission upload with attempt/idempotency controls.
+- Staff course/module/lesson authoring, cohort management, marking, rubric entry and moderation endpoints — role- and assignment-gated.
 - `GET /api/edu-build/v1/me/enrolments` — own enrolments only.
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
