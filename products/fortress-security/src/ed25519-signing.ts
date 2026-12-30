@@ -29,6 +29,7 @@ export interface Ed25519SigningService {
   readonly keyId: string;
   signPayload(input: { payload: unknown; purpose: FortressSigningPurpose }): FortressSignedPayload;
   resolvePublicKey(input: { tenantId: string; keyId: string; purpose: FortressSigningPurpose }): KeyObject;
+  exportPublicKeyPem(input: { keyId: string; purpose: FortressSigningPurpose }): string;
   verifyPayload(input: { payload: unknown; envelope: SignedEnvelope; purpose: FortressSigningPurpose }): { valid: boolean; reason: string | null };
 }
 
@@ -71,6 +72,11 @@ export function createEd25519SigningService(input: {
       if (!tenantId || keyId !== input.keyId) throw new Error('signing_key_not_available');
       requirePurpose(purpose);
       return publicKey;
+    },
+    exportPublicKeyPem({ keyId, purpose }) {
+      if (keyId !== input.keyId) throw new Error('signing_key_not_available');
+      requirePurpose(purpose);
+      return publicKey.export({ type: 'spki', format: 'pem' }).toString();
     },
     verifyPayload({ payload, envelope, purpose }) {
       try {
