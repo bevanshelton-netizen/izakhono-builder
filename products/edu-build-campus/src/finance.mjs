@@ -97,6 +97,9 @@ export async function createStudentPaymentIntent({
   if (reservation.attempt.paymentStatus === 'succeeded') {
     return { status: 'paid', attemptId: reservation.attempt.id, alreadySettled: true };
   }
+  if (['failed','cancelled','reversed'].includes(reservation.attempt.paymentStatus)) {
+    throw new EduBuildFinanceError('This payment attempt has ended. Start a new attempt with a new idempotency key.', 409, 'PAYMENT_ATTEMPT_TERMINAL');
+  }
   if (reservation.attempt.checkoutUrl) {
     return {
       status: reservation.attempt.paymentStatus,
