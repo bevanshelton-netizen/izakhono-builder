@@ -1052,7 +1052,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
         }
         const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId, actorUserId: principal.userId,
+          principal, tenantId: principal.tenantId,
         });
         return json({ ok: true, applications: result ?? [] });
       }
