@@ -128,4 +128,5 @@ end;
 $$;
 rollback;
 reset role;
+drop owned by edu_build_runtime_test;
 drop role edu_build_runtime_test;
