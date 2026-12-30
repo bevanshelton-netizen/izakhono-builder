@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { signZoneBundle } from './zone-contract.mjs';
 import { publishSignedZone } from './zone-publisher.mjs';
 
-const base={schemaVersion:1,tenantId:'tenant_edge01',revision:1,createdAt:'2026-12-30T12:00:00.000Z',zone:'example.org',serial:2026123001,ttl:300,nameservers:['ns1.dns.example.org','ns2.dns.example.org'],records:[{type:'A',name:'@',value:'1.1.1.1',ttl:300}]};
+const base={schemaVersion:1,tenantId:'tenant_edge01',revision:1,createdAt:'2026-12-30T12:00:00.000Z',ownershipVerifiedAt:'2026-12-30T12:01:00.000Z',ownershipProofId:'proof_ci001',zone:'example.org',serial:2026123001,ttl:300,nameservers:['ns1.dns.example.org','ns2.dns.example.org'],records:[{type:'A',name:'@',value:'1.1.1.1',ttl:300}]};
 async function fixture(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'izakhono-dns-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));return {dir,...generateKeyPairSync('ed25519')};}
 
 test('publishes signed DNS revision as a versioned candidate without claiming activation',async t=>{
