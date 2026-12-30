@@ -20,6 +20,8 @@ function absoluteName(value, zone) {
     name = raw + '.' + zone;
   }
   if (!(name === zone || name.endsWith('.' + zone))) fail('DNS owner name is outside the zone');
+  const relative = name === zone ? '' : name.slice(0, -(zone.length + 1));
+  if (relative && relative.split('.').some(label => !/^_[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$|^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) fail('invalid DNS owner label');
   return name + '.';
 }
 function publicIPv4(value) {
