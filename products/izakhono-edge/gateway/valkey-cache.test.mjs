@@ -30,6 +30,7 @@ test('Valkey adapter authenticates, stores, reads, indexes and deletes cache ent
         if(command==='GET'){const value=values.get(args[0]);socket.write(value===undefined?'$-1\r\n':'$'+Buffer.byteLength(value)+'\r\n'+value+'\r\n');continue;}
         if(command==='SADD'){const set=sets.get(args[0])||new Set();set.add(args[1]);sets.set(args[0],set);socket.write(':1\r\n');continue;}
         if(command==='SMEMBERS'){const items=[...(sets.get(args[0])||[])];socket.write('*'+items.length+'\r\n'+items.map(x=>'$'+Buffer.byteLength(x)+'\r\n'+x+'\r\n').join(''));continue;}
+        if(command==='SREM'){const set=sets.get(args[0])||new Set();const removed=set.delete(args[1]);sets.set(args[0],set);socket.write(':'+(removed?1:0)+'\\r\\n');continue;}
         if(command==='DEL'){let n=0;for(const key of args){if(values.delete(key))n++;for(const set of sets.values())set.delete(key);}socket.write(':'+n+'\r\n');continue;}
         socket.write('-ERR unsupported\r\n');
       }
