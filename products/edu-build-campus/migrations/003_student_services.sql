@@ -417,6 +417,58 @@ create trigger edu_build_payment_attempt_guard
 before update on edu_build.student_payment_attempts
 for each row execute function edu_build.guard_student_payment_attempt_update();
 
+
+create or replace function edu_build.guard_workplace_logbook_actor()
+returns trigger language plpgsql as $edu$
+declare actor_id uuid; student_user_id uuid; mentor_user_id uuid;
+begin
+  actor_id := nullif(current_setting('app.user_id', true), '')::uuid;
+  select s.user_id, p.mentor_user_id
+    into student_user_id, mentor_user_id
+  from edu_build.workplace_placements p
+  join edu_build.students s on s.tenant_id = p.tenant_id and s.id = p.student_id
+  where p.tenant_id = coalesce(new.tenant_id, old.tenant_id)
+    and p.id = coalesce(new.placement_id, old.placement_id);
+
+  if tg_op = 'INSERT' then
+    if actor_id is null or actor_id <> student_user_id
+       or new.student_id is distinct from (select student_id from edu_build.workplace_placements where tenant_id = new.tenant_id and id = new.placement_id)
+       or new.entry_status not in ('draft','submitted') then
+      raise exception 'Only the student assigned to a placement may create a draft or submitted logbook entry.';
+    end if;
+    return new;
+  elsif tg_op = 'UPDATE' then
+    if actor_id = student_user_id and old.entry_status = 'draft'
+       and new.entry_status in ('draft','submitted') then
+      if new.verified_by is not null or new.verified_at is not null then
+        raise exception 'Students cannot verify their own workplace evidence.';
+      end if;
+      return new;
+    end if;
+    if actor_id = mentor_user_id and old.entry_status = 'submitted'
+       and new.entry_status in ('verified','returned')
+       and new.student_id = old.student_id
+       and new.placement_id = old.placement_id
+       and new.entry_date = old.entry_date
+       and new.activity_summary = old.activity_summary
+       and new.hours_claimed = old.hours_claimed
+       and new.evidence_object_key is not distinct from old.evidence_object_key
+       and new.verified_by = actor_id and new.verified_at is not null then
+      return new;
+    end if;
+    raise exception 'Submitted workplace evidence may only be reviewed by its assigned mentor.';
+  elsif tg_op = 'DELETE' then
+    if actor_id = student_user_id and old.entry_status = 'draft' then return old; end if;
+    raise exception 'Submitted workplace evidence cannot be deleted.';
+  end if;
+  return null;
+end;
+$edu$;
+drop trigger if exists edu_build_workplace_logbook_actor_guard on edu_build.workplace_logbook_entries;
+create trigger edu_build_workplace_logbook_actor_guard
+before insert or update or delete on edu_build.workplace_logbook_entries
+for each row execute function edu_build.guard_workplace_logbook_actor();
+
 -- Tenant isolation applies to every student-service table. Fine-grained
 -- student/staff ownership and assignment checks remain mandatory in API services.
 do $edu$
