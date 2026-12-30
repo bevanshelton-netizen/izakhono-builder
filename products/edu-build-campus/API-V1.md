@@ -15,6 +15,7 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/me/assignments` and `/me/results` — own assignments and released results only.
 - `POST /api/edu-build/v1/me/assignments/:assignmentId/submissions` — text submission with active-cohort check, attempt limit, due/late-window enforcement, request hashing, transaction-scoped idempotency and audit event. File attachments are not yet enabled.
 - `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
+- Academic staff course authoring, cohort management, marking, moderation and result-release routes are implemented with separate role and assignment checks (see the staff routes in the section below).
 - `POST /api/edu-build/v1/staff/applications/:id/decision` — role-gated, same-origin, idempotency-key protected; requires a valid decision and reason and calls the injected audited service.
 - `POST /api/edu-build/v1/me/applications/:id/documents` — same-origin raw PDF/JPEG/PNG upload, streamed with a 10 MB cap and delegated to the mandatory scan/private-storage/document service.
 - `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
@@ -24,7 +25,19 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 
 - `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
 - `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
-- Staff course/module/lesson authoring, cohort management, marking, rubric entry and moderation endpoints — role- and assignment-gated.
+- `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
+- `POST /api/edu-build/v1/staff/courses` — programme-manager course creation.
+- `POST /api/edu-build/v1/staff/courses/:courseId/staff` — programme-manager assignment of lecturer, assessor or moderator; institutional user role is checked.
+- `POST /api/edu-build/v1/staff/courses/:courseId/modules` — assigned lecturer or programme-manager module authoring.
+- `POST /api/edu-build/v1/staff/modules/:moduleId/lessons` — assigned text/interactive/live-session lesson authoring. Private media lesson upload is not yet enabled.
+- `POST /api/edu-build/v1/staff/courses/:courseId/publish` and `/staff/lessons/:lessonId/publish` — quality-assurance publication gate.
+- `POST /api/edu-build/v1/staff/courses/:courseId/assignments` — assigned lecturer assignment creation with due dates, attempts and moderation policy.
+- `POST /api/edu-build/v1/staff/assignments/:assignmentId/publish` — quality-assurance assignment publication.
+- `POST /api/edu-build/v1/staff/courses/:courseId/cohorts` and `/staff/cohorts/:cohortId/memberships` — cohort creation and student enrolment membership.
+- `GET /api/edu-build/v1/staff/assessments/submissions` — assigned lecturer/assessor/moderator submission queue.
+- `POST /api/edu-build/v1/staff/assessments/:submissionId/mark` — assigned lecturer/assessor marking.
+- `POST /api/edu-build/v1/staff/assessments/:submissionId/moderate` — assigned moderator or quality-assurance moderation.
+- `POST /api/edu-build/v1/staff/assessments/:submissionId/release` — registrar/quality-assurance release after required moderation.
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
