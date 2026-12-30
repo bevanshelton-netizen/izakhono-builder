@@ -1,0 +1,211 @@
+import http from 'node:http';
+import net from 'node:net';
+import { Transform } from 'node:stream';
+import { Readable } from 'node:stream';
+import crypto from 'node:crypto';
+
+const PORT = Number(process.env.PORT || 8188);
+const ADMIN_TOKEN = process.env.EDGE_ADMIN_TOKEN || '';
+const MAX_BODY_BYTES = Number(process.env.EDGE_MAX_BODY_BYTES || 2_097_152);
+const RATE_WINDOW_MS = Number(process.env.EDGE_RATE_WINDOW_MS || 60_000);
+const RATE_MAX = Number(process.env.EDGE_RATE_MAX || 240);
+const UPSTREAM_TIMEOUT_MS = Number(process.env.EDGE_UPSTREAM_TIMEOUT_MS || 15_000);
+const CACHE_MAX_BYTES = Number(process.env.EDGE_CACHE_MAX_BYTES || 16_777_216);
+const CACHE_MAX_ITEM_BYTES = Number(process.env.EDGE_CACHE_MAX_ITEM_BYTES || 2_097_152);
+const CACHE_TTL_SECONDS = Number(process.env.EDGE_CACHE_TTL_SECONDS || 30);
+
+function parseRoutes() {
+  let parsed;
+  try { parsed = JSON.parse(process.env.EDGE_ROUTES_JSON || '{}'); }
+  catch { throw new Error('EDGE_ROUTES_JSON must be valid JSON'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('EDGE_ROUTES_JSON must be an object');
+  const routes = new Map();
+  for (const [host, value] of Object.entries(parsed)) {
+    const key = host.trim().toLowerCase().replace(/:\\d+$/, '').replace(/\\.$/, '');
+    const config = typeof value === 'string' ? { upstream: value } : value;
+    if (!/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)$/.test(key) || key.includes('..')) throw new Error(`invalid route host: ${host}`);
+    if (!config || typeof config.upstream !== 'string') throw new Error(`route ${host} requires upstream`);
+    const upstream = new URL(config.upstream);
+    if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || upstream.password || upstream.search || upstream.hash) throw new Error(`unsafe upstream for ${host}`);
+    routes.set(key, { upstream: upstream.origin, cacheSeconds: Math.max(0, Math.min(3600, Number(config.cacheSeconds || 0))) });
+  }
+  return routes;
+}
+const routes = parseRoutes();
+const rateBuckets = new Map();
+const cache = new Map();
+let cacheBytes = 0;
+const now = () => Date.now();
+const safeEqual = (a, b) => {
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+function json(res, status, value) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(JSON.stringify(value));
+}
+function clientIp(req) {
+  const remote = req.socket.remoteAddress || 'unknown';
+  return remote.startsWith('::ffff:') ? remote.slice(7) : remote;
+}
+function routeFor(host) {
+  if (routes.has(host)) return routes.get(host);
+  let best = null;
+  for (const [pattern, route] of routes) {
+    if (pattern.startsWith('*.') && host.endsWith(pattern.slice(1)) && (!best || pattern.length > best.length)) best = { ...route, _length: pattern.length };
+  }
+  return best;
+}
+function allowedPath(pathname) {
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { return false; }
+  if (decoded.includes('\\') || decoded.includes('\0') || /[\\x00-\\x1f\\x7f]/.test(decoded)) return false;
+  return !decoded.split('/').some(segment => segment === '.' || segment === '..');
+}
+function rateAllowed(ip) {
+  const t = now();
+  let bucket = rateBuckets.get(ip);
+  if (!bucket || t - bucket.start >= RATE_WINDOW_MS) bucket = { start: t, count: 0 };
+  bucket.count += 1;
+  rateBuckets.set(ip, bucket);
+  if (rateBuckets.size > 10_000) {
+    for (const [key, value] of rateBuckets) if (t - value.start > RATE_WINDOW_MS * 2) rateBuckets.delete(key);
+  }
+  return bucket.count <= RATE_MAX;
+}
+function cacheKey(host, req) { return `${host}\n${req.url}`; }
+function cacheGet(key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= now()) { cache.delete(key); cacheBytes -= entry.body.length; return null; }
+  cache.delete(key); cache.set(key, entry);
+  return entry;
+}
+function cachePut(key, entry) {
+  if (entry.body.length > CACHE_MAX_ITEM_BYTES || entry.body.length > CACHE_MAX_BYTES) return;
+  const previous = cache.get(key);
+  if (previous) { cacheBytes -= previous.body.length; cache.delete(key); }
+  while (cacheBytes + entry.body.length > CACHE_MAX_BYTES && cache.size) {
+    const oldestKey = cache.keys().next().value;
+    const oldest = cache.get(oldestKey);
+    cache.delete(oldestKey); cacheBytes -= oldest.body.length;
+  }
+  cache.set(key, entry); cacheBytes += entry.body.length;
+}
+function responseHeaders(upstreamHeaders) {
+  const headers = {};
+  for (const [name, value] of upstreamHeaders) {
+    const lower = name.toLowerCase();
+    if (['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade','set-cookie'].includes(lower)) continue;
+    headers[lower] = value;
+  }
+  headers['x-content-type-options'] = 'nosniff';
+  headers['referrer-policy'] = 'strict-origin-when-cross-origin';
+  headers['x-frame-options'] = 'SAMEORIGIN';
+  headers['permissions-policy'] = 'camera=(), microphone=(), geolocation=()';
+  headers['x-izakhono-edge'] = 'IZAKHONO-EDGE';
+  return headers;
+}
+async function sendUpstream(req, res, host, route, ip, key) {
+  const upstream = new URL(route.upstream);
+  const target = new URL(req.url || '/', upstream);
+  if (target.origin !== upstream.origin) return json(res, 400, { ok: false, error: 'invalid_target' });
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    const lower = name.toLowerCase();
+    if (['host','connection','content-length','transfer-encoding','proxy-authorization','proxy-connection','upgrade','x-forwarded-for','x-real-ip','forwarded'].includes(lower)) continue;
+    if (Array.isArray(value)) headers.set(name, value.join(', '));
+    else if (value !== undefined) headers.set(name, value);
+  }
+  headers.set('host', upstream.host);
+  headers.set('x-forwarded-host', host);
+  headers.set('x-forwarded-proto', 'https');
+  headers.set('x-forwarded-for', ip);
+  headers.set('x-real-ip', ip);
+  const method = req.method || 'GET';
+  const bodyAllowed = !['GET','HEAD'].includes(method);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const response = await fetch(target, {
+      method, headers, body: bodyAllowed ? req : undefined,
+      ...(bodyAllowed ? { duplex: 'half' } : {}),
+      redirect: 'manual', signal: controller.signal
+    });
+    const canCache = method === 'GET' && route.cacheSeconds > 0 && !req.headers.authorization && !req.headers.cookie && !response.headers.has('set-cookie') && response.status === 200;
+    const type = response.headers.get('content-type') || '';
+    const cacheableType = /^(text\\/(css|javascript)|application\\/(javascript|wasm)|image\\/(png|jpeg|gif|webp|svg\\+xml)|font\\/|application\\/font)/i.test(type);
+    const cacheable = canCache && cacheableType && !/no-store|private/i.test(response.headers.get('cache-control') || '');
+    const outHeaders = responseHeaders(response.headers);
+    if (cacheable) outHeaders['cache-control'] = `public, max-age=${route.cacheSeconds}`;
+    res.writeHead(response.status, outHeaders);
+    if (!response.body || method === 'HEAD') { res.end(); return; }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let size = 0, retain = cacheable;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (retain) {
+        size += value.byteLength;
+        if (size <= CACHE_MAX_ITEM_BYTES) chunks.push(Buffer.from(value));
+        else { retain = false; chunks.length = 0; }
+      }
+      if (!res.write(Buffer.from(value))) await new Promise(resolve => res.once('drain', resolve));
+    }
+    res.end();
+    if (retain && chunks.length) cachePut(key, { status: response.status, headers: outHeaders, body: Buffer.concat(chunks), expiresAt: now() + route.cacheSeconds * 1000 });
+  } finally { clearTimeout(timeout); }
+}
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || '/', 'http://edge.invalid');
+  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, cache_entries: cache.size });
+  if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, cache_entries: cache.size, cache_bytes: cacheBytes });
+  if (req.method === 'POST' && url.pathname === '/_edge/cache/purge') {
+    if (!ADMIN_TOKEN || !safeEqual(req.headers.authorization?.replace(/^Bearer\\s+/, ''), ADMIN_TOKEN)) return json(res, 401, { ok: false, error: 'unauthorized' });
+    const before = cache.size; cache.clear(); cacheBytes = 0;
+    return json(res, 200, { ok: true, purged_entries: before });
+  }
+  if (!['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'].includes(req.method || '')) return json(res, 405, { ok: false, error: 'method_not_allowed' });
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\\d+$/, '').replace(/\\.$/, '');
+  if (!host || host.includes('/') || host.includes('\\')) return json(res, 400, { ok: false, error: 'invalid_host' });
+  if (!allowedPath(url.pathname)) return json(res, 400, { ok: false, error: 'invalid_path' });
+  const route = routeFor(host);
+  if (!route) return json(res, 421, { ok: false, error: 'unknown_host' });
+  const ip = clientIp(req);
+  if (!rateAllowed(ip)) return json(res, 429, { ok: false, error: 'rate_limited', retry_after_seconds: Math.ceil(RATE_WINDOW_MS / 1000) });
+  const declared = Number(req.headers['content-length'] || 0);
+  if (declared > MAX_BODY_BYTES) return json(res, 413, { ok: false, error: 'request_too_large' });
+  const key = cacheKey(host, req);
+  if (req.method === 'GET' && !req.headers.authorization && !req.headers.cookie && route.cacheSeconds > 0) {
+    const cached = cacheGet(key);
+    if (cached) {
+      res.writeHead(cached.status, { ...cached.headers, 'x-izakhono-cache': 'HIT' });
+      return res.end(cached.body);
+    }
+  }
+  let bytes = 0;
+  if (!['GET','HEAD'].includes(req.method || '')) {
+    const limiter = new Transform({
+      transform(chunk, encoding, callback) {
+        bytes += chunk.length;
+        if (bytes > MAX_BODY_BYTES) callback(Object.assign(new Error('request_too_large'), { statusCode: 413 }));
+        else callback(null, chunk);
+      }
+    });
+    req.pipe(limiter);
+    // fetch consumes the incoming request stream; enforce the same limit while it is read.
+    limiter.on('error', error => { if (!res.headersSent) json(res, error.statusCode || 413, { ok: false, error: 'request_too_large' }); });
+    const original = req;
+    Object.defineProperty(original, Symbol.asyncIterator, { value: limiter[Symbol.asyncIterator].bind(limiter), configurable: true });
+  }
+  try { await sendUpstream(req, res, host, route, ip, key); }
+  catch (error) {
+    if (!res.headersSent) json(res, error.name === 'AbortError' ? 504 : 502, { ok: false, error: error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' });
+    else res.destroy(error);
+  }
+});
+server.requestTimeout = 30_000;
+server.headersTimeout = 10_000;
+server.keepAliveTimeout = 5_000;
+server.listen(PORT, '0.0.0.0', () => console.log(`IZAKHONO EDGE listening on ${PORT}`));
