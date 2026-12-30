@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey } from 'node:crypto';
 import { renderZone } from '../dns/zone-renderer.mjs';
 import { verifyZoneBundle } from '../dns/zone-contract.mjs';
 import { canonicalJson } from './config-contract.mjs';
@@ -12,6 +12,39 @@ function serialAfter(current){
   const next=Math.max(Math.floor(Date.now()/1000),Number(current||0)+1);
   if(!Number.isSafeInteger(next)||next>0xffffffff)fail('SOA_SERIAL_EXHAUSTED');
   return next;
+}
+
+export function createFortressSignerCallbacks({endpoint,token,fetchImpl=fetch}){
+  if(typeof endpoint!=='string'||typeof token!=='string'||token.length<32)fail('FORTRESS_SIGNER_CONFIGURATION_INVALID');
+  let base;try{base=new URL(endpoint);}catch{fail('FORTRESS_SIGNER_ENDPOINT_INVALID');}
+  if(!['http:','https:'].includes(base.protocol)||base.username||base.password)fail('FORTRESS_SIGNER_ENDPOINT_INVALID');
+  const keyCache=new Map();
+  async function request(url,options){
+    let response;try{response=await fetchImpl(url,options);}catch{fail('FORTRESS_SIGNER_UNAVAILABLE');}
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok||body.ok!==true)fail('FORTRESS_SIGNER_REJECTED',String(body.error||response.status));
+    return body;
+  }
+  return {
+    signBundle:async({zone,purpose='izakhono-edge-dns-zone'})=>{
+      const body=await request(new URL('/v1/sign',base),{
+        method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+        body:JSON.stringify({payload:zone,purpose})
+      });
+      return {envelope:body.envelope,signingKeyId:body.signingKeyId};
+    },
+    resolvePublicKey:async({tenantId,keyId,purpose='izakhono-edge-dns-zone'})=>{
+      if(!tenantId)fail('FORTRESS_TENANT_CONTEXT_REQUIRED');
+      const cacheKey=keyId+':'+purpose;
+      if(keyCache.has(cacheKey))return keyCache.get(cacheKey);
+      const url=new URL('/v1/keys/'+encodeURIComponent(keyId),base);url.searchParams.set('purpose',purpose);
+      const body=await request(url,{headers:{authorization:'Bearer '+token}});
+      if(typeof body.publicKeyPem!=='string')fail('FORTRESS_PUBLIC_KEY_INVALID');
+      const publicKey=createPublicKey(body.publicKeyPem);
+      keyCache.set(cacheKey,publicKey);
+      return publicKey;
+    }
+  };
 }
 
 export async function replaceZoneRecords({pool,tenantContext,zoneId,records,nameservers,ttl=300}){
