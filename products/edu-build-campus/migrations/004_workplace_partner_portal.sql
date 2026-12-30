@@ -183,7 +183,7 @@ end;
 $edu$;
 drop trigger if exists edu_build_partner_membership_guard on edu_build.workplace_partner_memberships;
 create trigger edu_build_partner_membership_guard
-before insert or update of partner_id, user_id, partner_role, membership_status, activated_by, activated_at
+before insert or update
 on edu_build.workplace_partner_memberships
 for each row execute function edu_build.validate_workplace_partner_membership();
 
