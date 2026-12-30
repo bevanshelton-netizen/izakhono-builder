@@ -101,9 +101,11 @@ begin
   begin
     insert into edu_build.workplace_partner_memberships
       (tenant_id,partner_id,user_id,partner_role,membership_status,invited_by)
-    values
-      ('22222222-2222-4222-8222-222222222222',:'partner_id',:'partner-admin-b',
-       'partner_admin','invited',:'partner-admin-b');
+    select '22222222-2222-4222-8222-222222222222', p.id, u.id,
+      'partner_admin','invited',u.id
+    from edu_build.workplace_partners p
+    cross join edu_build.users u
+    where p.partner_code='PARTNER-PORTAL-001' and u.identity_subject='partner-admin-b';
     raise exception 'cross-tenant partner membership unexpectedly accepted';
   exception when foreign_key_violation then null;
   end;
@@ -115,9 +117,11 @@ do $$
 begin
   begin
     update edu_build.workplace_partner_memberships
-      set membership_status='active',activated_by=:'partner_admin',activated_at=now()
+      set membership_status='active',
+          activated_by=(select id from edu_build.users where identity_subject='partner-admin'),
+          activated_at=now()
       where tenant_id='11111111-1111-4111-8111-111111111111'
-        and user_id=:'partner_coordinator';
+        and user_id=(select id from edu_build.users where identity_subject='partner-coordinator');
     raise exception 'partner self-activation unexpectedly accepted';
   exception when raise_exception then
     if sqlerrm <> 'Partner membership activation requires authorised institutional staff.' then raise; end if;
@@ -134,10 +138,10 @@ begin
   if not edu_build.current_user_is_partner_account() then
     raise exception 'partner identity helper did not recognise active partner account';
   end if;
-  if (select count(*) from edu_build.workplace_partner_memberships where partner_id=:'partner_id') <> 3 then
+  if (select count(*) from edu_build.workplace_partner_memberships where partner_id=(select id from edu_build.workplace_partners where partner_code='PARTNER-PORTAL-001')) <> 3 then
     raise exception 'partner membership rows are not tenant-visible';
   end if;
-  if (select count(*) from edu_build.workplace_placements where partner_id=:'partner_id') <> 1 then
+  if (select count(*) from edu_build.workplace_placements where partner_id=(select id from edu_build.workplace_partners where partner_code='PARTNER-PORTAL-001')) <> 1 then
     raise exception 'partner placement is not tenant-visible';
   end if;
 end;
