@@ -14,12 +14,12 @@ const ROLES = new Set([
 ]);
 
 const ROLE_PERMISSIONS = Object.freeze({
-  applicant: ['application:read:self', 'application:withdraw:self', 'document:read:self'],
-  student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'document:read:self', 'support:create:self', 'finance:read:self'],
+  applicant: ['application:read:self', 'application:withdraw:self', 'document:read:self', 'document:upload:self'],
+  student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self'],
   lecturer: ['class:read:assigned', 'learning:manage:assigned', 'progress:read:assigned', 'assessment:read:assigned', 'assessment:grade:assigned'],
   assessor: ['assessment:read:assigned', 'assessment:grade:assigned', 'assessment:moderate:assigned'],
   academic_advisor: ['student:read:assigned', 'progress:read:assigned', 'support:manage:assigned'],
-  admissions_officer: ['application:read', 'application:decide', 'student:activate', 'document:verify'],
+  admissions_officer: ['application:read', 'application:decide', 'student:activate', 'document:verify', 'document:verify:assigned'],
   finance_officer: ['finance:read', 'finance:manage', 'student:read:finance'],
   programme_manager: ['programme:manage', 'class:manage:assigned', 'progress:read:programme'],
   registrar: ['application:read', 'student:read', 'student:manage', 'enrolment:manage'],
@@ -28,7 +28,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   administrator: [
     'institution:manage', 'users:manage', 'audit:read', 'programme:manage',
     'application:read', 'application:decide', 'student:activate', 'student:read',
-    'student:manage', 'enrolment:manage', 'document:verify', 'quality:read',
+    'student:manage', 'enrolment:manage', 'document:verify', 'document:verify:assigned', 'quality:read',
     'quality:manage', 'publication:verify', 'class:read:assigned',
     'class:manage:assigned', 'learning:manage:assigned', 'progress:read:programme',
     'progress:read:assigned', 'support:manage:assigned', 'finance:read',
