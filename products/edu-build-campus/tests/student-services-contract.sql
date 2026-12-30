@@ -60,6 +60,11 @@ insert into edu_build.student_payment_allocations
  (tenant_id, payment_attempt_id, invoice_id, amount_cents)
 values ('11111111-1111-4111-8111-111111111111', :'payment_a', :'invoice_a',250000);
 
+insert into edu_build.student_finance_events
+ (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_reference, event_data)
+values
+ ('11111111-1111-4111-8111-111111111111', :'user_a', 'payment.test.created', 'payment_attempt', :'payment_a', 'test-finance-event-001', '{"source":"contract-test"}'::jsonb);
+
 insert into edu_build.student_support_cases
  (tenant_id, student_id, case_number, category, subject)
 values ('11111111-1111-4111-8111-111111111111', :'student_a','SVC-CASE-001','academic','Learning access question')
