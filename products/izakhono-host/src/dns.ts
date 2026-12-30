@@ -43,7 +43,7 @@ export function nextSerial(previous: number, now = new Date()): number {
 }
 
 /** Public authoritative nameservers live below a separately delegated authority domain. */
-export function defaultAuthoritativeNameservers(zone: string, authorityDomain = process.env.IZAKHONO_DNS_AUTHORITY_DOMAIN ?? 'dns.izakhono.invalid'): [string, string] {
+export function defaultAuthoritativeNameservers(zone: string, authorityDomain = ''): [string, string] {
   normalizeZoneName(zone);
   const authority = authorityDomain.trim().toLowerCase().replace(/\.+$/, '');
   if (!authority || authority.endsWith('.invalid')) throw new Error('IZAKHONO_DNS_AUTHORITY_DOMAIN must be configured to a registered authority domain before production use');
@@ -58,9 +58,10 @@ export function buildNs(zone: DnsZone): DnsRecord[] {
   return [zone.primaryNameserver, zone.secondaryNameserver].map((value, i) => ({ id: `${zone.id}:ns:${i + 1}`, name: zone.zoneName, type: 'NS', ttl: 300, value, enabled: true }));
 }
 
-export function allegroMigrationRecords(): Array<Omit<DnsRecord, 'id'>> {
+export function allegroMigrationRecords(ownedEdgeIpv4: string): Array<Omit<DnsRecord, 'id'>> {
+  if (!/^([0-9]{1,3}\\.){3}[0-9]{1,3}$/.test(ownedEdgeIpv4)) throw new Error('A valid IZAKHONO-owned edge IPv4 address is required');
   return [
-    { name: '@', type: 'A', ttl: 300, value: '216.198.79.1', enabled: true },
-    { name: 'www', type: 'CNAME', ttl: 300, value: '07c410584da92c16.vercel-dns-017.com.', enabled: true },
+    { name: '@', type: 'A', ttl: 300, value: ownedEdgeIpv4, enabled: true },
+    { name: 'www', type: 'CNAME', ttl: 300, value: '@', enabled: true },
   ];
 }
