@@ -11,6 +11,13 @@ values
  ('11111111-1111-4111-8111-111111111111','learning-qa','learning-qa@example.invalid','Learning QA','quality_assurance','active'),
  ('11111111-1111-4111-8111-111111111111','learning-registrar','learning-registrar@example.invalid','Learning Registrar','registrar','active');
 
+-- Academic audit triggers require an authenticated institutional actor context.
+select set_config('app.user_id', (
+  select id::text from edu_build.users
+  where tenant_id='11111111-1111-4111-8111-111111111111'
+    and identity_subject='learning-registrar'
+), false);
+
 insert into edu_build.applications
  (tenant_id, application_number, applicant_user_id, applicant_email, applicant_name,
   programme_id, intake_code, application_status)
