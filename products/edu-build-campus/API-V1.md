@@ -51,6 +51,8 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/partner/invitations/:id/revoke` — partner administrator revokes an unclaimed invitation.
 - `GET /api/edu-build/v1/staff/partner-memberships/pending` — authorised institutional review queue for invited partner memberships.
 - `POST /api/edu-build/v1/staff/partner-memberships/:id/activate` — authorised institutional staff activates the partner identity and membership; partner users cannot self-activate or delegate partner-administrator privilege.
+- `POST /api/edu-build/v1/partner/members/:id/revoke` — partner administrator removes a coordinator/mentor from its own organisation; partner administrators cannot remove another partner administrator.
+- `POST /api/edu-build/v1/staff/partner-memberships/:id/revoke` — authorised institutional staff can revoke any tenant partner membership; an identity with no remaining active partner memberships is suspended.
 
 - `GET /api/edu-build/v1/staff/courses/:courseId/structure` — assigned staff course, modules, lessons, assignments and cohorts.
 - `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
