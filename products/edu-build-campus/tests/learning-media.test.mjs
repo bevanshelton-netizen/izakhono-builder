@@ -121,6 +121,7 @@ test('programme manager can access lesson media with course-management permissio
     async getLessonMediaAccessContext() {
       return { objectKey: 'edu-build/tenant-a/learning/media-1', lessonStatus: 'draft', assignedStaffUserIds: [], studentHasAccess: false };
     },
+    async recordPrivateMediaAccess() {},
   };
   const result = await createLessonMediaRead({
     principal: programmeManager, tenantId: 'tenant-a', assetId: 'media-1',
@@ -136,6 +137,7 @@ test('student lesson media read requires a published lesson and active class mem
     async getLessonMediaAccessContext() {
       return { objectKey: 'edu-build/tenant-a/learning/media-1', lessonStatus: 'draft', assignedStaffUserIds: [], studentHasAccess: true };
     },
+    async recordPrivateMediaAccess() {},
   };
   await assert.rejects(
     createLessonMediaRead({ principal: student, tenantId: 'tenant-a', assetId: 'media-1', repository, objectStore: f.objectStore }),
