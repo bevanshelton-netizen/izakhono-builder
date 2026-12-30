@@ -27,6 +27,9 @@ env:
   STALWART_RECOVERY_ADMIN: ci-stalwart-recovery-admin
   # CI-only private-network placeholder; production SMTP_HOST is provisioned per node.
   SMTP_HOST: 10.0.0.10
+  EDGE_ADMIN_TOKEN: ci-edge-admin-token
+  EDGE_ROUTES_JSON: '{"*.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
+  EDGE_CONFIG_PUBLIC_KEY_B64: ""
 
 jobs:
   validate:
@@ -72,6 +75,8 @@ jobs:
         run: docker build -t izakhono-host-runtime-ci products/izakhono-host/runtime/control-plane
       - name: Build contact gateway image
         run: docker build -t izakhono-contact-gateway-ci products/izakhono-host/runtime/contact-gateway
+      - name: Build native IZAKHONO EDGE gateway image
+        run: docker build -t izakhono-edge-gateway-ci products/izakhono-edge/gateway
       - name: Validate host contract
         shell: bash
         run: |
