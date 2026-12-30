@@ -115,6 +115,16 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/006_learning_media_attachments.sql
+      - name: Apply public admissions intake migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/008_admissions_intake_idempotency.sql
+      - name: Verify public admissions intake schema contracts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/application-intake-contract.sql
       - name: Verify private learning media contracts
         env:
           PGPASSWORD: postgres
