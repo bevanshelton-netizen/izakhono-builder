@@ -59,7 +59,7 @@ export function buildNs(zone: DnsZone): DnsRecord[] {
 }
 
 export function allegroMigrationRecords(ownedEdgeIpv4: string): Array<Omit<DnsRecord, 'id'>> {
-  if (!/^([0-9]{1,3}\\.){3}[0-9]{1,3}$/.test(ownedEdgeIpv4)) throw new Error('A valid IZAKHONO-owned edge IPv4 address is required');
+  if (!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ownedEdgeIpv4)) throw new Error('A valid IZAKHONO-owned edge IPv4 address is required');
   return [
     { name: '@', type: 'A', ttl: 300, value: ownedEdgeIpv4, enabled: true },
     { name: 'www', type: 'CNAME', ttl: 300, value: '@', enabled: true },
