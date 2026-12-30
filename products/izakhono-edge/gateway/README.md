@@ -5,13 +5,13 @@ IZAKHONO EDGE is the first native Layer-7 ingress and application-delivery compo
 ## What v1 implements
 
 - Explicit hostname-to-origin routing; unknown hosts are denied with HTTP 421.
-- Wildcard tenant host routing, with longest-match path routing for service-specific endpoints.
+- Signed tenant host routing, with longest-match path routing for service-specific endpoints; unverified hosts fail closed.
 - Streaming request-body size enforcement, request method allow-list, malformed-host and traversal-path rejection.
-- Per-source request rate limiting using the socket peer address; forwarded client-IP headers are not trusted.
+- Per-source request rate limiting; forwarded client-IP data is trusted only when Caddy supplies the private proxy-attestation secret.
 - Fixed, configured upstreams only; request data cannot select an origin, preventing an open proxy / arbitrary-target SSRF path.
 - Upstream timeout, safe hop-by-hop header filtering, and baseline browser security headers.
-- Bounded in-memory LRU cache for eligible public static GET responses only; authenticated/cookie-bearing, private, no-store, set-cookie and Vary responses are not cached.
-- Authenticated cache purge endpoint.
+- Shared Valkey cache for eligible public static GET responses, with bounded in-process fallback; authenticated/cookie-bearing, private, no-store, set-cookie and Vary responses are not cached.
+- Owner-authenticated global or tenant-scoped cache purge endpoint.
 - Health and operational counters.
 
 ## Request flow
@@ -21,14 +21,15 @@ Public DNS -> IZAKHONO authoritative DNS -> Caddy TLS ingress
            -> IZAKHONO EDGE gateway -> configured HOST / tenant service
 ```
 
-Caddy remains the TLS termination and certificate automation layer in this first increment. The native EDGE gateway owns host routing, request controls, static response caching and origin isolation behind it. Caddy is not the application routing authority.
+Caddy remains the TLS termination and certificate automation layer in this first increment. The native EDGE gateway owns host routing, request controls, shared static response caching and origin isolation behind it. Caddy is not the application routing authority.
 
 ## Configuration
 
 Set the following in the private HOST runtime environment (never commit populated secrets):
 
 - `EDGE_ADMIN_TOKEN`: long random secret for cache purge.
-- `EDGE_CONFIG_PUBLIC_KEY_B64`: base64-encoded Ed25519 public key. The private signing key remains in FORTRESS/KMS; only signed, revisioned tenant bundles are mounted into `/etc/izakhono-edge/configs`.
+- `EDGE_CONFIG_PUBLIC_KEY_B64`: base64-encoded Ed25519 public key.
+- `EDGE_VALKEY_URL`: private self-hosted Valkey endpoint, default `redis://valkey:6379/0`. The private signing key remains in FORTRESS/KMS; only signed, revisioned tenant bundles are mounted into `/etc/izakhono-edge/configs`.
 - `EDGE_ROUTES_JSON`: explicit host routing JSON. Example:
 
 ```json
