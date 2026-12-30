@@ -90,3 +90,13 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/partner-portal-contract.sql
+      - name: Apply admissions conversion migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/005_admissions_conversion.sql
+      - name: Verify admissions conversion and student-number contracts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/admissions-conversion-contract.sql
