@@ -1,0 +1,113 @@
+# EDU-BUILD API v1 contracts
+
+The source router is `src/http.mjs`. It is framework-neutral and receives server-side dependencies. All tenant and user context is derived from trusted configuration, a verified Registry/FORTRESS session and the EDU-BUILD user directory. A client-supplied tenant ID, role or user ID is never authority.
+
+## Implemented route handlers (source-level, not live)
+
+- `GET /api/edu-build/v1/health` — basic adapter health response.
+- `GET /api/edu-build/v1/catalogue` — published programmes only; requires publication evidence verified by an authorised institutional user. Formal qualifications, occupational qualifications and skills programmes additionally require current programme-specific approval evidence. The PostgreSQL adapter derives `publication_verified: true` server-side; clients cannot assert it.
+- `GET /api/edu-build/v1/catalogue/:programmeCode` — public programme detail under the same gates.
+- `GET /api/edu-build/v1/me` — returns the authenticated institutional user ID, institution and EDU-BUILD role.
+- `GET /api/edu-build/v1/me/dashboard` — student-only dashboard read model: own enrolments, cohort courses, lesson completion, outstanding assignments, released results and announcements.
+- `GET /api/edu-build/v1/me/enrolments` — student-only enrolment list scoped by the verified user ID.
+- `GET /api/edu-build/v1/me/courses` and `/me/courses/:courseCode` — only published courses available through the student's active cohort memberships; lesson object keys are never returned.
+- `POST /api/edu-build/v1/me/lessons/:lessonId/progress` — monotonic progress upsert only for a published lesson in the authenticated student's cohort.
+- `GET /api/edu-build/v1/me/assignments` and `/me/results` — own assignments and released results only.
+- `POST /api/edu-build/v1/me/assignments/:assignmentId/submissions` — text submission with active-cohort check, attempt limit, due/late-window enforcement, request hashing, transaction-scoped idempotency and audit event. File attachments are not yet enabled.
+- `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
+- Academic staff course authoring, cohort management, marking, moderation and result-release routes are implemented with separate role and assignment checks (see the staff routes in the section below).
+- `POST /api/edu-build/v1/staff/applications/:id/decision` — role-gated, same-origin, idempotency-key protected; requires a valid decision and reason and calls the injected audited service.
+- `POST /api/edu-build/v1/me/applications/:id/documents` — same-origin raw PDF/JPEG/PNG upload, streamed with a 10 MB cap and delegated to the mandatory scan/private-storage/document service.
+- `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
+- `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
+
+- `GET /api/edu-build/v1/staff/courses/:courseId/structure` — assigned staff course, modules, lessons, assignments and cohorts.
+- `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
+- `POST /api/edu-build/v1/staff/courses` — programme-manager course creation.
+- `POST /api/edu-build/v1/staff/courses/:courseId/staff` — programme-manager assignment of lecturer, assessor or moderator; institutional user role is checked.
+- `POST /api/edu-build/v1/staff/courses/:courseId/modules` — assigned lecturer or programme-manager module authoring.
+- `POST /api/edu-build/v1/staff/modules/:moduleId/lessons` — assigned text/interactive/live-session lesson authoring. Private media lesson upload is not yet enabled.
+- `POST /api/edu-build/v1/staff/courses/:courseId/publish` and `/staff/lessons/:lessonId/publish` — quality-assurance publication gate.
+- `POST /api/edu-build/v1/staff/courses/:courseId/assignments` — assigned lecturer assignment creation with due dates, attempts and moderation policy.
+- `POST /api/edu-build/v1/staff/assignments/:assignmentId/publish` — quality-assurance assignment publication.
+- `POST /api/edu-build/v1/staff/courses/:courseId/cohorts` and `/staff/cohorts/:cohortId/open` — cohort creation and opening after course publication.
+- `POST /api/edu-build/v1/staff/cohorts/:cohortId/memberships` and `/memberships/:membershipId/activate` — invitation and activation only when the student's enrolment and programme match (programme managers, authorised lecturers and registrars by action).
+- `GET /api/edu-build/v1/staff/assessments/submissions` — assigned lecturer/assessor/moderator submission queue.
+- `POST /api/edu-build/v1/staff/assessments/:submissionId/mark` — assigned lecturer/assessor marking.
+- `POST /api/edu-build/v1/staff/assessments/:submissionId/moderate` — assigned moderator or quality-assurance moderation.
+- `POST /api/edu-build/v1/staff/assessments/:submissionId/release` — registrar/quality-assurance release after required moderation.
+
+## Planned routes (not yet implemented)
+
+- `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
+- `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
+
+- `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
+- `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
+
+- GET /api/edu-build/v1/me/finance — authenticated student invoices, balances and payment history, restricted to the current student.
+- POST /api/edu-build/v1/me/finance/payment-intents — create an idempotent iKhokha checkout request; never accept card data or client-supplied settlement state.
+- POST /api/edu-build/v1/webhooks/ikhokha — verify the provider signature and event identity, then settle idempotently; no other payment provider is enabled.
+- GET /api/edu-build/v1/me/support-cases and POST /api/edu-build/v1/me/support-cases — student-owned support case list and creation.
+- GET /api/edu-build/v1/me/support-cases/:id/messages and POST /api/edu-build/v1/me/support-cases/:id/messages — ownership-scoped messages; staff-only notes must never be returned to students.
+- GET /api/edu-build/v1/me/workplace-placements and GET /api/edu-build/v1/me/workplace-placements/:id/logbook — student-owned placement and logbook reads.
+- POST /api/edu-build/v1/me/workplace-placements/:id/logbook — submit a supervised activity record and private evidence reference.
+- GET /api/edu-build/v1/mentor/placements and POST /api/edu-build/v1/mentor/logbook/:id/verify — workplace mentor access only to explicitly assigned placements and their logbook entries.
+
+## Identity and authorization contract
+
+1. Registry issues short-lived ES256-signed sessions with `iss`, `aud`, `sub`, `tenant_id`, `sid`, `iat`, `nbf` (when used) and `exp`.
+2. The verifier checks the signature against a trusted internal JWKS source and enforces issuer, audience, issue/expiry times and a maximum token lifetime.
+3. FORTRESS revocation state is mandatory. If it cannot be checked, the request fails closed.
+4. Role claims in tokens are ignored. The verifier returns only identity subject, tenant, session ID and expiry.
+5. The institution directory resolves `sub` to an active `edu_build.users` row; the role comes from that row.
+6. The API applies explicit least-privilege role permissions and self/assignment checks.
+
+The actual Registry issuer, JWKS source and FORTRESS revocation adapter must be connected before any protected route is enabled.
+
+## PostgreSQL adapter contract
+
+The adapter opens a transaction per operation, then sets `app.tenant_id` and `app.user_id` using parameterised transaction-local `set_config` calls. All SQL is parameterised. The database role is server-only and never exposed to browsers. Public catalogue SQL returns only published rows with publication evidence; regulated offerings additionally require verified programme approval. Internal evidence object keys are never returned.
+
+## Private document contract
+
+- The object bucket must be provisioned as private by IZAKHONO PROVISIONER; the adapter refuses to start without the private-bucket assertion.
+- Object storage uses the native S3 SigV4 protocol against IZAKHONO MinIO, with server-side encryption requested and HTTPS required outside loopback development.
+- Uploads accept PDF/JPEG/PNG only, check file signatures and a 10 MB maximum, and require a clean malware scan.
+- The application must belong to the authenticated applicant/student and have a recorded privacy notice acknowledgement.
+- Document metadata and audit events are committed together in the tenant transaction. If metadata persistence fails after upload, the object is deleted; storage reconciliation must still handle exceptional orphan cleanup.
+- Private reads require self-ownership or assigned admissions-staff authority and produce a signed URL limited to five minutes. Permanent/public object URLs are never stored or returned.
+
+The MinIO credentials, private-bucket policy and malware scanner remain injected infrastructure dependencies and are not connected in this source-only branch.
+
+## Student finance, support and workplace controls
+
+The student-services migration defines invoice/line-item records, iKhokha-only payment attempts, payment allocations, append-only finance events, student support cases/messages and approved workplace placements/logbooks. The source adapter in src/ikhokha.mjs implements iK Pay API HMAC request signing, signed callback verification and independent provider-status/amount confirmation. Application credentials are runtime-injected secrets; they must never be committed to source or exposed to browser clients. These tables are not a public payment or support API. The API routes above remain planned until their server-side services are implemented and tested. A verified callback alone is not sufficient: independently query the provider and compare the payment-link ID, external transaction ID and exact amount against the institution's pending payment record. Browser redirects and client-supplied statuses never settle an invoice. Student support responses must filter staff-only messages. Workplace mentors must pass explicit placement assignment checks, and evidence stays in private object storage.
+
+## Required API behavior
+
+- Validate request bodies against versioned schemas; reject unknown privileged fields.
+- Enforce idempotency for application submission, admission conversion and student-number issuance.
+- Apply per-account and per-network throttling to public intake.
+- Use private object storage with checksum, content-type and size validation; scan uploads before staff access.
+- Do not return internal object keys, audit payloads, private documents or other students' information.
+- Every staff decision and privileged read is auditable.
+- Return stable error envelopes with correlation IDs and no stack traces.
+- Never accept publication verification, qualification approval, tenant identity or staff role as client-supplied authority.
+
+## Error envelope
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The application could not be submitted.",
+    "correlation_id": "opaque-request-id",
+    "field_errors": {}
+  }
+}
+```
+
+## Release gates
+
+Authentication adapter, database role design, RLS integration tests, CSRF/origin policy, upload scanning, backup/restore, rate limits, monitoring, POPIA notice/consent and production smoke tests must pass before live admissions are enabled.
