@@ -66,10 +66,10 @@ insert into edu_build.student_payment_attempts
   provider_reference, amount_cents, payment_status, settled_at)
 values
  ('11111111-1111-4111-8111-111111111111', :'student_a', :'invoice_a','ikhokha',
-  'svc-payment-0001', repeat('a',64),'ikhokha-test-ref-001',250000,'created',null)
+  'svc-payment-0001', repeat('a',64),null,250000,'created',null)
 returning id as payment_a \gset
 update edu_build.student_payment_attempts
-set payment_status='pending', checkout_reference='https://securepay.ikhokha.red/test'
+set payment_status='pending', provider_reference='ikhokha-test-ref-001', checkout_reference='https://securepay.ikhokha.red/test'
 where tenant_id='11111111-1111-4111-8111-111111111111' and id=:'payment_a';
 update edu_build.student_payment_attempts
 set payment_status='succeeded', settled_at=now()
