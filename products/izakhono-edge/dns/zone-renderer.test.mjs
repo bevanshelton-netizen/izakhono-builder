@@ -46,6 +46,8 @@ test('escapes TXT and supports CAA and SRV records', () => {
     {type:'SRV',name:'_https._tcp',priority:10,weight:5,port:443,value:'service.example.org'}
   ]});
   assert.ok(text.includes('TXT "quoted \\"value\\""'));
+  const longText=renderZone({...base,records:[{type:'TXT',name:'@',value:'x'.repeat(600)}]});
+  assert.match(longText,/"x{255}" "x{255}" "x{90}"/);
   assert.match(text,/CAA 0 issue/);
   assert.match(text,/SRV 10 5 443 service\.example\.org\./);
 });
