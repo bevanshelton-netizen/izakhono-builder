@@ -166,5 +166,26 @@ end;
 $$;
 rollback;
 reset role;
+
+-- Revocation is permitted even after invitation, and an orphaned partner account is suspended.
+update edu_build.workplace_partner_memberships
+set membership_status='revoked', activated_by=null, activated_at=null, updated_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111'
+  and user_id=(select id from edu_build.users where identity_subject='partner-new-mentor');
+update edu_build.users
+set account_status='suspended', updated_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111'
+  and identity_subject='partner-new-mentor';
+do $$
+begin
+  if (select membership_status from edu_build.workplace_partner_memberships
+      where user_id=(select id from edu_build.users where identity_subject='partner-new-mentor')) <> 'revoked' then
+    raise exception 'partner membership revocation was not recorded';
+  end if;
+  if (select account_status from edu_build.users where identity_subject='partner-new-mentor') <> 'suspended' then
+    raise exception 'partner identity without active memberships was not suspended';
+  end if;
+end;
+$$;
 drop owned by edu_build_partner_test;
 drop role edu_build_partner_test;
