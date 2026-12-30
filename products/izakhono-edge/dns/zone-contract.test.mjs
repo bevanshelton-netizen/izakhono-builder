@@ -13,7 +13,8 @@ test('validates and signs tenant-scoped DNS zone bundles',()=>{
   const altered=structuredClone(zone); altered.records[0].value='8.8.8.8';
   assert.equal(verifyZoneBundle(altered,envelope,publicKey).valid,false);
 });
-test('rejects invalid zone ownership scope and stale revision shape',()=>{
+test('rejects invalid zone ownership scope, stale revision shape and missing ownership proof',()=>{
   assert.equal(validateZoneBundle({...zone,tenantId:'../escape'}).valid,false);
   assert.equal(validateZoneBundle({...zone,revision:0}).valid,false);
+  assert.equal(validateZoneBundle({...zone,ownershipVerifiedAt:undefined,ownershipProofId:undefined}).valid,false);
 });
