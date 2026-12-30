@@ -35,12 +35,7 @@ const allowedTransitions: Record<CampaignState, CampaignState[]> = {
   rejected: [],
 };
 
-export function transitionCampaign(
-  job: ExecutionJob,
-  next: CampaignState,
-  at: string,
-  actor: string,
-): ExecutionJob {
+export function transitionCampaign(job: ExecutionJob, next: CampaignState, at: string, actor: string): ExecutionJob {
   if (!allowedTransitions[job.state].includes(next)) {
     throw new Error(`Invalid campaign transition: ${job.state} -> ${next}`);
   }
@@ -52,12 +47,7 @@ export function transitionCampaign(
   };
 }
 
-export function createExecutionJob(
-  campaignId: string,
-  at: string,
-  actor: string,
-  adapter: "metricool" | "owned" = "metricool",
-): ExecutionJob {
+export function createExecutionJob(campaignId: string, at: string, actor: string, adapter: "metricool" | "owned" = "owned"): ExecutionJob {
   return {
     campaignId,
     state: "draft",
@@ -66,10 +56,7 @@ export function createExecutionJob(
   };
 }
 
-export function approveCampaign(
-  job: ExecutionJob,
-  approval: ApprovalRecord,
-): ExecutionJob {
+export function approveCampaign(job: ExecutionJob, approval: ApprovalRecord): ExecutionJob {
   if (!approval.approvalId || !approval.approvedAt || !approval.approvedBy) {
     throw new Error("Complete approval record is required");
   }
@@ -77,22 +64,14 @@ export function approveCampaign(
   return { ...approved, approval };
 }
 
-export function queueApprovedCampaign(
-  job: ExecutionJob,
-  queuedAt: string,
-  actor: string,
-): ExecutionJob {
+export function queueApprovedCampaign(job: ExecutionJob, queuedAt: string, actor: string): ExecutionJob {
   if (job.state !== "approved" || !job.approval) {
     throw new Error("Campaign must be approved before queueing");
   }
   return transitionCampaign(job, "queued", queuedAt, actor);
 }
 
-export function markAdapterReady(
-  job: ExecutionJob,
-  at: string,
-  actor: string,
-): ExecutionJob {
+export function markAdapterReady(job: ExecutionJob, at: string, actor: string): ExecutionJob {
   if (job.state !== "queued" || !job.approval) {
     throw new Error("Campaign must be approved and queued before adapter execution");
   }
