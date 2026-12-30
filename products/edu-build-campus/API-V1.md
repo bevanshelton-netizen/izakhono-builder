@@ -21,6 +21,7 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
 - `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
 
+- `GET /api/edu-build/v1/staff/courses/:courseId/structure` — assigned staff course, modules, lessons, assignments and cohorts.
 - `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
 - `POST /api/edu-build/v1/staff/courses` — programme-manager course creation.
 - `POST /api/edu-build/v1/staff/courses/:courseId/staff` — programme-manager assignment of lecturer, assessor or moderator; institutional user role is checked.
