@@ -16,5 +16,6 @@ test('validates and signs tenant-scoped DNS zone bundles',()=>{
 test('rejects invalid zone ownership scope, stale revision shape and missing ownership proof',()=>{
   assert.equal(validateZoneBundle({...zone,tenantId:'../escape'}).valid,false);
   assert.equal(validateZoneBundle({...zone,revision:0}).valid,false);
+  assert.equal(validateZoneBundle({...zone,serial:0x100000000}).valid,false);
   assert.equal(validateZoneBundle({...zone,ownershipVerifiedAt:undefined,ownershipProofId:undefined}).valid,false);
 });
