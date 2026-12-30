@@ -4,7 +4,7 @@ import net from 'node:net';
 import { createValkeyCache } from './valkey-cache.mjs';
 
 function readCommand(buffer) {
-  const lines=buffer.toString('utf8').split('\\r\\n');
+  const lines=buffer.toString('utf8').split('\r\n');
   const count=Number(lines[0]?.slice(1));
   if(!Number.isInteger(count))return null;
   const args=[];let i=1;
@@ -13,7 +13,7 @@ function readCommand(buffer) {
     const value=lines[i++];if(value===undefined||Buffer.byteLength(value)!==length)return null;
     args.push(value);
   }
-  return {args,bytes:Buffer.byteLength(lines.slice(0,i).join('\\r\\n')+'\\r\\n')};
+  return {args,bytes:Buffer.byteLength(lines.slice(0,i).join('\r\n')+'\r\n')};
 }
 test('Valkey adapter authenticates, stores, reads, scans and deletes cache entries',async t=>{
   const values=new Map(),commands=[];
@@ -25,17 +25,17 @@ test('Valkey adapter authenticates, stores, reads, scans and deletes cache entri
         const parsed=readCommand(input);if(!parsed)break;
         input=input.subarray(parsed.bytes);
         const [command,...args]=parsed.args;commands.push(command);
-        if(command==='AUTH'||command==='SELECT'){socket.write('+OK\\r\\n');continue;}
-        if(command==='SETEX'){values.set(args[0],args[2]);socket.write('+OK\\r\\n');continue;}
-        if(command==='GET'){const value=values.get(args[0]);socket.write(value===undefined?'$-1\\r\\n':'$'+Buffer.byteLength(value)+'\\r\\n'+value+'\\r\\n');continue;}
+        if(command==='AUTH'||command==='SELECT'){socket.write('+OK\r\n');continue;}
+        if(command==='SETEX'){values.set(args[0],args[2]);socket.write('+OK\r\n');continue;}
+        if(command==='GET'){const value=values.get(args[0]);socket.write(value===undefined?'$-1\r\n':'$'+Buffer.byteLength(value)+'\r\n'+value+'\r\n');continue;}
         if(command==='SCAN'){
           const pattern=args[2]||'*', prefix=pattern.endsWith('*')?pattern.slice(0,-1):pattern;
           const keys=[...values.keys()].filter(key=>key.startsWith(prefix));
-          socket.write('*2\\r\\n$1\\r\\n0\\r\\n*'+keys.length+'\\r\\n'+keys.map(key=>'$'+Buffer.byteLength(key)+'\\r\\n'+key+'\\r\\n').join(''));
+          socket.write('*2\r\n$1\r\n0\r\n*'+keys.length+'\r\n'+keys.map(key=>'$'+Buffer.byteLength(key)+'\r\n'+key+'\r\n').join(''));
           continue;
         }
-        if(command==='DEL'){let n=0;for(const key of args){if(values.delete(key))n++;}socket.write(':'+n+'\\r\\n');continue;}
-        socket.write('-ERR unsupported\\r\\n');
+        if(command==='DEL'){let n=0;for(const key of args){if(values.delete(key))n++;}socket.write(':'+n+'\r\n');continue;}
+        socket.write('-ERR unsupported\r\n');
       }
     });
   });
