@@ -20,6 +20,8 @@ values
 
 select id as user_a from edu_build.users
  where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='services-a' \gset
+
+select set_config('app.user_id', :'user_a', false);
 select id as programme_a from edu_build.programmes
  where tenant_id='11111111-1111-4111-8111-111111111111' limit 1 \gset
 \if :{?programme_a}
