@@ -755,16 +755,35 @@ export class EduBuildPostgres {
            ORDER BY group_code`,
           [tenantId, courseId],
         ),
+        client.query(
+          `SELECT cm.id, cm.class_group_id, cm.student_id, cm.enrolment_id,
+                  cm.membership_status, cm.joined_at, cm.activated_at,
+                  st.student_number, u.display_name AS student_name
+           FROM edu_build.class_memberships cm
+           JOIN edu_build.class_groups g
+             ON g.tenant_id = cm.tenant_id AND g.id = cm.class_group_id
+           JOIN edu_build.students st
+             ON st.tenant_id = cm.tenant_id AND st.id = cm.student_id
+           JOIN edu_build.users u
+             ON u.tenant_id = st.tenant_id AND u.id = st.user_id
+           WHERE cm.tenant_id = $1 AND g.course_id = $2
+           ORDER BY g.group_code, st.student_number`,
+          [tenantId, courseId],
+        ),
       ]);
       const modules = (modulesResult.rows ?? []).map((module) => ({
         ...module,
         lessons: (lessonsResult.rows ?? []).filter((lesson) => lesson.module_id === module.id),
       }));
+      const cohorts = (groupsResult.rows ?? []).map((group) => ({
+        ...group,
+        memberships: (membershipsResult.rows ?? []).filter((membership) => membership.class_group_id === group.id),
+      }));
       return {
         course,
         modules,
         assignments: assignmentsResult.rows ?? [],
-        cohorts: groupsResult.rows ?? [],
+        cohorts,
       };
     });
   }
@@ -991,6 +1010,60 @@ export class EduBuildPostgres {
              ))
          RETURNING id, course_id, group_code, lead_lecturer_user_id, group_status`,
         [tenantId, actorUserId, leadLecturerUserId, groupCode, startDate, endDate, courseId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async activateClassGroup({ tenantId, actorUserId, classGroupId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.class_groups g
+         SET group_status = 'open', updated_at = now()
+         FROM edu_build.courses c, edu_build.users actor
+         WHERE g.tenant_id = $1 AND g.id = $3 AND c.tenant_id = g.tenant_id AND c.id = g.course_id
+           AND c.course_status = 'published'
+           AND actor.tenant_id = g.tenant_id AND actor.id = $2
+           AND g.group_status = 'planned'
+           AND (
+             actor.role IN ('programme_manager','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a
+               WHERE a.tenant_id = c.tenant_id AND a.course_id = c.id
+                 AND a.staff_user_id = $2 AND a.assignment_role = 'lecturer'
+             )
+             OR g.lead_lecturer_user_id = $2
+           )
+         RETURNING g.id, g.group_code, g.group_status, g.updated_at`,
+        [tenantId, actorUserId, classGroupId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async activateClassMembership({ tenantId, actorUserId, classGroupId, membershipId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.class_memberships cm
+         SET membership_status = 'active', activated_by = $2,
+             activated_at = now(), joined_at = coalesce(cm.joined_at, now()), updated_at = now()
+         FROM edu_build.class_groups g
+         JOIN edu_build.courses c ON c.tenant_id = g.tenant_id AND c.id = g.course_id,
+              edu_build.enrolments e,
+              edu_build.users actor
+         WHERE cm.tenant_id = $1 AND cm.id = $4 AND cm.class_group_id = $3
+           AND g.tenant_id = cm.tenant_id AND g.id = cm.class_group_id
+           AND g.group_status IN ('open','active')
+           AND c.course_status = 'published'
+           AND e.tenant_id = cm.tenant_id AND e.id = cm.enrolment_id
+           AND e.student_id = cm.student_id AND e.enrolment_status IN ('active','completed')
+           AND e.programme_id = c.programme_id
+           AND actor.tenant_id = cm.tenant_id AND actor.id = $2
+           AND actor.role IN ('programme_manager','registrar','administrator')
+           AND cm.membership_status IN ('invited','paused')
+         RETURNING cm.id, cm.class_group_id, cm.student_id, cm.membership_status,
+                   cm.activated_at, cm.joined_at`,
+        [tenantId, actorUserId, classGroupId, membershipId],
       );
       return result.rows?.[0] ?? null;
     });
