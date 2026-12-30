@@ -45,6 +45,15 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
+- GET /api/edu-build/v1/me/finance — authenticated student invoices, balances and payment history, restricted to the current student.
+- POST /api/edu-build/v1/me/finance/payment-intents — create an idempotent iKhokha checkout request; never accept card data or client-supplied settlement state.
+- POST /api/edu-build/v1/webhooks/ikhokha — verify the provider signature and event identity, then settle idempotently; no other payment provider is enabled.
+- GET /api/edu-build/v1/me/support-cases and POST /api/edu-build/v1/me/support-cases — student-owned support case list and creation.
+- GET /api/edu-build/v1/me/support-cases/:id/messages and POST /api/edu-build/v1/me/support-cases/:id/messages — ownership-scoped messages; staff-only notes must never be returned to students.
+- GET /api/edu-build/v1/me/workplace-placements and GET /api/edu-build/v1/me/workplace-placements/:id/logbook — student-owned placement and logbook reads.
+- POST /api/edu-build/v1/me/workplace-placements/:id/logbook — submit a supervised activity record and private evidence reference.
+- GET /api/edu-build/v1/mentor/placements and POST /api/edu-build/v1/mentor/logbook/:id/verify — workplace mentor access only to explicitly assigned placements and their logbook entries.
+
 ## Identity and authorization contract
 
 1. Registry issues short-lived ES256-signed sessions with `iss`, `aud`, `sub`, `tenant_id`, `sid`, `iat`, `nbf` (when used) and `exp`.
@@ -70,6 +79,10 @@ The adapter opens a transaction per operation, then sets `app.tenant_id` and `ap
 - Private reads require self-ownership or assigned admissions-staff authority and produce a signed URL limited to five minutes. Permanent/public object URLs are never stored or returned.
 
 The MinIO credentials, private-bucket policy and malware scanner remain injected infrastructure dependencies and are not connected in this source-only branch.
+
+## Student finance, support and workplace controls
+
+The student-services migration defines invoice/line-item records, iKhokha-only payment attempts, payment allocations, append-only finance events, student support cases/messages and approved workplace placements/logbooks. These tables are not a public payment or support API. The API routes above remain planned until their server-side services are implemented and tested. Payment confirmation must come only from a verified iKhokha webhook; browser redirects and client-supplied statuses never settle an invoice. Student support responses must filter staff-only messages. Workplace mentors must pass explicit placement assignment checks, and evidence stays in private object storage.
 
 ## Required API behavior
 
