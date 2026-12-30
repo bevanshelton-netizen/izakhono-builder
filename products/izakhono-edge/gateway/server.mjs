@@ -23,7 +23,6 @@ const CONFIG_PUBLIC_KEY = process.env.EDGE_CONFIG_PUBLIC_KEY_B64 ? Buffer.from(p
 const CONFIG_RELOAD_MS = Number(process.env.EDGE_CONFIG_RELOAD_MS || 5000);
 const VALKEY_URL = process.env.EDGE_VALKEY_URL || '';
 const valkey = VALKEY_URL ? createValkeyCache(VALKEY_URL) : null;
-const CACHE_INDEX_KEY = 'izakhono-edge:cache:index';
 let cacheBackendErrors = 0;
 
 function parseRoutes() {
@@ -168,7 +167,6 @@ async function cacheGet(key) {
         const entry = { ...value, body: Buffer.from(value.body, 'base64') };
         if (entry.expiresAt > now()) { cachePutLocal(key, entry); return entry; }
         await valkey.del(sharedCacheKey(key));
-        await valkey.srem(CACHE_INDEX_KEY, sharedCacheKey(key));
       }
     } catch { cacheBackendErrors += 1; }
   }
@@ -182,7 +180,6 @@ async function cachePut(key, entry) {
     const ttl = Math.max(1, Math.ceil((entry.expiresAt - now()) / 1000));
     const value = JSON.stringify({ ...entry, body: entry.body.toString('base64') });
     await valkey.setex(keyHash, ttl, value);
-    await valkey.sadd(CACHE_INDEX_KEY, keyHash);
   } catch { cacheBackendErrors += 1; }
 }
 async function purgeCache(tenantId = null) {
@@ -194,22 +191,26 @@ async function purgeCache(tenantId = null) {
   }
   if (valkey) {
     try {
-      const members = await valkey.smembers(CACHE_INDEX_KEY) || [];
-      const selected = [];
-      for (const keyHash of members) {
-        if (!tenantId) selected.push(keyHash);
-        else {
-          const raw = await valkey.get(keyHash);
-          if (!raw) { selected.push(keyHash); continue; }
-          try { if (JSON.parse(raw).tenantId === tenantId) selected.push(keyHash); } catch { selected.push(keyHash); }
+      let cursor = '0';
+      do {
+        const result = await valkey.scan(cursor,'izakhono-edge:cache:*',500);
+        if (!Array.isArray(result) || result.length !== 2) throw new Error('invalid Valkey SCAN response');
+        cursor = String(result[0]);
+        const keys = Array.isArray(result[1]) ? result[1] : [];
+        const selected = [];
+        for (const keyHash of keys) {
+          if (!tenantId) selected.push(keyHash);
+          else {
+            const raw = await valkey.get(keyHash);
+            if (!raw) { selected.push(keyHash); continue; }
+            try { if (JSON.parse(raw).tenantId === tenantId) selected.push(keyHash); } catch { selected.push(keyHash); }
+          }
         }
-      }
-      if (selected.length) {
-        await valkey.del(...selected);
-        for (const keyHash of selected) await valkey.srem(CACHE_INDEX_KEY, keyHash);
-      }
-      if (!tenantId) await valkey.del(CACHE_INDEX_KEY);
-      for (const keyHash of selected) purged.add(keyHash);
+        if (selected.length) {
+          await valkey.del(...selected);
+          for (const keyHash of selected) purged.add(keyHash);
+        }
+      } while (cursor !== '0');
     } catch { cacheBackendErrors += 1; }
   }
   return purged.size;
