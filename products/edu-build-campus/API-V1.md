@@ -37,6 +37,10 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - Student and mentor workspaces provide the corresponding upload, logbook review and private evidence access controls.
 - `GET /api/edu-build/v1/mentor/placements` and `GET /api/edu-build/v1/mentor/placements/:id/logbook` — assigned mentor placement and logbook views.
 - `POST /api/edu-build/v1/mentor/logbook/:id/verify` — assigned mentor verification of submitted evidence.
+- `POST /api/edu-build/v1/me/assessment-submissions/:id/attachments` — student-owned PDF/JPEG/PNG evidence upload, private object storage, checksum and mandatory malware scan; attachments are accepted only while the submission is unmarked and its permitted submission window remains open.
+- `GET /api/edu-build/v1/me/assessment-attachments/:id` — ownership/assigned-assessor-gated, short-lived private attachment read URL.
+- `POST /api/edu-build/v1/staff/lessons/:id/media` — assigned lecturer/programme-manager lesson media upload (PDF/JPEG/PNG/MP4/MP3/WAV), private storage, checksum and mandatory scan; published lessons are immutable.
+- `GET /api/edu-build/v1/lesson-media/:id` — active-class student or authorised course-staff short-lived private read URL; raw object keys are never returned.
 - `GET /api/edu-build/v1/partner/dashboard` — partner organisation summary, active membership role, placement totals, pending logbook reviews and approved sites; partner scope is resolved from the authenticated user’s active membership.
 - `GET /api/edu-build/v1/partner/placements` — placements for the partner organisation; mentors see only their assigned placements, while partner administrators/coordinators see the organisation’s placements.
 - `GET /api/edu-build/v1/partner/sites` — partner-owned site register for partner administrators and placement coordinators.
