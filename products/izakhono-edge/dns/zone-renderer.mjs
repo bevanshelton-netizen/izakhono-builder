@@ -35,8 +35,18 @@ function publicIPv4(value) {
 }
 function escapeTxt(value) {
   const text = String(value);
-  if (!text || text.length > 1024 || /[\r\n\0]/.test(text)) fail('invalid TXT value');
-  return '"' + text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  if (!text || Buffer.byteLength(text,'utf8') > 4096 || /[\r\n\0]/.test(text)) fail('invalid TXT value');
+  const chunks = [];
+  let current = '';
+  for (const character of text) {
+    if (Buffer.byteLength(current + character,'utf8') > 255) {
+      chunks.push(current);
+      current = '';
+    }
+    current += character;
+  }
+  if (current) chunks.push(current);
+  return chunks.map(chunk => '"' + chunk.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(' ');
 }
 function publicIPv6(value) {
   if (isIP(value) !== 6) return false;
