@@ -178,7 +178,6 @@ async function sendUpstream(req, res, host, route, ip, key) {
     if (Array.isArray(value)) headers.set(name, value.join(', '));
     else if (value !== undefined) headers.set(name, value);
   }
-  headers.set('host', upstream.host);
   headers.set('x-forwarded-host', host);
   headers.set('x-forwarded-proto', 'https');
   headers.set('x-forwarded-for', ip);
@@ -195,7 +194,7 @@ async function sendUpstream(req, res, host, route, ip, key) {
     });
     const canCache = method === 'GET' && route.cacheSeconds > 0 && !req.headers.authorization && !req.headers.cookie && !response.headers.has('set-cookie') && !response.headers.has('vary') && response.status === 200;
     const type = response.headers.get('content-type') || '';
-    const cacheableType = /^(text\\/(css|javascript)|application\\/(javascript|wasm)|image\\/(png|jpeg|gif|webp|svg\\+xml)|font\\/|application\\/font)/i.test(type);
+    const cacheableType = type.startsWith('text/css') || type.startsWith('text/javascript') || type.startsWith('application/javascript') || type.startsWith('application/wasm') || type.startsWith('image/png') || type.startsWith('image/jpeg') || type.startsWith('image/gif') || type.startsWith('image/webp') || type.startsWith('image/svg+xml') || type.startsWith('font/') || type.startsWith('application/font');
     const cacheable = canCache && cacheableType && !/no-store|private/i.test(response.headers.get('cache-control') || '');
     const outHeaders = responseHeaders(response.headers);
     if (cacheable) outHeaders['cache-control'] = `public, max-age=${route.cacheSeconds}`;
