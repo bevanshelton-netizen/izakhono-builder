@@ -13,6 +13,16 @@ This is the institution-specific online campus for **EDU-BUILD INSTITUTE SHELTON
 
 The existing IZAKHONO Learning application is a separate product and is not reused as the EDU-BUILD institutional front door. EDU-BUILD must retain its own brand, institutional data and approval evidence.
 
+## Application software modules
+
+- `src/registry-fortress.mjs`: ES256 session verification using an injected trusted Registry JWKS provider, strict issuer/audience/time checks and mandatory FORTRESS revocation check. Role claims in tokens are ignored.
+- `src/identity.mjs`: resolves the verified subject against EDU-BUILD's own user directory; institutional role and account status come from EDU-BUILD PostgreSQL, not from browser input or token role claims. Provides least-privilege permission and self/assignment checks.
+- `src/postgres.mjs`: transaction-scoped PostgreSQL adapter. Begins a transaction, sets `app.tenant_id` and `app.user_id` using parameterised transaction-local `set_config`, and always commits/rolls back/releases the connection. Public catalogue queries enforce publication evidence and the separate regulated-programme approval gate; private evidence object keys are never returned.
+- `src/http.mjs`: framework-neutral API router for health, public catalogue/detail, authenticated identity, staff admissions listing/decisions and a disabled-by-default public admissions intake gate.
+- `tests/`: Node built-in tests for preview publication, identity, ES256/FORTRESS verification, PostgreSQL transaction scoping and API authorization.
+
+These are source-level modules with injected service boundaries. The production Registry JWKS fetcher, FORTRESS revocation connector, PostgreSQL pool, private object-store adapter and audited admissions service still need to be connected to verified IZAKHONO-owned services. The API is not live.
+
 ## First delivery slice
 
 1. Secure institutional identity and role mapping through IZAKHONO Registry/FORTRESS.
@@ -29,7 +39,7 @@ Classroom delivery, assessments, finance, student support, workplace placements,
 - **THOR / Native Builder:** application generation, owner previews, reviewed release artifacts.
 - **HOST / owned runtime:** serves the campus API and web application once an authorised runtime is available.
 - **IZAKHONO PostgreSQL:** authoritative EDU-BUILD domain records.
-- **Registry + FORTRESS:** authentication, institutional roles, tenant resolution and policy enforcement.
+- **Registry + FORTRESS:** session verification, revocation, institutional roles, tenant resolution and policy enforcement.
 - **EDGE:** API ingress and routing.
 - **FABRIC:** event/workflow integration between admissions, registry, classroom, finance and support.
 - **GUARDIAN:** health, security and operational monitoring.
@@ -40,13 +50,13 @@ No external database, identity provider, hosting platform or builder is required
 
 ## Database migration
 
-`migrations/001_core.sql` is a PostgreSQL migration draft. It is deliberately not applied automatically. It assumes the request authentication layer sets transaction-local `app.tenant_id` and `app.user_id` only after Registry/FORTRESS has verified the session and membership. Never take either value from request JSON, query parameters or browser storage.
+`migrations/001_core.sql` is a PostgreSQL migration draft. It is deliberately not applied automatically. The PostgreSQL adapter assumes the request authentication layer sets transaction-local `app.tenant_id` and `app.user_id` only after Registry/FORTRESS has verified the session and membership. Never take either value from request JSON, query parameters or browser storage.
 
 For every request:
-1. Authenticate with Registry/FORTRESS.
-2. Resolve the active EDU-BUILD membership server-side.
+1. Verify the ES256 session signature, issuer, audience, time claims and FORTRESS revocation status.
+2. Resolve the active EDU-BUILD membership and role from the institutional user table.
 3. Begin a database transaction.
-4. Set `SET LOCAL app.tenant_id = '<verified UUID>'` and `SET LOCAL app.user_id = '<verified UUID>'`.
+4. Set transaction-local tenant/user context with parameterised `set_config` calls.
 5. Execute parameterised queries.
 6. Commit or roll back.
 
@@ -68,4 +78,4 @@ Publication verification and regulatory approval are separate gates. Every publi
 
 ## Status
 
-The public website is a static preview; its catalogue feed is not yet connected to the institutional database. The database migration and API contracts are source artefacts only. Nothing here is merged, migrated, runtime-connected or deployed. Production readiness still requires migration review, Registry/FORTRESS adapters, RLS integration tests, private object-store adapter, backup/restore evidence, application/API tests, approved privacy documentation and an authorised IZAKHONO runtime.
+The public website is a static preview; its catalogue feed is not yet connected to the institutional database. Identity, authorization, PostgreSQL and API modules are source-level adapters with test coverage, but production service bindings are not connected. The database migration and API contracts are source artefacts only. Nothing here is merged, migrated, runtime-connected or deployed. Production readiness still requires an actual Registry/FORTRESS issuer and revocation adapter, a trusted JWKS source, PostgreSQL pool configuration, private object-store adapter, audited admissions service, backup/restore evidence, approved privacy documentation, full API/security tests and an authorised IZAKHONO runtime.
