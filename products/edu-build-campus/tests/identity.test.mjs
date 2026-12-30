@@ -109,7 +109,7 @@ test('inactive or mismatched institutional user is denied even with a valid iden
 test('role permissions are least-privilege and unknown roles have none', () => {
   assert.deepEqual(rolePermissions('student'), [
     'profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'assessment:read:self',
-    'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self',
+    'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self', 'finance:pay:self',
   ]);
   assert.equal(rolePermissions('unknown').length, 0);
   const principal = { userId: 'student-1', tenantId: TENANT, role: 'student' };
