@@ -52,7 +52,7 @@ services:
 
   edge-gateway:
     build:
-      context: ../izakhono-super-cloud/edge-gateway
+      context: ../izakhono-edge/gateway
     restart: unless-stopped
     environment:
       PORT: 8188
