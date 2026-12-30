@@ -2,6 +2,7 @@ name: EDU-BUILD Campus PostgreSQL Contract
 
 # Contract chain: core, classroom, student services, workplace partners and admissions conversion.
 # Latest contract scope includes scanned private lesson media and assessment attachments.
+# Current release includes student-facing lesson playback and assessment attachment workflows.
 
 on:
   pull_request:
