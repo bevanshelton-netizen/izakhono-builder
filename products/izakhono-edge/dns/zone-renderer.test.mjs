@@ -33,6 +33,7 @@ test('rejects invalid zones, single nameserver and out-of-zone owners', () => {
 
 test('rejects malformed record data and unsafe text', () => {
   assert.throws(()=>renderZone({...base,records:[{type:'A',name:'@',value:'127.0.0.1'}]}),/public IPv4/);
+  assert.throws(()=>renderZone({...base,records:[{type:'AAAA',name:'@',value:'::1'}]}),/public IPv6/);
   assert.throws(()=>renderZone({...base,records:[{type:'MX',name:'@',value:'mail.example.org',priority:-1}]}));
   assert.throws(()=>renderZone({...base,records:[{type:'TXT',name:'@',value:'bad\nrecord'}]}));
   assert.throws(()=>renderZone({...base,records:[{type:'CNAME',name:'www',value:'attacker.net'}]}));
