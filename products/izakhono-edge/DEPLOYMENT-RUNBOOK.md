@@ -54,14 +54,16 @@ Do not expose port 8188 publicly. Only the private HOST network and Caddy ingres
 
 ## 5. Activate DNS separately
 
-1. Verify tenant ownership by the EDGE TXT challenge.
-2. Produce a signed zone revision with monotonic revision and SOA serial.
-3. Render and validate the Knot zone file.
-4. Run the rollback-safe local Knot activation adapter.
-5. Verify the exact SOA serial from the primary authoritative server.
-6. Verify the same SOA/NS and intended records from the independent secondary.
-7. Verify public recursive resolvers over both UDP and TCP.
-8. Only then mark DNS live and allow owner-approved traffic cutover.
+1. Provision `EDGE_DNS_ADMIN_TOKEN` and `EDGE_DNS_PUBLIC_KEY_B64` through FORTRESS; do not commit either value.
+2. Build and start the optional owned authority services with `docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml up -d knot-authority edge-dns-agent`.
+3. Verify the Knot server and private agent health checks; do not publish the agent port.
+4. Verify tenant ownership by the EDGE TXT challenge.
+5. Produce a signed zone revision with monotonic revision and SOA serial.
+6. Submit the signed bundle to the private `edge-dns-agent` `/v1/zones/activate` endpoint. It registers the zone in Knot's persistent configuration, writes the signed zone file, checks and reloads it.
+7. Confirm the rollback-safe local Knot activation result and exact SOA serial from the primary authoritative server.
+8. Verify the same SOA/NS and intended records from the independent secondary.
+9. Verify public recursive resolvers over both UDP and TCP.
+10. Only then mark DNS live and allow owner-approved traffic cutover.
 
 A local Knot activation is not proof of two-server public DNS availability.
 
