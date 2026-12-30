@@ -77,6 +77,7 @@ export async function createStudentPaymentIntent({
   const externalTransactionId = 'EDU-' + crypto.randomUUID();
   const reservation = await repository.reservePaymentAttempt({
     tenantId,
+    userId: principal.userId,
     studentId: invoice.studentId,
     invoiceId,
     provider: 'ikhokha',
