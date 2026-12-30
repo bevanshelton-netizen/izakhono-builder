@@ -13,11 +13,13 @@ async function runTransaction(command,commands) {
   return new Promise((resolve,reject)=>{
     const child=spawn(command,[],{stdio:['pipe','pipe','pipe'],windowsHide:true});
     let stdout='',stderr='';
+    const timeout=setTimeout(()=>child.kill('SIGKILL'),15000);
     child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
     child.stdout.on('data',chunk=>{stdout+=chunk;});
     child.stderr.on('data',chunk=>{stderr+=chunk;});
     child.on('error',reject);
     child.on('close',code=>{
+      clearTimeout(timeout);
       if(code===0)resolve({stdout,stderr});
       else reject(new Error('knotc transaction failed ('+code+'): '+(stderr||stdout).slice(-2000)));
     });
