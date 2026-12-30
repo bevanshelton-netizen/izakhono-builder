@@ -86,9 +86,12 @@ async function reloadSignedConfigs() {
     }
     const verification = verifyEdgeConfig(config, bundle.signature, CONFIG_PUBLIC_KEY);
     if (!verification.valid) throw new Error('signed tenant configuration verification failed');
-    const previous = tenantRevisions.get(config.tenantId) || 0;
-    if (config.revision < previous) throw new Error('signed tenant configuration revision rollback rejected');
-    revisions.set(config.tenantId, config.revision);
+    const previous = tenantRevisions.get(config.tenantId);
+    const digest = bundle.signature?.digest;
+    if (previous && (config.revision < previous.revision || (config.revision === previous.revision && digest !== previous.digest))) {
+      throw new Error('signed tenant configuration revision rollback or same-revision mutation rejected');
+    }
+    revisions.set(config.tenantId, { revision: config.revision, digest });
     for (const item of config.routes) {
       const hostname = item.hostname.toLowerCase();
       if (next.has(hostname)) throw new Error('duplicate hostname in signed tenant configuration');
