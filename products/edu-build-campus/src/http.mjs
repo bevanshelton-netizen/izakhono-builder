@@ -187,6 +187,46 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, application: result }, 201);
       }
 
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/applications') {
+        if (!dependencies.admissionsEnabled || !dependencies.privacyNoticeVersion
+          || typeof dependencies.services?.createApplication !== 'function'
+          || typeof dependencies.services?.rateLimit !== 'function') {
+          return json({ ok: false, error: 'Digital admissions are not open yet.' }, 503);
+        }
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
+        }
+        const body = await readJson(request);
+        const applicantName = typeof body.applicant_name === 'string' ? body.applicant_name.trim() : '';
+        const applicantEmail = typeof body.applicant_email === 'string' ? body.applicant_email.trim().toLowerCase() : '';
+        const programmeCode = typeof body.programme_code === 'string' ? body.programme_code.trim() : '';
+        const intakeCode = typeof body.intake_code === 'string' ? body.intake_code.trim() : '';
+        if (!applicantName || applicantName.length > 160
+          || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(applicantEmail) || applicantEmail.length > 254
+          || !programmeCode || programmeCode.length > 80
+          || !intakeCode || intakeCode.length > 40) {
+          return json({ ok: false, error: 'Required application fields are invalid.' }, 400);
+        }
+        if (body.consent !== true || body.privacy_notice_version !== dependencies.privacyNoticeVersion) {
+          return json({ ok: false, error: 'Current privacy notice acknowledgement is required.' }, 400);
+        }
+        const limited = await dependencies.services.rateLimit({ request, scope: 'public-admissions-intake' });
+        if (!limited?.allowed) return json({ ok: false, error: 'Too many application attempts. Please try again later.' }, 429);
+        const result = await dependencies.services.createApplication({
+          tenantId: dependencies.tenantId,
+          idempotencyKey,
+          applicantName,
+          applicantEmail,
+          programmeCode,
+          intakeCode,
+          privacyNoticeVersion: dependencies.privacyNoticeVersion,
+          consent: true,
+        });
+        return json({ ok: true, application: result }, 201);
+      }
+
       if (request.method === 'GET' && url.pathname === API_ROOT + '/me') {
         const principal = await principalFor(request, dependencies);
         return json({
