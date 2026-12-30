@@ -132,3 +132,23 @@ test('forwarded client IP is used only with the private Caddy attestation', asyn
     await new Promise(resolve=>origin.close(resolve));
   }
 });
+
+test('public static assets are cached while cookie-bearing requests bypass shared cache', async () => {
+  const originPort=await freePort(), edgePort=await freePort();
+  let hits=0;
+  const origin=createServer((req,res)=>{hits++;res.writeHead(200,{'content-type':'application/javascript'});res.end('window.izakhono=true;');});
+  origin.listen(originPort,'127.0.0.1'); await once(origin,'listening');
+  let edge;
+  try {
+    edge=await startServer(edgePort,{EDGE_ROUTES_JSON:JSON.stringify({'site.example.test':{upstream:`http://127.0.0.1:${originPort}`,cacheSeconds:60}})});
+    const request=(headers={})=>fetch(edge.base+'/app.js',{headers:{host:'site.example.test',...headers}});
+    let r=await request(); assert.equal(r.status,200); await r.text();
+    r=await request(); assert.equal(r.headers.get('x-izakhono-cache'),'HIT'); await r.text();
+    assert.equal(hits,1,'public static asset is served from cache');
+    await request({cookie:'session=private'}); await request({cookie:'session=private'});
+    assert.equal(hits,3,'cookie-bearing requests bypass shared cache');
+  } finally {
+    if(edge) await stop(edge.child);
+    await new Promise(resolve=>origin.close(resolve));
+  }
+});
