@@ -1,4 +1,7 @@
 import {
+  PrivateDocumentError,
+} from './private-documents.mjs';
+import {
   IdentityError,
   assertPermission,
   resolveInstitutionPrincipal,
