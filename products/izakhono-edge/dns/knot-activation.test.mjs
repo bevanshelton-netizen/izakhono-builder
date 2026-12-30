@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { generateKeyPairSync } from 'node:crypto';
+import { signZoneBundle } from './zone-contract.mjs';
+import { activateSignedZone } from './knot-activation.mjs';
+
+const zone={schemaVersion:1,tenantId:'tenant_edge01',revision:1,createdAt:'2026-12-30T12:00:00.000Z',zone:'example.org',serial:2026123001,ttl:300,nameservers:['ns1.dns.example.org','ns2.dns.example.org'],records:[{type:'A',name:'@',value:'1.1.1.1',ttl:300}]};
+async function fixture(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'izakhono-knot-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));const keys=generateKeyPairSync('ed25519');return {...keys,zoneFile:path.join(dir,'zones','example.org.zone')};}
+
+test('activates a signed zone only after Knot check, reload and authoritative serial verification',async t=>{
+ const {privateKey,publicKey,zoneFile}=await fixture(t); const envelope=signZoneBundle(zone,privateKey); const calls=[];
+ const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async(cmd,args)=>calls.push([cmd,...args]),resolveSoa:async()=>({authoritative:true,serial:zone.serial,primary:'ns1.dns.example.org'})});
+ assert.equal(result.activated,true); assert.equal(result.externalSecondaryVerified,false);
+ assert.deepEqual(calls,[['knotc','zone-check','example.org'],['knotc','zone-reload','example.org']]);
+ assert.match(await fs.readFile(zoneFile,'utf8'),/1\.1\.1\.1/);
+});
+test('rolls back the previous zone file when Knot validation fails',async t=>{
+ const {privateKey,publicKey,zoneFile}=await fixture(t); await fs.mkdir(path.dirname(zoneFile),{recursive:true}); await fs.writeFile(zoneFile,'previous-zone');
+ const envelope=signZoneBundle(zone,privateKey);
+ const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async(cmd,args)=>{if(args[0]==='zone-check')throw new Error('syntax error');},resolveSoa:async()=>({authoritative:true,serial:zone.serial})});
+ assert.equal(result.activated,false); assert.equal(result.rolledBack,true);
+ assert.equal(await fs.readFile(zoneFile,'utf8'),'previous-zone');
+});
+test('rolls back when local authoritative SOA does not match the signed serial',async t=>{
+ const {privateKey,publicKey,zoneFile}=await fixture(t); await fs.mkdir(path.dirname(zoneFile),{recursive:true}); await fs.writeFile(zoneFile,'previous-zone');
+ const envelope=signZoneBundle(zone,privateKey);
+ const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async()=>{},resolveSoa:async()=>({authoritative:true,serial:zone.serial-1})});
+ assert.equal(result.reason,'local_authoritative_answer_mismatch');
+ assert.equal(await fs.readFile(zoneFile,'utf8'),'previous-zone');
+});
+test('refuses an invalid signature before touching the zone file',async t=>{
+ const {privateKey,publicKey,zoneFile}=await fixture(t); const envelope=signZoneBundle(zone,privateKey);
+ const result=await activateSignedZone({zone:{...zone,serial:zone.serial+1},envelope,publicKey,zoneFile,runCommand:async()=>{},resolveSoa:async()=>({authoritative:true,serial:zone.serial})});
+ assert.equal(result.reason,'invalid_signature');
+ await assert.rejects(fs.readFile(zoneFile,'utf8'),{code:'ENOENT'});
+});
