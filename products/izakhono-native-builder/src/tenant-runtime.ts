@@ -67,26 +67,26 @@ export async function createTenantScopedBuilderRuntime(
   // Customer identities cannot advance internal worker states or supply their
   // own requester/approver identity, tenant scope, or low-risk classification.
   const core: TenantScopedBuilderOperations = {
-    registerProject(input) {
+    async registerProject(input) {
       if (!mayWrite) throw forbidden();
-      return domain.registerProject({ ...input, tenantId: membership.tenant_id });
+      return await domain.registerProject({ ...input, tenantId: membership.tenant_id });
     },
-    requestBuild(input) {
+    async requestBuild(input) {
       if (!mayWrite) throw forbidden();
-      return domain.requestBuild({
+      return await domain.requestBuild({
         ...input,
         requestedBy: identity.id,
         risk: "external",
         ...(input.applicationKind ? { tenantId: membership.tenant_id } : { tenantId: undefined }),
       });
     },
-    approveJob(jobId) {
+    async approveJob(jobId) {
       if (!mayAdminister) throw forbidden();
-      return domain.approveJob(jobId, identity.id);
+      return await domain.approveJob(jobId, identity.id);
     },
-    cancel(jobId) {
+    async cancel(jobId) {
       if (!mayAdminister) throw forbidden();
-      return domain.cancel(jobId, identity.id);
+      return await domain.cancel(jobId, identity.id);
     },
   };
 
