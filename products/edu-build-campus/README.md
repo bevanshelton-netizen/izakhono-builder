@@ -1,0 +1,90 @@
+# EDU-BUILD Digital Campus — foundation
+
+This is the institution-specific online campus for **EDU-BUILD INSTITUTE SHELTON CAMPUSES**, a separate institution powered by IZAKHONO Infrastructure. EDU-BUILD's student records remain separate from IZAKHONO learner/customer records and from ECD360.
+
+## Public website preview
+
+`web/` contains a mobile-first, static institutional website preview. It is deliberately non-transactional:
+- no admissions or student account form is represented as live;
+- no personal documents, identity information or payments are collected;
+- the programme directory starts empty and displays only records that pass the publication evidence gate and, where applicable, the programme-specific regulatory approval gate;
+- enquiries open the institution's published contact email;
+- `web/privacy.html` explains the preview boundary and is not presented as the final legal privacy notice.
+
+The existing IZAKHONO Learning application is a separate product and is not reused as the EDU-BUILD institutional front door. EDU-BUILD must retain its own brand, institutional data and approval evidence.
+
+## Application software modules
+
+- `migrations/002_learning_classroom.sql`: online classroom schema for courses, modules, lessons, class cohorts, enrolment membership, lesson progress, assignments, rubric criteria/marks, assessment submissions, moderation evidence and course announcements. Database triggers gate course/lesson/assignment/cohort publication, verify programme/enrolment consistency, require active cohort membership for learning/assessment activity, enforce score/moderation rules and keep moderation events append-only.
+- `migrations/003_student_services.sql`: student invoices and line items, idempotent iKhokha payment attempts and allocations, append-only finance events, support cases/messages, approved workplace partners, placements and supervised logbook entries. It applies tenant RLS, constrains the payment provider to iKhokha, and keeps support/finance event history immutable.
+- `src/registry-fortress.mjs`: ES256 session verification using an injected trusted Registry JWKS provider, strict issuer/audience/time checks and mandatory FORTRESS revocation check. Role claims in tokens are ignored.
+- `src/identity.mjs`: resolves the verified subject against EDU-BUILD's own user directory; institutional role and account status come from EDU-BUILD PostgreSQL, not from browser input or token role claims. Provides least-privilege permission and self/assignment checks.
+- `src/postgres.mjs`: transaction-scoped PostgreSQL adapter with applicant document repository and student dashboard/enrolment/course-content/assignment/result read models, monotonic lesson-progress writes and transactional idempotent text-assessment submissions. Begins a transaction, sets `app.tenant_id` and `app.user_id` using parameterised transaction-local `set_config`, and always commits/rolls back/releases the connection. Includes institutional user lookup, applicant-owned application lookup, private document metadata/audit operations and a public catalogue query that enforces both publication and regulatory approval gates.
+- `src/minio-private-store.mjs`: native-fetch S3 SigV4 connector for IZAKHONO-owned MinIO, private-bucket provisioning assertion, HTTPS-only credentials (except loopback development), server-side encryption request, checksum validation, short-lived signed reads and private deletion.
+- `src/private-documents.mjs`: PDF/JPEG/PNG signature validation, 10 MB limit, mandatory malware scanning, application ownership/privacy acknowledgement checks, private object storage, transactional metadata/audit writes, orphan cleanup and short-lived private reads for the applicant or assigned admissions staff.
+- `src/ikhokha.mjs`: native-fetch iK Pay API connector with HMAC request signing, HTTPS-only checkout URLs, signed callback verification and independent provider status/amount confirmation before a payment can be treated as successful. Credentials are injected at runtime and never stored in source.
+- `src/finance.mjs`: student-owned exact-balance payment intent creation, idempotency reservation, checkout reuse and server-to-server callback processing.
+- `src/finance-postgres.mjs`: transactional invoice balance, idempotency reservation, payment-link attachment, failure, allocation, invoice status, finance-event and audit operations. Reservation and settlement lock the invoice before the payment attempt to keep payment races serialised.
+- `src/finance-services.mjs`: composes the PostgreSQL finance adapter and iKhokha gateway into the injected services consumed by the HTTP router.
+- `HOST-ROUTE-CONTRACT.md`: owned HOST/EDGE/FORTRESS routing, security headers, session, cache and production release gates.
+- `src/http.mjs`: framework-neutral API router for health, public catalogue/detail, authenticated identity, student finance summary/payment-intent routes, iKhokha callback route, staff admissions listing/decisions, private document upload/read routes and a disabled-by-default public admissions intake gate.
+- `tests/`: Node built-in tests for preview publication, identity, ES256/FORTRESS verification, PostgreSQL transaction scoping, API authorization, MinIO signing and private document access. SQL contract suites verify core tenant isolation, academic publication/assessment controls and student finance/support/workplace invariants. Node tests cover iKhokha HMAC and provider confirmation plus student payment idempotency and webhook orchestration.
+
+These are source-level modules with injected service boundaries. The production Registry JWKS fetcher, FORTRESS revocation connector, PostgreSQL pool, MinIO credentials/private-bucket provisioning, malware scanner and audited admissions service still need to be connected to verified IZAKHONO-owned services. The API is not live.
+
+## First delivery slice
+
+1. Secure institutional identity and role mapping through IZAKHONO Registry/FORTRESS.
+2. Public programme catalogue with explicit qualification/accreditation status.
+3. Online admissions, supporting-document metadata and application tracking.
+4. Student registry and institution-issued student numbers.
+5. Student dashboard read model.
+6. Append-only institutional audit events.
+
+Student finance now has source-level iKhokha, orchestration, PostgreSQL repository and HTTP route adapters, with CI contract tests. It still requires production credential/configuration wiring and an authorised runtime. Support and workplace learning have database foundations; their transactional services, staff/student workspaces, support case workflows, employer portal and logbook evidence upload remain to be implemented. The first classroom/assessment schema and student dashboard, course access, lesson-progress writes, assignments and released-result reads are implemented in repository/API source. Course authoring interfaces, lecturer/assessor workspaces and file-based assessment submissions, lecturer/assessor marking, rubric-entry and moderation workspaces remain to be completed.
+
+## Infrastructure contract
+
+- **THOR / Native Builder:** application generation, owner previews, reviewed release artifacts.
+- **HOST / owned runtime:** serves the campus API and web application once an authorised runtime is available.
+- **IZAKHONO PostgreSQL:** authoritative EDU-BUILD domain records.
+- **Registry + FORTRESS:** session verification, revocation, institutional roles, tenant resolution and policy enforcement.
+- **EDGE:** API ingress and routing.
+- **FABRIC:** event/workflow integration between admissions, registry, classroom, finance and support.
+- **GUARDIAN:** health, security and operational monitoring.
+- **PROVISIONER:** controlled tenant/database/object-store provisioning.
+- **Private object storage:** application documents and learning assets; the database stores object keys and checksums, never public document URLs.
+
+No external database, identity provider, hosting platform or builder is required by this design.
+
+## Database migration
+
+`migrations/001_core.sql` is a PostgreSQL migration draft. It is deliberately not applied automatically. The PostgreSQL adapter assumes the request authentication layer sets transaction-local `app.tenant_id` and `app.user_id` only after Registry/FORTRESS has verified the session and membership. Never take either value from request JSON, query parameters or browser storage.
+
+For every request:
+1. Verify the ES256 session signature, issuer, audience, time claims and FORTRESS revocation status.
+2. Resolve the active EDU-BUILD membership and role from the institutional user table.
+3. Begin a database transaction.
+4. Set transaction-local tenant/user context with parameterised `set_config` calls.
+5. Execute parameterised queries.
+6. Commit or roll back.
+
+The migration enables and forces row-level security on every tenant-owned table. A connection that omits the verified tenant context sees no tenant rows. Audit events reject updates and deletes. The database role used by the application must remain private to the trusted service tier; it must never be exposed to browsers or public clients. The runtime must resolve membership from a verified Registry/FORTRESS session on every request.
+
+## Accreditation and publication safety
+
+Publication verification and regulatory approval are separate gates. Every public listing requires a recorded publication evidence object, an authorised verifier and a verification timestamp. Formal qualifications, occupational qualifications and skills programmes additionally require current programme-specific approval evidence. Short courses and exam-preparation offerings may use `not_applicable` for formal accreditation where that is accurate, but they still require publication review. Institution registration, programme approval, delivery mode and assessment-centre authority remain distinct evidence items. Never infer approval from a provider relationship or from a programme title.
+
+## Student privacy
+
+- Store document object keys, not public URLs.
+- Do not expose application documents to lecturers or workplace mentors by default.
+- Student-facing reads must be scoped to the authenticated student.
+- Staff access must be scoped by explicit role and assignment.
+- Keep audit records append-only.
+- Do not place sensitive personal information in application logs.
+- Retention, POPIA notices, consent and deletion/archival policies must be approved before production.
+
+## Status
+
+The public website is a static preview; its catalogue feed is not yet connected to the institutional database. Identity, authorization, PostgreSQL, private MinIO, document service, iKhokha and finance modules are source-level adapters with tests. The core, online classroom and student-services migrations are source artefacts; disposable PostgreSQL CI is configured to validate them, but no IZAKHONO production migration or service binding has been applied. Nothing here is merged, migrated, runtime-connected or deployed. Production readiness still requires an actual Registry issuer/JWKS and FORTRESS revocation adapter, PostgreSQL pool configuration, provisioned private MinIO bucket and credentials, malware scanner, audited admissions service, backup/restore evidence, approved privacy documentation, full API/security tests and an authorised IZAKHONO runtime.
