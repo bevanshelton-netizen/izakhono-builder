@@ -340,7 +340,7 @@ test('staff decisions require role, same-origin, idempotency and a reason', asyn
   }));
   assert.equal(response.status, 200);
   assert.equal(decisionInput.tenantId, TENANT);
-  assert.equal(decisionInput.actorUserId, 'staff-1');
+  assert.equal(decisionInput.principal.userId, 'staff-1');
   assert.equal(decisionInput.applicationId, 'app-1');
 });
 
