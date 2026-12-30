@@ -49,8 +49,6 @@ try {
     IZAKHONO_FINALIZATION_PATH: finalizationPath,
     IZAKHONO_OWNED_NODE_OBSERVATION_ENDPOINT: "http://owned-node.test/observe",
     IZAKHONO_OWNED_NODE_OBSERVATION_TOKEN: "configured-token",
-    METRICOOL_OBSERVATION_ENDPOINT: "http://metricool.test/observe",
-    METRICOOL_OBSERVATION_TOKEN: "configured-token",
   };
 
   const first = await runMarketingOsStartupRecovery({ env, fetchImpl, ownerId: "runtime-startup-1" });
