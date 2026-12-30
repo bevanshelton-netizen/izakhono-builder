@@ -855,3 +855,52 @@ test('mentor workplace route verifies only through the mentor role service', asy
   const denied = await student.handle(new Request(API + '/mentor/placements'));
   assert.equal(denied.status, 403);
 });
+
+test('workplace evidence upload accepts raw file bytes only through same-origin authenticated route', async () => {
+  let received;
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    services: { async uploadWorkplaceEvidence(input) {
+      received = input;
+      return { entryId: input.entryId, hasEvidence: true };
+    } },
+  });
+  const pdf = new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31]);
+  const response = await student.handle(new Request(API + '/me/workplace-logbook/entry-1/evidence', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/pdf' },
+    body: pdf,
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(received.principal.userId, 'student-1');
+  assert.equal(received.entryId, 'entry-1');
+  assert.equal(received.mediaType, 'application/pdf');
+  assert.equal(received.bytes.byteLength, pdf.byteLength);
+  const crossOrigin = await student.handle(new Request(API + '/me/workplace-logbook/entry-1/evidence', {
+    method: 'POST',
+    headers: { origin: 'https://attacker.invalid', 'content-type': 'application/pdf' },
+    body: pdf,
+  }));
+  assert.equal(crossOrigin.status, 403);
+});
+
+test('workplace evidence read route delegates to owner and assigned-mentor policy', async () => {
+  let reads = 0;
+  const mentor = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'mentor-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'workplace_mentor', accountStatus: 'active' };
+    } },
+    services: { async createWorkplaceEvidenceRead(input) {
+      reads += 1;
+      assert.equal(input.principal.userId, 'mentor-1');
+      assert.equal(input.entryId, 'entry-1');
+      return { url: 'https://private.invalid/signed', expiresAt: '2026-12-30T00:01:00.000Z' };
+    } },
+  });
+  const response = await mentor.handle(new Request(API + '/mentor/logbook/entry-1/evidence'));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).document.url, 'https://private.invalid/signed');
+  assert.equal(reads, 1);
+});
