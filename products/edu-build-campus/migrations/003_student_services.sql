@@ -384,7 +384,7 @@ for each row execute function edu_build.guard_student_payment_attempt_update();
 
 -- Tenant isolation applies to every student-service table. Fine-grained
 -- student/staff ownership and assignment checks remain mandatory in API services.
-do $$
+do $edu$
 declare table_name text;
 begin
   foreach table_name in array array[
