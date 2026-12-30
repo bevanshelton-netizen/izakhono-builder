@@ -89,6 +89,11 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/004_workplace_partner_portal.sql
+      - name: Apply partner invitation lifecycle migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/007_partner_invitation_lifecycle.sql
       - name: Verify workplace partner portal contracts
         env:
           PGPASSWORD: postgres
