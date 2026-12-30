@@ -24,6 +24,8 @@ env:
   POSTGRES_PASSWORD: ci-postgres-password
   MINIO_ROOT_USER: ci-minio-admin
   MINIO_ROOT_PASSWORD: ci-minio-password
+  IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token-0123456789abcdef0123456789abcdef
+  IZAKHONO_MAIL_TENANTS_JSON: '{"izakhono":{"token":"ci-mail-api-token-0123456789abcdef0123456789abcdef","allowedFrom":["info@izakhono.africa"]}}'
   EDGE_ADMIN_TOKEN: ci-edge-admin-token
   EDGE_TRUSTED_PROXY_SECRET: ci-edge-proxy-secret
   EDGE_ROUTES_JSON: '{"izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]},"www.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
