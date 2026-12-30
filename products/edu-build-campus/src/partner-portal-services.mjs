@@ -5,9 +5,14 @@ import {
   listPartnerSites,
   listPartnerMembers,
   proposePartnerSite,
+  invitePartnerUser,
+  revokePartnerInvitation,
+  claimPartnerInvitation,
+  listPendingPartnerMemberships,
+  activatePartnerMembership,
 } from './partner-portal.mjs';
 
-export function createEduBuildPartnerPortalServices({ database, clock }) {
+export function createEduBuildPartnerPortalServices({ database, clock, notificationService, publicOrigin, sessionVerifier, registryDirectory, systemActorUserId }) {
   if (!database) throw new TypeError('EDU-BUILD partner portal requires the institutional PostgreSQL adapter.');
   const repository = new EduBuildPartnerPortalPostgres(database);
   return Object.freeze({
@@ -16,6 +21,22 @@ export function createEduBuildPartnerPortalServices({ database, clock }) {
     listPartnerSites: (input) => listPartnerSites({ ...input, repository }),
     listPartnerMembers: (input) => listPartnerMembers({ ...input, repository }),
     proposePartnerSite: (input) => proposePartnerSite({
+      ...input, repository, ...(clock ? { clock } : {}),
+    }),
+    invitePartnerUser: (input) => invitePartnerUser({
+      ...input, repository, publicOrigin,
+      deliverInvitation: notificationService?.sendPartnerInvitation?.bind(notificationService),
+      ...(clock ? { clock } : {}),
+    }),
+    revokePartnerInvitation: (input) => revokePartnerInvitation({
+      ...input, repository, ...(clock ? { clock } : {}),
+    }),
+    claimPartnerInvitation: (input) => claimPartnerInvitation({
+      ...input, repository, sessionVerifier, registryDirectory, systemActorUserId,
+      ...(clock ? { clock } : {}),
+    }),
+    listPendingPartnerMemberships: (input) => listPendingPartnerMemberships({ ...input, repository }),
+    activatePartnerMembership: (input) => activatePartnerMembership({
       ...input, repository, ...(clock ? { clock } : {}),
     }),
   });
