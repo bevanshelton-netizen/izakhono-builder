@@ -55,9 +55,15 @@ function renderCourses(courses) {
     const title = element('h3', '', course.title);
     const description = element('p', '', course.description || 'Open your course to view its learning modules.');
     const cohort = element('small', 'student-cohort', 'Cohort: ' + (course.group_code || 'Assigned'));
+    const percent = courseCompletion(course);
+    const progress = element('progress', 'student-course-progress');
+    progress.max = 100;
+    progress.value = percent;
+    progress.setAttribute('aria-label', 'Course completion ' + percent + ' percent');
+    const progressLabel = element('small', 'student-progress-label', percent + '% lesson completion');
     const link = element('a', 'student-course-link', 'Open course');
     link.href = './student-course.html?course=' + encodeURIComponent(course.course_code);
-    card.append(code, title, description, cohort, link);
+    card.append(code, title, description, cohort, progress, progressLabel, link);
     root.append(card);
   }
   const status = document.querySelector('#course-section-status');
