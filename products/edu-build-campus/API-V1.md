@@ -21,10 +21,6 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
 - `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
 
-## Planned routes (not yet implemented)
-
-- `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
-- `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
 - `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
 - `POST /api/edu-build/v1/staff/courses` — programme-manager course creation.
 - `POST /api/edu-build/v1/staff/courses/:courseId/staff` — programme-manager assignment of lecturer, assessor or moderator; institutional user role is checked.
@@ -38,6 +34,12 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/staff/assessments/:submissionId/mark` — assigned lecturer/assessor marking.
 - `POST /api/edu-build/v1/staff/assessments/:submissionId/moderate` — assigned moderator or quality-assurance moderation.
 - `POST /api/edu-build/v1/staff/assessments/:submissionId/release` — registrar/quality-assurance release after required moderation.
+
+## Planned routes (not yet implemented)
+
+- `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
+- `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
+
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
