@@ -82,6 +82,47 @@ test('admissions workspace denies student and only exposes staff service to auth
   assert.equal((await response.json()).code, 'ROLE_PERMISSION_DENIED');
 });
 
+test('admissions queue receives the verified institutional principal', async () => {
+  let input = null;
+  const f = makeApi({
+    services: { async listAdmissions(value) { input = value; return [{ id: 'app-1' }]; } },
+  });
+  const response = await f.handle(new Request(API + '/staff/admissions'));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).applications.length, 1);
+  assert.equal(input.principal.userId, 'staff-1');
+  assert.equal(input.tenantId, TENANT);
+});
+
+test('accepted application conversion requires same-origin and forwards idempotency key', async () => {
+  let input = null;
+  const f = makeApi({
+    services: { async convertAcceptedApplication(value) { input = value; return { studentNumber: 'EBI-2027-000001', alreadyConverted: false }; } },
+  });
+  const response = await f.handle(new Request(API + '/staff/applications/app-1/convert', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'idempotency-key': 'convert-app-0001' },
+  }));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).conversion.studentNumber, 'EBI-2027-000001');
+  assert.equal(input.applicationId, 'app-1');
+  assert.equal(input.idempotencyKey, 'convert-app-0001');
+  assert.equal(input.principal.userId, 'staff-1');
+});
+
+test('application conversion rejects cross-origin requests before calling the service', async () => {
+  let called = false;
+  const f = makeApi({
+    services: { async convertAcceptedApplication() { called = true; return {}; } },
+  });
+  const response = await f.handle(new Request(API + '/staff/applications/app-1/convert', {
+    method: 'POST',
+    headers: { origin: 'https://attacker.invalid', 'idempotency-key': 'convert-app-0002' },
+  }));
+  assert.equal(response.status, 403);
+  assert.equal(called, false);
+});
+
 test('admissions intake stays closed until privacy and transactional services are configured', async () => {
   const f = makeApi();
   const response = await f.handle(new Request(API + '/applications', {
