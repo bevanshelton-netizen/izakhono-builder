@@ -125,6 +125,30 @@ services:
       - ./runtime/authoritative-dns/db.izakhono.local:/zones/db.izakhono.local:ro
     networks: [izakhono]
 
+  fortress-signing:
+    profiles: ['fortress-signing']
+    build:
+      context: ../..
+      dockerfile: products/fortress-security/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      PORT: 8290
+      FORTRESS_SIGNING_BIND_HOST: 0.0.0.0
+      FORTRESS_SIGNING_API_TOKEN: \${FORTRESS_SIGNING_API_TOKEN:-}
+      FORTRESS_EDGE_DNS_SIGNING_KEY_ID: \${FORTRESS_EDGE_DNS_SIGNING_KEY_ID:-}
+      FORTRESS_EDGE_DNS_SIGNING_PRIVATE_KEY_B64: \${FORTRESS_EDGE_DNS_SIGNING_PRIVATE_KEY_B64:-}
+      FORTRESS_EDGE_DNS_SIGNING_PUBLIC_KEY_B64: \${FORTRESS_EDGE_DNS_SIGNING_PUBLIC_KEY_B64:-}
+    expose: ['8290']
+    networks: [izakhono]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8290/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
