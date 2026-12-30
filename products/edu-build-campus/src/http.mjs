@@ -5,6 +5,8 @@ import { EduBuildSupportError } from './support.mjs';
 import { EduBuildWorkplaceError } from './workplace.mjs';
 import { EduBuildPartnerPortalError } from './partner-portal.mjs';
 import { EduBuildAdmissionsConversionError } from './admissions-conversion.mjs';
+import { EduBuildAdmissionsIntakeError } from './admissions-intake.mjs';
+import { EduBuildRateLimitError } from './rate-limit-services.mjs';
 import { EduBuildLearningMediaError } from './learning-media.mjs';
 import {
   IdentityError,
@@ -1264,7 +1266,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
         }
         const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId, actorUserId: principal.userId,
+          principal, tenantId: principal.tenantId,
           applicationId: decodeURIComponent(decisionMatch[1]), idempotencyKey, decision, reason,
         });
         return json({ ok: true, application: result });
@@ -1272,7 +1274,7 @@ export function createEduBuildApi(dependencies) {
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError || error instanceof EduBuildWorkplaceError || error instanceof EduBuildPartnerPortalError || error instanceof EduBuildAdmissionsConversionError || error instanceof EduBuildLearningMediaError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError || error instanceof EduBuildWorkplaceError || error instanceof EduBuildPartnerPortalError || error instanceof EduBuildAdmissionsConversionError || error instanceof EduBuildLearningMediaError || error instanceof EduBuildAdmissionsIntakeError || error instanceof EduBuildRateLimitError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       if (error?.code === 'P0001' && DATABASE_POLICY_MESSAGES.has(error.message)) {
