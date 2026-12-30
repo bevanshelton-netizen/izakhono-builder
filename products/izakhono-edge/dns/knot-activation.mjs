@@ -21,7 +21,7 @@ async function runTransaction(command,commands) {
       if(code===0)resolve({stdout,stderr});
       else reject(new Error('knotc transaction failed ('+code+'): '+(stderr||stdout).slice(-2000)));
     });
-    child.stdin.end(commands.join('\\n')+'\\n');
+    child.stdin.end(commands.join('\n')+'\n');
   });
 }
 async function restore(file,previous) {
@@ -50,7 +50,6 @@ async function configureZone({runCommand,runTransaction,knotcPath,zone,zoneFile}
     if(path.resolve(confirmedFile)!==path.resolve(zoneFile))return {ok:false,reason:'zone_configuration_not_persisted'};
     return {ok:true,created:true};
   } catch(error) {
-    await runCommand(knotcPath,['conf-abort']).catch(()=>{});
     return {ok:false,reason:'zone_configuration_failed',detail:error instanceof Error?error.message:'unknown error'};
   }
 }
