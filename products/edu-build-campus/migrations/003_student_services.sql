@@ -216,6 +216,41 @@ create table if not exists edu_build.workplace_placements (
       or (approved_by is not null and approved_at is not null))
 );
 
+
+create or replace function edu_build.validate_workplace_placement()
+returns trigger language plpgsql as $edu$
+declare enrolled_student uuid; partner_state text; mentor_role text; mentor_state text;
+begin
+  select student_id into enrolled_student
+  from edu_build.enrolments
+  where tenant_id = new.tenant_id and id = new.enrolment_id;
+  if not found or enrolled_student <> new.student_id then
+    raise exception 'Workplace placement enrolment must belong to the same student.';
+  end if;
+  select partner_status into partner_state
+  from edu_build.workplace_partners
+  where tenant_id = new.tenant_id and id = new.partner_id;
+  if not found then raise exception 'Workplace partner was not found.'; end if;
+  if new.placement_status in ('approved','active','completed') and partner_state <> 'approved' then
+    raise exception 'Only an approved workplace partner may host an approved placement.';
+  end if;
+  if new.mentor_user_id is not null then
+    select role, account_status into mentor_role, mentor_state
+    from edu_build.users
+    where tenant_id = new.tenant_id and id = new.mentor_user_id;
+    if not found or mentor_role <> 'workplace_mentor' or mentor_state <> 'active' then
+      raise exception 'Placement mentor must be an active workplace mentor account.';
+    end if;
+  end if;
+  return new;
+end;
+$edu$;
+drop trigger if exists edu_build_workplace_placement_guard on edu_build.workplace_placements;
+create trigger edu_build_workplace_placement_guard
+before insert or update of enrolment_id, student_id, partner_id, mentor_user_id, placement_status
+on edu_build.workplace_placements
+for each row execute function edu_build.validate_workplace_placement();
+
 create table if not exists edu_build.workplace_logbook_entries (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null,
