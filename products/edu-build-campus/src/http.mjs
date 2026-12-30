@@ -10,6 +10,23 @@ import {
 const API_ROOT = '/api/edu-build/v1';
 const APPLICATION_DECISIONS = new Set(['accepted', 'conditionally_accepted', 'declined', 'documents_required']);
 
+const DATABASE_POLICY_MESSAGES = new Set([
+  'Course cannot be published until its programme is published.',
+  'Lesson cannot be published until its course is published.',
+  'Assignment cannot be published until its course is published.',
+  'A class group cannot open until its course is published.',
+  'Class membership requires an active or completed enrolment.',
+  'Class membership student and programme must match the enrolment and course.',
+  'Lesson progress requires published content and an active course membership.',
+  'Assessment submission requires an active course membership.',
+  'Assessment score cannot exceed the assignment maximum.',
+  'This assessment requires moderation before result release.',
+  'Rubric points cannot exceed the criterion maximum.',
+  'Only an authorised lecturer or programme manager can be assigned as course lecturer.',
+  'Only an authorised assessor or lecturer can be assigned as assessor.',
+  'Only quality assurance or an authorised assessor can be assigned as moderator.',
+]);
+
 function json(data, status = 200, headers = {}) {
   const result = new Headers(headers);
   result.set('content-type', 'application/json; charset=utf-8');
@@ -665,6 +682,12 @@ export function createEduBuildApi(dependencies) {
     } catch (error) {
       if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
+      }
+      if (error?.code === 'P0001' && DATABASE_POLICY_MESSAGES.has(error.message)) {
+        return json({ ok: false, error: error.message, code: 'POLICY_CONSTRAINT' }, 409);
+      }
+      if (error?.code === '23505' || error?.code === '23503' || error?.code === '23514') {
+        return json({ ok: false, error: 'The requested institutional change conflicts with an existing record or rule.', code: 'DATA_CONSTRAINT' }, 409);
       }
       return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
     }
