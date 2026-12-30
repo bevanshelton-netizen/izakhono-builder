@@ -167,7 +167,7 @@ test('partner invitation claim requires a matching verified Registry identity', 
   assert.equal(claim.identitySubject, 'registry-subject-1');
   assert.equal(claim.email, 'mentor@example.com');
   assert.equal(claim.tokenHash.length, 64);
-  assert.equal(claim.systemActorUserId, undefined);
+  assert.equal(claim.systemActorUserId, 'system-actor');
 });
 
 test('partner invitation claim rejects tenant mismatch and unverified email', async () => {
