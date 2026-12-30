@@ -90,7 +90,7 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
 if(process.argv[1]&&new URL(import.meta.url).pathname===path.resolve(process.argv[1])){
   const server=createAuthorityServer();
   const port=Number(process.env.PORT||8288);
-  server.listen(port,'0.0.0.0',()=>process.stdout.write('IZAKHONO EDGE DNS Authority Agent listening on '+port+'\n'));
+  server.listen(port,process.env.EDGE_DNS_BIND_HOST||'127.0.0.1',()=>process.stdout.write('IZAKHONO DNS Authority Agent listening on '+(process.env.EDGE_DNS_BIND_HOST||'127.0.0.1')+':'+port+'\n'));
   const stop=()=>server.close(()=>process.exit(0));
   process.on('SIGTERM',stop);process.on('SIGINT',stop);
 }
