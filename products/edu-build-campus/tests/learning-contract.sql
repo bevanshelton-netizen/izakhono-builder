@@ -1,3 +1,4 @@
+-- CI validation branch: exercise the complete EDU-BUILD PostgreSQL, Node, support and workplace contract suites.
 -- CI validation branch: exercise the complete EDU-BUILD PostgreSQL contract suite, including the latest student-service migration.
 -- EDU-BUILD online classroom, cohort and assessment contract tests.
 -- Runs after 001_core.sql, 002_learning_classroom.sql and tenant-isolation.sql.
