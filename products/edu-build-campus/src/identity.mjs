@@ -22,7 +22,7 @@ const ROLE_PERMISSIONS = Object.freeze({
   admissions_officer: ['application:read', 'application:decide', 'student:activate', 'document:verify', 'document:verify:assigned'],
   finance_officer: ['finance:read', 'finance:manage', 'student:read:finance'],
   programme_manager: ['programme:manage', 'course:manage', 'cohort:manage', 'class:manage:assigned', 'progress:read:programme'],
-  registrar: ['application:read', 'student:read', 'student:manage', 'enrolment:manage'],
+  registrar: ['application:read', 'student:read', 'student:manage', 'enrolment:manage', 'assessment:release'],
   quality_assurance: ['quality:read', 'quality:manage', 'publication:verify', 'course:publish', 'assignment:publish', 'assessment:moderate', 'assessment:release'],
   workplace_mentor: ['placement:read:assigned', 'logbook:verify:assigned'],
   administrator: [
@@ -30,10 +30,10 @@ const ROLE_PERMISSIONS = Object.freeze({
     'application:read', 'application:decide', 'student:activate', 'student:read',
     'student:manage', 'enrolment:manage', 'document:verify', 'document:verify:assigned', 'quality:read',
     'quality:manage', 'publication:verify', 'class:read:assigned',
-    'class:manage:assigned', 'learning:manage:assigned', 'progress:read:programme',
+    'class:manage:assigned', 'learning:manage:assigned', 'course:manage', 'course:manage:assigned', 'lesson:manage:assigned', 'assignment:manage:assigned', 'cohort:manage', 'course:publish', 'assignment:publish', 'progress:read:programme',
     'progress:read:assigned', 'support:manage:assigned', 'finance:read',
     'finance:manage', 'student:read:finance', 'assessment:read:assigned',
-    'assessment:grade:assigned', 'assessment:moderate:assigned',
+    'assessment:grade:assigned', 'assessment:moderate:assigned', 'assessment:moderate', 'assessment:release',
     'placement:read:assigned', 'logbook:verify:assigned',
   ],
 });
