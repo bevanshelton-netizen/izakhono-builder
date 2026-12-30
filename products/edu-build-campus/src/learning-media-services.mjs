@@ -20,7 +20,7 @@ export function createEduBuildLearningMediaServices({ database, objectStore, sca
       ...input, repository, objectStore, scanner, ...(clock ? { clock } : {}),
     }),
     createLessonMediaRead: (input) => createLessonMediaRead({
-      ...input, repository, objectStore,
+      ...input, repository, objectStore, ...(clock ? { clock } : {}),
     }),
   });
 }
