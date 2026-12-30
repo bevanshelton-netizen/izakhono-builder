@@ -119,7 +119,7 @@ export async function createWorkplaceEvidenceRead({
   if (typeof entryId !== 'string' || !entryId.trim() || entryId.length > 128) {
     throw new WorkplaceEvidenceError('A valid logbook entry reference is required.');
   }
-  const context = await repository.getWorkplaceEvidenceAccessContext({ tenantId, entryId });
+  const context = await repository.getWorkplaceEvidenceAccessContext({ tenantId, entryId, userId: principal.userId });
   if (!context || !context.evidenceObjectKey) {
     throw new WorkplaceEvidenceError('Private workplace evidence was not found.', 404, 'EVIDENCE_NOT_FOUND');
   }
