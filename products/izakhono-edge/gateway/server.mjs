@@ -174,7 +174,7 @@ async function sendUpstream(req, res, host, route, ip, key) {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
     const lower = name.toLowerCase();
-    if (['host','connection','content-length','transfer-encoding','proxy-authorization','proxy-connection','upgrade','x-forwarded-for','x-real-ip','forwarded'].includes(lower)) continue;
+    if (['host','connection','content-length','transfer-encoding','proxy-authorization','proxy-connection','upgrade','x-forwarded-for','x-real-ip','x-edge-trusted-proxy','forwarded'].includes(lower)) continue;
     if (Array.isArray(value)) headers.set(name, value.join(', '));
     else if (value !== undefined) headers.set(name, value);
   }
