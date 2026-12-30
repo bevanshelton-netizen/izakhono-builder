@@ -83,7 +83,7 @@ async function readBytes(request, maxBytes = 10 * 1024 * 1024) {
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
-        throw new IdentityError('Document exceeds the 10 MB limit.', 413, 'DOCUMENT_TOO_LARGE');
+        throw new IdentityError('File exceeds the ' + limitLabel + ' limit.', 413, 'DOCUMENT_TOO_LARGE');
       }
       chunks.push(value);
     }
