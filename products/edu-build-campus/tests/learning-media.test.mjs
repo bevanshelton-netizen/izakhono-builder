@@ -4,6 +4,7 @@ import {
   uploadAssessmentSubmissionAttachment,
   uploadLessonMediaAsset,
   createLessonMediaRead,
+  createAssessmentSubmissionAttachmentRead,
 } from '../src/learning-media.mjs';
 
 const student = { userId: 'student-1', tenantId: 'tenant-a', role: 'student' };
@@ -141,4 +142,23 @@ test('student lesson media read requires a published lesson and active class mem
     (error) => error.code === 'LESSON_MEDIA_ACCESS_DENIED',
   );
   assert.equal(f.calls.signed.length, 0);
+});
+
+test('student can read own assessment attachment through a short-lived audited link', async () => {
+  const f = stores();
+  const audit = [];
+  const repository = {
+    async getAssessmentAttachmentAccessContext() {
+      return { objectKey: 'edu-build/tenant-a/assessment/file-1', studentUserId: student.userId, assignedStaffUserIds: [] };
+    },
+    async recordPrivateMediaAccess(input) { audit.push(input); },
+  };
+  const result = await createAssessmentSubmissionAttachmentRead({
+    principal: student, tenantId: 'tenant-a', attachmentId: 'attachment-1',
+    repository, objectStore: f.objectStore,
+    clock: () => new Date('2026-12-30T12:00:00.000Z'),
+  });
+  assert.equal(result.url, 'https://private.invalid/signed');
+  assert.equal(audit[0].entityType, 'assessment_submission_attachment');
+  assert.equal(audit[0].entityId, 'attachment-1');
 });
