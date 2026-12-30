@@ -9,6 +9,7 @@ export function validateZoneBundle(zone) {
   if (zone.schemaVersion !== 1) errors.push('schemaVersion must be 1');
   if (typeof zone.tenantId !== 'string' || !ID.test(zone.tenantId)) errors.push('tenantId is invalid');
   if (!Number.isSafeInteger(zone.revision) || zone.revision < 1) errors.push('revision must be a positive safe integer');
+  if (!Number.isSafeInteger(zone.serial) || zone.serial < 1 || zone.serial > 0xffffffff) errors.push('serial must be a positive 32-bit SOA serial');
   if (typeof zone.createdAt !== 'string' || Number.isNaN(Date.parse(zone.createdAt))) errors.push('createdAt must be a valid timestamp');
   if (typeof zone.ownershipVerifiedAt !== 'string' || Number.isNaN(Date.parse(zone.ownershipVerifiedAt))) errors.push('ownershipVerifiedAt must be a verified timestamp');
   if (typeof zone.ownershipProofId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(zone.ownershipProofId)) errors.push('ownershipProofId must identify a verified ownership challenge');
