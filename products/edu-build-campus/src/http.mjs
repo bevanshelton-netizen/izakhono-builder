@@ -383,6 +383,7 @@ export function createEduBuildApi(dependencies) {
       const assessmentAttachmentRoute = url.pathname.match(new RegExp('^' + API_ROOT + '/me/assessment-submissions/([^/]+)/attachments$'));
       if (request.method === 'POST' && assessmentAttachmentRoute) {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'assessment:submit');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.uploadAssessmentSubmissionAttachment !== 'function') {
           return json({ ok: false, error: 'Private assessment attachment upload is not connected.' }, 503);
@@ -398,6 +399,7 @@ export function createEduBuildApi(dependencies) {
       const assessmentAttachmentRead = url.pathname.match(new RegExp('^' + API_ROOT + '/me/assessment-attachments/([^/]+)$'));
       if (request.method === 'GET' && assessmentAttachmentRead) {
         const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['assessment:read:self', 'assessment:read:assigned']);
         if (typeof dependencies.services?.createAssessmentSubmissionAttachmentRead !== 'function') {
           return json({ ok: false, error: 'Private assessment attachment access is not connected.' }, 503);
         }
@@ -409,6 +411,7 @@ export function createEduBuildApi(dependencies) {
       const lessonMediaUpload = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/lessons/([^/]+)/media$'));
       if (request.method === 'POST' && lessonMediaUpload) {
         const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['lesson:manage:assigned', 'course:manage']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.uploadLessonMediaAsset !== 'function') {
           return json({ ok: false, error: 'Private lesson media upload is not connected.' }, 503);
@@ -424,6 +427,7 @@ export function createEduBuildApi(dependencies) {
       const lessonMediaRead = url.pathname.match(new RegExp('^' + API_ROOT + '/lesson-media/([^/]+)$'));
       if (request.method === 'GET' && lessonMediaRead) {
         const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['learning:access', 'course:manage:assigned', 'course:manage']);
         if (typeof dependencies.services?.createLessonMediaRead !== 'function') {
           return json({ ok: false, error: 'Private lesson media access is not connected.' }, 503);
         }
