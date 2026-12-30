@@ -122,4 +122,185 @@ export class EduBuildPartnerPortalPostgres {
       return site;
     });
   }
+  async createPartnerInvitation({ tenantId, userId, email, partnerRole, tokenHash, expiresAt, createdAt }) {
+    return this.database.withTenantContext({ tenantId, userId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.workplace_partner_invitations
+           (tenant_id, partner_id, invited_email, partner_role, token_sha256,
+            invitation_status, expires_at, created_by, created_at)
+         SELECT $1, m.partner_id, $3, $4, $5, 'pending', $6, $2, $7
+         FROM edu_build.workplace_partner_memberships m
+         JOIN edu_build.workplace_partners p
+           ON p.tenant_id = m.tenant_id AND p.id = m.partner_id
+         WHERE m.tenant_id = $1 AND m.user_id = $2
+           AND m.membership_status = 'active' AND m.partner_role = 'partner_admin'
+           AND p.partner_status = 'approved'
+         RETURNING id, partner_id, expires_at`,
+        [tenantId, userId, email, partnerRole, tokenHash, expiresAt, createdAt],
+      );
+      const invitation = result.rows?.[0];
+      if (!invitation) throw new EduBuildDataError('Only an active administrator of an approved partner may invite partner users.',403,'PARTNER_INVITATION_SCOPE_DENIED');
+      const partner = await client.query(
+        `SELECT legal_name FROM edu_build.workplace_partners
+         WHERE tenant_id=$1 AND id=$2`,
+        [tenantId, invitation.partner_id],
+      );
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_invitation_created','workplace_partner_invitation',$3,$4::jsonb,$5)`,
+        [tenantId,userId,invitation.id,JSON.stringify({email,partnerRole}),createdAt],
+      );
+      return { ...invitation, partnerName: partner.rows?.[0]?.legal_name ?? 'EDU-BUILD workplace partner' };
+    });
+  }
+
+  async revokePartnerInvitation({ tenantId, userId, invitationId, revokedAt }) {
+    return this.database.withTenantContext({ tenantId, userId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.workplace_partner_invitations i
+         SET invitation_status='revoked'
+         WHERE i.tenant_id=$1 AND i.id=$3 AND i.invitation_status='pending'
+           AND EXISTS (
+             SELECT 1 FROM edu_build.workplace_partner_memberships m
+             WHERE m.tenant_id=i.tenant_id AND m.partner_id=i.partner_id
+               AND m.user_id=$2 AND m.partner_role='partner_admin'
+               AND m.membership_status='active'
+           )
+         RETURNING i.id`,
+        [tenantId,userId,invitationId],
+      );
+      if (!result.rows?.[0]) throw new EduBuildDataError('Pending partner invitation was not found in your organisation.',404,'PARTNER_INVITATION_NOT_FOUND');
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_invitation_revoked','workplace_partner_invitation',$3,'{}'::jsonb,$4)`,
+        [tenantId,userId,invitationId,revokedAt],
+      );
+      return { id: invitationId, invitationStatus: 'revoked' };
+    });
+  }
+
+  async claimPartnerInvitation({
+    tenantId, systemActorUserId, tokenHash, identitySubject, email, displayName, claimedAt,
+  }) {
+    return this.database.withTenantContext({ tenantId, userId: systemActorUserId }, async (client) => {
+      const found = await client.query(
+        `SELECT i.id, i.partner_id, i.invited_email, i.partner_role, i.created_by,
+                i.expires_at, p.legal_name
+         FROM edu_build.workplace_partner_invitations i
+         JOIN edu_build.workplace_partners p ON p.tenant_id=i.tenant_id AND p.id=i.partner_id
+         WHERE i.tenant_id=$1 AND i.token_sha256=$2
+           AND i.invitation_status='pending' AND i.expires_at > $3
+         FOR UPDATE OF i`,
+        [tenantId,tokenHash,claimedAt],
+      );
+      const invitation = found.rows?.[0];
+      if (!invitation) throw new EduBuildDataError('Partner invitation is invalid, expired or already used.',410,'PARTNER_INVITATION_UNAVAILABLE');
+      if (invitation.invited_email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+        throw new EduBuildDataError('The verified Registry email does not match the invited address.',403,'PARTNER_INVITATION_EMAIL_MISMATCH');
+      }
+      const role = invitation.partner_role === 'partner_admin'
+        ? 'workplace_partner_admin'
+        : invitation.partner_role === 'placement_coordinator'
+          ? 'workplace_partner_coordinator' : 'workplace_mentor';
+      const existing = await client.query(
+        `SELECT id, role, account_status, email FROM edu_build.users
+         WHERE tenant_id=$1 AND identity_subject=$2 FOR UPDATE`,
+        [tenantId,identitySubject],
+      );
+      let user = existing.rows?.[0];
+      if (user) {
+        if (user.role !== role || user.email.trim().toLowerCase() !== email.trim().toLowerCase()
+          || !['invited','active'].includes(user.account_status)) {
+          throw new EduBuildDataError('This Registry identity is already linked to a different institutional role or account.',409,'PARTNER_IDENTITY_CONFLICT');
+        }
+      } else {
+        const created = await client.query(
+          `INSERT INTO edu_build.users
+             (tenant_id, identity_subject, email, display_name, role, account_status, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,'invited',$6,$6)
+           RETURNING id, role, account_status, email`,
+          [tenantId,identitySubject,email,displayName,role,claimedAt],
+        );
+        user = created.rows?.[0];
+      }
+      const membership = await client.query(
+        `SELECT id, membership_status FROM edu_build.workplace_partner_memberships
+         WHERE tenant_id=$1 AND partner_id=$2 AND user_id=$3 FOR UPDATE`,
+        [tenantId,invitation.partner_id,user.id],
+      );
+      let membershipRecord = membership.rows?.[0];
+      if (membershipRecord && membershipRecord.membership_status !== 'invited' && membershipRecord.membership_status !== 'active') {
+        throw new EduBuildDataError('This partner membership is not eligible for invitation acceptance.',409,'PARTNER_MEMBERSHIP_NOT_ELIGIBLE');
+      }
+      if (!membershipRecord) {
+        const createdMembership = await client.query(
+          `INSERT INTO edu_build.workplace_partner_memberships
+             (tenant_id,partner_id,user_id,partner_role,membership_status,invited_by)
+           VALUES ($1,$2,$3,$4,'invited',$5)
+           RETURNING id, membership_status`,
+          [tenantId,invitation.partner_id,user.id,invitation.partner_role,invitation.created_by],
+        );
+        membershipRecord = createdMembership.rows?.[0];
+      }
+      await client.query(
+        `UPDATE edu_build.workplace_partner_invitations
+         SET invitation_status='accepted', accepted_by=$3, accepted_at=$4
+         WHERE tenant_id=$1 AND id=$2`,
+        [tenantId,invitation.id,user.id,claimedAt],
+      );
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_invitation_claimed','workplace_partner_membership',$3,$4::jsonb,$5)`,
+        [tenantId,user.id,membershipRecord.id,JSON.stringify({partnerId:invitation.partner_id,partnerRole:invitation.partner_role}),claimedAt],
+      );
+      return {
+        invitationId: invitation.id, membershipId: membershipRecord.id,
+        membershipStatus: membershipRecord.membership_status,
+        partnerName: invitation.legal_name, role: user.role,
+        awaitingInstitutionalActivation: membershipRecord.membership_status === 'invited',
+      };
+    });
+  }
+
+  async activatePartnerMembership({ tenantId, actorUserId, membershipId, activatedAt }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const found = await client.query(
+        `SELECT m.id,m.user_id,m.partner_role,m.membership_status,u.account_status
+         FROM edu_build.workplace_partner_memberships m
+         JOIN edu_build.users u ON u.tenant_id=m.tenant_id AND u.id=m.user_id
+         WHERE m.tenant_id=$1 AND m.id=$2 FOR UPDATE OF m,u`,
+        [tenantId,membershipId],
+      );
+      const membership = found.rows?.[0];
+      if (!membership) throw new EduBuildDataError('Partner membership was not found.',404,'PARTNER_MEMBERSHIP_NOT_FOUND');
+      if (membership.membership_status === 'active' && membership.account_status === 'active') {
+        return { id: membership.id, membershipStatus: 'active', alreadyActive: true };
+      }
+      if (membership.membership_status !== 'invited' || !['invited','active'].includes(membership.account_status)) {
+        throw new EduBuildDataError('Only an invited partner membership can be activated.',409,'PARTNER_MEMBERSHIP_NOT_INVITED');
+      }
+      await client.query(
+        `UPDATE edu_build.users SET account_status='active', updated_at=$3
+         WHERE tenant_id=$1 AND id=$2`,
+        [tenantId,membership.user_id,activatedAt],
+      );
+      await client.query(
+        `UPDATE edu_build.workplace_partner_memberships
+         SET membership_status='active', activated_by=$3, activated_at=$4, updated_at=$4
+         WHERE tenant_id=$1 AND id=$2`,
+        [tenantId,membershipId,actorUserId,activatedAt],
+      );
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_membership_activated','workplace_partner_membership',$3,'{}'::jsonb,$4)`,
+        [tenantId,actorUserId,membershipId,activatedAt],
+      );
+      return { id: membershipId, membershipStatus: 'active', alreadyActive: false };
+    });
+  }
+
 }
