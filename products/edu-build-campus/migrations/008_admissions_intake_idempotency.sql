@@ -20,7 +20,7 @@ create table if not exists edu_build.application_intake_requests (
   application_id uuid not null,
   created_at timestamptz not null default now(),
   unique (tenant_id, id),
-  unique (tenant_id, idempotency_key_sha256),
+  constraint application_intake_idempotency_uq unique (tenant_id, idempotency_key_sha256),
   foreign key (tenant_id, application_id)
     references edu_build.applications (tenant_id, id) on delete restrict
 );
@@ -34,7 +34,7 @@ create table if not exists edu_build.application_decision_requests (
   decision_by uuid not null,
   created_at timestamptz not null default now(),
   unique (tenant_id, id),
-  unique (tenant_id, idempotency_key_sha256),
+  constraint application_decision_idempotency_uq unique (tenant_id, idempotency_key_sha256),
   foreign key (tenant_id, application_id)
     references edu_build.applications (tenant_id, id) on delete restrict,
   foreign key (tenant_id, decision_by)
