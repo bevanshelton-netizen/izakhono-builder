@@ -137,11 +137,11 @@ function renderAssignments(assignments) {
           feedback.textContent = 'Enter your response before submitting.';
           return;
         }
-        const requestKey = await keyForSubmission(submissionText);
         textarea.disabled = true;
         button.disabled = true;
         feedback.textContent = 'Submitting your work…';
         try {
+          const requestKey = await keyForSubmission(submissionText);
           const response = await fetch(API_ROOT + '/me/assignments/' + encodeURIComponent(assignment.id) + '/submissions', {
             method: 'POST',
             credentials: 'same-origin',
