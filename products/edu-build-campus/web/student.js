@@ -225,6 +225,256 @@ function setCount(id, value) {
   if (node) node.textContent = String(value);
 }
 
+
+function formatHours(value) {
+  const hours = Number(value);
+  return Number.isFinite(hours) ? hours + ' hour' + (hours === 1 ? '' : 's') : '—';
+}
+
+async function postJson(path, payload) {
+  const response = await fetch(API_ROOT + path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error || 'The institutional service is unavailable.');
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+function serviceCard(title, detail, status) {
+  const card = element('article', 'student-service-card');
+  card.append(element('h3', '', title), element('p', '', detail));
+  if (status) card.append(element('span', 'student-status-pill', String(status).replaceAll('_', ' ')));
+  return card;
+}
+
+async function openSupportCase(caseId, subject) {
+  const root = document.querySelector('#support-conversation');
+  root.replaceChildren(element('p', 'student-empty', 'Loading your conversation…'));
+  try {
+    const data = await getJson('/me/support-cases/' + encodeURIComponent(caseId) + '/messages');
+    root.replaceChildren(element('h3', 'staff-subheading', subject || 'Support conversation'));
+    for (const message of data.messages ?? []) {
+      const bubble = element('article', 'student-message-bubble');
+      bubble.append(
+        element('small', '', (message.author_type === 'student' ? 'You' : 'EDU-BUILD support team') + ' · ' + formatCampusDate(message.created_at)),
+        element('p', '', message.message_body),
+      );
+      root.append(bubble);
+    }
+    const form = element('form', 'student-logbook-form');
+    const label = element('label', '', 'Your message');
+    const textarea = element('textarea', '', '');
+    textarea.name = 'message_body';
+    textarea.rows = 3;
+    textarea.maxLength = 20000;
+    textarea.required = true;
+    label.append(textarea);
+    const send = element('button', 'student-submit-button', 'Send message');
+    send.type = 'submit';
+    const feedback = element('p', 'student-submission-feedback', '');
+    form.append(label, send, feedback);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const messageBody = textarea.value.trim();
+      if (!messageBody) return;
+      send.disabled = true;
+      try {
+        await postJson('/me/support-cases/' + encodeURIComponent(caseId) + '/messages', { message_body: messageBody });
+        await openSupportCase(caseId, subject);
+      } catch (error) {
+        feedback.textContent = error.message || 'Your message could not be sent.';
+        send.disabled = false;
+      }
+    });
+    root.append(form);
+  } catch (error) {
+    root.replaceChildren(element('p', 'student-empty', error.message || 'This support conversation is unavailable.'));
+  }
+}
+
+function renderSupportCases(cases) {
+  const root = document.querySelector('#support-case-list');
+  if (!root) return;
+  root.replaceChildren();
+  if (!cases.length) {
+    showEmpty(root, 'You have not opened a support request yet.');
+    return;
+  }
+  for (const supportCase of cases) {
+    const card = serviceCard(
+      supportCase.subject,
+      supportCase.case_number + ' · ' + supportCase.category + ' · Updated ' + formatCampusDate(supportCase.updated_at || supportCase.created_at),
+      supportCase.case_status,
+    );
+    const actions = element('div', 'student-service-actions');
+    const open = element('button', 'student-submit-button', 'Open conversation');
+    open.type = 'button';
+    open.addEventListener('click', () => openSupportCase(supportCase.id, supportCase.subject));
+    actions.append(open);
+    card.append(actions);
+    root.append(card);
+  }
+}
+
+async function loadSupportWorkspace() {
+  const root = document.querySelector('#support-case-list');
+  if (!root) return;
+  try {
+    const data = await getJson('/me/support-cases');
+    renderSupportCases(data.cases ?? []);
+  } catch (error) {
+    showEmpty(root, error.status === 401 || error.status === 403
+      ? 'Sign in to view your private support requests.'
+      : 'Student support is not connected to this campus session yet.');
+  }
+  const form = document.querySelector('#support-case-form');
+  if (form && !form.dataset.bound) {
+    form.dataset.bound = 'true';
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const feedback = document.querySelector('#support-form-message');
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      if (feedback) feedback.textContent = 'Creating your request…';
+      try {
+        await postJson('/me/support-cases', {
+          category: String(data.get('category') || ''),
+          subject: String(data.get('subject') || '').trim(),
+        });
+        form.reset();
+        if (feedback) feedback.textContent = 'Your support request has been recorded.';
+        const result = await getJson('/me/support-cases');
+        renderSupportCases(result.cases ?? []);
+      } catch (error) {
+        if (feedback) feedback.textContent = error.message || 'Your request could not be created.';
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+}
+
+async function openWorkplacePlacement(placement) {
+  const root = document.querySelector('#workplace-logbook');
+  root.replaceChildren(element('p', 'student-empty', 'Loading your activity record…'));
+  try {
+    const data = await getJson('/me/workplace-placements/' + encodeURIComponent(placement.id) + '/logbook');
+    root.replaceChildren(element('h3', 'staff-subheading', 'Activity record · ' + (placement.placement_code || 'Placement')));
+    const entries = data.entries ?? [];
+    if (!entries.length) root.append(element('p', 'student-empty', 'No workplace activity has been submitted for this placement.'));
+    for (const entry of entries) {
+      const card = serviceCard(
+        formatCampusDate(entry.entry_date) + ' · ' + formatHours(entry.hours_claimed),
+        entry.activity_summary + (entry.mentor_comment ? ' · Mentor: ' + entry.mentor_comment : ''),
+        entry.entry_status,
+      );
+      if (entry.has_evidence) card.append(element('small', 'student-service-note', 'Private evidence is recorded for this entry. Access is controlled by the institution.'));
+      root.append(card);
+    }
+    if (['approved','active'].includes(placement.placement_status)) {
+      const form = element('form', 'student-logbook-form');
+      const dateLabel = element('label', '', 'Activity date');
+      const date = element('input', '', '');
+      date.type = 'date';
+      date.name = 'entry_date';
+      date.required = true;
+      date.max = new Date().toISOString().slice(0, 10);
+      dateLabel.append(date);
+      const hoursLabel = element('label', '', 'Hours completed');
+      const hours = element('input', '', '');
+      hours.type = 'number';
+      hours.name = 'hours_claimed';
+      hours.min = '0.25';
+      hours.max = '24';
+      hours.step = '0.25';
+      hours.required = true;
+      hoursLabel.append(hours);
+      const summaryLabel = element('label', '', 'Describe the supervised activity');
+      const summary = element('textarea', '', '');
+      summary.name = 'activity_summary';
+      summary.rows = 4;
+      summary.maxLength = 10000;
+      summary.required = true;
+      summaryLabel.append(summary);
+      const submit = element('button', 'student-submit-button', 'Submit activity record');
+      submit.type = 'submit';
+      const feedback = element('p', 'student-submission-feedback', '');
+      form.append(dateLabel, hoursLabel, summaryLabel, submit, feedback);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        try {
+          await postJson('/me/workplace-placements/' + encodeURIComponent(placement.id) + '/logbook', {
+            entry_date: date.value,
+            hours_claimed: Number(hours.value),
+            activity_summary: summary.value.trim(),
+          });
+          await openWorkplacePlacement(placement);
+        } catch (error) {
+          feedback.textContent = error.message || 'Your activity could not be submitted.';
+          submit.disabled = false;
+        }
+      });
+      root.append(form);
+      root.append(element('p', 'student-service-note', 'This form records activity details only. Supporting evidence upload will be enabled after the institution connects its private document service.'));
+    }
+  } catch (error) {
+    root.replaceChildren(element('p', 'student-empty', error.message || 'Your workplace activity record is unavailable.'));
+  }
+}
+
+function renderWorkplacePlacements(placements) {
+  const root = document.querySelector('#workplace-placement-list');
+  if (!root) return;
+  root.replaceChildren();
+  if (!placements.length) {
+    showEmpty(root, 'No approved workplace placement is assigned to your student record yet.');
+    return;
+  }
+  for (const placement of placements) {
+    const detail = [
+      placement.partner_name || 'Approved workplace partner',
+      placement.workplace_site_label || 'Workplace site to be confirmed',
+      (placement.starts_on ? formatCampusDate(placement.starts_on) : 'Start to be confirmed')
+        + ' – ' + (placement.ends_on ? formatCampusDate(placement.ends_on) : 'End to be confirmed'),
+      placement.required_hours ? formatHours(placement.required_hours) + ' required' : 'Hours to be confirmed',
+    ].join(' · ');
+    const card = serviceCard(placement.placement_code || 'Workplace placement', detail, placement.placement_status);
+    const open = element('button', 'student-submit-button', 'Open activity record');
+    open.type = 'button';
+    open.addEventListener('click', () => openWorkplacePlacement(placement));
+    card.append(element('div', 'student-service-actions'));
+    card.lastChild.append(open);
+    root.append(card);
+  }
+}
+
+async function loadWorkplaceWorkspace() {
+  const root = document.querySelector('#workplace-placement-list');
+  if (!root) return;
+  try {
+    const data = await getJson('/me/workplace-placements');
+    renderWorkplacePlacements(data.placements ?? []);
+  } catch (error) {
+    showEmpty(root, error.status === 401 || error.status === 403
+      ? 'Sign in to view your private workplace placement.'
+      : 'Workplace learning is not connected to this campus session yet.');
+  }
+}
+
+async function loadStudentServices() {
+  await Promise.allSettled([loadSupportWorkspace(), loadWorkplaceWorkspace()]);
+}
+
 export async function loadStudentCampus() {
   const message = document.querySelector('#student-message');
   try {
@@ -254,6 +504,7 @@ export async function loadStudentCampus() {
     renderResults(results);
     renderNotices(dashboard.announcements ?? []);
     if (message) message.textContent = '';
+    await loadStudentServices();
   } catch (error) {
     if (message) {
       message.textContent = error.status === 401 || error.status === 403
