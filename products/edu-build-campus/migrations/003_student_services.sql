@@ -335,8 +335,9 @@ for each row execute function edu_build.guard_student_invoice_status();
 create or replace function edu_build.guard_student_payment_attempt_insert()
 returns trigger language plpgsql as $
 begin
-  if new.payment_status <> 'created' or new.settled_at is not null then
-    raise exception 'New payment attempts must begin in the created state.';
+  if new.payment_status <> 'created' or new.settled_at is not null
+     or new.provider_reference is not null or new.checkout_reference is not null then
+    raise exception 'New payment attempts must begin in the created state without a provider link.';
   end if;
   return new;
 end;
