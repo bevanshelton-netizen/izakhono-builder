@@ -43,7 +43,7 @@ jobs:
           node --check products/izakhono-edge/gateway/server.mjs
           node --check products/izakhono-edge/dns/authority-server.mjs
       - name: Edge security and routing tests
-        run: node --test products/izakhono-edge/gateway/*.test.mjs products/izakhono-edge/dns/*.test.mjs
+        run: node --test products/izakhono-edge/gateway/*.test.mjs products/izakhono-edge/dns/*.test.mjs products/izakhono-edge/src/*.test.mjs
       - name: Validate DNS zone renderer syntax
         run: node --check products/izakhono-edge/dns/zone-renderer.mjs
       - name: Validate owned HOST ingress Compose
