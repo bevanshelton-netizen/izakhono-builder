@@ -30,6 +30,18 @@ begin
     select 1 from pg_constraint
     where conname='assessment_submission_attachments_sha256_check'
   ) then raise exception 'assessment attachment checksum constraint is required'; end if;
+  if not exists (
+    select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='edu_build' and c.relname='assessment_submission_attachments'
+      and t.tgname='edu_build_assessment_attachment_immutable' and not t.tgisinternal
+  ) then raise exception 'assessment attachment metadata immutability trigger is required'; end if;
+  if not exists (
+    select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='edu_build' and c.relname='lesson_media_assets'
+      and t.tgname='edu_build_lesson_media_immutable' and not t.tgisinternal
+  ) then raise exception 'lesson media metadata immutability trigger is required'; end if;
 end;
 $$;
 
