@@ -591,6 +591,45 @@ async function loadMentorOperations() {
   }
 }
 
+async function loadAdmissionsOperations() {
+  const section = document.querySelector('#admissions-operations');
+  if (!section) return;
+  section.hidden = false;
+  const root = document.querySelector('#staff-admissions-list');
+  root.replaceChildren();
+  try {
+    const data = await requestJson('/staff/admissions');
+    const applications = data.applications ?? [];
+    if (!applications.length) {
+      root.append(node('p', 'student-empty', 'No admissions applications are available in your authorised queue.'));
+      return;
+    }
+    for (const application of applications) {
+      const card = node('article', 'staff-service-card');
+      card.append(
+        node('h3', '', application.applicant_name || application.application_number || 'Applicant'),
+        node('p', '', [application.application_number, application.programme_title || application.programme_code, application.intake_code].filter(Boolean).join(' · ')),
+        node('span', 'student-status-pill', String(application.application_status || '').replaceAll('_', ' ')),
+      );
+      if (['accepted','conditionally_accepted'].includes(application.application_status)) {
+        card.append(button('Convert to student', async () => {
+          const idempotencyKey = crypto.randomUUID();
+          const result = await requestJson('/staff/applications/' + encodeURIComponent(application.id) + '/convert', {
+            method: 'POST',
+            headers: { 'Idempotency-Key': idempotencyKey },
+          });
+          const conversion = result.conversion || {};
+          showMessage('Student record issued: ' + (conversion.studentNumber || conversion.student_number || 'number pending') + '. Enrolment status: ' + (conversion.enrolmentStatus || conversion.enrolment_status || 'pending') + '.');
+          await loadAdmissionsOperations();
+        }));
+      }
+      root.append(card);
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'Admissions applications are unavailable.'));
+  }
+}
+
 async function loadStaffWorkspace() {
   try {
     const me = await requestJson('/me');
@@ -619,6 +658,7 @@ async function loadStaffWorkspace() {
       });
     }
     const tasks = [];
+    if (['admissions_officer','registrar','administrator'].includes(principal.role)) tasks.push(loadAdmissionsOperations());
     if (['academic_advisor','administrator'].includes(principal.role)) tasks.push(loadSupportOperations());
     if (['workplace_mentor','administrator'].includes(principal.role)) tasks.push(loadMentorOperations());
     if (['programme_manager','lecturer','assessor','quality_assurance','administrator'].includes(principal.role)) {
