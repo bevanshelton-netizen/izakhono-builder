@@ -25,7 +25,11 @@ function requireRuntimeAdapters({
     throw new TypeError('IZAKHONO private object storage adapter is required.');
   }
   if (!scanner || typeof scanner.scan !== 'function') throw new TypeError('IZAKHONO malware scanning adapter is required.');
-  if (!ikhokhaGateway) throw new TypeError('The approved iKhokha gateway adapter is required.');
+  if (!ikhokhaGateway || typeof ikhokhaGateway.createPaymentLink !== 'function'
+    || typeof ikhokhaGateway.verifyCallback !== 'function'
+    || typeof ikhokhaGateway.getPaymentStatus !== 'function') {
+    throw new TypeError('The approved iKhokha gateway adapter is required.');
+  }
   if (!notificationService || typeof notificationService.sendPartnerInvitation !== 'function') {
     throw new TypeError('IZAKHONO notification delivery adapter is required.');
   }
@@ -82,7 +86,8 @@ export function createEduBuildCampusRuntime({
     database,
     services,
     api: createEduBuildApi({
-      tenantId, privacyNoticeVersion, database, verifier, directory: database, services,
+      tenantId, privacyNoticeVersion, admissionsEnabled: true,
+      database, verifier, directory: database, services,
     }),
   });
 }
