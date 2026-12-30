@@ -206,3 +206,20 @@ export async function activatePartnerMembership({ principal, tenantId, membershi
     activatedAt: clock().toISOString(),
   });
 }
+
+export async function revokePartnerMembership({
+  principal, tenantId, membershipId, repository, clock = () => new Date(),
+}) {
+  assertTenantScope(principal, tenantId);
+  requireRepository(repository, 'revokePartnerMembership');
+  const partnerScoped = principal.role === 'workplace_partner_admin';
+  if (partnerScoped) {
+    assertPermission(principal, 'partner:manage:members');
+  } else {
+    assertPermission(principal, 'partner:activate:members');
+  }
+  return repository.revokePartnerMembership({
+    tenantId, actorUserId: principal.userId, membershipId,
+    revokedAt: clock().toISOString(), partnerScoped,
+  });
+}
