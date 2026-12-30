@@ -20,11 +20,22 @@ type OwnedDnsRecord = {
 
 function validIpv4(value: string): boolean {
   const parts = value.split('.');
-  return parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
+  if (parts.length !== 4 || !parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255)) return false;
+  const [a,b,c] = parts.map(Number);
+  if (a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
+      (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) return false;
+  return true;
 }
 function validIpv6(value: string): boolean {
-  try { return new URL('http://[' + value + ']/').hostname.length > 2; }
-  catch { return false; }
+  try {
+    const host = new URL('http://[' + value + ']/').hostname.slice(1, -1).toLowerCase();
+    const first = Number.parseInt(host.split(':')[0] || '0', 16);
+    return first >= 0x2000 && first <= 0x3fff &&
+      !host.startsWith('2001:db8:') && !host.startsWith('2002:') && !host.startsWith('2001:0:');
+  } catch { return false; }
 }
 
 /**
