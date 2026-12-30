@@ -8,7 +8,8 @@ values
  ('11111111-1111-4111-8111-111111111111','learning-student','learning-student@example.invalid','Learning Student','student','active'),
  ('11111111-1111-4111-8111-111111111111','learning-lecturer','learning-lecturer@example.invalid','Learning Lecturer','lecturer','active'),
  ('11111111-1111-4111-8111-111111111111','learning-assessor','learning-assessor@example.invalid','Learning Assessor','assessor','active'),
- ('11111111-1111-4111-8111-111111111111','learning-qa','learning-qa@example.invalid','Learning QA','quality_assurance','active');
+ ('11111111-1111-4111-8111-111111111111','learning-qa','learning-qa@example.invalid','Learning QA','quality_assurance','active'),
+ ('11111111-1111-4111-8111-111111111111','learning-registrar','learning-registrar@example.invalid','Learning Registrar','registrar','active');
 
 insert into edu_build.applications
  (tenant_id, application_number, applicant_user_id, applicant_email, applicant_name,
@@ -311,6 +312,7 @@ end;
 $$;
 grant usage on schema edu_build to edu_build_learning_test;
 grant select, insert on edu_build.courses to edu_build_learning_test;
+grant select on edu_build.programmes, edu_build.users to edu_build_learning_test;
 set role edu_build_learning_test;
 begin;
 select set_config('app.tenant_id','11111111-1111-4111-8111-111111111111',true);
@@ -331,9 +333,9 @@ begin
       (tenant_id, programme_id, course_code, title, created_by)
     values
       ('22222222-2222-4222-8222-222222222222',
-       (select id from edu_build.programmes where tenant_id='22222222-2222-4222-8222-222222222222' and programme_code='B-001'),
+       (select id from edu_build.programmes where tenant_id='11111111-1111-4111-8111-111111111111' and programme_code='A-002'),
        'B-CROSS','Cross-tenant course',
-       (select id from edu_build.users where tenant_id='22222222-2222-4222-8222-222222222222' and identity_subject='test-b'));
+       (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-student'));
     raise exception 'cross-tenant course insert unexpectedly succeeded';
   exception when insufficient_privilege then
     null;
