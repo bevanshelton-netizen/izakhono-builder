@@ -9,6 +9,7 @@ import { verifyEdgeConfig } from '../src/config-contract.mjs';
 
 const PORT = Number(process.env.PORT || 8188);
 const ADMIN_TOKEN = process.env.EDGE_ADMIN_TOKEN || '';
+const TRUSTED_PROXY_SECRET = process.env.EDGE_TRUSTED_PROXY_SECRET || '';
 const MAX_BODY_BYTES = Number(process.env.EDGE_MAX_BODY_BYTES || 2_097_152);
 const RATE_WINDOW_MS = Number(process.env.EDGE_RATE_WINDOW_MS || 60_000);
 const RATE_MAX = Number(process.env.EDGE_RATE_MAX || 240);
@@ -61,6 +62,10 @@ function json(res, status, value) {
 }
 function clientIp(req) {
   const remote = req.socket.remoteAddress || 'unknown';
+  if (TRUSTED_PROXY_SECRET && safeEqual(req.headers['x-edge-trusted-proxy'] || '', TRUSTED_PROXY_SECRET)) {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (net.isIP(forwarded)) return forwarded;
+  }
   return remote.startsWith('::ffff:') ? remote.slice(7) : remote;
 }
 async function reloadSignedConfigs() {
