@@ -122,7 +122,9 @@ test('lesson media upload is same-origin and requires an authenticated lecturer 
 
 test('private lesson media read returns only a short-lived signed document', async () => {
   let input = null;
+  const studentUser = { ...staffUser, id: 'student-1', role: 'student' };
   const f = makeApi({
+    directory: { async findByIdentity() { return studentUser; } },
     services: { async createLessonMediaRead(value) { input = value; return { url: 'https://private.invalid/signed', expiresAt: '2026-12-30T00:01:00.000Z' }; } },
   });
   const response = await f.handle(new Request(API + '/lesson-media/media-1'));
