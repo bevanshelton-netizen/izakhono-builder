@@ -264,8 +264,8 @@ create table if not exists edu_build.workplace_logbook_entries (
   hours_claimed numeric(6,2) not null check (hours_claimed > 0 and hours_claimed <= 24),
   evidence_object_key text,
   evidence_sha256 char(64),
-  evidence_media_type text check (evidence_media_type is null or evidence_media_type in ('application/pdf','image/jpeg','image/png')),
-  evidence_file_size_bytes integer check (evidence_file_size_bytes is null or evidence_file_size_bytes between 1 and 10485760),
+  evidence_media_type text,
+  evidence_file_size_bytes integer,
   evidence_uploaded_at timestamptz,
   entry_status text not null default 'submitted'
     check (entry_status in ('draft','submitted','verified','returned')),
