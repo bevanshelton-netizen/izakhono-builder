@@ -145,16 +145,28 @@ export class FileExecutionLeaseStore implements ExecutionLeaseStore {
   }
 
   private async readLease(path: string): Promise<ExecutionLease> {
-    try {
-      const value = JSON.parse(await readFile(join(path, "lease.json"), "utf8")) as ExecutionLease;
-      if (!value.key || !value.ownerId || !value.acquiredAt || !value.expiresAt) {
-        throw new Error("Invalid execution lease record");
+    // mkdir(path) is the atomic lock acquisition. The owner writes lease.json
+    // immediately afterwards, so a competing process can briefly observe the
+    // directory before its metadata file exists. Retry that publication window
+    // rather than treating normal contention as a lost lease.
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      try {
+        const value = JSON.parse(await readFile(join(path, "lease.json"), "utf8")) as ExecutionLease;
+        if (!value.key || !value.ownerId || !value.acquiredAt || !value.expiresAt) {
+          throw new Error("Invalid execution lease record");
+        }
+        return value;
+      } catch (error) {
+        if (codeOf(error) !== "ENOENT") throw error;
+        lastError = error;
+        await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      return value;
-    } catch (error) {
-      if (codeOf(error) === "ENOENT") throw new Error("Execution lease disappeared during coordination");
-      throw error;
     }
+    if (codeOf(lastError) === "ENOENT") {
+      throw new Error("Execution lease metadata was not published during coordination");
+    }
+    throw lastError;
   }
 }
 
