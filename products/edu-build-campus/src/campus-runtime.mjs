@@ -26,8 +26,9 @@ function requireRuntimeAdapters({
   }
   if (!scanner || typeof scanner.scan !== 'function') throw new TypeError('IZAKHONO malware scanning adapter is required.');
   if (!ikhokhaGateway || typeof ikhokhaGateway.createPaymentLink !== 'function'
-    || typeof ikhokhaGateway.verifyCallback !== 'function'
-    || typeof ikhokhaGateway.getPaymentStatus !== 'function') {
+    || typeof ikhokhaGateway.verifyWebhookSignature !== 'function'
+    || typeof ikhokhaGateway.verifySuccessfulPayment !== 'function'
+    || typeof ikhokhaGateway.fetchPaymentStatus !== 'function') {
     throw new TypeError('The approved iKhokha gateway adapter is required.');
   }
   if (!notificationService || typeof notificationService.sendPartnerInvitation !== 'function') {
