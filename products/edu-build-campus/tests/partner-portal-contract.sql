@@ -20,6 +20,7 @@ values
  ('11111111-1111-4111-8111-111111111111','partner-coordinator','partner-coord@example.invalid','Partner Coordinator','workplace_partner_coordinator','active'),
  ('11111111-1111-4111-8111-111111111111','partner-mentor','partner-mentor@example.invalid','Partner Mentor','workplace_mentor','active'),
  ('11111111-1111-4111-8111-111111111111','institution-admin','institution-admin@example.invalid','Institution Admin','administrator','active'),
+ ('11111111-1111-4111-8111-111111111111','partner-new-mentor','new-mentor@example.invalid','New Partner Mentor','workplace_mentor','invited'),
  ('22222222-2222-4222-8222-222222222222','partner-admin-b','partner-admin-b@example.invalid','Other Tenant Partner Admin','workplace_partner_admin','active'),
  ('22222222-2222-4222-8222-222222222222','institution-admin-b','institution-admin-b@example.invalid','Other Tenant Institution Admin','administrator','active');
 
@@ -50,6 +51,21 @@ insert into edu_build.workplace_partner_invitations
 values
  ('11111111-1111-4111-8111-111111111111',:'partner_id',
   'new-mentor@example.invalid','workplace_mentor',repeat('c',64),now()+interval '2 days',:'institution_admin');
+
+select id as new_partner_mentor from edu_build.users where identity_subject='partner-new-mentor' \gset
+update edu_build.workplace_partner_invitations
+set invitation_status='accepted',accepted_by=:'new_partner_mentor',accepted_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111' and token_sha256=repeat('c',64);
+insert into edu_build.workplace_partner_memberships
+ (tenant_id,partner_id,user_id,partner_role,membership_status,invited_by)
+values
+ ('11111111-1111-4111-8111-111111111111',:'partner_id',:'new_partner_mentor',
+  'workplace_mentor','invited',:'partner_admin');
+update edu_build.users set account_status='active'
+where tenant_id='11111111-1111-4111-8111-111111111111' and id=:'new_partner_mentor';
+update edu_build.workplace_partner_memberships
+set membership_status='active',activated_by=:'institution_admin',activated_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111' and user_id=:'new_partner_mentor';
 
 insert into edu_build.workplace_partner_sites
  (tenant_id,partner_id,site_code,site_name,site_status,created_by)
@@ -140,7 +156,7 @@ begin
   if not edu_build.current_user_is_partner_account() then
     raise exception 'partner identity helper did not recognise active partner account';
   end if;
-  if (select count(*) from edu_build.workplace_partner_memberships where partner_id=(select id from edu_build.workplace_partners where partner_code='PARTNER-PORTAL-001')) <> 3 then
+  if (select count(*) from edu_build.workplace_partner_memberships where partner_id=(select id from edu_build.workplace_partners where partner_code='PARTNER-PORTAL-001')) <> 4 then
     raise exception 'partner membership rows are not tenant-visible';
   end if;
   if (select count(*) from edu_build.workplace_placements where partner_id=(select id from edu_build.workplace_partners where partner_code='PARTNER-PORTAL-001')) <> 1 then
