@@ -10,7 +10,7 @@ const catalogue = JSON.parse(await readFile(new URL('../web/catalogue.json', imp
 test('public preview identifies EDU-BUILD as an online-first institution', () => {
   assert.match(html, /EDU-BUILD Institute Shelton Campuses/);
   assert.match(html, /online-first learning/i);
-  assert.match(html, /info@edubuildshelton\.org\.za/);
+  assert.ok(html.includes('info@edubuildshelton.org.za'));
 });
 
 test('preview does not invent or publish unverified programme offerings', () => {
@@ -28,13 +28,9 @@ test('application and student account capture are not falsely presented as live'
 test('catalogue renderer filters out unpublished or unverified records', () => {
   const root = { children: [], replaceChildren() { this.children = []; }, append(node) { this.children.push(node); } };
   const originalDocument = globalThis.document;
-  const elements = [];
   globalThis.document = {
-    querySelector() { return root; },
     createElement(tag) {
-      const element = { tag, children: [], className: '', textContent: '', append(...nodes) { this.children.push(...nodes); } };
-      elements.push(element);
-      return element;
+      return { tag, children: [], className: '', textContent: '', append(...nodes) { this.children.push(...nodes); } };
     }
   };
   try {
@@ -42,7 +38,7 @@ test('catalogue renderer filters out unpublished or unverified records', () => {
       { title: 'Unapproved qualification', public_status: 'published', approval_state: 'pending' },
       { title: 'Draft course', public_status: 'draft', approval_state: 'not_applicable' },
       { title: 'Verified short course', public_status: 'published', approval_state: 'verified_approved', description: 'Public information' }
-    ]);
+    ], root);
     assert.equal(root.children.length, 1);
     assert.equal(root.children[0].children[0].textContent, 'Verified short course');
   } finally {
@@ -51,13 +47,7 @@ test('catalogue renderer filters out unpublished or unverified records', () => {
 });
 
 test('catalogue renderer keeps the empty-state when no verified offerings exist', () => {
-  const originalDocument = globalThis.document;
-  const root = { children: [], replaceChildren() { this.children = []; }, append(node) { this.children.push(node); } };
-  globalThis.document = { querySelector() { return root; }, createElement() { throw new Error('No card should be created'); } };
-  try {
-    renderCatalogue([{ title: 'Pending', public_status: 'published', approval_state: 'pending' }]);
-    assert.equal(root.children.length, 0);
-  } finally {
-    globalThis.document = originalDocument;
-  }
+  const root = { children: [], replaceChildren() { this.children = []; }, append() { throw new Error('No card should be appended'); } };
+  renderCatalogue([{ title: 'Pending', public_status: 'published', approval_state: 'pending' }], root);
+  assert.equal(root.children.length, 0);
 });
