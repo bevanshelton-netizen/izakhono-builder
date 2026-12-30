@@ -24,4 +24,6 @@ test('rejects tampered signatures and non-monotonic revisions',async t=>{
  assert.equal((await publishSignedZone({zone:altered,envelope,publicKey,outputDir:dir})).reason,'invalid_signature');
  await publishSignedZone({zone:base,envelope,publicKey,outputDir:dir});
  assert.equal((await publishSignedZone({zone:base,envelope,publicKey,outputDir:dir})).reason,'revision_not_newer');
+ const staleSerial={...base,revision:2}; const staleEnvelope=signZoneBundle(staleSerial,privateKey);
+ assert.equal((await publishSignedZone({zone:staleSerial,envelope:staleEnvelope,publicKey,outputDir:dir})).reason,'serial_not_newer');
 });
