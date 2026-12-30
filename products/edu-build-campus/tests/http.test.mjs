@@ -367,3 +367,25 @@ test('student assignments and released results are role-gated and user-scoped', 
   const results = await f.handle(new Request(API + '/me/results'));
   assert.equal((await results.json()).results.length, 1);
 });
+
+
+test('lesson progress endpoint rejects malformed progress values', async () => {
+  let called = false;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async updateStudentLessonProgress() { called = true; return {}; },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/lessons/lesson-1/progress', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ progress_percent: 'fifty', last_position_seconds: -1 }),
+  }));
+  assert.equal(response.status, 400);
+  assert.equal(called, false);
+});
