@@ -46,6 +46,44 @@ function sameOrigin(req: Request, url: URL): boolean {
   return req.headers.get("sec-fetch-site") !== "cross-site";
 }
 
+/** Reads JSON with a hard streaming byte limit; Content-Length alone is untrusted. */
+async function readJsonBody(
+  req: Request,
+  maxBytes: number,
+): Promise<{ ok: true; value: any } | { ok: false; status: 400 | 413 }> {
+  const declaredLength = req.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^\\d+$/.test(declaredLength)) return { ok: false, status: 400 };
+    if (Number(declaredLength) > maxBytes) return { ok: false, status: 413 };
+  }
+  if (!req.body) return { ok: false, status: 400 };
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false, status: 413 };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { ok: true, value: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
+  } catch {
+    try { await reader.cancel(); } catch { /* stream already closed */ }
+    return { ok: false, status: 400 };
+  }
+}
+
 function sessionCookie(token: string, maxAge: number): string {
   return `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 }
@@ -93,10 +131,9 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
     if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
       return json({ ok: false, error: "JSON request body required." }, 415);
     }
-    const declaredLength = Number(req.headers.get("content-length") || "0");
-    if (declaredLength > 4096) return json({ ok: false, error: "Request body too large." }, 413);
-    let body: any;
-    try { body = await req.json(); } catch { return json({ ok: false, error: "Invalid request body." }, 400); }
+    const parsed = await readJsonBody(req, 4096);
+    if (!parsed.ok) return json({ ok: false, error: parsed.status === 413 ? "Request body too large." : "Invalid request body." }, parsed.status);
+    const body = parsed.value;
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase().slice(0, 254) : "";
     const password = typeof body?.password === "string" ? body.password : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length > 128 || !password) {
@@ -167,10 +204,9 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
     if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
       return json({ ok: false, error: "JSON request body required." }, 415);
     }
-    const declaredLength = Number(req.headers.get("content-length") || "0");
-    if (declaredLength > 4096) return json({ ok: false, error: "Request body too large." }, 413);
-    let body: any;
-    try { body = await req.json(); } catch { return json({ ok: false, error: "Invalid request body." }, 400); }
+    const parsed = await readJsonBody(req, 4096);
+    if (!parsed.ok) return json({ ok: false, error: parsed.status === 413 ? "Request body too large." : "Invalid request body." }, parsed.status);
+    const body = parsed.value;
     const name = typeof body?.name === "string" ? body.name.trim().slice(0, 120) : "";
     if (!name) return json({ ok: false, error: "Tenant name is required." }, 400);
     try {
