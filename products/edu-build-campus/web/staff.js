@@ -253,6 +253,19 @@ function renderCourseActions(root, course, modules, assignments, cohorts) {
     row.append(node('span', '', cohort.group_code));
     row.append(node('small', 'student-status-pill', cohort.group_status));
     root.append(row);
+    if (['programme_manager','registrar','administrator'].includes(principal?.role)) {
+      const membershipForm = formWithFields('staff-form staff-nested-form', [
+        field('Student record ID', 'student_id', '', 'text', true),
+        field('Enrolment record ID', 'enrolment_id', '', 'text', true),
+      ], 'Invite student to cohort', async (data) => {
+        await post('/staff/cohorts/' + encodeURIComponent(cohort.id) + '/memberships', {
+          student_id: value(data, 'student_id'),
+          enrolment_id: value(data, 'enrolment_id'),
+        });
+        showMessage('Student cohort invitation recorded.');
+      });
+      root.append(membershipForm);
+    }
   }
 
   if (['programme_manager','lecturer','administrator'].includes(principal?.role)) {
