@@ -185,3 +185,46 @@ test('document access context returns ownership and assigned reviewer without pu
   });
   assert.equal(Object.hasOwn(context.document, 'url'), false);
 });
+
+
+test('student dashboard read model queries only the authenticated student and published learning data', async () => {
+  const calls = [];
+  const responses = [
+    { rows: [{ id: 'student-1', student_number: 'EB-2027-0001', student_status: 'active', admission_date: '2027-01-15' }] },
+    { rows: [{ id: 'enrolment-1', programme_code: 'SC-001' }] },
+    { rows: [{ id: 'course-1', course_code: 'SC-001-A', total_lessons: 4, completed_lessons: 2 }] },
+    { rows: [{ id: 'assignment-1', submission_status: 'not_submitted' }] },
+    { rows: [{ id: 'result-1', score: '80.00' }] },
+    { rows: [{ id: 'notice-1', title: 'Welcome' }] },
+  ];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
+      if (sql.includes('set_config')) return { rows: [] };
+      return responses.shift() ?? { rows: [] };
+    },
+    release() {},
+  };
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const dashboard = await db.getStudentDashboard({ tenantId: 'institution-tenant', userId: 'student-1' });
+  assert.equal(dashboard.student.studentNumber, 'EB-2027-0001');
+  assert.equal(dashboard.enrolments.length, 1);
+  assert.equal(dashboard.courses.length, 1);
+  assert.equal(dashboard.upcomingAssignments.length, 1);
+  assert.equal(dashboard.releasedResults.length, 1);
+  assert.equal(dashboard.announcements.length, 1);
+  const studentQuery = calls.find((call) => call.sql.includes('FROM edu_build.students'));
+  assert.deepEqual(studentQuery.values, ['institution-tenant', 'student-1']);
+  for (const call of calls.filter((item) => item.sql.includes('FROM edu_build.class_memberships') || item.sql.includes('FROM edu_build.assessment_submissions') || item.sql.includes('FROM edu_build.course_announcements'))) {
+    assert.deepEqual(call.values, ['institution-tenant', 'student-1']);
+  }
+});
+
+test('student dashboard returns no record for an identity without an active institutional student row', async () => {
+  const f = poolFixture({ rows: [] });
+  const db = new EduBuildPostgres(f.pool);
+  const result = await db.getStudentDashboard({ tenantId: 'institution-tenant', userId: 'not-a-student' });
+  assert.equal(result, null);
+  assert.equal(f.calls.at(-1).sql, 'COMMIT');
+});
