@@ -575,6 +575,19 @@ export function createEduBuildApi(dependencies) {
         return group ? json({ ok: true, cohort: group }, 201) : json({ ok: false, error: 'Cohort could not be created.' }, 403);
       }
 
+      const cohortOpenMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/cohorts/([^/]+)/open$'));
+      if (request.method === 'POST' && cohortOpenMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['cohort:manage', 'course:manage:assigned']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.activateClassGroup !== 'function') return json({ ok: false, error: 'Cohort activation service is not connected.' }, 503);
+        const group = await dependencies.database.activateClassGroup({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          classGroupId: decodeURIComponent(cohortOpenMatch[1]),
+        });
+        return group ? json({ ok: true, cohort: group }) : json({ ok: false, error: 'Cohort cannot be opened until its course is published and the actor is assigned.' }, 409);
+      }
+
       const cohortMembershipMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/cohorts/([^/]+)/memberships$'));
       if (request.method === 'POST' && cohortMembershipMatch) {
         const principal = await principalFor(request, dependencies);
@@ -591,6 +604,20 @@ export function createEduBuildApi(dependencies) {
           studentId: body.student_id, enrolmentId: body.enrolment_id,
         });
         return membership ? json({ ok: true, membership }, 201) : json({ ok: false, error: 'Student enrolment or cohort could not be matched.' }, 409);
+      }
+
+      const membershipActivateMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/cohorts/([^/]+)/memberships/([^/]+)/activate$'));
+      if (request.method === 'POST' && membershipActivateMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['cohort:manage', 'enrolment:manage']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.activateClassMembership !== 'function') return json({ ok: false, error: 'Cohort membership activation is not connected.' }, 503);
+        const membership = await dependencies.database.activateClassMembership({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          classGroupId: decodeURIComponent(membershipActivateMatch[1]),
+          membershipId: decodeURIComponent(membershipActivateMatch[2]),
+        });
+        return membership ? json({ ok: true, membership }) : json({ ok: false, error: 'Membership requires an open cohort and a valid active enrolment.' }, 409);
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/assessments/submissions') {
