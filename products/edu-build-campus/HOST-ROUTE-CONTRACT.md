@@ -7,7 +7,7 @@ This is the release contract for the IZAKHONO-owned HOST/EDGE/FORTRESS integrati
 | Route | Handler | Access |
 |---|---|---|
 | `/`, `/index.html`, `/privacy.html` | EDU-BUILD public static site | Public |
-| `/student.html`, `/student-course.html` | EDU-BUILD student static client | Page assets may be served, but all personal data and learning content require an authenticated API session |
+| `/student.html`, `/student-course.html`, `/staff.html` | EDU-BUILD student and staff static clients | Page assets may be served, but all personal data and learning content require an authenticated API session and role/assignment checks |
 | `/api/edu-build/v1/*` | `src/http.mjs` API adapter | Registry/FORTRESS session required except public health and approved public catalogue |
 | `/auth/*` | IZAKHONO Registry/FORTRESS | Not implemented in this product; use the existing owned identity service |
 
