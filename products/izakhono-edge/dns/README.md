@@ -1,0 +1,28 @@
+# IZAKHONO EDGE DNS
+
+Native DNS zone compiler for the IZAKHONO authoritative DNS plane.
+
+The renderer converts a validated, tenant-scoped zone revision into a deterministic Knot-compatible zone file. It emits SOA and NS records from the zone control record and supports A, AAAA, CNAME, MX, TXT, CAA and SRV records.
+
+## Security and safety
+
+- A zone must be a fully qualified domain name.
+- At least two distinct authoritative nameservers are required in the generated zone.
+- Record owners must remain inside the zone.
+- Record types, TTLs, MX/CAA/SRV fields and target names are validated.
+- TXT values are quoted and escaped.
+- No DNS change is published by the renderer itself. It produces a candidate artifact for the signed configuration publisher and authoritative Knot deployment adapter.
+- Public delegation remains blocked until both nameservers are independently reachable over UDP and TCP 53 and external resolver evidence passes.
+
+## Deployment path
+
+1. Verify zone ownership through the EDGE TXT challenge service.
+2. Validate records and create an immutable signed zone revision.
+3. Render a candidate zone file with this compiler.
+4. Run Knot zone syntax/semantic validation.
+5. Publish the file atomically to the configured authoritative DNS service.
+6. Reload the zone and verify SOA/NS/record answers from both nameservers.
+7. Verify from independent public recursive resolvers.
+8. Only then mark DNS publication verified and allow an owner-approved traffic cutover.
+
+A rendered zone file is not a live authoritative DNS service.
