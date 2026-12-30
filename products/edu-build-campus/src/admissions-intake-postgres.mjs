@@ -13,6 +13,7 @@ export class EduBuildAdmissionsIntakePostgres {
     programmeCode, intakeCode, privacyNoticeVersion, submittedAt, sequenceYear,
   }) {
     return this.database.withTenantContext({ tenantId }, async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text || \' : \' || $2, 0))',[tenantId,idempotencyKeyHash]);
       const prior = await client.query(
         `SELECT r.request_sha256, a.id, a.application_number, a.application_status, a.submitted_at
          FROM edu_build.application_intake_requests r
@@ -99,6 +100,7 @@ export class EduBuildAdmissionsIntakePostgres {
     decision, reason, decidedAt,
   }) {
     return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text || \' : \' || $2, 0))',[tenantId,idempotencyKeyHash]);
       const prior = await client.query(
         `SELECT r.request_sha256,a.id,a.application_number,a.application_status,a.decision_at
          FROM edu_build.application_decision_requests r
