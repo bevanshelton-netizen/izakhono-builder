@@ -23,6 +23,11 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/me/finance` — student-only finance summary through an injected finance service.
 - `POST /api/edu-build/v1/me/finance/payment-intents` — student-owned invoice payment intent; accepts only invoice ID and idempotency key. Amount and settlement state are server-controlled.
 - `POST /api/edu-build/v1/webhooks/ikhokha` — server-to-server callback route; signature and provider status verification remain mandatory in the injected service.
+- `GET /api/edu-build/v1/me/support-cases` and `POST /api/edu-build/v1/me/support-cases` — student-owned case list and creation.
+- `GET /api/edu-build/v1/me/support-cases/:id/messages` and `POST /api/edu-build/v1/me/support-cases/:id/messages` — student-owned messages; student writes cannot set staff-only visibility.
+- `GET /api/edu-build/v1/staff/support-cases` — cases assigned to the authenticated advisor.
+- `GET /api/edu-build/v1/staff/support-cases/unassigned` and `POST /api/edu-build/v1/staff/support-cases/:id/assign` — assignment queue and assignment to an active advisor/administrator.
+- `GET /api/edu-build/v1/staff/support-cases/:id/messages` and `POST /api/edu-build/v1/staff/support-cases/:id/messages` — assigned staff-only case history and staff replies/notes.
 
 - `GET /api/edu-build/v1/staff/courses/:courseId/structure` — assigned staff course, modules, lessons, assignments and cohorts.
 - `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
