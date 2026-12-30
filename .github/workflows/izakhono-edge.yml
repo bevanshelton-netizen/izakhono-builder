@@ -16,6 +16,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  HOST_RUNTIME_TOKEN: ci-host-runtime-token
+  TLS_EMAIL: ci@example.com
+  POSTGRES_PASSWORD: ci-postgres-password
+  MINIO_ROOT_USER: ci-minio-admin
+  MINIO_ROOT_PASSWORD: ci-minio-password
+  EDGE_ADMIN_TOKEN: ci-edge-admin-token
+  EDGE_ROUTES_JSON: '{"*.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
+  EDGE_CONFIG_PUBLIC_KEY_B64: ""
 jobs:
   edge-gateway:
     runs-on: ubuntu-latest
@@ -28,3 +37,7 @@ jobs:
         run: node --check products/izakhono-edge/gateway/server.mjs
       - name: Edge security and routing tests
         run: node --test products/izakhono-edge/gateway/server.test.mjs
+      - name: Validate owned HOST ingress Compose
+        run: docker compose -f products/izakhono-host/docker-compose.owned.yml config >/dev/null
+      - name: Build native EDGE gateway image
+        run: docker build -t izakhono-edge-gateway-ci products/izakhono-edge/gateway
