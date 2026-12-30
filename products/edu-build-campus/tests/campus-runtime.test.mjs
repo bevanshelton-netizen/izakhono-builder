@@ -36,7 +36,7 @@ test('campus runtime composes all required service domains without opening a dat
     'listStudentSupportCases','createStudentSupportCase','listStudentWorkplacePlacements',
     'uploadWorkplaceEvidence','createWorkplaceEvidenceRead',
     'invitePartnerUser','claimPartnerInvitation','activatePartnerMembership','revokePartnerMembership',
-    'convertAcceptedApplication','createApplication','decideApplication','rateLimit',
+    'listAdmissions','convertAcceptedApplication','createApplication','decideApplication','rateLimit',
     'uploadLessonMediaAsset','createLessonMediaRead','createLessonContentRead',
   ]) {
     assert.equal(typeof runtime.services[name], 'function', name + ' must be composed');
