@@ -37,6 +37,20 @@ export class EduBuildAdmissionsConversionPostgres {
       );
       const application = applicationResult.rows?.[0];
       if (!application) throw new EduBuildDataError('Application was not found.', 404, 'APPLICATION_NOT_FOUND');
+      if (application.application_status === 'converted') {
+        const committed = await client.query(
+          `SELECT c.id AS conversion_id, c.application_id, c.student_id, c.enrolment_id,
+                  c.converted_at, s.student_number, e.enrolment_status
+           FROM edu_build.admission_conversions c
+           JOIN edu_build.students s ON s.tenant_id = c.tenant_id AND s.id = c.student_id
+           JOIN edu_build.enrolments e ON e.tenant_id = c.tenant_id AND e.id = c.enrolment_id
+           WHERE c.tenant_id = $1 AND c.application_id = $2
+           LIMIT 1`,
+          [tenantId, applicationId],
+        );
+        if (committed.rows?.[0]) return { ...committed.rows[0], alreadyConverted: true };
+        throw new EduBuildDataError('Application is marked converted but its conversion record is missing.', 409, 'CONVERSION_RECORD_MISSING');
+      }
       if (!['accepted','conditionally_accepted'].includes(application.application_status)) {
         throw new EduBuildDataError('Only an accepted application may be converted to a student record.', 409, 'APPLICATION_NOT_ACCEPTED');
       }
