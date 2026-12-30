@@ -560,6 +560,7 @@ export class EduBuildPostgres {
       const studentId = studentResult.rows?.[0]?.id;
       if (!studentId) return null;
 
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [idempotencyKey]);
       const existingResult = await client.query(
         `SELECT id, assignment_id, student_id, attempt_number, submission_status,
                 submitted_at, request_hash
