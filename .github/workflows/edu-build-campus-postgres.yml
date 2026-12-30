@@ -40,6 +40,10 @@ jobs:
           node-version: '22'
       - name: Test public campus preview and publication gate
         run: node --test products/edu-build-campus/tests/*.test.mjs
+      - name: Check student portal JavaScript syntax
+        run: |
+          node --check products/edu-build-campus/web/student.js
+          node --check products/edu-build-campus/web/student-course.js
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
