@@ -71,7 +71,7 @@ values
   (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-lecturer'));
 
 -- A class group cannot open while its course is still a draft.
-do $
+do $$
 begin
   begin
     insert into edu_build.class_groups
@@ -87,7 +87,7 @@ begin
     if sqlerrm <> 'A class group cannot open until its course is published.' then raise; end if;
   end;
 end;
-$;
+$$;
 
 update edu_build.courses
 set course_status='published',
@@ -172,7 +172,7 @@ values
   (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-lecturer'),
   'planned');
 
-do $
+do $$
 begin
   begin
     insert into edu_build.class_memberships
@@ -189,7 +189,7 @@ begin
     if sqlerrm <> 'Class membership student and programme must match the enrolment and course.' then raise; end if;
   end;
 end;
-$;
+$$;
 
 insert into edu_build.lesson_progress
  (tenant_id, student_id, lesson_id, progress_state, progress_percent, started_at, completed_at)
