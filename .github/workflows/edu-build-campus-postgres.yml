@@ -69,3 +69,13 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/learning-contract.sql
+      - name: Apply student services migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/migrations/003_student_services.sql
+      - name: Verify finance, support and workplace contracts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d edu_build_test -v ON_ERROR_STOP=1 -f products/edu-build-campus/tests/student-services-contract.sql
