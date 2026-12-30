@@ -4,6 +4,7 @@ import {
   FileExecutionLeaseStore,
   createExecutionLeaseOwnerId,
 } from "./execution-lease";
+import type { ExecutionLease } from "./execution-lease";
 import type {
   ReconciliationJournalEntry,
   ReconciliationJournalStore,
@@ -36,15 +37,35 @@ export class FileReconciliationJournalStore implements ReconciliationJournalStor
     this.ownerId = createExecutionLeaseOwnerId();
   }
 
+  private async acquireJournalLease(): Promise<ExecutionLease> {
+    // Multiple journal instances may append concurrently. A live lease is
+    // normal contention, not a fatal journal error: wait briefly for the
+    // current writer to append and release before retrying.
+    const attempts = 200;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        return await this.leaseStore.acquire(
+          `reconciliation-journal:${this.path}`,
+          this.ownerId,
+          new Date().toISOString(),
+          10_000,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (!message.includes("Execution lease is held") && !message.includes("Execution lease contention")) {
+          throw error;
+        }
+        if (attempt === attempts - 1) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+    throw new Error("Reconciliation journal lease acquisition timed out");
+  }
+
   async append(entry: ReconciliationJournalEntry): Promise<void> {
     validateEntry(entry);
     this.writeQueue = this.writeQueue.then(async () => {
-      const lease = await this.leaseStore.acquire(
-        `reconciliation-journal:${this.path}`,
-        this.ownerId,
-        new Date().toISOString(),
-        10_000,
-      );
+      const lease = await this.acquireJournalLease();
       try {
         await fs.mkdir(dirname(this.path), { recursive: true });
         const records = await this.load();
@@ -61,12 +82,7 @@ export class FileReconciliationJournalStore implements ReconciliationJournalStor
 
   async appendNext(entry: Omit<ReconciliationJournalEntry, "sequence">): Promise<ReconciliationJournalEntry> {
     const promise = this.writeQueue.then(async () => {
-      const lease = await this.leaseStore.acquire(
-        `reconciliation-journal:${this.path}`,
-        this.ownerId,
-        new Date().toISOString(),
-        10_000,
-      );
+      const lease = await this.acquireJournalLease();
       try {
         await fs.mkdir(dirname(this.path), { recursive: true });
         const records = await this.load();
