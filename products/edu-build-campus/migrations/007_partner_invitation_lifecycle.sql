@@ -69,7 +69,7 @@ end;
 $edu$;
 create or replace function edu_build.validate_workplace_partner_invitation()
 returns trigger language plpgsql as $edu$
-declare creator_role text; partner_state text;
+declare creator_role text; partner_state text; claimant_role text; claimant_email text;
 begin
   if tg_op = 'INSERT' then
     select role into creator_role from edu_build.users
@@ -108,6 +108,17 @@ begin
     if partner_state <> 'approved' then raise exception 'Only an approved partner may accept invitations.'; end if;
     if new.accepted_by is null or new.accepted_at is null then
       raise exception 'Accepted partner invitation requires a verified identity claim.';
+    end if;
+    select role,email into claimant_role,claimant_email
+    from edu_build.users where tenant_id=new.tenant_id and id=new.accepted_by
+      and account_status in ('invited','active');
+    if not found or lower(claimant_email) <> lower(new.invited_email) then
+      raise exception 'Partner invitation claim identity must match the invited email.';
+    end if;
+    if (new.partner_role='partner_admin' and claimant_role<>'workplace_partner_admin')
+       or (new.partner_role='placement_coordinator' and claimant_role<>'workplace_partner_coordinator')
+       or (new.partner_role='workplace_mentor' and claimant_role<>'workplace_mentor') then
+      raise exception 'Partner invitation claim role does not match the invited role.';
     end if;
   elsif new.accepted_by is not null or new.accepted_at is not null then
     raise exception 'Unclaimed partner invitation cannot carry an acceptance record.';
