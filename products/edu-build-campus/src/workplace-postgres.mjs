@@ -26,7 +26,7 @@ export class EduBuildWorkplacePostgres {
       );
       if (!owned.rows?.[0]) throw new EduBuildDataError('Workplace placement not found.', 404, 'PLACEMENT_NOT_FOUND');
       const result = await client.query(
-        "SELECT id, entry_date, activity_summary, hours_claimed, evidence_object_key, entry_status, submitted_at, verified_by, verified_at, mentor_comment FROM edu_build.workplace_logbook_entries WHERE tenant_id = $1 AND placement_id = $2 ORDER BY entry_date DESC, created_at DESC",
+        "SELECT id, entry_date, activity_summary, hours_claimed, (evidence_object_key IS NOT NULL) AS has_evidence, entry_status, submitted_at, verified_at, mentor_comment FROM edu_build.workplace_logbook_entries WHERE tenant_id = $1 AND placement_id = $2 ORDER BY entry_date DESC, created_at DESC",
         [tenantId, placementId],
       );
       return result.rows ?? [];
@@ -74,7 +74,7 @@ export class EduBuildWorkplacePostgres {
       );
       if (!assigned.rows?.[0]) throw new EduBuildDataError('Assigned workplace placement not found.', 404, 'PLACEMENT_NOT_FOUND');
       const result = await client.query(
-        "SELECT id, student_id, entry_date, activity_summary, hours_claimed, evidence_object_key, entry_status, submitted_at, verified_at, mentor_comment FROM edu_build.workplace_logbook_entries WHERE tenant_id = $1 AND placement_id = $2 ORDER BY entry_date DESC, created_at DESC",
+        "SELECT id, student_id, entry_date, activity_summary, hours_claimed, (evidence_object_key IS NOT NULL) AS has_evidence, entry_status, submitted_at, verified_at, mentor_comment FROM edu_build.workplace_logbook_entries WHERE tenant_id = $1 AND placement_id = $2 ORDER BY entry_date DESC, created_at DESC",
         [tenantId, placementId],
       );
       return result.rows ?? [];
