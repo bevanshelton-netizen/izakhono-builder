@@ -25,18 +25,12 @@ const networkCopy: Record<SocialNetwork, string> = {
   whatsapp: "WhatsApp direct-response message",
 };
 
-export function buildDistributionPlan(
-  campaignId: string,
-  headline: string,
-  primaryCopy: string,
-  networks: SocialNetwork[],
-  scheduledAt: string,
-): DistributionPlan {
+export function buildDistributionPlan(campaignId: string, headline: string, primaryCopy: string, networks: SocialNetwork[], scheduledAt: string): DistributionPlan {
   return {
     schema: "izakhono.marketing.distribution.v1",
     source: "IZAKHONO MARKETING OS",
     approvalRequired: true,
-    adapter: "metricool",
+    adapter: "owned",
     jobs: networks.map((network) => ({
       campaignId,
       network,
