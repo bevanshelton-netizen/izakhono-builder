@@ -90,6 +90,14 @@ function createAttachmentForm(assignment) {
   const feedback = element('p', 'student-submission-feedback', '');
   feedback.setAttribute('role', 'status');
   const links = element('div', 'student-attachment-list');
+  for (const attachment of assignment.attachments ?? []) {
+    const link = element('a', 'student-course-link', 'Open uploaded ' + String(attachment.mediaType || 'attachment'));
+    link.href = API_ROOT + '/me/assessment-attachments/' + encodeURIComponent(attachment.id);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.referrerPolicy = 'no-referrer';
+    links.append(link);
+  }
   label.append(input);
   form.append(label, button, feedback, links);
   form.addEventListener('submit', async (event) => {
