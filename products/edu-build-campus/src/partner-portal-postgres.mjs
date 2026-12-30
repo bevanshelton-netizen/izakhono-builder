@@ -124,6 +124,19 @@ export class EduBuildPartnerPortalPostgres {
   }
   async createPartnerInvitation({ tenantId, userId, email, partnerRole, tokenHash, expiresAt, createdAt }) {
     return this.database.withTenantContext({ tenantId, userId }, async (client) => {
+      await client.query(
+        `UPDATE edu_build.workplace_partner_invitations i
+         SET invitation_status='expired'
+         WHERE i.tenant_id=$1 AND lower(i.invited_email)=lower($3)
+           AND i.partner_role=$4 AND i.invitation_status='pending' AND i.expires_at <= $7
+           AND EXISTS (
+             SELECT 1 FROM edu_build.workplace_partner_memberships m
+             WHERE m.tenant_id=i.tenant_id AND m.partner_id=i.partner_id
+               AND m.user_id=$2 AND m.partner_role='partner_admin'
+               AND m.membership_status='active'
+           )`,
+        [tenantId,userId,email,partnerRole,tokenHash,expiresAt,createdAt],
+      );
       const result = await client.query(
         `INSERT INTO edu_build.workplace_partner_invitations
            (tenant_id, partner_id, invited_email, partner_role, token_sha256,
