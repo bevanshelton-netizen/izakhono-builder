@@ -3,13 +3,13 @@ on:
   push:
     branches: [main, feat/sovereign-platform-stack-v2]
     paths:
-      - "products/izakhono-super-cloud/edge-gateway/**"
+      - "products/izakhono-edge/gateway/**"
       - "products/izakhono-host/docker-compose.owned.yml"
       - "products/izakhono-host/edge/Caddyfile"
       - ".github/workflows/izakhono-edge.yml"
   pull_request:
     paths:
-      - "products/izakhono-super-cloud/edge-gateway/**"
+      - "products/izakhono-edge/gateway/**"
       - "products/izakhono-host/docker-compose.owned.yml"
       - "products/izakhono-host/edge/Caddyfile"
       - ".github/workflows/izakhono-edge.yml"
@@ -25,6 +25,6 @@ jobs:
         with:
           node-version: 22
       - name: Syntax check
-        run: node --check products/izakhono-super-cloud/edge-gateway/server.mjs
+        run: node --check products/izakhono-edge/gateway/server.mjs
       - name: Edge security and routing tests
-        run: node --test products/izakhono-super-cloud/edge-gateway/server.test.mjs
+        run: node --test products/izakhono-edge/gateway/server.test.mjs
