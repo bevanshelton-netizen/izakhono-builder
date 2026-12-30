@@ -47,6 +47,7 @@ export function defaultAuthoritativeNameservers(zone: string, authorityDomain = 
   normalizeZoneName(zone);
   const authority = authorityDomain.trim().toLowerCase().replace(/\.+$/, '');
   if (!authority || authority.endsWith('.invalid')) throw new Error('IZAKHONO_DNS_AUTHORITY_DOMAIN must be configured to a registered authority domain before production use');
+  normalizeZoneName(authority);
   return [`ns1.${authority}`, `ns2.${authority}`];
 }
 
