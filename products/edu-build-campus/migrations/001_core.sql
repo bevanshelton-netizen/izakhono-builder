@@ -72,11 +72,29 @@ create table if not exists edu_build.programmes (
   approval_valid_until date,
   public_status text not null default 'draft'
     check (public_status in ('draft','review','published','archived')),
+  publication_evidence_key text,
+  publication_verified_by uuid,
+  publication_verified_at timestamptz,
   accreditation_disclosure text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (tenant_id, programme_code),
   unique (tenant_id, id),
+  foreign key (tenant_id, publication_verified_by)
+    references edu_build.users (tenant_id, id),
+  check (
+    (publication_evidence_key is null and publication_verified_by is null and publication_verified_at is null)
+    or
+    (publication_evidence_key is not null and publication_verified_by is not null and publication_verified_at is not null)
+  ),
+  check (
+    public_status <> 'published'
+    or (
+      publication_evidence_key is not null
+      and publication_verified_by is not null
+      and publication_verified_at is not null
+    )
+  ),
   check (
     public_status <> 'published'
     or offering_type not in ('formal_qualification','occupational_qualification','skills_programme')
