@@ -141,6 +141,27 @@ document.querySelector('#partner-site-form').addEventListener('submit', async (e
   }
 });
 
+document.querySelector('#partner-invite-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const data = new FormData(form);
+  const payload = Object.fromEntries(data.entries());
+  button.disabled = true;
+  try {
+    const result = await requestJson('/partner/invitations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    message('Secure invitation sent to ' + result.invitation.invitedEmail + '. It expires ' + result.invitation.expiresAt + '.');
+    form.reset();
+  } catch (error) {
+    message(error.message || 'The partner invitation could not be sent.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 load().catch((error) => {
   document.querySelector('#partner-access-status').textContent = 'Partner access unavailable';
   document.querySelector('#partner-role').textContent = 'ACCESS RESTRICTED';
