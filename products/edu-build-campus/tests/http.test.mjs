@@ -120,6 +120,18 @@ test('lesson media upload is same-origin and requires an authenticated lecturer 
   assert.equal(input.lessonId, 'lesson-1');
 });
 
+test('private assessment attachment read redirects without caching the signed URL', async () => {
+  const studentUser = { ...staffUser, id: 'student-1', role: 'student' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return studentUser; } },
+    services: { async createAssessmentSubmissionAttachmentRead() { return { url: 'https://private.invalid/assessment-signed', expiresAt: '2026-12-30T00:01:00.000Z' }; } },
+  });
+  const response = await f.handle(new Request(API + '/me/assessment-attachments/attachment-1'));
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), 'https://private.invalid/assessment-signed');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
 test('private lesson media read returns only a short-lived signed document', async () => {
   let input = null;
   const studentUser = { ...staffUser, id: 'student-1', role: 'student' };
