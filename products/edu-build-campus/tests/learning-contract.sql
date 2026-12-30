@@ -1,6 +1,6 @@
 -- EDU-BUILD online classroom, cohort and assessment contract tests.
 -- Runs after 001_core.sql, 002_learning_classroom.sql and tenant-isolation.sql.
--- The parent campus branch also runs the iKhokha and finance orchestration tests.
+-- The parent campus branch also runs the iKhokha, finance orchestration and finance-route tests.
 
 \set ON_ERROR_STOP on
 
