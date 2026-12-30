@@ -31,7 +31,7 @@ acceptButton.addEventListener('click', async () => {
     statusNode.textContent = result.claim?.awaitingInstitutionalActivation
       ? 'Invitation claimed. Your EDU-BUILD partner membership is awaiting institutional activation. You will receive access after approval.'
       : 'Your partner membership is already active.';
-    portalLink.hidden = !result.claim || !result.claim.awaitingInstitutionalActivation && !result.claim.membershipStatus;
+    portalLink.hidden = result.claim?.membershipStatus !== 'active';
   } catch (error) {
     statusNode.textContent = error.message || 'Invitation claim failed. Please sign in and try again.';
     acceptButton.disabled = false;
