@@ -271,3 +271,99 @@ test('applicant and staff roles cannot use the student-only dashboard', async ()
   assert.equal(response.status, 403);
   assert.equal((await response.json()).code, 'ROLE_PERMISSION_DENIED');
 });
+
+
+test('student course content is authorized and private lesson keys are never returned', async () => {
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async getStudentCourseContent(input) {
+        assert.deepEqual(input, { tenantId: TENANT, userId: 'student-1', courseCode: 'SC-001' });
+        return {
+          courseCode: 'SC-001',
+          modules: [{ lessons: [{ id: 'lesson-1', lessonType: 'video', contentObjectKey: 'edu-build/private/video-1' }] }],
+        };
+      },
+    },
+    services: {
+      async createLessonContentRead(input) {
+        assert.equal(input.objectKey, 'edu-build/private/video-1');
+        return { url: 'https://private.invalid/lesson', expiresAt: '2026-12-30T00:01:00.000Z' };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/courses/SC-001'));
+  assert.equal(response.status, 200);
+  const lesson = (await response.json()).course.modules[0].lessons[0];
+  assert.equal(lesson.resource.url, 'https://private.invalid/lesson');
+  assert.equal(Object.hasOwn(lesson, 'contentObjectKey'), false);
+});
+
+test('student course content never exposes a private key when signed media service is absent', async () => {
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async getStudentCourseContent() {
+        return { modules: [{ lessons: [{ id: 'lesson-1', contentObjectKey: 'edu-build/private/video-1' }] }] };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/courses/SC-001'));
+  assert.equal(response.status, 200);
+  const lesson = (await response.json()).course.modules[0].lessons[0];
+  assert.equal(lesson.resourceStatus, 'not_connected');
+  assert.equal(Object.hasOwn(lesson, 'contentObjectKey'), false);
+});
+
+test('student lesson progress write uses authenticated user and institution context', async () => {
+  let progressInput = null;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async updateStudentLessonProgress(input) {
+        progressInput = input;
+        return { state: 'in_progress', percent: 50, lastPositionSeconds: 30 };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/lessons/lesson-1/progress?user_id=attacker', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ progress_percent: 50, last_position_seconds: 30, user_id: 'attacker' }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(progressInput, {
+    tenantId: TENANT, userId: 'student-1', lessonId: 'lesson-1',
+    progressPercent: 50, lastPositionSeconds: 30,
+  });
+});
+
+test('student assignments and released results are role-gated and user-scoped', async () => {
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async listStudentAssignments(input) { assert.equal(input.userId, 'student-1'); return [{ id: 'assignment-1' }]; },
+      async listStudentResults(input) { assert.equal(input.userId, 'student-1'); return [{ id: 'result-1' }]; },
+    },
+  });
+  const assignments = await f.handle(new Request(API + '/me/assignments'));
+  assert.equal((await assignments.json()).assignments.length, 1);
+  const results = await f.handle(new Request(API + '/me/results'));
+  assert.equal((await results.json()).results.length, 1);
+});
