@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { createEd25519SigningService, loadEd25519SigningService } from './ed25519-signing.js';
+import { createEd25519SigningService, createEdgeDnsZoneSignerAdapter, loadEd25519SigningService } from './ed25519-signing.js';
 
 function fixture() {
   const pair=generateKeyPairSync('ed25519');
@@ -47,4 +47,15 @@ test('loads base64 PEM material only from FORTRESS secret environment variables'
   });
   assert.equal(service.keyId,'edge-key-04');
   assert.equal(service.signPayload({payload:{zone:'example.org'},purpose:'izakhono-edge-dns-zone'}).envelope.algorithm,'Ed25519');
+});
+
+test('adapts the FORTRESS signer directly to the EDGE zone revision service contract',()=>{
+  const keys=fixture();
+  const service=createEd25519SigningService({keyId:'edge-dns-key-05',...keys});
+  const adapter=createEdgeDnsZoneSignerAdapter(service);
+  const zone={tenantId:'tenant_one',zone:'example.org',revision:1};
+  const signed=adapter.signBundle({zone});
+  assert.equal(signed.signingKeyId,'edge-dns-key-05');
+  assert.equal(service.verifyPayload({payload:zone,envelope:signed.envelope,purpose:'izakhono-edge-dns-zone'}).valid,true);
+  assert.equal(adapter.resolvePublicKey({tenantId:'tenant-uuid',keyId:signed.signingKeyId}).asymmetricKeyType,'ed25519');
 });
