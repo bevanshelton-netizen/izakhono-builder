@@ -134,6 +134,18 @@ begin
 end;
 $$;
 
+do $$
+declare n integer;
+begin
+  select count(*) into n
+  from edu_build.audit_events
+  where tenant_id = '11111111-1111-4111-8111-111111111111'
+    and entity_type = 'course_staff_assignments'
+    and event_type = 'academic.course_staff_assignments.insert';
+  if n <> 3 then raise exception 'course staff changes were not fully audited'; end if;
+end;
+$$;
+
 insert into edu_build.course_modules
  (tenant_id, course_id, module_code, title, sort_order, created_by)
 values
