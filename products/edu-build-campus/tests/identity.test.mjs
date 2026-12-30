@@ -146,3 +146,11 @@ test('academic staff permissions separate authoring, grading, moderation and rel
   assert.equal(rolePermissions('quality_assurance').includes('assessment:release'), true);
   assert.equal(rolePermissions('registrar').includes('assessment:release'), true);
 });
+
+
+test('registrar and administrator have explicit result-release and course-governance permissions', () => {
+  assert.equal(rolePermissions('registrar').includes('assessment:release'), true);
+  assert.equal(rolePermissions('administrator').includes('course:manage'), true);
+  assert.equal(rolePermissions('administrator').includes('course:publish'), true);
+  assert.equal(rolePermissions('administrator').includes('assessment:release'), true);
+});
