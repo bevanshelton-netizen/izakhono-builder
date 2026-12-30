@@ -9,6 +9,7 @@ import {
   assignSupportCase,
   postStaffSupportMessage,
   listStaffSupportMessages,
+  resolveAssignedSupportCase,
 } from './support.mjs';
 
 export function createEduBuildSupportServices({ database }) {
@@ -23,6 +24,7 @@ export function createEduBuildSupportServices({ database }) {
     listUnassignedSupportCases: (input) => listUnassignedSupportCases({ ...input, repository }),
     assignSupportCase: (input) => assignSupportCase({ ...input, repository }),
     postStaffSupportMessage: (input) => postStaffSupportMessage({ ...input, repository }),
+    resolveAssignedSupportCase: (input) => resolveAssignedSupportCase({ ...input, repository }),
     listStaffSupportMessages: (input) => listStaffSupportMessages({ ...input, repository }),
   });
 }
