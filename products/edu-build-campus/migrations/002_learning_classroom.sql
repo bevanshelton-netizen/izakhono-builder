@@ -235,6 +235,7 @@ create table if not exists edu_build.assessment_submissions (
   student_id uuid not null,
   attempt_number smallint not null default 1 check (attempt_number > 0),
   submission_object_key text,
+  submission_text text,
   submitted_at timestamptz,
   submission_status text not null default 'draft'
     check (submission_status in ('draft','submitted','under_review','marked','moderated','released','returned')),
@@ -272,7 +273,31 @@ create table if not exists edu_build.assessment_submissions (
   check (
     submission_object_key is null
     or submission_object_key like ('edu-build/' || tenant_id::text || '/%')
-  )
+  ),
+  check (
+    submission_status not in ('submitted','under_review','marked','moderated','released')
+    or (submitted_at is not null and (submission_text is not null or submission_object_key is not null))
+  ),
+  check (submission_text is null or length(submission_text) <= 50000)
+);
+
+create table if not exists edu_build.assessment_rubric_marks (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null,
+  submission_id uuid not null,
+  criterion_id uuid not null,
+  points_awarded numeric(8,2) not null check (points_awarded >= 0),
+  feedback text,
+  marked_by uuid not null,
+  marked_at timestamptz not null default now(),
+  unique (tenant_id, submission_id, criterion_id),
+  unique (tenant_id, id),
+  foreign key (tenant_id, submission_id)
+    references edu_build.assessment_submissions (tenant_id, id) on delete cascade,
+  foreign key (tenant_id, criterion_id)
+    references edu_build.assessment_rubric_criteria (tenant_id, id),
+  foreign key (tenant_id, marked_by)
+    references edu_build.users (tenant_id, id)
 );
 
 create index if not exists edu_build_assessment_student_idx
@@ -477,6 +502,67 @@ create trigger edu_build_assessment_membership_guard
 before insert or update of assignment_id, student_id on edu_build.assessment_submissions
 for each row execute function edu_build.validate_assessment_membership();
 
+create or replace function edu_build.validate_assessment_score()
+returns trigger
+language plpgsql
+as $
+declare
+  assignment_max numeric(8,2);
+  moderation_required_value boolean;
+begin
+  select max_score, moderation_required
+    into assignment_max, moderation_required_value
+    from edu_build.assignments
+    where tenant_id = new.tenant_id and id = new.assignment_id;
+  if not found then
+    raise exception 'Assessment assignment does not exist in this institution.';
+  end if;
+  if new.score is not null and new.score > assignment_max then
+    raise exception 'Assessment score cannot exceed the assignment maximum.';
+  end if;
+  if new.submission_status = 'released' and moderation_required_value and new.moderated_at is null then
+    raise exception 'This assessment requires moderation before result release.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists edu_build_assessment_score_guard on edu_build.assessment_submissions;
+create trigger edu_build_assessment_score_guard
+before insert or update of assignment_id, score, submission_status, moderated_at on edu_build.assessment_submissions
+for each row execute function edu_build.validate_assessment_score();
+
+create or replace function edu_build.validate_rubric_mark()
+returns trigger
+language plpgsql
+as $
+declare
+  criterion_max numeric(8,2);
+  criterion_assignment uuid;
+  submission_assignment uuid;
+begin
+  select max_points, assignment_id
+    into criterion_max, criterion_assignment
+    from edu_build.assessment_rubric_criteria
+    where tenant_id = new.tenant_id and id = new.criterion_id;
+  select assignment_id into submission_assignment
+    from edu_build.assessment_submissions
+    where tenant_id = new.tenant_id and id = new.submission_id;
+  if not found or criterion_assignment is distinct from submission_assignment then
+    raise exception 'Rubric criterion must belong to the submitted assignment.';
+  end if;
+  if new.points_awarded > criterion_max then
+    raise exception 'Rubric points cannot exceed the criterion maximum.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists edu_build_rubric_mark_guard on edu_build.assessment_rubric_marks;
+create trigger edu_build_rubric_mark_guard
+before insert or update of submission_id, criterion_id, points_awarded on edu_build.assessment_rubric_marks
+for each row execute function edu_build.validate_rubric_mark();
+
 create or replace function edu_build.reject_moderation_mutation()
 returns trigger
 language plpgsql
@@ -497,7 +583,7 @@ begin
   foreach table_name in array array[
     'courses','course_modules','lessons','class_groups','class_memberships',
     'lesson_progress','assignments','assessment_rubric_criteria',
-    'assessment_submissions','assessment_moderation_events','course_announcements'
+    'assessment_submissions','assessment_rubric_marks','assessment_moderation_events','course_announcements'
   ]
   loop
     execute format('alter table edu_build.%I enable row level security', table_name);
