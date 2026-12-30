@@ -723,7 +723,7 @@ export class EduBuildPostgres {
       );
       const course = courseResult.rows?.[0];
       if (!course) return null;
-      const [modulesResult, lessonsResult, assignmentsResult, groupsResult] = await Promise.all([
+      const [modulesResult, lessonsResult, assignmentsResult, groupsResult, membershipsResult] = await Promise.all([
         client.query(
           `SELECT id, module_code, title, summary, sort_order
            FROM edu_build.course_modules
