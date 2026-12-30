@@ -17,6 +17,7 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
 - Academic staff course authoring, cohort management, marking, moderation and result-release routes are implemented with separate role and assignment checks (see the staff routes in the section below).
 - `POST /api/edu-build/v1/staff/applications/:id/decision` — role-gated, same-origin, idempotency-key protected; requires a valid decision and reason and calls the injected audited service.
+- `POST /api/edu-build/v1/staff/applications/:id/convert` — admissions officer, registrar or administrator converts an accepted/conditionally accepted application into a student record and pending enrolment; allocates a tenant/year-scoped student number, updates the institutional identity role, records the idempotent conversion and audit event in one transaction. Requires a privacy acknowledgement and a currently published programme; regulated offerings require current programme-specific approval evidence.
 - `POST /api/edu-build/v1/me/applications/:id/documents` — same-origin raw PDF/JPEG/PNG upload, streamed with a 10 MB cap and delegated to the mandatory scan/private-storage/document service.
 - `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
 - `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
@@ -63,10 +64,9 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
 - `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
 
-- `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
-- Partner invitations, Registry/FORTRESS identity provisioning and acceptance workflow, organisation member activation/revocation UI, partner-facing site/placement browser UI and notification delivery — planned. The current API and data layer now provide partner-scoped dashboard, placement, site proposal and member-list routes; no partner invitation or external identity can be activated until the native identity and notification adapters are connected.
+- Partner invitations, Registry/FORTRESS identity provisioning and acceptance workflow, organisation member activation/revocation UI and notification delivery — planned. The student-number issuance and accepted-application conversion endpoint is now implemented in source. The current API and data layer now provide partner-scoped dashboard, placement, site proposal and member-list routes; no partner invitation or external identity can be activated until the native identity and notification adapters are connected.
 
 ## Identity and authorization contract
 
