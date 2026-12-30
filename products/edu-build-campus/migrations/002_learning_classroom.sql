@@ -505,7 +505,7 @@ for each row execute function edu_build.validate_assessment_membership();
 create or replace function edu_build.validate_assessment_score()
 returns trigger
 language plpgsql
-as $
+as $$
 declare
   assignment_max numeric(8,2);
   moderation_required_value boolean;
@@ -525,7 +525,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists edu_build_assessment_score_guard on edu_build.assessment_submissions;
 create trigger edu_build_assessment_score_guard
@@ -535,7 +535,7 @@ for each row execute function edu_build.validate_assessment_score();
 create or replace function edu_build.validate_rubric_mark()
 returns trigger
 language plpgsql
-as $
+as $$
 declare
   criterion_max numeric(8,2);
   criterion_assignment uuid;
@@ -556,7 +556,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists edu_build_rubric_mark_guard on edu_build.assessment_rubric_marks;
 create trigger edu_build_rubric_mark_guard
