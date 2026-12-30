@@ -32,7 +32,7 @@ function parseRoutes() {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('EDGE_ROUTES_JSON must be an object');
   const routes = new Map();
   for (const [host, value] of Object.entries(parsed)) {
-    const key = host.trim().toLowerCase().replace(/:\\d+$/, '').replace(/\\.$/, '');
+    const key = host.trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
     const config = typeof value === 'string' ? { upstream: value } : value;
     const hostname = key.startsWith('*.') ? key.slice(2) : key;
     if (!/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)$/.test(hostname) || hostname.includes('..')) throw new Error(`invalid route host: ${host}`);
@@ -298,7 +298,7 @@ const server = http.createServer(async (req, res) => {
   if (!['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'].includes(req.method || '')) return json(res, 405, { ok: false, error: 'method_not_allowed' });
   const waf = inspectRequest({ method: req.method, url: req.url, headers: req.headers });
   if (!waf.allowed) { blockedRequests += 1; return json(res, 403, { ok: false, error: 'request_blocked', rule_id: waf.ruleId }); }
-  const host = String(req.headers.host || '').toLowerCase().replace(/:\\d+$/, '').replace(/\\.$/, '');
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
   if (!host || host.includes('/') || host.includes('\\')) return json(res, 400, { ok: false, error: 'invalid_host' });
   if (!allowedPath(url.pathname)) return json(res, 400, { ok: false, error: 'invalid_path' });
   const route = routeFor(host);
