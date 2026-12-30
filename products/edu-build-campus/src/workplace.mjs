@@ -44,7 +44,7 @@ export async function submitWorkplaceLogbookEntry({
   assertPermission(principal, 'logbook:submit:self');
   requireId(placementId, 'placement');
   requireMethods(repository, ['submitWorkplaceLogbookEntry']);
-  const parsedEntryDate = typeof entryDate === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(entryDate)
+  const parsedEntryDate = typeof entryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entryDate)
     ? new Date(entryDate + 'T00:00:00Z') : null;
   if (!parsedEntryDate || Number.isNaN(parsedEntryDate.getTime())
     || parsedEntryDate.toISOString().slice(0, 10) !== entryDate) {
