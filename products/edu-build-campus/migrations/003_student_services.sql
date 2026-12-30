@@ -305,7 +305,7 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'workplace_evidence_metadata_complete_check') then
     alter table edu_build.workplace_logbook_entries add constraint workplace_evidence_metadata_complete_check
       check ((evidence_object_key is null and evidence_sha256 is null and evidence_media_type is null and evidence_file_size_bytes is null and evidence_uploaded_at is null)
-        or (evidence_object_key is not null and evidence_sha256 is not null and evidence_sha256 ~ '^[0-9a-f]{64}));
+        or (evidence_object_key is not null and evidence_sha256 is not null and evidence_sha256 ~ '^[0-9a-f]{64}'));
   end if;
 end;
 $edu$;
