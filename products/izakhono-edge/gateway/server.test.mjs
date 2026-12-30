@@ -91,7 +91,7 @@ test('gateway loads only valid signed tenant configuration bundles', async () =>
   await writeFile(path.join(dir,'tenant_edge01.json'),JSON.stringify({schemaVersion:1,tenantId:config.tenantId,revision:1,config,signature:envelope}));
   let edge;
   try {
-    edge=await startServer(port,{EDGE_CONFIG_DIR:dir,EDGE_CONFIG_PUBLIC_KEY_B64:publicKey.export({type:'spki',format:'pem'}).toString('base64')});
+    edge=await startServer(port,{EDGE_CONFIG_DIR:dir,EDGE_CONFIG_PUBLIC_KEY_B64:Buffer.from(publicKey.export({type:'spki',format:'pem'})).toString('base64')});
     const health=await (await fetch(edge.base+'/health')).json();
     assert.equal(health.routes,1); assert.equal(health.signed_tenants,1);
     const unknown=await fetch(edge.base+'/',{headers:{host:'unknown.example.test'}}); assert.equal(unknown.status,421);
