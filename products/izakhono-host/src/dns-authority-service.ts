@@ -20,7 +20,7 @@ function hex(bytes:ArrayBuffer){return Array.from(new Uint8Array(bytes),b=>b.toS
 async function sha256(value:string){return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));}
 function clean(value:unknown,max=500){return typeof value==='string'?value.trim().slice(0,max):'';}
 async function audit(db:D1Database,zoneId:string,action:string,details:unknown){
-  await db.prepare('INSERT INTO dns_audit_events(id,zone_id,action,actor,details_json) VALUES(?,?,?,?,?)')
+  await db.prepare('INSERT INTO dns_audit_events(id,zone_id,action,actor,details_json,created_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)')
     .bind(id('dns_evt'),zoneId,action,'owner',JSON.stringify(details).slice(0,12000)).run();
 }
 
@@ -52,7 +52,7 @@ export async function ensureDnsZone(db:D1Database,customerId:string,domainInput:
 }
 
 export async function createDnsOwnershipChallenge(db:D1Database,zoneId:string){
-  const zone=await db.prepare('SELECT id,zone_name,status FROM dns_zones WHERE id=?').bind(zoneId).first<any>();
+  const zone=await db.prepare('SELECT id,zone_name,status,customer_id FROM dns_zones WHERE id=?').bind(zoneId).first<any>();
   if(!zone||!['planned','active'].includes(zone.status))throw new Error('DNS zone is not available for ownership verification');
   await db.prepare("UPDATE dns_ownership_challenges SET status='expired' WHERE zone_id=? AND status='pending'").bind(zoneId).run();
   const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
