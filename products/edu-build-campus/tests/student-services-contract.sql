@@ -51,6 +51,16 @@ values ('11111111-1111-4111-8111-111111111111', :'invoice_a','TUITION','Test tui
 update edu_build.student_invoices set invoice_status='issued', issued_at=now()
 where tenant_id='11111111-1111-4111-8111-111111111111' and id=:'invoice_a';
 
+insert into edu_build.student_invoices
+ (tenant_id, student_id, invoice_number, invoice_status, created_by)
+values ('11111111-1111-4111-8111-111111111111', :'student_a','SVC-INV-002','draft', :'user_a')
+returning id as invoice_b \gset
+insert into edu_build.student_invoice_lines
+ (tenant_id, invoice_id, line_code, description, quantity, unit_amount_cents)
+values ('11111111-1111-4111-8111-111111111111', :'invoice_b','TUITION','Second test tuition',1,50000);
+update edu_build.student_invoices set invoice_status='issued', issued_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111' and id=:'invoice_b';
+
 insert into edu_build.student_payment_attempts
  (tenant_id, student_id, invoice_id, provider, idempotency_key, request_hash,
   provider_reference, amount_cents, payment_status, settled_at)
@@ -138,7 +148,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from edu_build.student_invoices;
-  if n <> 1 then raise exception 'tenant A invoice visibility expected 1, got %', n; end if;
+  if n <> 2 then raise exception 'tenant A invoice visibility expected 2, got %', n; end if;
   if exists (select 1 from edu_build.student_invoices where tenant_id='22222222-2222-4222-8222-222222222222') then
     raise exception 'tenant A can see tenant B finance records';
   end if;
@@ -157,6 +167,32 @@ begin
     raise exception 'finance event mutation unexpectedly succeeded';
   exception when raise_exception then
     if sqlerrm <> 'EDU-BUILD finance events are append-only' then raise; end if;
+  end;
+  begin
+    update edu_build.student_invoice_lines
+      set unit_amount_cents=1
+      where tenant_id='11111111-1111-4111-8111-111111111111'
+        and line_code='TUITION' and invoice_id=(select id from edu_build.student_invoices where invoice_number='SVC-INV-001');
+    raise exception 'issued invoice line mutation unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm <> 'Issued invoice lines are immutable.' then raise; end if;
+  end;
+  begin
+    update edu_build.student_payment_attempts
+      set payment_status='failed'
+      where tenant_id='11111111-1111-4111-8111-111111111111'
+        and idempotency_key='svc-payment-0001';
+    raise exception 'invalid payment transition unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm <> 'Payment attempt status transition is not permitted.' then raise; end if;
+  end;
+  begin
+    update edu_build.student_invoices set invoice_status='paid'
+      where tenant_id='11111111-1111-4111-8111-111111111111'
+        and invoice_number='SVC-INV-002';
+    raise exception 'invoice marked paid without ledger settlement unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm <> 'Paid invoice status requires a fully settled allocation ledger.' then raise; end if;
   end;
   begin
     update edu_build.student_support_messages
