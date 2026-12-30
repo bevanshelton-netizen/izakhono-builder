@@ -41,4 +41,4 @@ jobs:
       - name: Validate owned HOST ingress Compose
         run: docker compose -f products/izakhono-host/docker-compose.owned.yml config >/dev/null
       - name: Build native EDGE gateway image
-        run: docker build -t izakhono-edge-gateway-ci products/izakhono-edge/gateway
+        run: docker build -f products/izakhono-edge/gateway/Dockerfile -t izakhono-edge-gateway-ci products/izakhono-edge
