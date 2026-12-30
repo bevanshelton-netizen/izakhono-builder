@@ -352,6 +352,7 @@ export function createEduBuildApi(dependencies) {
         if (typeof dependencies.database.listStaffCourses !== 'function') {
           return json({ ok: false, error: 'Staff course workspace is not connected.' }, 503);
         }
+        if (typeof dependencies.database.listStaffCourses !== 'function') return json({ ok: false, error: 'Staff course workspace is not connected.' }, 503);
         const courses = await dependencies.database.listStaffCourses({
           tenantId: principal.tenantId, userId: principal.userId,
         });
@@ -386,6 +387,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'course:manage');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.assignCourseStaff !== 'function') return json({ ok: false, error: 'Course staff assignment service is not connected.' }, 503);
         const body = await readJson(request);
         if (typeof body.staff_user_id !== 'string'
           || !['lecturer','assessor','moderator'].includes(body.assignment_role)) {
@@ -404,6 +406,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['course:manage', 'course:manage:assigned']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.createCourseModule !== 'function') return json({ ok: false, error: 'Course module service is not connected.' }, 503);
         const body = await readJson(request);
         const moduleCode = typeof body.module_code === 'string' ? body.module_code.trim() : '';
         const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -426,6 +429,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['lesson:manage:assigned', 'course:manage']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.createLesson !== 'function') return json({ ok: false, error: 'Lesson authoring service is not connected.' }, 503);
         const body = await readJson(request);
         const lessonCode = typeof body.lesson_code === 'string' ? body.lesson_code.trim() : '';
         const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -454,6 +458,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'course:publish');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.publishCourse !== 'function') return json({ ok: false, error: 'Course publication service is not connected.' }, 503);
         const course = await dependencies.database.publishCourse({
           tenantId: principal.tenantId, actorUserId: principal.userId,
           courseId: decodeURIComponent(coursePublishMatch[1]),
@@ -466,6 +471,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'course:publish');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.publishLesson !== 'function') return json({ ok: false, error: 'Lesson publication service is not connected.' }, 503);
         const lesson = await dependencies.database.publishLesson({
           tenantId: principal.tenantId, actorUserId: principal.userId,
           lessonId: decodeURIComponent(lessonPublishMatch[1]),
@@ -478,6 +484,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['assignment:manage:assigned', 'course:manage']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.createAssignment !== 'function') return json({ ok: false, error: 'Assignment authoring service is not connected.' }, 503);
         const body = await readJson(request);
         const assignmentCode = typeof body.assignment_code === 'string' ? body.assignment_code.trim() : '';
         const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -486,10 +493,13 @@ export function createEduBuildApi(dependencies) {
         const allowLate = body.allow_late_submissions === true;
         const dueAt = body.due_at ?? null;
         const lateDeadline = body.late_deadline ?? null;
+        const validDateOrNull = (value) => value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)));
         if (!assignmentCode || assignmentCode.length > 80 || !title || title.length > 200
           || typeof maxScore !== 'number' || !Number.isFinite(maxScore) || maxScore <= 0
           || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10
-          || (allowLate && (!dueAt || !lateDeadline || new Date(lateDeadline) < new Date(dueAt)))) {
+          || !validDateOrNull(dueAt) || !validDateOrNull(lateDeadline)
+          || (allowLate && (!dueAt || !lateDeadline || Date.parse(lateDeadline) < Date.parse(dueAt)))
+          || (!allowLate && lateDeadline !== null)) {
           return json({ ok: false, error: 'Assignment details or submission policy are invalid.' }, 400);
         }
         const assignment = await dependencies.database.createAssignment({
@@ -507,6 +517,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'assignment:publish');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.publishAssignment !== 'function') return json({ ok: false, error: 'Assignment publication service is not connected.' }, 503);
         const assignment = await dependencies.database.publishAssignment({
           tenantId: principal.tenantId, actorUserId: principal.userId,
           assignmentId: decodeURIComponent(assignmentPublishMatch[1]),
@@ -519,6 +530,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['cohort:manage', 'course:manage:assigned']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.createClassGroup !== 'function') return json({ ok: false, error: 'Cohort service is not connected.' }, 503);
         const body = await readJson(request);
         const groupCode = typeof body.group_code === 'string' ? body.group_code.trim() : '';
         if (!groupCode || groupCode.length > 80 || typeof body.lead_lecturer_user_id !== 'string') {
@@ -538,6 +550,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'cohort:manage');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.addStudentToClassGroup !== 'function') return json({ ok: false, error: 'Cohort membership service is not connected.' }, 503);
         const body = await readJson(request);
         if (typeof body.student_id !== 'string' || typeof body.enrolment_id !== 'string') {
           return json({ ok: false, error: 'Student and enrolment IDs are required.' }, 400);
@@ -554,6 +567,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['assessment:read:assigned', 'assessment:moderate:assigned', 'assessment:moderate']);
         if (typeof dependencies.database.listStaffSubmissions !== 'function') return json({ ok: false, error: 'Assessment workspace is not connected.' }, 503);
+        if (typeof dependencies.database.listStaffSubmissions !== 'function') return json({ ok: false, error: 'Assessment workspace is not connected.' }, 503);
         const submissions = await dependencies.database.listStaffSubmissions({
           tenantId: principal.tenantId, userId: principal.userId,
         });
@@ -565,6 +579,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'assessment:grade:assigned');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.markAssessmentSubmission !== 'function') return json({ ok: false, error: 'Assessment marking service is not connected.' }, 503);
         const body = await readJson(request);
         if (typeof body.score !== 'number' || !Number.isFinite(body.score) || body.score < 0
           || (body.feedback !== undefined && (typeof body.feedback !== 'string' || body.feedback.length > 4000))) {
@@ -583,6 +598,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['assessment:moderate:assigned', 'assessment:moderate']);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.moderateAssessmentSubmission !== 'function') return json({ ok: false, error: 'Assessment moderation service is not connected.' }, 503);
         const body = await readJson(request);
         const decision = body.decision;
         if (!['approved','returned'].includes(decision)
@@ -602,6 +618,7 @@ export function createEduBuildApi(dependencies) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'assessment:release');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.releaseAssessmentResult !== 'function') return json({ ok: false, error: 'Assessment result release service is not connected.' }, 503);
         const submission = await dependencies.database.releaseAssessmentResult({
           tenantId: principal.tenantId, actorUserId: principal.userId,
           submissionId: decodeURIComponent(releaseMatch[1]),
