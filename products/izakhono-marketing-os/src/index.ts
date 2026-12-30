@@ -61,15 +61,18 @@ export function buildCampaign(input: CampaignRequest) {
   };
 }
 
-export function metricoolAdapterConfig() {
+export function ownedMarketingConfig() {
   return {
-    provider: "metricool",
-    mode: "adapter",
-    brandLabel: "Shelton Marketing",
-    brandId: 7233518,
-    timezone: "Africa/Johannesburg",
-    connectedNetworks: ["facebook", "instagram"],
-    principle: "Metricool is a distribution/analytics adapter; IZAKHONO remains the system of record."
+    provider: "izakhono-owned",
+    mode: "native-default",
+    identity: "IZAKHONO FORTRESS",
+    campaignStore: "IZAKHONO-owned",
+    scheduler: "IZAKHONO-owned",
+    analytics: "IZAKHONO-owned",
+    auditTrail: "IZAKHONO-owned",
+    externalPublishing: "approval-gated destination adapters",
+    externalInfrastructureDependencies: [],
+    status: "architecture-declared; runtime capabilities require operational verification"
   };
 }
 
@@ -82,8 +85,11 @@ export default {
     if (url.pathname === "/marketing-os/health") {
       return new Response(JSON.stringify({ ok: true, product: "IZAKHONO MARKETING OS", architecture: "owned-first", primary: "IZAKHONO infrastructure", security: "FORTRESS" }), { headers });
     }
+    if (url.pathname === "/marketing-os/owned") {
+      return new Response(JSON.stringify(ownedMarketingConfig()), { headers });
+    }
     if (url.pathname === "/marketing-os/metricool") {
-      return new Response(JSON.stringify(metricoolAdapterConfig()), { headers });
+      return new Response(JSON.stringify({ error: "This external connector is not the default IZAKHONO runtime.", status: "optional-disabled-by-default" }), { status: 410, headers });
     }
     if (url.pathname === "/marketing-os/campaign" && request.method === "POST") {
       const input = await request.json() as CampaignRequest;
