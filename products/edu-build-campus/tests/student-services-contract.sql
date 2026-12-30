@@ -137,7 +137,7 @@ begin
     if sqlerrm <> 'Submitted workplace evidence may only be reviewed by its assigned mentor.' then raise; end if;
   end;
 end;
-$;
+$$;
 -- The payment engine must not accept a different payment provider.
 do $$
 begin
