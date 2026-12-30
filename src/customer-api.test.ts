@@ -115,6 +115,15 @@ async function main() {
   );
   assert.equal(expired?.status, 401);
 
+  const oversized = await customerAuthRoute(
+    request("/api/customer/session", "POST", {
+      email: db.customer.email,
+      password: "x".repeat(5000),
+    }),
+    env,
+  );
+  assert.equal(oversized?.status, 413, "streamed JSON body limit applies even without Content-Length");
+
   const throttled = new ApiDB();
   throttled.customer.password_hash = db.customer.password_hash;
   for (let i = 0; i < 8; i++) {
