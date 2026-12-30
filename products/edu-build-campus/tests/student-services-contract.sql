@@ -112,6 +112,33 @@ insert into edu_build.workplace_logbook_entries
 values ('11111111-1111-4111-8111-111111111111', :'placement_a', :'student_a',
  current_date,'Observed supervised workplace activity',4,'submitted',now());
 
+-- A student may attach exactly one scanned private evidence object to a submitted entry.
+set role edu_build_services_test;
+begin;
+select set_config('app.tenant_id', '11111111-1111-4111-8111-111111111111', true);
+select set_config('app.user_id', :'user_a', true);
+update edu_build.workplace_logbook_entries
+set evidence_object_key='edu-build/11111111-1111-4111-8111-111111111111/workplace/evidence-001',
+    evidence_sha256=repeat('a',64), evidence_media_type='application/pdf',
+    evidence_file_size_bytes=1024, evidence_uploaded_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111' and placement_id=:'placement_a';
+commit;
+reset role;
+
+do $
+begin
+  begin
+    update edu_build.workplace_logbook_entries
+      set evidence_object_key='edu-build/11111111-1111-4111-8111-111111111111/workplace/evidence-002'
+      where tenant_id='11111111-1111-4111-8111-111111111111'
+        and placement_id=(select id from edu_build.workplace_placements where placement_code='SVC-PLACEMENT-001');
+    raise exception 'second workplace evidence attachment unexpectedly accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'Submitted workplace evidence may only be reviewed by its assigned mentor.' then raise; end if;
+  end;
+end;
+$;
+
 -- The payment engine must not accept a different payment provider.
 do $$
 begin
