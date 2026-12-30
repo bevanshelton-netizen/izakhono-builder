@@ -4,6 +4,7 @@ import {
   createAssessmentSubmissionAttachmentRead,
   uploadLessonMediaAsset,
   createLessonMediaRead,
+  createLessonContentRead,
 } from './learning-media.mjs';
 
 export function createEduBuildLearningMediaServices({ database, objectStore, scanner, clock }) {
@@ -20,6 +21,9 @@ export function createEduBuildLearningMediaServices({ database, objectStore, sca
       ...input, repository, objectStore, scanner, ...(clock ? { clock } : {}),
     }),
     createLessonMediaRead: (input) => createLessonMediaRead({
+      ...input, repository, objectStore, ...(clock ? { clock } : {}),
+    }),
+    createLessonContentRead: (input) => createLessonContentRead({
       ...input, repository, objectStore, ...(clock ? { clock } : {}),
     }),
   });
