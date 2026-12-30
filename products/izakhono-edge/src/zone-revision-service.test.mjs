@@ -21,13 +21,13 @@ async function contextFor(role='admin'){
   });
   return result.context;
 }
-function mockPool({zoneStatus='verified',proof=true,latest=null,recordRows=records.map(record=>({record_data:record}))}={}){
+function mockPool({zoneStatus='verified',proof=true,ownershipVerified=true,latest=null,recordRows=records.map(record=>({record_data:record}))}={}){
   const calls=[];
   const client={
     async query(sql,params){
       calls.push({sql,params});
       if(sql.includes('SELECT fqdn,status')||sql.includes('SELECT z.fqdn,z.status')){
-        return {rows:[{fqdn:'example.org',status:zoneStatus,ownership_verified_at:proof?'2026-12-30T12:00:00.000Z':null,tenant_slug:'tenant-one'}]};
+        return {rows:[{fqdn:'example.org',status:zoneStatus,ownership_verified_at:ownershipVerified?'2026-12-30T12:00:00.000Z':null,tenant_slug:'tenant-one'}]};
       }
       if(sql.includes('SELECT id,verified_at FROM edge.zone_ownership_challenges'))return {rows:proof?[{id:proofId,verified_at:'2026-12-30T12:00:00.000Z'}]:[]};
       if(sql.includes('SELECT record_data FROM edge.zone_records'))return {rows:recordRows};
