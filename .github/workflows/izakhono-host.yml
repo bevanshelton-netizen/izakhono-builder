@@ -29,7 +29,7 @@ env:
   SMTP_HOST: 10.0.0.10
   EDGE_ADMIN_TOKEN: ci-edge-admin-token
   EDGE_TRUSTED_PROXY_SECRET: ci-edge-proxy-secret
-  EDGE_ROUTES_JSON: '{"*.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
+  EDGE_ROUTES_JSON: '{"izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]},"www.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
   EDGE_CONFIG_PUBLIC_KEY_B64: ""
 
 jobs:
