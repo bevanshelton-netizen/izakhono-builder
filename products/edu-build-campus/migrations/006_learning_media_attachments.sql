@@ -72,6 +72,10 @@ begin
   if submission_state <> 'submitted' then
     raise exception 'Assessment attachments may only be added to a submitted, unmarked response.';
   end if;
+  if (select count(*) from edu_build.assessment_submission_attachments a
+      where a.tenant_id = new.tenant_id and a.submission_id = new.submission_id) >= 10 then
+    raise exception 'An assessment submission may contain no more than ten file attachments.';
+  end if;
   if due_value is not null and now() > due_value
      and (allow_late is distinct from true or late_deadline_value is null or now() > late_deadline_value) then
     raise exception 'The assessment attachment window has closed.';
