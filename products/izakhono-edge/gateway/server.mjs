@@ -288,7 +288,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, signed_tenants: signedTenantCount, blocked_requests: blockedRequests, cache_entries: cache.size });
   if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, blocked_requests: blockedRequests, cache_entries: cache.size, cache_bytes: cacheBytes, cache_backend_errors: cacheBackendErrors });
   if (req.method === 'POST' && url.pathname === '/_edge/cache/purge') {
-    if (!ADMIN_TOKEN || !safeEqual(req.headers.authorization?.replace(/^Bearer\\s+/, ''), ADMIN_TOKEN)) return json(res, 401, { ok: false, error: 'unauthorized' });
+    if (!ADMIN_TOKEN || !safeEqual(req.headers.authorization?.replace(/^Bearer\s+/, ''), ADMIN_TOKEN)) return json(res, 401, { ok: false, error: 'unauthorized' });
     const tenantId = url.searchParams.get('tenantId');
     if (tenantId && !/^[a-z0-9][a-z0-9_-]{2,63}$/.test(tenantId)) return json(res, 400, { ok: false, error: 'invalid_tenant_id' });
     const purged = await purgeCache(tenantId);
