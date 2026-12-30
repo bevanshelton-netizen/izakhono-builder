@@ -1,3 +1,5 @@
+import { EduBuildDataError } from './postgres.mjs';
+
 function mapAttempt(row) {
   return {
     id: row.id,
@@ -84,6 +86,15 @@ export class EduBuildFinancePostgres {
 
   async reservePaymentAttempt(input) {
     return this.database.withTenantContext({ tenantId: input.tenantId, userId: input.userId }, async (client) => {
+      const existing = await client.query([
+        "SELECT p.id, p.external_transaction_id, p.request_hash, p.amount_cents, p.payment_status, p.provider_reference, p.checkout_reference",
+        "FROM edu_build.student_payment_attempts p",
+        "JOIN edu_build.students s ON s.tenant_id = p.tenant_id AND s.id = p.student_id",
+        "WHERE p.tenant_id = $1 AND p.idempotency_key = $2 AND s.user_id = $3 LIMIT 1",
+      ].join(" "), [input.tenantId, input.idempotencyKey, input.userId]);
+      let row = existing.rows?.[0];
+      if (row) return { requestHashMismatch: row.request_hash !== input.requestHash, attempt: mapAttempt(row) };
+
       const invoice = await client.query([
         "SELECT i.id, i.invoice_status, s.id AS student_id,",
         "round(COALESCE(lines.total_cents, 0) - COALESCE(paid.paid_cents, 0))::bigint AS outstanding_cents",
@@ -112,19 +123,20 @@ export class EduBuildFinancePostgres {
         input.tenantId, input.studentId, input.invoiceId, input.idempotencyKey,
         input.externalTransactionId, input.requestHash, input.amountCents, input.initiatedAt,
       ]);
-      let row = inserted.rows?.[0];
+      row = inserted.rows?.[0];
       if (!row) {
-        const existing = await client.query([
-          "SELECT id, external_transaction_id, request_hash, amount_cents, payment_status, provider_reference, checkout_reference",
-          "FROM edu_build.student_payment_attempts WHERE tenant_id = $1 AND idempotency_key = $2 FOR UPDATE",
-        ].join(" "), [input.tenantId, input.idempotencyKey]);
-        row = existing.rows?.[0];
+        const conflict = await client.query([
+          "SELECT p.id, p.external_transaction_id, p.request_hash, p.amount_cents, p.payment_status, p.provider_reference, p.checkout_reference",
+          "FROM edu_build.student_payment_attempts p",
+          "JOIN edu_build.students s ON s.tenant_id = p.tenant_id AND s.id = p.student_id",
+          "WHERE p.tenant_id = $1 AND p.idempotency_key = $2 AND s.user_id = $3 FOR UPDATE OF p",
+        ].join(" "), [input.tenantId, input.idempotencyKey, input.userId]);
+        row = conflict.rows?.[0];
       }
       if (!row) throw new EduBuildDataError('Payment attempt reservation failed.', 503, 'PAYMENT_RESERVATION_FAILED');
       return { requestHashMismatch: row.request_hash !== input.requestHash, attempt: mapAttempt(row) };
     });
   }
-
   async attachPaymentLink({ tenantId, userId, attemptId, providerReference, checkoutReference, attachedAt }) {
     return this.database.withTenantContext({ tenantId, userId }, async (client) => {
       const result = await client.query([
@@ -179,6 +191,17 @@ export class EduBuildFinancePostgres {
 
   async settlePaymentAttempt(input) {
     return this.database.withTenantContext({ tenantId: input.tenantId }, async (client) => {
+      const attemptReference = await client.query(
+        "SELECT invoice_id FROM edu_build.student_payment_attempts WHERE tenant_id = $1 AND id = $2 LIMIT 1",
+        [input.tenantId, input.attemptId],
+      );
+      const invoiceId = attemptReference.rows?.[0]?.invoice_id;
+      if (!invoiceId) throw new EduBuildDataError('Payment attempt not found.', 404, 'PAYMENT_ATTEMPT_NOT_FOUND');
+      const invoiceLock = await client.query(
+        "SELECT id FROM edu_build.student_invoices WHERE tenant_id = $1 AND id = $2 FOR UPDATE",
+        [input.tenantId, invoiceId],
+      );
+      if (!invoiceLock.rows?.[0]) throw new EduBuildDataError('Invoice not found.', 404, 'INVOICE_NOT_FOUND');
       const locked = await client.query(
         "SELECT id, student_id, invoice_id, provider, provider_reference, external_transaction_id, amount_cents, payment_status FROM edu_build.student_payment_attempts WHERE tenant_id = $1 AND id = $2 FOR UPDATE",
         [input.tenantId, input.attemptId],
