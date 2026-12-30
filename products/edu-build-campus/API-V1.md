@@ -61,11 +61,7 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
-- GET /api/edu-build/v1/me/support-cases and POST /api/edu-build/v1/me/support-cases — student-owned support case list and creation.
-- GET /api/edu-build/v1/me/support-cases/:id/messages and POST /api/edu-build/v1/me/support-cases/:id/messages — ownership-scoped messages; staff-only notes must never be returned to students.
-- GET /api/edu-build/v1/me/workplace-placements and GET /api/edu-build/v1/me/workplace-placements/:id/logbook — student-owned placement and logbook reads.
-- POST /api/edu-build/v1/me/workplace-placements/:id/logbook — submit a supervised activity record and private evidence reference.
-- GET /api/edu-build/v1/mentor/placements and POST /api/edu-build/v1/mentor/logbook/:id/verify — workplace mentor access only to explicitly assigned placements and their logbook entries.
+- Workplace partner organisation portal, partner-user provisioning and partner-scoped placement oversight — planned. The current assigned workplace-mentor workspace is not yet a full employer organisation portal.
 
 ## Identity and authorization contract
 
