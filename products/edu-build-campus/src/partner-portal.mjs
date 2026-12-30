@@ -71,3 +71,135 @@ export async function proposePartnerSite({
     addressLine, locality, province, postalCode, createdAt: clock().toISOString(),
   });
 }
+
+function randomInvitationToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/g,'');
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2,'0')).join('');
+}
+
+export async function invitePartnerUser({
+  principal, tenantId, email, partnerRole, repository, deliverInvitation,
+  publicOrigin, clock = () => new Date(),
+}) {
+  scope(principal, tenantId, 'partner:manage:members');
+  requireRepository(repository, 'createPartnerInvitation');
+  if (principal.role !== 'workplace_partner_admin') {
+    throw new EduBuildPartnerPortalError('Only a partner administrator may invite organisation users.',403,'PARTNER_ADMIN_REQUIRED');
+  }
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
+    throw new EduBuildPartnerPortalError('Enter a valid invitation email address.',400,'PARTNER_INVITATION_EMAIL_INVALID');
+  }
+  if (!['placement_coordinator','workplace_mentor'].includes(partnerRole)) {
+    throw new EduBuildPartnerPortalError('Partner administrators may invite placement coordinators or workplace mentors only.',400,'PARTNER_INVITATION_ROLE_INVALID');
+  }
+  if (typeof deliverInvitation !== 'function') {
+    throw new EduBuildPartnerPortalError('IZAKHONO partner invitation delivery is not connected.',503,'PARTNER_INVITATION_DELIVERY_UNAVAILABLE');
+  }
+  let origin;
+  try { origin = new URL(publicOrigin); } catch {
+    throw new EduBuildPartnerPortalError('The institutional public origin is not configured.',503,'PARTNER_INVITATION_ORIGIN_UNAVAILABLE');
+  }
+  if (origin.protocol !== 'https:' || origin.username || origin.password) {
+    throw new EduBuildPartnerPortalError('Partner invitation links require the verified HTTPS institutional origin.',503,'PARTNER_INVITATION_ORIGIN_INVALID');
+  }
+  const token = randomInvitationToken();
+  const tokenHash = await sha256Hex(token);
+  const createdAt = clock();
+  const expiresAt = new Date(createdAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const invitation = await repository.createPartnerInvitation({
+    tenantId, userId: principal.userId, email: normalizedEmail, partnerRole,
+    tokenHash, expiresAt: expiresAt.toISOString(), createdAt: createdAt.toISOString(),
+  });
+  const link = new URL('/partner-invite.html', origin);
+  link.hash = new URLSearchParams({ tenant: tenantId, token }).toString();
+  try {
+    await deliverInvitation({
+      to: normalizedEmail,
+      subject: 'EDU-BUILD workplace partner invitation',
+      partnerName: invitation.partnerName,
+      partnerRole,
+      invitationUrl: link.toString(),
+      expiresAt: expiresAt.toISOString(),
+    });
+  } catch {
+    try {
+      await repository.revokePartnerInvitation({
+        tenantId, userId: principal.userId, invitationId: invitation.id,
+        revokedAt: clock().toISOString(),
+      });
+    } catch { /* failed delivery is still fail-closed; pending token expires */ }
+    throw new EduBuildPartnerPortalError('The partner invitation could not be delivered. No usable invitation was issued.',503,'PARTNER_INVITATION_DELIVERY_FAILED');
+  }
+  return {
+    id: invitation.id, invitedEmail: normalizedEmail, partnerName: invitation.partnerName,
+    expiresAt: expiresAt.toISOString(), deliveryStatus: 'sent',
+  };
+}
+
+export async function revokePartnerInvitation({ principal, tenantId, invitationId, repository, clock = () => new Date() }) {
+  scope(principal, tenantId, 'partner:manage:members');
+  requireRepository(repository, 'revokePartnerInvitation');
+  if (principal.role !== 'workplace_partner_admin') {
+    throw new EduBuildPartnerPortalError('Only a partner administrator may revoke organisation invitations.',403,'PARTNER_ADMIN_REQUIRED');
+  }
+  return repository.revokePartnerInvitation({
+    tenantId, userId: principal.userId, invitationId, revokedAt: clock().toISOString(),
+  });
+}
+
+export async function claimPartnerInvitation({
+  request, tenantId, token, sessionVerifier, registryDirectory,
+  systemActorUserId, repository, clock = () => new Date(),
+}) {
+  requireRepository(repository, 'claimPartnerInvitation');
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+    throw new EduBuildPartnerPortalError('The partner invitation token is invalid.',400,'PARTNER_INVITATION_TOKEN_INVALID');
+  }
+  if (!sessionVerifier || typeof sessionVerifier.verifySession !== 'function'
+    || !registryDirectory || typeof registryDirectory.findVerifiedProfile !== 'function'
+    || typeof systemActorUserId !== 'string' || !systemActorUserId.trim()) {
+    throw new EduBuildPartnerPortalError('IZAKHONO Registry/FORTRESS partner identity provisioning is not connected.',503,'PARTNER_IDENTITY_PROVISIONING_UNAVAILABLE');
+  }
+  const session = await sessionVerifier.verifySession(request);
+  if (!session?.active) throw new EduBuildPartnerPortalError('Sign in with your verified IZAKHONO identity to claim this invitation.',401,'REGISTRY_SESSION_REQUIRED');
+  if (session.tenantId !== tenantId) throw new EduBuildPartnerPortalError('The invitation does not belong to the authenticated institution.',403,'PARTNER_INVITATION_TENANT_MISMATCH');
+  const profile = await registryDirectory.findVerifiedProfile({
+    subjectId: session.subjectId, tenantId: session.tenantId,
+  });
+  if (!profile || profile.emailVerified !== true || typeof profile.email !== 'string'
+    || typeof profile.displayName !== 'string') {
+    throw new EduBuildPartnerPortalError('A verified Registry email and profile are required to claim this invitation.',403,'REGISTRY_PROFILE_NOT_VERIFIED');
+  }
+  const tokenHash = await sha256Hex(token);
+  return repository.claimPartnerInvitation({
+    tenantId, systemActorUserId, tokenHash,
+    identitySubject: session.subjectId,
+    email: profile.email.trim().toLowerCase(),
+    displayName: profile.displayName.trim().slice(0,160),
+    claimedAt: clock().toISOString(),
+  });
+}
+
+export async function listPendingPartnerMemberships({ principal, tenantId, repository }) {
+  scope(principal, tenantId, 'partner:activate:members');
+  requireRepository(repository, 'listPendingPartnerMemberships');
+  return repository.listPendingPartnerMemberships({ tenantId, actorUserId: principal.userId });
+}
+
+export async function activatePartnerMembership({ principal, tenantId, membershipId, repository, clock = () => new Date() }) {
+  scope(principal, tenantId, 'partner:activate:members');
+  requireRepository(repository, 'activatePartnerMembership');
+  return repository.activatePartnerMembership({
+    tenantId, actorUserId: principal.userId, membershipId,
+    activatedAt: clock().toISOString(),
+  });
+}
