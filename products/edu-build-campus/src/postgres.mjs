@@ -360,17 +360,26 @@ export class EduBuildPostgres {
       const studentId = studentResult.rows?.[0]?.id;
       if (!studentId) return [];
       const result = await client.query(
-        `SELECT DISTINCT c.id, c.course_code, c.title, c.description,
-                c.delivery_mode, g.group_code
+        `SELECT c.id, c.course_code, c.title, c.description,
+                c.delivery_mode, g.group_code,
+                count(DISTINCT l.id) FILTER (WHERE l.lesson_status = 'published') AS total_lessons,
+                count(DISTINCT lp.lesson_id) FILTER (WHERE lp.progress_state = 'completed') AS completed_lessons
          FROM edu_build.class_memberships cm
          JOIN edu_build.class_groups g
            ON g.tenant_id = cm.tenant_id AND g.id = cm.class_group_id
          JOIN edu_build.courses c
            ON c.tenant_id = g.tenant_id AND c.id = g.course_id
+         LEFT JOIN edu_build.course_modules m
+           ON m.tenant_id = c.tenant_id AND m.course_id = c.id
+         LEFT JOIN edu_build.lessons l
+           ON l.tenant_id = m.tenant_id AND l.module_id = m.id
+         LEFT JOIN edu_build.lesson_progress lp
+           ON lp.tenant_id = l.tenant_id AND lp.lesson_id = l.id AND lp.student_id = cm.student_id
          WHERE cm.tenant_id = $1 AND cm.student_id = $2
            AND cm.membership_status = 'active'
            AND g.group_status IN ('open','active','completed')
            AND c.course_status = 'published'
+         GROUP BY c.id, g.group_code
          ORDER BY c.title, g.group_code`,
         [tenantId, studentId],
       );
