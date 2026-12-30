@@ -59,6 +59,44 @@ export class EduBuildLearningMediaPostgres {
     });
   }
 
+  async getLessonContentAccessContext({ tenantId, lessonId, userId }) {
+    return this.database.withTenantContext({ tenantId, userId }, async (client) => {
+      const result = await client.query(
+        `SELECT l.content_object_key, l.lesson_status, c.course_status,
+                coalesce(array_remove(array_agg(distinct csa.staff_user_id),null),'{}') AS assigned_staff_user_ids,
+                coalesce(bool_or(cm.student_id=st.id AND cm.membership_status='active'
+                  AND st.student_status='active' AND e.enrolment_status='active'
+                  AND c.course_status='published'
+                  AND g.group_status IN ('open','active','completed')),false) AS student_has_access
+         FROM edu_build.lessons l
+         JOIN edu_build.course_modules m ON m.tenant_id=l.tenant_id AND m.id=l.module_id
+         JOIN edu_build.courses c ON c.tenant_id=m.tenant_id AND c.id=m.course_id
+         LEFT JOIN edu_build.course_staff_assignments csa
+           ON csa.tenant_id=c.tenant_id AND csa.course_id=c.id
+         LEFT JOIN edu_build.class_groups g
+           ON g.tenant_id=c.tenant_id AND g.course_id=c.id
+         LEFT JOIN edu_build.class_memberships cm
+           ON cm.tenant_id=g.tenant_id AND cm.class_group_id=g.id
+         LEFT JOIN edu_build.enrolments e
+           ON e.tenant_id=cm.tenant_id AND e.id=cm.enrolment_id
+         LEFT JOIN edu_build.students st
+           ON st.tenant_id=cm.tenant_id AND st.id=cm.student_id AND st.user_id=$3
+         WHERE l.tenant_id=$1 AND l.id=$2
+         GROUP BY l.content_object_key,l.lesson_status,c.course_status
+         LIMIT 1`,
+        [tenantId,lessonId,userId],
+      );
+      const row=result.rows?.[0];
+      return row ? {
+        objectKey: row.content_object_key,
+        lessonStatus: row.lesson_status,
+        courseStatus: row.course_status,
+        assignedStaffUserIds: row.assigned_staff_user_ids ?? [],
+        studentHasAccess: row.student_has_access === true,
+      } : null;
+    });
+  }
+
   async recordPrivateMediaAccess({ tenantId, userId, entityType, entityId, occurredAt }) {
     return this.database.withTenantContext({ tenantId, userId }, async (client) => {
       await client.query(
