@@ -758,6 +758,7 @@ test('staff support routes require assigned-support permissions and restrict cas
       async listUnassignedSupportCases() { return [{ id: 'case-1' }]; },
       async assignSupportCase(input) { calls.push(['assign', input]); return { id: input.caseId, assigned_to: input.assigneeUserId }; },
       async postStaffSupportMessage(input) { calls.push(['message', input]); return input; },
+      async resolveAssignedSupportCase(input) { calls.push(['resolve', input]); return { id: input.caseId, case_status: 'resolved' }; },
     },
   });
   const queue = await advisor.handle(new Request(API + '/staff/support-cases/unassigned'));
@@ -775,6 +776,12 @@ test('staff support routes require assigned-support permissions and restrict cas
   }));
   assert.equal(note.status, 201);
   assert.equal(calls[1][1].visibility, 'staff_only');
+  const resolve = await advisor.handle(new Request(API + '/staff/support-cases/case-1/resolve', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(resolve.status, 200);
+  assert.equal((await resolve.json()).supportCase.case_status, 'resolved');
 
   const student = makeApi({
     directory: { async findByIdentity() {
