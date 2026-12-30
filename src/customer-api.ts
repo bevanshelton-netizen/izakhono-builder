@@ -132,7 +132,7 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
       return json({ ok: false, error: "JSON request body required." }, 415);
     }
     const parsed = await readJsonBody(req, 4096);
-    if (!parsed.ok) return json({ ok: false, error: parsed.status === 413 ? "Request body too large." : "Invalid request body." }, parsed.status);
+    if (parsed.ok === false) return json({ ok: false, error: parsed.status === 413 ? "Request body too large." : "Invalid request body." }, parsed.status);
     const body = parsed.value;
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase().slice(0, 254) : "";
     const password = typeof body?.password === "string" ? body.password : "";
