@@ -23,7 +23,8 @@ function parseRoutes() {
   for (const [host, value] of Object.entries(parsed)) {
     const key = host.trim().toLowerCase().replace(/:\\d+$/, '').replace(/\\.$/, '');
     const config = typeof value === 'string' ? { upstream: value } : value;
-    if (!/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)$/.test(key) || key.includes('..')) throw new Error(`invalid route host: ${host}`);
+    const hostname = key.startsWith('*.') ? key.slice(2) : key;
+    if (!/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)$/.test(hostname) || hostname.includes('..')) throw new Error(`invalid route host: ${host}`);
     if (!config || typeof config.upstream !== 'string') throw new Error(`route ${host} requires upstream`);
     const upstream = new URL(config.upstream);
     if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || upstream.password || upstream.search || upstream.hash) throw new Error(`unsafe upstream for ${host}`);
