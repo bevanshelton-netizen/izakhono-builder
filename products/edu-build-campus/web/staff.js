@@ -648,10 +648,17 @@ async function loadPartnerMembershipOperations() {
         node('p', '', [membership.partner_name, membership.email, String(membership.partner_role || '').replaceAll('_',' ')].filter(Boolean).join(' · ')),
         node('span', 'student-status-pill', 'Awaiting institutional activation'),
         button('Activate partner membership', async () => {
-          const result = await requestJson('/staff/partner-memberships/' + encodeURIComponent(membership.membership_id) + '/activate', {
+          await requestJson('/staff/partner-memberships/' + encodeURIComponent(membership.membership_id) + '/activate', {
             method: 'POST',
           });
           showMessage('Partner membership activated for ' + (membership.display_name || membership.email) + '.');
+          await loadPartnerMembershipOperations();
+        }),
+        button('Reject invitation', async () => {
+          await requestJson('/staff/partner-memberships/' + encodeURIComponent(membership.membership_id) + '/revoke', {
+            method: 'POST',
+          });
+          showMessage('Partner invitation revoked for ' + (membership.display_name || membership.email) + '.');
           await loadPartnerMembershipOperations();
         }),
       );
