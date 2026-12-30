@@ -31,3 +31,6 @@ A rendered zone file is not a live authoritative DNS service.
 ## Signed zone bundles
 
 `zone-contract.mjs` validates and Ed25519-signs tenant-scoped zone revisions. `zone-publisher.mjs` verifies the signature, enforces monotonic revision and SOA serial, and writes immutable versioned zone artifacts plus an atomic current manifest. This stage renders a candidate only; the Knot activation adapter must separately validate/reload it and return authoritative DNS evidence.
+
+
+`knot-activation.mjs` is the rollback-safe local authority adapter. It writes the signed zone, runs `knotc zone-check`, reloads the configured Knot zone, then requires an authoritative SOA response with the exact signed serial. On any failure it restores the previous zone file and reloads the previous version. Its success result is explicitly local-only; it does not claim secondary nameserver or public recursive-resolver verification.
