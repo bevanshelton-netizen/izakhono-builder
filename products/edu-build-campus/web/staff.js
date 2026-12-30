@@ -628,6 +628,40 @@ async function loadMentorOperations() {
   }
 }
 
+async function loadPartnerMembershipOperations() {
+  const section = document.querySelector('#partner-membership-operations');
+  if (!section) return;
+  section.hidden = false;
+  const root = document.querySelector('#staff-partner-memberships');
+  root.replaceChildren();
+  try {
+    const data = await requestJson('/staff/partner-memberships/pending');
+    const memberships = data.memberships ?? [];
+    if (!memberships.length) {
+      root.append(node('p', 'student-empty', 'No partner memberships are awaiting activation.'));
+      return;
+    }
+    for (const membership of memberships) {
+      const card = node('article', 'staff-service-card');
+      card.append(
+        node('h3', '', membership.display_name || membership.email),
+        node('p', '', [membership.partner_name, membership.email, String(membership.partner_role || '').replaceAll('_',' ')].filter(Boolean).join(' · ')),
+        node('span', 'student-status-pill', 'Awaiting institutional activation'),
+        button('Activate partner membership', async () => {
+          const result = await requestJson('/staff/partner-memberships/' + encodeURIComponent(membership.membership_id) + '/activate', {
+            method: 'POST',
+          });
+          showMessage('Partner membership activated for ' + (membership.display_name || membership.email) + '.');
+          await loadPartnerMembershipOperations();
+        }),
+      );
+      root.append(card);
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'Partner membership review is unavailable.'));
+  }
+}
+
 async function loadAdmissionsOperations() {
   const section = document.querySelector('#admissions-operations');
   if (!section) return;
@@ -696,6 +730,7 @@ async function loadStaffWorkspace() {
     }
     const tasks = [];
     if (['admissions_officer','registrar','administrator'].includes(principal.role)) tasks.push(loadAdmissionsOperations());
+    if (['administrator','programme_manager','quality_assurance'].includes(principal.role)) tasks.push(loadPartnerMembershipOperations());
     if (['academic_advisor','administrator'].includes(principal.role)) tasks.push(loadSupportOperations());
     if (['workplace_mentor','administrator'].includes(principal.role)) tasks.push(loadMentorOperations());
     if (['programme_manager','lecturer','assessor','quality_assurance','administrator'].includes(principal.role)) {
