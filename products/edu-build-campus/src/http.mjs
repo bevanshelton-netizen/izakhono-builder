@@ -298,6 +298,7 @@ export function createEduBuildApi(dependencies) {
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/support-cases') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'support:manage:assigned');
         if (typeof dependencies.services?.listAssignedSupportCases !== 'function') {
           return json({ ok: false, error: 'Staff support workspace is not connected.' }, 503);
         }
@@ -306,6 +307,7 @@ export function createEduBuildApi(dependencies) {
       }
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/support-cases/unassigned') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'support:assign');
         if (typeof dependencies.services?.listUnassignedSupportCases !== 'function') {
           return json({ ok: false, error: 'Support assignment queue is not connected.' }, 503);
         }
@@ -315,6 +317,7 @@ export function createEduBuildApi(dependencies) {
       const staffSupportAssignment = url.pathname.match(/^\/api\/edu-build\/v1\/staff\/support-cases\/([^/]+)\/assign$/);
       if (staffSupportAssignment && request.method === 'POST') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'support:assign');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.assignSupportCase !== 'function') {
           return json({ ok: false, error: 'Support assignment is not connected.' }, 503);
@@ -332,6 +335,7 @@ export function createEduBuildApi(dependencies) {
       const staffSupportMessages = url.pathname.match(/^\/api\/edu-build\/v1\/staff\/support-cases\/([^/]+)\/messages$/);
       if (staffSupportMessages && request.method === 'GET') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'support:manage:assigned');
         if (typeof dependencies.services?.listStaffSupportMessages !== 'function') {
           return json({ ok: false, error: 'Staff support messages are not connected.' }, 503);
         }
@@ -342,6 +346,7 @@ export function createEduBuildApi(dependencies) {
       }
       if (staffSupportMessages && request.method === 'POST') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'support:manage:assigned');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.postStaffSupportMessage !== 'function') {
           return json({ ok: false, error: 'Staff support messages are not connected.' }, 503);
@@ -360,6 +365,7 @@ export function createEduBuildApi(dependencies) {
       const supportResolution = url.pathname.match(/^\/api\/edu-build\/v1\/staff\/support-cases\/([^/]+)\/resolve$/);
       if (supportResolution && request.method === 'POST') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'support:manage:assigned');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.resolveAssignedSupportCase !== 'function') {
           return json({ ok: false, error: 'Support case resolution is not connected.' }, 503);
@@ -413,6 +419,7 @@ export function createEduBuildApi(dependencies) {
       }
       if (request.method === 'GET' && url.pathname === API_ROOT + '/mentor/placements') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'placement:read:assigned');
         if (typeof dependencies.services?.listMentorWorkplacePlacements !== 'function') {
           return json({ ok: false, error: 'Mentor placement workspace is not connected.' }, 503);
         }
@@ -424,6 +431,7 @@ export function createEduBuildApi(dependencies) {
       const mentorWorkplaceLogbook = url.pathname.match(/^\/api\/edu-build\/v1\/mentor\/placements\/([^/]+)\/logbook$/);
       if (mentorWorkplaceLogbook && request.method === 'GET') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'placement:read:assigned');
         if (typeof dependencies.services?.listMentorWorkplaceLogbook !== 'function') {
           return json({ ok: false, error: 'Mentor logbook workspace is not connected.' }, 503);
         }
@@ -435,6 +443,7 @@ export function createEduBuildApi(dependencies) {
       const mentorLogbookVerification = url.pathname.match(/^\/api\/edu-build\/v1\/mentor\/logbook\/([^/]+)\/verify$/);
       if (mentorLogbookVerification && request.method === 'POST') {
         const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'logbook:verify:assigned');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         if (typeof dependencies.services?.verifyWorkplaceLogbookEntry !== 'function') {
           return json({ ok: false, error: 'Mentor verification is not connected.' }, 503);
