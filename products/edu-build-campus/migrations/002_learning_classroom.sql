@@ -411,6 +411,29 @@ create trigger edu_build_assignment_publication_gate
 before insert or update of assignment_status, course_id on edu_build.assignments
 for each row execute function edu_build.enforce_assignment_publication();
 
+create or replace function edu_build.enforce_class_group_activation()
+returns trigger
+language plpgsql
+as $$
+declare course_status_value text;
+begin
+  if new.group_status in ('open','active') then
+    select course_status into course_status_value
+      from edu_build.courses
+      where tenant_id = new.tenant_id and id = new.course_id;
+    if course_status_value is distinct from 'published' then
+      raise exception 'A class group cannot open until its course is published.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists edu_build_class_group_activation_gate on edu_build.class_groups;
+create trigger edu_build_class_group_activation_gate
+before insert or update of course_id, group_status on edu_build.class_groups
+for each row execute function edu_build.enforce_class_group_activation();
+
 create or replace function edu_build.validate_class_membership()
 returns trigger
 language plpgsql
@@ -419,6 +442,7 @@ declare
   enrolment_student uuid;
   enrolment_programme uuid;
   group_programme uuid;
+  group_status_value text;
 begin
   select e.student_id, e.programme_id
     into enrolment_student, enrolment_programme
@@ -428,11 +452,12 @@ begin
   if not found then
     raise exception 'Class membership requires an active or completed enrolment.';
   end if;
-  select c.programme_id into group_programme
+  select c.programme_id, g.group_status into group_programme, group_status_value
     from edu_build.class_groups g
     join edu_build.courses c on c.tenant_id = g.tenant_id and c.id = g.course_id
     where g.tenant_id = new.tenant_id and g.id = new.class_group_id;
-  if not found or enrolment_student <> new.student_id or enrolment_programme <> group_programme then
+  if not found or enrolment_student <> new.student_id or enrolment_programme <> group_programme
+     or (new.membership_status = 'active' and group_status_value not in ('open','active')) then
     raise exception 'Class membership student and programme must match the enrolment and course.';
   end if;
   return new;
@@ -562,6 +587,45 @@ drop trigger if exists edu_build_rubric_mark_guard on edu_build.assessment_rubri
 create trigger edu_build_rubric_mark_guard
 before insert or update of submission_id, criterion_id, points_awarded on edu_build.assessment_rubric_marks
 for each row execute function edu_build.validate_rubric_mark();
+
+create or replace function edu_build.enforce_announcement_publication()
+returns trigger
+language plpgsql
+as $$
+declare
+  course_status_value text;
+  group_status_value text;
+  group_course_id uuid;
+begin
+  if new.announcement_status = 'published' then
+    if new.course_id is not null then
+      select course_status into course_status_value
+        from edu_build.courses
+        where tenant_id = new.tenant_id and id = new.course_id;
+      if course_status_value is distinct from 'published' then
+        raise exception 'Course announcement requires a published course.';
+      end if;
+    end if;
+    if new.class_group_id is not null then
+      select group_status, course_id into group_status_value, group_course_id
+        from edu_build.class_groups
+        where tenant_id = new.tenant_id and id = new.class_group_id;
+      if group_status_value not in ('open','active') then
+        raise exception 'Class announcement requires an open or active class group.';
+      end if;
+      if new.course_id is not null and new.course_id <> group_course_id then
+        raise exception 'Announcement course and class group must match.';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists edu_build_announcement_publication_gate on edu_build.course_announcements;
+create trigger edu_build_announcement_publication_gate
+before insert or update of course_id, class_group_id, announcement_status on edu_build.course_announcements
+for each row execute function edu_build.enforce_announcement_publication();
 
 create or replace function edu_build.reject_moderation_mutation()
 returns trigger
