@@ -16,7 +16,7 @@ function canonicalPath(endpointPath, bucket, key) {
 function canonicalQuery(entries) {
   return entries
     .map(([key, value]) => [rfc3986(key), rfc3986(String(value))])
-    .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]))
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
     .map(([key, value]) => key + '=' + value)
     .join('&');
 }
@@ -77,7 +77,9 @@ export class IzakhonoPrivateMinioStore {
       throw new TypeError('Private MinIO endpoint, bucket, credentials and verified private-bucket policy are required.');
     }
     const url = new URL(endpoint);
-    if (!['https:', 'http:'].includes(url.protocol)) throw new TypeError('MinIO endpoint must use HTTP or HTTPS.');
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '::1'].includes(url.hostname))) {
+      throw new TypeError('MinIO credentials require HTTPS except for loopback development.');
+    }
     this.endpoint = url;
     this.bucket = bucket;
     this.region = region;
@@ -116,7 +118,7 @@ export class IzakhonoPrivateMinioStore {
     const signature = hex(await hmac(key, stringToSign));
     const authorization = 'AWS4-HMAC-SHA256 Credential=' + this.accessKeyId + '/' + scope
       + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature;
-    return { ...normalized, authorization };
+    return { ...requestHeaders, authorization };
   }
 
   async putPrivate({ key, bytes, mediaType, sha256, metadata = {} }) {
