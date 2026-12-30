@@ -111,8 +111,17 @@ export async function createWorkplaceEvidenceRead({
   principal, tenantId, entryId, repository, objectStore, clock = () => new Date(),
   expiresInSeconds = 60,
 }) {
-  requireDependencies({ repository, objectStore, scanner: { scan: async () => ({ status: 'clean' }) } });
+  if (!repository || typeof repository.getWorkplaceEvidenceAccessContext !== 'function'
+    || typeof repository.appendWorkplaceEvidenceAudit !== 'function') {
+    throw new WorkplaceEvidenceError('Workplace evidence repository is unavailable.', 503, 'WORKPLACE_EVIDENCE_REPOSITORY_UNAVAILABLE');
+  }
+  if (!objectStore || typeof objectStore.createPrivateReadUrl !== 'function') {
+    throw new WorkplaceEvidenceError('Private evidence storage is unavailable.', 503, 'PRIVATE_STORAGE_UNAVAILABLE');
+  }
   assertTenantScope(principal, tenantId);
+  if (principal.role === 'student') assertPermission(principal, 'workplace:read:self');
+  else if (principal.role === 'workplace_mentor') assertPermission(principal, 'placement:read:assigned');
+  else throw new WorkplaceEvidenceError('This institutional role cannot view workplace evidence.', 403, 'EVIDENCE_ACCESS_DENIED');
   if (!Number.isInteger(expiresInSeconds) || expiresInSeconds < 15 || expiresInSeconds > 300) {
     throw new WorkplaceEvidenceError('Private evidence links must expire within five minutes.');
   }
@@ -124,17 +133,13 @@ export async function createWorkplaceEvidenceRead({
     throw new WorkplaceEvidenceError('Private workplace evidence was not found.', 404, 'EVIDENCE_NOT_FOUND');
   }
   if (principal.role === 'student') {
-    assertPermission(principal, 'workplace:read:self');
     if (context.studentUserId !== principal.userId) {
       throw new WorkplaceEvidenceError('You may view only your own workplace evidence.', 403, 'EVIDENCE_OWNER_REQUIRED');
     }
   } else if (principal.role === 'workplace_mentor') {
-    assertPermission(principal, 'placement:read:assigned');
     if (context.mentorUserId !== principal.userId) {
       throw new WorkplaceEvidenceError('Only the assigned workplace mentor may view this evidence.', 403, 'ASSIGNED_MENTOR_REQUIRED');
     }
-  } else {
-    throw new WorkplaceEvidenceError('This institutional role cannot view workplace evidence.', 403, 'EVIDENCE_ACCESS_DENIED');
   }
   const signed = await objectStore.createPrivateReadUrl({
     key: context.evidenceObjectKey, expiresInSeconds,
