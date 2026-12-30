@@ -530,7 +530,12 @@ async function openMentorPlacement(placement) {
         node('p', '', entry.activity_summary),
         node('small', 'staff-role-note', entry.hours_claimed + ' hours · ' + entry.entry_status),
       );
-      if (entry.has_evidence) card.append(node('p', 'staff-role-note', 'Private evidence is recorded. Evidence viewing remains subject to the institutional private-document service.'));
+      if (entry.has_evidence) {
+        card.append(button('View private evidence', async () => {
+          const access = await requestJson('/mentor/logbook/' + encodeURIComponent(entry.id) + '/evidence');
+          globalThis.location.assign(access.document.url);
+        }));
+      }
       if (entry.entry_status === 'submitted') {
         const form = node('form', 'staff-form');
         form.append(field('Mentor comment', 'mentor_comment', '', 'textarea'));
