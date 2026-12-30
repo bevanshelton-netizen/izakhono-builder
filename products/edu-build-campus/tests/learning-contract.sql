@@ -96,6 +96,44 @@ set course_status='published',
     published_at=now()
 where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-CORE';
 
+insert into edu_build.course_staff_assignments
+ (tenant_id, course_id, staff_user_id, assignment_role, assigned_by)
+values
+ ('11111111-1111-4111-8111-111111111111',
+  (select id from edu_build.courses where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-CORE'),
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-lecturer'),
+  'lecturer',
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-registrar')),
+ ('11111111-1111-4111-8111-111111111111',
+  (select id from edu_build.courses where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-CORE'),
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-assessor'),
+  'assessor',
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-registrar')),
+ ('11111111-1111-4111-8111-111111111111',
+  (select id from edu_build.courses where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-CORE'),
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-qa'),
+  'moderator',
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-registrar'));
+
+-- A student cannot be assigned as a lecturer.
+do $$
+begin
+  begin
+    insert into edu_build.course_staff_assignments
+      (tenant_id, course_id, staff_user_id, assignment_role, assigned_by)
+    values
+      ('11111111-1111-4111-8111-111111111111',
+       (select id from edu_build.courses where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-CORE'),
+       (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-student'),
+       'lecturer',
+       (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-registrar'));
+    raise exception 'student lecturer assignment unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm <> 'Only an authorised lecturer or programme manager can be assigned as course lecturer.' then raise; end if;
+  end;
+end;
+$$;
+
 insert into edu_build.course_modules
  (tenant_id, course_id, module_code, title, sort_order, created_by)
 values
