@@ -120,10 +120,12 @@ export class RegistryFortressSessionVerifier {
       || typeof claims.tenant_id !== 'string' || !claims.tenant_id.trim()
       || typeof claims.sid !== 'string' || !claims.sid.trim()
       || !Number.isInteger(claims.exp)
+      || !Number.isInteger(claims.iat)
       || claims.exp <= nowSeconds - tolerance
+      || claims.iat > nowSeconds + tolerance
+      || claims.exp <= claims.iat
+      || claims.exp - claims.iat > this.maxLifetimeSeconds
       || (claims.nbf !== undefined && (!Number.isInteger(claims.nbf) || claims.nbf > nowSeconds + tolerance))
-      || (claims.iat !== undefined && (!Number.isInteger(claims.iat) || claims.iat > nowSeconds + tolerance))
-      || (claims.iat !== undefined && claims.exp - claims.iat > this.maxLifetimeSeconds)
     ) {
       return null;
     }
