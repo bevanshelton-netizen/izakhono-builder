@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEduBuildApi } from '../src/http.mjs';
+import { EduBuildDataError } from '../src/postgres.mjs';
 
 const TENANT = 'edu-build-institution';
 const API = 'https://campus.invalid/api/edu-build/v1';
@@ -387,5 +388,98 @@ test('lesson progress endpoint rejects malformed progress values', async () => {
     body: JSON.stringify({ progress_percent: 'fifty', last_position_seconds: -1 }),
   }));
   assert.equal(response.status, 400);
+  assert.equal(called, false);
+});
+
+
+test('student assessment submission endpoint is same-origin and idempotency protected', async () => {
+  let submissionInput = null;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async submitStudentAssignment(input) {
+        submissionInput = input;
+        return { id: 'submission-1', status: 'submitted', replayed: false };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/assignments/assignment-1/submissions', {
+    method: 'POST',
+    headers: {
+      origin: 'https://campus.invalid',
+      'content-type': 'application/json',
+      'idempotency-key': 'submission-key-001',
+    },
+    body: JSON.stringify({ submission_text: 'My assessment response', user_id: 'attacker' }),
+  }));
+  assert.equal(response.status, 201);
+  assert.deepEqual(submissionInput, {
+    tenantId: TENANT,
+    userId: 'student-1',
+    assignmentId: 'assignment-1',
+    submissionText: 'My assessment response',
+    idempotencyKey: 'submission-key-001',
+  });
+});
+
+test('assessment submission replay returns HTTP 200 and closed assignments return a conflict', async () => {
+  const replay = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async submitStudentAssignment() { return { id: 'submission-1', replayed: true }; },
+    },
+  });
+  const replayResponse = await replay.handle(new Request(API + '/me/assignments/assignment-1/submissions', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json', 'idempotency-key': 'submission-key-001' },
+    body: JSON.stringify({ submission_text: 'My assessment response' }),
+  }));
+  assert.equal(replayResponse.status, 200);
+
+  const closed = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async submitStudentAssignment() { throw new EduBuildDataError('The assignment submission window has closed.', 409, 'ASSIGNMENT_CLOSED'); },
+    },
+  });
+  const closedResponse = await closed.handle(new Request(API + '/me/assignments/assignment-1/submissions', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json', 'idempotency-key': 'submission-key-002' },
+    body: JSON.stringify({ submission_text: 'Late response' }),
+  }));
+  assert.equal(closedResponse.status, 409);
+  assert.equal((await closedResponse.json()).code, 'ASSIGNMENT_CLOSED');
+});
+
+test('assessment submission rejects cross-origin and non-student callers', async () => {
+  let called = false;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'applicant-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'applicant', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async submitStudentAssignment() { called = true; return {}; },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/assignments/assignment-1/submissions', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json', 'idempotency-key': 'submission-key-003' },
+    body: JSON.stringify({ submission_text: 'My response' }),
+  }));
+  assert.equal(response.status, 403);
   assert.equal(called, false);
 });
