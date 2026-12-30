@@ -89,6 +89,23 @@ function renderMembers(members) {
       node('p', '', String(item.partner_role || '').replaceAll('_', ' ')),
       node('span', 'partner-status', String(item.membership_status || '').replaceAll('_', ' ')),
     );
+    if (item.partner_role !== 'partner_admin' && ['active','invited'].includes(item.membership_status)) {
+      const revoke = node('button', 'course-complete-button', 'Remove team member');
+      revoke.type = 'button';
+      revoke.addEventListener('click', async () => {
+        revoke.disabled = true;
+        try {
+          await requestJson('/partner/members/' + encodeURIComponent(item.id) + '/revoke', { method: 'POST' });
+          message('Partner membership revoked for ' + item.email + '.');
+          const refreshed = await requestJson('/partner/members');
+          renderMembers(refreshed.members || []);
+        } catch (error) {
+          message(error.message || 'Partner membership could not be revoked.');
+          revoke.disabled = false;
+        }
+      });
+      card.append(revoke);
+    }
     root.append(card);
   }
 }
