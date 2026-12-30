@@ -157,7 +157,7 @@ test('partner invitation claim requires a matching verified Registry identity', 
   const repository = { async claimPartnerInvitation(input) { claim = input; return { membershipStatus: 'invited' }; } };
   const result = await claimPartnerInvitation({
     request: new Request('https://campus.edubuild.invalid/api/claim'),
-    tenantId: 'tenant-a', token: 'a'.repeat(43), systemActorUserId: 'system-actor',
+    tenantId: 'tenant-a', token: 'a'.repeat(43), systemActorUserId: '11111111-1111-4111-8111-111111111111',
     sessionVerifier: { async verifySession() { return { active: true, tenantId: 'tenant-a', subjectId: 'registry-subject-1' }; } },
     registryDirectory: { async findVerifiedProfile() { return { email: 'mentor@example.com', emailVerified: true, displayName: 'Mentor Person' }; } },
     repository,
@@ -167,7 +167,7 @@ test('partner invitation claim requires a matching verified Registry identity', 
   assert.equal(claim.identitySubject, 'registry-subject-1');
   assert.equal(claim.email, 'mentor@example.com');
   assert.equal(claim.tokenHash.length, 64);
-  assert.equal(claim.systemActorUserId, 'system-actor');
+  assert.equal(claim.systemActorUserId, '11111111-1111-4111-8111-111111111111');
 });
 
 test('partner invitation claim rejects tenant mismatch and unverified email', async () => {
@@ -175,7 +175,7 @@ test('partner invitation claim rejects tenant mismatch and unverified email', as
   await assert.rejects(
     claimPartnerInvitation({
       request: new Request('https://campus.edubuild.invalid/api/claim'),
-      tenantId: 'tenant-b', token: 'a'.repeat(43), systemActorUserId: 'system-actor',
+      tenantId: 'tenant-b', token: 'a'.repeat(43), systemActorUserId: '11111111-1111-4111-8111-111111111111',
       sessionVerifier: { async verifySession() { return { active: true, tenantId: 'tenant-a', subjectId: 'registry-subject-1' }; } },
       registryDirectory: { async findVerifiedProfile() { return { email: 'mentor@example.com', emailVerified: true, displayName: 'Mentor' }; } },
       repository,
@@ -207,7 +207,7 @@ test('partner invitation claim rejects an unverified Registry email', async () =
   await assert.rejects(
     claimPartnerInvitation({
       request: new Request('https://campus.edubuild.invalid/api/claim'),
-      tenantId: 'tenant-a', token: 'a'.repeat(43), systemActorUserId: 'system-actor',
+      tenantId: 'tenant-a', token: 'a'.repeat(43), systemActorUserId: '11111111-1111-4111-8111-111111111111',
       sessionVerifier: { async verifySession() { return { active: true, tenantId: 'tenant-a', subjectId: 'registry-subject-1' }; } },
       registryDirectory: { async findVerifiedProfile() { return { email: 'mentor@example.com', emailVerified: false, displayName: 'Mentor' }; } },
       repository,
