@@ -168,17 +168,18 @@ export async function claimPartnerInvitation({
   }
   if (!sessionVerifier || typeof sessionVerifier.verifySession !== 'function'
     || !registryDirectory || typeof registryDirectory.findVerifiedProfile !== 'function'
-    || typeof systemActorUserId !== 'string' || !systemActorUserId.trim()) {
+    || typeof systemActorUserId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(systemActorUserId)) {
     throw new EduBuildPartnerPortalError('IZAKHONO Registry/FORTRESS partner identity provisioning is not connected.',503,'PARTNER_IDENTITY_PROVISIONING_UNAVAILABLE');
   }
   const session = await sessionVerifier.verifySession(request);
-  if (!session?.active) throw new EduBuildPartnerPortalError('Sign in with your verified IZAKHONO identity to claim this invitation.',401,'REGISTRY_SESSION_REQUIRED');
+  if (!session?.active || typeof session.subjectId !== 'string' || !session.subjectId.trim()) throw new EduBuildPartnerPortalError('Sign in with your verified IZAKHONO identity to claim this invitation.',401,'REGISTRY_SESSION_REQUIRED');
   if (session.tenantId !== tenantId) throw new EduBuildPartnerPortalError('The invitation does not belong to the authenticated institution.',403,'PARTNER_INVITATION_TENANT_MISMATCH');
   const profile = await registryDirectory.findVerifiedProfile({
     subjectId: session.subjectId, tenantId: session.tenantId,
   });
   if (!profile || profile.emailVerified !== true || typeof profile.email !== 'string'
-    || typeof profile.displayName !== 'string') {
+    || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(profile.email.trim())
+    || typeof profile.displayName !== 'string' || !profile.displayName.trim()) {
     throw new EduBuildPartnerPortalError('A verified Registry email and profile are required to claim this invitation.',403,'REGISTRY_PROFILE_NOT_VERIFIED');
   }
   const tokenHash = await sha256Hex(token);
