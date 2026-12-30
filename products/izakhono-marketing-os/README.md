@@ -10,7 +10,7 @@ IZAKHONO MARKETING OS combines:
 - AD INTELLIGENCE — positioning, audience, offer and hook strategy
 - CREATIVE FACTORY — static, social, video, audio, print and campaign variants
 - CAMPAIGN ENGINE — funnel and multi-channel campaign assembly
-- SOCIAL COMMAND — scheduling, publishing and analytics adapters
+- SOCIAL COMMAND — scheduling, publishing and analytics through IZAKHONO-owned services
 - PAID ADS COMMAND — paid-media workflows and optimisation interfaces
 - ANALYTICS — performance, creative scoring and attribution
 - BRAND OS — brand rules, assets, offers and approved messaging
@@ -18,31 +18,29 @@ IZAKHONO MARKETING OS combines:
 
 ## Owned-first rule
 
-The application, data model, orchestration and customer workflow belong to IZAKHONO infrastructure. Third-party services are replaceable adapters.
+The application, identity, data model, campaign records, scheduler, orchestration, analytics, audit trail and customer workflow belong to IZAKHONO infrastructure. Native IZAKHONO adapters are the default. External social networks are destinations, not infrastructure providers. Third-party publishing or analytics connectors are optional, replaceable and separately authorised.
 
-Primary target: NODES01 / IZAKHONO Cloud.
+Primary target: IZAKHONO-owned software infrastructure.
 Security boundary: FORTRESS.
 Backups: IZAKHONO-owned backup infrastructure.
 
-## Metricool adapter
+## Publishing and approval
 
-The connected Shelton Marketing brand is represented as an external distribution/analytics adapter:
+- Distribution plans default to the owned adapter.
+- Social publishing requires an explicit approval record.
+- A queued or adapter-ready job is not proof that a social network accepted or published it.
+- Network credentials must be stored in the server-side secret store and never exposed to the browser.
+- Retries must be idempotent and provider responses must be reconciled before a job is marked published.
+- Network API permissions, app reviews and account authorisations remain explicit prerequisites for each external destination.
 
-- Brand: Shelton Marketing
-- Brand ID: 7233518
-- Timezone: Africa/Johannesburg
-- Networks currently connected: Facebook, Instagram
+## Native endpoints
 
-Metricool is not treated as the system of record.
-
-## Runtime endpoints
-
-- `GET /marketing-os/health`
-- `GET /marketing-os/metricool`
-- `POST /marketing-os/campaign`
+- GET /marketing-os/health
+- GET /marketing-os/owned
+- POST /marketing-os/campaign
 
 The campaign endpoint accepts brand, product, audience, offer, objective, channel and voice and returns a structured campaign package with headline, primary copy, CTA, score, deliverables and funnel.
 
 ## Deployment
 
-Deploy through the IZAKHONO infrastructure pipeline. Vercel may be used only as an external development/staging fallback when required; Vercel limits must never become an architectural dependency.
+Deploy through the IZAKHONO infrastructure pipeline. External development or staging services are not architectural dependencies and must not be treated as proof of production readiness.
