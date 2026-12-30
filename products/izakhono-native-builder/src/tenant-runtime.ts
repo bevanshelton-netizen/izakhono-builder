@@ -8,11 +8,21 @@ import {
   NativeBuilderCore,
   type BuilderClock,
   type PlatformStackCapabilityResolver,
+  type BuilderProject,
+  type BuildRequest,
+  type BuildJob,
 } from "./index.js";
 import { D1BuilderStore, type D1Database } from "./d1-store.js";
 
+export interface TenantScopedBuilderOperations {
+  registerProject(input: Omit<BuilderProject, "createdAt" | "updatedAt">): Promise<BuilderProject>;
+  requestBuild(input: BuildRequest): Promise<BuildJob>;
+  approveJob(jobId: string): Promise<BuildJob>;
+  cancel(jobId: string): Promise<BuildJob>;
+}
+
 export interface TenantScopedBuilderRuntime {
-  core: NativeBuilderCore;
+  core: TenantScopedBuilderOperations;
   tenant: {
     tenant_id: string;
     tenant_name: string;
@@ -45,8 +55,40 @@ export async function createTenantScopedBuilderRuntime(
   }
 
   const store = new D1BuilderStore(db, membership.tenant_id);
-  return {
-    core: new NativeBuilderCore(store, clock, capabilities),
-    tenant: membership,
+  const domain = new NativeBuilderCore(store, clock, capabilities);
+  const mayWrite = membership.role !== "viewer";
+  const mayAdminister = membership.role === "owner" || membership.role === "admin";
+  const forbidden = () => new BuilderError(
+    "This tenant role is not permitted to perform that Builder action.",
+    "TENANT_ROLE_FORBIDDEN",
+  );
+
+  // Expose a narrow customer-facing facade, not the unrestricted domain core.
+  // Customer identities cannot advance internal worker states or supply their
+  // own requester/approver identity, tenant scope, or low-risk classification.
+  const core: TenantScopedBuilderOperations = {
+    registerProject(input) {
+      if (!mayWrite) throw forbidden();
+      return domain.registerProject({ ...input, tenantId: membership.tenant_id });
+    },
+    requestBuild(input) {
+      if (!mayWrite) throw forbidden();
+      return domain.requestBuild({
+        ...input,
+        requestedBy: identity.id,
+        risk: "external",
+        ...(input.applicationKind ? { tenantId: membership.tenant_id } : { tenantId: undefined }),
+      });
+    },
+    approveJob(jobId) {
+      if (!mayAdminister) throw forbidden();
+      return domain.approveJob(jobId, identity.id);
+    },
+    cancel(jobId) {
+      if (!mayAdminister) throw forbidden();
+      return domain.cancel(jobId, identity.id);
+    },
   };
+
+  return { core, tenant: membership };
 }
