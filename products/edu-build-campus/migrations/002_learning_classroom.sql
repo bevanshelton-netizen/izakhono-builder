@@ -321,7 +321,7 @@ create table if not exists edu_build.assessment_moderation_events (
   tenant_id uuid not null,
   submission_id uuid not null,
   moderator_user_id uuid not null,
-  decision text not null check (decision in ('approved','returned')),
+  moderation_decision text not null check (moderation_decision in ('approved','returned')),
   comments text,
   occurred_at timestamptz not null default now(),
   foreign key (tenant_id, submission_id)
