@@ -1,6 +1,4 @@
-import {
-  PrivateDocumentError,
-} from './private-documents.mjs';
+import { PrivateDocumentError } from './private-documents.mjs';
 import {
   IdentityError,
   assertPermission,
@@ -29,9 +27,7 @@ async function readJson(request, maxBytes = 8192) {
     throw new IdentityError('A JSON request body is required.', 415, 'JSON_REQUIRED');
   }
   const declaredLength = Number(request.headers.get('content-length') || '0');
-  if (declaredLength > maxBytes) {
-    throw new IdentityError('Request body is too large.', 413, 'BODY_TOO_LARGE');
-  }
+  if (declaredLength > maxBytes) throw new IdentityError('Request body is too large.', 413, 'BODY_TOO_LARGE');
   const raw = await request.text();
   if (new TextEncoder().encode(raw).byteLength > maxBytes) {
     throw new IdentityError('Request body is too large.', 413, 'BODY_TOO_LARGE');
@@ -135,9 +131,7 @@ export function createEduBuildApi(dependencies) {
           || typeof dependencies.services?.rateLimit !== 'function') {
           return json({ ok: false, error: 'Digital admissions are not open yet.' }, 503);
         }
-        if (!sameOrigin(request, url)) {
-          return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        }
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
         const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
         if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
           return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
@@ -183,58 +177,7 @@ export function createEduBuildApi(dependencies) {
         });
       }
 
-      const uploadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:read');
-        if (typeof dependencies.services?.listAdmissions !== 'function') {
-          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
-        }
-        const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-        });
-        return json({ ok: true, applications: result ?? [] });
-      }
-
-      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
-      if (request.method === 'POST' && decisionMatch) {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:decide');
-        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        if (typeof dependencies.services?.decideApplication !== 'function') {
-          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
-        }
-        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
-          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
-        }
-        const body = await readJson(request);
-        const decision = typeof body.decision === 'string' ? body.decision : '';
-        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
-          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
-        }
-        const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
-        });
-        return json({ ok: true, application: result });
-      }
-
-      return json({ ok: false, error: 'Route not found.' }, 404);
-    } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
-        return json({ ok: false, error: error.message, code: error.code }, error.status);
-      }
-      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
-    }
-  };
-}
-));
+      const uploadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents$'));
       if (request.method === 'POST' && uploadMatch) {
         const principal = await principalFor(request, dependencies);
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
@@ -255,58 +198,7 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, document }, 201);
       }
 
-      const documentReadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/documents/([^/]+)
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:read');
-        if (typeof dependencies.services?.listAdmissions !== 'function') {
-          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
-        }
-        const result = await dependencies.services.listAdmissions({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-        });
-        return json({ ok: true, applications: result ?? [] });
-      }
-
-      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
-      if (request.method === 'POST' && decisionMatch) {
-        const principal = await principalFor(request, dependencies);
-        assertPermission(principal, 'application:decide');
-        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
-        if (typeof dependencies.services?.decideApplication !== 'function') {
-          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
-        }
-        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
-          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
-        }
-        const body = await readJson(request);
-        const decision = typeof body.decision === 'string' ? body.decision : '';
-        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
-          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
-        }
-        const result = await dependencies.services.decideApplication({
-          tenantId: principal.tenantId,
-          actorUserId: principal.userId,
-          applicationId: decodeURIComponent(decisionMatch[1]),
-          idempotencyKey,
-          decision,
-          reason,
-        });
-        return json({ ok: true, application: result });
-      }
-
-      return json({ ok: false, error: 'Route not found.' }, 404);
-    } catch (error) {
-      if (error instanceof IdentityError) {
-        return json({ ok: false, error: error.message, code: error.code }, error.status);
-      }
-      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
-    }
-  };
-}
-));
+      const documentReadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/documents/([^/]+)$'));
       if (request.method === 'GET' && documentReadMatch) {
         const principal = await principalFor(request, dependencies);
         if (typeof dependencies.services?.createApplicationDocumentRead !== 'function') {
@@ -364,7 +256,7 @@ export function createEduBuildApi(dependencies) {
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
