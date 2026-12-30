@@ -733,8 +733,13 @@ export class EduBuildPostgres {
       const existing = await client.query(
         `SELECT id, course_id, staff_user_id, assignment_role, assigned_at
          FROM edu_build.course_staff_assignments
-         WHERE tenant_id = $1 AND course_id = $2 AND staff_user_id = $3 AND assignment_role = $4`,
-        [tenantId, courseId, staffUserId, assignmentRole],
+         WHERE tenant_id = $1 AND course_id = $2 AND staff_user_id = $3 AND assignment_role = $4
+           AND EXISTS (
+             SELECT 1 FROM edu_build.users actor
+             WHERE actor.tenant_id = $1 AND actor.id = $5
+               AND actor.role IN ('programme_manager','administrator')
+           )`,
+        [tenantId, courseId, staffUserId, assignmentRole, actorUserId],
       );
       return existing.rows?.[0] ?? null;
     });
@@ -814,6 +819,7 @@ export class EduBuildPostgres {
          WHERE c.tenant_id = $1 AND c.id = $3
            AND actor.tenant_id = c.tenant_id AND actor.id = $2
            AND actor.role IN ('quality_assurance','administrator')
+           AND c.course_status IN ('draft','review')
          RETURNING c.id, c.course_code, c.course_status, c.published_at`,
         [tenantId, actorUserId, courseId],
       );
@@ -830,6 +836,7 @@ export class EduBuildPostgres {
          WHERE l.tenant_id = $1 AND l.id = $3
            AND actor.tenant_id = l.tenant_id AND actor.id = $2
            AND actor.role IN ('quality_assurance','administrator')
+           AND l.lesson_status IN ('draft','review')
          RETURNING l.id, l.lesson_code, l.lesson_status, l.published_at`,
         [tenantId, actorUserId, lessonId],
       );
@@ -883,6 +890,7 @@ export class EduBuildPostgres {
          WHERE a.tenant_id = $1 AND a.id = $3
            AND actor.tenant_id = a.tenant_id AND actor.id = $2
            AND actor.role IN ('quality_assurance','administrator')
+           AND a.assignment_status IN ('draft','review')
          RETURNING a.id, a.assignment_code, a.assignment_status, a.published_at`,
         [tenantId, actorUserId, assignmentId],
       );
