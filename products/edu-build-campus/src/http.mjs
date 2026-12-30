@@ -558,6 +558,20 @@ export function createEduBuildApi(dependencies) {
         });
         return json({ ok: true, memberships });
       }
+      const revokeInstitutionalPartnerMember = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/partner-memberships/([^/]+)/revoke$'));
+      if (request.method === 'POST' && revokeInstitutionalPartnerMember) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:activate:members');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.revokePartnerMembership !== 'function') {
+          return json({ ok: false, error: 'Partner membership revocation is not connected.' }, 503);
+        }
+        const result = await dependencies.services.revokePartnerMembership({
+          principal, tenantId: principal.tenantId,
+          membershipId: decodeURIComponent(revokeInstitutionalPartnerMember[1]),
+        });
+        return json({ ok: true, membership: result });
+      }
       const activatePartnerMembership = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/partner-memberships/([^/]+)/activate$'));
       if (request.method === 'POST' && activatePartnerMembership) {
         const principal = await principalFor(request, dependencies);
@@ -572,6 +586,18 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, membership: result });
       }
 
+      const revokePartnerMember = url.pathname.match(new RegExp('^' + API_ROOT + '/partner/members/([^/]+)/revoke$'));
+      if (request.method === 'POST' && revokePartnerMember) {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.revokePartnerMembership !== 'function') {
+          return json({ ok: false, error: 'Partner membership revocation is not connected.' }, 503);
+        }
+        const result = await dependencies.services.revokePartnerMembership({
+          principal, tenantId: principal.tenantId, membershipId: decodeURIComponent(revokePartnerMember[1]),
+        });
+        return json({ ok: true, membership: result });
+      }
       if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/members') {
         const principal = await principalFor(request, dependencies);
         if (typeof dependencies.services?.listPartnerMembers !== 'function') {
