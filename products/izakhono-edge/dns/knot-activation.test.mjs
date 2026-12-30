@@ -14,7 +14,8 @@ test('activates a signed zone only after Knot check, reload and authoritative se
  const {privateKey,publicKey,zoneFile}=await fixture(t); const envelope=signZoneBundle(zone,privateKey); const calls=[];
  const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async(cmd,args)=>calls.push([cmd,...args]),resolveSoa:async()=>({authoritative:true,serial:zone.serial,primary:'ns1.dns.example.org'})});
  assert.equal(result.activated,true); assert.equal(result.externalSecondaryVerified,false);
- assert.deepEqual(calls,[['knotc','zone-check','example.org'],['knotc','zone-reload','example.org']]);
+ assert.deepEqual(calls,[['knotc','conf-read','zone[example.org].file'],['knotc','conf-begin'],['knotc','conf-set','zone[example.org]'],['knotc','conf-set','zone[example.org].file',zoneFile],['knotc','conf-commit'],['knotc','zone-check','example.org'],['knotc','zone-reload','example.org']]);
+ assert.equal(result.zoneConfigured,true);
  assert.match(await fs.readFile(zoneFile,'utf8'),/1\.1\.1\.1/);
 });
 test('rolls back the previous zone file when Knot validation fails',async t=>{
