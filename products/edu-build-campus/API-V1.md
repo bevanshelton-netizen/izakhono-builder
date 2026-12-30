@@ -4,8 +4,8 @@ All endpoints are mounted behind IZAKHONO EDGE and require a Registry/FORTRESS-a
 
 ## Public
 
-- `GET /api/edu-build/v1/catalogue` — published programmes only; includes offering type, delivery mode, duration, fees disclosure and verified approval state.
-- `GET /api/edu-build/v1/catalogue/:programmeCode` — public programme detail.
+- `GET /api/edu-build/v1/catalogue` — published programmes only. A record must have publication evidence verified by an authorised institutional user. Formal qualifications, occupational qualifications and skills programmes must additionally pass their programme-specific approval evidence gate. The API derives `publication_verified: true` server-side; clients cannot assert it.
+- `GET /api/edu-build/v1/catalogue/:programmeCode` — public programme detail, subject to the same publication and approval gates.
 - `POST /api/edu-build/v1/applications` — create a draft application with anti-abuse throttling; returns application reference and upload instructions.
 - `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
 - `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
@@ -34,7 +34,7 @@ All endpoints are mounted behind IZAKHONO EDGE and require a Registry/FORTRESS-a
 - Do not return internal object keys, audit payloads, private documents or other students' information.
 - Every staff decision and privileged read is auditable.
 - Return stable error envelopes with correlation IDs and no stack traces.
-- Publish a programme only when the programme-specific regulatory evidence gate passes.
+- Never accept publication verification, qualification approval, tenant identity or staff role as client-supplied authority.
 
 ## Error envelope
 
