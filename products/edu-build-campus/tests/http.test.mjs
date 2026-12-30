@@ -598,3 +598,43 @@ test('assessors can moderate assigned work but cannot release official results',
   assert.equal(moderationCalls, 1);
   assert.equal(releaseCalls, 0);
 });
+
+
+test('lecturers can open assigned cohorts and registrars can activate valid memberships', async () => {
+  let opened = false;
+  let activated = false;
+  const lecturer = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'lecturer-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'lecturer', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async activateClassGroup(input) { opened = input.classGroupId === 'group-1'; return { id: 'group-1', group_status: 'open' }; },
+    },
+  });
+  const openResponse = await lecturer.handle(new Request(API + '/staff/cohorts/group-1/open', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(openResponse.status, 200);
+  assert.equal(opened, true);
+
+  const registrar = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'registrar-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'registrar', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async activateClassMembership(input) {
+        activated = input.membershipId === 'membership-1';
+        return { id: 'membership-1', membership_status: 'active' };
+      },
+    },
+  });
+  const activateResponse = await registrar.handle(new Request(API + '/staff/cohorts/group-1/memberships/membership-1/activate', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(activateResponse.status, 200);
+  assert.equal(activated, true);
+});
