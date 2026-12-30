@@ -297,6 +297,60 @@ export class EduBuildPartnerPortalPostgres {
     });
   }
 
+  async revokePartnerMembership({ tenantId, actorUserId, membershipId, revokedAt, partnerScoped = false }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const found = await client.query(
+        `SELECT m.id,m.partner_id,m.user_id,m.partner_role,m.membership_status,u.account_status
+         FROM edu_build.workplace_partner_memberships m
+         JOIN edu_build.users u ON u.tenant_id=m.tenant_id AND u.id=m.user_id
+         WHERE m.tenant_id=$1 AND m.id=$2
+           AND ($3::boolean = false OR EXISTS (
+             SELECT 1 FROM edu_build.workplace_partner_memberships mine
+             WHERE mine.tenant_id=m.tenant_id AND mine.partner_id=m.partner_id
+               AND mine.user_id=$4 AND mine.partner_role='partner_admin'
+               AND mine.membership_status='active'
+           ))
+         FOR UPDATE OF m,u`,
+        [tenantId,membershipId,partnerScoped,actorUserId],
+      );
+      const membership = found.rows?.[0];
+      if (!membership) throw new EduBuildDataError('Partner membership was not found in your authorised scope.',404,'PARTNER_MEMBERSHIP_NOT_FOUND');
+      if (partnerScoped && membership.partner_role === 'partner_admin') {
+        throw new EduBuildDataError('Partner administrators cannot revoke another partner administrator.',403,'PARTNER_ADMIN_REVOCATION_DENIED');
+      }
+      if (membership.membership_status === 'revoked') {
+        return { id: membership.id, membershipStatus: 'revoked', alreadyRevoked: true };
+      }
+      await client.query(
+        `UPDATE edu_build.workplace_partner_memberships
+         SET membership_status='revoked', activated_by=null, activated_at=null, updated_at=$3
+         WHERE tenant_id=$1 AND id=$2`,
+        [tenantId,membershipId,revokedAt],
+      );
+      const remaining = await client.query(
+        `SELECT count(*)::int AS active_memberships
+         FROM edu_build.workplace_partner_memberships
+         WHERE tenant_id=$1 AND user_id=$2 AND membership_status='active'`,
+        [tenantId,membership.user_id],
+      );
+      const suspended = Number(remaining.rows?.[0]?.active_memberships ?? 0) === 0;
+      if (suspended) {
+        await client.query(
+          `UPDATE edu_build.users SET account_status='suspended', updated_at=$3
+           WHERE tenant_id=$1 AND id=$2 AND account_status IN ('active','invited')`,
+          [tenantId,membership.user_id,revokedAt],
+        );
+      }
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_membership_revoked','workplace_partner_membership',$3,$4::jsonb,$5)`,
+        [tenantId,actorUserId,membershipId,JSON.stringify({partnerId:membership.partner_id,accountSuspended:suspended}),revokedAt],
+      );
+      return { id: membership.id, membershipStatus: 'revoked', accountSuspended: suspended, alreadyRevoked: false };
+    });
+  }
+
   async activatePartnerMembership({ tenantId, actorUserId, membershipId, activatedAt }) {
     return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
       const found = await client.query(
