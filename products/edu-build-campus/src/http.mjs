@@ -67,9 +67,10 @@ async function readJson(request, maxBytes = 8192) {
 }
 
 async function readBytes(request, maxBytes = 10 * 1024 * 1024) {
+  const limitLabel = Math.max(1, Math.floor(maxBytes / (1024 * 1024))) + ' MB';
   const declaredLength = Number(request.headers.get('content-length') || '0');
   if (declaredLength > maxBytes) {
-    throw new IdentityError('Document exceeds the 10 MB limit.', 413, 'DOCUMENT_TOO_LARGE');
+    throw new IdentityError('File exceeds the ' + limitLabel + ' limit.', 413, 'DOCUMENT_TOO_LARGE');
   }
   if (!request.body) throw new IdentityError('Document body is required.', 400, 'DOCUMENT_BODY_REQUIRED');
   const reader = request.body.getReader();
@@ -413,7 +414,7 @@ export function createEduBuildApi(dependencies) {
           return json({ ok: false, error: 'Private lesson media upload is not connected.' }, 503);
         }
         const mediaType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-        const bytes = await readBytes(request);
+        const bytes = await readBytes(request, 100 * 1024 * 1024);
         const asset = await dependencies.services.uploadLessonMediaAsset({
           principal, tenantId: principal.tenantId,
           lessonId: decodeURIComponent(lessonMediaUpload[1]), mediaType, bytes,
