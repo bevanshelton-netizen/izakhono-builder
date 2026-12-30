@@ -1,33 +1,45 @@
 # EDU-BUILD API v1 contracts
 
-All endpoints are mounted behind IZAKHONO EDGE and require a Registry/FORTRESS-authenticated session except explicitly public catalogue and application-intake endpoints. Tenant identity is resolved server-side from the verified session. A client-supplied tenant ID is never authority.
+The source router is `src/http.mjs`. It is framework-neutral and receives server-side dependencies. All tenant and user context is derived from trusted configuration, a verified Registry/FORTRESS session and the EDU-BUILD user directory. A client-supplied tenant ID, role or user ID is never authority.
 
-## Public
+## Implemented route handlers (source-level, not live)
 
-- `GET /api/edu-build/v1/catalogue` — published programmes only. A record must have publication evidence verified by an authorised institutional user. Formal qualifications, occupational qualifications and skills programmes must additionally pass their programme-specific approval evidence gate. The API derives `publication_verified: true` server-side; clients cannot assert it.
-- `GET /api/edu-build/v1/catalogue/:programmeCode` — public programme detail, subject to the same publication and approval gates.
-- `POST /api/edu-build/v1/applications` — create a draft application with anti-abuse throttling; returns application reference and upload instructions.
-- `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
+- `GET /api/edu-build/v1/health` — basic adapter health response.
+- `GET /api/edu-build/v1/catalogue` — published programmes only; requires publication evidence verified by an authorised institutional user. Formal qualifications, occupational qualifications and skills programmes additionally require current programme-specific approval evidence. The PostgreSQL adapter derives `publication_verified: true` server-side; clients cannot assert it.
+- `GET /api/edu-build/v1/catalogue/:programmeCode` — public programme detail under the same gates.
+- `GET /api/edu-build/v1/me` — returns the authenticated institutional user ID, institution and EDU-BUILD role.
+- `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
+- `POST /api/edu-build/v1/staff/applications/:id/decision` — role-gated, same-origin, idempotency-key protected; requires a valid decision and reason and calls the injected audited service.
+- `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
+
+## Planned routes (not yet implemented)
+
 - `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
-
-## Authenticated student
-
-- `GET /api/edu-build/v1/me` — own student profile and current enrolments.
-- `GET /api/edu-build/v1/me/dashboard` — dashboard read model, own progress, timetable, notices, finance summary and support counts.
+- `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
+- `GET /api/edu-build/v1/me/dashboard` — own progress, timetable, notices, finance summary and support counts.
 - `GET /api/edu-build/v1/me/enrolments` — own enrolments only.
 - `GET /api/edu-build/v1/me/documents/:documentId` — short-lived private object access after ownership and purpose checks.
-
-## Staff
-
-- `GET /api/edu-build/v1/staff/admissions` — role-gated admissions queue.
-- `POST /api/edu-build/v1/staff/applications/:id/decision` — decision with reason, actor, timestamp and audit event.
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
+
+## Identity and authorization contract
+
+1. Registry issues short-lived ES256-signed sessions with `iss`, `aud`, `sub`, `tenant_id`, `sid`, `iat`, `nbf` (when used) and `exp`.
+2. The verifier checks the signature against a trusted internal JWKS source and enforces issuer, audience, issue/expiry times and a maximum token lifetime.
+3. FORTRESS revocation state is mandatory. If it cannot be checked, the request fails closed.
+4. Role claims in tokens are ignored. The verifier returns only identity subject, tenant, session ID and expiry.
+5. The institution directory resolves `sub` to an active `edu_build.users` row; the role comes from that row.
+6. The API applies explicit least-privilege role permissions and self/assignment checks.
+
+The actual Registry issuer, JWKS source and FORTRESS revocation adapter must be connected before any protected route is enabled.
+
+## PostgreSQL adapter contract
+
+The adapter opens a transaction per operation, then sets `app.tenant_id` and `app.user_id` using parameterised transaction-local `set_config` calls. All SQL is parameterised. The database role is server-only and never exposed to browsers. Public catalogue SQL returns only published rows with publication evidence; regulated offerings additionally require verified programme approval. Internal evidence object keys are never returned.
 
 ## Required API behavior
 
 - Validate request bodies against versioned schemas; reject unknown privileged fields.
-- Use parameterised SQL and transaction-local tenant context.
 - Enforce idempotency for application submission, admission conversion and student-number issuance.
 - Apply per-account and per-network throttling to public intake.
 - Use private object storage with checksum, content-type and size validation; scan uploads before staff access.
