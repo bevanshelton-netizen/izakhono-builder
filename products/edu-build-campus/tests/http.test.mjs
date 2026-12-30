@@ -197,6 +197,36 @@ test('institutional partner membership activation requires the authorised staff 
   assert.equal(input.principal.userId, 'institution-admin');
 });
 
+test('partner administrator can revoke a member in the authenticated organisation', async () => {
+  let input = null;
+  const partnerAdmin = { ...staffUser, id: 'partner-admin-1', role: 'workplace_partner_admin' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return partnerAdmin; } },
+    services: { async revokePartnerMembership(value) { input = value; return { membershipStatus: 'revoked' }; } },
+  });
+  const response = await f.handle(new Request(API + '/partner/members/member-1/revoke', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(input.membershipId, 'member-1');
+  assert.equal(input.principal.userId, 'partner-admin-1');
+});
+
+test('institutional staff can revoke partner membership across the tenant', async () => {
+  let input = null;
+  const institutionAdmin = { ...staffUser, id: 'institution-admin', role: 'administrator' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return institutionAdmin; } },
+    services: { async revokePartnerMembership(value) { input = value; return { membershipStatus: 'revoked', accountSuspended: true }; } },
+  });
+  const response = await f.handle(new Request(API + '/staff/partner-memberships/member-1/revoke', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(input.membershipId, 'member-1');
+  assert.equal(input.principal.userId, 'institution-admin');
+});
+
 test('admissions queue receives the verified institutional principal', async () => {
   let input = null;
   const f = makeApi({
