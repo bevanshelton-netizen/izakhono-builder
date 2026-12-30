@@ -7,6 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { verifyEdgeConfig } from '../src/config-contract.mjs';
 import { inspectRequest } from './waf-engine.mjs';
+import { createValkeyCache } from './valkey-cache.mjs';
 
 const PORT = Number(process.env.PORT || 8188);
 const ADMIN_TOKEN = process.env.EDGE_ADMIN_TOKEN || '';
@@ -20,6 +21,10 @@ const CACHE_MAX_ITEM_BYTES = Number(process.env.EDGE_CACHE_MAX_ITEM_BYTES || 2_0
 const CONFIG_DIR = process.env.EDGE_CONFIG_DIR || '';
 const CONFIG_PUBLIC_KEY = process.env.EDGE_CONFIG_PUBLIC_KEY_B64 ? Buffer.from(process.env.EDGE_CONFIG_PUBLIC_KEY_B64, 'base64').toString('utf8') : (process.env.EDGE_CONFIG_PUBLIC_KEY_PEM || '');
 const CONFIG_RELOAD_MS = Number(process.env.EDGE_CONFIG_RELOAD_MS || 5000);
+const VALKEY_URL = process.env.EDGE_VALKEY_URL || '';
+const valkey = VALKEY_URL ? createValkeyCache(VALKEY_URL) : null;
+const CACHE_INDEX_KEY = 'izakhono-edge:cache:index';
+let cacheBackendErrors = 0;
 
 function parseRoutes() {
   let parsed;
@@ -135,14 +140,15 @@ function rateAllowed(ip) {
   return bucket.count <= RATE_MAX;
 }
 function cacheKey(host, req) { return `${host}\n${req.url}`; }
-function cacheGet(key) {
+function sharedCacheKey(key) { return 'izakhono-edge:cache:' + crypto.createHash('sha256').update(key).digest('hex'); }
+function cacheGetLocal(key) {
   const entry = cache.get(key);
   if (!entry) return null;
   if (entry.expiresAt <= now()) { cache.delete(key); cacheBytes -= entry.body.length; return null; }
   cache.delete(key); cache.set(key, entry);
   return entry;
 }
-function cachePut(key, entry) {
+function cachePutLocal(key, entry) {
   if (entry.body.length > CACHE_MAX_ITEM_BYTES || entry.body.length > CACHE_MAX_BYTES) return;
   const previous = cache.get(key);
   if (previous) { cacheBytes -= previous.body.length; cache.delete(key); }
@@ -152,6 +158,61 @@ function cachePut(key, entry) {
     cache.delete(oldestKey); cacheBytes -= oldest.body.length;
   }
   cache.set(key, entry); cacheBytes += entry.body.length;
+}
+async function cacheGet(key) {
+  if (valkey) {
+    try {
+      const raw = await valkey.get(sharedCacheKey(key));
+      if (raw) {
+        const value = JSON.parse(raw);
+        const entry = { ...value, body: Buffer.from(value.body, 'base64') };
+        if (entry.expiresAt > now()) { cachePutLocal(key, entry); return entry; }
+        await valkey.del(sharedCacheKey(key));
+        await valkey.srem(CACHE_INDEX_KEY, sharedCacheKey(key));
+      }
+    } catch { cacheBackendErrors += 1; }
+  }
+  return cacheGetLocal(key);
+}
+async function cachePut(key, entry) {
+  cachePutLocal(key, entry);
+  if (!valkey || entry.body.length > CACHE_MAX_ITEM_BYTES) return;
+  try {
+    const keyHash = sharedCacheKey(key);
+    const ttl = Math.max(1, Math.ceil((entry.expiresAt - now()) / 1000));
+    const value = JSON.stringify({ ...entry, body: entry.body.toString('base64') });
+    await valkey.setex(keyHash, ttl, value);
+    await valkey.sadd(CACHE_INDEX_KEY, keyHash);
+  } catch { cacheBackendErrors += 1; }
+}
+async function purgeCache(tenantId = null) {
+  const purged = new Set();
+  for (const [key, entry] of cache) {
+    if (!tenantId || entry.tenantId === tenantId) {
+      cache.delete(key); cacheBytes -= entry.body.length; purged.add(key);
+    }
+  }
+  if (valkey) {
+    try {
+      const members = await valkey.smembers(CACHE_INDEX_KEY) || [];
+      const selected = [];
+      for (const keyHash of members) {
+        if (!tenantId) selected.push(keyHash);
+        else {
+          const raw = await valkey.get(keyHash);
+          if (!raw) { selected.push(keyHash); continue; }
+          try { if (JSON.parse(raw).tenantId === tenantId) selected.push(keyHash); } catch { selected.push(keyHash); }
+        }
+      }
+      if (selected.length) {
+        await valkey.del(...selected);
+        for (const keyHash of selected) await valkey.srem(CACHE_INDEX_KEY, keyHash);
+      }
+      if (!tenantId) await valkey.del(CACHE_INDEX_KEY);
+      for (const keyHash of selected) purged.add(keyHash);
+    } catch { cacheBackendErrors += 1; }
+  }
+  return purged.size;
 }
 function responseHeaders(upstreamHeaders) {
   const headers = {};
@@ -219,17 +280,19 @@ async function sendUpstream(req, res, host, route, ip, key) {
       if (!res.write(Buffer.from(value))) await new Promise(resolve => res.once('drain', resolve));
     }
     res.end();
-    if (retain && chunks.length) cachePut(key, { status: response.status, headers: outHeaders, body: Buffer.concat(chunks), expiresAt: now() + route.cacheSeconds * 1000 });
+    if (retain && chunks.length) await cachePut(key, { status: response.status, headers: outHeaders, body: Buffer.concat(chunks), expiresAt: now() + route.cacheSeconds * 1000, tenantId: route.tenantId || null });
   } finally { clearTimeout(timeout); }
 }
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://edge.invalid');
   if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, signed_tenants: signedTenantCount, blocked_requests: blockedRequests, cache_entries: cache.size });
-  if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, blocked_requests: blockedRequests, cache_entries: cache.size, cache_bytes: cacheBytes });
+  if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, blocked_requests: blockedRequests, cache_entries: cache.size, cache_bytes: cacheBytes, cache_backend_errors: cacheBackendErrors });
   if (req.method === 'POST' && url.pathname === '/_edge/cache/purge') {
     if (!ADMIN_TOKEN || !safeEqual(req.headers.authorization?.replace(/^Bearer\\s+/, ''), ADMIN_TOKEN)) return json(res, 401, { ok: false, error: 'unauthorized' });
-    const before = cache.size; cache.clear(); cacheBytes = 0;
-    return json(res, 200, { ok: true, purged_entries: before });
+    const tenantId = url.searchParams.get('tenantId');
+    if (tenantId && !/^[a-z0-9][a-z0-9_-]{2,63}$/.test(tenantId)) return json(res, 400, { ok: false, error: 'invalid_tenant_id' });
+    const purged = await purgeCache(tenantId);
+    return json(res, 200, { ok: true, purged_entries: purged, tenant_id: tenantId });
   }
   if (!['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'].includes(req.method || '')) return json(res, 405, { ok: false, error: 'method_not_allowed' });
   const waf = inspectRequest({ method: req.method, url: req.url, headers: req.headers });
@@ -245,7 +308,7 @@ const server = http.createServer(async (req, res) => {
   if (declared > MAX_BODY_BYTES) return json(res, 413, { ok: false, error: 'request_too_large' });
   const key = cacheKey(host, req);
   if (req.method === 'GET' && !req.headers.authorization && !req.headers.cookie && route.cacheSeconds > 0) {
-    const cached = cacheGet(key);
+    const cached = await cacheGet(key);
     if (cached) {
       res.writeHead(cached.status, { ...cached.headers, 'x-izakhono-cache': 'HIT' });
       return res.end(cached.body);
