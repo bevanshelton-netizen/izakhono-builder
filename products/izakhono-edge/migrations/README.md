@@ -25,6 +25,15 @@ Adds tenant-scoped, short-lived DNS TXT ownership challenges. Only SHA-256 token
 
 The API returns the exact TXT record name/value for the domain owner to publish with their existing DNS provider. Verification uses a trusted DNS resolver adapter and changes only the EDGE control-plane zone status after a matching TXT proof is found. **No public DNS record is created, edited or deleted by challenge issuance or verification.**
 
+
+## Migration 003 — DNS records, signed zone revisions and activation evidence
+
+File: `003_edge_dns_records_and_revisions.sql`
+
+Adds tenant-isolated DNS record state, append-only signed zone bundles tied to a verified ownership challenge, and append-only activation evidence. A signed revision requires a verified challenge ID and timestamp; the signer resolves its key through FORTRESS and the EDGE service verifies the returned Ed25519 envelope before persistence. Activation evidence is separate from the signed revision so the signed content remains immutable.
+
+The current authority agent reports only local primary activation. Secondary replication, parent delegation, DNSSEC and public recursive-resolver evidence remain separate acceptance gates.
+
 ## Write and immutability boundaries
 
 - `config_revisions` permits tenant-scoped SELECT and INSERT only through RLS policies; no UPDATE or DELETE policy is defined.
