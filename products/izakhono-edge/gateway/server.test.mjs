@@ -14,7 +14,7 @@ async function freePort() {
   const port = s.address().port; await new Promise(resolve => s.close(resolve)); return port;
 }
 async function startServer(port, env) {
-  const child = spawn(process.execPath, ['server.mjs'], { cwd: new URL('.', import.meta.url), env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore','pipe','pipe'] });
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: new URL('.', import.meta.url), env: { ...process.env, PORT: String(port), EDGE_VALKEY_URL: '', ...env }, stdio: ['ignore','pipe','pipe'] });
   let output = ''; child.stdout.on('data', c => output += c); child.stderr.on('data', c => output += c);
   const base = `http://127.0.0.1:${port}`;
   for (let i=0;i<100;i++) { if (child.exitCode !== null) throw new Error(output); try { if ((await fetch(base+'/health')).ok) return { child, base }; } catch {} await new Promise(r=>setTimeout(r,30)); }
