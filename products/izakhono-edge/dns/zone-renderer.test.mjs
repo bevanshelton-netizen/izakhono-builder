@@ -28,7 +28,7 @@ test('renders a deterministic authoritative zone with SOA and two NS records', (
 test('rejects invalid zones, single nameserver and out-of-zone owners', () => {
   assert.throws(()=>renderZone({...base,zone:'not a domain'}));
   assert.throws(()=>renderZone({...base,nameservers:['ns1.example.org']}));
-  assert.throws(()=>renderZone({...base,records:[{type:'A',name:'attacker.net',value:'1.1.1.1'}]}));
+  assert.throws(()=>renderZone({...base,records:[{type:'A',name:'attacker.net.',value:'1.1.1.1'}]}));
 });
 
 test('rejects malformed record data and unsafe text', () => {
@@ -44,7 +44,7 @@ test('escapes TXT and supports CAA and SRV records', () => {
     {type:'CAA',name:'@',flags:0,tag:'issue',value:'letsencrypt.org'},
     {type:'SRV',name:'_https._tcp',priority:10,weight:5,port:443,value:'service.example.org'}
   ]});
-  assert.match(text,/quoted \\"value\\"/);
+  assert.ok(text.includes('TXT "quoted \\"value\\""'));
   assert.match(text,/CAA 0 issue/);
   assert.match(text,/SRV 10 5 443 service\.example\.org\./);
 });
