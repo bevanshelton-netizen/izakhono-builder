@@ -86,7 +86,12 @@ export async function uploadAssessmentSubmissionAttachment({
 export async function createAssessmentSubmissionAttachmentRead({
   principal,tenantId,attachmentId,repository,objectStore,clock=()=>new Date(),expiresInSeconds=60,
 }) {
-  requireStorage({repository,objectStore,scanner:{scan(){}},methods:['getAssessmentAttachmentAccessContext']});
+  if(!repository||typeof repository.getAssessmentAttachmentAccessContext!=='function'||typeof repository.recordPrivateMediaAccess!=='function') {
+    throw new EduBuildLearningMediaError('Assessment attachment access repository is unavailable.',503,'LEARNING_MEDIA_REPOSITORY_UNAVAILABLE');
+  }
+  if(!objectStore||typeof objectStore.createPrivateReadUrl!=='function') {
+    throw new EduBuildLearningMediaError('IZAKHONO private storage is unavailable.',503,'LEARNING_MEDIA_STORAGE_UNAVAILABLE');
+  }
   assertTenantScope(principal,tenantId);
   const context=await repository.getAssessmentAttachmentAccessContext({tenantId,attachmentId,userId:principal.userId});
   if(!context) throw new EduBuildDataError('Assessment attachment was not found.',404,'ASSESSMENT_ATTACHMENT_NOT_FOUND');
@@ -96,8 +101,10 @@ export async function createAssessmentSubmissionAttachmentRead({
   } else {
     assertAssignedToPrincipal(principal,context.assignedStaffUserIds,'assessment:read:assigned');
   }
+  if(!Number.isInteger(expiresInSeconds)||expiresInSeconds<15||expiresInSeconds>300) throw new EduBuildLearningMediaError('Private media links must expire within five minutes.');
   const signed=await objectStore.createPrivateReadUrl({key:context.objectKey,expiresInSeconds});
   if(!signed?.url||!signed?.expiresAt) throw new EduBuildLearningMediaError('Private assessment attachment link is unavailable.',503,'LEARNING_MEDIA_READ_UNAVAILABLE');
+  await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'assessment_submission_attachment',entityId:attachmentId,occurredAt:new Date().toISOString()});
   return {url:signed.url,expiresAt:signed.expiresAt};
 }
 
@@ -139,7 +146,11 @@ export async function createLessonMediaRead({
   } else {
     assertAssignedToPrincipal(principal,context.assignedStaffUserIds,'course:manage:assigned');
   }
+  if(!Number.isInteger(expiresInSeconds)||expiresInSeconds<15||expiresInSeconds>300) throw new EduBuildLearningMediaError('Private media links must expire within five minutes.');
   const signed=await objectStore.createPrivateReadUrl({key:context.objectKey,expiresInSeconds});
   if(!signed?.url||!signed?.expiresAt) throw new EduBuildLearningMediaError('Private lesson media link is unavailable.',503,'LESSON_MEDIA_READ_UNAVAILABLE');
+  if(typeof repository.recordPrivateMediaAccess==='function') {
+    await repository.recordPrivateMediaAccess({tenantId,userId:principal.userId,entityType:'lesson_media_asset',entityId:assetId,occurredAt:new Date().toISOString()});
+  }
   return {url:signed.url,expiresAt:signed.expiresAt};
 }
