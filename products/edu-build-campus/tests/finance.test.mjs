@@ -189,3 +189,20 @@ test('verified failure callback is recorded only after provider confirms failure
   assert.equal(f.calls.some((call) => call[0] === 'settle'), false);
   assert.equal(f.calls.some((call) => call[0] === 'failed'), true);
 });
+
+
+test('terminal payment attempts require a new idempotency key instead of creating another checkout', async () => {
+  const f = paymentFixture({ attempt: {
+    id: 'attempt-failed',
+    externalTransactionId: 'EDU-failed-transaction',
+    paymentStatus: 'failed',
+    amountCents: 250000,
+    checkoutUrl: null,
+  } });
+  await assert.rejects(createStudentPaymentIntent({
+    principal, tenantId: TENANT, invoiceId: 'invoice-1',
+    idempotencyKey: 'student-payment-0005',
+    repository: f.repository, gateway: f.gateway,
+  }), (error) => error instanceof EduBuildFinanceError && error.code === 'PAYMENT_ATTEMPT_TERMINAL');
+  assert.equal(f.calls.some((call) => call[0] === 'create-link'), false);
+});
