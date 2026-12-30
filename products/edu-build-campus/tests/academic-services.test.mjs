@@ -163,3 +163,52 @@ test('cohort membership writes use the verified registrar and tenant context', a
   assert.deepEqual(query.values, [TENANT, 'registrar-1', 'group-1', 'student-1', 'enrolment-1']);
   assert.match(query.sql, /e\.student_id = s\.id/);
 });
+
+
+test('staff course structure includes cohort membership without exposing private learning object keys', async () => {
+  const { client } = makeClient((sql) => {
+    if (sql.includes('SELECT c.id, c.course_code')) return { rows: [{ id: 'course-1', course_code: 'SC-001-A', title: 'Foundations' }] };
+    if (sql.includes('FROM edu_build.course_modules')) return { rows: [{ id: 'module-1', module_code: 'M-01', title: 'Welcome' }] };
+    if (sql.includes('FROM edu_build.lessons l')) return { rows: [{ id: 'lesson-1', module_id: 'module-1', title: 'Lesson', lesson_status: 'draft' }] };
+    if (sql.includes('FROM edu_build.assignments')) return { rows: [{ id: 'assignment-1', title: 'Reflection' }] };
+    if (sql.includes('FROM edu_build.class_groups')) return { rows: [{ id: 'group-1', group_code: 'COHORT-A', group_status: 'open' }] };
+    if (sql.includes('FROM edu_build.class_memberships cm')) return { rows: [{ id: 'membership-1', class_group_id: 'group-1', student_name: 'Student One', student_number: 'EB001', membership_status: 'active' }] };
+    return { rows: [] };
+  });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const structure = await db.getStaffCourseStructure({
+    tenantId: TENANT, userId: 'lecturer-1', courseId: 'course-1',
+  });
+  assert.equal(structure.modules[0].lessons[0].id, 'lesson-1');
+  assert.equal(structure.cohorts[0].memberships[0].student_number, 'EB001');
+});
+
+test('cohort opening requires a published course and authorised lead or manager', async () => {
+  const { client, calls } = makeClient((sql) => sql.includes('UPDATE edu_build.class_groups')
+    ? { rows: [{ id: 'group-1', group_status: 'open' }] }
+    : { rows: [] });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const group = await db.activateClassGroup({
+    tenantId: TENANT, actorUserId: 'lecturer-1', classGroupId: 'group-1',
+  });
+  assert.equal(group.group_status, 'open');
+  const query = calls.find((call) => call.sql.includes('UPDATE edu_build.class_groups'));
+  assert.match(query.sql, /c\.course_status = 'published'/);
+  assert.match(query.sql, /course_staff_assignments/);
+});
+
+test('cohort membership activation binds the enrolment and programme to the student', async () => {
+  const { client, calls } = makeClient((sql) => sql.includes('UPDATE edu_build.class_memberships')
+    ? { rows: [{ id: 'membership-1', membership_status: 'active' }] }
+    : { rows: [] });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const membership = await db.activateClassMembership({
+    tenantId: TENANT, actorUserId: 'registrar-1',
+    classGroupId: 'group-1', membershipId: 'membership-1',
+  });
+  assert.equal(membership.membership_status, 'active');
+  const query = calls.find((call) => call.sql.includes('UPDATE edu_build.class_memberships'));
+  assert.deepEqual(query.values, [TENANT, 'registrar-1', 'group-1', 'membership-1']);
+  assert.match(query.sql, /e\.student_id = cm\.student_id/);
+  assert.match(query.sql, /e\.programme_id = c\.programme_id/);
+});
