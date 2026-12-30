@@ -107,15 +107,29 @@ function renderAssignments(assignments) {
       form.append(textarea, button, feedback);
 
       let pendingKey = null;
-      let attemptedText = null;
+      let pendingHash = null;
       const storageKey = 'edu-build-assessment-key:' + assignment.id;
-      textarea.addEventListener('input', () => {
-        if (pendingKey && attemptedText !== null && textarea.value.trim() !== attemptedText) {
-          pendingKey = null;
-          attemptedText = null;
-          try { sessionStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
-        }
-      });
+      async function keyForSubmission(text) {
+        const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(assignment.id + '\n' + text));
+        const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+        if (pendingKey && pendingHash === fingerprint) return pendingKey;
+        try {
+          const storedKey = sessionStorage.getItem(storageKey);
+          const storedHash = sessionStorage.getItem(storageKey + ':hash');
+          if (storedKey && storedHash === fingerprint) {
+            pendingKey = storedKey;
+            pendingHash = fingerprint;
+            return pendingKey;
+          }
+        } catch { /* session storage may be unavailable */ }
+        pendingKey = newIdempotencyKey();
+        pendingHash = fingerprint;
+        try {
+          sessionStorage.setItem(storageKey, pendingKey);
+          sessionStorage.setItem(storageKey + ':hash', fingerprint);
+        } catch { /* keep the key in this page session */ }
+        return pendingKey;
+      }
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const submissionText = textarea.value.trim();
@@ -123,14 +137,7 @@ function renderAssignments(assignments) {
           feedback.textContent = 'Enter your response before submitting.';
           return;
         }
-        if (!pendingKey) {
-          try { pendingKey = sessionStorage.getItem(storageKey); } catch { /* session storage may be unavailable */ }
-        }
-        if (!pendingKey) {
-          pendingKey = newIdempotencyKey();
-          try { sessionStorage.setItem(storageKey, pendingKey); } catch { /* keep the key in this page session */ }
-        }
-        attemptedText = submissionText;
+        const requestKey = await keyForSubmission(submissionText);
         textarea.disabled = true;
         button.disabled = true;
         feedback.textContent = 'Submitting your work…';
@@ -142,7 +149,7 @@ function renderAssignments(assignments) {
             headers: {
               Accept: 'application/json',
               'Content-Type': 'application/json',
-              'Idempotency-Key': pendingKey,
+              'Idempotency-Key': requestKey,
             },
             body: JSON.stringify({ submission_text: submissionText }),
           });
@@ -152,8 +159,11 @@ function renderAssignments(assignments) {
           status.textContent = 'submitted';
           textarea.value = '';
           pendingKey = null;
-          attemptedText = null;
-          try { sessionStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
+          pendingHash = null;
+          try {
+            sessionStorage.removeItem(storageKey);
+            sessionStorage.removeItem(storageKey + ':hash');
+          } catch { /* nothing to clear */ }
           if (attemptsUsed >= maxAttempts) {
             textarea.disabled = true;
             button.disabled = true;
