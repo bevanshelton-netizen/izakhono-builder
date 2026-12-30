@@ -82,6 +82,56 @@ test('admissions workspace denies student and only exposes staff service to auth
   assert.equal((await response.json()).code, 'ROLE_PERMISSION_DENIED');
 });
 
+test('student assessment attachment upload is same-origin and receives raw file bytes', async () => {
+  let input = null;
+  const studentUser = { ...staffUser, id: 'student-1', role: 'student' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return studentUser; } },
+    services: { async uploadAssessmentSubmissionAttachment(value) { input = value; return { id: 'attachment-1' }; } },
+  });
+  const response = await f.handle(new Request(API + '/me/assessment-submissions/submission-1/attachments', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/pdf' },
+    body: new Uint8Array([0x25,0x50,0x44,0x46,0x2d]),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).attachment.id, 'attachment-1');
+  assert.equal(input.principal.userId, 'student-1');
+  assert.equal(input.submissionId, 'submission-1');
+  assert.equal(input.mediaType, 'application/pdf');
+  assert.equal(input.bytes.byteLength, 5);
+});
+
+test('lesson media upload is same-origin and requires an authenticated lecturer route', async () => {
+  let input = null;
+  const lecturerUser = { ...staffUser, id: 'lecturer-1', role: 'lecturer' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return lecturerUser; } },
+    services: { async uploadLessonMediaAsset(value) { input = value; return { id: 'media-1' }; } },
+  });
+  const response = await f.handle(new Request(API + '/staff/lessons/lesson-1/media', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/pdf' },
+    body: new Uint8Array([0x25,0x50,0x44,0x46,0x2d]),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).asset.id, 'media-1');
+  assert.equal(input.principal.userId, 'lecturer-1');
+  assert.equal(input.lessonId, 'lesson-1');
+});
+
+test('private lesson media read returns only a short-lived signed document', async () => {
+  let input = null;
+  const f = makeApi({
+    services: { async createLessonMediaRead(value) { input = value; return { url: 'https://private.invalid/signed', expiresAt: '2026-12-30T00:01:00.000Z' }; } },
+  });
+  const response = await f.handle(new Request(API + '/lesson-media/media-1'));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).document.url, 'https://private.invalid/signed');
+  assert.equal(input.assetId, 'media-1');
+  assert.equal(input.tenantId, TENANT);
+});
+
 test('admissions queue receives the verified institutional principal', async () => {
   let input = null;
   const f = makeApi({
