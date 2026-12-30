@@ -100,18 +100,13 @@ export class IzakhonoPrivateMinioStore {
   async signRequest({ method, url, headers, payloadHash, date }) {
     const amz = awsDate(date);
     const dateStamp = amz.slice(0, 8);
-    const normalized = { ...headers, host: url.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amz };
-    const names = Object.keys(normalized).map((name) => name.toLowerCase()).sort();
-    const canonicalHeaders = names.map((name) => name + ':' + String(normalized[name]).trim().replace(/\s+/g, ' ') + '\n').join('');
+    const requestHeaders = { ...headers, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amz };
+    const canonicalHeaderValues = { ...requestHeaders, host: url.host };
+    const names = Object.keys(canonicalHeaderValues).map((name) => name.toLowerCase()).sort();
+    const canonicalHeaders = names.map((name) => name + ':' + String(canonicalHeaderValues[name]).trim().replace(/\\s+/g, ' ') + '\\n').join('');
     const signedHeaders = names.join(';');
-    const canonicalRequest = [
-      method,
-      url.pathname,
-      '',
-      canonicalHeaders,
-      signedHeaders,
-      payloadHash,
-    ].join('\n');
+    const canonicalRequest = method + '\\n' + url.pathname + '\\n\\n'
+      + canonicalHeaders + signedHeaders + '\\n' + payloadHash;
     const scope = dateStamp + '/' + this.region + '/s3/aws4_request';
     const stringToSign = 'AWS4-HMAC-SHA256\n' + amz + '\n' + scope + '\n' + await sha256Hex(canonicalRequest);
     const key = await signingKey(this.secretAccessKey, dateStamp, this.region);
@@ -162,7 +157,7 @@ export class IzakhonoPrivateMinioStore {
       ['X-Amz-SignedHeaders', 'host'],
     ];
     const query = canonicalQuery(entries);
-    const canonicalRequest = ['GET', url.pathname, query, 'host:' + url.host + '\n', 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+    const canonicalRequest = 'GET\n' + url.pathname + '\n' + query + '\nhost:' + url.host + '\nhost\nUNSIGNED-PAYLOAD';
     const stringToSign = 'AWS4-HMAC-SHA256\n' + amz + '\n' + scope + '\n' + await sha256Hex(canonicalRequest);
     const keyBytes = await signingKey(this.secretAccessKey, dateStamp, this.region);
     const signature = hex(await hmac(keyBytes, stringToSign));
