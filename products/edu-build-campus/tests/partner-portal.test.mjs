@@ -201,3 +201,17 @@ test('institutional partner membership queue and activation require delegated pe
   assert.equal(calls[0].actorUserId, institutionAdmin.userId);
   assert.equal(calls[1].actorUserId, institutionAdmin.userId);
 });
+
+test('partner invitation claim rejects an unverified Registry email', async () => {
+  const repository = { async claimPartnerInvitation() { throw new Error('must not run'); } };
+  await assert.rejects(
+    claimPartnerInvitation({
+      request: new Request('https://campus.edubuild.invalid/api/claim'),
+      tenantId: 'tenant-a', token: 'a'.repeat(43), systemActorUserId: 'system-actor',
+      sessionVerifier: { async verifySession() { return { active: true, tenantId: 'tenant-a', subjectId: 'registry-subject-1' }; } },
+      registryDirectory: { async findVerifiedProfile() { return { email: 'mentor@example.com', emailVerified: false, displayName: 'Mentor' }; } },
+      repository,
+    }),
+    (error) => error.code === 'REGISTRY_PROFILE_NOT_VERIFIED',
+  );
+});
