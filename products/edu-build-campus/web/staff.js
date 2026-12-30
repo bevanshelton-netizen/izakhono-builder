@@ -384,7 +384,21 @@ async function loadStaffWorkspace() {
         } catch (error) { showMessage(error.message); }
       });
     }
-    await Promise.all([loadCourses(), loadSubmissions()]);
+    const tasks = [];
+    if (['programme_manager','lecturer','assessor','quality_assurance','administrator'].includes(principal.role)) {
+      tasks.push(loadCourses());
+    }
+    if (['lecturer','assessor','quality_assurance','registrar','administrator'].includes(principal.role)) {
+      tasks.push(loadSubmissions());
+    }
+    if (!tasks.length) {
+      showMessage('This staff role does not have access to the academic workspace.');
+      return;
+    }
+    const results = await Promise.allSettled(tasks);
+    if (results.some((result) => result.status === 'rejected')) {
+      showMessage('Some workspace panels are unavailable for your current role.');
+    }
   } catch (error) {
     document.querySelector('#staff-access-status').textContent = 'Access not verified';
     showMessage(error.status === 401 || error.status === 403
