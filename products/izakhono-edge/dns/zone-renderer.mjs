@@ -11,9 +11,25 @@ function absoluteName(value, zone) {
   if (value === '@') return zone + '.';
   const raw = String(value || '').trim().toLowerCase();
   if (!raw || raw.includes('..') || raw.includes(' ') || raw.includes('\\')) fail('invalid DNS owner name');
-  const name = raw.endsWith('.') ? raw.slice(0, -1) : raw.includes('.') ? raw : raw + '.' + zone;
-  if (!fqdn(name) || !(name === zone || name.endsWith('.' + zone))) fail('DNS owner name is outside the zone');
+  let name;
+  if (raw.endsWith('.')) name = raw.slice(0, -1);
+  else if (raw === zone || raw.endsWith('.' + zone)) name = raw;
+  else {
+    const labels = raw.split('.');
+    if (labels.some(label => !/^_[a-z0-9](?:[a-z0-9-]{0,60}[a-z0-9])?$|^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) fail('invalid relative DNS owner name');
+    name = raw + '.' + zone;
+  }
+  if (!(name === zone || name.endsWith('.' + zone))) fail('DNS owner name is outside the zone');
   return name + '.';
+}
+function publicIPv4(value) {
+  if (isIP(value) !== 4) return false;
+  const [a,b,c] = value.split('.').map(Number);
+  return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
+    (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113));
 }
 function escapeTxt(value) {
   const text = String(value);
@@ -28,7 +44,7 @@ function renderRecord(record, zone) {
   const type = record.type;
   let value = '';
   if (type === 'A') {
-    if (isIP(record.value) !== 4) fail('A record must contain an IPv4 address');
+    if (!publicIPv4(record.value)) fail('A record must contain a public IPv4 address');
     value = record.value;
   } else if (type === 'AAAA') {
     if (isIP(record.value) !== 6) fail('AAAA record must contain an IPv6 address');
