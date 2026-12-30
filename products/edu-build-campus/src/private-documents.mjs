@@ -206,6 +206,7 @@ export async function createApplicationDocumentRead({
     throw new IdentityError('Document not found.', 404, 'DOCUMENT_NOT_FOUND');
   }
   if (principal.role === 'student' || principal.role === 'applicant') {
+    assertPermission(principal, 'document:read:self');
     assertSelfOrPermission(principal, context.application.applicantUserId, 'document:verify');
   } else {
     assertAssignedToPrincipal(principal, context.assignedStaffUserIds, 'document:verify:assigned');
