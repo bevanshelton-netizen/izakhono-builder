@@ -698,6 +698,77 @@ export class EduBuildPostgres {
     });
   }
 
+  async getStaffCourseStructure({ tenantId, userId, courseId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const courseResult = await client.query(
+        `SELECT c.id, c.course_code, c.title, c.description, c.course_status,
+                c.delivery_mode, p.programme_code, p.title AS programme_title
+         FROM edu_build.courses c
+         JOIN edu_build.programmes p ON p.tenant_id = c.tenant_id AND p.id = c.programme_id
+         JOIN edu_build.users actor ON actor.tenant_id = c.tenant_id AND actor.id = $2
+         WHERE c.tenant_id = $1 AND c.id = $3
+           AND (
+             actor.role IN ('programme_manager','quality_assurance','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a
+               WHERE a.tenant_id = c.tenant_id AND a.course_id = c.id AND a.staff_user_id = $2
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+             )
+           )
+         LIMIT 1`,
+        [tenantId, userId, courseId],
+      );
+      const course = courseResult.rows?.[0];
+      if (!course) return null;
+      const [modulesResult, lessonsResult, assignmentsResult, groupsResult] = await Promise.all([
+        client.query(
+          `SELECT id, module_code, title, summary, sort_order
+           FROM edu_build.course_modules
+           WHERE tenant_id = $1 AND course_id = $2
+           ORDER BY sort_order, module_code`,
+          [tenantId, courseId],
+        ),
+        client.query(
+          `SELECT l.id, l.module_id, l.lesson_code, l.title, l.lesson_type,
+                  l.lesson_status, l.duration_seconds, l.sort_order, l.is_required
+           FROM edu_build.lessons l
+           JOIN edu_build.course_modules m ON m.tenant_id = l.tenant_id AND m.id = l.module_id
+           WHERE l.tenant_id = $1 AND m.course_id = $2
+           ORDER BY m.sort_order, l.sort_order, l.lesson_code`,
+          [tenantId, courseId],
+        ),
+        client.query(
+          `SELECT id, assignment_code, title, assignment_status, due_at,
+                  max_score, max_attempts, moderation_required
+           FROM edu_build.assignments
+           WHERE tenant_id = $1 AND course_id = $2
+           ORDER BY assignment_code`,
+          [tenantId, courseId],
+        ),
+        client.query(
+          `SELECT id, group_code, group_status, start_date, end_date, lead_lecturer_user_id
+           FROM edu_build.class_groups
+           WHERE tenant_id = $1 AND course_id = $2
+           ORDER BY group_code`,
+          [tenantId, courseId],
+        ),
+      ]);
+      const modules = (modulesResult.rows ?? []).map((module) => ({
+        ...module,
+        lessons: (lessonsResult.rows ?? []).filter((lesson) => lesson.module_id === module.id),
+      }));
+      return {
+        course,
+        modules,
+        assignments: assignmentsResult.rows ?? [],
+        cohorts: groupsResult.rows ?? [],
+      };
+    });
+  }
+
   async createCourse({ tenantId, actorUserId, programmeCode, courseCode, title, description = null, deliveryMode = 'online' }) {
     return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
       const result = await client.query(
