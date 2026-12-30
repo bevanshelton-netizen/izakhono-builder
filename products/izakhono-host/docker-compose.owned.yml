@@ -112,63 +112,6 @@ services:
       timeout: 5s
       retries: 5
 
-  knot-authority:
-    profiles: ['dns-authority']
-    build:
-      context: ../izakhono-edge
-      dockerfile: dns/authority.Dockerfile
-    command: ['knotd', '-c', '/etc/knot/knot.conf']
-    restart: unless-stopped
-    volumes:
-      - knot-data:/var/lib/knot
-      - knot-rundir:/run/knot
-    ports:
-      - '${EDGE_DNS_BIND_IP:-0.0.0.0}:${EDGE_DNS_PORT:-53}:53/udp'
-      - '${EDGE_DNS_BIND_IP:-0.0.0.0}:${EDGE_DNS_PORT:-53}:53/tcp'
-    networks: [izakhono]
-    healthcheck:
-      test: ['CMD-SHELL', 'knotc status >/dev/null 2>&1 || exit 1']
-      interval: 15s
-      timeout: 5s
-      retries: 5
-
-  edge-dns-agent:
-    profiles: ['dns-authority']
-    build:
-      context: ../izakhono-edge
-      dockerfile: dns/authority.Dockerfile
-    entrypoint: ['node']
-    command: ['dns/authority-server.mjs']
-    user: node
-    group_add: ['knot']
-    restart: unless-stopped
-    environment:
-      PORT: 8288
-      EDGE_DNS_ADMIN_TOKEN: ${EDGE_DNS_ADMIN_TOKEN:-}
-      EDGE_DNS_PUBLIC_KEY_B64: ${EDGE_DNS_PUBLIC_KEY_B64:-}
-      EDGE_DNS_SECONDARY_IP: ${EDGE_DNS_SECONDARY_IP:-}
-      EDGE_DNS_TSIG_KEY_NAME: ${EDGE_DNS_TSIG_KEY_NAME:-izakhono-xfr}
-      EDGE_DNS_TSIG_SECRET_B64: ${EDGE_DNS_TSIG_SECRET_B64:-}
-      EDGE_DNS_ZONE_DIR: /var/lib/knot/zones
-      EDGE_DNS_AUDIT_FILE: /var/lib/knot/zones/activation-audit.jsonl
-      KNOTC_PATH: knotc
-      KDIG_PATH: kdig
-      EDGE_DNS_QUERY_SERVER: knot-authority
-    volumes:
-      - knot-data:/var/lib/knot
-      - knot-rundir:/run/knot
-    expose:
-      - '8288'
-    networks: [izakhono]
-    depends_on:
-      knot-authority:
-        condition: service_healthy
-    healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8288/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-
   authoritative-dns:
     profiles: ['local-dns']
     image: coredns/coredns:1.12.1
@@ -237,5 +180,3 @@ volumes:
   minio-data:
   valkey-data:
   mail-bridge-idempotency:
-  knot-data:
-  knot-rundir:
