@@ -483,3 +483,118 @@ test('assessment submission rejects cross-origin and non-student callers', async
   assert.equal(response.status, 403);
   assert.equal(called, false);
 });
+
+
+test('lecturers can create modules only within assigned courses; only programme managers create courses', async () => {
+  let moduleInput = null;
+  const lecturer = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'lecturer-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'lecturer', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async createCourseModule(input) { moduleInput = input; return { id: 'module-1' }; },
+      async createCourse() { throw new Error('lecturer must not create institutional courses'); },
+    },
+  });
+  const moduleResponse = await lecturer.handle(new Request(API + '/staff/courses/course-1/modules', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ module_code: 'M-01', title: 'Introduction', sort_order: 1 }),
+  }));
+  assert.equal(moduleResponse.status, 201);
+  assert.equal(moduleInput.actorUserId, 'lecturer-1');
+
+  const courseResponse = await lecturer.handle(new Request(API + '/staff/courses', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ programme_code: 'SC-001', course_code: 'SC-001-A', title: 'Foundations' }),
+  }));
+  assert.equal(courseResponse.status, 403);
+
+  const manager = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'manager-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'programme_manager', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async createCourse(input) { assert.equal(input.actorUserId, 'manager-1'); return { id: 'course-1' }; },
+    },
+  });
+  const managerResponse = await manager.handle(new Request(API + '/staff/courses', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ programme_code: 'SC-001', course_code: 'SC-001-A', title: 'Foundations' }),
+  }));
+  assert.equal(managerResponse.status, 201);
+});
+
+test('quality assurance controls publication while lecturers and assessors retain separate duties', async () => {
+  let publishCalls = 0;
+  const lecturer = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'lecturer-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'lecturer', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async publishCourse() { publishCalls += 1; return { id: 'course-1' }; },
+    },
+  });
+  const denied = await lecturer.handle(new Request(API + '/staff/courses/course-1/publish', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(denied.status, 403);
+  assert.equal(publishCalls, 0);
+
+  const qa = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'qa-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'quality_assurance', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async publishCourse() { publishCalls += 1; return { id: 'course-1', course_status: 'published' }; },
+      async releaseAssessmentResult() { return { id: 'submission-1', submission_status: 'released' }; },
+    },
+  });
+  const published = await qa.handle(new Request(API + '/staff/courses/course-1/publish', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(published.status, 200);
+  assert.equal(publishCalls, 1);
+  const released = await qa.handle(new Request(API + '/staff/assessments/submission-1/release', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(released.status, 200);
+});
+
+test('assessors can moderate assigned work but cannot release official results', async () => {
+  let moderationCalls = 0;
+  let releaseCalls = 0;
+  const assessor = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'assessor-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'assessor', accountStatus: 'active' };
+    } },
+    database: {
+      async listPublicCatalogue() { return []; },
+      async getPublicProgramme() { return null; },
+      async moderateAssessmentSubmission(input) { moderationCalls += 1; assert.equal(input.decision, 'approved'); return { id: 'submission-1', submission_status: 'moderated' }; },
+      async releaseAssessmentResult() { releaseCalls += 1; return {}; },
+    },
+  });
+  const moderated = await assessor.handle(new Request(API + '/staff/assessments/submission-1/moderate', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ decision: 'approved', comments: 'Moderation passed.' }),
+  }));
+  assert.equal(moderated.status, 200);
+  const released = await assessor.handle(new Request(API + '/staff/assessments/submission-1/release', {
+    method: 'POST', headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(released.status, 403);
+  assert.equal(moderationCalls, 1);
+  assert.equal(releaseCalls, 0);
+});
