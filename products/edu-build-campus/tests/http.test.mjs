@@ -148,6 +148,55 @@ test('private lesson media read returns only a short-lived signed document', asy
   assert.equal(input.tenantId, TENANT);
 });
 
+test('partner administrator invitation route forwards only approved role fields', async () => {
+  let input = null;
+  const partnerAdmin = { ...staffUser, id: 'partner-admin-1', role: 'workplace_partner_admin' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return partnerAdmin; } },
+    services: { async invitePartnerUser(value) { input = value; return { id: 'invite-1', invitedEmail: 'mentor@example.com' }; } },
+  });
+  const response = await f.handle(new Request(API + '/partner/invitations', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'mentor@example.com', partner_role: 'workplace_mentor' }),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(input.principal.userId, 'partner-admin-1');
+  assert.equal(input.partnerRole, 'workplace_mentor');
+});
+
+test('partner invitation claim is delegated to Registry verification without trusting browser identity', async () => {
+  let input = null;
+  const f = makeApi({
+    services: { async claimPartnerInvitation(value) { input = value; return { membershipStatus: 'invited' }; } },
+  });
+  const response = await f.handle(new Request(API + '/partner/invitations/claim', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ tenant_id: TENANT, token: 'a'.repeat(43) }),
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(input.tenantId, TENANT);
+  assert.equal(input.token, 'a'.repeat(43));
+  assert.ok(input.request instanceof Request);
+});
+
+test('institutional partner membership activation requires the authorised staff permission', async () => {
+  let input = null;
+  const institutionAdmin = { ...staffUser, id: 'institution-admin', role: 'administrator' };
+  const f = makeApi({
+    directory: { async findByIdentity() { return institutionAdmin; } },
+    services: { async activatePartnerMembership(value) { input = value; return { membershipStatus: 'active' }; } },
+  });
+  const response = await f.handle(new Request(API + '/staff/partner-memberships/membership-1/activate', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid' },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(input.membershipId, 'membership-1');
+  assert.equal(input.principal.userId, 'institution-admin');
+});
+
 test('admissions queue receives the verified institutional principal', async () => {
   let input = null;
   const f = makeApi({
