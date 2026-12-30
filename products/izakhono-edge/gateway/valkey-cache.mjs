@@ -78,6 +78,7 @@ export function createValkeyCache(redisUrl, timeoutMs=1500) {
     get: key => command(['GET',key]),
     setex: (key,seconds,value) => command(['SETEX',key,String(seconds),value]),
     sadd: (key,value) => command(['SADD',key,value]),
+    srem: (key,value) => command(['SREM',key,value]),
     smembers: key => command(['SMEMBERS',key]),
     del: (...keys) => keys.length ? command(['DEL',...keys]) : Promise.resolve(0)
   };
