@@ -128,8 +128,10 @@ test('private lesson media read returns only a short-lived signed document', asy
     services: { async createLessonMediaRead(value) { input = value; return { url: 'https://private.invalid/signed', expiresAt: '2026-12-30T00:01:00.000Z' }; } },
   });
   const response = await f.handle(new Request(API + '/lesson-media/media-1'));
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).document.url, 'https://private.invalid/signed');
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), 'https://private.invalid/signed');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(input.assetId, 'media-1');
   assert.equal(input.tenantId, TENANT);
 });
