@@ -4,6 +4,7 @@ import {
   IdentityError,
   assertAssignedToPrincipal,
   assertPermission,
+  assertAnyPermission,
   assertSelfOrPermission,
   assertTenantScope,
   hasPermission,
@@ -153,4 +154,11 @@ test('registrar and administrator have explicit result-release and course-govern
   assert.equal(rolePermissions('administrator').includes('course:manage'), true);
   assert.equal(rolePermissions('administrator').includes('course:publish'), true);
   assert.equal(rolePermissions('administrator').includes('assessment:release'), true);
+});
+
+
+test('staff workspace can require one of several explicit permissions', () => {
+  const lecturer = { userId: 'lecturer-1', tenantId: TENANT, role: 'lecturer' };
+  assert.doesNotThrow(() => assertAnyPermission(lecturer, ['course:manage', 'course:manage:assigned']));
+  assert.throws(() => assertAnyPermission(lecturer, ['finance:manage', 'assessment:release']), IdentityError);
 });
