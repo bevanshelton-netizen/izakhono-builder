@@ -6,6 +6,8 @@ on:
       - "products/izakhono-edge/gateway/**"
       - "products/izakhono-edge/dns/**"
       - "products/izakhono-host/docker-compose.owned.yml"
+      - "products/izakhono-host/authority/**"
+      - "products/izakhono-host/src/dns.ts"
       - "products/izakhono-host/edge/Caddyfile"
       - ".github/workflows/izakhono-edge.yml"
   pull_request:
@@ -30,8 +32,10 @@ env:
   EDGE_TRUSTED_PROXY_SECRET: ci-edge-proxy-secret
   EDGE_ROUTES_JSON: '{"izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]},"www.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
   EDGE_CONFIG_PUBLIC_KEY_B64: ""
-  EDGE_DNS_BIND_IP: 127.0.0.1
-  EDGE_DNS_PORT: 1053
+  EDGE_DNS_ADMIN_TOKEN: ci-edge-dns-admin-token-0123456789abcdef
+  EDGE_DNS_PUBLIC_KEY_B64: Y2ktcHVibGljLWtleQ==
+  EDGE_DNS_BIND_HOST: 127.0.0.1
+  DNS_AUTHORITY_URL: http://127.0.0.1:8288
 jobs:
   edge-gateway:
     runs-on: ubuntu-latest
@@ -49,11 +53,13 @@ jobs:
       - name: Validate DNS zone renderer syntax
         run: node --check products/izakhono-edge/dns/zone-renderer.mjs
       - name: Validate owned HOST ingress Compose
-        run: docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml config >/dev/null
+        run: |
+          docker compose -f products/izakhono-host/docker-compose.owned.yml config >/dev/null
+          docker compose -f products/izakhono-host/authority/docker-compose.yml config >/dev/null
       - name: Build native EDGE gateway image
         run: docker build -f products/izakhono-edge/gateway/Dockerfile -t izakhono-edge-gateway-ci products/izakhono-edge
-      - name: Build native Knot DNS authority and agent image
-        run: docker build -f products/izakhono-edge/dns/authority.Dockerfile -t izakhono-edge-dns-authority-ci products/izakhono-edge
+      - name: Build existing HOST DNS Authority image
+        run: docker build -f products/izakhono-host/authority/Dockerfile -t izakhono-host-dns-authority-ci .
       - name: Prepare ephemeral DNS authority test credentials
         run: |
           openssl genpkey -algorithm ED25519 -out /tmp/edge-dns-ci-private.pem
@@ -63,14 +69,14 @@ jobs:
           echo "EDGE_DNS_TEST_PRIVATE_KEY=/tmp/edge-dns-ci-private.pem" >> "$GITHUB_ENV"
       - name: Start and health-check the owned Knot DNS authority
         run: |
-          docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml up -d --build knot-authority edge-dns-agent
+          docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml up -d --build knot dns-agent
           for attempt in $(seq 1 40); do
-            if docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml exec -T edge-dns-agent node -e "fetch('http://127.0.0.1:8288/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+            if docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml exec -T dns-agent node -e "fetch('http://127.0.0.1:8288/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
               exit 0
             fi
             sleep 2
           done
-          docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml logs knot-authority edge-dns-agent
+          docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml logs knot dns-agent
           exit 1
       - name: Exercise signed zone registration, reload and authoritative SOA proof
         env:
@@ -78,4 +84,4 @@ jobs:
         run: node products/izakhono-edge/dns/authority-smoke.mjs
       - name: Stop DNS authority smoke services
         if: always()
-        run: docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml down -v --remove-orphans
+        run: docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml down -v --remove-orphans
