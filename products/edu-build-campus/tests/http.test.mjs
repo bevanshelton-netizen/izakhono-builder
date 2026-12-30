@@ -791,3 +791,67 @@ test('staff support routes require assigned-support permissions and restrict cas
   const denied = await student.handle(new Request(API + '/staff/support-cases/unassigned'));
   assert.equal(denied.status, 403);
 });
+
+
+test('student workplace routes accept only logbook activity data and never client evidence keys', async () => {
+  let submitted = 0;
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    services: {
+      async listStudentWorkplacePlacements() { return [{ id: 'placement-1' }]; },
+      async submitWorkplaceLogbookEntry(input) {
+        submitted += 1;
+        assert.equal(input.placementId, 'placement-1');
+        assert.equal(input.hoursClaimed, 4);
+        return { id: 'entry-1', entry_status: 'submitted' };
+      },
+    },
+  });
+  const placements = await student.handle(new Request(API + '/me/workplace-placements'));
+  assert.equal(placements.status, 200);
+  const submit = await student.handle(new Request(API + '/me/workplace-placements/placement-1/logbook', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ entry_date: '2026-12-30', activity_summary: 'Supervised practical session', hours_claimed: 4 }),
+  }));
+  assert.equal(submit.status, 201);
+  assert.equal(submitted, 1);
+  const unsafe = await student.handle(new Request(API + '/me/workplace-placements/placement-1/logbook', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ entry_date: '2026-12-30', activity_summary: 'Evidence upload', hours_claimed: 4, evidence_object_key: 'public/file.pdf' }),
+  }));
+  assert.equal(unsafe.status, 400);
+  assert.equal(submitted, 1);
+});
+
+test('mentor workplace route verifies only through the mentor role service', async () => {
+  let verified = 0;
+  const mentor = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'mentor-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'workplace_mentor', accountStatus: 'active' };
+    } },
+    services: { async verifyWorkplaceLogbookEntry(input) {
+      verified += 1;
+      assert.equal(input.entryId, 'entry-1');
+      return { id: 'entry-1', entry_status: 'verified' };
+    } },
+  });
+  const response = await mentor.handle(new Request(API + '/mentor/logbook/entry-1/verify', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ mentor_comment: 'Verified.' }),
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(verified, 1);
+
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+  });
+  const denied = await student.handle(new Request(API + '/mentor/placements'));
+  assert.equal(denied.status, 403);
+});
