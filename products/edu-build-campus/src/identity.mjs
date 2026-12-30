@@ -15,10 +15,10 @@ const ROLES = new Set([
 
 const ROLE_PERMISSIONS = Object.freeze({
   applicant: ['application:read:self', 'application:withdraw:self', 'document:read:self', 'document:upload:self'],
-  student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'assessment:read:self', 'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self', 'finance:pay:self'],
+  student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'assessment:read:self', 'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self', 'finance:pay:self', 'workplace:read:self', 'logbook:submit:self'],
   lecturer: ['class:read:assigned', 'learning:manage:assigned', 'course:manage:assigned', 'lesson:manage:assigned', 'assignment:manage:assigned', 'progress:read:assigned', 'assessment:read:assigned', 'assessment:grade:assigned'],
   assessor: ['assessment:read:assigned', 'assessment:grade:assigned', 'assessment:moderate:assigned'],
-  academic_advisor: ['student:read:assigned', 'progress:read:assigned', 'support:manage:assigned'],
+  academic_advisor: ['student:read:assigned', 'progress:read:assigned', 'support:manage:assigned', 'support:assign'],
   admissions_officer: ['application:read', 'application:decide', 'student:activate', 'document:verify', 'document:verify:assigned'],
   finance_officer: ['finance:read', 'finance:manage', 'student:read:finance'],
   programme_manager: ['programme:manage', 'course:manage', 'cohort:manage', 'class:manage:assigned', 'progress:read:programme'],
@@ -31,10 +31,10 @@ const ROLE_PERMISSIONS = Object.freeze({
     'student:manage', 'enrolment:manage', 'document:verify', 'document:verify:assigned', 'quality:read',
     'quality:manage', 'publication:verify', 'class:read:assigned',
     'class:manage:assigned', 'learning:manage:assigned', 'course:manage', 'course:manage:assigned', 'lesson:manage:assigned', 'assignment:manage:assigned', 'cohort:manage', 'course:publish', 'assignment:publish', 'progress:read:programme',
-    'progress:read:assigned', 'support:manage:assigned', 'finance:read',
+    'progress:read:assigned', 'support:manage:assigned', 'support:assign', 'finance:read',
     'finance:manage', 'student:read:finance', 'assessment:read:assigned',
     'assessment:grade:assigned', 'assessment:moderate:assigned', 'assessment:moderate', 'assessment:release',
-    'placement:read:assigned', 'logbook:verify:assigned',
+    'placement:read:assigned', 'logbook:verify:assigned', 'placement:manage',
   ],
 });
 
