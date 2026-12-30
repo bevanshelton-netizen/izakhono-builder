@@ -403,6 +403,189 @@ async function loadSubmissions() {
   renderSubmissions(data.submissions ?? []);
 }
 
+
+function renderSupportQueue(rootId, cases, allowAssign) {
+  const root = document.querySelector('#' + rootId);
+  if (!root) return;
+  root.replaceChildren();
+  if (!cases.length) {
+    root.append(node('p', 'student-empty', 'No support cases are listed here.'));
+    return;
+  }
+  for (const supportCase of cases) {
+    const card = node('article', 'staff-service-card');
+    card.append(
+      node('h3', '', supportCase.subject),
+      node('p', '', (supportCase.case_number || supportCase.id) + ' · ' + (supportCase.category || 'general')),
+      node('span', 'student-status-pill', String(supportCase.case_status || 'open').replaceAll('_', ' ')),
+    );
+    const actions = node('div', 'staff-service-actions');
+    actions.append(button('Open case', () => openStaffSupportCase(supportCase)));
+    if (allowAssign && !supportCase.assigned_to && !supportCase.has_assigned_advisor) {
+      actions.append(button('Assign to me', async () => {
+        await post('/staff/support-cases/' + encodeURIComponent(supportCase.id) + '/assign', {
+          assignee_user_id: principal.id,
+        });
+        showMessage('Support case assigned to your account.');
+        await loadSupportOperations();
+      }));
+    }
+    card.append(actions);
+    root.append(card);
+  }
+}
+
+async function openStaffSupportCase(supportCase) {
+  const root = document.querySelector('#staff-support-conversation');
+  root.replaceChildren(node('p', 'student-empty', 'Loading assigned case…'));
+  try {
+    const data = await requestJson('/staff/support-cases/' + encodeURIComponent(supportCase.id) + '/messages');
+    root.replaceChildren(node('h3', 'staff-subheading', supportCase.subject));
+    for (const message of data.messages ?? []) {
+      const bubble = node('article', 'staff-service-card');
+      bubble.append(
+        node('small', 'staff-role-note', (message.visibility === 'staff_only' ? 'STAFF ONLY' : 'VISIBLE TO STUDENT') + ' · ' + (message.author_type || 'staff')),
+        node('p', 'staff-support-message', message.message_body),
+      );
+      root.append(bubble);
+    }
+    const form = node('form', 'staff-form');
+    form.append(field('Reply or internal note', 'message_body', '', 'textarea', true));
+    const visibility = node('select', 'staff-input');
+    visibility.name = 'visibility';
+    for (const [valueText,labelText] of [['student_and_staff','Visible to student'],['staff_only','Staff only']]) {
+      const option = node('option', '', labelText);
+      option.value = valueText;
+      visibility.append(option);
+    }
+    const visibilityLabel = node('label', '', 'Visibility');
+    visibilityLabel.append(visibility);
+    form.append(visibilityLabel);
+    const submit = node('button', 'course-complete-button', 'Send response');
+    submit.type = 'submit';
+    form.append(submit);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      submit.disabled = true;
+      try {
+        await post('/staff/support-cases/' + encodeURIComponent(supportCase.id) + '/messages', {
+          message_body: value(data, 'message_body'),
+          visibility: value(data, 'visibility'),
+        });
+        await openStaffSupportCase(supportCase);
+      } catch (error) {
+        showMessage(error.message || 'The support response could not be saved.');
+        submit.disabled = false;
+      }
+    });
+    root.append(form);
+    if (!['resolved','closed'].includes(supportCase.case_status)) {
+      root.append(button('Resolve case', async () => {
+        await post('/staff/support-cases/' + encodeURIComponent(supportCase.id) + '/resolve', {});
+        showMessage('Support case resolved.');
+        await loadSupportOperations();
+        root.replaceChildren(node('p', 'student-empty', 'This case has been resolved.'));
+      }));
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'The assigned case could not be opened.'));
+  }
+}
+
+async function loadSupportOperations() {
+  const section = document.querySelector('#support-operations');
+  if (!section || !['academic_advisor','administrator'].includes(principal?.role)) return;
+  section.hidden = false;
+  const assignedRoot = document.querySelector('#staff-support-assigned');
+  const unassignedRoot = document.querySelector('#staff-support-unassigned');
+  try {
+    const data = await requestJson('/staff/support-cases');
+    renderSupportQueue('staff-support-assigned', data.cases ?? [], false);
+  } catch (error) {
+    assignedRoot.replaceChildren(node('p', 'student-empty', error.message || 'Assigned support cases are unavailable.'));
+  }
+  if (principal.role === 'academic_advisor' || principal.role === 'administrator') {
+    try {
+      const data = await requestJson('/staff/support-cases/unassigned');
+      renderSupportQueue('staff-support-unassigned', data.cases ?? [], true);
+    } catch (error) {
+      unassignedRoot.replaceChildren(node('p', 'student-empty', error.message || 'The unassigned queue is unavailable.'));
+    }
+  }
+}
+
+async function openMentorPlacement(placement) {
+  const root = document.querySelector('#mentor-logbook');
+  root.replaceChildren(node('p', 'student-empty', 'Loading placement logbook…'));
+  try {
+    const data = await requestJson('/mentor/placements/' + encodeURIComponent(placement.id) + '/logbook');
+    root.replaceChildren(node('h3', 'staff-subheading', 'Logbook · ' + (placement.placement_code || 'Placement')));
+    const entries = data.entries ?? [];
+    if (!entries.length) root.append(node('p', 'student-empty', 'No submitted logbook entries are waiting for review.'));
+    for (const entry of entries) {
+      const card = node('article', 'staff-service-card');
+      card.append(
+        node('h3', '', (entry.student_number || 'Student') + ' · ' + entry.entry_date),
+        node('p', '', entry.activity_summary),
+        node('small', 'staff-role-note', entry.hours_claimed + ' hours · ' + entry.entry_status),
+      );
+      if (entry.has_evidence) card.append(node('p', 'staff-role-note', 'Private evidence is recorded. Evidence viewing remains subject to the institutional private-document service.'));
+      if (entry.entry_status === 'submitted') {
+        const form = node('form', 'staff-form');
+        form.append(field('Mentor comment', 'mentor_comment', '', 'textarea'));
+        const verify = node('button', 'course-complete-button', 'Verify logbook entry');
+        verify.type = 'submit';
+        form.append(verify);
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const values = new FormData(form);
+          verify.disabled = true;
+          try {
+            await post('/mentor/logbook/' + encodeURIComponent(entry.id) + '/verify', {
+              mentor_comment: value(values, 'mentor_comment'),
+            });
+            showMessage('Workplace logbook entry verified.');
+            await openMentorPlacement(placement);
+          } catch (error) {
+            showMessage(error.message || 'The logbook entry could not be verified.');
+            verify.disabled = false;
+          }
+        });
+        card.append(form);
+      }
+      root.append(card);
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'This mentor logbook is unavailable.'));
+  }
+}
+
+async function loadMentorOperations() {
+  const section = document.querySelector('#mentor-operations');
+  if (!section || !['workplace_mentor','administrator'].includes(principal?.role)) return;
+  section.hidden = false;
+  const root = document.querySelector('#mentor-placement-list');
+  try {
+    const data = await requestJson('/mentor/placements');
+    root.replaceChildren();
+    const placements = data.placements ?? [];
+    if (!placements.length) root.append(node('p', 'student-empty', 'No workplace placements are assigned to this mentor account.'));
+    for (const placement of placements) {
+      const card = node('article', 'staff-service-card');
+      card.append(
+        node('h3', '', placement.placement_code || 'Workplace placement'),
+        node('p', '', placement.partner_name || 'Approved workplace partner'),
+        node('span', 'student-status-pill', String(placement.placement_status || '').replaceAll('_', ' ')),
+        button('Review logbook', () => openMentorPlacement(placement)),
+      );
+      root.append(card);
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'Mentor placements are unavailable.'));
+  }
+}
+
 async function loadStaffWorkspace() {
   try {
     const me = await requestJson('/me');
@@ -431,6 +614,8 @@ async function loadStaffWorkspace() {
       });
     }
     const tasks = [];
+    if (['academic_advisor','administrator'].includes(principal.role)) tasks.push(loadSupportOperations());
+    if (['workplace_mentor','administrator'].includes(principal.role)) tasks.push(loadMentorOperations());
     if (['programme_manager','lecturer','assessor','quality_assurance','administrator'].includes(principal.role)) {
       tasks.push(loadCourses());
     }
@@ -438,7 +623,7 @@ async function loadStaffWorkspace() {
       tasks.push(loadSubmissions());
     }
     if (!tasks.length) {
-      showMessage('This staff role does not have access to the academic workspace.');
+      showMessage('This institutional role does not have access to the academic, support or mentor workspaces.');
       return;
     }
     const results = await Promise.allSettled(tasks);
