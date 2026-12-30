@@ -7,7 +7,7 @@ This is the institution-specific online campus for **EDU-BUILD INSTITUTE SHELTON
 `web/` contains a mobile-first, static institutional website preview. It is deliberately non-transactional:
 - no admissions or student account form is represented as live;
 - no personal documents, identity information or payments are collected;
-- the programme directory starts empty and displays only records marked both `published` and `verified_approved`;
+- the programme directory starts empty and displays only records that pass the publication evidence gate and, where applicable, the programme-specific regulatory approval gate;
 - enquiries open the institution's published contact email;
 - `web/privacy.html` explains the preview boundary and is not presented as the final legal privacy notice.
 
@@ -54,7 +54,7 @@ The migration enables and forces row-level security on every tenant-owned table.
 
 ## Accreditation and publication safety
 
-Programme records distinguish short courses, occupational offerings and formal qualifications. A programme cannot be publicly published as an accredited qualification unless its approval state is verified and its approval evidence is recorded. Pending, expired, suspended and withdrawn offerings must not be represented as currently accredited. A qualification's institution registration, programme approval, delivery mode and assessment-centre authority are separate evidence items.
+Publication verification and regulatory approval are separate gates. Every public listing requires a recorded publication evidence object, an authorised verifier and a verification timestamp. Formal qualifications, occupational qualifications and skills programmes additionally require current programme-specific approval evidence. Short courses and exam-preparation offerings may use `not_applicable` for formal accreditation where that is accurate, but they still require publication review. Institution registration, programme approval, delivery mode and assessment-centre authority remain distinct evidence items. Never infer approval from a provider relationship or from a programme title.
 
 ## Student privacy
 
