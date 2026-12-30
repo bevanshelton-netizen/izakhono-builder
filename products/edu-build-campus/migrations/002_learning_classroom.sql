@@ -185,6 +185,8 @@ create table if not exists edu_build.class_memberships (
   membership_status text not null default 'invited'
     check (membership_status in ('invited','active','paused','completed','withdrawn')),
   added_by uuid not null,
+  activated_by uuid,
+  activated_at timestamptz,
   joined_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -197,6 +199,8 @@ create table if not exists edu_build.class_memberships (
   foreign key (tenant_id, enrolment_id)
     references edu_build.enrolments (tenant_id, id),
   foreign key (tenant_id, added_by)
+    references edu_build.users (tenant_id, id),
+  foreign key (tenant_id, activated_by)
     references edu_build.users (tenant_id, id)
 );
 
