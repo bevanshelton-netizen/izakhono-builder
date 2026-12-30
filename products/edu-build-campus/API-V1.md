@@ -13,6 +13,7 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/me/courses` and `/me/courses/:courseCode` — only published courses available through the student's active cohort memberships; lesson object keys are never returned.
 - `POST /api/edu-build/v1/me/lessons/:lessonId/progress` — monotonic progress upsert only for a published lesson in the authenticated student's cohort.
 - `GET /api/edu-build/v1/me/assignments` and `/me/results` — own assignments and released results only.
+- `POST /api/edu-build/v1/me/assignments/:assignmentId/submissions` — text submission with active-cohort check, attempt limit, due/late-window enforcement, request hashing, transaction-scoped idempotency and audit event.
 - `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
 - `POST /api/edu-build/v1/staff/applications/:id/decision` — role-gated, same-origin, idempotency-key protected; requires a valid decision and reason and calls the injected audited service.
 - `POST /api/edu-build/v1/me/applications/:id/documents` — same-origin raw PDF/JPEG/PNG upload, streamed with a 10 MB cap and delegated to the mandatory scan/private-storage/document service.
@@ -23,7 +24,6 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 
 - `GET /api/edu-build/v1/applications/:id/status` — applicant verifies ownership using a short-lived, high-entropy application access token; never expose records by sequential IDs.
 - `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
-- `POST /api/edu-build/v1/me/assignments/:assignmentId/submissions` — private, scanned submission upload with attempt/idempotency controls.
 - Staff course/module/lesson authoring, cohort management, marking, rubric entry and moderation endpoints — role- and assignment-gated.
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
