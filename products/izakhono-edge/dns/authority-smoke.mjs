@@ -15,6 +15,8 @@ const zone={
   tenantId:'tenant_ci001',
   revision:1,
   createdAt:new Date().toISOString(),
+  ownershipVerifiedAt:new Date().toISOString(),
+  ownershipProofId:'proof_ci001',
   zone:'edge-ci-'+runId+'.example.org',
   serial:Math.floor(Date.now()/1000),
   ttl:300,
