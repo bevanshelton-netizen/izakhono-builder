@@ -1,54 +1,81 @@
 export interface HostProviderEnv {
-  CLOUDFLARE_API_TOKEN?: string;
-  CLOUDFLARE_ACCOUNT_ID?: string;
   OWNED_RUNTIME_URL?: string;
   OWNED_RUNTIME_TOKEN?: string;
 }
 
-type DnsRecord = {
-  type: 'A'|'AAAA'|'CNAME'|'TXT'|'MX';
+interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = any>(): Promise<T | null>;
+  run(): Promise<unknown>;
+}
+interface D1Database { prepare(query: string): D1PreparedStatement; }
+
+type OwnedDnsRecord = {
+  type: 'A' | 'AAAA';
   name: string;
   content: string;
   ttl?: number;
   proxied?: boolean;
-  priority?: number;
 };
 
-async function cf(path:string, env:HostProviderEnv, init:RequestInit={}){
-  if(!env.CLOUDFLARE_API_TOKEN) throw new Error('CLOUDFLARE_API_TOKEN is not configured');
-  const r=await fetch('https://api.cloudflare.com/client/v4'+path,{
-    ...init,
-    headers:{'content-type':'application/json','authorization':'Bearer '+env.CLOUDFLARE_API_TOKEN,...(init.headers||{})}
-  });
-  const data:any=await r.json().catch(()=>({}));
-  if(!r.ok || data.success===false) throw new Error('DNS provider failed: '+JSON.stringify(data.errors||data));
-  return data;
+function validIpv4(value: string): boolean {
+  const parts = value.split('.');
+  return parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
+}
+function validIpv6(value: string): boolean {
+  try { return new URL('http://[' + value + ']/').hostname.length > 2; }
+  catch { return false; }
 }
 
-function cfName(domain:string,name:string){ return name==='@' ? domain : name+'.'+domain; }
-
-export async function applyCloudflareDns(domain:string, records:DnsRecord[], env:HostProviderEnv){
-  const qs=new URLSearchParams({name:domain,match:'all',per_page:'50'});
-  if(env.CLOUDFLARE_ACCOUNT_ID) qs.set('account.id',env.CLOUDFLARE_ACCOUNT_ID);
-  const zones=await cf('/zones?'+qs.toString(),env);
-  const zone=zones.result?.find((z:any)=>z.name===domain);
-  if(!zone) throw new Error('DNS zone not found for '+domain);
-
-  const results=[];
-  for(const record of records){
-    const name=cfName(domain,record.name);
-    const lookup=new URLSearchParams({type:record.type,name,per_page:'100'});
-    const existing=await cf('/zones/'+zone.id+'/dns_records?'+lookup.toString(),env);
-    const current=existing.result?.[0];
-    const payload:any={type:record.type,name,content:record.content,ttl:record.ttl??1,
-      proxied:['A','AAAA','CNAME'].includes(record.type) ? Boolean(record.proxied) : false};
-    if(record.priority!==undefined) payload.priority=record.priority;
-    const result=current
-      ? await cf('/zones/'+zone.id+'/dns_records/'+current.id,env,{method:'PATCH',body:JSON.stringify(payload)})
-      : await cf('/zones/'+zone.id+'/dns_records',env,{method:'POST',body:JSON.stringify(payload)});
-    results.push({name,type:record.type,action:current?'updated':'created',id:result.result?.id||current?.id||null});
+/**
+ * Persist a DNS change request into the IZAKHONO HOST ledger.
+ * This does not claim public DNS publication: the EDGE authority agent must
+ * render the zone, reload the authoritative nameservers and return evidence.
+ */
+export async function applyOwnedDns(
+  domainId: string,
+  domain: string,
+  records: OwnedDnsRecord[],
+  db: D1Database
+) {
+  const zone = await db.prepare('SELECT id, domain FROM host_domains WHERE id=? AND domain=?')
+    .bind(domainId, domain).first<any>();
+  if (!zone) throw new Error('Owned DNS zone does not match the HOST domain record');
+  if (!Array.isArray(records) || records.length === 0) throw new Error('No owned DNS records were supplied');
+  const results = [];
+  for (const record of records) {
+    if (!record || !['A','AAAA'].includes(record.type) ||
+        !['@'].includes(record.name) ||
+        (record.type === 'A' ? !validIpv4(record.content) : !validIpv6(record.content))) {
+      throw new Error('Owned DNS record failed validation');
+    }
+    const ttl = record.ttl ?? 300;
+    if (!Number.isInteger(ttl) || ttl < 30 || ttl > 86400) throw new Error('DNS TTL must be 30..86400 seconds');
+    const existing = await db.prepare(
+      'SELECT id FROM host_dns_records WHERE domain_id=? AND record_type=? AND name=?'
+    ).bind(domainId, record.type, record.name).first<any>();
+    const id = existing?.id || 'dns_' + crypto.randomUUID().replaceAll('-', '');
+    if (existing) {
+      await db.prepare(
+        "UPDATE host_dns_records SET content=?,ttl=?,proxied=0,status='planned' WHERE id=?"
+      ).bind(record.content, ttl, id).run();
+    } else {
+      await db.prepare(
+        "INSERT INTO host_dns_records(id,domain_id,record_type,name,content,ttl,proxied,status) VALUES(?,?,?,?,?,?,0,'planned')"
+      ).bind(id, domainId, record.type, record.name, record.content, ttl).run();
+    }
+    results.push({ id, type: record.type, name: record.name, content: record.content, ttl, status: 'planned' });
   }
-  return {zone_id:zone.id,records:results};
+  await db.prepare(
+    "UPDATE host_domains SET dns_provider='izakhono-edge',dns_status='planned',updated_at=CURRENT_TIMESTAMP WHERE id=?"
+  ).bind(domainId).run();
+  return {
+    provider: 'izakhono-edge-dns',
+    status: 'planned',
+    published: false,
+    records: results,
+    evidenceRequired: ['signed zone revision', 'ns1 and ns2 authoritative answers', 'independent public resolver verification']
+  };
 }
 
 export async function provisionOwnedSite(input:{domain:string;source_ref?:string;site_id?:string},env:HostProviderEnv){
