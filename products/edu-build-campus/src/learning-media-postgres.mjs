@@ -97,6 +97,8 @@ export class EduBuildLearningMediaPostgres {
         `SELECT a.object_key, l.lesson_status,
                 array_remove(array_agg(DISTINCT csa.staff_user_id), null) AS assigned_staff_user_ids,
                 bool_or(cm.student_id = st.id AND cm.membership_status = 'active'
+                  AND st.student_status = 'active' AND e.enrolment_status = 'active'
+                  AND c.course_status = 'published'
                   AND g.group_status IN ('open','active','completed')) AS student_has_access,
                 st.user_id AS student_user_id
          FROM edu_build.lesson_media_assets a
@@ -109,6 +111,8 @@ export class EduBuildLearningMediaPostgres {
            ON g.tenant_id = c.tenant_id AND g.course_id = c.id
          LEFT JOIN edu_build.class_memberships cm
            ON cm.tenant_id = g.tenant_id AND cm.class_group_id = g.id
+         LEFT JOIN edu_build.enrolments e
+           ON e.tenant_id = cm.tenant_id AND e.id = cm.enrolment_id
          LEFT JOIN edu_build.students st
            ON st.tenant_id = cm.tenant_id AND st.id = cm.student_id AND st.user_id = $3
          WHERE a.tenant_id = $1 AND a.id = $2
