@@ -6,7 +6,7 @@ on:
       - 'products/edu-build-campus/**'
       - '.github/workflows/edu-build-campus-postgres.yml'
   push:
-    branches: [main]
+    branches: [main, 'feat/edu-build-digital-campus-foundation']
     paths:
       - 'products/edu-build-campus/**'
       - '.github/workflows/edu-build-campus-postgres.yml'
