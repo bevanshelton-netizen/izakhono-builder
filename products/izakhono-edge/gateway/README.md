@@ -51,7 +51,7 @@ Set the following in the private HOST runtime environment (never commit populate
 - `EDGE_MAX_BODY_BYTES`: default 2 MiB.
 - `EDGE_RATE_WINDOW_MS` / `EDGE_RATE_MAX`: default 240 requests per source per 60 seconds.
 - `EDGE_UPSTREAM_TIMEOUT_MS`: default 15 seconds.
-- `EDGE_CACHE_MAX_BYTES` / `EDGE_CACHE_MAX_ITEM_BYTES`: bounded process cache.
+- `EDGE_CACHE_MAX_BYTES` / `EDGE_CACHE_MAX_ITEM_BYTES`: bounded shared Valkey cache with a bounded in-process fallback.
 
 Tenant routes are loaded from signed bundles produced by the existing EDGE config-revision and config-publisher services. Each bundle is Ed25519-verified before its routes are admitted, and revisions cannot move backwards during a running process. Static infrastructure routes remain an explicit operator-only bootstrap map. A route's upstream must be an administrator-configured HTTPS origin without credentials, query or fragment. There is no user-controlled proxy destination. Add a host only after its domain ownership and tenant binding are verified by the control plane.
 
@@ -75,6 +75,6 @@ This is a functioning single-region application gateway foundation, not yet a gl
 Do not describe the platform as globally distributed, DDoS-proof, or production-live until the corresponding network, operational and external reachability tests pass.
 
 
-The built-in WAF baseline is deliberately conservative and is not a substitute for Coraza with a version-pinned OWASP Core Rule Set. Full CRS integration and a false-positive-reviewed attack corpus remain release gates.
+Public static cache entries are stored in the self-hosted HOST Valkey service for cross-instance reuse. If Valkey is temporarily unavailable, the gateway falls back to its bounded local cache and increments a backend-error counter. Cache purge is owner-authenticated and supports tenant-scoped removal.\n\nThe built-in WAF baseline is deliberately conservative and is not a substitute for Coraza with a version-pinned OWASP Core Rule Set. Full CRS integration and a false-positive-reviewed attack corpus remain release gates.
 
 Only explicitly configured platform hostnames are admitted by the static bootstrap table. Customer domains are admitted through verified, signed tenant configuration bundles; do not use a wildcard bootstrap route for customer traffic.
