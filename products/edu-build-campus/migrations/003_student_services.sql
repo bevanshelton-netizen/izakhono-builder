@@ -99,11 +99,11 @@ create table if not exists edu_build.student_finance_events (
 );
 
 create or replace function edu_build.reject_finance_event_mutation()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql as $
 begin
   raise exception 'EDU-BUILD finance events are append-only';
 end;
-$$;
+$;
 drop trigger if exists edu_build_finance_events_immutable on edu_build.student_finance_events;
 create trigger edu_build_finance_events_immutable
 before update or delete on edu_build.student_finance_events
@@ -148,11 +148,11 @@ create table if not exists edu_build.student_support_messages (
 );
 
 create or replace function edu_build.reject_support_message_mutation()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql as $
 begin
   raise exception 'EDU-BUILD support messages are append-only';
 end;
-$$;
+$;
 drop trigger if exists edu_build_support_messages_immutable on edu_build.student_support_messages;
 create trigger edu_build_support_messages_immutable
 before update or delete on edu_build.student_support_messages
@@ -243,7 +243,7 @@ create table if not exists edu_build.workplace_logbook_entries (
 );
 
 create or replace function edu_build.validate_workplace_logbook_entry()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql as $
 declare placement_student uuid; placement_status_value text;
 begin
   select student_id, placement_status into placement_student, placement_status_value
@@ -255,7 +255,7 @@ begin
   end if;
   return new;
 end;
-$$;
+$;
 drop trigger if exists edu_build_workplace_logbook_guard on edu_build.workplace_logbook_entries;
 create trigger edu_build_workplace_logbook_guard
 before insert or update of placement_id, student_id, entry_status
@@ -405,6 +405,6 @@ begin
     );
   end loop;
 end;
-$$;
+$;
 
 commit;
