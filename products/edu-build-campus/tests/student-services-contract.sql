@@ -138,7 +138,7 @@ begin
         and placement_id=(select id from edu_build.workplace_placements where placement_code='SVC-PLACEMENT-001');
     raise exception 'cross-student logbook association unexpectedly accepted';
   exception when raise_exception then
-    if sqlerrm not like 'Logbook entry must belong%' then raise; end if;
+    if sqlerrm <> 'Submitted workplace evidence may only be reviewed by its assigned mentor.' then raise; end if;
   end;
 end;
 $$;
