@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { verifyEdgeConfig } from '../src/config-contract.mjs';
+import { inspectRequest } from './waf-engine.mjs';
 
 const PORT = Number(process.env.PORT || 8188);
 const ADMIN_TOKEN = process.env.EDGE_ADMIN_TOKEN || '';
@@ -48,6 +49,7 @@ const staticRoutes = parseRoutes();
 const routes = new Map(staticRoutes);
 const tenantRevisions = new Map();
 let signedTenantCount = 0;
+let blockedRequests = 0;
 const rateBuckets = new Map();
 const cache = new Map();
 let cacheBytes = 0;
@@ -219,14 +221,16 @@ async function sendUpstream(req, res, host, route, ip, key) {
 }
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://edge.invalid');
-  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, signed_tenants: signedTenantCount, cache_entries: cache.size });
-  if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, cache_entries: cache.size, cache_bytes: cacheBytes });
+  if (req.method === 'GET' && url.pathname === '/health') return json(res, 200, { ok: true, service: 'IZAKHONO EDGE', version: '1.0.0', routes: routes.size, signed_tenants: signedTenantCount, blocked_requests: blockedRequests, cache_entries: cache.size });
+  if (req.method === 'GET' && url.pathname === '/metrics') return json(res, 200, { ok: true, rate_buckets: rateBuckets.size, blocked_requests: blockedRequests, cache_entries: cache.size, cache_bytes: cacheBytes });
   if (req.method === 'POST' && url.pathname === '/_edge/cache/purge') {
     if (!ADMIN_TOKEN || !safeEqual(req.headers.authorization?.replace(/^Bearer\\s+/, ''), ADMIN_TOKEN)) return json(res, 401, { ok: false, error: 'unauthorized' });
     const before = cache.size; cache.clear(); cacheBytes = 0;
     return json(res, 200, { ok: true, purged_entries: before });
   }
   if (!['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'].includes(req.method || '')) return json(res, 405, { ok: false, error: 'method_not_allowed' });
+  const waf = inspectRequest({ method: req.method, url: req.url, headers: req.headers });
+  if (!waf.allowed) { blockedRequests += 1; return json(res, 403, { ok: false, error: 'request_blocked', rule_id: waf.ruleId }); }
   const host = String(req.headers.host || '').toLowerCase().replace(/:\\d+$/, '').replace(/\\.$/, '');
   if (!host || host.includes('/') || host.includes('\\')) return json(res, 400, { ok: false, error: 'invalid_host' });
   if (!allowedPath(url.pathname)) return json(res, 400, { ok: false, error: 'invalid_path' });
