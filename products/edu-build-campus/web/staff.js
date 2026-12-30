@@ -195,6 +195,43 @@ function renderCourseActions(root, course, modules, assignments, cohorts) {
           await loadCourse(course.id);
         }));
       }
+      if (canAuthor() && lesson.lesson_status !== 'published') {
+        const uploadForm = node('form', 'staff-form staff-nested-form');
+        const uploadLabel = node('label', '', 'Add private learning media');
+        const uploadInput = node('input');
+        uploadInput.type = 'file';
+        uploadInput.accept = '.pdf,.jpg,.jpeg,.png,.mp4,.mp3,.wav,application/pdf,image/jpeg,image/png,video/mp4,audio/mpeg,audio/wav';
+        uploadInput.required = true;
+        const uploadButton = node('button', 'course-complete-button', 'Upload scanned media');
+        uploadButton.type = 'submit';
+        uploadLabel.append(uploadInput);
+        uploadForm.append(uploadLabel, uploadButton);
+        uploadForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const file = uploadInput.files?.[0];
+          if (!file) return;
+          uploadButton.disabled = true;
+          try {
+            const response = await fetch(API_ROOT + '/staff/lessons/' + encodeURIComponent(lesson.id) + '/media', {
+              method: 'POST',
+              credentials: 'same-origin',
+              cache: 'no-store',
+              headers: { 'Content-Type': file.type },
+              body: file,
+            });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(body.error || 'Learning media upload failed.');
+            showMessage('Media uploaded and scanned. Publish the lesson only after its content review.');
+            uploadForm.reset();
+            await loadCourse(course.id);
+          } catch (error) {
+            showMessage(error.message || 'Learning media upload failed.');
+          } finally {
+            uploadButton.disabled = false;
+          }
+        });
+        lessonRow.append(uploadForm);
+      }
       card.append(lessonRow);
     }
     if (canAuthor()) {
