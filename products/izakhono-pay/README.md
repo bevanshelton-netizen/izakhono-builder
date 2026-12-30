@@ -60,3 +60,17 @@ Settlement-fee reconciliation remains a separate step and requires the provider 
 - The obsolete `izakhono-pay-merchant` endpoint is retired; it called legacy RPC names that are not part of the current schema.
 - The non-executing provider bridge stub fails closed and must not be treated as a provider integration.
 - Benefits evaluation is an internal service operation only. It requires the Supabase service-role bearer, a verified succeeded iKhokha transaction, exact stored amount/currency, a customer UUID and transaction-derived idempotency. Client-supplied payment events cannot create benefits.
+
+## Standalone mobile merchant workspace
+
+The installable I-PAY workspace is served at `/devices` and uses the existing merchant-scoped payment APIs. It supports merchant API-key connection, sales/activity overview, payment-link creation, copy/share, printable receipts and app installation. Its service worker caches only the same-origin application shell; it does not cache API responses, payment data or credentials.
+
+- `GET /devices` — mobile merchant workspace
+- `GET /device.webmanifest` — install metadata
+- `GET /device-icon.svg` — app icon
+- `GET /device-sw.js` — application-shell-only service worker
+
+The workspace is not a substitute for native certified SoftPOS. Tap-to-Phone, physical terminal acceptance and live payment processing remain disabled until the relevant acquiring partner, merchant approval, credentials, scheme/device certification and production release evidence are in place.
+
+See [PRODUCT-COMPLETION-SPEC.md](./PRODUCT-COMPLETION-SPEC.md) for the complete product scope, architecture, merchant lifecycle, compliance/security requirements, partner requirements, acceptance criteria and launch gates.
+
