@@ -30,13 +30,22 @@ function publicIPv4(value) {
   return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
     (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
-    (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) ||
+    (a === 192 && (b === 0 || (b === 2 && c === 0))) || (a === 198 && (b === 18 || b === 19)) ||
     (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113));
 }
 function escapeTxt(value) {
   const text = String(value);
   if (!text || text.length > 1024 || /[\r\n\0]/.test(text)) fail('invalid TXT value');
   return '"' + text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}
+function publicIPv6(value) {
+  if (isIP(value) !== 6) return false;
+  try {
+    const host = new URL('http://[' + value + ']/').hostname.slice(1,-1).toLowerCase();
+    const first = Number.parseInt(host.split(':')[0] || '0',16);
+    return first >= 0x2000 && first <= 0x3fff &&
+      !host.startsWith('2001:db8:') && !host.startsWith('2002:') && !host.startsWith('2001:0:');
+  } catch { return false; }
 }
 function renderRecord(record, zone) {
   if (!record || !TYPES.has(record.type)) fail('unsupported DNS record type');
@@ -49,7 +58,7 @@ function renderRecord(record, zone) {
     if (!publicIPv4(record.value)) fail('A record must contain a public IPv4 address');
     value = record.value;
   } else if (type === 'AAAA') {
-    if (isIP(record.value) !== 6) fail('AAAA record must contain an IPv6 address');
+    if (!publicIPv6(record.value)) fail('AAAA record must contain a public IPv6 address');
     value = record.value;
   } else if (type === 'CNAME' || type === 'NS') {
     const target = String(record.value || '').replace(/\.$/, '').toLowerCase();
