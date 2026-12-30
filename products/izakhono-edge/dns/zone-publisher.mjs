@@ -22,11 +22,12 @@ export async function publishSignedZone({ zone, envelope, publicKey, outputDir }
     const current = JSON.parse(await fs.readFile(currentManifest,'utf8'));
     currentRevision = Number(current.revision || 0);
     currentSerial = Number(current.serial || 0);
-    if (!Number.isSafeInteger(currentRevision) || currentRevision < 0) return {rendered:false,activated:false,reason:'current_state_invalid'};
+    if (!Number.isSafeInteger(currentRevision) || currentRevision < 0 || !Number.isSafeInteger(currentSerial) || currentSerial < 0) return {rendered:false,activated:false,reason:'current_state_invalid'};
   } catch(error) {
     if (error?.code !== 'ENOENT') return {rendered:false,activated:false,reason:'current_state_unreadable'};
   }
   if (zone.revision <= currentRevision) return {rendered:false,activated:false,reason:'revision_not_newer',currentRevision};
+  if (currentSerial > 0 && zone.serial <= currentSerial) return {rendered:false,activated:false,reason:'serial_not_newer',currentSerial};
 
   const zoneText = renderZone(zone);
   const revisionName = String(zone.revision).padStart(12,'0');
