@@ -1,40 +1,54 @@
-# IZAKHONO EDGE DNS
+# IZAKHONO EDGE DNS engine
 
-Native DNS zone compiler for the IZAKHONO authoritative DNS plane.
+This directory contains the DNS zone contract, deterministic zone renderer, signed-bundle verifier/publisher and Knot activation adapter used by the existing **IZAKHONO HOST DNS Authority v1**.
 
-The renderer converts a validated, tenant-scoped zone revision into a deterministic Knot-compatible zone file. It emits SOA and NS records from the zone control record and supports A, AAAA, CNAME, MX, TXT, CAA and SRV records.
+**Control-plane ownership remains in IZAKHONO HOST.** Its existing D1 schema (dns_zones, dns_records, dns_delegations, dns_audit_events) and src/dns.ts are the customer/zone/record source of truth. This EDGE directory is the reusable zone compiler and authoritative activation engine; it must not create a second customer DNS database.
 
 ## Security and safety
 
-- A zone must be a fully qualified domain name.
+- A zone must be a fully qualified canonical lowercase domain.
 - At least two distinct authoritative nameservers are required in the generated zone.
 - Record owners must remain inside the zone.
-- Record types, TTLs, MX/CAA/SRV fields and target names are validated.
-- TXT values are quoted and escaped.
-- No DNS change is published by the renderer itself. It produces a candidate artifact for the signed configuration publisher and authoritative Knot deployment adapter.
-- Public delegation remains blocked until both nameservers are independently reachable over UDP and TCP 53 and external resolver evidence passes.
+- Record types, TTLs, MX/CAA/SRV fields, address ranges and target names are validated.
+- TXT values are quoted, escaped and split into DNS character strings.
+- Every signed zone bundle must carry the verified ownership-challenge ID and timestamp supplied by the HOST control plane.
+- SOA serials are positive 32-bit values and must advance monotonically.
+- No change is considered public merely because a local zone file was rendered or loaded.
 
-## Deployment path
+## Runtime and deployment
 
-1. Verify zone ownership through the EDGE TXT challenge service.
-2. Validate records and create an immutable signed zone revision.
-3. Render a candidate zone file with this compiler.
-4. Run Knot zone syntax/semantic validation.
-5. Publish the file atomically to the configured authoritative DNS service.
-6. Reload the zone and verify SOA/NS/record answers from both nameservers.
-7. Verify from independent public recursive resolvers.
-8. Only then mark DNS publication verified and allow an owner-approved traffic cutover.
+The actual authoritative runtime belongs to the existing HOST DNS Authority v1 directory:
 
-A rendered zone file is not a live authoritative DNS service.
+- products/izakhono-host/authority/knot.conf
+- products/izakhono-host/authority/docker-compose.yml
+- products/izakhono-host/authority/Dockerfile
 
+The HOST authority compose starts Knot and the private DNS activation agent. It is deployed separately from the application ingress stack because authoritative DNS has a different protocol and failure domain. The agent's administration endpoint is bearer-authenticated and should bind only to a private management interface. Do not expose port 8288 publicly.
 
-## Signed zone bundles
+The local CoreDNS fixture in the main HOST compose is for local development only; it is not the public authority.
 
-`zone-contract.mjs` validates and verifies Ed25519-signed tenant-scoped zone revisions. Every signed bundle must include the timestamp and ID of a verified, single-use EDGE TXT ownership challenge. `zone-revision-service.mjs` stores tenant records, builds the immutable bundle from verified control-plane state, asks the FORTRESS signing adapter to sign it, verifies the returned envelope, and persists the signed revision. `zone-publisher.mjs` verifies the signature, enforces monotonic revision and 32-bit SOA serial, and writes immutable versioned zone artifacts plus an atomic current manifest. The private signing key is not held by EDGE.
+## Signed zone and activation flow
 
+1. HOST verifies domain ownership using its DNS TXT challenge workflow.
+2. HOST reads the authoritative zone and record state from its existing D1 tables.
+3. FORTRESS signs the canonical zone bundle with an Ed25519 key held outside HOST and EDGE.
+4. The HOST publisher verifies the signature and submits the signed bundle to the private /v1/zones/activate endpoint.
+5. knot-activation.mjs registers the zone in Knot's persistent configuration, binds it to the expected file path, writes the zone file, runs blocking Knot validation/reload and requires an authoritative SOA response with the exact signed serial.
+6. If TSIG secondary settings are supplied, Knot sends NOTIFY and permits authenticated transfer to the configured secondary. The agent checks the secondary's authoritative SOA serial and reports that evidence separately.
+7. HOST stores activation evidence in its existing DNS audit/delegation state. Parent registrar delegation and independent public recursive resolver checks remain separate gates.
 
-`knot-activation.mjs` is the rollback-safe local authority adapter. It registers a zone in Knot's persistent configuration when required, binds it to the expected zone-file path, writes the signed zone, runs `knotc zone-check`, reloads the zone, then requires an authoritative SOA response with the exact signed serial. On failure it restores the previous zone file and removes a newly created zone registration where possible.
+authority-server.mjs serializes activation requests, rejects unauthenticated submissions, constrains zone-file paths and records activation audit evidence. A local primary success is not proof of a synchronized secondary or public delegation.
 
-`authority-server.mjs` exposes the private, bearer-authenticated `/v1/zones/activate` endpoint. It constrains zone-file paths, verifies the configured Ed25519 public key through the activation adapter, invokes Knot, and records activation evidence. The HOST control-plane facade exposes record replacement, signed revision creation, private agent submission, and append-only activation evidence. The `dns/authority.Dockerfile` image packages Knot DNS, `knotc`, `kdig` and the Node authority agent. HOST Compose exposes this as the optional `dns-authority` profile; it is not started by the normal HOST profile. The local CoreDNS fixture is separately isolated behind the `local-dns` profile.
+## Existing IZAKHONO DNS BIND bootstrap
 
-The agent's success result is explicitly local-only; it does not claim secondary nameserver or public recursive-resolver verification. The separate `products/izakhono-dns/bootstrap` BIND host bootstrap remains part of the existing IZAKHONO DNS product. It is not counted as a synchronized secondary until authenticated TSIG AXFR/IXFR, external reachability and matching SOA evidence are tested. Knot dynamic configuration is managed using its documented configuration transactions (`conf-begin`, `conf-set`, `conf-commit`), and authoritative responses are checked using `kdig` AA/SOA evidence. See the [Knot DNS documentation](https://www.knot-dns.cz/docs/latest/singlehtml/) for the control interface and dynamic configuration behavior.
+products/izakhono-dns/bootstrap is preserved. Its BIND secondary installer now requires an out-of-band HMAC-SHA256 TSIG key. It can be used as an independent secondary for the Knot primary when the same key and secondary address are configured on both sides. It is not counted as synchronized until AXFR/IXFR and matching SOA evidence are verified.
+
+## Remaining acceptance gates
+
+- Wire HOST D1 ownership challenges and record revisions to the signed-bundle publisher.
+- Connect the FORTRESS signer module to its running secret-injection boundary.
+- Provision two materially independent authoritative networks and verify UDP/TCP 53 externally.
+- Verify parent registrar delegation, public recursive resolvers, DNSSEC and application TLS.
+- Complete rollback, failover, cache and WAF acceptance before owner-approved production traffic cutover.
+
+See the [Knot DNS configuration documentation](https://www.knot-dns.cz/docs/latest/singlehtml/) for the documented TSIG, remote, notification and automatic ACL configuration model.
