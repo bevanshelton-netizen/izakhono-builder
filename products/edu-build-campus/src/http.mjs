@@ -1057,7 +1057,26 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, applications: result ?? [] });
       }
 
-      const conversionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/convert
+      const conversionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/convert$'));
+      if (request.method === 'POST' && conversionMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['student:activate', 'student:manage']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.convertAcceptedApplication !== 'function') {
+          return json({ ok: false, error: 'Admissions-to-student conversion is not connected.' }, 503);
+        }
+        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
+        }
+        const result = await dependencies.services.convertAcceptedApplication({
+          principal, tenantId: principal.tenantId,
+          applicationId: decodeURIComponent(conversionMatch[1]), idempotencyKey,
+        });
+        return json({ ok: true, conversion: result }, result.alreadyConverted ? 200 : 201);
+      }
+
+      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
       if (request.method === 'POST' && decisionMatch) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'application:decide');
