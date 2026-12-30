@@ -29,7 +29,7 @@ function adapters(overrides = {}) {
 
 test('campus runtime composes all required service domains without opening a database connection', () => {
   const runtime = createEduBuildCampusRuntime(adapters());
-  assert.equal(typeof runtime.api.handle, 'function');
+  assert.equal(typeof runtime.api, 'function');
   for (const name of [
     'uploadApplicationDocument','createApplicationDocumentRead',
     'createStudentPaymentIntent','processIkhokhaPaymentWebhook','getStudentFinanceSummary',
