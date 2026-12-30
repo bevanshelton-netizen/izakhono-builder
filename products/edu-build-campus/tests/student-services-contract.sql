@@ -15,7 +15,7 @@ grant usage, select on all sequences in schema edu_build to edu_build_services_t
 
 insert into edu_build.users (tenant_id, identity_subject, email, display_name, role, account_status)
 values
- ('11111111-1111-4111-8111-111111111111','services-a','services-a@example.invalid','Services A','administrator','active'),
+ ('11111111-1111-4111-8111-111111111111','services-a','services-a@example.invalid','Services A','student','active'),
  ('22222222-2222-4222-8222-222222222222','services-b','services-b@example.invalid','Services B','administrator','active');
 
 select id as user_a from edu_build.users
