@@ -59,6 +59,17 @@ export class EduBuildLearningMediaPostgres {
     });
   }
 
+  async recordPrivateMediaAccess({ tenantId, userId, entityType, entityId, occurredAt }) {
+    return this.database.withTenantContext({ tenantId, userId }, async (client) => {
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'private_media.accessed',$3,$4,'{"purpose":"authorised-private-read"}'::jsonb,$5)`,
+        [tenantId, userId, entityType, entityId, occurredAt],
+      );
+    });
+  }
+
   async createLessonMediaAsset({ tenantId, userId, lessonId, objectKey, sha256, mediaType, fileSizeBytes, uploadedAt }) {
     return this.database.withTenantContext({ tenantId, userId }, async (client) => {
       const result = await client.query(
