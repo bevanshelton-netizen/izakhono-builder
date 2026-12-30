@@ -23,10 +23,6 @@
   tls {
     on_demand
   }
-  @contact path /api/contact
-  handle @contact {
-    reverse_proxy contact-gateway:8090
-  }
   @webmail host webmail.izakhono.africa
   handle @webmail {
     reverse_proxy roundcube:80
@@ -36,6 +32,6 @@
     respond "Mail protocols are served over SMTP/IMAP TLS." 404
   }
   handle {
-    reverse_proxy host-runtime:8080
+    reverse_proxy edge-gateway:8188
   }
 }
