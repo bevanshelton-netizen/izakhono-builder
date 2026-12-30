@@ -412,6 +412,7 @@ export class EduBuildPostgres {
                 m.summary AS module_summary, m.sort_order AS module_order,
                 l.id AS lesson_id, l.lesson_code, l.title AS lesson_title,
                 l.lesson_type, l.content_json,
+                (l.content_object_key IS NOT NULL) AS has_legacy_content,
                 coalesce(media.media_assets, '[]'::json) AS media_assets,
                 l.duration_seconds, l.sort_order AS lesson_order, l.is_required,
                 lp.progress_state, lp.progress_percent, lp.last_position_seconds
@@ -480,6 +481,7 @@ export class EduBuildPostgres {
           lessonType: row.lesson_type,
           content: row.content_json,
           mediaAssets: row.media_assets ?? [],
+          hasLegacyContent: row.has_legacy_content === true,
           durationSeconds: row.duration_seconds,
           sortOrder: row.lesson_order,
           required: row.is_required,
