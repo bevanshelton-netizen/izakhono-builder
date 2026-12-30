@@ -502,6 +502,76 @@ export function createEduBuildApi(dependencies) {
         });
         return json({ ok: true, site }, 201);
       }
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/partner/invitations/claim') {
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.claimPartnerInvitation !== 'function') {
+          return json({ ok: false, error: 'Registry/FORTRESS partner invitation acceptance is not connected.' }, 503);
+        }
+        const body = await readJson(request, 8192);
+        const allowed = new Set(['tenant_id','token']);
+        if (Object.keys(body).some((key) => !allowed.has(key))
+          || typeof body.tenant_id !== 'string' || typeof body.token !== 'string') {
+          return json({ ok: false, error: 'Invitation claim fields are invalid.' }, 400);
+        }
+        const claim = await dependencies.services.claimPartnerInvitation({
+          request, tenantId: body.tenant_id, token: body.token,
+        });
+        return json({ ok: true, claim }, 200);
+      }
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/partner/invitations') {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.invitePartnerUser !== 'function') {
+          return json({ ok: false, error: 'Partner invitation delivery is not connected.' }, 503);
+        }
+        const body = await readJson(request, 8192);
+        const allowed = new Set(['email','partner_role']);
+        if (Object.keys(body).some((key) => !allowed.has(key))
+          || typeof body.email !== 'string' || typeof body.partner_role !== 'string') {
+          return json({ ok: false, error: 'Partner invitation fields are invalid.' }, 400);
+        }
+        const invitation = await dependencies.services.invitePartnerUser({
+          principal, tenantId: principal.tenantId, email: body.email, partnerRole: body.partner_role,
+        });
+        return json({ ok: true, invitation }, 201);
+      }
+      const revokePartnerInvitation = url.pathname.match(new RegExp('^' + API_ROOT + '/partner/invitations/([^/]+)/revoke$'));
+      if (request.method === 'POST' && revokePartnerInvitation) {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.revokePartnerInvitation !== 'function') {
+          return json({ ok: false, error: 'Partner invitation revocation is not connected.' }, 503);
+        }
+        const result = await dependencies.services.revokePartnerInvitation({
+          principal, tenantId: principal.tenantId, invitationId: decodeURIComponent(revokePartnerInvitation[1]),
+        });
+        return json({ ok: true, invitation: result });
+      }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/partner-memberships/pending') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:activate:members');
+        if (typeof dependencies.services?.listPendingPartnerMemberships !== 'function') {
+          return json({ ok: false, error: 'Pending partner membership review is not connected.' }, 503);
+        }
+        const memberships = await dependencies.services.listPendingPartnerMemberships({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, memberships });
+      }
+      const activatePartnerMembership = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/partner-memberships/([^/]+)/activate$'));
+      if (request.method === 'POST' && activatePartnerMembership) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:activate:members');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.activatePartnerMembership !== 'function') {
+          return json({ ok: false, error: 'Partner membership activation is not connected.' }, 503);
+        }
+        const result = await dependencies.services.activatePartnerMembership({
+          principal, tenantId: principal.tenantId, membershipId: decodeURIComponent(activatePartnerMembership[1]),
+        });
+        return json({ ok: true, membership: result });
+      }
+
       if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/members') {
         const principal = await principalFor(request, dependencies);
         if (typeof dependencies.services?.listPartnerMembers !== 'function') {
