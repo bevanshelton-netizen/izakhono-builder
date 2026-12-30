@@ -55,6 +55,25 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
       const configured=Boolean(typeof env.EDGE_DNS_ADMIN_TOKEN==='string'&&env.EDGE_DNS_ADMIN_TOKEN.length>=32&&keyReady&&env.EDGE_DNS_ZONE_DIR);
       return json(res,configured?200:503,{ok:configured,service:'IZAKHONO EDGE DNS Authority Agent',configured});
     }
+    if(req.method==='POST'&&url.pathname==='/v1/zones/verify-ownership'){
+      if(!tokenMatches(req.headers.authorization,env.EDGE_DNS_ADMIN_TOKEN))return json(res,401,{ok:false,error:'unauthorized'});
+      let payload;try{payload=await readBody(req,env.MAX_BODY_BYTES||65536);}catch(error){return json(res,413,{ok:false,error:'invalid_body',detail:error.message});}
+      const recordName=String(payload.recordName||'').trim().toLowerCase();
+      const expectedValue=String(payload.expectedValue||'');
+      if(!recordName.startsWith('_izakhono-verification.')||recordName.length>253||!/^[a-z0-9._-]+$/.test(recordName)||
+         !expectedValue.startsWith('izakhono-verification=')||expectedValue.length>256)return json(res,400,{ok:false,error:'invalid_challenge'});
+      const resolvers=String(env.EDGE_DNS_VERIFICATION_RESOLVERS||'1.1.1.1,8.8.8.8').split(',').map(x=>x.trim()).filter(x=>isIP(x)>0);
+      if(resolvers.length<2)return json(res,503,{ok:false,error:'independent_resolvers_not_configured'});
+      const checks=await Promise.all(resolvers.map(async resolver=>{
+        try{
+          const result=await command(env.KDIG_PATH||'kdig',['+short','+time=2','+retry=1','@'+resolver,recordName,'TXT']);
+          const answers=String(result.stdout||'').split(/\r?\n/).map(line=>[...line.matchAll(/"([^"]*)"/g)].map(match=>match[1]).join('')).filter(Boolean);
+          return {resolver,verified:answers.includes(expectedValue),answers};
+        }catch{return {resolver,verified:false,answers:[]};}
+      }));
+      const verified=checks.length>=2&&checks.every(check=>check.verified);
+      return json(res,200,{ok:true,verified,recordName,resolvers:checks.map(({resolver,verified})=>({resolver,verified}))});
+    }
     if(req.method!=='POST'||url.pathname!=='/v1/zones/activate')return json(res,404,{ok:false,error:'not_found'});
     if(!tokenMatches(req.headers.authorization,env.EDGE_DNS_ADMIN_TOKEN))return json(res,401,{ok:false,error:'unauthorized'});
     if(!env.EDGE_DNS_PUBLIC_KEY_B64||!env.EDGE_DNS_ZONE_DIR)return json(res,503,{ok:false,error:'authority_not_configured'});
