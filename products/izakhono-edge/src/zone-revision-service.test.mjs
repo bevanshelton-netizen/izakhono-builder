@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { authorizeTenantRequest } from './control-plane-auth.mjs';
 import { signZoneBundle } from '../dns/zone-contract.mjs';
-import { replaceZoneRecords, createSignedZoneRevision, activateSignedZoneRevision, recordZoneActivation } from './zone-revision-service.mjs';
+import { replaceZoneRecords, createSignedZoneRevision, activateSignedZoneRevision, recordZoneActivation, createFortressSignerCallbacks } from './zone-revision-service.mjs';
 
 const tenantId='6b8f4b6a-1a5d-4d13-9a54-2d7c8b9f1023';
 const zoneId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -99,4 +99,24 @@ test('records activation evidence as an append-only event',async()=>{
   const result=await recordZoneActivation({pool:mock.pool,tenantContext:await contextFor(),zoneId,revision:1,status:'activated',evidence:{scope:'local-authoritative-server'}});
   assert.equal(result.status,'activated');
   assert.ok(mock.calls.some(x=>x.sql.includes('INSERT INTO edge.zone_activation_events')));
+});
+
+test('connects EDGE zone signing and public-key resolution to the private FORTRESS API',async()=>{
+  const pem=keys.publicKey.export({type:'spki',format:'pem'}).toString();
+  const calls=[];
+  const fortress=createFortressSignerCallbacks({
+    endpoint:'http://fortress-signing:8290',token:'f'.repeat(48),
+    fetchImpl:async(url,options)=>{
+      calls.push({url:String(url),options});
+      if(String(url).endsWith('/v1/sign'))return {ok:true,json:async()=>({ok:true,signingKeyId:'edge-dns-key-01',envelope:{algorithm:'Ed25519',digest:'a'.repeat(64),signature:'sig'}})};
+      return {ok:true,json:async()=>({ok:true,keyId:'edge-dns-key-01',publicKeyPem:pem})};
+    }
+  });
+  const signed=await fortress.signBundle({zone:{zone:'example.org'},purpose:'izakhono-edge-dns-zone'});
+  const publicKey=await fortress.resolvePublicKey({tenantId,keyId:signed.signingKeyId,purpose:'izakhono-edge-dns-zone'});
+  assert.equal(signed.signingKeyId,'edge-dns-key-01');
+  assert.equal(publicKey.asymmetricKeyType,'ed25519');
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].url,'http://fortress-signing:8290/v1/sign');
+  assert.match(calls[1].url,/\/v1\/keys\/edge-dns-key-01\?purpose=izakhono-edge-dns-zone/);
 });
