@@ -28,7 +28,7 @@ async function restore(file,previous) {
   if (previous === null) await fs.rm(file,{force:true});
   else {
     const temp=file+'.rollback.tmp';
-    await fs.writeFile(temp,previous,{encoding:'utf8',mode:0o600});
+    await fs.writeFile(temp,previous,{encoding:'utf8',mode:0o640});
     await fs.rename(temp,file);
   }
 }
