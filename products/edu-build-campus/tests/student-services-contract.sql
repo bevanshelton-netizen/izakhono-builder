@@ -43,11 +43,13 @@ returning id as enrolment_a \gset
 insert into edu_build.student_invoices
  (tenant_id, student_id, invoice_number, invoice_status, issued_at, created_by)
 values
- ('11111111-1111-4111-8111-111111111111', :'student_a','SVC-INV-001','issued',now(), :'user_a')
+ ('11111111-1111-4111-8111-111111111111', :'student_a','SVC-INV-001','draft',null, :'user_a')
 returning id as invoice_a \gset
 insert into edu_build.student_invoice_lines
  (tenant_id, invoice_id, line_code, description, quantity, unit_amount_cents)
 values ('11111111-1111-4111-8111-111111111111', :'invoice_a','TUITION','Test tuition',1,250000);
+update edu_build.student_invoices set invoice_status='issued', issued_at=now()
+where tenant_id='11111111-1111-4111-8111-111111111111' and id=:'invoice_a';
 
 insert into edu_build.student_payment_attempts
  (tenant_id, student_id, invoice_id, provider, idempotency_key, request_hash,
