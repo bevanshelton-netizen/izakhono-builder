@@ -1048,7 +1048,8 @@ export class EduBuildPostgres {
          SET membership_status = 'active', activated_by = $2,
              activated_at = now(), joined_at = coalesce(cm.joined_at, now()), updated_at = now()
          FROM edu_build.class_groups g
-         JOIN edu_build.courses c ON c.tenant_id = g.tenant_id AND c.id = g.course_id,
+         JOIN edu_build.courses c ON c.tenant_id = g.tenant_id AND c.id = g.course_id
+         JOIN edu_build.students st ON st.tenant_id = cm.tenant_id AND st.id = cm.student_id AND st.student_status = 'active',
               edu_build.enrolments e,
               edu_build.users actor
          WHERE cm.tenant_id = $1 AND cm.id = $4 AND cm.class_group_id = $3
@@ -1076,7 +1077,7 @@ export class EduBuildPostgres {
            (tenant_id, class_group_id, student_id, enrolment_id, membership_status, added_by)
          SELECT $1, g.id, s.id, e.id, 'invited', $2
          FROM edu_build.class_groups g
-         JOIN edu_build.students s ON s.tenant_id = g.tenant_id AND s.id = $4
+         JOIN edu_build.students s ON s.tenant_id = g.tenant_id AND s.id = $4 AND s.student_status = 'active'
          JOIN edu_build.enrolments e ON e.tenant_id = g.tenant_id AND e.id = $5 AND e.student_id = s.id
          JOIN edu_build.users actor ON actor.tenant_id = g.tenant_id AND actor.id = $2
          WHERE g.tenant_id = $1 AND g.id = $3
