@@ -39,6 +39,7 @@ test('workplace logbook rejects invalid dates, hours and evidence namespaces', a
     hoursClaimed: 4, repository,
   };
   await assert.rejects(submitWorkplaceLogbookEntry({ ...base, entryDate: '30/12/2026' }), EduBuildWorkplaceError);
+  await assert.rejects(submitWorkplaceLogbookEntry({ ...base, entryDate: '2026-02-30' }), EduBuildWorkplaceError);
   await assert.rejects(submitWorkplaceLogbookEntry({ ...base, hoursClaimed: 25 }), /no more than 24/);
   await assert.rejects(submitWorkplaceLogbookEntry({
     ...base, evidenceObjectKey: 'public/student-file.pdf',
