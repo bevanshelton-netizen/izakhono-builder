@@ -81,6 +81,62 @@ export class EduBuildWorkplacePostgres {
     });
   }
 
+
+  async getStudentWorkplaceEvidenceContext({ tenantId, entryId, studentUserId }) {
+    return this.database.withTenantContext({ tenantId, userId: studentUserId }, async (client) => {
+      const result = await client.query(
+        "SELECT e.entry_status, e.evidence_object_key, s.user_id AS student_user_id, p.mentor_user_id FROM edu_build.workplace_logbook_entries e JOIN edu_build.workplace_placements p ON p.tenant_id = e.tenant_id AND p.id = e.placement_id JOIN edu_build.students s ON s.tenant_id = e.tenant_id AND s.id = e.student_id WHERE e.tenant_id = $1 AND e.id = $2 AND s.user_id = $3 LIMIT 1",
+        [tenantId, entryId, studentUserId],
+      );
+      const row = result.rows?.[0];
+      return row ? {
+        entryStatus: row.entry_status,
+        evidenceObjectKey: row.evidence_object_key,
+        studentUserId: row.student_user_id,
+        mentorUserId: row.mentor_user_id,
+      } : null;
+    });
+  }
+
+  async attachWorkplaceEvidence({ tenantId, studentUserId, entryId, objectKey, sha256, mediaType, fileSizeBytes, uploadedAt }) {
+    return this.database.withTenantContext({ tenantId, userId: studentUserId }, async (client) => {
+      const result = await client.query(
+        "UPDATE edu_build.workplace_logbook_entries e SET evidence_object_key = $4, evidence_sha256 = $5, evidence_media_type = $6, evidence_file_size_bytes = $7, evidence_uploaded_at = $8, updated_at = $8 FROM edu_build.workplace_placements p JOIN edu_build.students s ON s.tenant_id = p.tenant_id AND s.id = p.student_id WHERE e.tenant_id = $1 AND e.id = $2 AND e.entry_status = 'submitted' AND e.evidence_object_key IS NULL AND p.tenant_id = e.tenant_id AND p.id = e.placement_id AND s.tenant_id = e.tenant_id AND s.id = e.student_id AND s.user_id = $3 RETURNING e.id",
+        [tenantId, entryId, studentUserId, objectKey, sha256, mediaType, fileSizeBytes, uploadedAt],
+      );
+      if (!result.rows?.[0]) throw new EduBuildDataError('Submitted logbook entry is unavailable for evidence attachment.', 409, 'EVIDENCE_ATTACHMENT_CONFLICT');
+      await client.query(
+        "INSERT INTO edu_build.audit_events (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1,$2,'workplace.evidence_uploaded','workplace_logbook_entry',$3,$4::jsonb,$5)",
+        [tenantId, studentUserId, entryId, JSON.stringify({ sha256, mediaType, fileSizeBytes }), uploadedAt],
+      );
+      return { id: entryId, hasEvidence: true };
+    });
+  }
+
+  async getWorkplaceEvidenceAccessContext({ tenantId, entryId }) {
+    return this.database.withTenantContext({ tenantId, userId: null }, async (client) => {
+      const result = await client.query(
+        "SELECT e.evidence_object_key, s.user_id AS student_user_id, p.mentor_user_id FROM edu_build.workplace_logbook_entries e JOIN edu_build.workplace_placements p ON p.tenant_id = e.tenant_id AND p.id = e.placement_id JOIN edu_build.students s ON s.tenant_id = e.tenant_id AND s.id = e.student_id WHERE e.tenant_id = $1 AND e.id = $2 LIMIT 1",
+        [tenantId, entryId],
+      );
+      const row = result.rows?.[0];
+      return row ? {
+        evidenceObjectKey: row.evidence_object_key,
+        studentUserId: row.student_user_id,
+        mentorUserId: row.mentor_user_id,
+      } : null;
+    });
+  }
+
+  async appendWorkplaceEvidenceAudit({ tenantId, actorUserId, entryId, eventType, occurredAt, eventData }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      await client.query(
+        "INSERT INTO edu_build.audit_events (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1,$2,$3,'workplace_logbook_entry',$4,$5::jsonb,$6)",
+        [tenantId, actorUserId, eventType, entryId, JSON.stringify(eventData), occurredAt],
+      );
+    });
+  }
+
   async verifyWorkplaceLogbookEntry({ tenantId, mentorUserId, entryId, mentorComment, verifiedAt }) {
     return this.database.withTenantContext({ tenantId, userId: mentorUserId }, async (client) => {
       const result = await client.query(
