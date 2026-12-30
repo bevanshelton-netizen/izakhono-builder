@@ -109,7 +109,7 @@ function variant(platform:string,master:string,brand:string,cta:string){
 }
 
 async function node01RuntimeHeartbeat(){
- const caps=["node.inspect","heartbeat","runtime.health"];
+ const caps=["node.inspect","service.registry.inspect","heartbeat","runtime.health"];
  const workload={logical_node_id:"NODE01",identity_type:"software-runtime",runtime_host_is_separate:true,execution_provider:"IZAKHONO WebStart Edge Runtime",host_dependency:"none"};
  await pg.unsafe(`insert into one.node_registry(node_id,environment,capabilities,runtime_version,state,health,last_seen_at,revision,security_posture,registered_at,desired_workload,metadata,updated_at)
  values($1,'production',$2::jsonb,'1.0.0','ready','healthy',now(),'node01-runtime-v1','ready',now(),$3::jsonb,$4::jsonb,now())
@@ -118,17 +118,32 @@ async function node01RuntimeHeartbeat(){
  await pg.unsafe(`update public.node01_control_state set execution_status='worker-attached',worker_status='online',metadata=metadata||$2::jsonb,updated_at=now(),last_heartbeat_at=now() where id=$1`,
  ["NODE01",({software_runtime_worker:"social-command-worker",software_runtime_worker_status:"healthy",software_runtime_version:"1.0.0",software_runtime_provider:"IZAKHONO WebStart Edge Runtime",external_compute_worker_attached:false,host_dependency:"none",laptop_dependency:false,last_runtime_heartbeat_at:new Date().toISOString()})]);
  await pg.unsafe("insert into public.node01_worker_heartbeats(node_id,worker_name,status,metrics) values($1,$2,'healthy',$3::jsonb)",
- ["NODE01","NODE01-SOFTWARE-RUNTIME",({runtime_version:"1.0.0",execution_provider:"IZAKHONO WebStart Edge Runtime",host_dependency:"none",laptop_dependency:false,supported_tasks:["node.inspect"],arbitrary_shell_execution:false})]);
+ ["NODE01","NODE01-SOFTWARE-RUNTIME",({runtime_version:"1.0.0",execution_provider:"IZAKHONO WebStart Edge Runtime",host_dependency:"none",laptop_dependency:false,supported_tasks:["node.inspect","service.registry.inspect"],arbitrary_shell_execution:false})]);
  await pg.unsafe("insert into one.node_events(node_id,event_type,payload) values($1,'runtime.heartbeat',$2::jsonb)",
  ["NODE01",({runtime_version:"1.0.0",health:"healthy"})]);
  return {node_id:"NODE01",identity_type:"software-runtime",runtime_version:"1.0.0",status:"healthy",host_dependency:"none"};
 }
+const NODE01_SERVICE_INSPECTION_ALLOWLIST=new Set(["search","connecta","ai","cloud","commerce","nav","fortress"]);
 async function processNodeInspectJob(){
  const next=await pg.unsafe("select task from one.node_jobs where node_id=$1 and status='queued' order by created_at asc limit 1",["NODE01"]);
  if(next[0]?.task!=="node.inspect")return {processed:0,reason:next.length?"task_not_enabled":"queue_empty"};
  const claimed=await pg.unsafe("select * from one.claim_node_job($1,$2,60)",["NODE01","node01-software-runtime"]);
  const job=claimed[0];if(!job)return {processed:0,reason:"no_eligible_job"};
- const result={node_id:"NODE01",identity_type:"software-runtime",runtime_version:"1.0.0",health:"healthy",capabilities:["node.inspect","heartbeat","runtime.health"],host_dependency:"none",inspected_at:new Date().toISOString()};
+ const input=job.input&&typeof job.input==="object"?job.input:{};
+ let serviceInspection=null;
+ if(input.scope==="services"){
+  const requested=typeof input.service_slug==="string"&&input.service_slug.trim()?input.service_slug.trim():null;
+  if(requested&&!NODE01_SERVICE_INSPECTION_ALLOWLIST.has(requested)){
+   const failure={code:"service_not_allowlisted",requested_service:requested,allowed_services:[...NODE01_SERVICE_INSPECTION_ALLOWLIST]};
+   const failed=await pg.unsafe("select * from one.finish_node_job($1,$2,$3,'failed',null,$4)",[job.id,"NODE01","node01-software-runtime",failure.code]);
+   return {processed:failed.length,job_id:job.id,error:failure};
+  }
+  const rows=requested
+   ? await pg.unsafe("select service_slug,state,health,version,last_check_at,last_event_at,updated_at from one.service_runtime_state where service_slug=$1", [requested])
+   : await pg.unsafe("select service_slug,state,health,version,last_check_at,last_event_at,updated_at from one.service_runtime_state where service_slug = any($1::text[]) order by service_slug", [[...NODE01_SERVICE_INSPECTION_ALLOWLIST]]);
+  serviceInspection={scope:"read-only-service-registry",requested_service:requested,registered_count:rows.length,services:rows.map(row=>({service_slug:row.service_slug,state:row.state,health:row.health,version:row.version,last_check_at:row.last_check_at,last_event_at:row.last_event_at,updated_at:row.updated_at})),runtime_verification:"registry-state-only; does not probe or certify service runtime health"};
+ }
+ const result={node_id:"NODE01",identity_type:"software-runtime",runtime_version:"1.0.0",health:"healthy",capabilities:["node.inspect","service.registry.inspect","heartbeat","runtime.health"],host_dependency:"none",inspected_at:new Date().toISOString(),...(serviceInspection?{service_inspection:serviceInspection}:{})};
  const finished=await pg.unsafe("select * from one.finish_node_job($1,$2,$3,'succeeded',$4::jsonb,null)",[job.id,"NODE01","node01-software-runtime",result]);
  return {processed:finished.length,job_id:job.id,result};
 }
