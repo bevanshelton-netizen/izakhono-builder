@@ -194,6 +194,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(cached.body);
     }
   }
+  let bodyTooLarge = false;
   const limiter = new Transform({
     transform(chunk, encoding, callback) {
       this.bytes = (this.bytes || 0) + chunk.length;
