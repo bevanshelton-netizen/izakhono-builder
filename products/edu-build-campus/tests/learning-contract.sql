@@ -70,6 +70,25 @@ values
   'A-DRAFT','Course awaiting quality review','draft',
   (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-lecturer'));
 
+-- A class group cannot open while its course is still a draft.
+do $
+begin
+  begin
+    insert into edu_build.class_groups
+      (tenant_id, course_id, group_code, lead_lecturer_user_id, group_status)
+    values
+      ('11111111-1111-4111-8111-111111111111',
+       (select id from edu_build.courses where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-DRAFT'),
+       'DRAFT-OPEN',
+       (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-lecturer'),
+       'active');
+    raise exception 'draft course cohort activation unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm <> 'A class group cannot open until its course is published.' then raise; end if;
+  end;
+end;
+$;
+
 update edu_build.courses
 set course_status='published',
     quality_approved_by=(select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-qa'),
@@ -142,6 +161,35 @@ values
   'active',
   (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-registrar'),
   now());
+
+-- An active student cannot be assigned to a cohort that is still planned.
+insert into edu_build.class_groups
+ (tenant_id, course_id, group_code, lead_lecturer_user_id, group_status)
+values
+ ('11111111-1111-4111-8111-111111111111',
+  (select id from edu_build.courses where tenant_id='11111111-1111-4111-8111-111111111111' and course_code='A-CORE'),
+  'COHORT-PLANNED',
+  (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-lecturer'),
+  'planned');
+
+do $
+begin
+  begin
+    insert into edu_build.class_memberships
+      (tenant_id, class_group_id, student_id, enrolment_id, membership_status, added_by)
+    values
+      ('11111111-1111-4111-8111-111111111111',
+       (select id from edu_build.class_groups where tenant_id='11111111-1111-4111-8111-111111111111' and group_code='COHORT-PLANNED'),
+       (select id from edu_build.students where tenant_id='11111111-1111-4111-8111-111111111111' and student_number='EB-2027-0001'),
+       (select id from edu_build.enrolments where tenant_id='11111111-1111-4111-8111-111111111111' and intake_code='2027-01'),
+       'active',
+       (select id from edu_build.users where tenant_id='11111111-1111-4111-8111-111111111111' and identity_subject='learning-registrar'));
+    raise exception 'active membership in planned cohort unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm <> 'Class membership student and programme must match the enrolment and course.' then raise; end if;
+  end;
+end;
+$;
 
 insert into edu_build.lesson_progress
  (tenant_id, student_id, lesson_id, progress_state, progress_percent, started_at, completed_at)
