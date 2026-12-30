@@ -1,6 +1,17 @@
 # EDU-BUILD Digital Campus — foundation
 
-This product is the institution-specific online campus for **EDU-BUILD INSTITUTE SHELTON CAMPUSES**. It is a separate institutional product powered by IZAKHONO Infrastructure. It does not merge EDU-BUILD student records with IZAKHONO's own learner/customer records or with ECD360.
+This is the institution-specific online campus for **EDU-BUILD INSTITUTE SHELTON CAMPUSES**, a separate institution powered by IZAKHONO Infrastructure. EDU-BUILD's student records remain separate from IZAKHONO learner/customer records and from ECD360.
+
+## Public website preview
+
+`web/` contains a mobile-first, static institutional website preview. It is deliberately non-transactional:
+- no admissions or student account form is represented as live;
+- no personal documents, identity information or payments are collected;
+- the programme directory starts empty and displays only records marked both `published` and `verified_approved`;
+- enquiries open the institution's published contact email;
+- `web/privacy.html` explains the preview boundary and is not presented as the final legal privacy notice.
+
+The existing IZAKHONO Learning application is a separate product and is not reused as the EDU-BUILD institutional front door. EDU-BUILD must retain its own brand, institutional data and approval evidence.
 
 ## First delivery slice
 
@@ -39,7 +50,7 @@ For every request:
 5. Execute parameterised queries.
 6. Commit or roll back.
 
-The migration enables and forces row-level security on every tenant-owned table. A connection that omits the verified tenant context sees no tenant rows. Audit events reject updates and deletes.
+The migration enables and forces row-level security on every tenant-owned table. A connection that omits the verified tenant context sees no tenant rows. Audit events reject updates and deletes. The database role used by the application must remain private to the trusted service tier; it must never be exposed to browsers or public clients. The runtime must resolve membership from a verified Registry/FORTRESS session on every request.
 
 ## Accreditation and publication safety
 
@@ -57,4 +68,4 @@ Programme records distinguish short courses, occupational offerings and formal q
 
 ## Status
 
-**Code artefact committed to a feature branch; not yet merged, migrated, runtime-connected, security-tested or deployed.** Production readiness requires database migration review, Registry/FORTRESS adapter integration, RLS integration tests, private object-store adapter, backup/restore evidence, application tests and an authorised IZAKHONO runtime.
+The public website is a static preview; its catalogue feed is not yet connected to the institutional database. The database migration and API contracts are source artefacts only. Nothing here is merged, migrated, runtime-connected or deployed. Production readiness still requires migration review, Registry/FORTRESS adapters, RLS integration tests, private object-store adapter, backup/restore evidence, application/API tests, approved privacy documentation and an authorised IZAKHONO runtime.
