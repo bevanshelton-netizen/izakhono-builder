@@ -41,7 +41,7 @@ test('Valkey adapter authenticates, stores, reads, scans and deletes cache entri
         if(command==='SETEX'){values.set(args[0],args[2]);socket.write('+OK\r\n');continue;}
         if(command==='GET'){const value=values.get(args[0]);socket.write(value===undefined?'$-1\r\n':'$'+Buffer.byteLength(value)+'\r\n'+value+'\r\n');continue;}
         if(command==='SCAN'){
-          const pattern=args[3]||'*', prefix=pattern.endsWith('*')?pattern.slice(0,-1):pattern;
+          const pattern=args[2]||'*', prefix=pattern.endsWith('*')?pattern.slice(0,-1):pattern;
           const keys=[...values.keys()].filter(key=>key.startsWith(prefix));
           socket.write('*2\r\n$1\r\n0\r\n*'+keys.length+'\r\n'+keys.map(key=>'$'+Buffer.byteLength(key)+'\r\n'+key+'\r\n').join(''));
           continue;
