@@ -28,6 +28,7 @@ Caddy remains the TLS termination and certificate automation layer in this first
 Set the following in the private HOST runtime environment (never commit populated secrets):
 
 - `EDGE_ADMIN_TOKEN`: long random secret for cache purge.
+- `EDGE_CONFIG_PUBLIC_KEY_B64`: base64-encoded Ed25519 public key. The private signing key remains in FORTRESS/KMS; only signed, revisioned tenant bundles are mounted into `/etc/izakhono-edge/configs`.
 - `EDGE_ROUTES_JSON`: explicit host routing JSON. Example:
 
 ```json
@@ -46,7 +47,7 @@ Set the following in the private HOST runtime environment (never commit populate
 - `EDGE_UPSTREAM_TIMEOUT_MS`: default 15 seconds.
 - `EDGE_CACHE_MAX_BYTES` / `EDGE_CACHE_MAX_ITEM_BYTES`: bounded process cache.
 
-A route's upstream must be an administrator-configured HTTP(S) origin without credentials, query or fragment. There is no user-controlled proxy destination. Add a host only after its domain ownership and tenant binding are verified by the control plane.
+Tenant routes are loaded from signed bundles produced by the existing EDGE config-revision and config-publisher services. Each bundle is Ed25519-verified before its routes are admitted, and revisions cannot move backwards during a running process. Static infrastructure routes remain an explicit operator-only bootstrap map. A route's upstream must be an administrator-configured HTTPS origin without credentials, query or fragment. There is no user-controlled proxy destination. Add a host only after its domain ownership and tenant binding are verified by the control plane.
 
 ## Deployment integration
 
