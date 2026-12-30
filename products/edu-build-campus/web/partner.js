@@ -100,7 +100,7 @@ async function load() {
     requestJson('/partner/placements'),
   ]);
   principal = identity.user;
-  document.querySelector('#partner-user').textContent = principal?.displayName || principal?.userId || 'Authenticated user';
+  document.querySelector('#partner-user').textContent = principal?.displayName || principal?.id || 'Authenticated user';
   document.querySelector('#partner-role').textContent = String(principal?.role || 'PARTNER').replaceAll('_', ' ').toUpperCase();
   document.querySelector('#partner-access-status').textContent = 'Secure institutional session verified';
   renderDashboard(dashboard.partners || []);
