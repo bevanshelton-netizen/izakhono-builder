@@ -47,7 +47,7 @@ test('catalogue renderer filters out unpublished or unverified records', () => {
       { title: 'Verified short course', public_status: 'published', publication_verified: true, offering_type: 'short_course', approval_state: 'not_applicable', description: 'Public information' }
     ], root);
     assert.equal(root.children.length, 1);
-    assert.equal(root.children[0].children[0].textContent, 'Verified short course');
+    assert.equal(root.children[0].children[0].children[0].textContent, 'Verified short course');
   } finally {
     globalThis.document = originalDocument;
   }
