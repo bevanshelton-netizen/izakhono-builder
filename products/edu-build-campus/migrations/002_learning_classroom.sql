@@ -408,6 +408,115 @@ create table if not exists edu_build.course_announcements (
   check (announcement_status <> 'published' or published_at is not null)
 );
 
+create or replace function edu_build.audit_academic_change()
+returns trigger
+language plpgsql
+as $$
+declare
+  actor_id uuid;
+  row_data jsonb;
+  tenant_value uuid;
+  entity_id_value text;
+  event_data_value jsonb;
+begin
+  actor_id := nullif(current_setting('app.user_id', true), '')::uuid;
+  if actor_id is null then
+    raise exception 'Academic changes require a trusted institutional actor context.';
+  end if;
+  if tg_op = 'DELETE' then
+    row_data := to_jsonb(old);
+  else
+    row_data := to_jsonb(new);
+  end if;
+  tenant_value := (row_data ->> 'tenant_id')::uuid;
+  entity_id_value := row_data ->> 'id';
+  event_data_value := jsonb_build_object('operation', tg_op);
+  case tg_table_name
+    when 'courses' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'course_code', row_data ->> 'course_code',
+        'course_status', row_data ->> 'course_status'
+      );
+    when 'course_staff_assignments' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'course_id', row_data ->> 'course_id',
+        'staff_user_id', row_data ->> 'staff_user_id',
+        'assignment_role', row_data ->> 'assignment_role'
+      );
+    when 'course_modules' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'course_id', row_data ->> 'course_id',
+        'module_code', row_data ->> 'module_code'
+      );
+    when 'lessons' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'module_id', row_data ->> 'module_id',
+        'lesson_code', row_data ->> 'lesson_code',
+        'lesson_status', row_data ->> 'lesson_status'
+      );
+    when 'assignments' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'course_id', row_data ->> 'course_id',
+        'assignment_code', row_data ->> 'assignment_code',
+        'assignment_status', row_data ->> 'assignment_status',
+        'max_attempts', row_data ->> 'max_attempts'
+      );
+    when 'class_groups' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'course_id', row_data ->> 'course_id',
+        'group_code', row_data ->> 'group_code',
+        'group_status', row_data ->> 'group_status'
+      );
+    when 'class_memberships' then
+      event_data_value := event_data_value || jsonb_build_object(
+        'class_group_id', row_data ->> 'class_group_id',
+        'student_id', row_data ->> 'student_id',
+        'enrolment_id', row_data ->> 'enrolment_id',
+        'membership_status', row_data ->> 'membership_status'
+      );
+  end case;
+  insert into edu_build.audit_events
+    (tenant_id, actor_user_id, event_type, entity_type, entity_id, occurred_at, event_data)
+  values (
+    tenant_value, actor_id,
+    'academic.' || tg_table_name || '.' || lower(tg_op),
+    tg_table_name, entity_id_value, now(), event_data_value
+  );
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists edu_build_courses_audit on edu_build.courses;
+create trigger edu_build_courses_audit after insert or update or delete on edu_build.courses
+for each row execute function edu_build.audit_academic_change();
+
+drop trigger if exists edu_build_course_staff_audit on edu_build.course_staff_assignments;
+create trigger edu_build_course_staff_audit after insert or update or delete on edu_build.course_staff_assignments
+for each row execute function edu_build.audit_academic_change();
+
+drop trigger if exists edu_build_course_modules_audit on edu_build.course_modules;
+create trigger edu_build_course_modules_audit after insert or update or delete on edu_build.course_modules
+for each row execute function edu_build.audit_academic_change();
+
+drop trigger if exists edu_build_lessons_audit on edu_build.lessons;
+create trigger edu_build_lessons_audit after insert or update or delete on edu_build.lessons
+for each row execute function edu_build.audit_academic_change();
+
+drop trigger if exists edu_build_assignments_audit on edu_build.assignments;
+create trigger edu_build_assignments_audit after insert or update or delete on edu_build.assignments
+for each row execute function edu_build.audit_academic_change();
+
+drop trigger if exists edu_build_class_groups_audit on edu_build.class_groups;
+create trigger edu_build_class_groups_audit after insert or update or delete on edu_build.class_groups
+for each row execute function edu_build.audit_academic_change();
+
+drop trigger if exists edu_build_class_memberships_audit on edu_build.class_memberships;
+create trigger edu_build_class_memberships_audit after insert or update or delete on edu_build.class_memberships
+for each row execute function edu_build.audit_academic_change();
+
 create or replace function edu_build.enforce_course_publication()
 returns trigger
 language plpgsql
