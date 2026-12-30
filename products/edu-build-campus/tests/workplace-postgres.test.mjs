@@ -73,3 +73,39 @@ test('mentor verification requires placement assignment and writes a verified-by
   assert.ok(f.calls[0].sql.includes('p.mentor_user_id = $3'));
   assert.ok(f.calls[1].sql.includes('audit_events'));
 });
+
+test('private workplace evidence attachment is student-scoped, single-use and audited', async () => {
+  const f = fakeDatabase([
+    { rows: [{ id: 'entry-1' }] },
+    { rows: [] },
+  ]);
+  const repository = new EduBuildWorkplacePostgres(f.database);
+  const result = await repository.attachWorkplaceEvidence({
+    tenantId: TENANT, studentUserId: 'student-1', entryId: 'entry-1',
+    objectKey: 'edu-build/' + TENANT + '/workplace/object-1',
+    sha256: 'a'.repeat(64), mediaType: 'application/pdf',
+    fileSizeBytes: 100, uploadedAt: '2026-12-30T12:00:00.000Z',
+  });
+  assert.equal(result.hasEvidence, true);
+  assert.equal(f.scopes[0].userId, 'student-1');
+  assert.ok(f.calls[0].sql.includes("e.entry_status = 'submitted'"));
+  assert.ok(f.calls[0].sql.includes('e.evidence_object_key IS NULL'));
+  assert.ok(f.calls[0].sql.includes('s.user_id = $3'));
+  assert.ok(f.calls[1].sql.includes('workplace.evidence_uploaded'));
+});
+
+test('private workplace evidence read context is tenant- and user-transaction scoped', async () => {
+  const f = fakeDatabase([{ rows: [{
+    evidence_object_key: 'edu-build/' + TENANT + '/workplace/object-1',
+    student_user_id: 'student-1', mentor_user_id: 'mentor-1',
+  }] }]);
+  const repository = new EduBuildWorkplacePostgres(f.database);
+  const context = await repository.getWorkplaceEvidenceAccessContext({
+    tenantId: TENANT, entryId: 'entry-1', userId: 'mentor-1',
+  });
+  assert.equal(context.mentorUserId, 'mentor-1');
+  assert.equal(context.studentUserId, 'student-1');
+  assert.equal(f.scopes[0].tenantId, TENANT);
+  assert.equal(f.scopes[0].userId, 'mentor-1');
+  assert.ok(f.calls[0].sql.includes('p.mentor_user_id'));
+});
