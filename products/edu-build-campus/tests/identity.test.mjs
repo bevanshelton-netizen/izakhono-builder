@@ -135,3 +135,14 @@ test('tenant scope is checked independently of role permission', () => {
   assert.doesNotThrow(() => assertTenantScope(principal, TENANT));
   assert.throws(() => assertTenantScope(principal, 'another-tenant'), IdentityError);
 });
+
+
+test('academic staff permissions separate authoring, grading, moderation and release', () => {
+  assert.equal(rolePermissions('lecturer').includes('lesson:manage:assigned'), true);
+  assert.equal(rolePermissions('lecturer').includes('assessment:grade:assigned'), true);
+  assert.equal(rolePermissions('lecturer').includes('assessment:release'), false);
+  assert.equal(rolePermissions('assessor').includes('assessment:moderate:assigned'), true);
+  assert.equal(rolePermissions('quality_assurance').includes('course:publish'), true);
+  assert.equal(rolePermissions('quality_assurance').includes('assessment:release'), true);
+  assert.equal(rolePermissions('registrar').includes('assessment:release'), true);
+});
