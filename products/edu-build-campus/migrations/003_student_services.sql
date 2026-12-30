@@ -99,11 +99,11 @@ create table if not exists edu_build.student_finance_events (
 );
 
 create or replace function edu_build.reject_finance_event_mutation()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 begin
   raise exception 'EDU-BUILD finance events are append-only';
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_finance_events_immutable on edu_build.student_finance_events;
 create trigger edu_build_finance_events_immutable
 before update or delete on edu_build.student_finance_events
@@ -148,11 +148,11 @@ create table if not exists edu_build.student_support_messages (
 );
 
 create or replace function edu_build.reject_support_message_mutation()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 begin
   raise exception 'EDU-BUILD support messages are append-only';
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_support_messages_immutable on edu_build.student_support_messages;
 create trigger edu_build_support_messages_immutable
 before update or delete on edu_build.student_support_messages
@@ -243,7 +243,7 @@ create table if not exists edu_build.workplace_logbook_entries (
 );
 
 create or replace function edu_build.validate_workplace_logbook_entry()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 declare placement_student uuid; placement_status_value text;
 begin
   select student_id, placement_status into placement_student, placement_status_value
@@ -255,7 +255,7 @@ begin
   end if;
   return new;
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_workplace_logbook_guard on edu_build.workplace_logbook_entries;
 create trigger edu_build_workplace_logbook_guard
 before insert or update of placement_id, student_id, entry_status
@@ -264,7 +264,7 @@ for each row execute function edu_build.validate_workplace_logbook_entry();
 
 
 create or replace function edu_build.guard_student_invoice_line_mutation()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 declare target_tenant uuid; target_invoice uuid; invoice_state text;
 begin
   target_tenant := coalesce(new.tenant_id, old.tenant_id);
@@ -280,14 +280,14 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_invoice_lines_guard on edu_build.student_invoice_lines;
 create trigger edu_build_invoice_lines_guard
 before insert or update or delete on edu_build.student_invoice_lines
 for each row execute function edu_build.guard_student_invoice_line_mutation();
 
 create or replace function edu_build.guard_student_invoice_status()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 declare invoice_total numeric; invoice_paid numeric;
 begin
   if new.invoice_status = old.invoice_status then return new; end if;
@@ -326,14 +326,14 @@ begin
   end if;
   return new;
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_invoice_status_guard on edu_build.student_invoices;
 create trigger edu_build_invoice_status_guard
 before update of invoice_status on edu_build.student_invoices
 for each row execute function edu_build.guard_student_invoice_status();
 
 create or replace function edu_build.guard_student_payment_attempt_insert()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 begin
   if new.payment_status <> 'created' or new.settled_at is not null
      or new.provider_reference is not null or new.checkout_reference is not null then
@@ -341,14 +341,14 @@ begin
   end if;
   return new;
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_payment_attempt_insert_guard on edu_build.student_payment_attempts;
 create trigger edu_build_payment_attempt_insert_guard
 before insert on edu_build.student_payment_attempts
 for each row execute function edu_build.guard_student_payment_attempt_insert();
 
 create or replace function edu_build.guard_student_payment_attempt_update()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $edu$
 begin
   if new.tenant_id is distinct from old.tenant_id
      or new.student_id is distinct from old.student_id
@@ -376,7 +376,7 @@ begin
   end if;
   return new;
 end;
-$;
+$edu$;
 drop trigger if exists edu_build_payment_attempt_guard on edu_build.student_payment_attempts;
 create trigger edu_build_payment_attempt_guard
 before update on edu_build.student_payment_attempts
@@ -405,6 +405,6 @@ begin
     );
   end loop;
 end;
-$;
+$edu$;
 
 commit;
