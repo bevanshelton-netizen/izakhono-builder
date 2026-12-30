@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { loadEd25519SigningService, type FortressSigningPurpose } from './ed25519-signing';
+import { loadEd25519SigningService, type FortressSigningPurpose } from './ed25519-signing.js';
 
 const token=process.env.FORTRESS_SIGNING_API_TOKEN||'';
 let signer:ReturnType<typeof loadEd25519SigningService>|null=null;
