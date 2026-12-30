@@ -19,6 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Validate owned-first social distribution
+        run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/social-command.test.ts
+      - name: Validate owned-first campaign orchestration
+        run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/execution-orchestrator.test.ts
+      - name: Validate native marketing runtime contract
+        run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/index.test.ts
       - name: Validate reconciliation journal
         run: npx --yes tsx@4.20.3 --tsconfig products/izakhono-marketing-os/tsconfig.ci.json products/izakhono-marketing-os/src/file-reconciliation-journal.test.ts
       - name: Validate reconciliation runtime
