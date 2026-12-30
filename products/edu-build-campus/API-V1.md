@@ -20,6 +20,9 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/me/applications/:id/documents` — same-origin raw PDF/JPEG/PNG upload, streamed with a 10 MB cap and delegated to the mandatory scan/private-storage/document service.
 - `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
 - `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
+- `GET /api/edu-build/v1/me/finance` — student-only finance summary through an injected finance service.
+- `POST /api/edu-build/v1/me/finance/payment-intents` — student-owned invoice payment intent; accepts only invoice ID and idempotency key. Amount and settlement state are server-controlled.
+- `POST /api/edu-build/v1/webhooks/ikhokha` — server-to-server callback route; signature and provider status verification remain mandatory in the injected service.
 
 - `GET /api/edu-build/v1/staff/courses/:courseId/structure` — assigned staff course, modules, lessons, assignments and cohorts.
 - `GET /api/edu-build/v1/staff/courses` — courses assigned to the authenticated lecturer, assessor or moderator.
@@ -45,9 +48,6 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
-- GET /api/edu-build/v1/me/finance — authenticated student invoices, balances and payment history, restricted to the current student.
-- POST /api/edu-build/v1/me/finance/payment-intents — create an idempotent iKhokha checkout request; never accept card data or client-supplied settlement state.
-- POST /api/edu-build/v1/webhooks/ikhokha — verify the provider signature and event identity, then settle idempotently; no other payment provider is enabled.
 - GET /api/edu-build/v1/me/support-cases and POST /api/edu-build/v1/me/support-cases — student-owned support case list and creation.
 - GET /api/edu-build/v1/me/support-cases/:id/messages and POST /api/edu-build/v1/me/support-cases/:id/messages — ownership-scoped messages; staff-only notes must never be returned to students.
 - GET /api/edu-build/v1/me/workplace-placements and GET /api/edu-build/v1/me/workplace-placements/:id/logbook — student-owned placement and logbook reads.
@@ -82,7 +82,7 @@ The MinIO credentials, private-bucket policy and malware scanner remain injected
 
 ## Student finance, support and workplace controls
 
-The student-services migration defines invoice/line-item records, iKhokha-only payment attempts, payment allocations, append-only finance events, student support cases/messages and approved workplace placements/logbooks. The source adapter in src/ikhokha.mjs implements iK Pay API HMAC request signing, signed callback verification and independent provider-status/amount confirmation. src/finance.mjs implements student-owned exact-balance payment intent orchestration, idempotency reservation, checkout reuse and callback processing. The transactional PostgreSQL repository methods and HTTP route bindings remain to be implemented. Application credentials are runtime-injected secrets; they must never be committed to source or exposed to browser clients. These tables are not a public payment or support API. The API routes above remain planned until their server-side services are implemented and tested. A verified callback alone is not sufficient: independently query the provider and compare the payment-link ID, external transaction ID and exact amount against the institution's pending payment record. Browser redirects and client-supplied statuses never settle an invoice. Student support responses must filter staff-only messages. Workplace mentors must pass explicit placement assignment checks, and evidence stays in private object storage.
+The student-services migration defines invoice/line-item records, iKhokha-only payment attempts, payment allocations, append-only finance events, student support cases/messages and approved workplace placements/logbooks. The source adapter in src/ikhokha.mjs implements iK Pay API HMAC request signing, signed callback verification and independent provider-status/amount confirmation. src/finance.mjs implements student-owned exact-balance payment intent orchestration, idempotency reservation, checkout reuse and callback processing. The HTTP route bindings are present, but the transactional PostgreSQL repository methods and production service wiring remain to be implemented. Application credentials are runtime-injected secrets; they must never be committed to source or exposed to browser clients. These tables are not a public payment or support API. The API routes above remain planned until their server-side services are implemented and tested. A verified callback alone is not sufficient: independently query the provider and compare the payment-link ID, external transaction ID and exact amount against the institution's pending payment record. Browser redirects and client-supplied statuses never settle an invoice. Student support responses must filter staff-only messages. Workplace mentors must pass explicit placement assignment checks, and evidence stays in private object storage.
 
 ## Required API behavior
 
