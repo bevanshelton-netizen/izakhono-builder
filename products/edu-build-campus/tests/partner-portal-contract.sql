@@ -107,7 +107,8 @@ begin
     cross join edu_build.users u
     where p.partner_code='PARTNER-PORTAL-001' and u.identity_subject='partner-admin-b';
     raise exception 'cross-tenant partner membership unexpectedly accepted';
-  exception when foreign_key_violation then null;
+  exception when raise_exception then
+    if sqlerrm <> 'Workplace partner was not found.' then raise; end if;
   end;
 end;
 $$;
