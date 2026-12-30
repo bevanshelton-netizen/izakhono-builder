@@ -1,4 +1,4 @@
-import { assertAnyPermission, assertTenantScope } from './identity.mjs';
+import { assertAnyPermission, assertPermission, assertTenantScope } from './identity.mjs';
 import { EduBuildDataError } from './postgres.mjs';
 
 export class EduBuildAdmissionsConversionError extends Error {
@@ -29,4 +29,13 @@ export async function convertAcceptedApplication({
     tenantId, actorUserId: principal.userId, applicationId,
     idempotencyKey: idempotencyKey.trim(), convertedAt: clock().toISOString(),
   });
+}
+
+export async function listAdmissions({ principal, tenantId, repository }) {
+  assertTenantScope(principal, tenantId);
+  assertPermission(principal, 'application:read');
+  if (!repository || typeof repository.listAdmissions !== 'function') {
+    throw new EduBuildAdmissionsConversionError('Admissions queue service is unavailable.', 503, 'ADMISSIONS_QUEUE_UNAVAILABLE');
+  }
+  return repository.listAdmissions({ tenantId, actorUserId: principal.userId });
 }
