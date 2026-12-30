@@ -1,5 +1,6 @@
 import { PrivateDocumentError } from './private-documents.mjs';
 import { EduBuildDataError } from './postgres.mjs';
+import { EduBuildFinanceError } from './finance.mjs';
 import {
   IdentityError,
   assertPermission,
@@ -190,6 +191,54 @@ export function createEduBuildApi(dependencies) {
           ok: true,
           user: { id: principal.userId, role: principal.role, tenant_id: principal.tenantId },
         });
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/me/finance') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'finance:read:self');
+        if (typeof dependencies.services?.getStudentFinanceSummary !== 'function') {
+          return json({ ok: false, error: 'Student finance is not connected.' }, 503);
+        }
+        const finance = await dependencies.services.getStudentFinanceSummary({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, finance: finance ?? { invoices: [], payments: [] } });
+      }
+
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/me/finance/payment-intents') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'finance:pay:self');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.createStudentPaymentIntent !== 'function') {
+          return json({ ok: false, error: 'iKhokha payment initiation is not connected.' }, 503);
+        }
+        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+        if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
+        }
+        const body = await readJson(request, 2048);
+        if (Object.keys(body).some((key) => key !== 'invoice_id')
+          || typeof body.invoice_id !== 'string' || !body.invoice_id.trim()) {
+          return json({ ok: false, error: 'Only a valid invoice_id may be supplied; amount and settlement state are server-controlled.' }, 400);
+        }
+        const paymentIntent = await dependencies.services.createStudentPaymentIntent({
+          principal, tenantId: principal.tenantId,
+          invoiceId: body.invoice_id, idempotencyKey,
+        });
+        return json({ ok: true, paymentIntent }, paymentIntent?.reused ? 200 : 201);
+      }
+
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/webhooks/ikhokha') {
+        if (typeof dependencies.services?.processIkhokhaPaymentWebhook !== 'function') {
+          return json({ ok: false, error: 'iKhokha callback verification is not connected.' }, 503);
+        }
+        const body = await readJson(request, 16384);
+        const outcome = await dependencies.services.processIkhokhaPaymentWebhook({
+          tenantId: dependencies.tenantId,
+          body,
+          headers: request.headers,
+        });
+        return json({ ok: true, outcome }, 200);
       }
 
       if (request.method === 'POST' && url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents$'))) {
@@ -721,7 +770,7 @@ export function createEduBuildApi(dependencies) {
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       if (error?.code === 'P0001' && DATABASE_POLICY_MESSAGES.has(error.message)) {
