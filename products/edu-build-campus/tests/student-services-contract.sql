@@ -110,7 +110,7 @@ begin
     update edu_build.workplace_logbook_entries
       set student_id = gen_random_uuid()
       where tenant_id='11111111-1111-4111-8111-111111111111'
-        and placement_id=:'placement_a';
+        and placement_id=(select id from edu_build.workplace_placements where placement_code='SVC-PLACEMENT-001');
     raise exception 'cross-student logbook association unexpectedly accepted';
   exception when raise_exception then
     if sqlerrm not like 'Logbook entry must belong%' then raise; end if;
