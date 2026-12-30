@@ -559,7 +559,7 @@ export function createEduBuildApi(dependencies) {
         if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
           return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
         }
-        const body = await readJson(request, 60000);
+        const body = await readJson(request, 200000);
         const submission = await dependencies.database.submitStudentAssignment({
           tenantId: principal.tenantId,
           userId: principal.userId,
