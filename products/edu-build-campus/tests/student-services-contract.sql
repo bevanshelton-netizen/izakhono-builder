@@ -125,7 +125,7 @@ where tenant_id='11111111-1111-4111-8111-111111111111' and placement_id=:'placem
 commit;
 reset role;
 
-do $$
+do $
 begin
   begin
     update edu_build.workplace_logbook_entries
@@ -138,7 +138,6 @@ begin
   end;
 end;
 $;
-
 -- The payment engine must not accept a different payment provider.
 do $$
 begin
