@@ -67,3 +67,6 @@ Use the HOST deployment runbook and verify:
 This is a functioning single-region application gateway foundation, not yet a global CDN or a network-scale DDoS scrubbing service. Its cache is process-local and is lost on restart; shared Valkey cache, cache invalidation events, origin shield, multi-region traffic steering, trusted-proxy client identity, automated WAF rule packs, authoritative public DNS control API, certificate lifecycle integration and volumetric DDoS mitigation are subsequent increments. Those require measured network capacity and deployment evidence.
 
 Do not describe the platform as globally distributed, DDoS-proof, or production-live until the corresponding network, operational and external reachability tests pass.
+
+
+The built-in WAF baseline is deliberately conservative and is not a substitute for Coraza with a version-pinned OWASP Core Rule Set. Full CRS integration and a false-positive-reviewed attack corpus remain release gates.
