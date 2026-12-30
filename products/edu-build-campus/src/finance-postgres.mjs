@@ -208,12 +208,15 @@ export class EduBuildFinancePostgres {
       );
       const attempt = locked.rows?.[0];
       if (!attempt) throw new EduBuildDataError('Payment attempt not found.', 404, 'PAYMENT_ATTEMPT_NOT_FOUND');
-      if (attempt.payment_status === 'succeeded') return { duplicate: true };
-      if (attempt.payment_status !== 'pending' || attempt.provider !== 'ikhokha'
+      if (attempt.provider !== 'ikhokha'
         || attempt.provider_reference !== input.providerReference
         || attempt.external_transaction_id !== input.externalTransactionId
         || Number(attempt.amount_cents) !== Number(input.amountCents)) {
         throw new EduBuildDataError('Provider payment does not match the reserved student attempt.', 409, 'PAYMENT_SETTLEMENT_MISMATCH');
+      }
+      if (attempt.payment_status === 'succeeded') return { duplicate: true };
+      if (attempt.payment_status !== 'pending') {
+        throw new EduBuildDataError('Payment attempt is not pending settlement.', 409, 'PAYMENT_ATTEMPT_NOT_PENDING');
       }
       const balance = await client.query([
         "SELECT i.invoice_status, round(COALESCE(lines.total_cents, 0) - COALESCE(paid.paid_cents, 0))::bigint AS outstanding_cents",
@@ -243,7 +246,7 @@ export class EduBuildFinancePostgres {
       ].join(" "), [input.tenantId, attempt.invoice_id]);
       const totalCents = Number(totals.rows?.[0]?.total_cents ?? 0);
       const paidCents = Number(totals.rows?.[0]?.paid_cents ?? 0);
-      if (!Number.isSafeInteger(totalCents) || !Number.isSafeInteger(paidCents) || paidCents > totalCents) {
+      if (!Number.isSafeInteger(totalCents) || totalCents <= 0 || !Number.isSafeInteger(paidCents) || paidCents > totalCents) {
         throw new EduBuildDataError('Payment would over-allocate the invoice.', 409, 'INVOICE_OVERPAYMENT');
       }
       const invoiceStatus = paidCents >= totalCents ? 'paid'
