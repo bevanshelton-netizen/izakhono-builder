@@ -22,7 +22,7 @@ test('activates a signed zone only after Knot check, reload and authoritative se
 test('rolls back the previous zone file when Knot validation fails',async t=>{
  const {privateKey,publicKey,zoneFile}=await fixture(t); await fs.mkdir(path.dirname(zoneFile),{recursive:true}); await fs.writeFile(zoneFile,'previous-zone');
  const envelope=signZoneBundle(zone,privateKey);
- let lookups=0; const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async(cmd,args)=>{if(args[0]==='conf-read')return {stdout:zoneFile};if(args[0]==='zone-check')throw new Error('syntax error');},runTransaction:async()=>{},resolveSoa:async()=>({authoritative:true,serial:++lookups===1?zone.serial-1:zone.serial})});
+ let lookups=0; const result=await activateSignedZone({zone,envelope,publicKey,zoneFile,runCommand:async(cmd,args)=>{if(args[0]==='conf-read')return {stdout:zoneFile};if(args.includes('zone-check'))throw new Error('syntax error');},runTransaction:async()=>{},resolveSoa:async()=>({authoritative:true,serial:++lookups===1?zone.serial-1:zone.serial})});
  assert.equal(result.activated,false); assert.equal(result.rolledBack,true);
  assert.equal(await fs.readFile(zoneFile,'utf8'),'previous-zone');
 });
