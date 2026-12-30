@@ -405,7 +405,8 @@ export class EduBuildPostgres {
                 m.id AS module_id, m.module_code, m.title AS module_title,
                 m.summary AS module_summary, m.sort_order AS module_order,
                 l.id AS lesson_id, l.lesson_code, l.title AS lesson_title,
-                l.lesson_type, l.content_json, l.content_object_key,
+                l.lesson_type, l.content_json,
+                coalesce(media.media_assets, '[]'::json) AS media_assets,
                 l.duration_seconds, l.sort_order AS lesson_order, l.is_required,
                 lp.progress_state, lp.progress_percent, lp.last_position_seconds
          FROM edu_build.courses c
@@ -419,9 +420,17 @@ export class EduBuildPostgres {
            ON l.tenant_id = m.tenant_id AND l.module_id = m.id AND l.lesson_status = 'published'
          LEFT JOIN edu_build.lesson_progress lp
            ON lp.tenant_id = l.tenant_id AND lp.lesson_id = l.id AND lp.student_id = cm.student_id
+         LEFT JOIN LATERAL (
+           SELECT json_agg(json_build_object('id', ma.id, 'mediaType', ma.media_type, 'fileSizeBytes', ma.file_size_bytes)
+                           ORDER BY ma.uploaded_at) AS media_assets
+           FROM edu_build.lesson_media_assets ma
+           WHERE ma.tenant_id = l.tenant_id AND ma.lesson_id = l.id
+         ) media ON true
+         LEFT JOIN edu_build.enrolments e
+           ON e.tenant_id = cm.tenant_id AND e.id = cm.enrolment_id AND e.enrolment_status = 'active'
          WHERE c.tenant_id = $1 AND c.course_code = $3
            AND c.course_status = 'published'
-           AND cm.student_id = $2 AND cm.membership_status = 'active'
+           AND cm.student_id = $2 AND cm.membership_status = 'active' AND e.id IS NOT NULL
            AND g.group_status IN ('open','active','completed')
          ORDER BY m.sort_order, l.sort_order`,
         [tenantId, studentId, courseCode],
@@ -464,7 +473,7 @@ export class EduBuildPostgres {
           title: row.lesson_title,
           lessonType: row.lesson_type,
           content: row.content_json,
-          contentObjectKey: row.content_object_key,
+          mediaAssets: row.media_assets ?? [],
           durationSeconds: row.duration_seconds,
           sortOrder: row.lesson_order,
           required: row.is_required,
