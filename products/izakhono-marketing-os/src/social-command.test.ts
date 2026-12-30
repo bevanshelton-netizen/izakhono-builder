@@ -11,7 +11,7 @@ const plan = buildDistributionPlan(
 validateDistributionPlan(plan);
 if (plan.jobs.length !== 4) throw new Error("Expected four distribution jobs");
 if (plan.approvalRequired !== true) throw new Error("Approval gate must be enabled");
-if (plan.adapter !== "metricool") throw new Error("Metricool adapter boundary missing");
+if (plan.adapter !== "owned") throw new Error("IZAKHONO-owned adapter must be the default");
 if (!plan.jobs.every((job) => job.status === "ready_for_adapter")) throw new Error("Jobs must be adapter-ready");
 
-console.log("IZAKHONO MARKETING OS Social Command contract validated");
+console.log("IZAKHONO MARKETING OS owned-first Social Command contract validated");
