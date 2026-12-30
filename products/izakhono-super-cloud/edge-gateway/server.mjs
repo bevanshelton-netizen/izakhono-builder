@@ -27,7 +27,13 @@ function parseRoutes() {
     if (!config || typeof config.upstream !== 'string') throw new Error(`route ${host} requires upstream`);
     const upstream = new URL(config.upstream);
     if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || upstream.password || upstream.search || upstream.hash) throw new Error(`unsafe upstream for ${host}`);
-    routes.set(key, { upstream: upstream.origin, cacheSeconds: Math.max(0, Math.min(3600, Number(config.cacheSeconds || 0))) });
+    const pathRoutes = Array.isArray(config.pathRoutes) ? config.pathRoutes.map(item => {
+      if (!item || typeof item.prefix !== 'string' || !item.prefix.startsWith('/') || item.prefix.includes('..')) throw new Error(`invalid path route for ${host}`);
+      const target = new URL(item.upstream);
+      if (!['http:','https:'].includes(target.protocol) || target.username || target.password || target.search || target.hash) throw new Error(`unsafe path upstream for ${host}`);
+      return { prefix: item.prefix, upstream: target.origin, cacheSeconds: Math.max(0, Math.min(3600, Number(item.cacheSeconds || 0))) };
+    }).sort((a,b) => b.prefix.length - a.prefix.length) : [];
+    routes.set(key, { upstream: upstream.origin, cacheSeconds: Math.max(0, Math.min(3600, Number(config.cacheSeconds || 0))), pathRoutes });
   }
   return routes;
 }
@@ -128,7 +134,7 @@ async function sendUpstream(req, res, host, route, ip, key) {
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
     const response = await fetch(target, {
-      method, headers, body: bodyAllowed ? req : undefined,
+      method, headers, body: bodyAllowed ? Readable.toWeb(req.pipe(limiter)) : undefined,
       ...(bodyAllowed ? { duplex: 'half' } : {}),
       redirect: 'manual', signal: controller.signal
     });
@@ -184,24 +190,16 @@ const server = http.createServer(async (req, res) => {
       return res.end(cached.body);
     }
   }
-  let bytes = 0;
-  if (!['GET','HEAD'].includes(req.method || '')) {
-    const limiter = new Transform({
-      transform(chunk, encoding, callback) {
-        bytes += chunk.length;
-        if (bytes > MAX_BODY_BYTES) callback(Object.assign(new Error('request_too_large'), { statusCode: 413 }));
-        else callback(null, chunk);
-      }
-    });
-    req.pipe(limiter);
-    // fetch consumes the incoming request stream; enforce the same limit while it is read.
-    limiter.on('error', error => { if (!res.headersSent) json(res, error.statusCode || 413, { ok: false, error: 'request_too_large' }); });
-    const original = req;
-    Object.defineProperty(original, Symbol.asyncIterator, { value: limiter[Symbol.asyncIterator].bind(limiter), configurable: true });
-  }
+  const limiter = new Transform({
+    transform(chunk, encoding, callback) {
+      this.bytes = (this.bytes || 0) + chunk.length;
+      if (this.bytes > MAX_BODY_BYTES) callback(Object.assign(new Error('request_too_large'), { statusCode: 413 }));
+      else callback(null, chunk);
+    }
+  });
   try { await sendUpstream(req, res, host, route, ip, key); }
   catch (error) {
-    if (!res.headersSent) json(res, error.name === 'AbortError' ? 504 : 502, { ok: false, error: error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' });
+    if (!res.headersSent) json(res, error.statusCode === 413 ? 413 : error.name === 'AbortError' ? 504 : 502, { ok: false, error: error.statusCode === 413 ? 'request_too_large' : error.name === 'AbortError' ? 'upstream_timeout' : 'upstream_unavailable' });
     else res.destroy(error);
   }
 });
