@@ -102,7 +102,7 @@ async function reloadSignedConfigs() {
   }
   routes.clear();
   for (const [host, route] of next) routes.set(host, route);
-  tenantRevisions.clear();
+  // Keep revision high-water marks even after a tenant route is withdrawn.
   for (const [tenantId, revision] of revisions) tenantRevisions.set(tenantId, revision);
   signedTenantCount = revisions.size;
 }
