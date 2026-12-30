@@ -26,9 +26,9 @@ const ROLE_PERMISSIONS = Object.freeze({
   programme_manager: ['programme:manage', 'course:manage', 'cohort:manage', 'class:manage:assigned', 'progress:read:programme'],
   registrar: ['application:read', 'student:read', 'student:manage', 'enrolment:manage', 'assessment:read:assigned', 'assessment:release'],
   quality_assurance: ['quality:read', 'quality:manage', 'publication:verify', 'course:publish', 'assignment:publish', 'assessment:moderate', 'assessment:release'],
-  workplace_mentor: ['placement:read:assigned', 'logbook:verify:assigned', 'partner:read:self'],
+  workplace_mentor: ['placement:read:assigned', 'logbook:verify:assigned', 'partner:read:self', 'partner:read:placements'],
   workplace_partner_admin: ['partner:read:self', 'partner:manage:members', 'partner:manage:sites', 'partner:read:placements'],
-  workplace_partner_coordinator: ['partner:read:self', 'partner:read:placements', 'partner:manage:placements'],
+  workplace_partner_coordinator: ['partner:read:self', 'partner:read:placements', 'partner:manage:placements', 'partner:manage:sites'],
   administrator: [
     'institution:manage', 'users:manage', 'audit:read', 'programme:manage',
     'application:read', 'application:decide', 'student:activate', 'student:read',
