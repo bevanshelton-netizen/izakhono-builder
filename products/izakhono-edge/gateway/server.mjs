@@ -186,11 +186,10 @@ async function cachePut(key, entry) {
   } catch { cacheBackendErrors += 1; }
 }
 async function purgeCache(tenantId = null) {
-  let localPurged = 0;
-  let sharedPurged = 0;
+  const purged = new Set();
   for (const [key, entry] of cache) {
     if (!tenantId || entry.tenantId === tenantId) {
-      cache.delete(key); cacheBytes -= entry.body.length; localPurged += 1;
+      cache.delete(key); cacheBytes -= entry.body.length; purged.add(sharedCacheKey(key));
     }
   }
   if (valkey) {
@@ -210,10 +209,10 @@ async function purgeCache(tenantId = null) {
         for (const keyHash of selected) await valkey.srem(CACHE_INDEX_KEY, keyHash);
       }
       if (!tenantId) await valkey.del(CACHE_INDEX_KEY);
-      sharedPurged = selected.length;
+      for (const keyHash of selected) purged.add(keyHash);
     } catch { cacheBackendErrors += 1; }
   }
-  return Math.max(localPurged, sharedPurged);
+  return purged.size;
 }
 function responseHeaders(upstreamHeaders) {
   const headers = {};
