@@ -39,3 +39,38 @@ test('edge fails closed when an upstream is missing and protects cache purge', a
     r=await fetch(edge.base+'/_edge/cache/purge',{method:'POST',headers:{authorization:'Bearer test-edge-secret'}}); assert.equal(r.status,200);
   } finally { if(edge) await stop(edge.child); }
 });
+
+test('wildcard host and explicit path routes select only the configured service', async () => {
+  const originPort=await freePort(), contactPort=await freePort(), edgePort=await freePort();
+  const makeOrigin=(label)=>createServer((req,res)=>{res.writeHead(200,{'content-type':'text/plain'});res.end(label+':'+req.url);});
+  const origin=makeOrigin('origin'), contact=makeOrigin('contact');
+  origin.listen(originPort,'127.0.0.1'); contact.listen(contactPort,'127.0.0.1');
+  await Promise.all([once(origin,'listening'),once(contact,'listening')]);
+  let edge;
+  try {
+    edge=await startServer(edgePort,{EDGE_ROUTES_JSON:JSON.stringify({
+      '*.example.test':{upstream:`http://127.0.0.1:${originPort}`,pathRoutes:[{prefix:'/api/contact',upstream:`http://127.0.0.1:${contactPort}`}]}
+    })});
+    let r=await fetch(edge.base+'/home',{headers:{host:'tenant.example.test'}});
+    assert.equal(r.status,200); assert.equal(await r.text(),'origin:/home');
+    r=await fetch(edge.base+'/api/contact',{headers:{host:'tenant.example.test'}});
+    assert.equal(r.status,200); assert.equal(await r.text(),'contact:/api/contact');
+  } finally {
+    if(edge) await stop(edge.child);
+    await Promise.all([new Promise(resolve=>origin.close(resolve)),new Promise(resolve=>contact.close(resolve))]);
+  }
+});
+test('edge rejects request bodies larger than the configured streaming limit', async () => {
+  const originPort=await freePort(), edgePort=await freePort();
+  const origin=createServer((req,res)=>{res.writeHead(200);res.end('accepted');});
+  origin.listen(originPort,'127.0.0.1'); await once(origin,'listening');
+  let edge;
+  try {
+    edge=await startServer(edgePort,{EDGE_ROUTES_JSON:JSON.stringify({'site.example.test':`http://127.0.0.1:${originPort}`}),EDGE_MAX_BODY_BYTES:'8'});
+    const r=await fetch(edge.base+'/upload',{method:'POST',headers:{host:'site.example.test','content-type':'text/plain'},body:'123456789'});
+    assert.equal(r.status,413);
+  } finally {
+    if(edge) await stop(edge.child);
+    await new Promise(resolve=>origin.close(resolve));
+  }
+});
