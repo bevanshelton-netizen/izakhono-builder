@@ -212,6 +212,34 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, document: access });
       }
 
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/me/dashboard') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'profile:read:self');
+        if (typeof dependencies.database.getStudentDashboard !== 'function') {
+          return json({ ok: false, error: 'Student dashboard is not connected.' }, 503);
+        }
+        const dashboard = await dependencies.database.getStudentDashboard({
+          tenantId: principal.tenantId,
+          userId: principal.userId,
+        });
+        return dashboard
+          ? json({ ok: true, dashboard })
+          : json({ ok: false, error: 'Student record not found.' }, 404);
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/me/enrolments') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'enrolment:read:self');
+        if (typeof dependencies.database.listOwnEnrolments !== 'function') {
+          return json({ ok: false, error: 'Student enrolments are not connected.' }, 503);
+        }
+        const enrolments = await dependencies.database.listOwnEnrolments({
+          tenantId: principal.tenantId,
+          userId: principal.userId,
+        });
+        return json({ ok: true, enrolments: enrolments ?? [] });
+      }
+
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/admissions') {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'application:read');
