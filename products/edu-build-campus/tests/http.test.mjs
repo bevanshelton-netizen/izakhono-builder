@@ -638,3 +638,80 @@ test('lecturers can open assigned cohorts and registrars can activate valid memb
   assert.equal(activateResponse.status, 200);
   assert.equal(activated, true);
 });
+
+
+test('student finance summary is available only to an authenticated student', async () => {
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    services: { async getStudentFinanceSummary(input) {
+      assert.equal(input.principal.userId, 'student-1');
+      return { invoices: [{ invoice_number: 'EB-001', outstanding_cents: 250000 }], payments: [] };
+    } },
+  });
+  const response = await student.handle(new Request(API + '/me/finance'));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).finance.invoices[0].outstanding_cents, 250000);
+
+  const staff = makeApi({
+    services: { async getStudentFinanceSummary() { throw new Error('must not be called'); } },
+  });
+  const denied = await staff.handle(new Request(API + '/me/finance'));
+  assert.equal(denied.status, 403);
+});
+
+test('student payment intent route accepts only an invoice reference and idempotency key', async () => {
+  let created = 0;
+  const student = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    services: { async createStudentPaymentIntent(input) {
+      created += 1;
+      assert.equal(input.principal.userId, 'student-1');
+      assert.equal(input.invoiceId, 'invoice-1');
+      assert.equal(input.idempotencyKey, 'student-payment-0001');
+      return { status: 'pending', paymentUrl: 'https://securepay.ikhokha.red/pay-1' };
+    } },
+  });
+  const response = await student.handle(new Request(API + '/me/finance/payment-intents', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json', 'idempotency-key': 'student-payment-0001' },
+    body: JSON.stringify({ invoice_id: 'invoice-1' }),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(created, 1);
+
+  const clientAmount = await student.handle(new Request(API + '/me/finance/payment-intents', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json', 'idempotency-key': 'student-payment-0002' },
+    body: JSON.stringify({ invoice_id: 'invoice-1', amount_cents: 1 }),
+  }));
+  assert.equal(clientAmount.status, 400);
+  assert.equal(created, 1);
+});
+
+test('iKhokha webhook route is server-to-server and uses only the configured institution tenant', async () => {
+  let received;
+  const f = makeApi({
+    services: { async processIkhokhaPaymentWebhook(input) {
+      received = input;
+      return { accepted: true, settled: true, duplicate: false };
+    } },
+  });
+  const response = await f.handle(new Request(API + '/webhooks/ikhokha', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'ik-appid': 'merchant-app', 'ik-sign': 'signed' },
+    body: JSON.stringify({
+      paylinkID: 'paylink-1',
+      status: 'SUCCESS',
+      responseCode: '00',
+      externalTransactionID: 'EDU-transaction-001',
+    }),
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(received.tenantId, TENANT);
+  assert.equal(received.body.paylinkID, 'paylink-1');
+  assert.equal(received.headers.get('ik-sign'), 'signed');
+});
