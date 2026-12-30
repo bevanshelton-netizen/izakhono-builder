@@ -1,6 +1,7 @@
 import { PrivateDocumentError } from './private-documents.mjs';
 import { EduBuildDataError } from './postgres.mjs';
 import { EduBuildFinanceError } from './finance.mjs';
+import { EduBuildSupportError } from './support.mjs';
 import {
   IdentityError,
   assertPermission,
@@ -239,6 +240,125 @@ export function createEduBuildApi(dependencies) {
           headers: request.headers,
         });
         return json({ ok: true, outcome }, 200);
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/me/support-cases') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listStudentSupportCases !== 'function') {
+          return json({ ok: false, error: 'Student support is not connected.' }, 503);
+        }
+        const cases = await dependencies.services.listStudentSupportCases({ principal, tenantId: principal.tenantId });
+        return json({ ok: true, cases });
+      }
+
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/me/support-cases') {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.createStudentSupportCase !== 'function') {
+          return json({ ok: false, error: 'Student support is not connected.' }, 503);
+        }
+        const body = await readJson(request, 4096);
+        if (Object.keys(body).some((key) => !['category','subject'].includes(key))
+          || typeof body.category !== 'string' || typeof body.subject !== 'string') {
+          return json({ ok: false, error: 'Only category and subject may be supplied.' }, 400);
+        }
+        const supportCase = await dependencies.services.createStudentSupportCase({
+          principal, tenantId: principal.tenantId, category: body.category, subject: body.subject,
+        });
+        return json({ ok: true, supportCase }, 201);
+      }
+
+      const studentSupportMessages = url.pathname.match(/^\/api\/edu-build\/v1\/me\/support-cases\/([^/]+)\/messages$/);
+      if (studentSupportMessages && request.method === 'GET') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listStudentSupportMessages !== 'function') {
+          return json({ ok: false, error: 'Student support messages are not connected.' }, 503);
+        }
+        const messages = await dependencies.services.listStudentSupportMessages({
+          principal, tenantId: principal.tenantId, caseId: decodeURIComponent(studentSupportMessages[1]),
+        });
+        return json({ ok: true, messages });
+      }
+      if (studentSupportMessages && request.method === 'POST') {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.postStudentSupportMessage !== 'function') {
+          return json({ ok: false, error: 'Student support messages are not connected.' }, 503);
+        }
+        const body = await readJson(request, 24000);
+        if (Object.keys(body).some((key) => key !== 'message_body') || typeof body.message_body !== 'string') {
+          return json({ ok: false, error: 'Only message_body may be supplied.' }, 400);
+        }
+        const message = await dependencies.services.postStudentSupportMessage({
+          principal, tenantId: principal.tenantId,
+          caseId: decodeURIComponent(studentSupportMessages[1]), messageBody: body.message_body,
+        });
+        return json({ ok: true, message }, 201);
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/support-cases') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listAssignedSupportCases !== 'function') {
+          return json({ ok: false, error: 'Staff support workspace is not connected.' }, 503);
+        }
+        const cases = await dependencies.services.listAssignedSupportCases({ principal, tenantId: principal.tenantId });
+        return json({ ok: true, cases });
+      }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/support-cases/unassigned') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listUnassignedSupportCases !== 'function') {
+          return json({ ok: false, error: 'Support assignment queue is not connected.' }, 503);
+        }
+        const cases = await dependencies.services.listUnassignedSupportCases({ principal, tenantId: principal.tenantId });
+        return json({ ok: true, cases });
+      }
+
+      const staffSupportAssignment = url.pathname.match(/^\/api\/edu-build\/v1\/staff\/support-cases\/([^/]+)\/assign$/);
+      if (staffSupportAssignment && request.method === 'POST') {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.assignSupportCase !== 'function') {
+          return json({ ok: false, error: 'Support assignment is not connected.' }, 503);
+        }
+        const body = await readJson(request, 2048);
+        if (Object.keys(body).some((key) => key !== 'assignee_user_id') || typeof body.assignee_user_id !== 'string') {
+          return json({ ok: false, error: 'Only assignee_user_id may be supplied.' }, 400);
+        }
+        const assigned = await dependencies.services.assignSupportCase({
+          principal, tenantId: principal.tenantId,
+          caseId: decodeURIComponent(staffSupportAssignment[1]), assigneeUserId: body.assignee_user_id,
+        });
+        return json({ ok: true, supportCase: assigned });
+      }
+
+      const staffSupportMessages = url.pathname.match(/^\/api\/edu-build\/v1\/staff\/support-cases\/([^/]+)\/messages$/);
+      if (staffSupportMessages && request.method === 'GET') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listStaffSupportMessages !== 'function') {
+          return json({ ok: false, error: 'Staff support messages are not connected.' }, 503);
+        }
+        const messages = await dependencies.services.listStaffSupportMessages({
+          principal, tenantId: principal.tenantId, caseId: decodeURIComponent(staffSupportMessages[1]),
+        });
+        return json({ ok: true, messages });
+      }
+      if (staffSupportMessages && request.method === 'POST') {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.postStaffSupportMessage !== 'function') {
+          return json({ ok: false, error: 'Staff support messages are not connected.' }, 503);
+        }
+        const body = await readJson(request, 24000);
+        if (Object.keys(body).some((key) => !['message_body','visibility'].includes(key))
+          || typeof body.message_body !== 'string') {
+          return json({ ok: false, error: 'Only message_body and visibility may be supplied.' }, 400);
+        }
+        const message = await dependencies.services.postStaffSupportMessage({
+          principal, tenantId: principal.tenantId,
+          caseId: decodeURIComponent(staffSupportMessages[1]),
+          messageBody: body.message_body, visibility: body.visibility ?? 'student_and_staff',
+        });
+        return json({ ok: true, message }, 201);
       }
 
       if (request.method === 'POST' && url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents$'))) {
@@ -770,7 +890,7 @@ export function createEduBuildApi(dependencies) {
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       if (error?.code === 'P0001' && DATABASE_POLICY_MESSAGES.has(error.message)) {
