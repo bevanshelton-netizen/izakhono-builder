@@ -58,12 +58,13 @@ Do not expose port 8188 publicly. Only the private HOST network and Caddy ingres
 2. Build and start the optional owned authority services with `docker compose --profile dns-authority -f products/izakhono-host/docker-compose.owned.yml up -d knot-authority edge-dns-agent`.
 3. Verify the Knot server and private agent health checks; do not publish the agent port.
 4. Verify tenant ownership by the EDGE TXT challenge.
-5. Produce a signed zone revision with monotonic revision and SOA serial.
-6. Submit the signed bundle to the private `edge-dns-agent` `/v1/zones/activate` endpoint. It registers the zone in Knot's persistent configuration, writes the signed zone file, checks and reloads it.
-7. Confirm the rollback-safe local Knot activation result and exact SOA serial from the primary authoritative server.
-8. Verify the same SOA/NS and intended records from the independent secondary.
-9. Verify public recursive resolvers over both UDP and TCP.
-10. Only then mark DNS live and allow owner-approved traffic cutover.
+5. If an independent ns2 is provisioned, inject `EDGE_DNS_SECONDARY_IP`, `EDGE_DNS_TSIG_KEY_NAME` and `EDGE_DNS_TSIG_SECRET_B64` through FORTRESS/secret injection. Install the existing IZAKHONO BIND secondary with the same TSIG key name and base64 secret; never commit the shared secret.
+6. Produce a signed zone revision with monotonic revision and SOA serial.
+7. Submit the signed bundle to the private `edge-dns-agent` `/v1/zones/activate` endpoint. It registers the zone in Knot's persistent configuration, writes the signed zone file, checks and reloads it.
+8. Confirm the rollback-safe local Knot activation result and exact SOA serial from the primary authoritative server.
+9. If TSIG secondary settings are configured, require `externalSecondaryVerified=true` and the same SOA serial from ns2. Otherwise leave the secondary gate on hold.
+10. Verify public recursive resolvers over both UDP and TCP and confirm registrar parent delegation.
+11. Only then mark DNS live and allow owner-approved traffic cutover.
 
 A local Knot activation is not proof of two-server public DNS availability.
 
