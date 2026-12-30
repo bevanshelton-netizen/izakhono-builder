@@ -123,3 +123,10 @@ export async function listZones({ pool, tenantContext, limit = 50 }) {
     return result.rows;
   });
 }
+
+export {
+  replaceZoneRecords,
+  createSignedZoneRevision,
+  activateSignedZoneRevision,
+  recordZoneActivation
+} from './zone-revision-service.mjs';
