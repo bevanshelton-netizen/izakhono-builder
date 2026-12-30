@@ -44,8 +44,8 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
   const command=runCommand||((cmd,args)=>execFileAsync(cmd,args,{timeout:15000,windowsHide:true,maxBuffer:1024*1024}));
   let activationQueue=Promise.resolve();
   let pendingActivations=0;
-  const query=resolveSoa||async zone=>{
-    const result=await command(env.KDIG_PATH||'kdig',['+norecurse','@'+(env.EDGE_DNS_QUERY_SERVER||'knot-authority'),zone,'SOA']);
+  const query=resolveSoa||async (zone,server=env.EDGE_DNS_QUERY_SERVER||'knot-authority')=>{
+    const result=await command(env.KDIG_PATH||'kdig',['+norecurse','@'+server,zone,'SOA']);
     return parseKdigSoa(result?.stdout||result);
   };
   return http.createServer(async(req,res)=>{
@@ -72,7 +72,8 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
     if(pendingActivations>=100)return json(res,429,{ok:false,error:'activation_queue_full'});
     pendingActivations++;
     let result;
-    const operation=activationQueue.then(()=>activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query}));
+    const transfer=(env.EDGE_DNS_SECONDARY_IP||env.EDGE_DNS_TSIG_SECRET_B64)?{secondaryIp:env.EDGE_DNS_SECONDARY_IP,keyName:env.EDGE_DNS_TSIG_KEY_NAME||'izakhono-xfr',secret:env.EDGE_DNS_TSIG_SECRET_B64}:undefined;
+    const operation=activationQueue.then(()=>activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query,transfer}));
     activationQueue=operation.then(()=>undefined,()=>undefined);
     try{result=await operation;}
     catch(error){result={activated:false,reason:'authority_activation_error',detail:error instanceof Error?error.message:'unknown error'};}
