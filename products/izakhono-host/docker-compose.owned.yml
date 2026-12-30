@@ -123,8 +123,8 @@ services:
       - knot-data:/var/lib/knot
       - knot-rundir:/run/knot
     ports:
-      - '53:53/udp'
-      - '53:53/tcp'
+      - '${EDGE_DNS_BIND_IP:-0.0.0.0}:${EDGE_DNS_PORT:-53}:53/udp'
+      - '${EDGE_DNS_BIND_IP:-0.0.0.0}:${EDGE_DNS_PORT:-53}:53/tcp'
     networks: [izakhono]
     healthcheck:
       test: ['CMD-SHELL', 'knotc status >/dev/null 2>&1 || exit 1']
