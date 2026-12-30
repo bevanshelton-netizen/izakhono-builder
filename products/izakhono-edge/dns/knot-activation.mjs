@@ -171,7 +171,7 @@ export async function activateSignedZone({
   } catch(error) {
     await fs.rm(temp,{force:true}).catch(()=>{});
     await restore(zoneFile,previous).catch(()=>{});
-    await runCommand(knotcPath,['zone-reload',zone.zone]).catch(()=>{});
+    await runCommand(knotcPath,['-b','zone-reload',zone.zone]).catch(()=>{});
     if(configured.created) await removeZoneConfig({runTransaction:transaction,knotcPath,zone:zone.zone}).catch(()=>{});
     return {activated:false,reason:'knot_activation_failed',detail:error instanceof Error?error.message:'unknown error',rolledBack:true};
   }
