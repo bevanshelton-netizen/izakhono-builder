@@ -8,6 +8,25 @@ export class EduBuildAdmissionsConversionPostgres {
     this.database = database;
   }
 
+  async listAdmissions({ tenantId, actorUserId }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `SELECT a.id, a.application_number, a.applicant_name, a.applicant_email,
+                a.application_status, a.intake_code, a.submitted_at, a.created_at,
+                p.programme_code, p.title AS programme_title, p.offering_type,
+                p.public_status, p.approval_state
+         FROM edu_build.applications a
+         JOIN edu_build.programmes p ON p.tenant_id = a.tenant_id AND p.id = a.programme_id
+         WHERE a.tenant_id = $1
+           AND a.application_status NOT IN ('withdrawn')
+         ORDER BY a.submitted_at DESC NULLS LAST, a.created_at DESC
+         LIMIT 200`,
+        [tenantId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
   async convertAcceptedApplication({ tenantId, actorUserId, applicationId, idempotencyKey, convertedAt }) {
     return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
       const existing = await client.query(
