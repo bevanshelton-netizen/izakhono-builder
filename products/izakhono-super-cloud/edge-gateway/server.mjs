@@ -113,6 +113,9 @@ function responseHeaders(upstreamHeaders) {
   return headers;
 }
 async function sendUpstream(req, res, host, route, ip, key) {
+  const requestPath = req.url || '/';
+  const pathRoute = route.pathRoutes?.find(item => requestPath === item.prefix || requestPath.startsWith(item.prefix.endsWith('/') ? item.prefix : item.prefix + '/'));
+  if (pathRoute) route = pathRoute;
   const upstream = new URL(route.upstream);
   const target = new URL(req.url || '/', upstream);
   if (target.origin !== upstream.origin) return json(res, 400, { ok: false, error: 'invalid_target' });
