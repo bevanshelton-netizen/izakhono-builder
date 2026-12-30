@@ -124,3 +124,13 @@ export async function listStaffSupportMessages({ principal, tenantId, caseId, re
   requireMethods(repository, ['listStaffSupportMessages']);
   return repository.listStaffSupportMessages({ tenantId, userId: principal.userId, caseId });
 }
+
+export async function resolveAssignedSupportCase({ principal, tenantId, caseId, repository }) {
+  assertTenantScope(principal, tenantId);
+  assertPermission(principal, 'support:manage:assigned');
+  requireCaseId(caseId);
+  requireMethods(repository, ['resolveAssignedSupportCase']);
+  return repository.resolveAssignedSupportCase({
+    tenantId, userId: principal.userId, caseId,
+  });
+}
