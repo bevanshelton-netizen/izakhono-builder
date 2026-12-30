@@ -77,6 +77,54 @@ function newIdempotencyKey() {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function createAttachmentForm(assignment) {
+  if (!assignment.latest_submission_id) return null;
+  const form = element('form', 'student-submission-form');
+  const label = element('label', '', 'Attach supporting assessment evidence (PDF, JPG or PNG; maximum 10 MB)');
+  const input = element('input');
+  input.type = 'file';
+  input.accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+  input.required = true;
+  const button = element('button', 'student-submit-button', 'Upload attachment');
+  button.type = 'submit';
+  const feedback = element('p', 'student-submission-feedback', '');
+  feedback.setAttribute('role', 'status');
+  const links = element('div', 'student-attachment-list');
+  label.append(input);
+  form.append(label, button, feedback, links);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const file = input.files?.[0];
+    if (!file) return;
+    button.disabled = true;
+    feedback.textContent = 'Scanning and uploading your attachment…';
+    try {
+      const response = await fetch(API_ROOT + '/me/assessment-submissions/' + encodeURIComponent(assignment.latest_submission_id) + '/attachments', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Your assessment attachment could not be uploaded.');
+      const link = element('a', 'student-course-link', 'Open uploaded attachment');
+      link.href = API_ROOT + '/me/assessment-attachments/' + encodeURIComponent(result.attachment.id);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.referrerPolicy = 'no-referrer';
+      links.append(link);
+      input.value = '';
+      feedback.textContent = 'Attachment uploaded and passed the security scan.';
+    } catch (error) {
+      feedback.textContent = error.message || 'Attachment upload failed. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return form;
+}
+
 function renderAssignments(assignments) {
   const root = document.querySelector('#assignment-list');
   if (!root) return;
@@ -89,6 +137,8 @@ function renderAssignments(assignments) {
       + ' · Due ' + formatCampusDate(assignment.due_at));
     const status = element('span', 'student-status-pill', String(assignment.submission_status || 'not_submitted').replaceAll('_', ' '));
     item.append(title, meta, status);
+    const existingAttachmentForm = createAttachmentForm(assignment);
+    if (existingAttachmentForm && assignment.submission_status === 'submitted') item.append(existingAttachmentForm);
 
     const maxAttempts = Math.max(1, Number(assignment.max_attempts || 1));
     let attemptsUsed = Math.max(0, Number(assignment.attempts_used || 0));
@@ -157,6 +207,10 @@ function renderAssignments(assignments) {
           if (!response.ok) throw new Error(result.error || 'Your submission could not be saved.');
           attemptsUsed += 1;
           status.textContent = 'submitted';
+          assignment.latest_submission_id = result.submission?.id || assignment.latest_submission_id;
+          assignment.submission_status = 'submitted';
+          const attachmentForm = createAttachmentForm(assignment);
+          if (attachmentForm) item.append(attachmentForm);
           textarea.value = '';
           pendingKey = null;
           pendingHash = null;
