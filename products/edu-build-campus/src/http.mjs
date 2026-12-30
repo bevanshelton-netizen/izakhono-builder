@@ -3,6 +3,7 @@ import { EduBuildDataError } from './postgres.mjs';
 import { EduBuildFinanceError } from './finance.mjs';
 import { EduBuildSupportError } from './support.mjs';
 import { EduBuildWorkplaceError } from './workplace.mjs';
+import { EduBuildPartnerPortalError } from './partner-portal.mjs';
 import {
   IdentityError,
   assertPermission,
@@ -374,6 +375,68 @@ export function createEduBuildApi(dependencies) {
           principal, tenantId: principal.tenantId, caseId: decodeURIComponent(supportResolution[1]),
         });
         return json({ ok: true, supportCase: resolved });
+      }
+
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/dashboard') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.getPartnerDashboard !== 'function') {
+          return json({ ok: false, error: 'Workplace partner dashboard is not connected.' }, 503);
+        }
+        const partners = await dependencies.services.getPartnerDashboard({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, partners });
+      }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/placements') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listPartnerPlacements !== 'function') {
+          return json({ ok: false, error: 'Partner placement oversight is not connected.' }, 503);
+        }
+        const placements = await dependencies.services.listPartnerPlacements({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, placements });
+      }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/sites') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listPartnerSites !== 'function') {
+          return json({ ok: false, error: 'Partner site register is not connected.' }, 503);
+        }
+        const sites = await dependencies.services.listPartnerSites({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, sites });
+      }
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/partner/sites') {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.proposePartnerSite !== 'function') {
+          return json({ ok: false, error: 'Partner site registration is not connected.' }, 503);
+        }
+        const body = await readJson(request, 8192);
+        const allowed = new Set(['site_code','site_name','address_line','locality','province','postal_code']);
+        if (Object.keys(body).some((key) => !allowed.has(key))
+          || typeof body.site_code !== 'string' || typeof body.site_name !== 'string'
+          || ['address_line','locality','province','postal_code'].some((key) => body[key] !== undefined && typeof body[key] !== 'string')) {
+          return json({ ok: false, error: 'Partner site fields are invalid or contain unsupported properties.' }, 400);
+        }
+        const site = await dependencies.services.proposePartnerSite({
+          principal, tenantId: principal.tenantId, siteCode: body.site_code,
+          siteName: body.site_name, addressLine: body.address_line ?? null,
+          locality: body.locality ?? null, province: body.province ?? null,
+          postalCode: body.postal_code ?? null,
+        });
+        return json({ ok: true, site }, 201);
+      }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/partner/members') {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.listPartnerMembers !== 'function') {
+          return json({ ok: false, error: 'Partner membership register is not connected.' }, 503);
+        }
+        const members = await dependencies.services.listPartnerMembers({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, members });
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/me/workplace-placements') {
@@ -1020,7 +1083,7 @@ export function createEduBuildApi(dependencies) {
 
       return json({ ok: false, error: 'Route not found.' }, 404);
     } catch (error) {
-      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError || error instanceof EduBuildWorkplaceError) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError || error instanceof EduBuildDataError || error instanceof EduBuildFinanceError || error instanceof EduBuildSupportError || error instanceof EduBuildWorkplaceError || error instanceof EduBuildPartnerPortalError) {
         return json({ ok: false, error: error.message, code: error.code }, error.status);
       }
       if (error?.code === 'P0001' && DATABASE_POLICY_MESSAGES.has(error.message)) {
