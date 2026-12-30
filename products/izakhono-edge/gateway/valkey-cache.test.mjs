@@ -4,16 +4,28 @@ import net from 'node:net';
 import { createValkeyCache } from './valkey-cache.mjs';
 
 function readCommand(buffer) {
-  const lines=buffer.toString('utf8').split('\r\n');
-  const count=Number(lines[0]?.slice(1));
-  if(!Number.isInteger(count))return null;
-  const args=[];let i=1;
-  for(let n=0;n<count;n++){
-    const length=Number(lines[i++]?.slice(1));if(!Number.isInteger(length))return null;
-    const value=lines[i++];if(value===undefined||Buffer.byteLength(value)!==length)return null;
-    args.push(value);
+  let cursor = 0;
+  const readLine = () => {
+    const end = buffer.indexOf('\r\n', cursor);
+    if (end < 0) return null;
+    const value = buffer.toString('utf8', cursor, end);
+    cursor = end + 2;
+    return value;
+  };
+  const header = readLine();
+  if (header === null || !/^\*\d+$/.test(header)) return null;
+  const count = Number(header.slice(1));
+  const args = [];
+  for (let i = 0; i < count; i++) {
+    const lengthLine = readLine();
+    if (lengthLine === null || !/^\$\d+$/.test(lengthLine)) return null;
+    const length = Number(lengthLine.slice(1));
+    if (buffer.length < cursor + length + 2) return null;
+    if (buffer.toString('utf8', cursor + length, cursor + length + 2) !== '\r\n') return null;
+    args.push(buffer.toString('utf8', cursor, cursor + length));
+    cursor += length + 2;
   }
-  return {args,bytes:Buffer.byteLength(lines.slice(0,i).join('\r\n')+'\r\n')};
+  return { args, bytes: cursor };
 }
 test('Valkey adapter authenticates, stores, reads, scans and deletes cache entries',async t=>{
   const values=new Map(),commands=[];
