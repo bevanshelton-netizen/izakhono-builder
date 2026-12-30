@@ -38,6 +38,58 @@ create table if not exists edu_build.courses (
 create index if not exists edu_build_courses_programme_idx
   on edu_build.courses (tenant_id, programme_id, course_status);
 
+create table if not exists edu_build.course_staff_assignments (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null,
+  course_id uuid not null,
+  staff_user_id uuid not null,
+  assignment_role text not null
+    check (assignment_role in ('lecturer','assessor','moderator')),
+  assigned_by uuid not null,
+  assigned_at timestamptz not null default now(),
+  unique (tenant_id, course_id, staff_user_id, assignment_role),
+  unique (tenant_id, id),
+  foreign key (tenant_id, course_id)
+    references edu_build.courses (tenant_id, id) on delete cascade,
+  foreign key (tenant_id, staff_user_id)
+    references edu_build.users (tenant_id, id),
+  foreign key (tenant_id, assigned_by)
+    references edu_build.users (tenant_id, id)
+);
+
+create index if not exists edu_build_course_staff_user_idx
+  on edu_build.course_staff_assignments (tenant_id, staff_user_id, assignment_role);
+
+create or replace function edu_build.validate_course_staff_assignment()
+returns trigger
+language plpgsql
+as $$
+declare staff_role text;
+begin
+  select role into staff_role
+    from edu_build.users
+    where tenant_id = new.tenant_id and id = new.staff_user_id and account_status = 'active';
+  if not found then
+    raise exception 'Course staff assignment requires an active institutional user.';
+  end if;
+  if new.assignment_role = 'lecturer' and staff_role not in ('lecturer','programme_manager','administrator') then
+    raise exception 'Only an authorised lecturer or programme manager can be assigned as course lecturer.';
+  end if;
+  if new.assignment_role = 'assessor' and staff_role not in ('assessor','lecturer','administrator') then
+    raise exception 'Only an authorised assessor or lecturer can be assigned as assessor.';
+  end if;
+  if new.assignment_role = 'moderator' and staff_role not in ('quality_assurance','assessor','administrator') then
+    raise exception 'Only quality assurance or an authorised assessor can be assigned as moderator.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists edu_build_course_staff_assignment_guard on edu_build.course_staff_assignments;
+create trigger edu_build_course_staff_assignment_guard
+before insert or update of staff_user_id, assignment_role on edu_build.course_staff_assignments
+for each row execute function edu_build.validate_course_staff_assignment();
+
 create table if not exists edu_build.course_modules (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null,
@@ -660,7 +712,7 @@ do $$
 declare table_name text;
 begin
   foreach table_name in array array[
-    'courses','course_modules','lessons','class_groups','class_memberships',
+    'courses','course_staff_assignments','course_modules','lessons','class_groups','class_memberships',
     'lesson_progress','assignments','assessment_rubric_criteria',
     'assessment_submissions','assessment_rubric_marks','assessment_moderation_events','course_announcements'
   ]
