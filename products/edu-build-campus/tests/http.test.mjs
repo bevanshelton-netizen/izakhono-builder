@@ -162,3 +162,68 @@ test('unknown API routes return a stable not-found response', async () => {
   const response = await f.handle(new Request(API + '/not-a-route'));
   assert.equal(response.status, 404);
 });
+
+
+test('private document upload route derives identity and tenant from the verified session', async () => {
+  let received = null;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'applicant-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'applicant', accountStatus: 'active' };
+    } },
+    services: {
+      async uploadApplicationDocument(input) {
+        received = input;
+        return { id: 'doc-1', verificationStatus: 'pending' };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/applications/app-1/documents', {
+    method: 'POST',
+    headers: {
+      origin: 'https://campus.invalid',
+      'content-type': 'application/pdf',
+      'x-document-type': 'identity_document',
+    },
+    body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(received.tenantId, TENANT);
+  assert.equal(received.principal.userId, 'applicant-1');
+  assert.equal(received.applicationId, 'app-1');
+  assert.equal(received.mediaType, 'application/pdf');
+  assert.equal(received.bytes.byteLength, 5);
+});
+
+test('private document upload route rejects cross-origin requests before reading data', async () => {
+  let called = false;
+  const f = makeApi({
+    services: { async uploadApplicationDocument() { called = true; } },
+  });
+  const response = await f.handle(new Request(API + '/me/applications/app-1/documents', {
+    method: 'POST',
+    headers: { origin: 'https://attacker.invalid', 'content-type': 'application/pdf', 'x-document-type': 'identity_document' },
+    body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+  }));
+  assert.equal(response.status, 403);
+  assert.equal(called, false);
+});
+
+test('private document read route returns only a short-lived access result', async () => {
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'student-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'student', accountStatus: 'active' };
+    } },
+    services: {
+      async createApplicationDocumentRead(input) {
+        assert.equal(input.principal.userId, 'student-1');
+        assert.equal(input.tenantId, TENANT);
+        return { url: 'https://private.invalid/signed', expiresAt: '2026-12-30T00:01:00.000Z' };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/me/documents/doc-1'));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.document.url, 'https://private.invalid/signed');
+  assert.equal(Object.hasOwn(body.document, 'objectKey'), false);
+});
