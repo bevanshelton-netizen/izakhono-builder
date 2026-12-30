@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertAcceptedApplication } from '../src/admissions-conversion.mjs';
+import { convertAcceptedApplication, listAdmissions } from '../src/admissions-conversion.mjs';
 
 const admissions = { userId: 'admissions-user', tenantId: 'tenant-a', role: 'admissions_officer' };
 const registrar = { userId: 'registrar-user', tenantId: 'tenant-a', role: 'registrar' };
@@ -62,5 +62,21 @@ test('conversion requires a well-formed idempotency key', async () => {
       idempotencyKey: 'short', repository,
     }),
     (error) => error.code === 'IDEMPOTENCY_KEY_INVALID',
+  );
+});
+
+test('admissions queue is tenant-scoped and uses the authenticated staff identity', async () => {
+  const calls = [];
+  const repository = { listAdmissions: async (input) => { calls.push(input); return [{ application_number: 'APP-001' }]; } };
+  const result = await listAdmissions({ principal: admissions, tenantId: 'tenant-a', repository });
+  assert.equal(result[0].application_number, 'APP-001');
+  assert.deepEqual(calls, [{ tenantId: 'tenant-a', actorUserId: admissions.userId }]);
+});
+
+test('non-admissions student cannot list institutional applications', async () => {
+  const repository = { listAdmissions: async () => { throw new Error('must not run'); } };
+  await assert.rejects(
+    listAdmissions({ principal: student, tenantId: 'tenant-a', repository }),
+    (error) => error.code === 'ROLE_PERMISSION_DENIED',
   );
 });
