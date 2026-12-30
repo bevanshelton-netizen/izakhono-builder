@@ -16,7 +16,7 @@ function adapters(overrides = {}) {
       async createPrivateReadUrl() { return { url: 'https://private.invalid/signed', expiresAt: '2026-12-30T12:01:00.000Z' }; },
     },
     scanner: { async scan() { return { status: 'clean' }; } },
-    ikhokhaGateway: { async createPaymentLink() {}, async verifyCallback() {}, async getPaymentStatus() {} },
+    ikhokhaGateway: { async createPaymentLink() {}, async verifyWebhookSignature() {}, async verifySuccessfulPayment() {}, async fetchPaymentStatus() {} },
     notificationService: { async sendPartnerInvitation() {} },
     registryDirectory: { async findVerifiedProfile() { return null; } },
     edgeRateLimiter: { async consume() { return { allowed: true, remaining: 10 }; } },
