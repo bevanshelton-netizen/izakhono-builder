@@ -126,6 +126,12 @@ export function assertPermission(principal, permission) {
   }
 }
 
+export function assertAnyPermission(principal, permissions) {
+  if (!Array.isArray(permissions) || !permissions.some((permission) => hasPermission(principal, permission))) {
+    throw new IdentityError('Institutional role is not authorised for this action.', 403, 'ROLE_PERMISSION_DENIED');
+  }
+}
+
 export function assertTenantScope(principal, expectedTenantId) {
   if (!principal || !expectedTenantId || principal.tenantId !== expectedTenantId) {
     throw new IdentityError('Cross-institution access is prohibited.', 403, 'INSTITUTION_SCOPE_DENIED');
