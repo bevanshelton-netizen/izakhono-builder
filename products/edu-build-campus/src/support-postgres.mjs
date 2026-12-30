@@ -80,7 +80,7 @@ export class EduBuildSupportPostgres {
   async listAssignedSupportCases({ tenantId, userId }) {
     return this.database.withTenantContext({ tenantId, userId }, async (client) => {
       const result = await client.query(
-        "SELECT id, case_number, student_id, category, priority, case_status, subject, created_at, updated_at FROM edu_build.student_support_cases WHERE tenant_id = $1 AND assigned_to = $2 ORDER BY priority DESC, created_at ASC",
+        "SELECT id, case_number, student_id, category, priority, case_status, subject, created_at, updated_at FROM edu_build.student_support_cases WHERE tenant_id = $1 AND assigned_to = $2 ORDER BY CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, created_at ASC",
         [tenantId, userId],
       );
       return result.rows ?? [];
