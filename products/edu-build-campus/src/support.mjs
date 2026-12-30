@@ -116,3 +116,11 @@ export async function postStaffSupportMessage({
     messageBody: messageBody.trim(), visibility,
   });
 }
+
+export async function listStaffSupportMessages({ principal, tenantId, caseId, repository }) {
+  assertTenantScope(principal, tenantId);
+  assertPermission(principal, 'support:manage:assigned');
+  requireCaseId(caseId);
+  requireMethods(repository, ['listStaffSupportMessages']);
+  return repository.listStaffSupportMessages({ tenantId, userId: principal.userId, caseId });
+}
