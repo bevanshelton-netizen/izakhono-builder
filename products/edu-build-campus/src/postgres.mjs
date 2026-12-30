@@ -273,6 +273,7 @@ export class EduBuildPostgres {
                 a.id, a.assignment_code, a.title, a.due_at, a.max_score,
                 a.max_attempts, coalesce(latest.attempt_number, 0) AS attempts_used,
                 latest.submission_id AS latest_submission_id,
+                coalesce(latest.attachments, '[]'::json) AS attachments,
                 c.course_code, c.title AS course_title,
                 coalesce(latest.submission_status, 'not_submitted') AS submission_status
          FROM edu_build.assignments a
@@ -283,7 +284,11 @@ export class EduBuildPostgres {
          JOIN edu_build.class_memberships cm
            ON cm.tenant_id = g.tenant_id AND cm.class_group_id = g.id
          LEFT JOIN LATERAL (
-           SELECT s.id AS submission_id, s.submission_status, s.attempt_number
+           SELECT s.id AS submission_id, s.submission_status, s.attempt_number,
+                  (SELECT json_agg(json_build_object('id', att.id, 'mediaType', att.media_type)
+                                   ORDER BY att.uploaded_at)
+                   FROM edu_build.assessment_submission_attachments att
+                   WHERE att.tenant_id = s.tenant_id AND att.submission_id = s.id) AS attachments
            FROM edu_build.assessment_submissions s
            WHERE s.tenant_id = a.tenant_id AND s.assignment_id = a.id AND s.student_id = $2
            ORDER BY s.attempt_number DESC
