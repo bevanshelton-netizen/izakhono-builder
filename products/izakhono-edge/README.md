@@ -112,3 +112,10 @@ Until independently tested, IZAKHONO EDGE does not claim global anycast, global 
 - IZAKHONO ONE provides portfolio-level visibility and authorized control, not a shared product runtime.
 
 Each remains independently deployable with tenant-scoped data and explicit API contracts.
+
+
+## Native EDGE gateway implementation
+
+The first executable gateway is in `gateway/` and is built into the owned HOST ingress. It provides explicit host and path routing, fixed-origin reverse proxying, unknown-host denial, request method/path/body limits, rate limiting, upstream timeouts, browser security headers, bounded public-static caching and authenticated cache purge. The gateway has its own Node 22 test suite and container image.
+
+This gateway is a single-site Layer-7 delivery component. It is not a global CDN, anycast network or volumetric DDoS scrubbing service. DNS authority, TLS termination, WAF/OWASP CRS, distributed cache, workers and multi-site network capabilities remain separately gated by the acceptance plan above.
