@@ -15,6 +15,8 @@ TSIG_SECRET="${IZAKHONO_DNS_TSIG_SECRET:-}"
 [[ "$NODE_ID" == ns2 ]] || { echo "This installer is for ns2." >&2; exit 1; }
 [[ -n "$ZONE" ]] || { echo "IZAKHONO_DNS_ZONE is required" >&2; exit 1; }
 [[ "$MASTER_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo "IZAKHONO_DNS_MASTER_IP must be an IPv4 address" >&2; exit 1; }
+[[ "$TSIG_KEY_NAME" =~ ^[A-Za-z0-9._-]{3,128}$ ]] || { echo "IZAKHONO_DNS_TSIG_KEY_NAME is invalid" >&2; exit 1; }
+[[ "$TSIG_SECRET" =~ ^[A-Za-z0-9+/=]{32,}$ ]] || { echo "IZAKHONO_DNS_TSIG_SECRET must be a base64 TSIG secret supplied out-of-band" >&2; exit 1; }
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
