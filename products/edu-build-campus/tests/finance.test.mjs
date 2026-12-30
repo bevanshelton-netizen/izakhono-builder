@@ -89,7 +89,7 @@ test('student payment intent reserves an idempotent attempt and creates an iKhok
   assert.equal(result.status, 'pending');
   assert.equal(result.amountCents, 250000);
   assert.equal(result.currency, 'ZAR');
-  assert.match(result.paymentUrl, /^https://securepay\.ikhokha\.red\//);
+  assert.equal(new URL(result.paymentUrl).hostname, 'securepay.ikhokha.red');
   const reservation = f.calls.find((call) => call[0] === 'reserve')[1];
   assert.equal(reservation.provider, 'ikhokha');
   assert.equal(reservation.amountCents, 250000);
