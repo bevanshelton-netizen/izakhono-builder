@@ -38,3 +38,14 @@ The v1.4 persistence layer stores every completed scan under a timestamped recor
 `AUTHORIZE → SCOPE → SCAN → STORE → REMEDIATE → RESCAN → VERIFY → STORE → AUDIT`
 
 Production deployment, encryption-at-rest guarantees and multi-tenant isolation are not claimed by this reference store. Those controls must be implemented and verified before production security data is used.
+
+## FORTRESS signing boundary
+
+`src/ed25519-signing.ts` provides a process-local Ed25519 signing adapter for IZAKHONO EDGE DNS zone bundles and signed route configuration. The private key is loaded only from FORTRESS-injected secret environment values; it is never returned by the signer or stored in the repository.
+
+Required secret references:
+- `FORTRESS_EDGE_DNS_SIGNING_KEY_ID`
+- `FORTRESS_EDGE_DNS_SIGNING_PRIVATE_KEY_B64` — base64-encoded PEM private key
+- `FORTRESS_EDGE_DNS_SIGNING_PUBLIC_KEY_B64` — base64-encoded PEM public key
+
+The signer verifies that the private/public key pair matches, restricts signing to declared purposes, signs a canonical SHA-256 digest, and exposes only the public key to verification adapters. This is software key custody in the FORTRESS process, not an HSM or hardware-backed KMS. Production activation still requires approved secret injection, key rotation/revocation procedures, and an independent custody review.
