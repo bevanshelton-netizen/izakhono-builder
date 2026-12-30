@@ -11,7 +11,7 @@ export class EduBuildSupportPostgres {
   async listStudentSupportCases({ tenantId, userId }) {
     return this.database.withTenantContext({ tenantId, userId }, async (client) => {
       const result = await client.query(
-        "SELECT c.id, c.case_number, c.category, c.priority, c.case_status, c.subject, c.assigned_to, c.created_at, c.updated_at, c.resolved_at FROM edu_build.student_support_cases c JOIN edu_build.students s ON s.tenant_id = c.tenant_id AND s.id = c.student_id WHERE c.tenant_id = $1 AND s.user_id = $2 ORDER BY c.created_at DESC",
+        "SELECT c.id, c.case_number, c.category, c.priority, c.case_status, c.subject, (c.assigned_to IS NOT NULL) AS has_assigned_advisor, c.created_at, c.updated_at, c.resolved_at FROM edu_build.student_support_cases c JOIN edu_build.students s ON s.tenant_id = c.tenant_id AND s.id = c.student_id WHERE c.tenant_id = $1 AND s.user_id = $2 ORDER BY c.created_at DESC",
         [tenantId, userId],
       );
       return result.rows ?? [];
@@ -47,7 +47,7 @@ export class EduBuildSupportPostgres {
       );
       if (!owned.rows?.[0]) throw new EduBuildDataError('Support case not found.', 404, 'CASE_NOT_FOUND');
       const result = await client.query(
-        "SELECT m.id, m.author_user_id, m.message_body, m.created_at FROM edu_build.student_support_messages m WHERE m.tenant_id = $1 AND m.case_id = $2 AND m.visibility = 'student_and_staff' ORDER BY m.created_at ASC",
+        "SELECT m.id, CASE WHEN u.role = 'student' THEN 'student' ELSE 'staff' END AS author_type, m.message_body, m.created_at FROM edu_build.student_support_messages m JOIN edu_build.users u ON u.tenant_id = m.tenant_id AND u.id = m.author_user_id WHERE m.tenant_id = $1 AND m.case_id = $2 AND m.visibility = 'student_and_staff' ORDER BY m.created_at ASC",
         [tenantId, caseId],
       );
       return result.rows ?? [];
@@ -62,7 +62,7 @@ export class EduBuildSupportPostgres {
       );
       if (!owned.rows?.[0]) throw new EduBuildDataError('Open support case not found.', 404, 'CASE_NOT_FOUND');
       const result = await client.query(
-        "INSERT INTO edu_build.student_support_messages (tenant_id, case_id, author_user_id, message_body, visibility) VALUES ($1,$2,$3,$4,$5) RETURNING id, author_user_id, message_body, visibility, created_at",
+        "INSERT INTO edu_build.student_support_messages (tenant_id, case_id, author_user_id, message_body, visibility) VALUES ($1,$2,$3,$4,$5) RETURNING id, message_body, visibility, created_at",
         [tenantId, caseId, userId, messageBody, visibility],
       );
       await client.query(
@@ -126,7 +126,7 @@ export class EduBuildSupportPostgres {
       );
       if (!assigned.rows?.[0]) throw new EduBuildDataError('Assigned support case not found.', 404, 'CASE_NOT_FOUND');
       const result = await client.query(
-        "SELECT id, author_user_id, message_body, visibility, created_at FROM edu_build.student_support_messages WHERE tenant_id = $1 AND case_id = $2 ORDER BY created_at ASC",
+        "SELECT m.id, CASE WHEN u.role = 'student' THEN 'student' ELSE 'staff' END AS author_type, m.message_body, m.visibility, m.created_at FROM edu_build.student_support_messages m JOIN edu_build.users u ON u.tenant_id = m.tenant_id AND u.id = m.author_user_id WHERE m.tenant_id = $1 AND m.case_id = $2 ORDER BY m.created_at ASC",
         [tenantId, caseId],
       );
       return result.rows ?? [];
