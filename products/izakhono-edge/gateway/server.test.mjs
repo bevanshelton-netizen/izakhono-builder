@@ -1,13 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
+import { Readable } from 'node:stream';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
+
 import { signEdgeConfig } from '../src/config-contract.mjs';
+
+// Node's fetch implementation intentionally ignores an overridden Host header.
+// EDGE virtual-host tests therefore use node:http so the HTTP Host header is
+// actually sent while the TCP connection remains on the local test port.
+function fetch(url, options = {}) {
+  const target = new URL(url);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({
+      hostname: '127.0.0.1',
+      port: Number(target.port),
+      path: target.pathname + target.search,
+      method: options.method || 'GET',
+      headers: options.headers || {},
+      agent: false
+    }, response => {
+      const chunks = [];
+      response.on('data', chunk => chunks.push(Buffer.from(chunk)));
+      response.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        resolve({
+          status: response.statusCode,
+          headers: { get: name => response.headers[String(name).toLowerCase()] ?? null },
+          text: async () => body,
+          json: async () => JSON.parse(body)
+        });
+      });
+    });
+    req.on('error', reject);
+    if (options.body && typeof options.body.getReader === 'function') {
+      Readable.fromWeb(options.body).pipe(req);
+    } else {
+      req.end(options.body);
+    }
+  });
+}
 
 async function freePort() {
   const s = createServer(); s.listen(0, '127.0.0.1'); await once(s, 'listening');
