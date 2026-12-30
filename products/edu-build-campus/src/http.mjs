@@ -42,6 +42,39 @@ async function readJson(request, maxBytes = 8192) {
   }
 }
 
+async function readBytes(request, maxBytes = 10 * 1024 * 1024) {
+  const declaredLength = Number(request.headers.get('content-length') || '0');
+  if (declaredLength > maxBytes) {
+    throw new IdentityError('Document exceeds the 10 MB limit.', 413, 'DOCUMENT_TOO_LARGE');
+  }
+  if (!request.body) throw new IdentityError('Document body is required.', 400, 'DOCUMENT_BODY_REQUIRED');
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new IdentityError('Document exceeds the 10 MB limit.', 413, 'DOCUMENT_TOO_LARGE');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) throw new IdentityError('Document body is empty.', 400, 'DOCUMENT_BODY_REQUIRED');
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 async function principalFor(request, dependencies) {
   return resolveInstitutionPrincipal({
     request,
@@ -145,6 +178,143 @@ export function createEduBuildApi(dependencies) {
             tenant_id: principal.tenantId,
           },
         });
+      }
+
+      const uploadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/applications/([^/]+)/documents
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'application:read');
+        if (typeof dependencies.services?.listAdmissions !== 'function') {
+          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
+        }
+        const result = await dependencies.services.listAdmissions({
+          tenantId: principal.tenantId,
+          actorUserId: principal.userId,
+        });
+        return json({ ok: true, applications: result ?? [] });
+      }
+
+      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
+      if (request.method === 'POST' && decisionMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'application:decide');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.decideApplication !== 'function') {
+          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
+        }
+        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
+        }
+        const body = await readJson(request);
+        const decision = typeof body.decision === 'string' ? body.decision : '';
+        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
+          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
+        }
+        const result = await dependencies.services.decideApplication({
+          tenantId: principal.tenantId,
+          actorUserId: principal.userId,
+          applicationId: decodeURIComponent(decisionMatch[1]),
+          idempotencyKey,
+          decision,
+          reason,
+        });
+        return json({ ok: true, application: result });
+      }
+
+      return json({ ok: false, error: 'Route not found.' }, 404);
+    } catch (error) {
+      if (error instanceof IdentityError || error instanceof PrivateDocumentError) {
+        return json({ ok: false, error: error.message, code: error.code }, error.status);
+      }
+      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
+    }
+  };
+}
+));
+      if (request.method === 'POST' && uploadMatch) {
+        const principal = await principalFor(request, dependencies);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.uploadApplicationDocument !== 'function') {
+          return json({ ok: false, error: 'Private document upload is not connected.' }, 503);
+        }
+        const mediaType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        const documentType = request.headers.get('x-document-type')?.trim() ?? '';
+        const bytes = await readBytes(request);
+        const document = await dependencies.services.uploadApplicationDocument({
+          principal,
+          tenantId: principal.tenantId,
+          applicationId: decodeURIComponent(uploadMatch[1]),
+          documentType,
+          mediaType,
+          bytes,
+        });
+        return json({ ok: true, document }, 201);
+      }
+
+      const documentReadMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/me/documents/([^/]+)
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'application:read');
+        if (typeof dependencies.services?.listAdmissions !== 'function') {
+          return json({ ok: false, error: 'Admissions workspace is not connected.' }, 503);
+        }
+        const result = await dependencies.services.listAdmissions({
+          tenantId: principal.tenantId,
+          actorUserId: principal.userId,
+        });
+        return json({ ok: true, applications: result ?? [] });
+      }
+
+      const decisionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/applications/([^/]+)/decision$'));
+      if (request.method === 'POST' && decisionMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'application:decide');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.decideApplication !== 'function') {
+          return json({ ok: false, error: 'Admissions decision service is unavailable.' }, 503);
+        }
+        const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+        if (idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+          return json({ ok: false, error: 'A valid Idempotency-Key header is required.' }, 400);
+        }
+        const body = await readJson(request);
+        const decision = typeof body.decision === 'string' ? body.decision : '';
+        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+        if (!APPLICATION_DECISIONS.has(decision) || reason.length < 10 || reason.length > 2000) {
+          return json({ ok: false, error: 'A valid decision and reason are required.' }, 400);
+        }
+        const result = await dependencies.services.decideApplication({
+          tenantId: principal.tenantId,
+          actorUserId: principal.userId,
+          applicationId: decodeURIComponent(decisionMatch[1]),
+          idempotencyKey,
+          decision,
+          reason,
+        });
+        return json({ ok: true, application: result });
+      }
+
+      return json({ ok: false, error: 'Route not found.' }, 404);
+    } catch (error) {
+      if (error instanceof IdentityError) {
+        return json({ ok: false, error: error.message, code: error.code }, error.status);
+      }
+      return json({ ok: false, error: 'The institutional service could not complete the request.' }, 500);
+    }
+  };
+}
+));
+      if (request.method === 'GET' && documentReadMatch) {
+        const principal = await principalFor(request, dependencies);
+        if (typeof dependencies.services?.createApplicationDocumentRead !== 'function') {
+          return json({ ok: false, error: 'Private document access is not connected.' }, 503);
+        }
+        const access = await dependencies.services.createApplicationDocumentRead({
+          principal,
+          tenantId: principal.tenantId,
+          documentId: decodeURIComponent(documentReadMatch[1]),
+        });
+        return json({ ok: true, document: access });
       }
 
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/admissions') {
