@@ -113,8 +113,8 @@ export class EduBuildWorkplacePostgres {
     });
   }
 
-  async getWorkplaceEvidenceAccessContext({ tenantId, entryId }) {
-    return this.database.withTenantContext({ tenantId, userId: null }, async (client) => {
+  async getWorkplaceEvidenceAccessContext({ tenantId, entryId, userId }) {
+    return this.database.withTenantContext({ tenantId, userId }, async (client) => {
       const result = await client.query(
         "SELECT e.evidence_object_key, s.user_id AS student_user_id, p.mentor_user_id FROM edu_build.workplace_logbook_entries e JOIN edu_build.workplace_placements p ON p.tenant_id = e.tenant_id AND p.id = e.placement_id JOIN edu_build.students s ON s.tenant_id = e.tenant_id AND s.id = e.student_id WHERE e.tenant_id = $1 AND e.id = $2 LIMIT 1",
         [tenantId, entryId],
