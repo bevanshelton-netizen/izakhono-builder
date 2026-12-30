@@ -332,6 +332,20 @@ create trigger edu_build_invoice_status_guard
 before update of invoice_status on edu_build.student_invoices
 for each row execute function edu_build.guard_student_invoice_status();
 
+create or replace function edu_build.guard_student_payment_attempt_insert()
+returns trigger language plpgsql as $
+begin
+  if new.payment_status <> 'created' or new.settled_at is not null then
+    raise exception 'New payment attempts must begin in the created state.';
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists edu_build_payment_attempt_insert_guard on edu_build.student_payment_attempts;
+create trigger edu_build_payment_attempt_insert_guard
+before insert on edu_build.student_payment_attempts
+for each row execute function edu_build.guard_student_payment_attempt_insert();
+
 create or replace function edu_build.guard_student_payment_attempt_update()
 returns trigger language plpgsql as $
 begin
