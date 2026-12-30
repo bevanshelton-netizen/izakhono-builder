@@ -450,8 +450,13 @@ export function createEduBuildApi(dependencies) {
 }
 ));
         const body = await readJson(request);
-        const progressPercent = Number(body.progress_percent);
-        const lastPositionSeconds = Number(body.last_position_seconds ?? 0);
+        const progressPercent = body.progress_percent;
+        const lastPositionSeconds = body.last_position_seconds ?? 0;
+        if (typeof progressPercent !== 'number' || !Number.isFinite(progressPercent)
+          || progressPercent < 0 || progressPercent > 100
+          || !Number.isInteger(lastPositionSeconds) || lastPositionSeconds < 0) {
+          return json({ ok: false, error: 'Lesson progress values are invalid.' }, 400);
+        }
         const progress = await dependencies.database.updateStudentLessonProgress({
           tenantId: principal.tenantId,
           userId: principal.userId,
