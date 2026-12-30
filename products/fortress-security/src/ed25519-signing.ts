@@ -100,3 +100,12 @@ export function loadEd25519SigningService(env: Record<string, string | undefined
     allowedPurposes: ['izakhono-edge-dns-zone', 'izakhono-edge-config']
   });
 }
+
+export function createEdgeDnsZoneSignerAdapter(service: Ed25519SigningService) {
+  return Object.freeze({
+    signBundle: ({ zone, purpose = 'izakhono-edge-dns-zone' }: { zone: unknown; purpose?: FortressSigningPurpose }) =>
+      service.signPayload({ payload: zone, purpose }),
+    resolvePublicKey: ({ tenantId, keyId, purpose = 'izakhono-edge-dns-zone' }: { tenantId: string; keyId: string; purpose?: FortressSigningPurpose }) =>
+      service.resolvePublicKey({ tenantId, keyId, purpose })
+  });
+}
