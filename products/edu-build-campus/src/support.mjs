@@ -1,5 +1,4 @@
 import {
-  IdentityError,
   assertPermission,
   assertTenantScope,
 } from './identity.mjs';
