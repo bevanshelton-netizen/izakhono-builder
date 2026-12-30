@@ -17,9 +17,11 @@ export async function publishSignedZone({ zone, envelope, publicKey, outputDir }
   await fs.mkdir(revisionsDir,{recursive:true,mode:0o700});
   const currentManifest = path.join(zoneDir,'current.json');
   let currentRevision = 0;
+  let currentSerial = 0;
   try {
     const current = JSON.parse(await fs.readFile(currentManifest,'utf8'));
     currentRevision = Number(current.revision || 0);
+    currentSerial = Number(current.serial || 0);
     if (!Number.isSafeInteger(currentRevision) || currentRevision < 0) return {rendered:false,activated:false,reason:'current_state_invalid'};
   } catch(error) {
     if (error?.code !== 'ENOENT') return {rendered:false,activated:false,reason:'current_state_unreadable'};
@@ -39,7 +41,7 @@ export async function publishSignedZone({ zone, envelope, publicKey, outputDir }
     await fs.rename(tempZone,revisionFile);
     await fs.writeFile(tempManifest,JSON.stringify(bundle)+'\n',{encoding:'utf8',mode:0o600,flag:'wx'});
     await fs.rename(tempManifest,revisionManifest);
-    await fs.writeFile(tempCurrent,JSON.stringify({zone:zone.zone,revision:zone.revision,zoneFile:revisionFile,digest:envelope.digest})+'\n',{encoding:'utf8',mode:0o600,flag:'wx'});
+    await fs.writeFile(tempCurrent,JSON.stringify({zone:zone.zone,revision:zone.revision,serial:zone.serial,zoneFile:revisionFile,digest:envelope.digest})+'\n',{encoding:'utf8',mode:0o600,flag:'wx'});
     await fs.rename(tempCurrent,currentManifest);
     return {rendered:true,activated:false,tenantId:zone.tenantId,zone:zone.zone,revision:zone.revision,zoneFile:revisionFile,manifest:revisionManifest,reason:'awaiting-authoritative-reload-and-external-verification'};
   } catch(error) {
