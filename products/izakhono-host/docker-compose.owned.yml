@@ -140,6 +140,7 @@ services:
     entrypoint: ['node']
     command: ['dns/authority-server.mjs']
     user: node
+    group_add: ['knot']
     restart: unless-stopped
     environment:
       PORT: 8288
