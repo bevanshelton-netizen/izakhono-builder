@@ -156,4 +156,20 @@ export class EduBuildSupportPostgres {
       return result.rows?.[0];
     });
   }
+
+  async resolveAssignedSupportCase({ tenantId, userId, caseId }) {
+    return this.database.withTenantContext({ tenantId, userId }, async (client) => {
+      const result = await client.query(
+        "UPDATE edu_build.student_support_cases SET case_status = 'resolved', resolved_at = now(), updated_at = now() WHERE tenant_id = $1 AND id = $2 AND assigned_to = $3 AND case_status NOT IN ('resolved','closed') RETURNING id, case_number, case_status, resolved_at",
+        [tenantId, caseId, userId],
+      );
+      const row = result.rows?.[0];
+      if (!row) throw new EduBuildDataError('Assigned open support case not found.', 404, 'CASE_NOT_FOUND');
+      await client.query(
+        "INSERT INTO edu_build.audit_events (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data) VALUES ($1,$2,'support.case_resolved','support_case',$3,'{}'::jsonb)",
+        [tenantId, userId, caseId],
+      );
+      return row;
+    });
+  }
 }
