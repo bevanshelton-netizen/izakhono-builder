@@ -34,7 +34,7 @@ export async function activateSignedZone({
   try { previous=await fs.readFile(zoneFile,'utf8'); }
   catch(error) { if(error?.code!=='ENOENT') return {activated:false,reason:'zone_file_unreadable'}; }
   if (previous !== null) {
-    const marker = previous.match(/^; IZAKHONO-EDGE tenant=([a-z0-9_-]+) revision=(\\d+) digest=([a-f0-9]{64})$/m);
+    const marker = previous.match(/^; IZAKHONO-EDGE tenant=([a-z0-9_-]+) revision=(\d+) digest=([a-f0-9]{64})$/m);
     if (marker && (marker[1] !== zone.tenantId || zone.revision <= Number(marker[2]))) {
       return {activated:false,reason:'zone_revision_not_newer',currentRevision:Number(marker[2])};
     }
@@ -49,7 +49,7 @@ export async function activateSignedZone({
 
   const temp=zoneFile+'.'+process.pid+'.tmp';
   try {
-    const header = `; IZAKHONO-EDGE tenant=${zone.tenantId} revision=${zone.revision} digest=${envelope.digest}\\n`;
+    const header = `; IZAKHONO-EDGE tenant=${zone.tenantId} revision=${zone.revision} digest=${envelope.digest}\n`;
     await fs.writeFile(temp,header+renderZone(zone),{encoding:'utf8',mode:0o600,flag:'wx'});
     await fs.rename(temp,zoneFile);
     await runCommand(knotcPath,['zone-check',zone.zone]);
