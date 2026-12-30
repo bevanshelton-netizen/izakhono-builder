@@ -205,7 +205,7 @@ export async function customerAuthRoute(req: Request, env: { DB?: CustomerAuthDB
       return json({ ok: false, error: "JSON request body required." }, 415);
     }
     const parsed = await readJsonBody(req, 4096);
-    if (!parsed.ok) return json({ ok: false, error: parsed.status === 413 ? "Request body too large." : "Invalid request body." }, parsed.status);
+    if (parsed.ok === false) return json({ ok: false, error: parsed.status === 413 ? "Request body too large." : "Invalid request body." }, parsed.status);
     const body = parsed.value;
     const name = typeof body?.name === "string" ? body.name.trim().slice(0, 120) : "";
     if (!name) return json({ ok: false, error: "Tenant name is required." }, 400);
