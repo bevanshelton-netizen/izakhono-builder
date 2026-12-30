@@ -116,6 +116,21 @@ create trigger edu_build_lesson_media_guard
 before insert or update on edu_build.lesson_media_assets
 for each row execute function edu_build.validate_lesson_media_asset();
 
+create or replace function edu_build.reject_learning_media_mutation()
+returns trigger language plpgsql as $edu$
+begin
+  raise exception 'Learning media metadata is immutable; upload a new version instead.';
+end;
+$edu$;
+drop trigger if exists edu_build_assessment_attachment_immutable on edu_build.assessment_submission_attachments;
+create trigger edu_build_assessment_attachment_immutable
+before update or delete on edu_build.assessment_submission_attachments
+for each row execute function edu_build.reject_learning_media_mutation();
+drop trigger if exists edu_build_lesson_media_immutable on edu_build.lesson_media_assets;
+create trigger edu_build_lesson_media_immutable
+before update or delete on edu_build.lesson_media_assets
+for each row execute function edu_build.reject_learning_media_mutation();
+
 do $edu$
 declare table_name text;
 begin
