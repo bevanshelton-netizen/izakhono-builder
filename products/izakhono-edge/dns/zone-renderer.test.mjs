@@ -8,7 +8,7 @@ const base = {
   ttl: 300,
   nameservers: ['ns1.dns.example.org','ns2.dns.example.org'],
   records: [
-    {type:'A',name:'@',value:'203.0.113.10',ttl:300},
+    {type:'A',name:'@',value:'1.1.1.1',ttl:300},
     {type:'MX',name:'@',value:'mail.example.org',priority:10,ttl:300},
     {type:'TXT',name:'@',value:'v=spf1 -all',ttl:300},
     {type:'CNAME',name:'www',value:'example.org',ttl:300}
@@ -28,11 +28,11 @@ test('renders a deterministic authoritative zone with SOA and two NS records', (
 test('rejects invalid zones, single nameserver and out-of-zone owners', () => {
   assert.throws(()=>renderZone({...base,zone:'not a domain'}));
   assert.throws(()=>renderZone({...base,nameservers:['ns1.example.org']}));
-  assert.throws(()=>renderZone({...base,records:[{type:'A',name:'attacker.net',value:'203.0.113.10'}]}));
+  assert.throws(()=>renderZone({...base,records:[{type:'A',name:'attacker.net',value:'1.1.1.1'}]}));
 });
 
 test('rejects malformed record data and unsafe text', () => {
-  assert.throws(()=>renderZone({...base,records:[{type:'A',name:'@',value:'127.0.0.1'}]}),/IPv4/);
+  assert.throws(()=>renderZone({...base,records:[{type:'A',name:'@',value:'127.0.0.1'}]}),/public IPv4/);
   assert.throws(()=>renderZone({...base,records:[{type:'MX',name:'@',value:'mail.example.org',priority:-1}]}));
   assert.throws(()=>renderZone({...base,records:[{type:'TXT',name:'@',value:'bad\nrecord'}]}));
   assert.throws(()=>renderZone({...base,records:[{type:'CNAME',name:'www',value:'attacker.net'}]}));
