@@ -42,6 +42,8 @@ export function parseKdigSoa(output){
 }
 export function createAuthorityServer({env=process.env,activate=activateSignedZone,runCommand,resolveSoa}={}){
   const command=runCommand||((cmd,args)=>execFileAsync(cmd,args,{timeout:15000,windowsHide:true,maxBuffer:1024*1024}));
+  let activationQueue=Promise.resolve();
+  let pendingActivations=0;
   const query=resolveSoa||async zone=>{
     const result=await command(env.KDIG_PATH||'kdig',['+norecurse','@'+(env.EDGE_DNS_QUERY_SERVER||'knot-authority'),zone,'SOA']);
     return parseKdigSoa(result?.stdout||result);
@@ -67,9 +69,14 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
     let publicKey;
     try{publicKey=createPublicKey(Buffer.from(env.EDGE_DNS_PUBLIC_KEY_B64,'base64').toString('utf8'));if(publicKey.asymmetricKeyType!=='ed25519')throw new Error('Ed25519 public key required');}
     catch{return json(res,503,{ok:false,error:'invalid_public_key_configuration'});}
+    if(pendingActivations>=100)return json(res,429,{ok:false,error:'activation_queue_full'});
+    pendingActivations++;
     let result;
-    try{result=await activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query});}
+    const operation=activationQueue.then(()=>activate({zone:payload.zone,envelope:payload.envelope,publicKey,zoneFile,knotcPath:env.KNOTC_PATH||'knotc',runCommand:command,resolveSoa:query}));
+    activationQueue=operation.then(()=>undefined,()=>undefined);
+    try{result=await operation;}
     catch(error){result={activated:false,reason:'authority_activation_error',detail:error instanceof Error?error.message:'unknown error'};}
+    finally{pendingActivations--;}
     const audit={at:new Date().toISOString(),zone:zoneName,tenantId:payload.zone.tenantId||null,revision:payload.zone.revision||null,serial:payload.zone.serial||null,result};
     try{
       await fs.mkdir(root,{recursive:true,mode:0o700});
