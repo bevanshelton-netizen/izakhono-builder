@@ -807,11 +807,11 @@ export function createEduBuildApi(dependencies) {
         if (!course) return json({ ok: false, error: 'Course not found for this student.' }, 404);
         for (const module of course.modules ?? []) {
           for (const lesson of module.lessons ?? []) {
-            if (!lesson.contentObjectKey) continue;
+            if (!lesson.hasLegacyContent) continue;
             if (typeof dependencies.services?.createLessonContentRead === 'function') {
               const access = await dependencies.services.createLessonContentRead({
                 principal, tenantId: principal.tenantId,
-                lessonId: lesson.id, objectKey: lesson.contentObjectKey,
+                lessonId: lesson.id,
               });
               lesson.resource = access ? { url: access.url, expiresAt: access.expiresAt } : null;
               lesson.resourceStatus = access ? 'available' : 'unavailable';
@@ -819,7 +819,7 @@ export function createEduBuildApi(dependencies) {
               lesson.resource = null;
               lesson.resourceStatus = 'not_connected';
             }
-            delete lesson.contentObjectKey;
+            delete lesson.hasLegacyContent;
           }
         }
         return json({ ok: true, course });
