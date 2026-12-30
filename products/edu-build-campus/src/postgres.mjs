@@ -672,6 +672,420 @@ export class EduBuildPostgres {
     return dashboard?.releasedResults ?? [];
   }
 
+  async listStaffCourses({ tenantId, userId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const result = await client.query(
+        `SELECT c.id, c.course_code, c.title, c.description, c.course_status,
+                p.programme_code, p.title AS programme_title,
+                array_agg(DISTINCT csa.assignment_role) FILTER (WHERE csa.assignment_role IS NOT NULL) AS assigned_roles
+         FROM edu_build.courses c
+         JOIN edu_build.programmes p
+           ON p.tenant_id = c.tenant_id AND p.id = c.programme_id
+         LEFT JOIN edu_build.course_staff_assignments csa
+           ON csa.tenant_id = c.tenant_id AND csa.course_id = c.id AND csa.staff_user_id = $2
+         LEFT JOIN edu_build.class_groups g
+           ON g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+         WHERE c.tenant_id = $1 AND (csa.id IS NOT NULL OR g.id IS NOT NULL)
+         GROUP BY c.id, p.programme_code, p.title
+         ORDER BY c.title`,
+        [tenantId, userId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
+  async createCourse({ tenantId, actorUserId, programmeCode, courseCode, title, description = null, deliveryMode = 'online' }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.courses
+           (tenant_id, programme_id, course_code, title, description, delivery_mode, created_by)
+         SELECT $1, p.id, $3, $4, $5, $6, $2
+         FROM edu_build.programmes p
+         JOIN edu_build.users actor
+           ON actor.tenant_id = p.tenant_id AND actor.id = $2
+         WHERE p.tenant_id = $1 AND p.programme_code = $7
+           AND actor.role IN ('programme_manager','administrator')
+         RETURNING id, programme_id, course_code, title, course_status, delivery_mode`,
+        [tenantId, actorUserId, courseCode, title, description, deliveryMode, programmeCode],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async assignCourseStaff({ tenantId, actorUserId, courseId, staffUserId, assignmentRole }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.course_staff_assignments
+           (tenant_id, course_id, staff_user_id, assignment_role, assigned_by)
+         SELECT $1, c.id, staff.id, $4, $2
+         FROM edu_build.courses c
+         JOIN edu_build.users actor
+           ON actor.tenant_id = c.tenant_id AND actor.id = $2
+         JOIN edu_build.users staff
+           ON staff.tenant_id = c.tenant_id AND staff.id = $3 AND staff.account_status = 'active'
+         WHERE c.tenant_id = $1 AND c.id = $5
+           AND actor.role IN ('programme_manager','administrator')
+         ON CONFLICT (tenant_id, course_id, staff_user_id, assignment_role) DO NOTHING
+         RETURNING id, course_id, staff_user_id, assignment_role, assigned_at`,
+        [tenantId, actorUserId, staffUserId, assignmentRole, courseId],
+      );
+      if (result.rows?.[0]) return result.rows[0];
+      const existing = await client.query(
+        `SELECT id, course_id, staff_user_id, assignment_role, assigned_at
+         FROM edu_build.course_staff_assignments
+         WHERE tenant_id = $1 AND course_id = $2 AND staff_user_id = $3 AND assignment_role = $4`,
+        [tenantId, courseId, staffUserId, assignmentRole],
+      );
+      return existing.rows?.[0] ?? null;
+    });
+  }
+
+  async createCourseModule({ tenantId, actorUserId, courseId, moduleCode, title, summary = null, sortOrder = 0 }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.course_modules
+           (tenant_id, course_id, module_code, title, summary, sort_order, created_by)
+         SELECT $1, c.id, $4, $5, $6, $7, $2
+         FROM edu_build.courses c
+         JOIN edu_build.users actor ON actor.tenant_id = c.tenant_id AND actor.id = $2
+         WHERE c.tenant_id = $1 AND c.id = $3
+           AND (
+             actor.role IN ('programme_manager','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a
+               WHERE a.tenant_id = c.tenant_id AND a.course_id = c.id
+                 AND a.staff_user_id = $2 AND a.assignment_role = 'lecturer'
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+             )
+           )
+         RETURNING id, course_id, module_code, title, summary, sort_order`,
+        [tenantId, actorUserId, courseId, moduleCode, title, summary, sortOrder],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async createLesson({
+    tenantId, actorUserId, moduleId, lessonCode, title, lessonType,
+    contentJson = null, contentObjectKey = null, durationSeconds = null,
+    sortOrder = 0, isRequired = true,
+  }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.lessons
+           (tenant_id, module_id, lesson_code, title, lesson_type, content_json,
+            content_object_key, duration_seconds, sort_order, is_required, created_by)
+         SELECT $1, m.id, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $2
+         FROM edu_build.course_modules m
+         JOIN edu_build.courses c ON c.tenant_id = m.tenant_id AND c.id = m.course_id
+         JOIN edu_build.users actor ON actor.tenant_id = c.tenant_id AND actor.id = $2
+         WHERE m.tenant_id = $1 AND m.id = $3
+           AND (
+             actor.role IN ('programme_manager','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a
+               WHERE a.tenant_id = c.tenant_id AND a.course_id = c.id
+                 AND a.staff_user_id = $2 AND a.assignment_role = 'lecturer'
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+             )
+           )
+         RETURNING id, module_id, lesson_code, title, lesson_type, lesson_status`,
+        [tenantId, actorUserId, moduleId, lessonCode, title, lessonType,
+          contentJson === null ? null : JSON.stringify(contentJson), contentObjectKey,
+          durationSeconds, sortOrder, isRequired],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async publishCourse({ tenantId, actorUserId, courseId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.courses c
+         SET course_status = 'published', quality_approved_by = $2,
+             quality_approved_at = now(), published_at = now(), updated_at = now()
+         FROM edu_build.users actor
+         WHERE c.tenant_id = $1 AND c.id = $3
+           AND actor.tenant_id = c.tenant_id AND actor.id = $2
+           AND actor.role IN ('quality_assurance','administrator')
+         RETURNING c.id, c.course_code, c.course_status, c.published_at`,
+        [tenantId, actorUserId, courseId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async publishLesson({ tenantId, actorUserId, lessonId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.lessons l
+         SET lesson_status = 'published', published_by = $2, published_at = now(), updated_at = now()
+         FROM edu_build.users actor
+         WHERE l.tenant_id = $1 AND l.id = $3
+           AND actor.tenant_id = l.tenant_id AND actor.id = $2
+           AND actor.role IN ('quality_assurance','administrator')
+         RETURNING l.id, l.lesson_code, l.lesson_status, l.published_at`,
+        [tenantId, actorUserId, lessonId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async createAssignment({
+    tenantId, actorUserId, courseId, assignmentCode, title, instructions = null,
+    instructionsObjectKey = null, dueAt = null, maxScore, maxAttempts = 1,
+    allowLateSubmissions = false, lateDeadline = null, moderationRequired = true,
+  }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.assignments
+           (tenant_id, course_id, assignment_code, title, instructions,
+            instructions_object_key, due_at, max_score, max_attempts,
+            allow_late_submissions, late_deadline, moderation_required, created_by)
+         SELECT $1, c.id, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $2
+         FROM edu_build.courses c
+         JOIN edu_build.users actor ON actor.tenant_id = c.tenant_id AND actor.id = $2
+         WHERE c.tenant_id = $1 AND c.id = $3 AND c.course_status = 'published'
+           AND (
+             actor.role IN ('programme_manager','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a
+               WHERE a.tenant_id = c.tenant_id AND a.course_id = c.id
+                 AND a.staff_user_id = $2 AND a.assignment_role = 'lecturer'
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+             )
+           )
+         RETURNING id, course_id, assignment_code, title, assignment_status, max_score, max_attempts`,
+        [tenantId, actorUserId, courseId, assignmentCode, title, instructions,
+          instructionsObjectKey, dueAt, maxScore, maxAttempts, allowLateSubmissions,
+          lateDeadline, moderationRequired],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async publishAssignment({ tenantId, actorUserId, assignmentId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.assignments a
+         SET assignment_status = 'published', approved_by = $2,
+             approved_at = now(), published_at = now(), updated_at = now()
+         FROM edu_build.users actor
+         WHERE a.tenant_id = $1 AND a.id = $3
+           AND actor.tenant_id = a.tenant_id AND actor.id = $2
+           AND actor.role IN ('quality_assurance','administrator')
+         RETURNING a.id, a.assignment_code, a.assignment_status, a.published_at`,
+        [tenantId, actorUserId, assignmentId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async createClassGroup({ tenantId, actorUserId, courseId, groupCode, leadLecturerUserId, startDate = null, endDate = null }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.class_groups
+           (tenant_id, course_id, group_code, lead_lecturer_user_id, start_date, end_date)
+         SELECT $1, c.id, $4, lead.id, $5, $6
+         FROM edu_build.courses c
+         JOIN edu_build.users actor ON actor.tenant_id = c.tenant_id AND actor.id = $2
+         JOIN edu_build.users lead ON lead.tenant_id = c.tenant_id AND lead.id = $3 AND lead.role IN ('lecturer','programme_manager','administrator')
+         WHERE c.tenant_id = $1 AND c.id = $7
+           AND (actor.role IN ('programme_manager','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a
+               WHERE a.tenant_id = c.tenant_id AND a.course_id = c.id
+                 AND a.staff_user_id = $2 AND a.assignment_role = 'lecturer'
+             ))
+         RETURNING id, course_id, group_code, lead_lecturer_user_id, group_status`,
+        [tenantId, actorUserId, leadLecturerUserId, groupCode, startDate, endDate, courseId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async addStudentToClassGroup({ tenantId, actorUserId, classGroupId, studentId, enrolmentId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.class_memberships
+           (tenant_id, class_group_id, student_id, enrolment_id, membership_status, added_by)
+         SELECT $1, g.id, s.id, e.id, 'invited', $2
+         FROM edu_build.class_groups g
+         JOIN edu_build.students s ON s.tenant_id = g.tenant_id AND s.id = $4
+         JOIN edu_build.enrolments e ON e.tenant_id = g.tenant_id AND e.id = $5 AND e.student_id = s.id
+         JOIN edu_build.users actor ON actor.tenant_id = g.tenant_id AND actor.id = $2
+         WHERE g.tenant_id = $1 AND g.id = $3
+           AND actor.role IN ('programme_manager','registrar','administrator')
+         ON CONFLICT (tenant_id, class_group_id, student_id) DO NOTHING
+         RETURNING id, class_group_id, student_id, enrolment_id, membership_status`,
+        [tenantId, actorUserId, classGroupId, studentId, enrolmentId],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async listStaffSubmissions({ tenantId, userId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
+      const result = await client.query(
+        `SELECT s.id, s.assignment_id, s.attempt_number, s.submission_text,
+                s.submission_status, s.submitted_at, s.score, s.feedback,
+                a.assignment_code, a.title AS assignment_title, a.max_score,
+                c.course_code, c.title AS course_title,
+                st.student_number, u.display_name AS student_name
+         FROM edu_build.assessment_submissions s
+         JOIN edu_build.assignments a ON a.tenant_id = s.tenant_id AND a.id = s.assignment_id
+         JOIN edu_build.courses c ON c.tenant_id = a.tenant_id AND c.id = a.course_id
+         JOIN edu_build.students st ON st.tenant_id = s.tenant_id AND st.id = s.student_id
+         JOIN edu_build.users u ON u.tenant_id = st.tenant_id AND u.id = st.user_id
+         WHERE s.tenant_id = $1
+           AND s.submission_status IN ('submitted','under_review','marked','moderated','returned')
+           AND (
+             EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments a2
+               WHERE a2.tenant_id = c.tenant_id AND a2.course_id = c.id
+                 AND a2.staff_user_id = $2 AND a2.assignment_role IN ('lecturer','assessor','moderator')
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.users actor
+               WHERE actor.tenant_id = c.tenant_id AND actor.id = $2
+                 AND actor.role IN ('quality_assurance','administrator')
+             )
+           )
+         ORDER BY s.submitted_at DESC
+         LIMIT 100`,
+        [tenantId, userId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
+  async markAssessmentSubmission({ tenantId, actorUserId, submissionId, score, feedback = null }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.assessment_submissions s
+         SET submission_status = 'marked', score = $4, feedback = $5,
+             marked_by = $2, marked_at = now(), updated_at = now()
+         FROM edu_build.assignments a, edu_build.users actor
+         WHERE s.tenant_id = $1 AND s.id = $3 AND s.assignment_id = a.id
+           AND a.tenant_id = s.tenant_id
+           AND actor.tenant_id = s.tenant_id AND actor.id = $2
+           AND s.submission_status IN ('submitted','under_review','returned')
+           AND (
+             actor.role = 'administrator'
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments csa
+               WHERE csa.tenant_id = a.tenant_id AND csa.course_id = a.course_id
+                 AND csa.staff_user_id = $2 AND csa.assignment_role IN ('lecturer','assessor')
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = a.tenant_id AND g.course_id = a.course_id AND g.lead_lecturer_user_id = $2
+             )
+           )
+         RETURNING s.id, s.submission_status, s.score, s.feedback, s.marked_at`,
+        [tenantId, actorUserId, submissionId, score, feedback],
+      );
+      const row = result.rows?.[0];
+      if (row) {
+        await client.query(
+          `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, occurred_at, event_data)
+           VALUES ($1,$2,'assessment.marked','assessment_submission',$3,now(),$4::jsonb)`,
+          [tenantId, actorUserId, row.id, JSON.stringify({ score })],
+        );
+      }
+      return row ?? null;
+    });
+  }
+
+  async moderateAssessmentSubmission({ tenantId, actorUserId, submissionId, decision, comments = null }) {
+    if (!['approved','returned'].includes(decision)) {
+      throw new EduBuildDataError('Moderation decision is invalid.', 400, 'MODERATION_DECISION_INVALID');
+    }
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const target = await client.query(
+        `SELECT s.id FROM edu_build.assessment_submissions s
+         JOIN edu_build.assignments a ON a.tenant_id = s.tenant_id AND a.id = s.assignment_id
+         JOIN edu_build.users actor ON actor.tenant_id = s.tenant_id AND actor.id = $2
+         WHERE s.tenant_id = $1 AND s.id = $3 AND s.submission_status = 'marked'
+           AND (
+             actor.role IN ('quality_assurance','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments csa
+               WHERE csa.tenant_id = a.tenant_id AND csa.course_id = a.course_id
+                 AND csa.staff_user_id = $2 AND csa.assignment_role = 'moderator'
+             )
+           )`,
+        [tenantId, actorUserId, submissionId],
+      );
+      if (!target.rows?.[0]) return null;
+      const status = decision === 'approved' ? 'moderated' : 'returned';
+      const updated = await client.query(
+        `UPDATE edu_build.assessment_submissions
+         SET submission_status = $4, moderated_by = $2, moderated_at = now(), updated_at = now()
+         WHERE tenant_id = $1 AND id = $3 AND submission_status = 'marked'
+         RETURNING id, submission_status, score, moderated_at`,
+        [tenantId, actorUserId, submissionId, status],
+      );
+      const row = updated.rows?.[0];
+      if (!row) return null;
+      await client.query(
+        `INSERT INTO edu_build.assessment_moderation_events
+         (tenant_id, submission_id, moderator_user_id, moderation_decision, comments)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [tenantId, submissionId, actorUserId, decision, comments],
+      );
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+         (tenant_id, actor_user_id, event_type, entity_type, entity_id, occurred_at, event_data)
+         VALUES ($1,$2,'assessment.moderated','assessment_submission',$3,now(),$4::jsonb)`,
+        [tenantId, actorUserId, submissionId, JSON.stringify({ decision })],
+      );
+      return row;
+    });
+  }
+
+  async releaseAssessmentResult({ tenantId, actorUserId, submissionId }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `UPDATE edu_build.assessment_submissions s
+         SET submission_status = 'released', released_at = now(), updated_at = now()
+         FROM edu_build.assignments a, edu_build.users actor
+         WHERE s.tenant_id = $1 AND s.id = $3 AND s.assignment_id = a.id
+           AND a.tenant_id = s.tenant_id
+           AND actor.tenant_id = s.tenant_id AND actor.id = $2
+           AND actor.role IN ('quality_assurance','registrar','administrator')
+           AND s.submission_status IN ('marked','moderated')
+           AND (a.moderation_required = false OR s.submission_status = 'moderated')
+         RETURNING s.id, s.submission_status, s.score, s.released_at`,
+        [tenantId, actorUserId, submissionId],
+      );
+      const row = result.rows?.[0];
+      if (row) {
+        await client.query(
+          `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, occurred_at, event_data)
+           VALUES ($1,$2,'assessment.result_released','assessment_submission',$3,now(),'{}'::jsonb)`,
+          [tenantId, actorUserId, row.id],
+        );
+      }
+      return row ?? null;
+    });
+  }
+
   async listPublicCatalogue(tenantId) {
     return this.withTenantContext({ tenantId }, async (client) => {
       const result = await client.query(
