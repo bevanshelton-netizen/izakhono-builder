@@ -352,7 +352,6 @@ export function createEduBuildApi(dependencies) {
         if (typeof dependencies.database.listStaffCourses !== 'function') {
           return json({ ok: false, error: 'Staff course workspace is not connected.' }, 503);
         }
-        if (typeof dependencies.database.listStaffCourses !== 'function') return json({ ok: false, error: 'Staff course workspace is not connected.' }, 503);
         const courses = await dependencies.database.listStaffCourses({
           tenantId: principal.tenantId, userId: principal.userId,
         });
@@ -566,7 +565,6 @@ export function createEduBuildApi(dependencies) {
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/assessments/submissions') {
         const principal = await principalFor(request, dependencies);
         assertAnyPermission(principal, ['assessment:read:assigned', 'assessment:moderate:assigned', 'assessment:moderate']);
-        if (typeof dependencies.database.listStaffSubmissions !== 'function') return json({ ok: false, error: 'Assessment workspace is not connected.' }, 503);
         if (typeof dependencies.database.listStaffSubmissions !== 'function') return json({ ok: false, error: 'Assessment workspace is not connected.' }, 503);
         const submissions = await dependencies.database.listStaffSubmissions({
           tenantId: principal.tenantId, userId: principal.userId,
