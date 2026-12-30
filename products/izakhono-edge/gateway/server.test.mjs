@@ -58,8 +58,8 @@ test('wildcard host and explicit path routes select only the configured service'
     })});
     let r=await fetch(edge.base+'/home',{headers:{host:'tenant.example.test'}});
     assert.equal(r.status,200); assert.equal(await r.text(),'origin:/home');
-    r=await fetch(edge.base+'/api/contact',{headers:{host:'tenant.example.test'}});
-    assert.equal(r.status,200); assert.equal(await r.text(),'contact:/api/contact');
+    r=await fetch(edge.base+'/api/contact?source=site',{headers:{host:'tenant.example.test'}});
+    assert.equal(r.status,200); assert.equal(await r.text(),'contact:/api/contact?source=site');
   } finally {
     if(edge) await stop(edge.child);
     await Promise.all([new Promise(resolve=>origin.close(resolve)),new Promise(resolve=>contact.close(resolve))]);
