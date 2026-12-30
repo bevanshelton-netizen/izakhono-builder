@@ -3,6 +3,7 @@ import type { PaymentProvider } from './providers/types';
 import { assertPaymentAllowed, selectProvider, type MerchantOnboardingStatus, type ProviderRoute } from './routing';
 import { getMerchantControlCentre } from './merchant-control-centre';
 import { renderMerchantDashboard } from './merchant-dashboard';
+import { renderDeviceDashboard, DEVICE_MANIFEST, DEVICE_ICON, DEVICE_SERVICE_WORKER } from './device-dashboard.js';
 import { authenticateMerchant } from './auth';
 import { authenticateSession, createSession, readSessionCookie, sessionCookie, clearSessionCookie } from './session';
 import { invoiceApi, invoicePublicPage, linkInvoicePayment, attachInvoicePayment } from './invoice-api';
@@ -14,6 +15,8 @@ const json=(data:unknown,status=200,extra:Record<string,string>={})=>new Respons
 const id=(p:string)=>`${p}_${crypto.randomUUID()}`; const now=()=>new Date().toISOString();
 const money=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?Math.round(n*100)/100:null};
 const clean=(v:unknown,max=200)=>String(v??'').trim().slice(0,max);
+const pageNonce=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+const pageCsp=(nonce:string)=>`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'`;
 const esc=(v:unknown)=>clean(v,1000).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 async function body(req:Request){try{return await req.json() as Record<string,unknown>}catch{return null}}
 async function auth(req:Request,env:Env){if(env.PAY_API_KEY&&req.headers.get('authorization')===`Bearer ${env.PAY_API_KEY}`)return true;return !!(env.DB&&await authenticateMerchant(req,env.DB))}
@@ -24,6 +27,10 @@ function checkout(title:string,amount:number,currency:string,token:string){retur
 export default {async fetch(req:Request,env:Env):Promise<Response>{
  const url=new URL(req.url),path=url.pathname;
  if(req.method==='GET'&&path==='/health')return json({ok:true,service:'izakhono-pay-v1',ownedFirst:true,providerReplaceable:true,regulatedPartnerBoundary:true});
+ if(req.method==='GET'&&path==='/devices'){const nonce=pageNonce();return new Response(renderDeviceDashboard(nonce),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','permissions-policy':'camera=(), microphone=(), geolocation=()','content-security-policy':pageCsp(nonce)}});}
+ if(req.method==='GET'&&path==='/device.webmanifest')return json(DEVICE_MANIFEST,200,{'content-type':'application/manifest+json; charset=utf-8'});
+ if(req.method==='GET'&&path==='/device-icon.svg')return new Response(DEVICE_ICON,{headers:{'content-type':'image/svg+xml; charset=utf-8','cache-control':'public, max-age=86400','x-content-type-options':'nosniff'}});
+ if(req.method==='GET'&&path==='/device-sw.js')return new Response(DEVICE_SERVICE_WORKER,{headers:{'content-type':'application/javascript; charset=utf-8','cache-control':'no-cache','service-worker-allowed':'/','x-content-type-options':'nosniff'}});
  if(!env.DB)return json({error:'database_not_configured'},503);
  const publicInvoice=path.match(/^\/invoice\/([^/]+)$/);
  if(req.method==='GET'&&publicInvoice)return invoicePublicPage(req,env,publicInvoice[1]);
