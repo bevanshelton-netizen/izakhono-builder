@@ -10,6 +10,9 @@ export function validateZoneBundle(zone) {
   if (typeof zone.tenantId !== 'string' || !ID.test(zone.tenantId)) errors.push('tenantId is invalid');
   if (!Number.isSafeInteger(zone.revision) || zone.revision < 1) errors.push('revision must be a positive safe integer');
   if (typeof zone.createdAt !== 'string' || Number.isNaN(Date.parse(zone.createdAt))) errors.push('createdAt must be a valid timestamp');
+  if (typeof zone.ownershipVerifiedAt !== 'string' || Number.isNaN(Date.parse(zone.ownershipVerifiedAt))) errors.push('ownershipVerifiedAt must be a verified timestamp');
+  if (typeof zone.ownershipProofId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(zone.ownershipProofId)) errors.push('ownershipProofId must identify a verified ownership challenge');
+  if (typeof zone.zone !== 'string' || zone.zone !== zone.zone.toLowerCase() || zone.zone.endsWith('.')) errors.push('zone must be a canonical lowercase domain');
   try { renderZone(zone); } catch (error) { errors.push(error instanceof Error ? error.message : 'zone rendering validation failed'); }
   return { valid: errors.length === 0, errors };
 }
