@@ -116,6 +116,7 @@ create table if not exists edu_build.applications (
   tenant_id uuid not null,
   application_number text not null,
   applicant_user_id uuid,
+  assigned_admissions_user_id uuid,
   applicant_email text not null,
   applicant_name text not null,
   programme_id uuid not null,
@@ -129,6 +130,8 @@ create table if not exists edu_build.applications (
   decision_at timestamptz,
   decision_by uuid,
   decision_reason text,
+  privacy_notice_version text,
+  privacy_acknowledged_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (tenant_id, application_number),
@@ -137,6 +140,13 @@ create table if not exists edu_build.applications (
     references edu_build.programmes (tenant_id, id),
   foreign key (tenant_id, applicant_user_id)
     references edu_build.users (tenant_id, id),
+  foreign key (tenant_id, assigned_admissions_user_id)
+    references edu_build.users (tenant_id, id),
+  check (
+    (privacy_notice_version is null and privacy_acknowledged_at is null)
+    or
+    (privacy_notice_version is not null and privacy_acknowledged_at is not null)
+  ),
   foreign key (tenant_id, decision_by)
     references edu_build.users (tenant_id, id)
 );
