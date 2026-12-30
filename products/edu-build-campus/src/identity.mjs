@@ -15,7 +15,7 @@ const ROLES = new Set([
 
 const ROLE_PERMISSIONS = Object.freeze({
   applicant: ['application:read:self', 'application:withdraw:self', 'document:read:self', 'document:upload:self'],
-  student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'assessment:read:self', 'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self'],
+  student: ['profile:read:self', 'enrolment:read:self', 'learning:access', 'assessment:submit', 'assessment:read:self', 'document:read:self', 'document:upload:self', 'support:create:self', 'finance:read:self', 'finance:pay:self'],
   lecturer: ['class:read:assigned', 'learning:manage:assigned', 'course:manage:assigned', 'lesson:manage:assigned', 'assignment:manage:assigned', 'progress:read:assigned', 'assessment:read:assigned', 'assessment:grade:assigned'],
   assessor: ['assessment:read:assigned', 'assessment:grade:assigned', 'assessment:moderate:assigned'],
   academic_advisor: ['student:read:assigned', 'progress:read:assigned', 'support:manage:assigned'],
