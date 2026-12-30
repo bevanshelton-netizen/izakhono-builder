@@ -44,6 +44,7 @@ function renderLesson(lesson) {
     link.href = lesson.resource.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+    link.referrerPolicy = 'no-referrer';
     article.append(link);
   } else if (lesson.resourceStatus === 'not_connected') {
     article.append(make('p', 'course-resource-note', 'This private learning resource is not connected yet.'));
