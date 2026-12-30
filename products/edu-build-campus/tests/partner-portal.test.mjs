@@ -7,6 +7,10 @@ import {
   listPartnerSites,
   listPartnerMembers,
   proposePartnerSite,
+  invitePartnerUser,
+  claimPartnerInvitation,
+  activatePartnerMembership,
+  listPendingPartnerMemberships,
 } from '../src/partner-portal.mjs';
 
 const admin = { userId: 'partner-admin-user', tenantId: 'tenant-a', role: 'workplace_partner_admin' };
@@ -93,4 +97,107 @@ test('partner site list is limited to site-management roles', async () => {
     listPartnerSites({ principal: mentor, tenantId: 'tenant-a', repository }),
     (error) => error.code === 'ROLE_PERMISSION_DENIED',
   );
+});
+
+test('partner administrator sends a one-time invitation without receiving the raw token', async () => {
+  let stored;
+  let delivered;
+  const repository = {
+    async createPartnerInvitation(input) {
+      stored = input;
+      return { id: 'invite-1', partnerName: 'Approved Employer', expiresAt: input.expiresAt };
+    },
+  };
+  const result = await invitePartnerUser({
+    principal: admin, tenantId: 'tenant-a', email: ' Mentor@Example.com ',
+    partnerRole: 'workplace_mentor', repository, publicOrigin: 'https://campus.edubuild.invalid',
+    deliverInvitation: async (input) => { delivered = input; },
+    clock: () => new Date('2026-12-30T12:00:00.000Z'),
+  });
+  assert.equal(result.invitedEmail, 'mentor@example.com');
+  assert.equal(result.deliveryStatus, 'sent');
+  assert.equal('token' in result, false);
+  assert.equal(stored.email, 'mentor@example.com');
+  assert.equal(stored.partnerRole, 'workplace_mentor');
+  assert.equal(stored.tokenHash.length, 64);
+  assert.match(delivered.invitationUrl, /^https:\/\/campus\.edubuild\.invalid\/partner-invite\.html#tenant=tenant-a&token=/);
+});
+
+test('partner invitation delivery failure revokes the pending invitation', async () => {
+  let revoked = null;
+  const repository = {
+    async createPartnerInvitation(input) { return { id: 'invite-2', partnerName: 'Approved Employer', expiresAt: input.expiresAt }; },
+    async revokePartnerInvitation(input) { revoked = input; },
+  };
+  await assert.rejects(
+    invitePartnerUser({
+      principal: admin, tenantId: 'tenant-a', email: 'mentor@example.com',
+      partnerRole: 'workplace_mentor', repository, publicOrigin: 'https://campus.edubuild.invalid',
+      deliverInvitation: async () => { throw new Error('mail unavailable'); },
+    }),
+    (error) => error.code === 'PARTNER_INVITATION_DELIVERY_FAILED',
+  );
+  assert.equal(revoked.invitationId, 'invite-2');
+});
+
+test('partner coordinators cannot invite organisation users', async () => {
+  const repository = { async createPartnerInvitation() { throw new Error('must not run'); } };
+  await assert.rejects(
+    invitePartnerUser({
+      principal: coordinator, tenantId: 'tenant-a', email: 'mentor@example.com',
+      partnerRole: 'workplace_mentor', repository, publicOrigin: 'https://campus.edubuild.invalid',
+      deliverInvitation: async () => {},
+    }),
+    (error) => error.code === 'PARTNER_ADMIN_REQUIRED',
+  );
+});
+
+test('partner invitation claim requires a matching verified Registry identity', async () => {
+  let claim;
+  const repository = { async claimPartnerInvitation(input) { claim = input; return { membershipStatus: 'invited' }; } };
+  const result = await claimPartnerInvitation({
+    request: new Request('https://campus.edubuild.invalid/api/claim'),
+    tenantId: 'tenant-a', token: 'a'.repeat(43), systemActorUserId: 'system-actor',
+    sessionVerifier: { async verifySession() { return { active: true, tenantId: 'tenant-a', subjectId: 'registry-subject-1' }; } },
+    registryDirectory: { async findVerifiedProfile() { return { email: 'mentor@example.com', emailVerified: true, displayName: 'Mentor Person' }; } },
+    repository,
+    clock: () => new Date('2026-12-30T12:00:00.000Z'),
+  });
+  assert.equal(result.membershipStatus, 'invited');
+  assert.equal(claim.identitySubject, 'registry-subject-1');
+  assert.equal(claim.email, 'mentor@example.com');
+  assert.equal(claim.tokenHash.length, 64);
+  assert.equal(claim.systemActorUserId, undefined);
+});
+
+test('partner invitation claim rejects tenant mismatch and unverified email', async () => {
+  const repository = { async claimPartnerInvitation() { throw new Error('must not run'); } };
+  await assert.rejects(
+    claimPartnerInvitation({
+      request: new Request('https://campus.edubuild.invalid/api/claim'),
+      tenantId: 'tenant-b', token: 'a'.repeat(43), systemActorUserId: 'system-actor',
+      sessionVerifier: { async verifySession() { return { active: true, tenantId: 'tenant-a', subjectId: 'registry-subject-1' }; } },
+      registryDirectory: { async findVerifiedProfile() { return { email: 'mentor@example.com', emailVerified: true, displayName: 'Mentor' }; } },
+      repository,
+    }),
+    (error) => error.code === 'PARTNER_INVITATION_TENANT_MISMATCH',
+  );
+});
+
+test('institutional partner membership queue and activation require delegated permissions', async () => {
+  const calls = [];
+  const repository = {
+    async listPendingPartnerMemberships(input) { calls.push(input); return [{ membership_id: 'm-1' }]; },
+    async activatePartnerMembership(input) { calls.push(input); return { membershipStatus: 'active' }; },
+  };
+  const institutionAdmin = { userId: 'institution-admin', tenantId: 'tenant-a', role: 'administrator' };
+  const pending = await listPendingPartnerMemberships({ principal: institutionAdmin, tenantId: 'tenant-a', repository });
+  const activated = await activatePartnerMembership({
+    principal: institutionAdmin, tenantId: 'tenant-a', membershipId: 'm-1', repository,
+    clock: () => new Date('2026-12-30T12:00:00.000Z'),
+  });
+  assert.equal(pending.length, 1);
+  assert.equal(activated.membershipStatus, 'active');
+  assert.equal(calls[0].actorUserId, institutionAdmin.userId);
+  assert.equal(calls[1].actorUserId, institutionAdmin.userId);
 });
