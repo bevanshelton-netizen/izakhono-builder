@@ -10,6 +10,8 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `GET /api/edu-build/v1/me` — returns the authenticated institutional user ID, institution and EDU-BUILD role.
 - `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
 - `POST /api/edu-build/v1/staff/applications/:id/decision` — role-gated, same-origin, idempotency-key protected; requires a valid decision and reason and calls the injected audited service.
+- `POST /api/edu-build/v1/me/applications/:id/documents` — same-origin raw PDF/JPEG/PNG upload, streamed with a 10 MB cap and delegated to the mandatory scan/private-storage/document service.
+- `GET /api/edu-build/v1/me/documents/:documentId` — returns a short-lived private read result only after the document service checks applicant/student ownership or assigned admissions-staff permission.
 - `POST /api/edu-build/v1/applications` — implemented behind a disabled-by-default feature gate. It remains unavailable until an approved privacy notice version, rate limiter and transactional application service are injected. When enabled it requires same-origin, consent acknowledgement, an idempotency key and validated application fields.
 
 ## Planned routes (not yet implemented)
@@ -18,7 +20,6 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/applications/:id/submit` — submit after required fields and document metadata pass validation.
 - `GET /api/edu-build/v1/me/dashboard` — own progress, timetable, notices, finance summary and support counts.
 - `GET /api/edu-build/v1/me/enrolments` — own enrolments only.
-- `GET /api/edu-build/v1/me/documents/:documentId` — short-lived private object access after ownership and purpose checks.
 - `POST /api/edu-build/v1/staff/students/:id/activate` — registry activation and student-number issuance; idempotent.
 - `GET /api/edu-build/v1/staff/students/:id` — role- and assignment-gated record access.
 
@@ -36,6 +37,17 @@ The actual Registry issuer, JWKS source and FORTRESS revocation adapter must be 
 ## PostgreSQL adapter contract
 
 The adapter opens a transaction per operation, then sets `app.tenant_id` and `app.user_id` using parameterised transaction-local `set_config` calls. All SQL is parameterised. The database role is server-only and never exposed to browsers. Public catalogue SQL returns only published rows with publication evidence; regulated offerings additionally require verified programme approval. Internal evidence object keys are never returned.
+
+## Private document contract
+
+- The object bucket must be provisioned as private by IZAKHONO PROVISIONER; the adapter refuses to start without the private-bucket assertion.
+- Object storage uses the native S3 SigV4 protocol against IZAKHONO MinIO, with server-side encryption requested and HTTPS required outside loopback development.
+- Uploads accept PDF/JPEG/PNG only, check file signatures and a 10 MB maximum, and require a clean malware scan.
+- The application must belong to the authenticated applicant/student and have a recorded privacy notice acknowledgement.
+- Document metadata and audit events are committed together in the tenant transaction. If metadata persistence fails after upload, the object is deleted; storage reconciliation must still handle exceptional orphan cleanup.
+- Private reads require self-ownership or assigned admissions-staff authority and produce a signed URL limited to five minutes. Permanent/public object URLs are never stored or returned.
+
+The MinIO credentials, private-bucket policy and malware scanner remain injected infrastructure dependencies and are not connected in this source-only branch.
 
 ## Required API behavior
 
