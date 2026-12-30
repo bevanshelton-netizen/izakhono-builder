@@ -252,7 +252,29 @@ function renderCourseActions(root, course, modules, assignments, cohorts) {
     const row = node('div', 'staff-lesson-row');
     row.append(node('span', '', cohort.group_code));
     row.append(node('small', 'student-status-pill', cohort.group_status));
+    if (cohort.group_status === 'planned' && canAuthor()) {
+      row.append(button('Open cohort', async () => {
+        await post('/staff/cohorts/' + encodeURIComponent(cohort.id) + '/open', {});
+        showMessage('Cohort opened.');
+        await loadCourse(course.id);
+      }));
+    }
     root.append(row);
+    for (const membership of cohort.memberships ?? []) {
+      const memberRow = node('div', 'staff-lesson-row staff-member-row');
+      memberRow.append(node('span', '', membership.student_name + ' · ' + membership.student_number));
+      memberRow.append(node('small', 'student-status-pill', membership.membership_status));
+      if (membership.membership_status === 'invited'
+        && ['programme_manager','registrar','administrator'].includes(principal?.role)) {
+        memberRow.append(button('Activate membership', async () => {
+          await post('/staff/cohorts/' + encodeURIComponent(cohort.id) + '/memberships/'
+            + encodeURIComponent(membership.id) + '/activate', {});
+          showMessage('Student membership activated.');
+          await loadCourse(course.id);
+        }));
+      }
+      root.append(memberRow);
+    }
     if (['programme_manager','registrar','administrator'].includes(principal?.role)) {
       const membershipForm = formWithFields('staff-form staff-nested-form', [
         field('Student record ID', 'student_id', '', 'text', true),
@@ -263,6 +285,7 @@ function renderCourseActions(root, course, modules, assignments, cohorts) {
           enrolment_id: value(data, 'enrolment_id'),
         });
         showMessage('Student cohort invitation recorded.');
+        await loadCourse(course.id);
       });
       root.append(membershipForm);
     }
