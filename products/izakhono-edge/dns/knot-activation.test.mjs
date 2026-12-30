@@ -59,9 +59,9 @@ test('configures a TSIG-authenticated independent secondary and verifies its SOA
  const runTransaction=async(cmd,commands)=>{
   transactions.push(commands);
   for(const line of commands){
-   const m=line.match(/^conf-set\\s+(\\S+)\\s+(.+)$/);
+   const m=line.match(/^conf-set\s+(\S+)\s+(.+)$/);
    if(m)config.set(m[1],m[2]);
-   const section=line.match(/^conf-set\\s+(key\\[[^\\]]+\\]|remote\\[[^\\]]+\\]|zone\\[[^\\]]+\\])$/);
+   const section=line.match(/^conf-set\s+(key\[[^\]]+\]|remote\[[^\]]+\]|zone\[[^\]]+\])$/);
    if(section)config.set(section[1],'');
   }
  };
