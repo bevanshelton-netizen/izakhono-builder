@@ -107,7 +107,15 @@ function renderAssignments(assignments) {
       form.append(textarea, button, feedback);
 
       let pendingKey = null;
+      let attemptedText = null;
       const storageKey = 'edu-build-assessment-key:' + assignment.id;
+      textarea.addEventListener('input', () => {
+        if (pendingKey && attemptedText !== null && textarea.value.trim() !== attemptedText) {
+          pendingKey = null;
+          attemptedText = null;
+          try { sessionStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
+        }
+      });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const submissionText = textarea.value.trim();
@@ -122,6 +130,8 @@ function renderAssignments(assignments) {
           pendingKey = newIdempotencyKey();
           try { sessionStorage.setItem(storageKey, pendingKey); } catch { /* keep the key in this page session */ }
         }
+        attemptedText = submissionText;
+        textarea.disabled = true;
         button.disabled = true;
         feedback.textContent = 'Submitting your work…';
         try {
@@ -142,6 +152,7 @@ function renderAssignments(assignments) {
           status.textContent = 'submitted';
           textarea.value = '';
           pendingKey = null;
+          attemptedText = null;
           try { sessionStorage.removeItem(storageKey); } catch { /* nothing to clear */ }
           if (attemptsUsed >= maxAttempts) {
             textarea.disabled = true;
@@ -149,11 +160,13 @@ function renderAssignments(assignments) {
             button.textContent = 'Attempts used';
             feedback.textContent = 'Submission received. You have used all permitted attempts.';
           } else {
+            textarea.disabled = false;
             button.disabled = false;
             button.textContent = 'Submit next attempt';
             feedback.textContent = 'Submission received. You have ' + (maxAttempts - attemptsUsed) + ' attempt(s) remaining.';
           }
         } catch (error) {
+          textarea.disabled = false;
           button.disabled = false;
           feedback.textContent = error.message || 'Submission failed. Your response is still here; retry when ready.';
         }
