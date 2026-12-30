@@ -234,6 +234,9 @@ begin
   if new.placement_status in ('approved','active','completed') and partner_state <> 'approved' then
     raise exception 'Only an approved workplace partner may host an approved placement.';
   end if;
+  if new.placement_status in ('active','completed') and new.mentor_user_id is null then
+    raise exception 'Active workplace placements require an assigned mentor.';
+  end if;
   if new.mentor_user_id is not null then
     select role, account_status into mentor_role, mentor_state
     from edu_build.users
