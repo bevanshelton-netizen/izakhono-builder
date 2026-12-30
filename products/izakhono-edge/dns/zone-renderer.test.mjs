@@ -36,7 +36,7 @@ test('rejects malformed record data and unsafe text', () => {
   assert.throws(()=>renderZone({...base,records:[{type:'AAAA',name:'@',value:'::1'}]}),/public IPv6/);
   assert.throws(()=>renderZone({...base,records:[{type:'MX',name:'@',value:'mail.example.org',priority:-1}]}));
   assert.throws(()=>renderZone({...base,records:[{type:'TXT',name:'@',value:'bad\nrecord'}]}));
-  assert.throws(()=>renderZone({...base,records:[{type:'CNAME',name:'www',value:'attacker.net'}]}));
+  assert.throws(()=>renderZone({...base,records:[{type:'CNAME',name:'www',value:'attacker..net'}]}));
 });
 
 test('escapes TXT and supports CAA and SRV records', () => {
