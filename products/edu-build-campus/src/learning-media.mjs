@@ -134,6 +134,8 @@ export async function createLessonMediaRead({
   if(principal.role==='student') {
     assertPermission(principal,'learning:access');
     if(context.lessonStatus!=='published'||!context.studentHasAccess) throw new EduBuildDataError('Lesson media is not available to this student.',403,'LESSON_MEDIA_ACCESS_DENIED');
+  } else if (['programme_manager','administrator'].includes(principal.role)) {
+    assertPermission(principal,'course:manage');
   } else {
     assertAssignedToPrincipal(principal,context.assignedStaffUserIds,'course:manage:assigned');
   }
