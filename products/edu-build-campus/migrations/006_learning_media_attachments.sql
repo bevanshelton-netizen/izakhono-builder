@@ -66,7 +66,7 @@ begin
   join edu_build.students st on st.tenant_id = sub.tenant_id and st.id = sub.student_id
   join edu_build.assignments a on a.tenant_id = sub.tenant_id and a.id = sub.assignment_id
   where sub.tenant_id = new.tenant_id and sub.id = new.submission_id;
-  if not found or actor_role <> 'student' or actor_id <> owner_user_id then
+  if not found or actor_id is null or actor_role is distinct from 'student' or actor_id is distinct from owner_user_id then
     raise exception 'Only the student who owns an assessment submission may attach evidence.';
   end if;
   if submission_state <> 'submitted' then
@@ -100,7 +100,7 @@ begin
   if lesson_state not in ('draft','review') then
     raise exception 'Published lesson media is immutable; create a reviewed lesson revision.';
   end if;
-  if actor_role not in ('lecturer','programme_manager','administrator')
+  if actor_role is null or actor_role not in ('lecturer','programme_manager','administrator')
      or (actor_role = 'lecturer' and not exists (
        select 1 from edu_build.course_staff_assignments csa
        where csa.tenant_id = new.tenant_id and csa.course_id = target_course
