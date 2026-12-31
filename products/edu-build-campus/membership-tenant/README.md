@@ -1,0 +1,43 @@
+# EDU-BUILD Membership & Directory Test Tenant
+
+This package configures **EDU-BUILD INSTITUTE SHELTON CAMPUSES** as the first institutional test tenant for the IZAKHONO Membership & Directory Engine.
+
+EDU-BUILD is a separate institution and brand. Its tenant data, identity mappings, student records, staff records, partner records and content remain institutionally segregated from IZAKHONO and all other tenants.
+
+## Purpose of this test
+
+Validate that the shared IZAKHONO membership engine can serve a real online-first education institution without forcing an unsuitable generic membership model onto academic administration.
+
+## Important institutional design
+
+- Online-first public institutional website and admissions information.
+- Student applications and student services connect to the existing EDU-BUILD Digital Campus API contract; they must not be reimplemented as generic directory forms.
+- Student learning, cohorts, assignments, results and supervised workplace learning remain governed by EDU-BUILD's academic campus services.
+- Student, applicant, alumnus, staff and approved workplace-partner identities are distinct institution-controlled account categories.
+- Membership tiers in this test are access classifications, **not tuition products or recurring fees**.
+- Tuition, registration charges, instalments and student balances remain in EDU-BUILD student finance and its iKhokha-only payment flow. The generic membership subscription engine must not invoice tuition or mark academic fees paid.
+- No public student/member directory by default. Student profiles and records are private.
+- The public directory is for approved workplace partners only, and publication requires explicit partner consent and institutional approval.
+- Qualification/programme pages are published only after the existing programme evidence and programme-specific regulatory approval gates pass. No unverified qualification is seeded.
+- Physical facilities are not assumed. Workplace experience is coordinated through approved employer/industry partners, supervised evidence/logbooks and authorised assessment.
+
+## Test tenant files
+
+- `tenant.json`: safe, non-production tenant configuration.
+- `tenant.schema.json`: JSON Schema contract.
+- `site-map.json`: public website, member portal and administration route plan.
+- `tenant.test.mjs`: executable tests for separation, privacy, payment boundaries and publication gates.
+
+## Local test
+
+From this directory:
+
+```sh
+node --test tenant.test.mjs
+```
+
+## Provisioning and release status
+
+This is a configuration and integration test package. It does not create a production database tenant, provision a live domain, publish the website, send email, create user accounts, collect applications or connect payment credentials. Those actions must be executed through verified IZAKHONO FORTRESS, PROVISIONER, HOST, EDGE, PostgreSQL, storage and IZAKHONO PAY services after runtime and institutional approval are verified.
+
+The contact address in this configuration is the institution's published contact email: `info@edubuildshelton.org.za`. No private personal contact details are included.
