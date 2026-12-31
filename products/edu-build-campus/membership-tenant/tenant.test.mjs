@@ -138,7 +138,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
   assert.equal(tenant.preview.rendererVersion, 25);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
-  assert.match(tenant.deployment.membershipApiStatus, /awaiting-institutional-admin-claim/);
+  assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
 });
 
