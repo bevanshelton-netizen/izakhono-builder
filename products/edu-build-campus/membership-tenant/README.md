@@ -46,6 +46,6 @@ The route is a static brochure preview only. It does not collect applications, a
 
 ## Provisioning and release status
 
-This is a configuration and integration test package. It does not create a production database tenant, provision a live domain, publish the website, send email, create user accounts, collect applications or connect payment credentials. Those actions must be executed through verified IZAKHONO FORTRESS, PROVISIONER, HOST, EDGE, PostgreSQL, storage and IZAKHONO PAY services after runtime and institutional approval are verified.
+This is a configuration and integration test package. A pending test tenant record has been created in the existing IZAKHONO WebStart PostgreSQL database with tenant-scoped RLS and service-role-only table grants. No institutional user has been assigned yet; no domain is provisioned, no student/staff/partner records exist, no applications are collected and no payment credentials are connected. Those actions must be executed through verified IZAKHONO FORTRESS, PROVISIONER, HOST, EDGE, PostgreSQL, storage and IZAKHONO PAY services after runtime and institutional approval are verified.
 
 The contact address in this configuration is the institution's published contact email: `info@edubuildshelton.org.za`. No private personal contact details are included.
