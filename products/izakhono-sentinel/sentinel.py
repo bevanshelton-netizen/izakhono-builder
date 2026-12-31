@@ -39,6 +39,28 @@ DATA_STORE = {"store": None, "last_success": None, "last_error": None, "persiste
 NOTIFICATIONS = {"dispatcher": None, "last_success": None, "last_error": None, "delivered": 0, "failed": 0}
 
 
+
+def valid_metric_map(metrics):
+    """Validate telemetry numbers without accepting NaN, infinity or booleans."""
+    metric_keys = {
+        "load_1m", "load_5m", "load_15m",
+        "memory_total_bytes", "memory_available_bytes",
+        "disk_total_bytes", "disk_free_bytes", "uptime_seconds",
+    }
+    return (
+        isinstance(metrics, dict)
+        and not (set(metrics) - metric_keys)
+        and all(
+            not isinstance(value, bool)
+            and isinstance(value, (int, float))
+            and math.isfinite(value)
+            and value >= 0
+            for value in metrics.values()
+        )
+    )
+
+
+
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -621,8 +643,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(400, {"error": "invalid_node_report_fields"})
                 if identity_type not in (None, "software-runtime"):
                     return self.send_json(400, {"error": "invalid_node_report_identity_type"})
-                metric_keys = {"load_1m", "load_5m", "load_15m", "memory_total_bytes", "memory_available_bytes", "disk_total_bytes", "disk_free_bytes", "uptime_seconds"}
-                if not isinstance(metrics, dict) or set(metrics) - metric_keys or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in metrics.values()):
+                if not valid_metric_map(metrics):
                     return self.send_json(400, {"error": "invalid_node_report_metrics"})
                 config = load_config()
                 allowed = {n["id"] for n in config.get("logical_nodes", []) if n.get("enabled")}
