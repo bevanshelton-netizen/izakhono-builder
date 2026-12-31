@@ -27,6 +27,7 @@ const client = new HttpMetricoolObservationClient({
     status: "retryable_failure",
   }), { status: 200, headers: { "content-type": "application/json" } }),
 });
+async function main(): Promise<void> {
 const observation = await createMetricoolObservationAdapter(client).observe(record);
 assert.equal(observation.providerResult, "retryable_failure");
 
@@ -50,3 +51,9 @@ const failed = new HttpMetricoolObservationClient({
 await assert.rejects(() => failed.observe(record), /HTTP 503/);
 
 console.log("Metricool observation tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
