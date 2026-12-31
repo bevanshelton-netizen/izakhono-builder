@@ -36,10 +36,14 @@ Tenant settings can disable generic subscriptions entirely, restrict member cate
 
 ## Repository contents
 
-- `migrations/0001_membership_core.sql` — PostgreSQL schema and tenant row-level security policies.
+- `migrations/0001_membership_core.sql` — PostgreSQL schema, tenant RLS, and tenant-role assignments.
+- `migrations/0002_edu_build_test_tenant_seed.sql` — pending EDU-BUILD institutional test tenant.
+- `migrations/0003_membership_service_role_only.sql` — removes direct API-client table privileges; trusted service role only.
+- `migrations/0004_membership_transactional_api.sql` — transactional operations with role checks and atomic audit writes.
 - `src/domain.mjs` — dependency-free domain rules and state transitions.
-- `src/service.mjs` — tenant-scoped service operations and verified iKhokha payment processing.
-- `tests/domain.test.mjs` and `tests/service.test.mjs` — executable security and domain tests.
+- `src/service.mjs` — tenant-scoped service operations, category restrictions, consent and verified iKhokha payment processing.
+- `runtime/webstart-membership-api.ts` — FORTRESS-authenticated API adapter hosted inside the existing IZAKHONO WebStart renderer.
+- `tests/domain.test.mjs` and `tests/service.test.mjs` — executable security and domain tests, including EDU-BUILD-specific billing and directory restrictions.
 - `package.json` — dependency-free test command.
 
 ## Validation
@@ -50,8 +54,8 @@ Run:
 npm test
 ```
 
-The CI run for this change passed **12/12 tests**. These tests validate the domain and service layer; they do not replace PostgreSQL migration tests, FORTRESS integration tests, iKhokha provider acceptance or production runtime verification.
+The original foundation CI passed **12/12 tests**. This branch has since expanded coverage with EDU-BUILD-specific cases; the latest expanded CI run must be confirmed before production promotion. Domain tests do not replace PostgreSQL migration checks, FORTRESS role-claim verification, iKhokha provider acceptance or end-to-end runtime acceptance.
 
 ## Release gates
 
-Before any production promotion: connect the verified IZAKHONO-owned runtime, apply migrations in a controlled environment, integrate FORTRESS authentication and authorization, verify tenant RLS with cross-tenant negative tests, integrate the authoritative iKhokha event path through IZAKHONO PAY, complete POPIA/privacy and security review, and capture health/backup/restore evidence. Do not represent the product as production-ready until those gates pass.
+Before any production promotion: verify the live WebStart API over HTTP, claim the correct institutional administrator through FORTRESS, run authenticated and unauthenticated API tests, run cross-tenant negative tests, verify the authoritative iKhokha event path through IZAKHONO PAY for tenants that enable paid memberships, complete POPIA/privacy and security review, and capture health/backup/restore evidence. Do not represent the product as production-ready until those gates pass.
