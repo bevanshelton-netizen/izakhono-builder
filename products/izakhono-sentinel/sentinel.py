@@ -141,6 +141,43 @@ def persist_data_node(node):
         return False
 
 
+
+def verify_event_journal(path=None):
+    """Verify the complete local evidence hash chain without exposing event data."""
+    journal = Path(path) if path is not None else EVENTS
+    previous = "GENESIS"
+    count = 0
+    try:
+        if not journal.exists():
+            return {"valid": True, "records": 0, "head_hash": previous, "failure_index": None}
+        with journal.open("r", encoding="utf-8") as stream:
+            for index, line in enumerate(stream, start=1):
+                if not line.strip():
+                    return {"valid": False, "records": count, "head_hash": previous, "failure_index": index}
+                try:
+                    record = json.loads(line)
+                except (json.JSONDecodeError, TypeError):
+                    return {"valid": False, "records": count, "head_hash": previous, "failure_index": index}
+                if not isinstance(record, dict) or not isinstance(record.get("event"), dict):
+                    return {"valid": False, "records": count, "head_hash": previous, "failure_index": index}
+                if record.get("previous_hash") != previous:
+                    return {"valid": False, "records": count, "head_hash": previous, "failure_index": index}
+                supplied_hash = record.get("hash")
+                if not isinstance(supplied_hash, str) or len(supplied_hash) != 64:
+                    return {"valid": False, "records": count, "head_hash": previous, "failure_index": index}
+                unsigned = {key: value for key, value in record.items() if key != "hash"}
+                canonical = json.dumps(unsigned, sort_keys=True, separators=(",", ":"))
+                expected = hashlib.sha256(canonical.encode()).hexdigest()
+                if not hmac.compare_digest(supplied_hash, expected):
+                    return {"valid": False, "records": count, "head_hash": previous, "failure_index": index}
+                previous = supplied_hash
+                count += 1
+    except OSError:
+        return {"valid": False, "records": count, "head_hash": previous, "failure_index": count + 1}
+    return {"valid": True, "records": count, "head_hash": previous, "failure_index": None}
+
+
+
 def append_event(event):
     """Append a hash-chained, secret-free evidence record to the owner-controlled journal."""
     guardian_integration_module().reject_secrets(event)
@@ -560,6 +597,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, snapshot_state())
         if self.path == "/api/v1/events":
             return self.send_json(200, {"events": recent_events()})
+        if self.path == "/api/v1/evidence/verify":
+            return self.send_json(200, {"journal": verify_event_journal()})
         if self.path == "/":
             return self.send_json(200, {"service": "IZAKHONO SENTINEL", "console": "/console", "api": "/api/v1/status"})
         return self.send_json(404, {"error": "not_found"})
