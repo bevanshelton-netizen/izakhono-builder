@@ -121,13 +121,14 @@
     "campusIntegrationStatus": "deferred-project-inactive",
     "previewPubliclyAccessible": true,
     "partnerPortalStatus": "deployed-awaiting-approved-partner-claim",
-    "contentEventsStatus": "deployed-draft-publishing"
+    "contentEventsStatus": "deployed-draft-publishing",
+    "edgeFunctionVersion": 33
   },
   "preview": {
     "status": "deployed-static-preview",
     "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
     "renderer": "IZAKHONO WebStart",
-    "rendererVersion": 32,
+    "rendererVersion": 33,
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false,
