@@ -161,6 +161,10 @@ The following official FNB pages are the current design references; they do not 
 
 FNB lists 087 736 2247, option 3 then option 1, for Integration Channel enquiries on its overview page. Verify the contact route when onboarding.
 
-## 12. Current limitations and truthful status
+## 12. Implemented database safeguard
+
+Applied and independently verified in IZAKHONO WebStart (`yfawrenhudjomhnglfhq`): a partial unique index on `iz_payment_intents.provider_payment_id` for `provider = 'fnb_direct_transfer'`. This prevents a single FNB bank transaction ID from being assigned to more than one FNB payment intent. The migration source is recorded at `docs/database-migrations/20261231124507_fnb_direct_bank_transaction_idempotency.sql`. Existing rows were checked for duplicate FNB transaction IDs before applying the index; none were found. This is an additive database safeguard, not an FNB API connection.
+
+## 13. Current limitations and truthful status
 
 This document records the approved design only. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that code has been deployed; that a live account has been connected; or that any revenue has been received. The existing IZAKHONO WebStart Supabase project was identified, but database inspection timed out during this work. Re-check the project before applying schema changes. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
