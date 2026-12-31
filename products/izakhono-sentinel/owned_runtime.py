@@ -116,7 +116,7 @@ def read_owned_runtime(rpc: Callable[[str, Mapping[str, Any]], Any],
             "health": health if isinstance(health, str) else "unknown",
             "version": runtime.get("version") if isinstance(runtime.get("version"), str) else None,
             "last_check_at": runtime.get("last_check_at") if isinstance(runtime.get("last_check_at"), str) else None,
-            "healthy": enabled and state == "ready" and health == "healthy",
+            "healthy": enabled and state == "verified" and health == "healthy",
         })
 
     return {
