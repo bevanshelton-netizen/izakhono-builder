@@ -49,7 +49,8 @@ export class ExecutionRuntime {
 
   private async persistReceipt(receipt: ExecutionReceipt): Promise<void> {
     await this.withLease(PERSISTENCE_LEASE_KEY, async () => {
-      const sequence = this.ledger.snapshot().length + 1;
+      const persistedRecords = await this.persistence.load();
+      const sequence = persistedRecords.length + 1;
       await this.persistence.append({
         schema: "izakhono.marketing.recovery-record.v1",
         sequence,
@@ -60,8 +61,26 @@ export class ExecutionRuntime {
     });
   }
 
-  private async withLease<T>(key: string, work: (lease: ExecutionLease) => Promise<T>): Promise<T> {
-    let lease: ExecutionLease = await this.leaseStore.acquire(key, this.leaseOwnerId, this.clock.now(), this.leaseTtlMs);
+  private async withLease<T>(key: string, work: (lease: ExecutionLease) => Promise<T>, retryContention = false): Promise<T> {
+    let lease: ExecutionLease;
+    if (!retryContention) {
+      lease = await this.leaseStore.acquire(key, this.leaseOwnerId, this.clock.now(), this.leaseTtlMs);
+    } else {
+      const startedAt = Date.now();
+      while (true) {
+        try {
+          lease = await this.leaseStore.acquire(key, this.leaseOwnerId, this.clock.now(), this.leaseTtlMs);
+          break;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          const contention = message.includes("Execution lease is held")
+            || message.includes("Execution lease contention")
+            || message.includes("Execution lease metadata was not published during coordination");
+          if (!contention || Date.now() - startedAt >= 10_000) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      }
+    }
     const heartbeatMs = Math.max(1, Math.floor(this.leaseTtlMs / 3));
     let heartbeat: ReturnType<typeof setInterval> | undefined;
     let currentLease = lease;
