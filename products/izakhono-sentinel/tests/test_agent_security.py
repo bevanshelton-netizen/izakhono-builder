@@ -72,6 +72,8 @@ class AgentSecurityTests(unittest.TestCase):
     def test_malformed_nonce_state_fails_closed(self):
         _, token = self.store.enroll("NODE02")
         self.store.nonces_file.write_text(json.dumps({"NODE02": ["not-a-nonce-map"]}))
+        import os
+        os.chmod(self.store.nonces_file, 0o600)
         timestamp, nonce = str(self.now[0]), "malformed_nonce_state_value_123456"
         body = b"{}"
         signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
