@@ -175,3 +175,15 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.adminClaimAllowedOnce, true);
   assert.equal(tenant.preview.rendererVersion, 25);
 });
+
+
+test("membership plans require an explicit tenant-authorized publication step", async () => {
+  const api = await readFile(new URL("../../izakhono-membership-engine/runtime/webstart-membership-api.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../../izakhono-membership-engine/migrations/0006_membership_plan_publish.sql", import.meta.url), "utf8");
+  assert.match(api, /"plan\.publish"/);
+  assert.match(api, /membership_publish_plan/);
+  assert.match(migration, /SECURITY INVOKER/);
+  assert.match(migration, /membershipSubscriptionsEnabled/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_publish_plan.*TO service_role/s);
+  assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.membership_publish_plan.*TO anon/s);
+});
