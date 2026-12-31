@@ -13,6 +13,8 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Authenticated API and operator console.
 - Hash-chained local evidence journal.
 - Optional GUARDIAN evidence ingestion.
+- Read-only owner-runtime bridge using the existing IZAKHONO ONE `iz_one_node_control` RPC for logical-node registry and service-runtime overview.
+- Minimal GUARDIAN decision evidence generated from the owner registry, with fail-closed freshness/security checks and no raw metadata or workload payload leakage.
 - FORTRESS audit-store adapter using an injected authorized store.
 - IZAKHONO DATA PostgreSQL evidence adapter with tenant-scoped event and node-state tables; the owner runtime injects the authorized database connection.
 - Owner-runtime bootstrap contract that attaches the authorized database connection, initializes private persistent state and relocates credential/replay state before service start.
@@ -20,6 +22,12 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Outbound-only runtime agent with an allowlisted telemetry schema.
 - Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
 - Admin-authenticated credential revocation at POST /api/v1/agents/revoke; re-enrollment rotates the node credential and invalidates the previous one.
+
+## Owner-runtime integration
+
+`owned_runtime.py` is a read-only adapter for the existing owner RPC contract. The IZAKHONO owner application injects an already-authorized RPC callable; SENTINEL does not create a service credential or connect directly to a database/API. The adapter reads the node registry and service overview, then emits a reduced health snapshot and a GUARDIAN-compatible decision object. Unknown logical identities are ignored, duplicate identities are collapsed, stale or incomplete node evidence is unhealthy, and private metadata, desired workloads, job inputs/results and credentials are never returned.
+
+This adapter does not enqueue, approve, claim, or execute NODE jobs. The existing `iz_one_node_jobs_control` interface remains outside SENTINEL's read-only monitoring bridge until an independently reviewed typed-operation and approval integration is implemented.
 
 ## Runtime agent
 
@@ -73,7 +81,7 @@ Set `IZAKHONO_SENTINEL_STATE` to a durable, owner-controlled data path before op
 
 ## Release gates
 
-1. Read-only observation and bounded runtime metrics.
+1. Read-only owner registry/service integration with evidence minimization.
 2. Operationalize per-agent enrollment, request signing, nonce/replay protection, rotation and revocation with VAULT-backed secret delivery and tested recovery.
 3. Durable IZAKHONO DATA/PostgreSQL journal with backup and integrity verification.
 4. FORTRESS identity and policy integration.
