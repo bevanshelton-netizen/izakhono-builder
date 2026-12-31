@@ -69,7 +69,14 @@ export class StartupRecoveryController {
     summary.acquired = true;
     let heartbeat: ReturnType<typeof setInterval> | undefined;
     let heartbeatError: Error | undefined;
-    const renew = async (): Promise<void> => { try { lease = await this.options.leases.renew(lease, this.now(), this.leaseTtlMs); } catch (error) { heartbeatError = error instanceof Error ? error : new Error(String(error)); } };
+    let heartbeatTask: Promise<void> = Promise.resolve();
+    const renew = (): Promise<void> => {
+      heartbeatTask = heartbeatTask.then(async () => {
+        try { lease = await this.options.leases.renew(lease, this.now(), this.leaseTtlMs); }
+        catch (error) { heartbeatError = error instanceof Error ? error : new Error(String(error)); }
+      });
+      return heartbeatTask;
+    };
     try {
       await this.options.leases.assertCurrent(lease, this.now());
       heartbeat = setInterval(() => { void renew(); }, Math.max(1, Math.floor(this.leaseTtlMs / 3)));
@@ -103,7 +110,7 @@ export class StartupRecoveryController {
       if (heartbeatError) throw heartbeatError;
       await this.options.leases.assertCurrent(lease, this.now());
       return summary;
-    } finally { if (heartbeat) clearInterval(heartbeat); await this.options.leases.release(lease); }
+    } finally { if (heartbeat) clearInterval(heartbeat); await heartbeatTask; await this.options.leases.release(lease); }
   }
 }
 
