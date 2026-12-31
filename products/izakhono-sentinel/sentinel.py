@@ -260,6 +260,78 @@ def ingest_guardian_decision(config):
 
 
 
+
+def owned_runtime_integration_module():
+    """Load the read-only IZAKHONO ONE owner-runtime bridge."""
+    name = "_izakhono_sentinel_owned_runtime"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = ROOT / "owned_runtime.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("SENTINEL owner-runtime module unavailable")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def ingest_owned_runtime(rpc):
+    """Ingest the existing IZAKHONO ONE node/service registries read-only.
+
+    The owner runtime supplies an already-authorized RPC callable. This
+    function never creates credentials or invokes the node-job execution API.
+    """
+    module = owned_runtime_integration_module()
+    snapshot = module.read_owned_runtime(rpc)
+    events = []
+    with LOCK:
+        for evidence in snapshot["nodes"]:
+            ident = evidence["id"]
+            previous = STATE["nodes"].get(ident, {})
+            node = {
+                "id": ident,
+                "healthy": evidence["healthy"],
+                "latency_ms": evidence["latency_ms"],
+                "observed_at_epoch": snapshot["observed_at_epoch"],
+                "source": "izakhono-one-owner-runtime",
+            }
+            STATE["nodes"][ident] = node
+            persist_data_node(node)
+            if previous.get("healthy") != node["healthy"]:
+                append_event({"type": "LOGICAL_NODE_STATE_CHANGE", **node})
+            incident_event = update_incident(
+                ident,
+                {"healthy": node["healthy"], "error": None if node["healthy"] else "owner_runtime_node_unhealthy"},
+            )
+            if incident_event:
+                append_event(incident_event)
+            events.append(node)
+
+        for service in snapshot["services"]:
+            target = "service:" + service["service_slug"]
+            event = {
+                "type": "OWNED_SERVICE_STATE_OBSERVED",
+                "target_id": target,
+                "enabled": service["enabled"],
+                "state": service["state"],
+                "health": service["health"],
+                "healthy": service["healthy"],
+                "version": service["version"],
+                "last_check_at": service["last_check_at"],
+                "observed_at_epoch": snapshot["observed_at_epoch"],
+            }
+            append_event(event)
+            incident_event = update_incident(
+                target,
+                {"healthy": service["healthy"], "error": None if service["healthy"] else "owned_service_unhealthy"},
+            )
+            if incident_event:
+                append_event(incident_event)
+            events.append(event)
+    return {"snapshot": snapshot, "events": events}
+
+
 def attach_fortress_audit_store(store, *, tenant_id, job_id, actor="sentinel"):
     """Attach an already-authorized FORTRESS store supplied by the owning runtime.
 
