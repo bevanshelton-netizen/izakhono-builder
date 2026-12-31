@@ -22,6 +22,7 @@ const receipt: ExecutionReceipt = {
 
 const record: RecoveryRecord = { schema: "izakhono.marketing.recovery-record.v1", sequence: 1, receipt };
 
+async function main(): Promise<void> {
 const directory = await mkdtemp(join(resolve(process.cwd()), ".izakhono-marketing-startup-"));
 const ledgerPath = join(directory, "execution-ledger.jsonl");
 const journalPath = join(directory, "reconciliation-journal.jsonl");
@@ -88,3 +89,9 @@ try {
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
