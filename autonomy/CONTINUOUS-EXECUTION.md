@@ -2,52 +2,49 @@
 
 ## Purpose
 
-Provide the missing layer between an approved IZAKHONO objective and a verified production result: the system must keep selecting the next safe task, execute it through an adapter, verify evidence, retry recoverable failures, and stop only on a genuine external gate.
+Provide the layer between an approved IZAKHONO objective and a verified result: select the next safe task, execute it through an owned adapter, verify evidence, repair recoverable failures, and stop only at a genuine external gate.
 
 ## Operating contract
 
 `OBJECTIVE → PLAN → QUEUE → EXECUTE → VERIFY → REPAIR → RETRY → PROMOTE → HANDOVER`
 
-A completed task automatically unlocks the next dependency. There is no `NEXT` button in the workflow.
+A completed task automatically unlocks the next dependency. There is no NEXT button in the workflow.
 
 ## Stop conditions
 
-The engine may pause only when one of these is true:
-
-1. owner credential/approval is required;
-2. a financial transaction requires explicit authorization;
-3. a physical node, DNS delegation, domain registrar, device or third-party account is required;
+Pause only when:
+1. owner credentials or approval are required;
+2. a financial transaction needs explicit authorization;
+3. domain/DNS delegation, an external account or a real execution substrate is required;
 4. a safety/security policy blocks execution;
 5. the evidence gate fails after the configured retry budget.
 
-A normal build error is **not** a stop condition. It enters `REPAIR` and is retried.
+A normal build error is not a stop condition. It enters repair/retry.
 
 ## Evidence rule
 
-Never mark `live`, `deployed`, `mail-ready`, `payment-ready`, or `customer-ready` from source code alone. Promotion requires the evidence checks declared by the task manifest.
+Never mark live, deployed, mail-ready, payment-ready or customer-ready from source code alone. Promotion requires the evidence declared by the task manifest.
 
 ## Adapter model
 
-Adapters are replaceable capabilities, not foundations:
+- `builder` — IZAKHONO-native Builder;
+- `code` — IZAKHONO CODE with Git mirrors as optional export;
+- `deploy` — IZAKHONO NODE, with reversible external fallback only where authorised;
+- `data` — IZAKHONO DATA and approved database adapters;
+- `dns` — IZAKHONO EDGE and approved registrar/DNS bridges;
+- `mail` — IZAKHONO MAIL;
+- `payments` — IZAKHONO PAY, with iKhokha preferred for South African checkout;
+- `security` — FORTRESS;
+- `observe` — IZAKHONO OBSERVE.
 
-- `builder` — Hercules or another application builder;
-- `code` — GitHub/IZAKHONO CODE;
-- `deploy` — IZAKHONO NODE with Vercel as reversible fallback;
-- `data` — IZAKHONO DATA/Supabase adapter;
-- `dns` — IZAKHONO EDGE/Cloudflare adapter;
-- `mail` — IZAKHONO MAIL/Mailcow adapter;
-- `payments` — IZAKHONO PAY/iKhokha adapter;
-- `security` — FORTRESS adapter;
-- `observe` — IZAKHONO OBSERVE adapter.
+Adapters are replaceable capabilities, not foundations. The Builder and control plane remain IZAKHONO-owned.
 
-## Continuous runner
+## Native Builder execution
 
-`runner.mjs` is deliberately deterministic. It does not invent production claims. It reads `engine-manifest.json`, selects the next dependency-ready task, records transitions, and emits the adapter action required. A real adapter can be attached without changing the state machine.
+`autonomy/runner.mjs` is deterministic. It reads `engine-manifest.json`, selects dependency-ready tasks, records transitions and invokes the native Builder adapter. `autonomy/ai-agent.mjs` and `autonomy/ai-agent-worker.mjs` support explicit and goal-decomposed plans.
 
-## AI execution
-
-The AI/build provider is an adapter. Hercules is one supported adapter because its ChatGPT integration is designed to build, edit and publish Hercules apps from chat. IZAKHONO remains provider-independent: no commercial product may require Hercules, OpenAI, Vercel or another external platform.
+The current native website generator can create portable website artifacts using the local model adapter or deterministic fallback. Arbitrary application/code generation, isolated full-stack project editing and deployment are separate capabilities and must not be claimed complete until their own tests and acceptance evidence pass.
 
 ## Long-running execution
 
-The scheduled GitHub worker is a heartbeat, not the source of truth. The long-term target is the same runner on IZAKHONO NODE/QUEUE so work continues independently of a browser session. External platforms remain reversible execution capacity.
+The scheduled GitHub worker is a heartbeat and a reversible mirror, not the source of truth. The long-term target is the same runner and queue on IZAKHONO NODE. NODE01 is a logical software identity, not a physical machine. External execution platforms remain optional, reversible capacity.
