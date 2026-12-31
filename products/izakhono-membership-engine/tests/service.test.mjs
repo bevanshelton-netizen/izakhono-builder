@@ -8,6 +8,8 @@ function fixture() {
     async createTenant(x){ const row={id:"t1",...x}; db.tenants.push(row); return row; },
     async getTenant({tenantId}){ return db.tenants.find(x=>x.id===tenantId)||{id:tenantId,status:"active",settings:db.tenantSettings}; },
     async createPlan(x){ const row={id:"p"+(db.plans.length+1),...x}; db.plans.push(row); return row; },
+    async getPlan({tenantId,planId}){ return db.plans.find(x=>x.tenantId===tenantId&&x.id===planId)||null; },
+    async updatePlan({tenantId,planId,...patch}){ const row=await this.getPlan({tenantId,planId}); if(row)Object.assign(row,patch); return row; },
     async createMember(x){ const row={id:"m"+(db.members.length+1),...x}; db.members.push(row); return row; },
     async getMember({tenantId,memberId}){ return db.members.find(x=>x.tenantId===tenantId&&x.id===memberId)||null; },
     async updateMember({tenantId,memberId,...patch}){ const row=await this.getMember({tenantId,memberId}); if(row)Object.assign(row,patch); return row; },
@@ -94,4 +96,15 @@ test("public directory stays closed for inactive tenants", async()=>{
   const listing=await service.createListing({principal:admin,tenantId:"t1",listing:{name:"Example"}});
   await service.moderateListing({principal:admin,tenantId:"t1",listingId:listing.id,decision:"approved"});
   assert.equal(await service.getPublicListing({tenantId:"t1",listingId:listing.id}),null);
+});
+
+
+test("plan publication is explicit and disabled for tenants without membership subscriptions", async()=>{
+  const {db,service}=fixture();
+  const admin={subject:"u1",tenantId:"t1",roles:["tenant_admin"]};
+  const plan=await service.createPlan({principal:admin,tenantId:"t1",plan:{name:"Standard",amountMinor:49900,currency:"ZAR",interval:"monthly"}});
+  const active=await service.publishPlan({principal:admin,tenantId:"t1",planId:plan.id});
+  assert.equal(active.status,"active");
+  db.tenantSettings={membershipSubscriptionsEnabled:false};
+  await assert.rejects(service.publishPlan({principal:admin,tenantId:"t1",planId:plan.id}),/subscriptions are disabled/);
 });
