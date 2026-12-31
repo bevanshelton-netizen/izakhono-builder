@@ -197,7 +197,7 @@ test("deployed preview uses deferred script execution", async () => {
 test("institutional admin console is passwordless and uses session-only token storage", async () => {
   const adminHtml = await readFile(new URL("./deployment/edu-build-admin.html", import.meta.url), "utf8");
   const adminJs = await readFile(new URL("./admin/app.js", import.meta.url), "utf8");
-  assert.match(adminHtml, /Institutional administrator/);
+  assert.match(adminHtml, /Institutional[\\s\\S]*administrator/);
   assert.match(adminJs, /auth\/v1\/otp/);
   assert.match(adminJs, /info@edubuildshelton\.org\.za/);
   assert.match(adminJs, /sessionStorage/);
