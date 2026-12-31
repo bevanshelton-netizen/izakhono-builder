@@ -36,6 +36,14 @@ From this directory:
 node --test tenant.test.mjs
 ```
 
+## Preview deployment
+
+A read-only institutional preview is served by the existing IZAKHONO WebStart renderer:
+
+`https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses`
+
+The route is a static brochure preview only. It does not collect applications, authenticate students, expose student records, list unapproved programmes, or initiate payments. The existing WebStart renderer was updated additively (version 22); all existing routes were preserved. The renderer is the active IZAKHONO-owned application runtime, not an external site builder.
+
 ## Provisioning and release status
 
 This is a configuration and integration test package. It does not create a production database tenant, provision a live domain, publish the website, send email, create user accounts, collect applications or connect payment credentials. Those actions must be executed through verified IZAKHONO FORTRESS, PROVISIONER, HOST, EDGE, PostgreSQL, storage and IZAKHONO PAY services after runtime and institutional approval are verified.
