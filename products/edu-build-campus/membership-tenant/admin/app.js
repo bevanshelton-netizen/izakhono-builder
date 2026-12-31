@@ -83,7 +83,7 @@ async function createPartner(){
   catch(error){message("dashboard-message",error.message,"error")}
 }
 async function moderateListing(listing_id,decision){try{await api("listing.moderate",{listing_id,decision});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
-function signOut(){sessionStorage.removeItem("edu_build_admin_access");token="";window.location.hash="";window.location.reload()}
+async function signOut(){try{if(token)await fetch(SUPA+"/auth/v1/logout",{method:"POST",headers:{apikey:PUBLIC_KEY,authorization:"Bearer "+token}})}catch{}sessionStorage.removeItem("edu_build_admin_access");token="";window.location.hash="";window.location.reload()}
 function showTab(tab){
   $("members-panel").hidden=tab!=="members";$("partners-panel").hidden=tab!=="partners";
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
