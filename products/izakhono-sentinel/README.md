@@ -66,7 +66,9 @@ python3 products/izakhono-sentinel/runtime_agent.py
 python3 -m unittest discover -s products/izakhono-sentinel/tests -v
 ```
 
-The PostgreSQL adapter and migration are provided with tenant-scoped row-level security; every transaction sets the tenant context before writing. SENTINEL does not open database connections or run migrations itself. The owner runtime must inject the authorized IZAKHONO DATA connection and apply the migration. Passing local tests do not prove database connectivity, enrollment, endpoint reachability, valid production credentials or live monitoring.
+The PostgreSQL adapter and migration are provided with tenant-scoped row-level security; every transaction sets the tenant context before writing. Use a dedicated non-superuser database role so PostgreSQL row-level security is enforced. SENTINEL does not open database connections or run migrations itself.
+
+Set `IZAKHONO_SENTINEL_STATE` to a durable, owner-controlled data path before operating the service. The default `/tmp/izakhono-sentinel` is development-only: it is not suitable for production credentials, nonce history or evidence retention. Credential hashes, replay nonces and the local evidence journal live under this state directory. The owner runtime must inject the authorized IZAKHONO DATA connection and apply the migration. Passing local tests do not prove database connectivity, enrollment, endpoint reachability, valid production credentials or live monitoring.
 
 ## Release gates
 
