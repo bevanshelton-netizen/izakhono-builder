@@ -11,7 +11,7 @@
 - Reports are HMAC-SHA256 signed over the exact request body, timestamp and nonce.
 - Five-minute timestamp window and persistent nonce replay protection are enforced.
 - Re-enrolment rotates a node credential; operator-authenticated revocation is available.
-- Local evidence journal is hash chained; optional FORTRESS and IZAKHONO DATA adapters are injected by the owner runtime.
+- Local evidence journal is hash chained and now supports end-to-end integrity verification and tamper detection; the authenticated verification endpoint returns chain status without exposing event payloads. Optional FORTRESS and IZAKHONO DATA adapters are injected by the owner runtime.
 - PostgreSQL adapter uses tenant context and row-level security policies.
 - Production startup is blocked unless an owner-authorized data adapter is attached and a private, non-temporary state directory is validated.
 - Read-only IZAKHONO ONE node/service registry bridge is implemented; validated evidence flows into SENTINEL's node state, evidence journal and incident lifecycle. Node jobs are not invoked.
