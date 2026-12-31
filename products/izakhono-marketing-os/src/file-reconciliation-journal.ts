@@ -118,8 +118,10 @@ export class FileReconciliationJournalStore implements ReconciliationJournalStor
   }
 }
 
-export function createProductionReconciliationJournalStoreFromEnv(): FileReconciliationJournalStore {
-  const path = process.env.IZAKHONO_RECONCILIATION_JOURNAL_PATH;
+export function createProductionReconciliationJournalStoreFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): FileReconciliationJournalStore {
+  const path = env.IZAKHONO_RECONCILIATION_JOURNAL_PATH;
   if (!path) throw new Error("IZAKHONO_RECONCILIATION_JOURNAL_PATH is required");
   return new FileReconciliationJournalStore(path);
 }
