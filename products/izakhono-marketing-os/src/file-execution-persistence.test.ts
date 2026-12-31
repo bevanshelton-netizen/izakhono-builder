@@ -111,7 +111,7 @@ describe("FileExecutionPersistenceStore", () => {
       const invalid = { ...record(1), receipt: { ...record(1).receipt, nextAction: "complete" } };
       await writeFile(path, `${JSON.stringify(invalid)}\n`, "utf8");
       const store = new FileExecutionPersistenceStore(path);
-      await expect(store.load()).rejects.toThrow("Retryable execution must retry");
+      await expect(store.load()).rejects.toThrow("Retryable execution cannot complete");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
