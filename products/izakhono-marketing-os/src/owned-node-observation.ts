@@ -36,7 +36,12 @@ function validateResponse(value: unknown): OwnedNodeObservationResponse {
   if (!["success", "retryable_failure", "permanent_failure", "unknown"].includes(response.status as string)) {
     throw new Error("Owned-node observation status is invalid");
   }
-  return response as OwnedNodeObservationResponse;
+  return {
+    executionId: response.executionId,
+    idempotencyKey: response.idempotencyKey,
+    observedAt: response.observedAt,
+    status: response.status as OwnedNodeExecutionStatus,
+  };
 }
 
 export class HttpOwnedNodeObservationClient implements OwnedNodeObservationClient {
