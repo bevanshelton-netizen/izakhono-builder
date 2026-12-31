@@ -78,9 +78,17 @@ async function enrollMember(){
 async function approveMember(member_id){try{await api("member.approve",{member_id});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
 async function createPartner(){
   const owner_member_id=$("partner-owner").value,name=$("partner-name").value.trim(),category=$("partner-category").value.trim(),summary=$("partner-summary").value.trim(),directory_consent=$("partner-consent").checked;
-  if(!owner_member_id||!name||!directory_consent){message("dashboard-message","Select an active workplace partner, enter a listing name and confirm express consent.","error");return}
-  try{await api("listing.create",{owner_member_id,name,category,summary,directory_consent,attributes:{consentVersion:"edu-build-directory-consent-v1"}});$("partner-name").value="";$("partner-category").value="";$("partner-summary").value="";$("partner-consent").checked=false;message("dashboard-message","Partner listing submitted for institutional moderation.","success");await refreshAll()}
-  catch(error){message("dashboard-message",error.message,"error")}
+  const city=$("partner-city").value.trim(),province=$("partner-province").value.trim();
+  const email=$("partner-public-email").value.trim(),phone=$("partner-public-phone").value.trim(),website=$("partner-website").value.trim();
+  const consentReference=$("partner-consent-reference").value.trim();
+  if(!owner_member_id||!name||!directory_consent||!consentReference||(!email&&!phone&&!website)){message("dashboard-message","Select an active partner, enter its public details, record the signed consent reference and confirm express consent.","error");return}
+  const location={city,province,display:[city,province].filter(Boolean).join(", ")};
+  const contact={email,phone,website};
+  try{
+    await api("listing.create",{owner_member_id,name,category,summary,location,contact,directory_consent,attributes:{consentVersion:"edu-build-directory-consent-v1",consentReference}});
+    ["partner-name","partner-category","partner-summary","partner-city","partner-province","partner-public-email","partner-public-phone","partner-website","partner-consent-reference"].forEach(id=>$(id).value="");
+    $("partner-consent").checked=false;message("dashboard-message","Partner listing submitted for institutional moderation.","success");await refreshAll()
+  }catch(error){message("dashboard-message",error.message,"error")}
 }
 async function moderateListing(listing_id,decision){try{await api("listing.moderate",{listing_id,decision});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
 async function signOut(){try{if(token)await fetch(SUPA+"/auth/v1/logout",{method:"POST",headers:{apikey:PUBLIC_KEY,authorization:"Bearer "+token}})}catch{}sessionStorage.removeItem("edu_build_admin_access");token="";window.location.hash="";window.location.reload()}
