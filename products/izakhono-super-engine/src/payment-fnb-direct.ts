@@ -22,16 +22,42 @@ export interface FnbPaymentInstruction {
   instruction: string;
 }
 
-export interface FnbBankCreditEvidence {
-  source: 'fnb_api' | 'fnb_statement';
-  authoritative: true;
-  bankTransactionId: string;
-  destinationAccountId: string;
-  direction: 'credit' | 'debit';
-  settlementStatus: 'cleared' | 'pending' | 'reversed';
-  paymentReference: string;
+/**
+ * Normalised transaction returned by the server-side FNB Transaction History adapter.
+ * This is an internal contract, not a claim about FNB's raw JSON field names.
+ * The adapter must obtain the record from an authenticated, approved FNB API session.
+ */
+export interface FnbTransactionHistoryRecord {
+  transactionId: string;
+  accountId: string;
+  bookingDate: string;
+  valueDate: string;
+  details: string;
+  reference: string;
   amountMinor: number;
   currency: string;
+  direction: 'credit' | 'debit';
+  settlementStatus: 'cleared' | 'pending' | 'reversed';
+}
+
+export interface FnbTransactionHistoryReader {
+  readTransactions(input: {
+    accountId: string;
+    fromDate: string;
+    toDate: string;
+  }): Promise<FnbTransactionHistoryRecord[]>;
+}
+
+export interface FnbReconciliationWindow {
+  fromDate: string;
+  toDate: string;
+}
+
+export interface FnbReconciliationResult {
+  scanned: number;
+  verified: FnbCreditResult[];
+  ignored: number;
+  manualReview: Array<{ transactionId: string; reason: string }>;
 }
 
 export type FnbCreditResult =
@@ -39,9 +65,10 @@ export type FnbCreditResult =
   | { status: 'already_paid'; payment: PaymentIntent; bankTransactionId: string };
 
 /**
- * Direct-to-FNB collection only. This module creates customer EFT instructions
- * and accepts only authoritative FNB-originated cleared-credit evidence.
- * It does not log in to online banking, initiate transfers, or handle credentials.
+ * Direct-to-FNB collection only. Customer instructions are created here.
+ * Reconciliation accepts transactions only through a server-side reader supplied
+ * by the authenticated FNB adapter; callers cannot submit an "authoritative: true"
+ * object or call the internal credit-confirmation method directly.
  */
 export class FnbDirectCollection {
   constructor(
@@ -51,8 +78,8 @@ export class FnbDirectCollection {
     for (const [name, value] of Object.entries(account)) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`FNB account configuration is missing ${name}`);
     }
-    if (!/^\d{6,20}$/.test(account.accountNumber)) throw new Error('FNB account number configuration is invalid');
-    if (!/^\d{6}$/.test(account.branchCode)) throw new Error('FNB branch code must contain six digits');
+    if (!/^\\d{6,20}$/.test(account.accountNumber)) throw new Error('FNB account number configuration is invalid');
+    if (!/^\\d{6}$/.test(account.branchCode)) throw new Error('FNB branch code must contain six digits');
   }
 
   async createInstruction(input: {
@@ -100,21 +127,68 @@ export class FnbDirectCollection {
     };
   }
 
-  async confirmCredit(evidence: FnbBankCreditEvidence): Promise<FnbCreditResult> {
-    if (evidence.authoritative !== true || !['fnb_api', 'fnb_statement'].includes(evidence.source)) {
-      throw new Error('Payment evidence is not an authorised FNB source');
+  /**
+   * The reader must be constructed in trusted server composition from FNB-approved
+   * credentials in the IZAKHONO vault. Never accept a reader or transaction data
+   * supplied by a browser, customer, uploaded proof-of-payment, or public API caller.
+   */
+  async reconcileFromBank(
+    reader: FnbTransactionHistoryReader,
+    window: FnbReconciliationWindow,
+  ): Promise<FnbReconciliationResult> {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(window.fromDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(window.toDate) || window.fromDate > window.toDate) {
+      throw new Error('FNB transaction-history date window is invalid');
     }
+    const records = await reader.readTransactions({
+      accountId: this.account.destinationAccountId,
+      fromDate: window.fromDate,
+      toDate: window.toDate,
+    });
+    const result: FnbReconciliationResult = { scanned: records.length, verified: [], ignored: 0, manualReview: [] };
+    for (const record of records) {
+      if (!record.transactionId?.trim()) {
+        result.manualReview.push({ transactionId: 'unknown', reason: 'FNB transaction record has no transaction ID' });
+        continue;
+      }
+      if (record.accountId !== this.account.destinationAccountId) {
+        result.manualReview.push({ transactionId: record.transactionId, reason: 'Transaction belongs to a different account' });
+        continue;
+      }
+      if (record.direction !== 'credit' || record.settlementStatus !== 'cleared') {
+        result.ignored++;
+        continue;
+      }
+      try {
+        const payment = await this.confirmCredit({
+          bankTransactionId: record.transactionId,
+          paymentReference: record.reference,
+          amountMinor: record.amountMinor,
+          currency: record.currency,
+        });
+        result.verified.push(payment);
+      } catch (error) {
+        result.manualReview.push({
+          transactionId: record.transactionId,
+          reason: error instanceof Error ? error.message : 'Unknown reconciliation error',
+        });
+      }
+    }
+    return result;
+  }
+
+  private async confirmCredit(evidence: {
+    bankTransactionId: string;
+    paymentReference: string;
+    amountMinor: number;
+    currency: string;
+  }): Promise<FnbCreditResult> {
     if (!evidence.bankTransactionId.trim()) throw new Error('FNB bank transaction ID is required');
-    if (evidence.destinationAccountId !== this.account.destinationAccountId) throw new Error('FNB credit is for a different destination account');
-    if (evidence.direction !== 'credit' || evidence.settlementStatus !== 'cleared') throw new Error('Only cleared incoming FNB credits can confirm payment');
     if (!Number.isSafeInteger(evidence.amountMinor) || evidence.amountMinor <= 0 || evidence.currency !== 'ZAR') {
       throw new Error('FNB credit amount or currency is invalid');
     }
-
     const reference = evidence.paymentReference.trim().toUpperCase();
     if (!/^[A-Z0-9-]{6,20}$/.test(reference)) throw new Error('FNB payment reference is invalid');
 
-    // References are unique per order and are the only customer-supplied matching key.
     const payment = await this.store.getByExternalTransactionId(reference);
     if (!payment) throw new Error('No order exists for this FNB payment reference');
     if (payment.provider !== FNB_DIRECT_PROVIDER) throw new Error('Order is not configured for direct FNB collection');
