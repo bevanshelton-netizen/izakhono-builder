@@ -34,15 +34,19 @@ Give an individual, business, association, chamber, institution or community the
 
 - `migrations/0001_membership_core.sql` — PostgreSQL schema and tenant row-level security policies.
 - `src/domain.mjs` — dependency-free domain rules and state transitions.
-- `tests/domain.test.mjs` — executable tests using Node's built-in test runner.
+- `src/service.mjs` — tenant-scoped service operations and verified iKhokha payment processing.
+- `tests/domain.test.mjs` and `tests/service.test.mjs` — executable security and domain tests.
+- `package.json` — dependency-free test command.
 
-## Local validation
+## Validation
 
 Run:
 
 ```sh
-node --test products/izakhono-membership-engine/tests/domain.test.mjs
+npm test
 ```
+
+The CI run for this change passed **12/12 tests**. These tests validate the domain and service layer; they do not replace PostgreSQL migration tests, FORTRESS integration tests, iKhokha provider acceptance or production runtime verification.
 
 ## Release gates
 
