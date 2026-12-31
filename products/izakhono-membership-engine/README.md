@@ -17,6 +17,10 @@ Give an individual, business, association, chamber, institution or community the
 - **Security:** default deny, explicit tenant context, role checks, audit events, idempotent payment processing, moderation and privacy controls.
 - **Deployment:** no production deployment or live customer data migration is implied by this foundation.
 
+## EDU-BUILD institutional policy enforcement
+
+Tenant settings can disable generic subscriptions entirely, restrict member categories, keep student profiles private, and allow public directory entries only for approved, active workplace partners. The service layer enforces these restrictions at enrolment, listing creation, moderation and public retrieval. Tenant role assignments are stored in `membership_tenant_roles`, scoped to both tenant and authenticated user, and protected by tenant RLS. EDU-BUILD tuition and student finance remain outside this generic membership billing engine.
+
 ## Initial capability areas
 
 1. Organisation and branded site tenancy.
