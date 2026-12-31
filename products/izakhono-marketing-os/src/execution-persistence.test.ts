@@ -19,6 +19,7 @@ const record = {
   receipt,
 };
 
+async function main(): Promise<void> {
 const store = new MemoryExecutionPersistenceStore();
 const adapter = new LedgerPersistenceAdapter(store);
 await adapter.saveSnapshot([record]);
@@ -37,3 +38,9 @@ try {
 if (!sequenceBlocked) throw new Error("Persistence store must reject duplicate sequence records");
 
 console.log("IZAKHONO MARKETING OS persistence boundary validated");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
