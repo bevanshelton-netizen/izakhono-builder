@@ -49,6 +49,8 @@ class AlertDeliveryTests(unittest.TestCase):
             build_incident_notification({**self.opened, "type": "JOB_EXECUTED"})
         with self.assertRaises(ValueError):
             build_incident_notification({**self.opened, "target_id": "arbitrary-target"})
+        with self.assertRaises(ValueError):
+            build_incident_notification({**self.opened, "target_id": "service:<script>"})
 
     def test_notifier_is_injected_and_receives_idempotency_key(self):
         calls = []
