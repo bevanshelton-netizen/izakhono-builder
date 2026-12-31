@@ -54,7 +54,7 @@ async function refreshAll(){
   }catch(error){message("dashboard-message",error.message||"Unable to refresh institutional records.","error")}
 }
 function metric(label,value){const card=document.createElement("div");card.className="metric";const n=document.createElement("strong");n.textContent=String(value??0);const l=document.createElement("span");l.textContent=label;card.append(n,l);return card}
-function renderMetrics(){const box=$("metrics");box.replaceChildren();const c=summary?.counts||{};box.append(metric("All members",c.members),metric("Active members",c.activeMembers),metric("Pending members",c.pendingMembers),metric("Approved listings",c.publicListings))}
+function renderMetrics(){const box=$("metrics");box.replaceChildren();const c=summary?.counts||{};box.append(metric("Partner records",c.members),metric("Active partners",c.activeMembers),metric("Pending approval",c.pendingMembers),metric("Public listings",c.publicListings))}
 function record(title,sub,actions=[]){const row=document.createElement("div");row.className="record";const info=document.createElement("div");const strong=document.createElement("strong");strong.textContent=title;const small=document.createElement("small");small.textContent=sub;info.append(strong,small);row.append(info);if(actions.length){const controls=document.createElement("div");controls.className="record-actions";for(const a of actions){const b=document.createElement("button");b.textContent=a.label;b.className=a.className||"quiet";b.addEventListener("click",a.run);controls.append(b)}row.append(controls)}return row}
 function renderMembers(){
   const box=$("members-list");box.replaceChildren();
