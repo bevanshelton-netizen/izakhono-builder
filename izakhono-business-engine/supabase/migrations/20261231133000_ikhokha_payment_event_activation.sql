@@ -46,8 +46,8 @@ begin
     raise exception 'Commercial order not found';
   end if;
 
-  if pg_catalog.lower(pg_catalog.coalesce(e.provider, '')) <> 'ikhokha'
-     or pg_catalog.lower(pg_catalog.coalesce(e.event_type, '')) <> 'payment.paid' then
+  if pg_catalog.lower(coalesce(e.provider, '')) <> 'ikhokha'
+     or pg_catalog.lower(coalesce(e.event_type, '')) <> 'payment.paid' then
     update public.business_engine_payment_events
        set status = 'ignored', processed_at = pg_catalog.now(),
            error_message = 'Only verified iKhokha payment.paid events can activate orders'
@@ -77,7 +77,7 @@ begin
   v_result := public.activate_business_engine_paid_order(
     o.id,
     'ikhokha',
-    pg_catalog.coalesce(e.provider_reference, e.event_id)
+    coalesce(e.provider_reference, e.event_id)
   );
 
   update public.business_engine_payment_events
