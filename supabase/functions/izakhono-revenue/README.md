@@ -2,7 +2,7 @@
 
 Project: WebStart `yfawrenhudjomhnglfhq`
 Function slug: `izakhono-revenue`
-Deployment verification: active function version 18, 5 December 2026.
+Deployment verification: active function version 19, 31 December 2026. This release corrected checkout wording only; it did not create a payment, verify a provider transaction, or activate course entitlements.
 
 ## Routes
 - `GET ?offer=fais-re5`: redirects to the configured RE5 iKhokha destination.
