@@ -80,7 +80,8 @@ test("EDU-BUILD disables generic membership billing and exposes only approved wo
   await assert.rejects(service.createListing({principal:admin,tenantId:"t1",listing:{name:"Student profile",ownerMemberId:student.id}}),/public directory/);
   const partner=await service.enrollMember({principal:admin,tenantId:"t1",member:{email:"partner@example.org",displayName:"Workplace Partner",memberCategory:"workplace-partner"}});
   await service.approveMember({principal:admin,tenantId:"t1",memberId:partner.id});
-  const listing=await service.createListing({principal:admin,tenantId:"t1",listing:{name:"Approved Workplace Partner",ownerMemberId:partner.id}});
+  await assert.rejects(service.createListing({principal:admin,tenantId:"t1",listing:{name:"Partner without consent",ownerMemberId:partner.id}}),/explicit workplace partner directory consent/);
+  const listing=await service.createListing({principal:admin,tenantId:"t1",listing:{name:"Approved Workplace Partner",ownerMemberId:partner.id,directoryConsent:true}});
   await service.moderateListing({principal:admin,tenantId:"t1",listingId:listing.id,decision:"approved"});
   assert.equal((await service.getPublicListing({tenantId:"t1",listingId:listing.id})).id,listing.id);
 });
