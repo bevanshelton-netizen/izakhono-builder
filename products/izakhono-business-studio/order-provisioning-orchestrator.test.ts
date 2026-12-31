@@ -17,6 +17,7 @@ const adapter:RuntimeAdapter={
   async rollbackReady(){return 'rollback-ready';}
 };
 
+async function main():Promise<void> {
 const paymentStore = new MemoryPaymentStore();
 const verifiedPayment:PaymentIntent={
   id:'pay_ord_100',externalTransactionId:'ORD-100',amountMinor:14900,currency:'ZAR',
@@ -48,3 +49,6 @@ await assert.rejects(
 );
 
 console.log('order-provisioning-orchestrator: PASS');
+}
+
+void main().catch(error=>{ console.error(error); process.exitCode=1; });
