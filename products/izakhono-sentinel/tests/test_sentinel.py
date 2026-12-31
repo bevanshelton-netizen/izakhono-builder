@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import math
 import os
 import tempfile
 import sys
@@ -128,6 +129,13 @@ class SentinelTests(unittest.TestCase):
     def test_probe_response_limit_is_bounded(self):
         self.assertEqual(sentinel.MAX_PROBE_BYTES, 65536)
         self.assertEqual(sentinel.MAX_NODE_REPORT_BYTES, 16384)
+
+    def test_telemetry_rejects_non_finite_boolean_and_unapproved_values(self):
+        for value in (float("nan"), float("inf"), float("-inf"), True, -1):
+            with self.subTest(value=value):
+                self.assertFalse(sentinel.valid_metric_map({"uptime_seconds": value}))
+        self.assertFalse(sentinel.valid_metric_map({"private_metric": 1}))
+        self.assertTrue(sentinel.valid_metric_map({"uptime_seconds": 120, "load_1m": 0.25}))
 
     def test_snapshot_counts(self):
         sentinel.STATE["checks"] = {
