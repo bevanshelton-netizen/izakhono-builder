@@ -107,7 +107,7 @@
       ],
       "action": "run-worker",
       "evidence": [
-        "worker-exit-zero"
+        "worker-cycle-executed"
       ]
     },
     {
