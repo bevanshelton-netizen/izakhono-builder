@@ -8,11 +8,28 @@ function requireMethod(repository, name) {
 }
 
 export function createMembershipService({ repository, paymentVerifier, clock = () => new Date().toISOString() }) {
-  for (const name of ["createTenant","getTenant","createPlan","createMember","createListing","getListing","updateListing","createSubscription","getSubscription","saveSubscription","findPaymentEvent","recordPaymentEvent","writeAudit"]) {
+  for (const name of ["createTenant","getTenant","createPlan","createMember","getMember","updateMember","createListing","getListing","updateListing","createSubscription","getSubscription","saveSubscription","findPaymentEvent","recordPaymentEvent","writeAudit"]) {
     requireMethod(repository, name);
   }
   if (!paymentVerifier || typeof paymentVerifier.verify !== "function") {
     throw new TypeError("A trusted iKhokha payment verifier is required");
+  }
+
+  async function tenantSettings(tenantId) {
+    const tenant = await repository.getTenant({ tenantId });
+    if (!tenant) throw new Error("NOT_FOUND: tenant");
+    return { status: tenant.status || "active", ...(tenant.settings || {}) };
+  }
+
+  function assertDirectoryMemberAllowed(settings, member) {
+    if (settings.publicStudentDirectory === false && member?.profile?.memberCategory === "student") {
+      throw new Error("DENIED: student profiles cannot appear in the public directory");
+    }
+    if (Array.isArray(settings.publicListingMemberCategories)) {
+      if (!member || member.status !== "active" || !settings.publicListingMemberCategories.includes(member.profile?.memberCategory)) {
+        throw new Error("DENIED: member category is not eligible for the public directory");
+      }
+    }
   }
 
   async function audit(input) {
@@ -35,6 +52,8 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
 
     async createPlan({ principal, tenantId, plan }) {
       assertTenantAccess({ principal, tenantId, allowedRoles: ["tenant_admin","membership_manager"] });
+      const settings = await tenantSettings(tenantId);
+      if (settings.membershipSubscriptionsEnabled === false) throw new Error("DENIED: membership subscriptions are disabled for this tenant");
       const safePlan = validatePlan(plan);
       const record = await repository.createPlan({ ...safePlan, tenantId, status: "draft", createdAt: clock() });
       await audit({ tenantId, actorSubject: principal.subject, action: "plan.create", resourceType: "plan", resourceId: record.id, outcome: "allowed" });
@@ -43,11 +62,17 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
 
     async enrollMember({ principal, tenantId, member }) {
       assertTenantAccess({ principal, tenantId, allowedRoles: ["tenant_admin","membership_manager"] });
+      const settings = await tenantSettings(tenantId);
+      const memberCategory = String(member.memberCategory || "member");
+      if (Array.isArray(settings.allowedMemberCategories) && !settings.allowedMemberCategories.includes(memberCategory)) {
+        throw new Error("DENIED: member category is not enabled for this tenant");
+      }
       const record = await repository.createMember({
         tenantId,
         email: String(member.email || "").trim(),
         emailNormalized: normalizeEmail(member.email),
         displayName: String(member.displayName || "").trim(),
+        profile: { ...(member.profile || {}), memberCategory },
         status: "pending",
         privacyNoticeVersion: member.privacyNoticeVersion || null,
         createdAt: clock()
@@ -56,8 +81,22 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
       return record;
     },
 
+    async approveMember({ principal, tenantId, memberId }) {
+      assertTenantAccess({ principal, tenantId, allowedRoles: ["tenant_admin","membership_manager"] });
+      const member = await repository.getMember({ tenantId, memberId });
+      if (!member) throw new Error("NOT_FOUND: member");
+      const updated = await repository.updateMember({ tenantId, memberId, status: "active", updatedAt: clock() });
+      await audit({ tenantId, actorSubject: principal.subject, action: "member.approve", resourceType: "member", resourceId: memberId, outcome: "allowed" });
+      return updated;
+    },
+
     async createListing({ principal, tenantId, listing }) {
       assertTenantAccess({ principal, tenantId, allowedRoles: ["tenant_admin","membership_manager","member"] });
+      const settings = await tenantSettings(tenantId);
+      if (settings.publicListingMemberCategories) {
+        const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
+        assertDirectoryMemberAllowed(settings, owner);
+      }
       const record = await repository.createListing({
         tenantId,
         ownerMemberId: listing.ownerMemberId || null,
@@ -79,6 +118,13 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
       if (!["approved","rejected","suspended"].includes(decision)) throw new TypeError("Unsupported moderation decision");
       const listing = await repository.getListing({ tenantId, listingId });
       if (!listing) throw new Error("NOT_FOUND: listing");
+      if (decision === "approved") {
+        const settings = await tenantSettings(tenantId);
+        if (settings.publicListingMemberCategories) {
+          const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
+          assertDirectoryMemberAllowed(settings, owner);
+        }
+      }
       const updated = await repository.updateListing({ tenantId, listingId, moderationStatus: decision, visibility: decision === "approved" ? "public" : "private", updatedAt: clock() });
       await audit({ tenantId, actorSubject: principal.subject, action: `listing.moderate.${decision}`, resourceType: "listing", resourceId: listingId, outcome: "allowed" });
       return updated;
@@ -86,11 +132,20 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
 
     async getPublicListing({ tenantId, listingId }) {
       const listing = await repository.getListing({ tenantId, listingId });
-      return isPublicListing(listing) ? listing : null;
+      if (!isPublicListing(listing)) return null;
+      const settings = await tenantSettings(tenantId);
+      if (settings.status !== "active" || settings.publicDirectoryEnabled === false) return null;
+      if (settings.publicListingMemberCategories) {
+        const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
+        try { assertDirectoryMemberAllowed(settings, owner); } catch { return null; }
+      }
+      return listing;
     },
 
     async createSubscription({ principal, tenantId, memberId, planId }) {
       assertTenantAccess({ principal, tenantId, allowedRoles: ["tenant_admin","membership_manager"] });
+      const settings = await tenantSettings(tenantId);
+      if (settings.membershipSubscriptionsEnabled === false) throw new Error("DENIED: membership subscriptions are disabled for this tenant");
       const record = await repository.createSubscription({ tenantId, memberId, planId, status: "pending", provider: "ikhokha", createdAt: clock() });
       await audit({ tenantId, actorSubject: principal.subject, action: "subscription.create", resourceType: "subscription", resourceId: record.id, outcome: "allowed" });
       return record;
