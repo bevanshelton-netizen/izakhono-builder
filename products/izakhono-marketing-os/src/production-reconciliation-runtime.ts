@@ -14,7 +14,8 @@ export function createProductionReconciliationRuntime(options: ProductionReconci
   const journal = createProductionReconciliationJournalStoreFromEnv({ ...env, IZAKHONO_RECONCILIATION_JOURNAL_PATH: path });
   const persistence = createProductionExecutionStorageFromEnv(env);
   const finalizations = createProductionFinalizationStoreFromEnv(env);
-  return new ReconciliationRuntime(journal, persistence, finalizations);
+  const ownerId = env.IZAKHONO_EXECUTION_OWNER_ID?.trim() || "reconciliation-runtime";
+  return new ReconciliationRuntime(journal, persistence, finalizations, ownerId);
 }
 
 export async function reconcileProductionExecution(record: RecoveryRecord, observation: ExecutionObservation, options: ProductionReconciliationRuntimeOptions = {}): Promise<ReconciliationRuntimeResult> {
