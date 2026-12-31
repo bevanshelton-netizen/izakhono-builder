@@ -361,7 +361,7 @@ def ingest_owned_runtime(rpc, notifier=None):
             )
             if incident_event:
                 append_event(incident_event)
-                if notifier is not None and not dispatch_incident_notification(notifier, incident_event):
+                if (notifier is not None or NOTIFICATIONS["dispatcher"] is not None) and not dispatch_incident_notification(notifier, incident_event):
                     append_event({"type": "ALERT_DELIVERY_DEFERRED", "incident_id": incident_event["id"], "target_id": ident, "channel": "in_app"})
             events.append(node)
 
@@ -385,7 +385,7 @@ def ingest_owned_runtime(rpc, notifier=None):
             )
             if incident_event:
                 append_event(incident_event)
-                if notifier is not None and not dispatch_incident_notification(notifier, incident_event):
+                if (notifier is not None or NOTIFICATIONS["dispatcher"] is not None) and not dispatch_incident_notification(notifier, incident_event):
                     append_event({"type": "ALERT_DELIVERY_DEFERRED", "incident_id": incident_event["id"], "target_id": target, "channel": "in_app"})
             events.append(event)
     return {"snapshot": snapshot, "events": events}
