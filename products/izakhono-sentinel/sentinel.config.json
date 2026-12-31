@@ -1,0 +1,14 @@
+{
+  "schema": "izakhono.sentinel.config/v1",
+  "service_name": "IZAKHONO SENTINEL",
+  "interval_seconds": 60,
+  "request_timeout_seconds": 5,
+  "targets": [],
+  "logical_nodes": [
+    {"id": "NODE01", "role": "software-control-plane", "enabled": true},
+    {"id": "NODE02", "role": "software-workload", "enabled": true},
+    {"id": "NODE03", "role": "software-data", "enabled": true},
+    {"id": "NODE04", "role": "software-edge", "enabled": true}
+  ],
+  "guardian": {"enabled": false, "decision_file": ""}
+}
