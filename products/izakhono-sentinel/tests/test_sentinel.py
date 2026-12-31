@@ -22,6 +22,7 @@ class SentinelTests(unittest.TestCase):
         sentinel.LATEST = sentinel.STATE_PATH / "latest.json"
         sentinel.STATE = {"started_at": "test", "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
         sentinel.FORTRESS_AUDIT.update({"store": None, "tenant_id": None, "job_id": None, "actor": "sentinel", "last_success": None, "last_error": None, "persisted": 0, "failed": 0})
+        sentinel.DATA_STORE.update({"store": None, "last_success": None, "last_error": None, "persisted": 0, "failed": 0})
 
     def tearDown(self):
         self.temp.cleanup()
@@ -88,6 +89,36 @@ class SentinelTests(unittest.TestCase):
             sentinel.append_event({"type": "BAD", "metadata": {"access_token": "never"}})
         self.assertEqual(sentinel.FORTRESS_AUDIT["failed"], 0)
         self.assertFalse(sentinel.EVENTS.exists())
+
+    def test_injected_data_store_receives_hash_chained_evidence(self):
+        class FakeDataStore:
+            def __init__(self):
+                self.events = []
+                self.nodes = []
+            def append_event(self, record):
+                self.events.append(record)
+            def upsert_node(self, node):
+                self.nodes.append(node)
+        store = FakeDataStore()
+        sentinel.attach_data_store(store)
+        record = sentinel.append_event({"type": "DATA_STORE_TEST"})
+        sentinel.persist_data_node({"id": "NODE01", "healthy": True})
+        self.assertEqual(store.events[0]["hash"], record["hash"])
+        self.assertEqual(store.nodes[0]["id"], "NODE01")
+        self.assertEqual(sentinel.snapshot_state()["data_store"]["persisted"], 1)
+
+    def test_data_store_failure_is_visible_and_local_journal_remains(self):
+        class BrokenDataStore:
+            def append_event(self, record):
+                raise RuntimeError("database unavailable")
+            def upsert_node(self, node):
+                raise RuntimeError("database unavailable")
+        sentinel.attach_data_store(BrokenDataStore())
+        record = sentinel.append_event({"type": "LOCAL_JOURNAL_RETAINED"})
+        self.assertTrue(sentinel.EVENTS.exists())
+        self.assertEqual(sentinel.DATA_STORE["failed"], 1)
+        self.assertEqual(sentinel.DATA_STORE["last_error"], "RuntimeError")
+        self.assertEqual(json.loads(sentinel.EVENTS.read_text().splitlines()[0])["hash"], record["hash"])
 
     def test_redirect_handler_refuses_redirects(self):
         handler = sentinel.NoRedirectHandler()
