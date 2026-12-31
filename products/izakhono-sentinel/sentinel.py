@@ -261,6 +261,31 @@ def ingest_guardian_decision(config):
 
 
 
+
+def alert_delivery_module():
+    """Load the in-app notification adapter for the injected IZAKHONO ONE notifier."""
+    name = "_izakhono_sentinel_alert_delivery"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = ROOT / "alert_delivery.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("SENTINEL alert delivery module unavailable")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def dispatch_incident_notification(notifier, incident_event):
+    """Send only a minimised in-app incident transition through an owner callback."""
+    if notifier is None:
+        return False
+    module = alert_delivery_module()
+    return module.dispatch_incident_alert(notifier, incident_event)
+
+
+
 def owned_runtime_integration_module():
     """Load the read-only IZAKHONO ONE owner-runtime bridge."""
     name = "_izakhono_sentinel_owned_runtime"
@@ -276,7 +301,7 @@ def owned_runtime_integration_module():
     return module
 
 
-def ingest_owned_runtime(rpc):
+def ingest_owned_runtime(rpc, notifier=None):
     """Ingest the existing IZAKHONO ONE node/service registries read-only.
 
     The owner runtime supplies an already-authorized RPC callable. This
@@ -306,6 +331,8 @@ def ingest_owned_runtime(rpc):
             )
             if incident_event:
                 append_event(incident_event)
+                if notifier is not None and not dispatch_incident_notification(notifier, incident_event):
+                    append_event({"type": "ALERT_DELIVERY_DEFERRED", "incident_id": incident_event["id"], "target_id": ident, "channel": "in_app"})
             events.append(node)
 
         for service in snapshot["services"]:
@@ -328,6 +355,8 @@ def ingest_owned_runtime(rpc):
             )
             if incident_event:
                 append_event(incident_event)
+                if notifier is not None and not dispatch_incident_notification(notifier, incident_event):
+                    append_event({"type": "ALERT_DELIVERY_DEFERRED", "incident_id": incident_event["id"], "target_id": target, "channel": "in_app"})
             events.append(event)
     return {"snapshot": snapshot, "events": events}
 
