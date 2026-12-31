@@ -7,6 +7,7 @@ import importlib.util
 import sys
 import hmac
 import json
+import math
 import os
 import socket
 import ssl
@@ -621,7 +622,7 @@ class Handler(BaseHTTPRequestHandler):
                 if identity_type not in (None, "software-runtime"):
                     return self.send_json(400, {"error": "invalid_node_report_identity_type"})
                 metric_keys = {"load_1m", "load_5m", "load_15m", "memory_total_bytes", "memory_available_bytes", "disk_total_bytes", "disk_free_bytes", "uptime_seconds"}
-                if not isinstance(metrics, dict) or set(metrics) - metric_keys or any(not isinstance(v, (int, float)) or v < 0 for v in metrics.values()):
+                if not isinstance(metrics, dict) or set(metrics) - metric_keys or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in metrics.values()):
                     return self.send_json(400, {"error": "invalid_node_report_metrics"})
                 config = load_config()
                 allowed = {n["id"] for n in config.get("logical_nodes", []) if n.get("enabled")}
