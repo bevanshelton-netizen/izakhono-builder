@@ -136,7 +136,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 26);
+  assert.equal(tenant.preview.rendererVersion, 27);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -173,7 +173,7 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.institutionAdminEmail, "info@edubuildshelton.org.za");
   assert.equal(tenant.membershipEngineSettings.adminClaimRequiresVerifiedEmail, true);
   assert.equal(tenant.membershipEngineSettings.adminClaimAllowedOnce, true);
-  assert.equal(tenant.preview.rendererVersion, 26);
+  assert.equal(tenant.preview.rendererVersion, 27);
 });
 
 
@@ -186,4 +186,22 @@ test("membership plans require an explicit tenant-authorized publication step", 
   assert.match(migration, /membershipSubscriptionsEnabled/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_publish_plan.*TO service_role/s);
   assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.membership_publish_plan.*TO anon/s);
+});
+
+
+test("deployed preview uses deferred script execution", async () => {
+  const artifact = await readFile(new URL("./deployment/edu-build-campus-preview.html", import.meta.url), "utf8");
+  assert.match(artifact, /<script defer>/);
+});
+
+test("institutional admin console is passwordless and uses session-only token storage", async () => {
+  const adminHtml = await readFile(new URL("./deployment/edu-build-admin.html", import.meta.url), "utf8");
+  const adminJs = await readFile(new URL("./admin/app.js", import.meta.url), "utf8");
+  assert.match(adminHtml, /Institutional administrator/);
+  assert.match(adminJs, /auth\/v1\/otp/);
+  assert.match(adminJs, /info@edubuildshelton\.org\.za/);
+  assert.match(adminJs, /sessionStorage/);
+  assert.doesNotMatch(adminJs, /localStorage/);
+  assert.doesNotMatch(adminHtml, /type=["']password["']/i);
+  assert.match(adminJs, /membership_api=1/);
 });
