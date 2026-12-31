@@ -51,10 +51,44 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path TO public, pg_temp
 AS $function$
+DECLARE
+  v_new_user_id uuid;
+  v_old_user_id uuid;
 BEGIN
-  IF TG_OP='UPDATE'
-     AND OLD.fortress_subject_id IS DISTINCT FROM NEW.fortress_subject_id
-     AND OLD.fortress_subject_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+  BEGIN
+    v_new_user_id := NULLIF(NEW.fortress_subject_id,'')::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
+    v_new_user_id := NULL;
+  END;
+
+  IF TG_OP='UPDATE' THEN
+    BEGIN
+      v_old_user_id := NULLIF(OLD.fortress_subject_id,'')::uuid;
+    EXCEPTION WHEN invalid_text_representation THEN
+      v_old_user_id := NULL;
+    END;
+    IF v_old_user_id IS NOT NULL AND v_old_user_id IS DISTINCT FROM v_new_user_id THEN
+      UPDATE public.membership_tenant_roles
+         SET status='revoked'
+       WHERE tenant_id=OLD.tenant_id AND user_id=v_old_user_id
+         AND role='member' AND status='active';
+    END IF;
+  END IF;
+
+  IF v_new_user_id IS NOT NULL THEN
+    IF NEW.status='active' THEN
+      INSERT INTO public.membership_tenant_roles(tenant_id,user_id,role,status)
+      VALUES(NEW.tenant_id,v_new_user_id,'member','active')
+      ON CONFLICT(tenant_id,user_id,role) DO UPDATE SET status='active';
+    ELSE
+      UPDATE public.membership_tenant_roles
+         SET status='suspended'
+       WHERE tenant_id=NEW.tenant_id AND user_id=v_new_user_id
+         AND role='member' AND status='active';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
 $function$;
 
 DROP TRIGGER IF EXISTS membership_sync_member_role_trigger ON public.membership_members;
