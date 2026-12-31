@@ -57,7 +57,7 @@ export class StartupRecoveryController {
     if (record.receipt.nextAction === "retry") return undefined;
     const latest = await this.journal.latest(record.receipt.idempotencyKey);
     const expectedDecision = journalDecisionFromRecord(record);
-    if (latest?.executionId === record.receipt.executionId && latest.decision === expectedDecision) return latest;
+    if (latest?.executionId === record.receipt.executionId && latest.decision === expectedDecision) return undefined;
     return this.journal.record({ executionId: record.receipt.executionId, idempotencyKey: record.receipt.idempotencyKey, adapter: record.receipt.adapter, observed: journalObservationFromRecord(record), decision: expectedDecision, observedAt: record.receipt.recordedAt, reconciledAt: this.now(), ownerId: this.ownerId, note: "repaired from authoritative durable execution ledger after incomplete finalization" });
   }
 
