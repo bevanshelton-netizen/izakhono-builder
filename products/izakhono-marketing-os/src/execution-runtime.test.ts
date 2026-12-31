@@ -42,6 +42,7 @@ class SequenceExecutor implements AdapterExecutor {
   }
 }
 
+async function main(): Promise<void> {
 const directory = await mkdtemp(join(tmpdir(), "izakhono-runtime-"));
 
 try {
@@ -127,3 +128,9 @@ try {
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
