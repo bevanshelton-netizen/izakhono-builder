@@ -4,7 +4,7 @@ import {
   canonicalizeWebhookPayload,
   verifyProviderPaymentStatus,
   addUtcMonthClamped,
-} from "../supabase/functions/webstart-ikhokha-webhook/payment-verification.mjs";
+} from "../../../supabase/functions/webstart-ikhokha-webhook/payment-verification.mjs";
 
 test("webhook canonicalisation excludes the optional text field", () => {
   assert.equal(canonicalizeWebhookPayload({ paylinkID: "abc", text: "ignored", status: "SUCCESS" }), '{"paylinkID":"abc","status":"SUCCESS"}');
