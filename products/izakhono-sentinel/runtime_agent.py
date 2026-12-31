@@ -7,6 +7,7 @@ logical software node. It does not execute remote commands or accept commands.
 from __future__ import annotations
 
 import json
+import math
 import secrets
 import time
 import os
@@ -75,7 +76,7 @@ def build_report(config: dict, metrics: dict | None = None) -> dict:
     if not isinstance(safe_metrics, dict) or set(safe_metrics) - ALLOWED_METRICS:
         raise ValueError("metrics_not_allowlisted")
     for key, value in safe_metrics.items():
-        if not isinstance(value, (int, float)) or value < 0:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
             raise ValueError("invalid_metric_value")
     return {
         "id": node_id,
