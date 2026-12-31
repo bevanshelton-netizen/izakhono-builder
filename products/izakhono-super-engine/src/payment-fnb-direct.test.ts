@@ -69,4 +69,30 @@ await assert.rejects(
   () => collection.createInstruction({ externalTransactionId: 'ORDER-FNB-1002', amountMinor: 100, currency: 'USD', paymentReference: 'ORDER-FNB-1002' }),
   /supports ZAR only/,
 );
+// A concurrent confirmation must not report success for a different bank transaction.
+class RacingPaymentStore extends MemoryPaymentStore {
+  async updateIfStatus(id: string, expectedStatus: 'created' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded', _patch: Partial<import('./payment-core.js').PaymentIntent>) {
+    await this.update(id, { status: 'paid', providerPaymentId: 'FNB-TXN-CONCURRENT' });
+    return undefined;
+  }
+}
+const racingStore = new RacingPaymentStore();
+const racingCollection = new FnbDirectCollection(racingStore, {
+  accountHolder: 'IZAKHONO AFRICA (PTY) LTD',
+  accountNumber: '1234567890',
+  branchCode: '250655',
+  accountType: 'Business Cheque',
+  destinationAccountId: 'fnb-account-token-1',
+});
+await racingCollection.createInstruction({
+  externalTransactionId: 'ORDER-FNB-RACE',
+  amountMinor: 14900,
+  currency: 'ZAR',
+  paymentReference: 'ORDER-FNB-RACE',
+});
+await assert.rejects(
+  () => racingCollection.confirmCredit({ ...evidence, paymentReference: 'ORDER-FNB-RACE', bankTransactionId: 'FNB-TXN-LOSER' }),
+  /concurrently matched to a different FNB bank transaction/,
+);
+
 console.log('FNB direct collection tests passed');
