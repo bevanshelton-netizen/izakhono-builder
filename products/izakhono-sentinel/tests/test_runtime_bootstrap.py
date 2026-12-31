@@ -32,7 +32,7 @@ class RuntimeBootstrapTests(unittest.TestCase):
             runtime_bootstrap.validate_state_directory("/tmp/izakhono-sentinel-production")
 
     def test_state_directory_is_created_with_private_permissions(self):
-        with tempfile.TemporaryDirectory(dir="/") as root:
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as root:
             path = Path(root) / "sentinel-state"
             result = runtime_bootstrap.validate_state_directory(path, production=True)
             self.assertTrue(result.is_dir())
