@@ -60,7 +60,7 @@ test("tenant schema encodes critical immutable boundaries", () => {
 
 test("public preview is clearly non-transactional and contains no credential/application form", async () => {
   const html = await readFile(new URL("./preview/index.html", import.meta.url), "utf8");
-  assert.match(html, /PRIVATE BUILD PREVIEW/);
+  assert.match(html, /INSTITUTIONAL PREVIEW/);
   assert.match(html, /Applications and student sign-in are not live/);
   assert.match(html, /Programme catalogue is being prepared/);
   assert.match(html, /info@edubuildshelton\.org\.za/);
