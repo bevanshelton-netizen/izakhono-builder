@@ -24,6 +24,18 @@ class AgentSecurityTests(unittest.TestCase):
         persisted = (Path(self.temp.name) / "agent-credentials.json").read_text()
         self.assertNotIn(token, persisted)
 
+    @unittest.skipUnless(hasattr(__import__("os"), "O_NOFOLLOW"), "O_NOFOLLOW is unavailable")
+    def test_state_writer_refuses_symlinked_temporary_file(self):
+        import os
+        protected = Path(self.temp.name) / "protected.txt"
+        protected.write_text("untouched")
+        temporary = self.store.credentials_file.with_suffix(".json.tmp")
+        temporary.symlink_to(protected)
+        with self.assertRaises(OSError):
+            self.store.enroll("NODE01")
+        self.assertEqual(protected.read_text(), "untouched")
+        self.assertTrue(temporary.is_symlink())
+
     def test_signed_report_is_accepted_once_and_replay_rejected(self):
         _, token = self.store.enroll("NODE02")
         body = b'{"id":"NODE02","healthy":true}'
