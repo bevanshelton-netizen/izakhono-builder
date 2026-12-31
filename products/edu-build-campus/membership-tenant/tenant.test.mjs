@@ -205,3 +205,21 @@ test("institutional admin console uses passwordless verified email and session-o
   assert.doesNotMatch(adminHtml, /type=["']password["']/i);
   assert.match(adminJs, /membership_api=1/);
 });
+
+
+test("deployed preview uses deferred script execution", async () => {
+  const artifact = await readFile(new URL("./deployment/edu-build-campus-preview.html", import.meta.url), "utf8");
+  assert.match(artifact, /<script defer>/);
+});
+
+test("institutional admin console is passwordless and uses session-only token storage", async () => {
+  const adminHtml = await readFile(new URL("./deployment/edu-build-admin.html", import.meta.url), "utf8");
+  const adminJs = await readFile(new URL("./admin/app.js", import.meta.url), "utf8");
+  assert.match(adminHtml, /Institutional administrator/);
+  assert.match(adminJs, /auth\/v1\/otp/);
+  assert.match(adminJs, /info@edubuildshelton\.org\.za/);
+  assert.match(adminJs, /sessionStorage/);
+  assert.doesNotMatch(adminJs, /localStorage/);
+  assert.doesNotMatch(adminHtml, /type=["']password["']/i);
+  assert.match(adminJs, /membership_api=1/);
+});
