@@ -1,0 +1,157 @@
+# IZAKHONO Direct-to-FNB Autonomous Commerce Architecture
+
+Status: approved architecture baseline; implementation and live bank integration are not yet verified.
+Owner: IZAKHONO AFRICA (PTY) LTD
+Primary collection destination: the nominated IZAKHONO FNB business account.
+Explicit exclusion: iKhokha is not part of this payment architecture.
+
+## 1. Objective
+
+Build an IZAKHONO-owned AI commerce engine that can research opportunities, create and maintain businesses and storefronts, market approved offers, acquire and support customers, accept orders, coordinate fulfilment, reconcile receipts, and report realised contribution and net profit. The commercial objective is verified profitable receipts into the nominated FNB business account, not activity metrics or gross turnover.
+
+## 2. Money-flow invariant
+
+All customer collections for this programme must settle directly into the nominated FNB business account. Do not introduce iKhokha, Stripe, PayFast, Paystack, or another payment aggregator as a collection intermediary.
+
+Supported collection methods are conditional on FNB account eligibility and written/technical approval:
+- EFT / bank transfer directly to the nominated FNB account using a unique order reference.
+- PayShap to the nominated business account, only after FNB confirms the account and Shap Name eligibility.
+- FNB business payment-request or other first-party collection capability, only where FNB confirms availability for this account and use case.
+
+Do not represent an API, payment rail, notification service, or payment request as enabled until FNB has approved and credentials/configuration have been tested.
+
+## 3. Logical architecture
+
+1. Customer channels: IZAKHONO-owned storefronts, landing pages, catalogue, checkout instructions, customer portal and support.
+2. Commerce API: products, offers, carts, orders, pricing, tax configuration, refunds and fulfilment state.
+3. Payment orchestration: creates immutable payment instructions and unique references; records expected amount/currency and expiry; never stores online-banking credentials.
+4. FNB integration adapter: provider-neutral interface with an FNB-specific implementation enabled only after bank onboarding. Prefer official FNB APIs/notifications where approved. A controlled statement-import/reconciliation fallback may be used if permitted and securely operated.
+5. Reconciliation service: matches confirmed bank credits to orders by reference, amount, currency, account and transaction identity; handles partial, duplicate, late, reversed and ambiguous payments.
+6. Fulfilment orchestrator: releases digital goods or service entitlements only after verified settlement; creates fulfilment jobs for physical goods and tracks supplier evidence.
+7. AI operations: opportunity research, product development, storefront generation, content, campaign planning, customer service, supplier coordination and performance optimisation.
+8. Finance ledger: immutable double-entry or equivalent auditable transaction records, fees, refunds, cost of goods, fulfilment, marketing spend, tax liabilities and owner reporting.
+9. Security and audit: FORTRESS policy enforcement, least privilege, encryption, secrets vault, signed webhooks, replay protection, idempotency, tamper-evident audit and human approval gates.
+
+## 4. Payment state machine
+
+```text
+DRAFT
+  -> AWAITING_PAYMENT
+  -> PAYMENT_DETECTED (untrusted signal only)
+  -> PAYMENT_VERIFIED (authoritative bank evidence)
+  -> FULFILMENT_QUEUED
+  -> FULFILLED
+  -> RECONCILED
+
+Exception states:
+PARTIAL_PAYMENT, OVERPAYMENT, UNMATCHED_CREDIT, EXPIRED, CANCELLED,
+REFUND_PENDING, REFUNDED, REVERSED, DISPUTED, MANUAL_REVIEW.
+```
+
+Only PAYMENT_VERIFIED may trigger fulfilment. Customer screenshots, uploaded proof-of-payment, email text, SMS text, or a browser redirect are not authoritative proof of settlement. Duplicate notifications must be harmless. Every state transition must be idempotent and audited.
+
+## 5. Core data entities
+
+- businesses, business_owners, business_settings
+- products, offers, price_versions, suppliers, supplier_quotes
+- customers, customer_consents, leads, campaigns, campaign_events
+- orders, order_items, payment_instructions
+- bank_accounts (masked metadata only), bank_transactions, reconciliation_matches
+- fulfilment_jobs, delivery_events, entitlements
+- ledger_accounts, ledger_entries, expenses, refunds, tax_records
+- agent_runs, approvals, audit_events, integration_health
+
+Never store FNB usernames, passwords, PINs, OTPs, card credentials or session cookies. Store only approved account identifiers/masked details and bank-issued transaction references needed for reconciliation.
+
+## 6. AI autonomy and approval policy
+
+AI may autonomously:
+- research markets and draft business plans, products, copy, SEO, creative assets and campaigns;
+- build and update storefronts in staging;
+- answer routine customer questions from approved business policies;
+- classify leads, prepare quotations and recommend supplier options;
+- reconcile only against authoritative bank transaction evidence;
+- generate reports and recommend pricing, inventory and campaign adjustments.
+
+Human approval is required for:
+- publishing a new business or materially changing customer-facing claims/prices/terms;
+- committing advertising spend or increasing a budget beyond a pre-approved cap;
+- supplier contracts, purchase orders, stock commitments and credit;
+- refunds, chargebacks, bank transfers, withdrawals or any movement of funds;
+- tax/legal filings, regulated claims, identity verification and binding agreements;
+- changing bank settlement details, API permissions, secrets or security policies.
+
+The AI must not initiate withdrawals or transfers from the FNB account. Read-only bank access is the default.
+
+## 7. Bank integration onboarding gates
+
+Before live collection automation:
+1. Confirm the exact legal account holder is IZAKHONO AFRICA (PTY) LTD and the account is an eligible FNB business account.
+2. Obtain FNB's written confirmation of permitted integration products, API scopes, notification mechanisms, transaction-history access, rate limits, costs and production onboarding.
+3. Register the integration through FNB's official channel; use OAuth/mTLS/signature requirements exactly as FNB specifies.
+4. Store credentials only in the IZAKHONO secrets vault; rotate and audit them.
+5. Validate account ownership and settlement destination using FNB's official process.
+6. Test incoming EFT/PayShap references, delayed settlement, duplicate events, reversals, partial/overpayments and statement reconciliation in a bank-approved test process.
+7. Obtain owner approval for production activation and perform a low-value real transaction with documented consent.
+8. Confirm actual cleared credit in the nominated FNB account and reconcile it to the order before claiming success.
+
+No banking credentials or one-time passwords are to be requested from the owner in chat.
+
+## 8. Revenue-first launch sequence
+
+Phase A — Asset and product audit:
+- inventory existing IZAKHONO products, prices, content rights, customer channels, fulfilment capability and live URLs;
+- select one low-complexity, high-margin digital offer as the first pilot;
+- verify the final product file, terms, price, tax treatment, delivery and support process.
+
+Phase B — Commerce MVP:
+- build product page, order creation, unique payment references, direct-to-FNB payment instructions, bank reconciliation interface, secure delivery and finance ledger;
+- implement simulated bank events for tests, clearly separated from live payments.
+
+Phase C — FNB onboarding:
+- complete official bank approval and integration; do not bypass access controls or scrape online banking.
+
+Phase D — Controlled pilot:
+- publish only after owner approval;
+- process a real customer order;
+- verify bank credit and delivery;
+- measure acquisition cost, refunds, fulfilment cost, gross margin and net contribution.
+
+Phase E — AI-managed growth:
+- scale marketing only within approved spend limits;
+- automate routine operations;
+- expand to additional products/businesses only after unit economics and fulfilment reliability are demonstrated.
+
+## 9. Financial reporting
+
+Report separately:
+- gross order value;
+- confirmed cash receipts;
+- refunds and reversals;
+- cost of goods/services;
+- payment/bank fees, if any;
+- marketing spend;
+- fulfilment and operating costs;
+- tax provisions;
+- gross margin, contribution margin and net profit;
+- cleared FNB balance movements supported by bank evidence.
+
+Never label gross sales, pending payments, forecast revenue or uncollected invoices as money received or profit.
+
+## 10. Acceptance criteria
+
+The pilot is not complete until:
+- no iKhokha or other intermediary is in the collection path;
+- the payment destination is the nominated FNB business account;
+- bank access is authorised, least-privilege and read-only for reconciliation;
+- every paid order maps to one authoritative bank credit;
+- duplicate, delayed, partial, unmatched and reversed transactions are handled safely;
+- no fulfilment occurs on unverified proof-of-payment;
+- digital delivery succeeds and is auditable;
+- finance reports reconcile to bank evidence;
+- security, privacy, recovery and owner acceptance checks pass;
+- a real low-value payment is confirmed in the FNB account.
+
+## 11. Current limitations and truthful status
+
+This document records the approved design only. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that code has been deployed; that a live account has been connected; or that any revenue has been received. The existing IZAKHONO WebStart Supabase project was identified, but database inspection timed out during this work. Re-check the project before applying schema changes. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
