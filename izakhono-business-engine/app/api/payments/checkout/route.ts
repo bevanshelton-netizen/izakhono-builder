@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { dbFetch } from '@/lib/server-db';
 import { createBusinessEngineCheckout } from '@/lib/payment';
+import { requireVerifiedOwner } from '@/lib/owner-auth';
 
 /**
  * Creates an iKhokha checkout through the central IZAKHONO PAY service.
@@ -9,13 +10,15 @@ import { createBusinessEngineCheckout } from '@/lib/payment';
  */
 export async function POST(request: Request) {
   try {
+    const auth = await requireVerifiedOwner(request);
+    if (auth.response) return auth.response;
     const body = await request.json().catch(() => ({}));
     const orderId = String(body?.commercialOrderId || '').trim();
     if (!orderId) return NextResponse.json({ ok: false, error: 'commercialOrderId is required.' }, { status: 400 });
 
-    const orders = await dbFetch(`business_engine_commercial_orders?select=id,plan,business_name,business_email,setup_amount_zar,monthly_amount_zar,status,payment_provider&id=eq.${encodeURIComponent(orderId)}`);
+    const orders = await dbFetch(`business_engine_commercial_orders?select=id,customer_user_id,plan,business_name,business_email,setup_amount_zar,monthly_amount_zar,status,payment_provider&id=eq.${encodeURIComponent(orderId)}`);
     const order = orders?.[0];
-    if (!order) return NextResponse.json({ ok: false, error: 'Commercial order not found.' }, { status: 404 });
+    if (!order || String(order.customer_user_id || '') !== auth.user.id) return NextResponse.json({ ok: false, error: 'Commercial order not found.' }, { status: 404 });
     if (!['payment_pending', 'paid', 'provisioning', 'active'].includes(String(order.status))) {
       return NextResponse.json({ ok: false, error: `Order cannot enter checkout from status ${order.status}.` }, { status: 409 });
     }
