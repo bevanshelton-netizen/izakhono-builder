@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>EDU-BUILD Institutional Administration</title>
+<link rel="stylesheet" href="./styles.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="brand">EDU-BUILD <span>INSTITUTIONAL ADMINISTRATION</span></div><div id="signed-user" class="signed-user"></div></header>
+<main class="shell">
+<section id="login-panel" class="panel login-panel">
+<p class="eyebrow">FORTRESS SECURE ACCESS</p>
+<h1>Institutional <em>administrator.</em></h1>
+<p class="intro">Sign in using the institution's verified mailbox. No password is requested on this page. A one-time sign-in link will be sent to the official EDU-BUILD address.</p>
+<label for="admin-email">Institutional email</label>
+<input id="admin-email" type="email" value="info@edubuildshelton.org.za" readonly>
+<button id="send-link" class="primary">Send secure sign-in link</button>
+<p id="login-message" class="message" role="status" aria-live="polite">The first administrator claim is restricted to this verified institutional mailbox.</p>
+<p class="fine">The one-time claim grants the tenant administrator role, activates the test tenant and records an audit event. Other email addresses are denied.</p>
+</section>
+<section id="dashboard" hidden>
+<div class="welcome"><div><p class="eyebrow">EDU-BUILD · CONTROL CENTRE</p><h1>Institutional <em>overview.</em></h1><p class="intro">Manage institutional members and approved workplace partners. Student profiles remain private.</p></div><button id="sign-out" class="quiet">Sign out</button></div>
+<div id="dashboard-message" class="message" role="status" aria-live="polite"></div>
+<div class="metrics" id="metrics"></div>
+<nav class="tabs"><button data-tab="members" class="tab active">Members</button><button data-tab="partners" class="tab">Workplace partners</button></nav>
+<section id="members-panel" class="panel">
+<div class="section-head"><div><p class="eyebrow">MEMBER REGISTER</p><h2>Institutional members</h2></div><span class="tag">PRIVATE RECORDS</span></div>
+<p class="muted">Applicants, students, staff, workplace partners and alumni are held in the private tenant register. Only authorised staff can view these records.</p>
+<div class="member-create">
+<div><label for="member-name">Full name</label><input id="member-name" autocomplete="name" placeholder="Member full name"></div>
+<div><label for="member-email">Email address</label><input id="member-email" type="email" autocomplete="email" placeholder="member@example.org"></div>
+<div><label for="member-category">Member category</label><select id="member-category"><option value="applicant">Applicant</option><option value="student">Student</option><option value="staff">Staff</option><option value="workplace-partner">Workplace partner</option><option value="alumnus">Alumnus</option></select></div>
+<button id="enrol-member" class="primary">Add member</button>
+</div>
+<div id="members-list" class="records"></div>
+</section>
+<section id="partners-panel" class="panel" hidden>
+<div class="section-head"><div><p class="eyebrow">APPROVED WORKPLACE PARTNERS</p><h2>Partner directory</h2></div><span class="tag">CONSENT + MODERATION</span></div>
+<p class="muted">Only active workplace-partner members can be listed. Publication requires express partner consent and institutional moderation. Student profiles cannot be published.</p>
+<div class="partner-create">
+<div><label for="partner-owner">Active workplace partner</label><select id="partner-owner"><option value="">Select an approved workplace partner</option></select></div>
+<div><label for="partner-name">Organisation / listing name</label><input id="partner-name" placeholder="Organisation name"></div>
+<div><label for="partner-category">Service category</label><input id="partner-category" placeholder="e.g. Hospitality, Engineering"></div>
+<div class="wide"><label for="partner-summary">Public description</label><textarea id="partner-summary" rows="3" placeholder="Short description approved for public display"></textarea></div>
+<label class="consent"><input id="partner-consent" type="checkbox"> I confirm the workplace partner has expressly consented to this public listing.</label>
+<button id="create-partner" class="primary">Submit listing for moderation</button>
+</div>
+<div id="partners-list" class="records"></div>
+</section>
+<footer class="footer">IZAKHONO WebStart · FORTRESS authenticated · Tenant-isolated administration</footer>
+</section>
+</main>
+</body>
+</html>
