@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import threading
 import time
 from pathlib import Path
@@ -19,7 +20,12 @@ class AgentCredentialStore:
 
     def __init__(self, directory: str | Path, *, clock=time.time, max_skew_seconds=300):
         self.directory = Path(directory)
-        self.directory.mkdir(parents=True, exist_ok=True)
+        if self.directory.is_symlink():
+            raise ValueError("agent_security_directory_must_not_be_symlink")
+        self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.directory.is_symlink() or not self.directory.is_dir():
+            raise ValueError("agent_security_directory_invalid")
+        os.chmod(self.directory, 0o700)
         self.credentials_file = self.directory / "agent-credentials.json"
         self.nonces_file = self.directory / "agent-nonces.json"
         self.clock = clock
@@ -29,7 +35,10 @@ class AgentCredentialStore:
     def _read(self, path):
         if not path.exists():
             return {}
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 1_000_000:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("agent_security_state_unavailable")
+        metadata = path.stat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 1_000_000 or metadata.st_mode & 0o077:
             raise ValueError("agent_security_state_unavailable")
         value = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(value, dict):
@@ -40,6 +49,7 @@ class AgentCredentialStore:
         temporary = path.with_suffix(path.suffix + ".tmp")
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
+            os.fchmod(fd, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump(value, stream, sort_keys=True, separators=(",", ":"))
                 stream.flush()
