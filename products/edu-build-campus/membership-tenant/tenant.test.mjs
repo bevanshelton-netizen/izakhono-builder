@@ -140,7 +140,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 32);
+  assert.equal(tenant.preview.rendererVersion, 33);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -182,7 +182,7 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.studentDataOwnership, "edu-build-campus-only");
   assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
   assert.equal(tenant.membershipEngineSettings.campusSystemStatus, "inactive");
-  assert.equal(tenant.preview.rendererVersion, 32);
+  assert.equal(tenant.preview.rendererVersion, 33);
 });
 
 
