@@ -25,3 +25,33 @@ CREATE TABLE IF NOT EXISTS sentinel_node_state (
     node_data jsonb NOT NULL,
     PRIMARY KEY (tenant_id, node_id)
 );
+
+-- Tenant isolation is enforced in PostgreSQL, not only by application filters.
+ALTER TABLE sentinel_event_journal ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sentinel_event_journal FORCE ROW LEVEL SECURITY;
+ALTER TABLE sentinel_node_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sentinel_node_state FORCE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = current_schema()
+          AND tablename = 'sentinel_event_journal'
+          AND policyname = 'sentinel_event_tenant_isolation'
+    ) THEN
+        CREATE POLICY sentinel_event_tenant_isolation ON sentinel_event_journal
+            USING (tenant_id = current_setting('izakhono.tenant_id', true))
+            WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = current_schema()
+          AND tablename = 'sentinel_node_state'
+          AND policyname = 'sentinel_node_tenant_isolation'
+    ) THEN
+        CREATE POLICY sentinel_node_tenant_isolation ON sentinel_node_state
+            USING (tenant_id = current_setting('izakhono.tenant_id', true))
+            WITH CHECK (tenant_id = current_setting('izakhono.tenant_id', true));
+    END IF;
+END $$;
