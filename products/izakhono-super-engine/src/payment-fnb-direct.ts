@@ -67,6 +67,7 @@ export class FnbDirectCollection {
     if (input.currency !== 'ZAR') throw new Error('FNB direct-transfer collection currently supports ZAR only');
     const reference = input.paymentReference.trim().toUpperCase();
     if (!/^[A-Z0-9-]{6,20}$/.test(reference)) throw new Error('Payment reference must be 6–20 letters, digits or hyphens');
+    if (reference !== input.externalTransactionId.trim().toUpperCase()) throw new Error('Payment reference must exactly match the unique order transaction ID');
     if (await this.store.getByExternalTransactionId(input.externalTransactionId)) throw new Error('Duplicate external transaction ID');
 
     const now = new Date().toISOString();
