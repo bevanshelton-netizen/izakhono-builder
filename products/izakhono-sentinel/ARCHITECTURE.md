@@ -8,7 +8,8 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 
 - **SENTINEL Core:** inventory, scheduler, probe engine, incidents and evidence journal.
 - **SENTINEL Runtime Agent:** outbound-only, bounded telemetry reporter for approved execution substrates.
-- **SENTINEL Enrollment:** planned per-agent identity issuance, revocation and rotation.
+- **SENTINEL Enrollment:** per-agent identity issuance, signed reports, replay protection, revocation and re-enrollment rotation.
+- **IZAKHONO DATA adapter:** tenant-scoped PostgreSQL event journal and logical-node state persistence through an injected authorized connection; no self-provisioned DB access.
 - **SENTINEL Policy Engine:** typed action policy, approval checks, idempotency and rollback gates.
 - **SENTINEL Console:** authenticated operator experience.
 - **FORTRESS:** identity boundary, policy decisions, audit and security events.
@@ -72,7 +73,7 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 
 1. Extend read-only monitoring with a minimal runtime agent and strict telemetry allowlist.
 2. Implement per-agent enrollment and signed/replay-protected reports. (Core implementation and unit tests now present; VAULT delivery and operational controls remain.)
-3. Move evidence journal to durable IZAKHONO DATA/PostgreSQL storage with backup and restore proof.
+3. Move evidence journal to durable IZAKHONO DATA/PostgreSQL storage with backup and restore proof. (Adapter and schema migration are implemented; owner-runtime injection, migration execution and restore proof remain.)
 4. Integrate FORTRESS identity and policy decisions.
 5. Integrate GUARDIAN and PROVISIONER using explicit contracts.
 6. Add a mobile-friendly owner console and alert routing.
