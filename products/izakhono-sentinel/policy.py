@@ -45,6 +45,8 @@ LOGICAL_NODES = frozenset({"NODE01", "NODE02", "NODE03", "NODE04"})
 
 
 def valid_target(target_id: str) -> bool:
+    if not isinstance(target_id, str):
+        return False
     if target_id in LOGICAL_NODES:
         return True
     if not target_id.startswith("service:"):
@@ -65,10 +67,12 @@ def classify_health(result: dict, warning_latency_ms: int = 2500) -> Severity:
 
 
 def authorize_proposal(proposal: ActionProposal) -> tuple[bool, str]:
-    if proposal.action_type in DENIED_ACTIONS:
+    if not isinstance(proposal.action_type, str) or proposal.action_type in DENIED_ACTIONS:
         return False, "action_type_denied_by_default"
-    if not proposal.action_type or not proposal.target_id or not proposal.idempotency_key:
+    if not isinstance(proposal.target_id, str) or not isinstance(proposal.idempotency_key, str) or not proposal.action_type or not proposal.target_id or not proposal.idempotency_key:
         return False, "missing_typed_action_identity"
+    if not isinstance(proposal.action_class, ActionClass):
+        return False, "invalid_action_class"
     if not valid_target(proposal.target_id):
         return False, "action_target_not_allowlisted"
     if proposal.action_class == ActionClass.READ_ONLY:
