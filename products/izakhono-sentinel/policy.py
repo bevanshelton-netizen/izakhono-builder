@@ -35,6 +35,11 @@ DENIED_ACTIONS = {
     "delete_data", "wipe_node", "rotate_unknown_credentials",
     "change_firewall", "modify_dns", "reboot_host",
 }
+READ_ONLY_ACTIONS = frozenset({
+    "inspect_status", "collect_diagnostics", "verify_backup_manifest",
+    "run_health_check",
+})
+REVERSIBLE_ACTIONS = frozenset({"reload_service", "restart_service"})
 
 
 def classify_health(result: dict, warning_latency_ms: int = 2500) -> Severity:
@@ -55,9 +60,13 @@ def authorize_proposal(proposal: ActionProposal) -> tuple[bool, str]:
     if not proposal.action_type or not proposal.target_id or not proposal.idempotency_key:
         return False, "missing_typed_action_identity"
     if proposal.action_class == ActionClass.READ_ONLY:
+        if proposal.action_type not in READ_ONLY_ACTIONS:
+            return False, "read_only_action_not_allowlisted"
         return True, "read_only_action_permitted"
     if proposal.action_class == ActionClass.DESTRUCTIVE:
         return False, "destructive_actions_not_supported"
+    if proposal.action_type not in REVERSIBLE_ACTIONS:
+        return False, "reversible_action_not_allowlisted"
     if not proposal.has_approval:
         return False, "explicit_approval_required"
     if not proposal.has_rollback:
