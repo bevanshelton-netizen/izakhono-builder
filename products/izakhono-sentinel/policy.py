@@ -6,6 +6,7 @@ authorized executor with approval, rollback and audit support is integrated.
 """
 from dataclasses import dataclass
 from enum import Enum
+import re
 
 
 class Severity(str, Enum):
@@ -40,6 +41,15 @@ READ_ONLY_ACTIONS = frozenset({
     "run_health_check",
 })
 REVERSIBLE_ACTIONS = frozenset({"reload_service", "restart_service"})
+LOGICAL_NODES = frozenset({"NODE01", "NODE02", "NODE03", "NODE04"})
+
+
+def valid_target(target_id: str) -> bool:
+    if target_id in LOGICAL_NODES:
+        return True
+    if not target_id.startswith("service:"):
+        return False
+    return bool(re.fullmatch(r"service:[a-z0-9][a-z0-9._-]{0,63}", target_id))
 
 
 def classify_health(result: dict, warning_latency_ms: int = 2500) -> Severity:
@@ -59,6 +69,8 @@ def authorize_proposal(proposal: ActionProposal) -> tuple[bool, str]:
         return False, "action_type_denied_by_default"
     if not proposal.action_type or not proposal.target_id or not proposal.idempotency_key:
         return False, "missing_typed_action_identity"
+    if not valid_target(proposal.target_id):
+        return False, "action_target_not_allowlisted"
     if proposal.action_class == ActionClass.READ_ONLY:
         if proposal.action_type not in READ_ONLY_ACTIONS:
             return False, "read_only_action_not_allowlisted"
