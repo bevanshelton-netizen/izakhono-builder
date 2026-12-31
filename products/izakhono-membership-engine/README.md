@@ -40,6 +40,7 @@ Tenant settings can disable generic subscriptions entirely, restrict member cate
 - `migrations/0002_edu_build_test_tenant_seed.sql` — pending EDU-BUILD institutional test tenant.
 - `migrations/0003_membership_service_role_only.sql` — removes direct API-client table privileges; trusted service role only.
 - `migrations/0004_membership_transactional_api.sql` — transactional operations with role checks and atomic audit writes.
+- `migrations/0005_membership_institution_admin_claim.sql` — one-time, verified institutional administrator claim.
 - `src/domain.mjs` — dependency-free domain rules and state transitions.
 - `src/service.mjs` — tenant-scoped service operations, category restrictions, consent and verified iKhokha payment processing.
 - `runtime/webstart-membership-api.ts` — FORTRESS-authenticated API adapter hosted inside the existing IZAKHONO WebStart renderer.
