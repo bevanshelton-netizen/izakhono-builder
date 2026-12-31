@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireInternalWorker } from '../../../../lib/internal-worker-auth';
 import { dbFetch } from '../../../../lib/server-db';
 
 function safeUrl(value: unknown) {
@@ -7,7 +8,9 @@ function safeUrl(value: unknown) {
   return url;
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const denied = requireInternalWorker(request);
+  if (denied) return denied;
   try {
     const claimed = await dbFetch('rpc/dispatch_next_app_store_release', { method: 'POST' });
     const row = Array.isArray(claimed) ? claimed[0] : claimed;
