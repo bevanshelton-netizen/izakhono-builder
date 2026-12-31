@@ -62,3 +62,9 @@ test('customer UI sends owner access tokens and uses the API response contract',
   assert.match(status, /orderStatus:\s*order\.status/);
   assert.match(status, /checkoutStatus:/);
 });
+
+test('workspace lookup uses the verified owner identifier consistently', async () => {
+  const text = await source('app/api/onboarding/route.ts');
+  assert.doesNotMatch(text, /ownerUserId/);
+  assert.match(text, /owner_user_id=eq\.\$\{encodeURIComponent\(auth\.user\.id\)\}/);
+});
