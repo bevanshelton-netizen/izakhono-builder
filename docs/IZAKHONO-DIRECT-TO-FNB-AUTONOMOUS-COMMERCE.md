@@ -88,11 +88,11 @@ The AI must not initiate withdrawals or transfers from the FNB account. Read-onl
 Before live collection automation:
 1. Confirm the exact legal account holder is IZAKHONO AFRICA (PTY) LTD and the account is an eligible FNB business account.
 2. Obtain FNB's written confirmation of permitted integration products, API scopes, notification mechanisms, transaction-history access, rate limits, costs and production onboarding.
-3. Register the integration through FNB's official channel; use OAuth/mTLS/signature requirements exactly as FNB specifies.
-4. Store credentials only in the IZAKHONO secrets vault; rotate and audit them.
+3. Register the integration through FNB's official channel; use OAuth/mTLS/signature requirements exactly as FNB specifies. FNB's public Transaction History page says business, commercial, corporate and investment customers in South Africa may qualify, requires Online Banking Enterprise or platform registration, and documents OAuth 2.0 access tokens. The API supports the client's own integration without a technology intermediary, subject to eligibility and approval.
+4. Store credentials only in the IZAKHONO secrets vault; rotate and audit them. Never send FNB client secrets, authorisation codes, refresh tokens or access tokens through chat or source control.
 5. Validate account ownership and settlement destination using FNB's official process.
 6. Test incoming EFT/PayShap references, delayed settlement, duplicate events, reversals, partial/overpayments and statement reconciliation in a bank-approved test process.
-7. Obtain owner approval for production activation and perform a low-value real transaction with documented consent.
+7. Obtain owner approval for production activation and perform a low-value real transaction with documented consent. Ask FNB to confirm whether API Real Time Notifications, Transaction History and Payment Request are available for this exact business account, along with pricing, polling limits, event authenticity and reconciliation rules.
 8. Confirm actual cleared credit in the nominated FNB account and reconcile it to the order before claiming success.
 
 No banking credentials or one-time passwords are to be requested from the owner in chat.
@@ -152,6 +152,15 @@ The pilot is not complete until:
 - security, privacy, recovery and owner acceptance checks pass;
 - a real low-value payment is confirmed in the FNB account.
 
-## 11. Current limitations and truthful status
+## 11. FNB public integration references
+
+The following official FNB pages are the current design references; they do not constitute account-specific approval:
+- Integration Channel overview and contact route: https://www.fnb.co.za/integration-channel/index.html
+- API Transaction History scope and security: https://www.fnb.co.za/integration-channel/catalogue/serviceCatalogue-ZA/services.html?catalogue=serviceCatalogue-ZA&service=Transaction-History&type=API
+- Integration Channel service catalogue, including API Real Time Notifications and Payment Request: https://www.fnb.co.za/integration-channel/catalogue/serviceCatalogue-ZA/
+
+FNB lists 087 736 2247, option 3 then option 1, for Integration Channel enquiries on its overview page. Verify the contact route when onboarding.
+
+## 12. Current limitations and truthful status
 
 This document records the approved design only. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that code has been deployed; that a live account has been connected; or that any revenue has been received. The existing IZAKHONO WebStart Supabase project was identified, but database inspection timed out during this work. Re-check the project before applying schema changes. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
