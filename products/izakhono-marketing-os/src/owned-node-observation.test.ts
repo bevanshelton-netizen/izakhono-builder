@@ -36,7 +36,7 @@ const observation = await createOwnedNodeObservationAdapter(client).observe(reco
 assert.equal(observation.providerResult, "success");
 assert.match(requestBody, /exec-owned-1/);
 
-await assert.rejects(
+assert.throws(
   () => new HttpOwnedNodeObservationClient({ endpoint: "file:///tmp/observe", token: "secret" }),
   /must use HTTP or HTTPS/,
 );
