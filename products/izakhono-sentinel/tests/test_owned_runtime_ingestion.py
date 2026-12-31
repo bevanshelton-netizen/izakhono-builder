@@ -21,6 +21,7 @@ class OwnedRuntimeIngestionTests(unittest.TestCase):
         sentinel.LATEST = sentinel.STATE_PATH / "latest.json"
         sentinel.STATE = {"started_at": "test", "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
         sentinel.DATA_STORE.update({"store": None, "last_success": None, "last_error": None, "persisted": 0, "failed": 0})
+        sentinel.NOTIFICATIONS.update({"dispatcher": None, "last_success": None, "last_error": None, "delivered": 0, "failed": 0})
         recent = datetime.now(timezone.utc).isoformat()
         self.nodes = [
             {"node_id": "NODE01", "state": "ready", "health": "healthy",
@@ -71,6 +72,16 @@ class OwnedRuntimeIngestionTests(unittest.TestCase):
         deferred = [event for event in journal if event["type"] == "ALERT_DELIVERY_DEFERRED"]
         self.assertEqual(len(deferred), 2)
         self.assertTrue(all(event["channel"] == "in_app" for event in deferred))
+
+    def test_attached_owner_notifier_is_used_without_per_call_parameter(self):
+        sent = []
+        def notifier(notification, *, idempotency_key):
+            sent.append(notification)
+            return True
+        sentinel.attach_notification_dispatcher(notifier)
+        sentinel.ingest_owned_runtime(self.rpc)
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(sentinel.snapshot_state()["notifications"]["delivered"], 2)
 
     def test_owner_rpc_failure_does_not_fabricate_a_healthy_state(self):
         def broken(name, params):
