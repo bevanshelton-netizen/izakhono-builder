@@ -97,7 +97,15 @@ Before live collection automation:
 
 No banking credentials or one-time passwords are to be requested from the owner in chat.
 
-## 8. Revenue-first launch sequence
+## 8. Transaction-history adapter boundary
+
+The collection module no longer accepts caller-supplied evidence objects carrying an `authoritative: true` flag. Credit confirmation is private to the collection service and is reached only through `reconcileFromBank`, which requests normalised transaction records from a server-side `FnbTransactionHistoryReader`. Browser requests, customer uploads and proof-of-payment images must never be wired as this reader.
+
+The normalised record contract includes the bank transaction ID, destination account identity, booking/value dates, transaction details, reference, amount, currency, credit/debit direction and settlement classification. This is IZAKHONO's internal adapter contract, not a claim about FNB's raw JSON property names. FNB's public page confirms that Transaction History returns transaction ID, value date, booking date, transaction details, reference, amount, currency, debit/credit indicator and balances, and that the API is polled. The account-specific OpenAPI document and onboarding configuration must be obtained through the approved FNB subscription before implementing the raw-response mapper. A transaction is not treated as cleared merely because an arbitrary caller says so.
+
+The authenticated reader must be composed only in trusted server code using approved credentials from the IZAKHONO secrets vault. The reader must validate the FNB response, account identity and booking state, handle pagination/date overlap, and preserve transaction IDs for idempotent replay. The public FNB API description does not expose the complete account-specific schema, endpoint, token parameters or exact settlement-state semantics; these are deliberately not guessed in this implementation.
+
+## 9. Revenue-first launch sequence
 
 Phase A — Asset and product audit:
 - inventory existing IZAKHONO products, prices, content rights, customer channels, fulfilment capability and live URLs;
@@ -122,7 +130,7 @@ Phase E — AI-managed growth:
 - automate routine operations;
 - expand to additional products/businesses only after unit economics and fulfilment reliability are demonstrated.
 
-## 9. Financial reporting
+## 10. Financial reporting
 
 Report separately:
 - gross order value;
@@ -138,7 +146,7 @@ Report separately:
 
 Never label gross sales, pending payments, forecast revenue or uncollected invoices as money received or profit.
 
-## 10. Acceptance criteria
+## 11. Acceptance criteria
 
 The pilot is not complete until:
 - no iKhokha or other intermediary is in the collection path;
@@ -152,7 +160,7 @@ The pilot is not complete until:
 - security, privacy, recovery and owner acceptance checks pass;
 - a real low-value payment is confirmed in the FNB account.
 
-## 11. FNB public integration references
+## 12. FNB public integration references
 
 The following official FNB pages are the current design references; they do not constitute account-specific approval:
 - Integration Channel overview and contact route: https://www.fnb.co.za/integration-channel/index.html
@@ -161,10 +169,10 @@ The following official FNB pages are the current design references; they do not 
 
 FNB lists 087 736 2247, option 3 then option 1, for Integration Channel enquiries on its overview page. Verify the contact route when onboarding.
 
-## 12. Implemented database safeguard
+## 13. Implemented database safeguard
 
 Applied and independently verified in IZAKHONO WebStart (`yfawrenhudjomhnglfhq`): a partial unique index on `iz_payment_intents.provider_payment_id` for `provider = 'fnb_direct_transfer'`. This prevents a single FNB bank transaction ID from being assigned to more than one FNB payment intent. The migration source is recorded at `docs/database-migrations/20261231124507_fnb_direct_bank_transaction_idempotency.sql`. Existing rows were checked for duplicate FNB transaction IDs before applying the index; none were found. This is an additive database safeguard, not an FNB API connection.
 
-## 13. Current limitations and truthful status
+## 14. Current limitations and truthful status
 
 This document records the approved design and the specific development/database safeguards described above. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that a live FNB account has been connected; or that any revenue has been received. The WebStart database was inspected and the additive FNB transaction-id uniqueness index was applied and verified. The FNB bank adapter remains disconnected pending account-specific FNB onboarding. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
