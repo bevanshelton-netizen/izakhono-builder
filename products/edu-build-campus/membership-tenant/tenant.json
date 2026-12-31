@@ -119,11 +119,13 @@
     "status": "deployed-static-preview",
     "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
     "renderer": "IZAKHONO WebStart",
-    "rendererVersion": 23,
+    "rendererVersion": 24,
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false,
-    "membershipApiUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?membership_api=1"
+    "membershipApiUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?membership_api=1",
+    "directoryApiAction": "public_listings",
+    "directoryIsLiveReadOnly": true
   },
   "membershipEngineSettings": {
     "membershipSubscriptionsEnabled": false,
