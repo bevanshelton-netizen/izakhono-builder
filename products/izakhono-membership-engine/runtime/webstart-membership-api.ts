@@ -6,7 +6,7 @@ const MEMBERSHIP_ALLOWED_ORIGINS = new Set([
   "https://www.edubuildshelton.org.za"
 ]);
 const MEMBERSHIP_ACTIONS = new Set([
-  "tenant.summary","members.list","member.enroll","member.approve",
+  "tenant.claim","tenant.summary","members.list","member.enroll","member.approve",
   "listings.list","listing.create","listing.moderate","plan.create","subscription.create"
 ]);
 
@@ -105,6 +105,19 @@ async function handleMembershipApi(req: Request): Promise<Response> {
   if (authError || !user || !user.email_confirmed_at) {
     return membershipResponse({ error: "VERIFIED_ACCOUNT_REQUIRED" }, 401, origin);
   }
+  if (action === "tenant.claim") {
+    const { data: claimData, error: claimError } = await service.rpc("membership_claim_tenant", {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id
+    });
+    if (claimError) {
+      const message = String(claimError.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("NOT_FOUND") ? 404 : 500;
+      return membershipResponse({ error: status === 500 ? "TENANT_CLAIM_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: claimData }, 200, origin);
+  }
+
   const { data, error } = await service.rpc("membership_execute", {
     p_action: action,
     p_tenant_id: tenantId,
