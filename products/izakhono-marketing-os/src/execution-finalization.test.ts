@@ -17,6 +17,7 @@ const finalization = {
   preparedAt: "2026-10-27T10:00:03.000Z",
 };
 
+async function main(): Promise<void> {
 validateFinalization(finalization);
 const store = new MemoryFinalizationStore();
 await store.prepare(finalization);
@@ -32,3 +33,9 @@ assert.throws(() => validateFinalization({ ...finalization, source: { ...source,
 assert.throws(() => validateFinalization({ ...finalization, target: { ...target, sequence: 9 } }), /target sequence/);
 
 console.log("execution finalization tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
