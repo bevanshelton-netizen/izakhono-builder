@@ -251,3 +251,13 @@ test("partner self-service is passwordless, tenant-scoped and consent-gated", as
   assert.doesNotMatch(partnerJs, /localStorage/);
   assert.doesNotMatch(partnerHtml, /type=["']password["']/i);
 });
+
+
+test("partner portal is wired to the deployed passwordless route and role revocation", async () => {
+  const migration = await readFile(new URL("../../izakhono-membership-engine/migrations/0007_membership_member_self_service.sql", import.meta.url), "utf8");
+  assert.match(migration, /membership_sync_member_role_trigger/);
+  assert.match(migration, /status='revoked'/);
+  assert.match(migration, /status='suspended'/);
+  assert.equal(tenant.preview.partnerPortalUrl, "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-partner-portal");
+  assert.equal(tenant.deployment.partnerPortalStatus, "deployed-awaiting-approved-partner-claim");
+});
