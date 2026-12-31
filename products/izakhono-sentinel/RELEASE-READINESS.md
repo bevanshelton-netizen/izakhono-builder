@@ -14,15 +14,16 @@
 - Local evidence journal is hash chained; optional FORTRESS and IZAKHONO DATA adapters are injected by the owner runtime.
 - PostgreSQL adapter uses tenant context and row-level security policies.
 - Production startup is blocked unless an owner-authorized data adapter is attached and a private, non-temporary state directory is validated.
+- Read-only IZAKHONO ONE node/service registry bridge is implemented; validated evidence flows into SENTINEL's node state, evidence journal and incident lifecycle. Node jobs are not invoked.
 - No remote shell, arbitrary command execution or silent infrastructure mutation.
 
 ## CI evidence
 
-GitHub Actions run 52972009678 completed successfully for commit 985bd35f465dd6e8bc8862e8693edb3a52aae436. Compilation passed and **61 unit tests passed**.
+GitHub Actions run 52999024513 completed its test steps successfully for commit 9abf0017de15295c98ddefee2113aefa3925af6d. Compilation passed and **69 unit tests passed**, including the owner-runtime adapter and SENTINEL ingestion tests. The earlier run 52999014591 exposed one test expectation error; the test was corrected and the later run passed.
 
 ## Production gates still open
 
-1. The IZAKHONO owner runtime must call initialize_owned_runtime(...) with its already-authorized PostgreSQL connection and tenant identity.
+1. The IZAKHONO owner runtime must inject its already-authorized RPC callable into `sentinel.ingest_owned_runtime(...)` on an approved schedule, and call `initialize_owned_runtime(...)` with its authorized PostgreSQL connection and tenant identity.
 2. Apply migrations/001_sentinel_evidence.sql through IZAKHONO DATA's approved migration process, using a dedicated non-superuser role; verify row-level security and tenant isolation against a real database.
 3. Supply the durable state directory and confirm backup, restore and journal-integrity verification.
 4. Deliver agent tokens through IZAKHONO VAULT (or its approved secret-injection boundary); test enrolment, rotation, revocation and recovery in a non-production environment.
