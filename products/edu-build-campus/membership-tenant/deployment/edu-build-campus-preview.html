@@ -20,6 +20,10 @@
 .directory-card small{font-size:10px;letter-spacing:.08em;color:#8b6a2d}
 .directory-empty{grid-column:1/-1;padding:28px;border:1px dashed #c9c9c3;background:#faf9f6;color:#68727c;font-size:13px}
 @media(max-width:700px){.directory-controls{grid-template-columns:1fr}.directory-controls span{grid-column:1}.directory-grid{grid-template-columns:1fr}}
+
+.directory-contact{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.directory-contact a{font-size:11px;color:#8b6a2d;text-decoration:none;border-bottom:1px solid #d8c79f;padding-bottom:2px}
+.directory-contact a:hover{color:var(--navy)}
 </style>
 </head>
 <body>
@@ -87,7 +91,7 @@
   </main>
   <footer><a class="brand footer-brand" href="#home"><span class="brand-mark">EB</span><span><strong>EDU-BUILD</strong><small>INSTITUTE · SHELTON CAMPUSES</small></span></a><span>© EDU-BUILD INSTITUTE SHELTON CAMPUSES</span><span>INSTITUTIONAL PREVIEW · NOT A LIVE ADMISSIONS SERVICE</span></footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script>const menuButton = document.querySelector("#menu-toggle");
+  <script defer>const menuButton = document.querySelector("#menu-toggle");
 const nav = document.querySelector("#main-nav");
 const toast = document.querySelector("#toast");
 let toastTimer;
@@ -142,6 +146,19 @@ function renderPartnerDirectory() {
     const category = document.createElement("small");
     category.textContent = [partner.category, partner.location?.display || partner.location?.city || partner.location?.province].filter(Boolean).join(" · ");
     card.append(heading, summary, category);
+    const contact = partner.contact || {};
+    const contactLinks = document.createElement("div");
+    contactLinks.className = "directory-contact";
+    if (contact.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
+      const emailLink = document.createElement("a"); emailLink.href = "mailto:" + contact.email; emailLink.textContent = contact.email; contactLinks.appendChild(emailLink);
+    }
+    if (contact.phone && /^[+0-9 ()-]{7,}$/.test(contact.phone)) {
+      const phoneLink = document.createElement("a"); phoneLink.href = "tel:" + contact.phone.replace(/[^+0-9]/g, ""); phoneLink.textContent = contact.phone; contactLinks.appendChild(phoneLink);
+    }
+    if (contact.website) {
+      try { const site = new URL(contact.website); if (site.protocol === "https:") { const siteLink = document.createElement("a"); siteLink.href = site.href; siteLink.target = "_blank"; siteLink.rel = "noopener noreferrer"; siteLink.textContent = "Website"; contactLinks.appendChild(siteLink); } } catch {}
+    }
+    if (contactLinks.childNodes.length) card.appendChild(contactLinks);
     partnerListings.appendChild(card);
   }
 }

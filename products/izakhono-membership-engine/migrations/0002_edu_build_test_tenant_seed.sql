@@ -10,7 +10,12 @@ WITH tenant AS (
     '{"primaryColor":"#14243A","secondaryColor":"#FFFFFF","accentColor":"#C5A15A","brandAssetsVerified":false}'::jsonb,
     '{
       "institutionType":"online-first-education-institution",
-      "allowedMemberCategories":["applicant","student","staff","workplace-partner","alumnus"],
+      "allowedMemberCategories":["workplace-partner"],
+      "campusOwnedMemberCategories":["applicant","student","staff","alumnus"],
+      "campusSystemProjectId":"tzjnhmrvqbisiegpgxcg",
+      "campusSystemStatus":"inactive",
+      "studentDataOwnership":"edu-build-campus-only",
+      "membershipEngineStudentRecordsAllowed":false,
       "membershipSubscriptionsEnabled":false,
       "tuitionManagedByMembershipEngine":false,
       "studentFinanceSystem":"edu-build-campus",

@@ -113,7 +113,11 @@ test("EDU-BUILD engine settings preserve institution-specific billing and direct
   assert.equal(tenant.membershipEngineSettings.membershipSubscriptionsEnabled, false);
   assert.deepEqual(tenant.membershipEngineSettings.publicListingMemberCategories, ["workplace-partner"]);
   assert.equal(tenant.membershipEngineSettings.publicStudentDirectory, false);
-  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["applicant","student","staff","workplace-partner","alumnus"]);
+  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["workplace-partner"]);
+  assert.deepEqual(tenant.membershipEngineSettings.campusOwnedMemberCategories, ["applicant","student","staff","alumnus"]);
+  assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
+  assert.equal(tenant.integrations.academicSystemStatus, "inactive");
+  assert.equal(tenant.deployment.campusIntegrationStatus, "deferred-project-inactive");
 });
 
 
@@ -136,7 +140,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 26);
+  assert.equal(tenant.preview.rendererVersion, 29);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -173,7 +177,12 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.institutionAdminEmail, "info@edubuildshelton.org.za");
   assert.equal(tenant.membershipEngineSettings.adminClaimRequiresVerifiedEmail, true);
   assert.equal(tenant.membershipEngineSettings.adminClaimAllowedOnce, true);
-  assert.equal(tenant.preview.rendererVersion, 26);
+  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["workplace-partner"]);
+  assert.deepEqual(tenant.membershipEngineSettings.campusOwnedMemberCategories, ["applicant","student","staff","alumnus"]);
+  assert.equal(tenant.membershipEngineSettings.studentDataOwnership, "edu-build-campus-only");
+  assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
+  assert.equal(tenant.membershipEngineSettings.campusSystemStatus, "inactive");
+  assert.equal(tenant.preview.rendererVersion, 29);
 });
 
 
@@ -186,4 +195,34 @@ test("membership plans require an explicit tenant-authorized publication step", 
   assert.match(migration, /membershipSubscriptionsEnabled/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_publish_plan.*TO service_role/s);
   assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.membership_publish_plan.*TO anon/s);
+});
+
+
+test("deployed preview uses deferred script execution", async () => {
+  const artifact = await readFile(new URL("./deployment/edu-build-campus-preview.html", import.meta.url), "utf8");
+  assert.match(artifact, /<script defer>/);
+});
+
+test("institutional admin console is passwordless and uses session-only token storage", async () => {
+  const adminHtml = await readFile(new URL("./deployment/edu-build-admin.html", import.meta.url), "utf8");
+  const adminJs = await readFile(new URL("./admin/app.js", import.meta.url), "utf8");
+  assert.match(adminHtml, /Institutional.*administrator/s);
+  assert.match(adminJs, /auth\/v1\/otp/);
+  assert.match(adminJs, /info@edubuildshelton\.org\.za/);
+  assert.match(adminJs, /sessionStorage/);
+  assert.doesNotMatch(adminJs, /localStorage/);
+  assert.doesNotMatch(adminHtml, /type=["']password["']/i);
+  assert.match(adminJs, /membership_api=1/);
+  assert.match(adminHtml, /partner-public-email/);
+  assert.match(adminHtml, /Partner contact name/);
+  assert.match(adminHtml, /EDU-BUILD Digital Campus/);
+  assert.doesNotMatch(adminHtml, /value="student"/);
+  assert.match(adminHtml, /Approved workplace partner register/);
+  assert.doesNotMatch(adminHtml, /value="student"/);
+  assert.match(adminHtml, /partner-consent-reference/);
+  assert.match(adminJs, /consentReference/);
+  assert.match(adminJs, /location,contact/);
+  const previewJs = await readFile(new URL("./preview/app.js", import.meta.url), "utf8");
+  assert.match(previewJs, /mailto:/);
+  assert.match(previewJs, /noopener noreferrer/);
 });

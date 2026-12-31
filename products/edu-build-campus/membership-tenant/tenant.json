@@ -104,7 +104,10 @@
     "payments": "izakhono-pay-ikhokha",
     "provisioning": "izakhono-provisioner",
     "database": "izakhono-owned-postgresql",
-    "privateDocuments": "izakhono-owned-private-object-storage"
+    "privateDocuments": "izakhono-owned-private-object-storage",
+    "academicSystemProjectId": "tzjnhmrvqbisiegpgxcg",
+    "academicSystemStatus": "inactive",
+    "studentDataOwnership": "edu-build-campus-only"
   },
   "deployment": {
     "environment": "test",
@@ -113,28 +116,28 @@
     "provisioningStatus": "tenant-record-created-owner-claim-pending",
     "productionReady": false,
     "databaseProject": "IZAKHONO WebStart",
-    "membershipApiStatus": "deployed-awaiting-verified-institutional-email-claim"
+    "membershipApiStatus": "deployed-awaiting-verified-institutional-email-claim",
+    "adminConsoleStatus": "deployed-passwordless-magic-link-awaiting-institutional-mailbox-use",
+    "campusIntegrationStatus": "deferred-project-inactive",
+    "previewPubliclyAccessible": true
   },
   "preview": {
     "status": "deployed-static-preview",
     "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
     "renderer": "IZAKHONO WebStart",
-    "rendererVersion": 26,
+    "rendererVersion": 29,
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false,
     "membershipApiUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?membership_api=1",
     "directoryApiAction": "public_listings",
-    "directoryIsLiveReadOnly": true
+    "directoryIsLiveReadOnly": true,
+    "adminConsoleUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-admin"
   },
   "membershipEngineSettings": {
     "membershipSubscriptionsEnabled": false,
     "allowedMemberCategories": [
-      "applicant",
-      "student",
-      "staff",
-      "workplace-partner",
-      "alumnus"
+      "workplace-partner"
     ],
     "publicDirectoryEnabled": true,
     "publicStudentDirectory": false,
@@ -144,7 +147,17 @@
     "institutionAdminEmail": "info@edubuildshelton.org.za",
     "adminClaimRequiresVerifiedEmail": true,
     "adminClaimRole": "tenant_admin",
-    "adminClaimAllowedOnce": true
+    "adminClaimAllowedOnce": true,
+    "campusOwnedMemberCategories": [
+      "applicant",
+      "student",
+      "staff",
+      "alumnus"
+    ],
+    "campusSystemProjectId": "tzjnhmrvqbisiegpgxcg",
+    "campusSystemStatus": "inactive",
+    "studentDataOwnership": "edu-build-campus-only",
+    "membershipEngineStudentRecordsAllowed": false
   },
   "databaseTenantId": "7089b2d0-be09-4c18-b316-54aefcaf8d83"
 }
