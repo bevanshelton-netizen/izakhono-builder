@@ -38,7 +38,7 @@ class OwnedRuntimeIngestionTests(unittest.TestCase):
         if params["p_action"] == "service_overview":
             return {
                 "contracts": [{"service_slug": "fortress", "enabled": True}],
-                "runtime": [{"service_slug": "fortress", "state": "ready", "health": "healthy",
+                "runtime": [{"service_slug": "fortress", "state": "ready", "health": "degraded",
                              "version": "1.0", "last_check_at": datetime.now(timezone.utc).isoformat()}],
             }
         raise AssertionError("unexpected owner runtime RPC")
@@ -48,7 +48,7 @@ class OwnedRuntimeIngestionTests(unittest.TestCase):
         self.assertTrue(sentinel.STATE["nodes"]["NODE01"]["healthy"])
         self.assertFalse(sentinel.STATE["nodes"]["NODE02"]["healthy"])
         self.assertEqual(sentinel.STATE["incidents"]["NODE02"]["status"], "OPEN")
-        self.assertEqual(sentinel.STATE["incidents"]["service:fortress"]["status"], "RESOLVED")
+        self.assertEqual(sentinel.STATE["incidents"]["service:fortress"]["status"], "OPEN")
         journal = [json.loads(line)["event"] for line in sentinel.EVENTS.read_text().splitlines()]
         self.assertTrue(any(event["type"] == "OWNED_SERVICE_STATE_OBSERVED" for event in journal))
         self.assertEqual(result["snapshot"]["summary"]["nodes_known"], 2)
