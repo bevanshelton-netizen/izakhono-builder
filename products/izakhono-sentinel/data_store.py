@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
+from integrations import reject_secrets
+
 
 class PostgresSentinelStore:
     def __init__(self, connection: Any, *, tenant_id: str):
@@ -21,6 +23,7 @@ class PostgresSentinelStore:
     def _execute(self, sql: str, params: tuple):
         cursor = self.connection.cursor()
         try:
+            cursor.execute("SELECT set_config('izakhono.tenant_id', %s, true)", (self.tenant_id,))
             cursor.execute(sql, params)
             self.connection.commit()
         except Exception:
@@ -35,6 +38,7 @@ class PostgresSentinelStore:
         if not isinstance(record, Mapping) or not isinstance(record.get("hash"), str) or not isinstance(record.get("event"), Mapping):
             raise ValueError("invalid_sentinel_event_record")
         event = record["event"]
+        reject_secrets(event)
         event_type = event.get("type", "SENTINEL_EVENT")
         if not isinstance(event_type, str) or not event_type.strip() or len(event_type) > 100:
             raise ValueError("invalid_sentinel_event_type")
@@ -51,6 +55,7 @@ class PostgresSentinelStore:
         node_id = node.get("id") if isinstance(node, Mapping) else None
         if node_id not in {"NODE01", "NODE02", "NODE03", "NODE04"}:
             raise ValueError("logical_node_not_allowlisted")
+        reject_secrets(node)
         self._execute(
             """INSERT INTO sentinel_node_state (tenant_id, node_id, observed_at, node_data)
                VALUES (%s, %s, now(), %s::jsonb)
