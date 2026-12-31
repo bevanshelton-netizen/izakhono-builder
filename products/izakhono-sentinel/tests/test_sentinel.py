@@ -35,6 +35,26 @@ class SentinelTests(unittest.TestCase):
         self.assertNotEqual(first["hash"], second["hash"])
 
 
+    def test_evidence_journal_verifier_accepts_valid_chain(self):
+        sentinel.append_event({"type": "ONE"})
+        sentinel.append_event({"type": "TWO"})
+        result = sentinel.verify_event_journal()
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["records"], 2)
+        self.assertIsNone(result["failure_index"])
+
+    def test_evidence_journal_verifier_detects_tampering(self):
+        sentinel.append_event({"type": "ONE"})
+        sentinel.append_event({"type": "TWO"})
+        lines = sentinel.EVENTS.read_text().splitlines()
+        record = json.loads(lines[0])
+        record["event"]["type"] = "ALTERED"
+        lines[0] = json.dumps(record)
+        sentinel.EVENTS.write_text("\\n".join(lines) + "\\n")
+        result = sentinel.verify_event_journal()
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["failure_index"], 1)
+
     def test_fortress_store_is_injected_and_receives_journal_evidence(self):
         class FakeStore:
             def __init__(self):
