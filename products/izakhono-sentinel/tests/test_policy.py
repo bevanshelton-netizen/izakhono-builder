@@ -34,6 +34,14 @@ class PolicyTests(unittest.TestCase):
         approved = policy.ActionProposal("restart_service", policy.ActionClass.REVERSIBLE, "svc-a", "key-4", True, True)
         self.assertEqual(policy.authorize_proposal(approved)[0], True)
 
+    def test_unknown_read_only_action_is_denied_by_allowlist(self):
+        proposal = policy.ActionProposal("anything_goes", policy.ActionClass.READ_ONLY, "svc-a", "key-6")
+        self.assertEqual(policy.authorize_proposal(proposal), (False, "read_only_action_not_allowlisted"))
+
+    def test_unknown_reversible_action_is_denied_by_allowlist(self):
+        proposal = policy.ActionProposal("run_custom_script", policy.ActionClass.REVERSIBLE, "svc-a", "key-7", True, True)
+        self.assertEqual(policy.authorize_proposal(proposal), (False, "reversible_action_not_allowlisted"))
+
     def test_destructive_action_is_denied(self):
         proposal = policy.ActionProposal("delete_data", policy.ActionClass.DESTRUCTIVE, "svc-a", "key-5", True, True)
         self.assertEqual(policy.authorize_proposal(proposal)[0], False)
