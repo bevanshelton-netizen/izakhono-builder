@@ -25,7 +25,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 
 ## Owner-runtime integration
 
-`owned_runtime.py` is a read-only adapter for the existing owner RPC contract. The IZAKHONO owner application injects an already-authorized RPC callable; SENTINEL does not create a service credential or connect directly to a database/API. The adapter reads the node registry and service overview, then emits a reduced health snapshot and a GUARDIAN-compatible decision object. Unknown logical identities are ignored, duplicate identities are collapsed, stale or incomplete node evidence is unhealthy, and private metadata, desired workloads, job inputs/results and credentials are never returned.
+`owned_runtime.py` is a read-only adapter for the existing owner RPC contract. The IZAKHONO owner application injects an already-authorized RPC callable; SENTINEL does not create a service credential or connect directly to a database/API. The adapter reads the node registry and service overview, then emits a reduced health snapshot and a GUARDIAN-compatible decision object. `sentinel.ingest_owned_runtime(rpc)` now consumes that snapshot directly into SENTINEL's logical-node state, service evidence journal and incident lifecycle. Unknown logical identities are ignored, duplicate identities are collapsed, stale or incomplete node evidence is unhealthy, and private metadata, desired workloads, job inputs/results and credentials are never returned.
 
 This adapter does not enqueue, approve, claim, or execute NODE jobs. The existing `iz_one_node_jobs_control` interface remains outside SENTINEL's read-only monitoring bridge until an independently reviewed typed-operation and approval integration is implemented.
 
