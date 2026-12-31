@@ -72,3 +72,6 @@ Before broader authentication rollout, the shared Supabase Auth project still ha
 ## Workplace partner self-service
 
 The passwordless partner portal is deployed at `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-partner-portal`. An existing partner can request a one-time sign-in link to their registered email. The verified email must match an EDU-BUILD workplace-partner record; the server links that identity, grants the member role only when the institution has approved the record, and exposes only that partner's own profile and listings. A partner may submit a public listing with contact details and a signed-consent record reference. Every submission is private and pending until institutional moderation approves it.
+
+
+The verified ownership and integration boundary for the inactive EDU-BUILD Digital Campus project is documented in [`integrations/campus-system-contract.md`](./integrations/campus-system-contract.md). That contract defines the required logical capabilities without inventing endpoints or duplicating student records.
