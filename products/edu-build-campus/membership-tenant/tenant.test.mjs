@@ -88,3 +88,12 @@ test("deployed static preview mirrors the reviewed source preview", async () => 
     assert.equal(deployed, source, `public preview asset ${file} must match reviewed source`);
   }
 });
+
+
+test("deployed preview metadata is present and remains non-transactional", () => {
+  assert.equal(tenant.preview.status, "deployed-static-preview");
+  assert.match(tenant.preview.publicUrl, /webstart-site\\?slug=edu-build-institute-shelton-campuses/);
+  assert.equal(tenant.preview.containsApplicationIntake, false);
+  assert.equal(tenant.preview.containsStudentAuthentication, false);
+  assert.equal(tenant.preview.containsStudentRecords, false);
+});
