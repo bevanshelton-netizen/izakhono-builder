@@ -75,3 +75,8 @@ The passwordless partner portal is deployed at `https://yfawrenhudjomhnglfhq.sup
 
 
 The verified ownership and integration boundary for the inactive EDU-BUILD Digital Campus project is documented in [`integrations/campus-system-contract.md`](./integrations/campus-system-contract.md). That contract defines the required logical capabilities without inventing endpoints or duplicating student records.
+
+
+## Public news and events
+
+The institutional admin console now supports draft-first public news/notices and free event publishing. Only authorised tenant administrators can create and publish content/events. The public preview reads only published public content and upcoming published events. Paid event ticketing is disabled for EDU-BUILD; student-specific notices and academic information remain in EDU-BUILD Digital Campus.
