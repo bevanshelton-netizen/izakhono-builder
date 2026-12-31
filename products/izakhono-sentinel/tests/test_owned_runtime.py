@@ -29,7 +29,7 @@ class OwnedRuntimeTests(unittest.TestCase):
                 {"service_slug": "cloud", "enabled": False},
             ],
             "runtime": [
-                {"service_slug": "fortress", "state": "ready", "health": "healthy",
+                {"service_slug": "fortress", "state": "verified", "health": "healthy",
                  "version": "1.0", "last_check_at": "2026-12-31T18:21:00+02:00"},
                 {"service_slug": "cloud", "state": "ready", "health": "healthy"},
             ],
