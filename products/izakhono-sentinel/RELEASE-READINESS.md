@@ -20,7 +20,7 @@
 
 ## CI evidence
 
-GitHub Actions run 53000493442 completed successfully for commit dbd1cac67f5e08536efdfe2e1357a7905c587c5e. Compilation passed and **86 unit tests passed**, including telemetry numeric validation. The subsequent end-to-end evidence-journal verifier and tamper-detection tests are awaiting CI run 53000700342.
+GitHub Actions run 53000700342 completed successfully for commit a66690e742fdee89d3b00a998da2630081434eb7. Compilation passed and **88 unit tests passed**, including full-chain evidence-journal verification and tamper-detection tests. The latest documentation-only refresh is queued in CI.
 
 ## Production gates still open
 
