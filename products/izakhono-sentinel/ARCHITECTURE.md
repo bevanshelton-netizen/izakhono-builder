@@ -1,48 +1,104 @@
-# SENTINEL architecture and staged capability plan
+# IZAKHONO SENTINEL — Sovereign architecture and build plan
 
-## Control plane
+## Purpose
 
-1. Inventory: owner-approved software services and logical node identities.
-2. Scheduler: bounded, continuous, recoverable observation cycles.
-3. Probe workers: HTTP status, DNS resolution, TLS certificate metadata and latency.
-4. Correlation: health classification, state-change detection and incident journal.
-5. Policy engine: typed action proposals with default-deny boundaries.
-6. Evidence: timestamped, hash-linked event records.
-7. Console/API: authenticated read-only operator visibility.
+Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. SentinelX may be used only as a temporary reference or migration aid; it is not a required authority or production dependency.
 
-## Logical nodes versus execution hosts
+## Components
 
-NODE01–NODE04 are IZAKHONO software-defined logical infrastructure identities. They are not synonymous with physical computers or cloud virtual machines. SENTINEL may monitor an approved software endpoint representing a logical node. A separate execution-host inventory is required before host-level telemetry is claimed.
+- **SENTINEL Core:** inventory, scheduler, probe engine, incidents and evidence journal.
+- **SENTINEL Runtime Agent:** outbound-only, bounded telemetry reporter for approved execution substrates.
+- **SENTINEL Enrollment:** planned per-agent identity issuance, revocation and rotation.
+- **SENTINEL Policy Engine:** typed action policy, approval checks, idempotency and rollback gates.
+- **SENTINEL Console:** authenticated operator experience.
+- **FORTRESS:** identity boundary, policy decisions, audit and security events.
+- **GUARDIAN:** independent logical-node health evidence.
+- **PROVISIONER:** approved provisioning and recovery jobs.
+- **NODE01–NODE04:** logical software infrastructure identities, not hardware assets.
 
-## Worker handoff contract
+## Trust boundaries
 
-Every future worker task must carry:
-- stable task and project IDs;
-- worker role and capability requirements;
-- input artifact references and immutable version;
-- explicit dependencies and predecessor completion evidence;
-- idempotency key, deadline and retry budget;
-- output artifact references, test results and structured handoff note;
-- security classification and required approvals.
+1. Default deny for inbound administrative access.
+2. Agents initiate outbound TLS connections only.
+3. No arbitrary URL, shell, command or file path may be supplied by an API caller.
+4. Logical node identity is distinct from runtime binding.
+5. Runtime binding is verified separately and may change without changing logical identity.
+6. Agent reports are data, not instructions; never execute content from telemetry.
+7. Every policy decision and state transition is auditable.
+8. Secrets are injected from IZAKHONO VAULT or an approved secret channel, never stored in source or telemetry.
+9. Customer workloads and tenant data remain scoped and isolated.
+10. No agent is promoted to trusted status from a heartbeat alone.
 
-A task is complete only after its output contract and tests pass. Failed tasks return to the responsible worker with bounded retry and escalation; downstream workers must not consume unverified outputs.
+## Agent enrollment hardening gate
 
-## Security model
+The current runtime agent uses the existing bearer-authenticated report API as an initial integration bridge. Before broad deployment, replace shared bearer auth with:
+- one-time enrollment token, short expiry and one-use;
+- per-agent random credential or asymmetric identity;
+- signed request body, timestamp and nonce;
+- replay window and nonce store;
+- revocation and rotation;
+- tenant and logical-node binding;
+- certificate validation and key protection;
+- audit events for enrollment, rotation, revocation and rejected reports.
 
-- Default deny for unknown targets and action types.
-- Read-only probes in this release.
-- Bearer-token authentication for operator APIs; token must be injected through protected runtime configuration.
-- No arbitrary shell, command execution, remote file access or destructive remediation.
-- No public bind by default; use an authenticated private edge.
-- Separate approval and rollback evidence for reversible production changes.
-- Audit every policy decision and operational state transition.
+## Control plane API roadmap
 
-## Capability stages
+Current:
+- `GET /healthz`
+- `GET /api/v1/status`
+- `GET /api/v1/events`
+- `POST /api/v1/probe`
+- `POST /api/v1/node-report`
 
-- **Stage 1 — Foundation:** local probes, console, API, evidence journal and CI.
-- **Stage 2 — Integrations:** Builder, FORTRESS and logical-node health adapters. SENTINEL can now receive GUARDIAN evidence and mirror local journal events through an explicitly injected FORTRESS audit store; production attachment still requires the owning runtime to supply its authorized store and tenant/job identity.
-- **Stage 3 — Security intelligence:** event correlation, baselines, anomaly scoring and threat-feed ingestion with provenance.
-- **Stage 4 — Controlled response:** typed, idempotent, reversible actions with explicit approvals and post-action verification.
-- **Stage 5 — Fleet operations:** approved host telemetry, software inventory, configuration drift and recovery workflows.
+Planned:
+- `POST /api/v1/enroll`
+- `POST /api/v1/heartbeat`
+- `GET /api/v1/agent/policy` (signed, read-only policy snapshot)
+- `POST /api/v1/action-proposals`
+- `POST /api/v1/action-approvals`
+- `POST /api/v1/action-results`
 
-No stage is considered production complete without passing automated tests and live verification in the owned runtime.
+There will be no generic `/exec` or arbitrary command endpoint.
+
+## Typed operation catalogue (future)
+
+Initial candidate operations: inspect service status, collect diagnostics, reload a named allowlisted service, restart a named allowlisted service, run a named health check, verify backup manifest, restore a named workload from a verified backup after approval.
+
+A restart/reload is not enabled merely by being listed. Each operation needs:
+- explicit node and service allowlist;
+- operator role and step-up authentication;
+- approval record independent from requesting agent;
+- dry-run plan and impact summary;
+- idempotency key and bounded timeout;
+- backup/rollback strategy;
+- maintenance window where appropriate;
+- post-action health check;
+- immutable audit evidence.
+
+## Implementation sequence
+
+1. Extend read-only monitoring with a minimal runtime agent and strict telemetry allowlist.
+2. Implement per-agent enrollment and signed/replay-protected reports.
+3. Move evidence journal to durable IZAKHONO DATA/PostgreSQL storage with backup and restore proof.
+4. Integrate FORTRESS identity and policy decisions.
+5. Integrate GUARDIAN and PROVISIONER using explicit contracts.
+6. Add a mobile-friendly owner console and alert routing.
+7. Add typed reversible actions behind human approval.
+8. Validate on a non-production owned runtime before any production rollout.
+9. Migrate each approved workload away from SentinelX only after parity and recovery tests.
+
+## Acceptance gates
+
+- Unit and integration tests pass.
+- No secret-bearing telemetry or logs.
+- NODE01 identity checker passes.
+- Agent rejects untrusted endpoints and unapproved metrics.
+- Agent has no inbound listener and no remote execution path.
+- Enrollment, revocation and replay tests pass before fleet rollout.
+- FORTRESS audit persistence and failure visibility verified.
+- Backup restore and journal integrity verified.
+- Owner-runtime deployment and live health checks independently evidenced.
+
+## Current release truth
+
+The repository contains the initial read-only SENTINEL control plane and a first outbound-only runtime agent. The agent currently bridges through the existing shared bearer-authenticated node-report API. This is a development-stage integration, not a fleet-ready secure enrollment system. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
