@@ -55,6 +55,17 @@ class SentinelTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertEqual(result["failure_index"], 1)
 
+    def test_append_refuses_to_extend_a_tampered_journal(self):
+        sentinel.append_event({"type": "ORIGINAL"})
+        lines = sentinel.EVENTS.read_text().splitlines()
+        record = json.loads(lines[0])
+        record["event"]["type"] = "ALTERED"
+        lines[0] = json.dumps(record)
+        sentinel.EVENTS.write_text("\\n".join(lines) + "\\n")
+        with self.assertRaisesRegex(RuntimeError, "integrity_failure"):
+            sentinel.append_event({"type": "SHOULD_NOT_APPEND"})
+        self.assertEqual(len(sentinel.EVENTS.read_text().splitlines()), 1)
+
     def test_fortress_store_is_injected_and_receives_journal_evidence(self):
         class FakeStore:
             def __init__(self):
