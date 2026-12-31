@@ -115,3 +115,10 @@ test("EDU-BUILD engine settings preserve institution-specific billing and direct
   assert.equal(tenant.membershipEngineSettings.publicStudentDirectory, false);
   assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["applicant","student","staff","workplace-partner","alumnus"]);
 });
+
+
+test("database tenant identity remains pending until institutional admin claim", () => {
+  assert.equal(tenant.databaseTenantId, "7089b2d0-be09-4c18-b316-54aefcaf8d83");
+  assert.equal(tenant.deployment.provisioningStatus, "tenant-record-created-owner-claim-pending");
+  assert.equal(tenant.deployment.productionReady, false);
+});
