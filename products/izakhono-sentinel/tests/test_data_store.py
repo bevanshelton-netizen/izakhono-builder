@@ -44,7 +44,8 @@ class DataStoreTests(unittest.TestCase):
 
     def test_node_upsert_only_accepts_logical_nodes(self):
         self.store.upsert_node({"id":"NODE01","healthy":True})
-        self.assertIn("ON CONFLICT (tenant_id, node_id)", self.connection.calls[0][0])
+        self.assertIn("set_config", self.connection.calls[0][0])
+        self.assertIn("ON CONFLICT (tenant_id, node_id)", self.connection.calls[1][0])
         with self.assertRaises(ValueError):
             self.store.upsert_node({"id":"untrusted-runtime-name"})
         
