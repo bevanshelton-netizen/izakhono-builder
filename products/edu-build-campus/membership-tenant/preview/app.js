@@ -53,6 +53,19 @@ function renderPartnerDirectory() {
     const category = document.createElement("small");
     category.textContent = [partner.category, partner.location?.display || partner.location?.city || partner.location?.province].filter(Boolean).join(" · ");
     card.append(heading, summary, category);
+    const contact = partner.contact || {};
+    const contactLinks = document.createElement("div");
+    contactLinks.className = "directory-contact";
+    if (contact.email && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contact.email)) {
+      const emailLink = document.createElement("a"); emailLink.href = "mailto:" + contact.email; emailLink.textContent = contact.email; contactLinks.appendChild(emailLink);
+    }
+    if (contact.phone && /^[+0-9 ()-]{7,}$/.test(contact.phone)) {
+      const phoneLink = document.createElement("a"); phoneLink.href = "tel:" + contact.phone.replace(/[^+0-9]/g, ""); phoneLink.textContent = contact.phone; contactLinks.appendChild(phoneLink);
+    }
+    if (contact.website) {
+      try { const site = new URL(contact.website); if (site.protocol === "https:") { const siteLink = document.createElement("a"); siteLink.href = site.href; siteLink.target = "_blank"; siteLink.rel = "noopener noreferrer"; siteLink.textContent = "Website"; contactLinks.appendChild(siteLink); } } catch {}
+    }
+    if (contactLinks.childNodes.length) card.appendChild(contactLinks);
     partnerListings.appendChild(card);
   }
 }
