@@ -10,6 +10,7 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 - **SENTINEL Runtime Agent:** outbound-only, bounded telemetry reporter for approved execution substrates.
 - **SENTINEL Enrollment:** per-agent identity issuance, signed reports, replay protection, revocation and re-enrollment rotation.
 - **IZAKHONO DATA adapter:** tenant-scoped PostgreSQL event journal and logical-node state persistence through an injected authorized connection; no self-provisioned DB access.
+- **Owner-runtime bootstrap:** explicit pre-start injection of the database connection, tenant identity and durable private state directory; production temporary paths and symlink state roots are rejected.
 - **SENTINEL Policy Engine:** typed action policy, approval checks, idempotency and rollback gates.
 - **SENTINEL Console:** authenticated operator experience.
 - **FORTRESS:** identity boundary, policy decisions, audit and security events.
