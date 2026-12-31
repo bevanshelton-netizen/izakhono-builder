@@ -18,6 +18,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - FORTRESS audit-store adapter using an injected authorized store.
 - IZAKHONO DATA PostgreSQL evidence adapter with tenant-scoped event and node-state tables; the owner runtime injects the authorized database connection.
 - Owner-runtime bootstrap contract that attaches the authorized database connection, initializes private persistent state and relocates credential/replay state before service start.
+- Typed in-app incident notification adapter with stable idempotency keys; it uses an injected IZAKHONO ONE notifier and never selects email/SMS/push/webhook delivery.
 - Default-deny action policy; no remote shell or arbitrary command execution.
 - Outbound-only runtime agent with an allowlisted telemetry schema.
 - Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
@@ -25,7 +26,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 
 ## Owner-runtime integration
 
-`owned_runtime.py` is a read-only adapter for the existing owner RPC contract. The IZAKHONO owner application injects an already-authorized RPC callable; SENTINEL does not create a service credential or connect directly to a database/API. The adapter reads the node registry and service overview, then emits a reduced health snapshot and a GUARDIAN-compatible decision object. `sentinel.ingest_owned_runtime(rpc)` now consumes that snapshot directly into SENTINEL's logical-node state, service evidence journal and incident lifecycle. Unknown logical identities are ignored, duplicate identities are collapsed, stale or incomplete node evidence is unhealthy, and private metadata, desired workloads, job inputs/results and credentials are never returned.
+`owned_runtime.py` is a read-only adapter for the existing owner RPC contract. The IZAKHONO owner application injects an already-authorized RPC callable; SENTINEL does not create a service credential or connect directly to a database/API. The adapter reads the node registry and service overview, then emits a reduced health snapshot and a GUARDIAN-compatible decision object. `sentinel.ingest_owned_runtime(rpc, notifier=None)` now consumes that snapshot directly into SENTINEL's logical-node state, service evidence journal and incident lifecycle. When an owner notifier is injected, newly opened/resolved incidents are delivered as in-app notifications with deterministic idempotency keys; missing or failed delivery is recorded as deferred, never reported as successful. Unknown logical identities are ignored, duplicate identities are collapsed, stale or incomplete node evidence is unhealthy, and private metadata, desired workloads, job inputs/results and credentials are never returned.
 
 This adapter does not enqueue, approve, claim, or execute NODE jobs. The existing `iz_one_node_jobs_control` interface remains outside SENTINEL's read-only monitoring bridge until an independently reviewed typed-operation and approval integration is implemented.
 
