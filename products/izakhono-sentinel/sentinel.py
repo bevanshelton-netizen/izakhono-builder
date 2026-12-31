@@ -385,6 +385,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(201, {"credential_id": credential_id, "agent_token": agent_token, "node_id": ident, "delivery": "one_time_response; store securely in IZAKHONO VAULT"})
             except Exception:
                 return self.send_json(400, {"error": "enrollment_rejected"})
+        if self.path == "/api/v1/agents/revoke":
+            try:
+                raw_length = self.headers.get("Content-Length")
+                if raw_length is None or not raw_length.isdigit() or int(raw_length) > 4096:
+                    return self.send_json(400, {"error": "invalid_revocation_size"})
+                body = self.rfile.read(int(raw_length))
+                request_data = json.loads(body)
+                ident = request_data.get("id") if isinstance(request_data, dict) else None
+                if ident not in {"NODE01", "NODE02", "NODE03", "NODE04"}:
+                    return self.send_json(400, {"error": "invalid_logical_node"})
+                revoked = AGENT_CREDENTIALS.revoke(ident)
+                if revoked:
+                    append_event({"type": "AGENT_CREDENTIAL_REVOKED", "node_id": ident})
+                return self.send_json(200 if revoked else 404, {"revoked": revoked, "node_id": ident})
+            except Exception:
+                return self.send_json(400, {"error": "revocation_rejected"})
         if self.path == "/api/v1/node-report":
             try:
                 raw_length = self.headers.get("Content-Length")
