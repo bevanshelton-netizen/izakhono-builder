@@ -18,7 +18,6 @@ export async function POST(request: Request) {
     }
 
     const businessEmail = auth.user.email;
-    const ownerUserId = auth.user.id;
     const existing = await dbFetch(
       `business_engine_workspaces?select=id,slug&owner_user_id=eq.${encodeURIComponent(ownerUserId)}&business_email=eq.${encodeURIComponent(businessEmail)}&limit=1`,
     );
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
           business_name: businessName,
           business_email: businessEmail,
           slug: slugify(businessName) + '-' + crypto.randomUUID().slice(0, 8),
-          owner_user_id: ownerUserId,
+          owner_user_id: auth.user.id,
         }),
       });
       workspace = created?.[0];
