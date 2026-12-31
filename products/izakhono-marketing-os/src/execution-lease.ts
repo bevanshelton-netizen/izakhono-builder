@@ -145,12 +145,13 @@ export class FileExecutionLeaseStore implements ExecutionLeaseStore {
   }
 
   private async readLease(path: string): Promise<ExecutionLease> {
-    // mkdir(path) is the atomic lock acquisition. The owner writes lease.json
-    // immediately afterwards, so a competing process can briefly observe the
-    // directory before its metadata file exists. Retry that publication window
-    // rather than treating normal contention as a lost lease.
+    // mkdir(path) is the atomic lock acquisition. The owner publishes lease.json
+    // immediately afterwards. Other processes may observe the directory during
+    // that short publication window, so wait for the complete record before
+    // deciding that the lock is corrupt. If publication never completes, fail
+    // closed; callers that coordinate writers may retry this contention signal.
     let lastError: unknown;
-    for (let attempt = 0; attempt < 20; attempt += 1) {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
       try {
         const value = JSON.parse(await readFile(join(path, "lease.json"), "utf8")) as ExecutionLease;
         if (!value.key || !value.ownerId || !value.acquiredAt || !value.expiresAt) {
@@ -160,7 +161,7 @@ export class FileExecutionLeaseStore implements ExecutionLeaseStore {
       } catch (error) {
         if (codeOf(error) !== "ENOENT") throw error;
         lastError = error;
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await new Promise((resolve) => setTimeout(resolve, 5));
       }
     }
     if (codeOf(lastError) === "ENOENT") {
