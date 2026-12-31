@@ -6,7 +6,7 @@
 
 - Logical software identities NODE01–NODE04 are independent of runtime host identifiers.
 - Read-only HTTP(S) probes are restricted to explicitly configured targets; redirects are not followed.
-- Runtime agent is outbound-only and reports a strict operational-metrics allowlist.
+- Runtime agent is outbound-only and reports a strict operational-metrics allowlist; client and server reject negative, boolean, NaN and infinite metric values.
 - Per-node enrolment issues random credentials; only SHA-256 token hashes are stored.
 - Reports are HMAC-SHA256 signed over the exact request body, timestamp and nonce.
 - Five-minute timestamp window and persistent nonce replay protection are enforced.
@@ -20,7 +20,7 @@
 
 ## CI evidence
 
-GitHub Actions run 52999024513 completed successfully for commit 9abf0017de15295c98ddefee2113aefa3925af6d. Compilation passed and **69 unit tests passed**, including the owner-runtime adapter and SENTINEL ingestion tests. The latest notification-adapter changes are undergoing a fresh CI run.
+GitHub Actions run 52999617228 completed successfully for commit 0cd99698879a2002f0f9eb81f533028af19da44a. Compilation passed and **84 unit tests passed**, including the owner-runtime bridge, incident ingestion, in-app notification dispatch and typed-action policy tests. A further telemetry numeric-validation hardening change is undergoing CI run 53000493442.
 
 ## Production gates still open
 
