@@ -46,6 +46,14 @@ class PolicyTests(unittest.TestCase):
         proposal = policy.ActionProposal("inspect_status", policy.ActionClass.READ_ONLY, "untrusted-target", "key-8")
         self.assertEqual(policy.authorize_proposal(proposal), (False, "action_target_not_allowlisted"))
 
+    def test_invalid_action_class_is_denied(self):
+        proposal = policy.ActionProposal("restart_service", "reversible", "service:svc-a", "key-9", True, True)
+        self.assertEqual(policy.authorize_proposal(proposal), (False, "invalid_action_class"))
+
+    def test_non_string_target_is_denied(self):
+        proposal = policy.ActionProposal("inspect_status", policy.ActionClass.READ_ONLY, None, "key-10")
+        self.assertEqual(policy.authorize_proposal(proposal), (False, "missing_typed_action_identity"))
+
     def test_destructive_action_is_denied(self):
         proposal = policy.ActionProposal("delete_data", policy.ActionClass.DESTRUCTIVE, "service:svc-a", "key-5", True, True)
         self.assertEqual(policy.authorize_proposal(proposal)[0], False)
