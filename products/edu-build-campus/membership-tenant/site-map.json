@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.0",
+  "tenantSlug": "edu-build-institute-shelton-campuses",
+  "publicWebsite": [
+    {"path": "/", "label": "Home", "access": "public"},
+    {"path": "/about", "label": "About EDU-BUILD", "access": "public"},
+    {"path": "/study-online", "label": "Study Online", "access": "public"},
+    {"path": "/programmes", "label": "Programmes", "access": "public", "dataSource": "edu-build-campus-approved-public-catalogue"},
+    {"path": "/admissions", "label": "Admissions", "access": "public"},
+    {"path": "/how-to-apply", "label": "How to Apply", "access": "public"},
+    {"path": "/student-support", "label": "Student Support", "access": "public"},
+    {"path": "/workplace-learning", "label": "Workplace Learning", "access": "public"},
+    {"path": "/workplace-partners", "label": "Approved Workplace Partners", "access": "public", "publicationGate": "partner-consent-and-institutional-approval"},
+    {"path": "/news", "label": "News and Notices", "access": "public"},
+    {"path": "/events", "label": "Events", "access": "public"},
+    {"path": "/contact", "label": "Contact", "access": "public"}
+  ],
+  "applicantPortal": [
+    {"path": "/apply", "label": "Application Intake", "access": "public", "integration": "edu-build-campus-application-gate"},
+    {"path": "/applicant/application-status", "label": "Application Status", "access": "applicant-owned-record-only"}
+  ],
+  "memberPortal": [
+    {"path": "/portal", "label": "Student Dashboard", "access": "verified-active-student"},
+    {"path": "/portal/courses", "label": "My Courses", "access": "verified-active-student"},
+    {"path": "/portal/ai-tutor", "label": "AI Tutor", "access": "verified-active-student"},
+    {"path": "/portal/assignments", "label": "Assignments", "access": "verified-active-student"},
+    {"path": "/portal/results", "label": "Released Results", "access": "verified-active-student"},
+    {"path": "/portal/finance", "label": "Student Finance", "access": "verified-active-student", "integration": "edu-build-student-finance-ikhokha"},
+    {"path": "/portal/workplace-learning", "label": "Workplace Learning and Logbook", "access": "verified-active-student"},
+    {"path": "/portal/support", "label": "Student Support", "access": "verified-active-student"}
+  ],
+  "partnerPortal": [
+    {"path": "/partner", "label": "Partner Dashboard", "access": "verified-approved-partner"},
+    {"path": "/partner/placements", "label": "Assigned Placements", "access": "verified-approved-partner"},
+    {"path": "/partner/supervision", "label": "Supervision and Evidence", "access": "verified-approved-partner"}
+  ],
+  "staffPortal": [
+    {"path": "/staff", "label": "Institution Dashboard", "access": "fortress-authenticated-institutional-role"},
+    {"path": "/staff/admissions", "label": "Admissions Management", "access": "assigned-admissions-role"},
+    {"path": "/staff/students", "label": "Student Registry", "access": "assigned-registrar-role"},
+    {"path": "/staff/academic", "label": "Academic Management", "access": "assigned-academic-role"},
+    {"path": "/staff/partners", "label": "Workplace Partner Management", "access": "assigned-partner-manager-role"},
+    {"path": "/staff/content", "label": "Website Content", "access": "assigned-content-role"},
+    {"path": "/staff/audit", "label": "Audit and Compliance", "access": "authorised-audit-role"}
+  ],
+  "globalRules": {
+    "noPublicStudentDirectory": true,
+    "noUnverifiedProgrammePublication": true,
+    "noGenericMembershipTuitionBilling": true,
+    "studentFinanceIsInstitutional": true,
+    "noPublicApplicationDocuments": true,
+    "workplaceEvidenceIsAssignmentScoped": true
+  }
+}
