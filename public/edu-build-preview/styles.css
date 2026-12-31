@@ -12,3 +12,7 @@
 .directory-card small{font-size:10px;letter-spacing:.08em;color:#8b6a2d}
 .directory-empty{grid-column:1/-1;padding:28px;border:1px dashed #c9c9c3;background:#faf9f6;color:#68727c;font-size:13px}
 @media(max-width:700px){.directory-controls{grid-template-columns:1fr}.directory-controls span{grid-column:1}.directory-grid{grid-template-columns:1fr}}
+
+.directory-contact{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.directory-contact a{font-size:11px;color:#8b6a2d;text-decoration:none;border-bottom:1px solid #d8c79f;padding-bottom:2px}
+.directory-contact a:hover{color:var(--navy)}
