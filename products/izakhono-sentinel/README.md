@@ -35,7 +35,7 @@ The agent does not collect usernames, process command lines, environment variabl
 
 ## Configure
 
-Create a protected configuration file, readable only by the service account:
+The repository includes an owner inventory at `sentinel.config.json`. It enables the four logical node identities for controlled enrolment but contains no active external probe targets. Add only verified IZAKHONO-owned service endpoints after their health paths and ownership are confirmed. Keep the runtime copy protected and readable only by the service identity. To customise it, start from `sentinel.config.example.json`:
 
 ```json
 {
