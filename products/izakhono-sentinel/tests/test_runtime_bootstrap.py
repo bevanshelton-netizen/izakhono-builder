@@ -51,6 +51,15 @@ class RuntimeBootstrapTests(unittest.TestCase):
             self.assertEqual(runtime_bootstrap.sentinel.STATE_PATH, path)
             self.assertTrue((path / "security").is_dir())
 
+    def test_production_runtime_requires_owner_database_attachment(self):
+        old_store = runtime_bootstrap.sentinel.DATA_STORE["store"]
+        runtime_bootstrap.sentinel.DATA_STORE["store"] = None
+        try:
+            with self.assertRaisesRegex(RuntimeError, "database_not_attached"):
+                runtime_bootstrap.sentinel.validate_production_runtime()
+        finally:
+            runtime_bootstrap.sentinel.DATA_STORE["store"] = old_store
+
     def test_relative_path_and_symlink_are_rejected(self):
         with self.assertRaises(ValueError):
             runtime_bootstrap.validate_state_directory("relative/path")
