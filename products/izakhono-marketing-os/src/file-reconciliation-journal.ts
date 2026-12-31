@@ -38,9 +38,9 @@ export class FileReconciliationJournalStore implements ReconciliationJournalStor
   }
 
   private async acquireJournalLease(): Promise<ExecutionLease> {
-    // Multiple journal instances may append concurrently. A live lease is
-    // normal contention, not a fatal journal error: wait briefly for the
-    // current writer to append and release before retrying.
+    // Multiple journal instances may append concurrently. A live lease and the
+    // short atomic-directory/metadata publication window are both contention,
+    // not fatal journal errors. Retry them without weakening the lease guard.
     const attempts = 200;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
@@ -52,10 +52,11 @@ export class FileReconciliationJournalStore implements ReconciliationJournalStor
         );
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
-        if (!message.includes("Execution lease is held") && !message.includes("Execution lease contention")) {
-          throw error;
-        }
-        if (attempt === attempts - 1) throw error;
+        const isContention =
+          message.includes("Execution lease is held") ||
+          message.includes("Execution lease contention") ||
+          message.includes("Execution lease metadata was not published during coordination");
+        if (!isContention || attempt === attempts - 1) throw error;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     }
