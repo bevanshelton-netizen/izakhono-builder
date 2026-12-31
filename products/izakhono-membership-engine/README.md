@@ -43,6 +43,7 @@ Tenant settings can disable generic subscriptions entirely, restrict member cate
 - `migrations/0005_membership_institution_admin_claim.sql` — one-time, verified institutional administrator claim.
 - `migrations/0006_membership_plan_publish.sql` — explicit role-gated plan publication.
 - `migrations/0007_membership_member_self_service.sql` — verified member identity claim, role synchronization, private partner portal and consent-gated owner listing submission.
+- `migrations/0008_membership_content_events.sql` — tenant-scoped draft-first content and event publishing with public-only read functions.
 - `src/domain.mjs` — dependency-free domain rules and state transitions.
 - `src/service.mjs` — tenant-scoped service operations, category restrictions, consent and verified iKhokha payment processing.
 - `runtime/webstart-membership-api.ts` — FORTRESS-authenticated API adapter hosted inside the existing IZAKHONO WebStart renderer.
