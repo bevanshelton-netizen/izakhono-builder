@@ -36,6 +36,22 @@ class AgentSecurityTests(unittest.TestCase):
         self.assertEqual(protected.read_text(), "untouched")
         self.assertTrue(temporary.is_symlink())
 
+    def test_security_directory_rejects_symlink(self):
+        import os
+        target = Path(self.temp.name) / "target"
+        target.mkdir()
+        alias = Path(self.temp.name) / "alias"
+        alias.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "directory_must_not_be_symlink"):
+            AgentCredentialStore(alias)
+
+    def test_security_state_files_must_not_be_group_or_world_readable(self):
+        import os
+        self.store.enroll("NODE01")
+        os.chmod(self.store.credentials_file, 0o644)
+        with self.assertRaisesRegex(ValueError, "state_unavailable"):
+            self.store._read(self.store.credentials_file)
+
     def test_signed_report_is_accepted_once_and_replay_rejected(self):
         _, token = self.store.enroll("NODE02")
         body = b'{"id":"NODE02","healthy":true}'
