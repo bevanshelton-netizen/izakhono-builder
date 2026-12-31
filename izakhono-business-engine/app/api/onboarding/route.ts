@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
     const businessEmail = auth.user.email;
     const existing = await dbFetch(
-      `business_engine_workspaces?select=id,slug&owner_user_id=eq.${encodeURIComponent(ownerUserId)}&business_email=eq.${encodeURIComponent(businessEmail)}&limit=1`,
+      `business_engine_workspaces?select=id,slug&owner_user_id=eq.${encodeURIComponent(auth.user.id)}&business_email=eq.${encodeURIComponent(businessEmail)}&limit=1`,
     );
     let workspace = existing?.[0];
     if (!workspace) {
