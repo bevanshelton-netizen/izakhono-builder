@@ -8,7 +8,10 @@ import { reconcileProductionExecution } from "./production-reconciliation-runtim
 
 async function main(): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "izakhono-production-reconciliation-"));
-  const journalPath = join(process.cwd(), `.izakhono-production-reconciliation-${Date.now()}.ndjson`);
+  const suffix = Date.now();
+  const journalPath = join(process.cwd(), `.izakhono-production-reconciliation-${suffix}.ndjson`);
+  const ledgerPath = join(process.cwd(), `.izakhono-production-execution-${suffix}.ndjson`);
+  const finalizationPath = join(process.cwd(), `.izakhono-production-finalization-${suffix}.json`);
   const receipt: ExecutionReceipt = {
     schema: "izakhono.marketing.execution-receipt.v1",
     executionId: "exec-prod-1",
@@ -40,6 +43,8 @@ async function main(): Promise<void> {
       {
         env: {
           IZAKHONO_RECONCILIATION_JOURNAL_PATH: journalPath,
+          IZAKHONO_EXECUTION_LEDGER_PATH: ledgerPath,
+          IZAKHONO_FINALIZATION_PATH: finalizationPath,
           IZAKHONO_EXECUTION_OWNER_ID: "production-test-node",
         },
       },
@@ -50,6 +55,10 @@ async function main(): Promise<void> {
   } finally {
     await rm(journalPath, { force: true });
     await rm(`${journalPath}.locks`, { recursive: true, force: true });
+    await rm(ledgerPath, { force: true });
+    await rm(`${ledgerPath}.locks`, { recursive: true, force: true });
+    await rm(finalizationPath, { force: true });
+    await rm(`${finalizationPath}.locks`, { recursive: true, force: true });
     await rm(root, { recursive: true, force: true });
   }
 
