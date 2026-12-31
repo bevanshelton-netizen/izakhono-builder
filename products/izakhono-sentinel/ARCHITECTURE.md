@@ -11,6 +11,7 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 - **SENTINEL Enrollment:** per-agent identity issuance, signed reports, replay protection, revocation and re-enrollment rotation.
 - **IZAKHONO DATA adapter:** tenant-scoped PostgreSQL event journal and logical-node state persistence through an injected authorized connection; no self-provisioned DB access.
 - **Owner-runtime bootstrap:** explicit pre-start injection of the database connection, tenant identity and durable private state directory; production temporary paths and symlink state roots are rejected.
+- **Owned-runtime bridge:** read-only integration with existing IZAKHONO ONE node and service registries through the owner-authorized `iz_one_node_control` RPC.
 - **SENTINEL Policy Engine:** typed action policy, approval checks, idempotency and rollback gates.
 - **SENTINEL Console:** authenticated operator experience.
 - **FORTRESS:** identity boundary, policy decisions, audit and security events.
@@ -30,6 +31,12 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 8. Secrets are injected from IZAKHONO VAULT or an approved secret channel, never stored in source or telemetry.
 9. Customer workloads and tenant data remain scoped and isolated.
 10. No agent is promoted to trusted status from a heartbeat alone.
+11. Owner-runtime reads use an already-authorized injected RPC callable; SENTINEL does not create credentials or make an unapproved connection.
+12. Registry evidence is minimized before it enters SENTINEL; workload definitions, private metadata and job payloads are excluded.
+
+## Owner-runtime bridge
+
+`owned_runtime.py` reads the existing IZAKHONO ONE node registry and service overview through `iz_one_node_control`. It does not create or execute node jobs. Node health is true only when the logical identity is allowlisted, the registry state is ready, health and security posture are healthy/ready, and the last observation is within the freshness window. The adapter produces a minimal GUARDIAN decision payload. A future job/action integration must separately implement typed operations, independent approval, idempotency, expiry, post-action verification and FORTRESS audit evidence; the presence of the existing node-job RPC is not permission to invoke it.
 
 ## Agent enrollment hardening gate
 
@@ -76,7 +83,7 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 2. Implement per-agent enrollment and signed/replay-protected reports. (Core implementation and unit tests now present; VAULT delivery and operational controls remain.)
 3. Move evidence journal to durable IZAKHONO DATA/PostgreSQL storage with backup and restore proof. (Adapter and schema migration are implemented; owner-runtime injection, migration execution and restore proof remain.)
 4. Integrate FORTRESS identity and policy decisions.
-5. Integrate GUARDIAN and PROVISIONER using explicit contracts.
+5. Integrate GUARDIAN and PROVISIONER using explicit contracts. (The read-only owner registry/service bridge and GUARDIAN decision adapter are now implemented and covered by unit tests; live owner RPC access and service-side evidence ingestion remain.)
 6. Add a mobile-friendly owner console and alert routing.
 7. Add typed reversible actions behind human approval.
 8. Validate on a non-production owned runtime before any production rollout.
@@ -96,4 +103,4 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 
 ## Current release truth
 
-The repository contains the initial read-only SENTINEL control plane and a first outbound-only runtime agent. The agent currently bridges through the existing shared bearer-authenticated node-report API. This is a development-stage integration, not a fleet-ready secure enrollment system. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
+The repository contains the initial read-only SENTINEL control plane, an outbound-only runtime agent and a read-only bridge to the existing IZAKHONO ONE node/service registries. The owner runtime still needs to inject an authorized RPC callable into the bridge and route its validated evidence into the running SENTINEL/GUARDIAN ingestion path. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
