@@ -19,6 +19,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+from agent_security import AgentCredentialStore
+
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.getenv("IZAKHONO_SENTINEL_CONFIG", ROOT / "sentinel.config.json"))
 STATE_PATH = Path(os.getenv("IZAKHONO_SENTINEL_STATE", "/tmp/izakhono-sentinel"))
@@ -31,6 +33,7 @@ EVENTS = STATE_PATH / "events.jsonl"
 LATEST = STATE_PATH / "latest.json"
 STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
 FORTRESS_AUDIT = {"store": None, "tenant_id": None, "job_id": None, "actor": "sentinel", "last_success": None, "last_error": None, "persisted": 0, "failed": 0}
+AGENT_CREDENTIALS = AgentCredentialStore(STATE_PATH / "security")
 
 
 def utc_now():
@@ -357,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not_found"})
 
     def do_POST(self):
-        if not self.authorized():
+        if self.path != "/api/v1/node-report" and not self.authorized():
             return self.send_json(401, {"error": "unauthorized"})
         if self.path == "/api/v1/probe":
             try:
@@ -365,6 +368,23 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 append_event({"type": "PROBE_RUN_FAILED", "error": str(exc)[:300]})
                 return self.send_json(500, {"error": "probe_run_failed"})
+        if self.path == "/api/v1/enroll":
+            try:
+                raw_length = self.headers.get("Content-Length")
+                if raw_length is None or not raw_length.isdigit() or int(raw_length) > 4096:
+                    return self.send_json(400, {"error": "invalid_enrollment_size"})
+                body = self.rfile.read(int(raw_length))
+                request_data = json.loads(body)
+                ident = request_data.get("id") if isinstance(request_data, dict) else None
+                config = load_config()
+                allowed = {n["id"] for n in config.get("logical_nodes", []) if n.get("enabled")}
+                if ident not in allowed:
+                    return self.send_json(403, {"error": "node_not_allowlisted"})
+                credential_id, agent_token = AGENT_CREDENTIALS.enroll(ident)
+                append_event({"type": "AGENT_CREDENTIAL_ISSUED", "node_id": ident, "credential_id": credential_id})
+                return self.send_json(201, {"credential_id": credential_id, "agent_token": agent_token, "node_id": ident, "delivery": "one_time_response; store securely in IZAKHONO VAULT"})
+            except Exception:
+                return self.send_json(400, {"error": "enrollment_rejected"})
         if self.path == "/api/v1/node-report":
             try:
                 raw_length = self.headers.get("Content-Length")
@@ -380,6 +400,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(report, dict):
                     return self.send_json(400, {"error": "invalid_node_report"})
                 ident = report.get("id")
+                authorization = self.headers.get("Authorization", "")
+                supplied_token = authorization[7:] if authorization.startswith("Bearer ") else ""
+                if not AGENT_CREDENTIALS.verify(
+                    ident, supplied_token, raw,
+                    self.headers.get("X-Sentinel-Timestamp", ""),
+                    self.headers.get("X-Sentinel-Nonce", ""),
+                    self.headers.get("X-Sentinel-Signature", ""),
+                ):
+                    return self.send_json(401, {"error": "agent_authentication_failed"})
                 healthy = report.get("healthy")
                 role = report.get("role")
                 runtime_binding = report.get("runtime_binding")
