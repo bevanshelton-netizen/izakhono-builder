@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { ExecutionReceipt } from "./execution-reliability";
 import type { RecoveryRecord } from "./execution-recovery";
 import { reconcileProductionExecution } from "./production-reconciliation-runtime";
+import { FileExecutionPersistenceStore } from "./file-execution-persistence";
 
 async function main(): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "izakhono-production-reconciliation-"));
@@ -32,6 +33,8 @@ async function main(): Promise<void> {
   };
 
   try {
+    const persistence = new FileExecutionPersistenceStore(ledgerPath, { ownerId: "production-test-node" });
+    await persistence.append(record);
     const result = await reconcileProductionExecution(
       record,
       {
