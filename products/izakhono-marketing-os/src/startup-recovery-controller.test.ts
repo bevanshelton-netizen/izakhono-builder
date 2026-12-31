@@ -21,6 +21,7 @@ const receipt: ExecutionReceipt = {
 
 const record: RecoveryRecord = { schema: "izakhono.marketing.recovery-record.v1", sequence: 1, receipt };
 
+async function main(): Promise<void> {
 const persistence = new MemoryExecutionPersistenceStore();
 await persistence.append(record);
 const journal = new MemoryReconciliationJournalStore();
@@ -163,3 +164,9 @@ assert.equal(completed.acquired, true);
 assert.equal(completed.reconciled, 1);
 
 console.log("startup recovery controller tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
