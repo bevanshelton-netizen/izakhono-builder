@@ -20,7 +20,7 @@
 - iKhokha signed payment events remain the only authority for paid-order activation.
 
 ## Production evolution
-The API layer is intentionally provider-neutral. Persistent tenants, authentication, billing, CRM records and automation state are connected through the IZAKHONO control plane. Supabase Auth currently supplies verified owner identity; its URL and public anonymous key are browser configuration, while the service-role key remains server-only. The customer UI sends the verified access token to owner-scoped API routes. External ad/AI providers remain replaceable adapters.
+The API layer is intentionally provider-neutral. Persistent tenants, authentication, billing, CRM records and automation state are connected through the IZAKHONO control plane. Supabase Auth currently supplies verified owner identity; its URL and public anonymous key are browser configuration, while the service-role key remains server-only. The customer UI sends the verified access token to owner-scoped API routes. Configure `NEXT_PUBLIC_APP_URL` and allow that exact origin in Supabase Auth redirect settings before enabling email links. External ad/AI providers remain replaceable adapters.
 
 ## Commercial principle
 The customer buys a connected business-growth outcome, not disconnected agency tasks.
