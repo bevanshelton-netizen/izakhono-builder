@@ -154,3 +154,24 @@ test("public workplace directory is wired to the read-only API and never lists s
   assert.match(api, /publicStudentDirectory/);
   assert.match(api, /moderation_status/);
 });
+
+
+test("EDU-BUILD admin claim is one-time and tied to its verified institutional mailbox", async () => {
+  const api = await readFile(new URL("../../izakhono-membership-engine/runtime/webstart-membership-api.ts", import.meta.url), "utf8");
+  const claim = await readFile(new URL("../../izakhono-membership-engine/migrations/0005_membership_institution_admin_claim.sql", import.meta.url), "utf8");
+  assert.match(api, /"tenant\.claim"/);
+  assert.match(api, /membership_claim_tenant/);
+  assert.match(claim, /auth\.users/);
+  assert.match(claim, /email_confirmed_at IS NOT NULL/);
+  assert.match(claim, /institutionAdminEmail/);
+  assert.match(claim, /ownerAssignmentStatus','claimed'/);
+  assert.match(claim, /GRANT EXECUTE ON FUNCTION public\.membership_claim_tenant.*TO service_role/s);
+  assert.doesNotMatch(claim, /GRANT EXECUTE ON FUNCTION public\.membership_claim_tenant.*TO anon/s);
+});
+
+test("institutional admin claim policy is pinned to the public institutional mailbox", () => {
+  assert.equal(tenant.membershipEngineSettings.institutionAdminEmail, "info@edubuildshelton.org.za");
+  assert.equal(tenant.membershipEngineSettings.adminClaimRequiresVerifiedEmail, true);
+  assert.equal(tenant.membershipEngineSettings.adminClaimAllowedOnce, true);
+  assert.equal(tenant.preview.rendererVersion, 25);
+});
