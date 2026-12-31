@@ -67,7 +67,7 @@ There will be no generic `/exec` or arbitrary command endpoint.
 
 Initial candidate operations: inspect service status, collect diagnostics, reload a named allowlisted service, restart a named allowlisted service, run a named health check, verify backup manifest, restore a named workload from a verified backup after approval.
 
-A restart/reload is not enabled merely by being listed. Each operation needs:
+Only the explicit read-only catalogue (`inspect_status`, `collect_diagnostics`, `verify_backup_manifest`, `run_health_check`) is eligible for read-only authorization. The reversible catalogue is limited to `reload_service` and `restart_service`; each is denied until approval and rollback evidence are present. Unknown operation names are denied by default. A restart/reload is not enabled merely by being listed. Each operation needs:
 - explicit node and service allowlist;
 - operator role and step-up authentication;
 - approval record independent from requesting agent;
