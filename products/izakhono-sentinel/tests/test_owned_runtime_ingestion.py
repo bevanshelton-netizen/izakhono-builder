@@ -53,6 +53,25 @@ class OwnedRuntimeIngestionTests(unittest.TestCase):
         self.assertTrue(any(event["type"] == "OWNED_SERVICE_STATE_OBSERVED" for event in journal))
         self.assertEqual(result["snapshot"]["summary"]["nodes_known"], 2)
 
+    def test_incident_transitions_dispatch_only_through_injected_owner_notifier(self):
+        sent = []
+        def notifier(notification, *, idempotency_key):
+            sent.append((notification, idempotency_key))
+            return {"delivered": True}
+        sentinel.ingest_owned_runtime(self.rpc, notifier=notifier)
+        self.assertEqual(len(sent), 2)
+        self.assertTrue(all(item[0]["channels"] == ["in_app"] for item in sent))
+        self.assertTrue(all(item[1] == item[0]["id"] for item in sent))
+
+    def test_failed_alert_delivery_is_recorded_without_claiming_success(self):
+        def notifier(notification, *, idempotency_key):
+            return {"delivered": False}
+        sentinel.ingest_owned_runtime(self.rpc, notifier=notifier)
+        journal = [json.loads(line)["event"] for line in sentinel.EVENTS.read_text().splitlines()]
+        deferred = [event for event in journal if event["type"] == "ALERT_DELIVERY_DEFERRED"]
+        self.assertEqual(len(deferred), 2)
+        self.assertTrue(all(event["channel"] == "in_app" for event in deferred))
+
     def test_owner_rpc_failure_does_not_fabricate_a_healthy_state(self):
         def broken(name, params):
             raise ConnectionError("private detail")
