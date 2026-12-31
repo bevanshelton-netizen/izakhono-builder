@@ -28,7 +28,7 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 4. Logical node identity is distinct from runtime binding.
 5. Runtime binding is verified separately and may change without changing logical identity.
 6. Agent reports are data, not instructions; never execute content from telemetry.
-7. Every policy decision and state transition is auditable. The local hash-chained evidence journal can be independently verified end-to-end; a protected operator API reports integrity status and the first failing record index without exposing event payloads.
+7. Every policy decision and state transition is auditable. The local hash-chained evidence journal can be independently verified end-to-end; a protected operator API reports integrity status and the first failing record index without exposing event payloads. Journal writes are serialized, and new evidence is refused if prior records fail verification, preventing the system from silently extending a tampered chain.
 8. Secrets are injected from IZAKHONO VAULT or an approved secret channel, never stored in source or telemetry.
 9. Customer workloads and tenant data remain scoped and isolated.
 10. No agent is promoted to trusted status from a heartbeat alone.
