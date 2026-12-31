@@ -83,7 +83,7 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 2. Implement per-agent enrollment and signed/replay-protected reports. (Core implementation and unit tests now present; VAULT delivery and operational controls remain.)
 3. Move evidence journal to durable IZAKHONO DATA/PostgreSQL storage with backup and restore proof. (Adapter and schema migration are implemented; owner-runtime injection, migration execution and restore proof remain.)
 4. Integrate FORTRESS identity and policy decisions.
-5. Integrate GUARDIAN and PROVISIONER using explicit contracts. (The read-only owner registry/service bridge and GUARDIAN decision adapter are now implemented and covered by unit tests; live owner RPC access and service-side evidence ingestion remain.)
+5. Integrate GUARDIAN and PROVISIONER using explicit contracts. (The read-only owner registry/service bridge, GUARDIAN decision adapter and SENTINEL evidence/incident ingestion are implemented and covered by unit tests; live owner-runtime RPC injection remains.)
 6. Add a mobile-friendly owner console and alert routing.
 7. Add typed reversible actions behind human approval.
 8. Validate on a non-production owned runtime before any production rollout.
@@ -103,4 +103,4 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 
 ## Current release truth
 
-The repository contains the initial read-only SENTINEL control plane, an outbound-only runtime agent and a read-only bridge to the existing IZAKHONO ONE node/service registries. The owner runtime still needs to inject an authorized RPC callable into the bridge and route its validated evidence into the running SENTINEL/GUARDIAN ingestion path. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
+The repository contains the initial read-only SENTINEL control plane, an outbound-only runtime agent and a read-only bridge to the existing IZAKHONO ONE node/service registries. The owner runtime still needs to inject an authorized RPC callable into `sentinel.ingest_owned_runtime(...)` on its approved schedule. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
