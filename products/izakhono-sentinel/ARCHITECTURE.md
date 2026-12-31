@@ -12,6 +12,7 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 - **IZAKHONO DATA adapter:** tenant-scoped PostgreSQL event journal and logical-node state persistence through an injected authorized connection; no self-provisioned DB access.
 - **Owner-runtime bootstrap:** explicit pre-start injection of the database connection, tenant identity and durable private state directory; production temporary paths and symlink state roots are rejected.
 - **Owned-runtime bridge:** read-only integration with existing IZAKHONO ONE node and service registries through the owner-authorized `iz_one_node_control` RPC.
+- **Alert delivery bridge:** minimised in-app incident notifications with deterministic idempotency keys through an injected IZAKHONO ONE notifier; external channels remain disabled.
 - **SENTINEL Policy Engine:** typed action policy, approval checks, idempotency and rollback gates.
 - **SENTINEL Console:** authenticated operator experience.
 - **FORTRESS:** identity boundary, policy decisions, audit and security events.
@@ -103,4 +104,4 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 
 ## Current release truth
 
-The repository contains the initial read-only SENTINEL control plane, an outbound-only runtime agent and a read-only bridge to the existing IZAKHONO ONE node/service registries. The owner runtime still needs to inject an authorized RPC callable into `sentinel.ingest_owned_runtime(...)` on its approved schedule. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
+The repository contains the initial read-only SENTINEL control plane, an outbound-only runtime agent and a read-only bridge to the existing IZAKHONO ONE node/service registries. The owner runtime still needs to inject an authorized RPC callable and notification callback into `sentinel.ingest_owned_runtime(...)` on its approved schedule. No production deployment or SentinelX replacement is claimed until the acceptance gates are met.
