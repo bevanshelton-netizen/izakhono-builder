@@ -29,6 +29,7 @@ registry.register(new CredentialGatedProviderObservationAdapter("owned", true, a
   };
 }));
 
+async function main(): Promise<void> {
 const observation = await registry.observe(record);
 assert.equal(queried, true);
 assert.equal(observation.providerResult, "success");
@@ -44,3 +45,9 @@ await assert.rejects(
 );
 
 console.log("provider observation boundary tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
