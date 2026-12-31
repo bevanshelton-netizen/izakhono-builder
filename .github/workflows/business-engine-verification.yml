@@ -20,4 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm run business-engine:venture-test
+      - name: Verify internal worker authorization
+        run: node --test izakhono-business-engine/lib/internal-worker-auth-core.test.mjs
+      - name: Verify venture workflow
+        run: npm run business-engine:venture-test
