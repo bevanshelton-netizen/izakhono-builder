@@ -112,5 +112,14 @@
     "domain": null,
     "provisioningStatus": "not-requested",
     "productionReady": false
+  },
+  "preview": {
+    "status": "deployed-static-preview",
+    "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
+    "renderer": "IZAKHONO WebStart",
+    "rendererVersion": 22,
+    "containsApplicationIntake": false,
+    "containsStudentAuthentication": false,
+    "containsStudentRecords": false
   }
 }
