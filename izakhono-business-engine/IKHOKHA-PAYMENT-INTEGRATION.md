@@ -22,6 +22,16 @@ In the IZAKHONO PAY merchant configuration:
 
 The merchant webhook endpoint verifies the timestamped HMAC signature, merchant scope, iKhokha provider, ZAR currency and exact expected initial invoice amount before activating the order.
 
+## Verified event activation contract
+
+The central IZAKHONO PAY merchant webhook emits `payment.paid` for a verified iKhokha transaction. Business Engine records that event and activates it only when:
+
+- `provider=ikhokha` and `event_type=payment.paid`;
+- the event is bound to an existing commercial order;
+- the order is `payment_pending`, or is already paid/provisioning/active for idempotent replay.
+
+Retired Stripe event names and events for cancelled/failed/draft orders are ignored. The activation routine creates the onboarding job only after these checks. A rollback-safe SQL integration test is maintained at `supabase/tests/ikhokha_payment_event_activation.sql`.
+
 ## Billing boundary
 
 The checkout amount is the setup fee plus the first month. This integration does not claim automatic recurring collection. Subsequent monthly renewals must be invoiced and collected through an approved iKhokha payment request workflow until recurring billing is separately verified and implemented.
