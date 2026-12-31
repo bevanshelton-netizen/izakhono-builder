@@ -113,13 +113,13 @@
     "provisioningStatus": "tenant-record-created-owner-claim-pending",
     "productionReady": false,
     "databaseProject": "IZAKHONO WebStart",
-    "membershipApiStatus": "deployed-authenticated-api-awaiting-institutional-admin-claim"
+    "membershipApiStatus": "deployed-awaiting-verified-institutional-email-claim"
   },
   "preview": {
     "status": "deployed-static-preview",
     "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
     "renderer": "IZAKHONO WebStart",
-    "rendererVersion": 24,
+    "rendererVersion": 25,
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false,
