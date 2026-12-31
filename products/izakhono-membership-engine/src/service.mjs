@@ -18,7 +18,7 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
   async function tenantSettings(tenantId) {
     const tenant = await repository.getTenant({ tenantId });
     if (!tenant) throw new Error("NOT_FOUND: tenant");
-    return { status: tenant.status || "active", ...(tenant.settings || {}) };
+    return { ...(tenant.settings || {}), tenantStatus: tenant.status || "active" };
   }
 
   function assertDirectoryMemberAllowed(settings, member) {
@@ -134,7 +134,7 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
       const listing = await repository.getListing({ tenantId, listingId });
       if (!isPublicListing(listing)) return null;
       const settings = await tenantSettings(tenantId);
-      if (settings.status !== "active" || settings.publicDirectoryEnabled === false) return null;
+      if (settings.tenantStatus !== "active" || settings.publicDirectoryEnabled === false) return null;
       if (settings.publicListingMemberCategories) {
         const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
         try { assertDirectoryMemberAllowed(settings, owner); } catch { return null; }
