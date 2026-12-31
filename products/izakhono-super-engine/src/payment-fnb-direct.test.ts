@@ -23,6 +23,10 @@ assert.equal(created.payment.status, 'pending');
 assert.equal(created.instruction.bankName, 'First National Bank');
 assert.equal(created.instruction.amountMinor, 14900);
 assert.equal(created.instruction.paymentReference, 'ORDER-FNB-1001');
+await assert.rejects(
+  () => collection.createInstruction({ externalTransactionId: 'ORDER-FNB-1002', amountMinor: 100, currency: 'ZAR', paymentReference: 'ORDER-FNB-OTHER' }),
+  /exactly match/,
+);
 
 const evidence = {
   source: 'fnb_api' as const,
@@ -54,7 +58,7 @@ await assert.rejects(
   /does not match/,
 );
 await assert.rejects(
-  () => collection.confirmCredit({ ...evidence, source: 'fnb_statement', authoritative: false as true }),
+  () => collection.confirmCredit({ ...evidence, source: 'fnb_statement', authoritative: false as unknown as true }),
   /not an authorised FNB source/,
 );
 await assert.rejects(
