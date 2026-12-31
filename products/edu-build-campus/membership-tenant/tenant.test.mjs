@@ -122,3 +122,22 @@ test("database tenant identity remains pending until institutional admin claim",
   assert.equal(tenant.deployment.provisioningStatus, "tenant-record-created-owner-claim-pending");
   assert.equal(tenant.deployment.productionReady, false);
 });
+
+
+test("membership API is FORTRESS-authenticated and has no direct client database path", async () => {
+  const api = await readFile(new URL("../../izakhono-membership-engine/runtime/webstart-membership-api.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../../izakhono-membership-engine/migrations/0004_membership_transactional_api.sql", import.meta.url), "utf8");
+  assert.match(api, /auth\.getUser/);
+  assert.match(api, /email_confirmed_at/);
+  assert.match(api, /membership_execute/);
+  assert.match(migration, /SECURITY INVOKER/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_execute.*TO service_role/s);
+  assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION public\.membership_execute.*TO anon/s);
+});
+
+test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
+  assert.equal(tenant.preview.rendererVersion, 23);
+  assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
+  assert.match(tenant.deployment.membershipApiStatus, /awaiting-institutional-admin-claim/);
+  assert.equal(tenant.deployment.productionReady, false);
+});
