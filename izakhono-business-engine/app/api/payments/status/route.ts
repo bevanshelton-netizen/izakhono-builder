@@ -27,6 +27,8 @@ export async function GET(request: Request) {
         updatedAt: order.updated_at,
       },
       checkout: checkouts?.[0] || null,
+      orderStatus: order.status,
+      checkoutStatus: checkouts?.[0]?.status || null,
       paymentActivationAuthority: 'verified_gateway_event',
     });
   } catch (error) {
