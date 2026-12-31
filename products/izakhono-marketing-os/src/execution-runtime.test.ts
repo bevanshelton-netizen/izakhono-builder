@@ -126,7 +126,7 @@ try {
 
   console.log("IZAKHONO MARKETING OS durable multi-network execution runtime contract validated");
 } finally {
-  await rm(directory, { recursive: true, force: true });
+  await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 }
 }
 
