@@ -36,7 +36,12 @@ function validateResponse(value: unknown): MetricoolObservationResponse {
   if (!["success", "retryable_failure", "permanent_failure", "unknown"].includes(response.status as string)) {
     throw new Error("Metricool observation status is invalid");
   }
-  return response as MetricoolObservationResponse;
+  return {
+    executionId: response.executionId,
+    idempotencyKey: response.idempotencyKey,
+    observedAt: response.observedAt,
+    status: response.status as MetricoolExecutionStatus,
+  };
 }
 
 export class HttpMetricoolObservationClient implements MetricoolObservationClient {
