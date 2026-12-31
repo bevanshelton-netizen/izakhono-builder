@@ -34,6 +34,7 @@ LATEST = STATE_PATH / "latest.json"
 STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "nodes": {}, "incidents": {}, "last_run": None}
 FORTRESS_AUDIT = {"store": None, "tenant_id": None, "job_id": None, "actor": "sentinel", "last_success": None, "last_error": None, "persisted": 0, "failed": 0}
 AGENT_CREDENTIALS = AgentCredentialStore(STATE_PATH / "security")
+DATA_STORE = {"store": None, "last_success": None, "last_error": None, "persisted": 0, "failed": 0}
 
 
 def utc_now():
@@ -61,6 +62,50 @@ def load_config():
     return data
 
 
+def attach_data_store(store):
+    """Attach an already-authorized IZAKHONO DATA adapter; SENTINEL never connects itself."""
+    if not callable(getattr(store, "append_event", None)) or not callable(getattr(store, "upsert_node", None)):
+        raise TypeError("sentinel_data_store_contract_required")
+    with LOCK:
+        DATA_STORE.update({"store": store, "last_error": None})
+    return True
+
+
+def persist_data_event(record):
+    store = DATA_STORE.get("store")
+    if store is None:
+        return False
+    try:
+        store.append_event(record)
+        with LOCK:
+            DATA_STORE["last_success"] = utc_now()
+            DATA_STORE["last_error"] = None
+            DATA_STORE["persisted"] += 1
+        return True
+    except Exception as exc:
+        with LOCK:
+            DATA_STORE["last_error"] = type(exc).__name__
+            DATA_STORE["failed"] += 1
+        return False
+
+
+def persist_data_node(node):
+    store = DATA_STORE.get("store")
+    if store is None:
+        return False
+    try:
+        store.upsert_node(node)
+        with LOCK:
+            DATA_STORE["last_success"] = utc_now()
+            DATA_STORE["last_error"] = None
+        return True
+    except Exception as exc:
+        with LOCK:
+            DATA_STORE["last_error"] = type(exc).__name__
+            DATA_STORE["failed"] += 1
+        return False
+
+
 def append_event(event):
     """Append a hash-chained, secret-free evidence record to the owner-controlled journal."""
     guardian_integration_module().reject_secrets(event)
@@ -84,6 +129,7 @@ def append_event(event):
     with EVENTS.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(record, sort_keys=True) + "\n")
     persist_fortress_event(record)
+    persist_data_event(record)
     return record
 
 
@@ -204,6 +250,7 @@ def ingest_guardian_decision(config):
                 "source": event["source"],
             }
             STATE["nodes"][ident] = node
+            persist_data_node(node)
             if previous.get("healthy") != node["healthy"]:
                 append_event({"type": "LOGICAL_NODE_STATE_CHANGE", **node})
             incident_event = update_incident(ident, {"healthy": node["healthy"], "error": None if node["healthy"] else "guardian_node_unhealthy"})
@@ -304,6 +351,7 @@ def snapshot_state():
             "checks": checks, "logical_nodes": list(STATE["nodes"].values()), "incidents": list(STATE.get("incidents", {}).values()),
             "mode": "READ_ONLY_OBSERVABILITY",
             "fortress_audit": {key: FORTRESS_AUDIT[key] for key in ("last_success", "last_error", "persisted", "failed")} | {"enabled": FORTRESS_AUDIT["store"] is not None},
+            "data_store": {key: DATA_STORE[key] for key in ("last_success", "last_error", "persisted", "failed")} | {"enabled": DATA_STORE["store"] is not None},
         }
 
 
@@ -448,6 +496,7 @@ class Handler(BaseHTTPRequestHandler):
                 safe = {"id": ident, "role": role, "healthy": healthy, "reported_at": utc_now(), "source": "authenticated-node-report", "identity_type": "software-runtime", "runtime_host_is_separate": True, "runtime_binding": runtime_binding, "metrics": metrics}
                 with LOCK:
                     STATE["nodes"][ident] = safe
+                persist_data_node(safe)
                 append_event({"type": "LOGICAL_NODE_REPORT", "report": safe})
                 return self.send_json(202, {"accepted": True, "node": safe})
             except Exception:
