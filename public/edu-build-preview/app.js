@@ -91,3 +91,50 @@ async function loadPartnerDirectory() {
   }
 }
 loadPartnerDirectory();
+
+const newsItems = document.querySelector("#news-items");
+const eventItems = document.querySelector("#event-items");
+const contentStatus = document.querySelector("#content-status");
+const tenantId = "7089b2d0-be09-4c18-b316-54aefcaf8d83";
+const publicKey = "sb_publishable_3KY--8Y_uuKEdfdumC2txg__OWTRo2p";
+
+async function fetchPublicItems(action) {
+  const endpoint = new URL("/functions/v1/webstart-site", window.location.origin);
+  endpoint.searchParams.set("membership_api", "1");
+  endpoint.searchParams.set("action", action);
+  endpoint.searchParams.set("tenant_id", tenantId);
+  const response = await fetch(endpoint, { headers: { apikey: publicKey, accept: "application/json" } });
+  if (!response.ok) throw new Error(action + "_unavailable");
+  const data = await response.json();
+  return Array.isArray(data.items) ? data.items : [];
+}
+function appendPublicItem(container, title, body, meta) {
+  const card = document.createElement("article");
+  card.className = "update-card";
+  const heading = document.createElement("h3"); heading.textContent = title || "Institutional update";
+  const paragraph = document.createElement("p"); paragraph.textContent = body || "";
+  const small = document.createElement("small"); small.textContent = meta || "";
+  card.append(heading, paragraph, small); container.appendChild(card);
+}
+async function loadPublicUpdates() {
+  if (!newsItems || !eventItems) return;
+  try {
+    const [news, events] = await Promise.all([fetchPublicItems("public_content"), fetchPublicItems("public_events")]);
+    newsItems.replaceChildren(); eventItems.replaceChildren();
+    if (!news.length) { const empty=document.createElement("div");empty.className="news-placeholder";empty.textContent="No public news or notices have been published yet.";newsItems.appendChild(empty); }
+    for (const item of news) {
+      const date = item.publishedAt ? new Date(item.publishedAt).toLocaleDateString("en-ZA",{dateStyle:"medium"}) : "";
+      appendPublicItem(newsItems,item.title,item.body,date);
+    }
+    if (!events.length) { const empty=document.createElement("div");empty.className="news-placeholder";empty.textContent="No upcoming public events have been published yet.";eventItems.appendChild(empty); }
+    for (const item of events) {
+      const date = item.startsAt ? new Date(item.startsAt).toLocaleString("en-ZA",{dateStyle:"medium",timeStyle:"short"}) : "";
+      const venue = item.venue?.display || "";
+      appendPublicItem(eventItems,item.title,item.description,[date,venue].filter(Boolean).join(" · "));
+    }
+    contentStatus.textContent = "News and events shown here are published by authorised EDU-BUILD staff.";
+  } catch {
+    contentStatus.textContent = "News and events are temporarily unavailable in this preview.";
+  }
+}
+loadPublicUpdates();
