@@ -17,7 +17,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Default-deny action policy; no remote shell or arbitrary command execution.
 - Outbound-only runtime agent with an allowlisted telemetry schema.
 - Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
-- Credential revocation; re-enrollment rotates the node credential and invalidates the previous one.
+- Admin-authenticated credential revocation at POST /api/v1/agents/revoke; re-enrollment rotates the node credential and invalidates the previous one.
 
 ## Runtime agent
 
