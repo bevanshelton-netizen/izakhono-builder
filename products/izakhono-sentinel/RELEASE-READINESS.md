@@ -20,7 +20,7 @@
 
 ## CI evidence
 
-GitHub Actions run 52999617228 completed successfully for commit 0cd99698879a2002f0f9eb81f533028af19da44a. Compilation passed and **84 unit tests passed**, including the owner-runtime bridge, incident ingestion, in-app notification dispatch and typed-action policy tests. A further telemetry numeric-validation hardening change is undergoing CI run 53000493442.
+GitHub Actions run 53000493442 completed successfully for commit dbd1cac67f5e08536efdfe2e1357a7905c587c5e. Compilation passed and **86 unit tests passed**, including telemetry numeric validation. The subsequent end-to-end evidence-journal verifier and tamper-detection tests are awaiting CI run 53000700342.
 
 ## Production gates still open
 
