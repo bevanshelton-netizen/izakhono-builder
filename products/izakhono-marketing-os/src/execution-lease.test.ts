@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileExecutionLeaseStore, MemoryExecutionLeaseStore } from "./execution-lease";
 
+async function main(): Promise<void> {
 const directory = await mkdtemp(join(tmpdir(), "izakhono-lease-"));
 
 try {
@@ -69,3 +70,9 @@ try {
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
