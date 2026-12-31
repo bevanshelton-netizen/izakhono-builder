@@ -133,7 +133,12 @@ export class FnbDirectCollection {
     });
     if (updated) return { status: 'verified', payment: updated, bankTransactionId: evidence.bankTransactionId };
     const latest = await this.store.getByExternalTransactionId(reference);
-    if (latest?.status === 'paid') return { status: 'already_paid', payment: latest, bankTransactionId: evidence.bankTransactionId };
+    if (latest?.status === 'paid' && latest.providerPaymentId === evidence.bankTransactionId) {
+      return { status: 'already_paid', payment: latest, bankTransactionId: evidence.bankTransactionId };
+    }
+    if (latest?.status === 'paid') {
+      throw new Error('Order was concurrently matched to a different FNB bank transaction; manual review required');
+    }
     throw new Error('Payment state changed during FNB reconciliation; manual review required');
   }
 }
