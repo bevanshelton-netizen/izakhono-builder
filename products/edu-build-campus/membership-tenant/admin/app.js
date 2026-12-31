@@ -5,7 +5,7 @@ const ADMIN_EMAIL="info@edubuildshelton.org.za";
 const API=SUPA+"/functions/v1/webstart-site?membership_api=1";
 const $=id=>document.getElementById(id);
 let token=sessionStorage.getItem("edu_build_admin_access")||"";
-let members=[],listings=[],summary=null;
+let members=[],listings=[],contentItems=[],events=[],summary=null;
 
 function message(id,text,type=""){const el=$(id);el.textContent=text;el.className="message "+type}
 async function sendSignInLink(){
@@ -49,8 +49,8 @@ async function bootstrap(){
 }
 async function refreshAll(){
   try{
-    [summary,members,listings]=await Promise.all([api("tenant.summary"),api("members.list"),api("listings.list")]);
-    renderMetrics();renderMembers();renderPartners();message("dashboard-message","Institutional records refreshed.","success");
+    [summary,members,listings,contentItems,events]=await Promise.all([api("tenant.summary"),api("members.list"),api("listings.list"),api("content.list"),api("events.list")]);
+    renderMetrics();renderMembers();renderPartners();renderContent();renderEvents();message("dashboard-message","Institutional records refreshed.","success");
   }catch(error){message("dashboard-message",error.message||"Unable to refresh institutional records.","error")}
 }
 function metric(label,value){const card=document.createElement("div");card.className="metric";const n=document.createElement("strong");n.textContent=String(value??0);const l=document.createElement("span");l.textContent=label;card.append(n,l);return card}
@@ -91,15 +91,39 @@ async function createPartner(){
   }catch(error){message("dashboard-message",error.message,"error")}
 }
 async function moderateListing(listing_id,decision){try{await api("listing.moderate",{listing_id,decision});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
-async function signOut(){try{if(token)await fetch(SUPA+"/auth/v1/logout",{method:"POST",headers:{apikey:PUBLIC_KEY,authorization:"Bearer "+token}})}catch{}sessionStorage.removeItem("edu_build_admin_access");token="";window.location.hash="";window.location.reload()}
+async function renderContent(){
+  const box=$("content-list");box.replaceChildren();
+  if(!contentItems.length){const e=document.createElement("div");e.className="empty";e.textContent="No public news or notices have been drafted.";box.append(e);return}
+  for(const item of contentItems){const actions=[];if(item.status==="draft")actions.push({label:"Publish",className:"approve",run:()=>publishContent(item.id)});box.append(record(item.title,item.contentType+" · "+item.status,actions))}
+}
+function renderEvents(){
+  const box=$("event-list");box.replaceChildren();
+  if(!events.length){const e=document.createElement("div");e.className="empty";e.textContent="No public events have been drafted.";box.append(e);return}
+  for(const item of events){const actions=[];if(item.status==="draft")actions.push({label:"Publish",className:"approve",run:()=>publishEvent(item.id)});const when=item.startsAt?new Date(item.startsAt).toLocaleString("en-ZA",{dateStyle:"medium",timeStyle:"short"}):"";box.append(record(item.title,when+" · "+item.status,actions))}
+}
+async function createContent(){
+  const title=$("content-title").value.trim(),body=$("content-body").value.trim(),content_type=$("content-type").value,slug=$("content-slug").value.trim();
+  if(!title||!body){message("dashboard-message","Enter a title and public content body.","error");return}
+  try{await api("content.create",{title,body,content_type,slug,access_level:"public"});["content-title","content-body","content-slug"].forEach(id=>$(id).value="");message("dashboard-message","Content saved as a draft. Publish it when approved.","success");await refreshAll()}
+  catch(error){message("dashboard-message",error.message,"error")}
+}
+async function publishContent(id){try{await api("content.publish",{id});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
+async function createEvent(){
+  const title=$("event-title").value.trim(),description=$("event-description").value.trim(),starts=$("event-start").value,venue=$("event-venue").value.trim();
+  if(!title||!starts){message("dashboard-message","Enter an event title and start date/time.","error");return}
+  try{await api("events.create",{title,description,starts_at:new Date(starts).toISOString(),venue:{display:venue},price_minor:0,currency:"ZAR"});["event-title","event-description","event-start","event-venue"].forEach(id=>$(id).value="");message("dashboard-message","Event saved as a draft. Publish it when approved.","success");await refreshAll()}
+  catch(error){message("dashboard-message",error.message,"error")}
+}
+async function publishEvent(id){try{await api("events.publish",{id});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
+function signOut(){try{if(token)await fetch(SUPA+"/auth/v1/logout",{method:"POST",headers:{apikey:PUBLIC_KEY,authorization:"Bearer "+token}})}catch{}sessionStorage.removeItem("edu_build_admin_access");token="";window.location.hash="";window.location.reload()}
 function showTab(tab){
-  $("members-panel").hidden=tab!=="members";$("partners-panel").hidden=tab!=="partners";
+  $("members-panel").hidden=tab!=="members";$("partners-panel").hidden=tab!=="partners";$("content-panel").hidden=tab!=="content";$("events-panel").hidden=tab!=="events";
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
 }
 $("send-link").addEventListener("click",sendSignInLink);
 $("sign-out").addEventListener("click",signOut);
 $("enrol-member").addEventListener("click",enrollMember);
-$("create-partner").addEventListener("click",createPartner);
+$("create-partner").addEventListener("click",createPartner);$("create-content").addEventListener("click",createContent);$("create-event").addEventListener("click",createEvent);
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 const fragment=new URLSearchParams(window.location.hash.slice(1));
 const incoming=fragment.get("access_token");
