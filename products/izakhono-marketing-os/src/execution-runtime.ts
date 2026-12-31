@@ -66,13 +66,17 @@ export class ExecutionRuntime {
     let heartbeat: ReturnType<typeof setInterval> | undefined;
     let currentLease = lease;
     let heartbeatError: Error | undefined;
+    let heartbeatTask: Promise<void> = Promise.resolve();
 
-    const renew = async (): Promise<void> => {
-      try {
-        currentLease = await this.leaseStore.renew(currentLease, this.clock.now(), this.leaseTtlMs);
-      } catch (error) {
-        heartbeatError = error instanceof Error ? error : new Error(String(error));
-      }
+    const renew = (): Promise<void> => {
+      heartbeatTask = heartbeatTask.then(async () => {
+        try {
+          currentLease = await this.leaseStore.renew(currentLease, this.clock.now(), this.leaseTtlMs);
+        } catch (error) {
+          heartbeatError = error instanceof Error ? error : new Error(String(error));
+        }
+      });
+      return heartbeatTask;
     };
 
     try {
@@ -85,6 +89,7 @@ export class ExecutionRuntime {
       return result;
     } finally {
       if (heartbeat) clearInterval(heartbeat);
+      await heartbeatTask;
       await this.leaseStore.release(currentLease);
     }
   }
