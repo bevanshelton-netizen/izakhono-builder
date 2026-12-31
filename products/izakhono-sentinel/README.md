@@ -16,6 +16,8 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - FORTRESS audit-store adapter using an injected authorized store.
 - Default-deny action policy; no remote shell or arbitrary command execution.
 - Outbound-only runtime agent with an allowlisted telemetry schema.
+- Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
+- Credential revocation; re-enrollment rotates the node credential and invalidates the previous one.
 
 ## Runtime agent
 
@@ -46,7 +48,7 @@ Create a protected configuration file, readable only by the service account:
 
 Set `IZAKHONO_SENTINEL_AGENT_CONFIG` to the config path and inject `IZAKHONO_SENTINEL_AGENT_TOKEN` through an approved secret channel. Never commit the token. The matching logical node must be enabled in SENTINEL's owner-controlled inventory.
 
-The initial agent bridge currently uses the existing SENTINEL bearer-token boundary. This is a development-stage integration, not fleet-ready enrollment. Per-agent identities, one-time enrollment, signed reports, replay protection, revocation and rotation are mandatory before broad deployment.
+Agent enrollment is owner-admin authenticated at POST /api/v1/enroll. The server returns a random per-node token once; only its SHA-256 hash is stored. The agent signs the exact request body with HMAC-SHA256 and sends a timestamp and random nonce. SENTINEL enforces a five-minute clock window and persists accepted nonces to reject replay after service restart. Re-enrollment rotates the credential; revocation is available in the security store. Keep the returned token in IZAKHONO VAULT and inject it into the agent runtime. The bootstrap/admin token is still required to enroll and access operator APIs; do not use it as an agent token.
 
 ## Run
 
@@ -68,7 +70,7 @@ Passing local tests do not prove enrollment, endpoint reachability, valid produc
 ## Release gates
 
 1. Read-only observation and bounded runtime metrics.
-2. Per-agent enrollment, request signing, nonce/replay protection, rotation and revocation.
+2. Operationalize per-agent enrollment, request signing, nonce/replay protection, rotation and revocation with VAULT-backed secret delivery and tested recovery.
 3. Durable IZAKHONO DATA/PostgreSQL journal with backup and integrity verification.
 4. FORTRESS identity and policy integration.
 5. GUARDIAN and PROVISIONER integration through explicit contracts.
