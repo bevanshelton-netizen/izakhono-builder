@@ -29,6 +29,7 @@ TOKEN = os.getenv("IZAKHONO_SENTINEL_TOKEN", "")
 HOST = os.getenv("IZAKHONO_SENTINEL_HOST", "127.0.0.1")
 PORT = int(os.getenv("IZAKHONO_SENTINEL_PORT", "8787"))
 LOCK = threading.RLock()
+JOURNAL_LOCK = threading.Lock()
 STATE_PATH.mkdir(parents=True, exist_ok=True)
 EVENTS = STATE_PATH / "events.jsonl"
 LATEST = STATE_PATH / "latest.json"
@@ -178,9 +179,12 @@ def verify_event_journal(path=None):
 
 
 
-def append_event(event):
+def _append_event_unlocked(event):
     """Append a hash-chained, secret-free evidence record to the owner-controlled journal."""
     guardian_integration_module().reject_secrets(event)
+    integrity = verify_event_journal()
+    if not integrity["valid"]:
+        raise RuntimeError("sentinel_evidence_journal_integrity_failure")
     previous = "GENESIS"
     if EVENTS.exists():
         try:
@@ -203,6 +207,12 @@ def append_event(event):
     persist_fortress_event(record)
     persist_data_event(record)
     return record
+
+
+def append_event(event):
+    """Serialize journal writes and refuse to extend a tampered evidence chain."""
+    with JOURNAL_LOCK:
+        return _append_event_unlocked(event)
 
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
