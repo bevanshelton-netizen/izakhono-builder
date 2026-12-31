@@ -7,7 +7,7 @@ const MEMBERSHIP_ALLOWED_ORIGINS = new Set([
 ]);
 const MEMBERSHIP_ACTIONS = new Set([
   "tenant.claim","tenant.summary","members.list","member.enroll","member.approve",
-  "listings.list","listing.create","listing.moderate","plan.create","subscription.create"
+  "listings.list","listing.create","listing.moderate","plan.create","plan.publish","subscription.create"
 ]);
 
 function membershipResponse(body: unknown, status = 200, origin = ""): Response {
@@ -105,6 +105,20 @@ async function handleMembershipApi(req: Request): Promise<Response> {
   if (authError || !user || !user.email_confirmed_at) {
     return membershipResponse({ error: "VERIFIED_ACCOUNT_REQUIRED" }, 401, origin);
   }
+  if (action === "plan.publish") {
+    const { data: planData, error: planError } = await service.rpc("membership_publish_plan", {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id,
+      p_plan_id: body.payload?.plan_id
+    });
+    if (planError) {
+      const message = String(planError.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("NOT_FOUND") ? 404 : message.includes("INVALID") ? 400 : 500;
+      return membershipResponse({ error: status === 500 ? "PLAN_PUBLICATION_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: planData }, 200, origin);
+  }
+
   if (action === "tenant.claim") {
     const { data: claimData, error: claimError } = await service.rpc("membership_claim_tenant", {
       p_tenant_id: tenantId,
