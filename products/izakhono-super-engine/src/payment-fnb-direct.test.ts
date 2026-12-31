@@ -44,6 +44,10 @@ assert.equal(confirmed.status, 'verified');
 assert.equal(confirmed.payment.status, 'paid');
 const duplicate = await collection.confirmCredit(evidence);
 assert.equal(duplicate.status, 'already_paid');
+await assert.rejects(
+  () => collection.confirmCredit({ ...evidence, bankTransactionId: 'FNB-TXN-SECOND' }),
+  /already matched to a different FNB bank transaction/,
+);
 
 await assert.rejects(
   () => collection.confirmCredit({ ...evidence, destinationAccountId: 'wrong-account' }),
