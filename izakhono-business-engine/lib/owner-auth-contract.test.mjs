@@ -47,3 +47,18 @@ test('owner authentication requires a confirmed email identity', async () => {
   assert.match(text, /auth\/v1\/user/);
   assert.match(text, /email_confirmed_at/);
 });
+
+test('customer UI sends owner access tokens and uses the API response contract', async () => {
+  const page = await source('app/page.tsx');
+  const onboarding = await source('app/api/commercial/onboarding/route.ts');
+  const checkout = await source('app/api/payments/checkout/route.ts');
+  const status = await source('app/api/payments/status/route.ts');
+  assert.match(page, /signInWithOtp/);
+  assert.match(page, /authHeaders\(\)/);
+  assert.match(page, /data\.orderId/);
+  assert.match(page, /checkoutData\.checkoutUrl/);
+  assert.match(onboarding, /orderId:\s*row\.order_id/);
+  assert.match(checkout, /checkoutUrl:\s*checkout\.checkoutUrl/);
+  assert.match(status, /orderStatus:\s*order\.status/);
+  assert.match(status, /checkoutStatus:/);
+});
