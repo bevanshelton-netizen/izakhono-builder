@@ -15,6 +15,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Optional GUARDIAN evidence ingestion.
 - FORTRESS audit-store adapter using an injected authorized store.
 - IZAKHONO DATA PostgreSQL evidence adapter with tenant-scoped event and node-state tables; the owner runtime injects the authorized database connection.
+- Owner-runtime bootstrap contract that attaches the authorized database connection, initializes private persistent state and relocates credential/replay state before service start.
 - Default-deny action policy; no remote shell or arbitrary command execution.
 - Outbound-only runtime agent with an allowlisted telemetry schema.
 - Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
@@ -68,7 +69,7 @@ python3 -m unittest discover -s products/izakhono-sentinel/tests -v
 
 The PostgreSQL adapter and migration are provided with tenant-scoped row-level security; every transaction sets the tenant context before writing. Use a dedicated non-superuser database role so PostgreSQL row-level security is enforced. SENTINEL does not open database connections or run migrations itself.
 
-Set `IZAKHONO_SENTINEL_STATE` to a durable, owner-controlled data path before operating the service. The default `/tmp/izakhono-sentinel` is development-only: it is not suitable for production credentials, nonce history or evidence retention. Credential hashes, replay nonces and the local evidence journal live under this state directory. The owner runtime must inject the authorized IZAKHONO DATA connection and apply the migration. Passing local tests do not prove database connectivity, enrollment, endpoint reachability, valid production credentials or live monitoring.
+Set `IZAKHONO_SENTINEL_STATE` to a durable, owner-controlled data path before operating the service. The default `/tmp/izakhono-sentinel` is development-only: it is not suitable for production credentials, nonce history or evidence retention. Credential hashes, replay nonces and the local evidence journal live under this state directory. Call `initialize_owned_runtime(...)` from the owner runtime before starting SENTINEL, passing its authorized DB-API connection, tenant ID and durable state directory. Production mode rejects temporary paths and enforces private directory permissions. The owner runtime must apply the migration before attaching the connection. Passing local tests do not prove database connectivity, enrollment, endpoint reachability, valid production credentials or live monitoring.
 
 ## Release gates
 
