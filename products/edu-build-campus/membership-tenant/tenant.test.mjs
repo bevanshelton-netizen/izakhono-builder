@@ -177,6 +177,11 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.institutionAdminEmail, "info@edubuildshelton.org.za");
   assert.equal(tenant.membershipEngineSettings.adminClaimRequiresVerifiedEmail, true);
   assert.equal(tenant.membershipEngineSettings.adminClaimAllowedOnce, true);
+  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["workplace-partner"]);
+  assert.deepEqual(tenant.membershipEngineSettings.campusOwnedMemberCategories, ["applicant","student","staff","alumnus"]);
+  assert.equal(tenant.membershipEngineSettings.studentDataOwnership, "edu-build-campus-only");
+  assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
+  assert.equal(tenant.membershipEngineSettings.campusSystemStatus, "inactive");
   assert.equal(tenant.preview.rendererVersion, 28);
 });
 
@@ -209,6 +214,9 @@ test("institutional admin console is passwordless and uses session-only token st
   assert.doesNotMatch(adminHtml, /type=["']password["']/i);
   assert.match(adminJs, /membership_api=1/);
   assert.match(adminHtml, /partner-public-email/);
+  assert.match(adminHtml, /Partner contact name/);
+  assert.match(adminHtml, /EDU-BUILD Digital Campus/);
+  assert.doesNotMatch(adminHtml, /value="student"/);
   assert.match(adminHtml, /partner-consent-reference/);
   assert.match(adminJs, /consentReference/);
   assert.match(adminJs, /location,contact/);
