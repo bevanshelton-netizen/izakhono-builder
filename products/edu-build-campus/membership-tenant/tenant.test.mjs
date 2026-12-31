@@ -140,7 +140,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 29);
+  assert.equal(tenant.preview.rendererVersion, 31);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -182,7 +182,7 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.studentDataOwnership, "edu-build-campus-only");
   assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
   assert.equal(tenant.membershipEngineSettings.campusSystemStatus, "inactive");
-  assert.equal(tenant.preview.rendererVersion, 29);
+  assert.equal(tenant.preview.rendererVersion, 31);
 });
 
 
@@ -225,4 +225,29 @@ test("institutional admin console is passwordless and uses session-only token st
   const previewJs = await readFile(new URL("./preview/app.js", import.meta.url), "utf8");
   assert.match(previewJs, /mailto:/);
   assert.match(previewJs, /noopener noreferrer/);
+});
+
+
+test("partner self-service is passwordless, tenant-scoped and consent-gated", async () => {
+  const api = await readFile(new URL("../../izakhono-membership-engine/runtime/webstart-membership-api.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../../izakhono-membership-engine/migrations/0007_membership_member_self_service.sql", import.meta.url), "utf8");
+  const partnerHtml = await readFile(new URL("./deployment/edu-build-partner-portal.html", import.meta.url), "utf8");
+  const partnerJs = await readFile(new URL("./partner-portal/app.js", import.meta.url), "utf8");
+  assert.match(api, /"member\.claim"/);
+  assert.match(api, /"member\.portal"/);
+  assert.match(api, /"listing\.create_own"/);
+  assert.match(migration, /email_confirmed_at IS NOT NULL/);
+  assert.match(migration, /fortress_subject_id/);
+  assert.match(migration, /signed consent record reference required/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_claim_member.*TO service_role/s);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_member_portal.*TO service_role/s);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_create_own_listing.*TO service_role/s);
+  assert.match(partnerHtml, /Workplace Partner Portal/);
+  assert.match(partnerJs, /auth\/v1\/otp/);
+  assert.match(partnerJs, /member\.claim/);
+  assert.match(partnerJs, /member\.portal/);
+  assert.match(partnerJs, /listing\.create_own/);
+  assert.match(partnerJs, /sessionStorage/);
+  assert.doesNotMatch(partnerJs, /localStorage/);
+  assert.doesNotMatch(partnerHtml, /type=["']password["']/i);
 });
