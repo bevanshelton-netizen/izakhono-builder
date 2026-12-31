@@ -1,6 +1,7 @@
 import importlib.util
 import sys
 import unittest
+import math
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1] / "runtime_agent.py"
@@ -38,6 +39,12 @@ class RuntimeAgentTests(unittest.TestCase):
     def test_negative_metric_rejected(self):
         with self.assertRaises(ValueError):
             agent.build_report(self.config(), {"uptime_seconds": -1})
+
+    def test_non_finite_and_boolean_metrics_are_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf"), True):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    agent.build_report(self.config(), {"uptime_seconds": value})
 
     def test_metric_collection_is_bounded_to_allowlisted_keys(self):
         metrics = agent.collect_metrics("/")
