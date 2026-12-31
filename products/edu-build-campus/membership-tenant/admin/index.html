@@ -22,17 +22,17 @@
 <p class="fine">The one-time claim grants the tenant administrator role, activates the test tenant and records an audit event. Other email addresses are denied.</p>
 </section>
 <section id="dashboard" hidden>
-<div class="welcome"><div><p class="eyebrow">EDU-BUILD · CONTROL CENTRE</p><h1>Institutional <em>overview.</em></h1><p class="intro">Manage institutional members and approved workplace partners. Student profiles remain private.</p></div><button id="sign-out" class="quiet">Sign out</button></div>
+<div class="welcome"><div><p class="eyebrow">EDU-BUILD · CONTROL CENTRE</p><h1>Institutional <em>overview.</em></h1><p class="intro">Manage workplace-partner directory records only. Applicant, student, staff and alumni records remain in EDU-BUILD Digital Campus and are not copied into this directory engine.</p></div><button id="sign-out" class="quiet">Sign out</button></div>
 <div id="dashboard-message" class="message" role="status" aria-live="polite"></div>
 <div class="metrics" id="metrics"></div>
 <nav class="tabs"><button data-tab="members" class="tab active">Members</button><button data-tab="partners" class="tab">Workplace partners</button></nav>
 <section id="members-panel" class="panel">
-<div class="section-head"><div><p class="eyebrow">MEMBER REGISTER</p><h2>Institutional members</h2></div><span class="tag">PRIVATE RECORDS</span></div>
-<p class="muted">Applicants, students, staff, workplace partners and alumni are held in the private tenant register. Only authorised staff can view these records.</p>
+<div class="section-head"><div><p class="eyebrow">MEMBER REGISTER</p><h2>Approved workplace partner register</h2></div><span class="tag">PRIVATE RECORDS</span></div>
+<p class="muted">This register contains workplace-partner contact records only. Student, applicant, staff and alumni records remain in the separate EDU-BUILD Digital Campus.</p>
 <div class="member-create">
-<div><label for="member-name">Full name</label><input id="member-name" autocomplete="name" placeholder="Member full name"></div>
-<div><label for="member-email">Email address</label><input id="member-email" type="email" autocomplete="email" placeholder="member@example.org"></div>
-<div><label for="member-category">Member category</label><select id="member-category"><option value="applicant">Applicant</option><option value="student">Student</option><option value="staff">Staff</option><option value="workplace-partner">Workplace partner</option><option value="alumnus">Alumnus</option></select></div>
+<div><label for="member-name">Partner contact name</label><input id="member-name" autocomplete="name" placeholder="Member full name"></div>
+<div><label for="member-email">Partner contact email</label><input id="member-email" type="email" autocomplete="email" placeholder="member@example.org"></div>
+<div><label for="member-category">Member category</label><select id="member-category"><option value="workplace-partner">Workplace partner</option></select></div>
 <button id="enrol-member" class="primary">Add member</button>
 </div>
 <div id="members-list" class="records"></div>
