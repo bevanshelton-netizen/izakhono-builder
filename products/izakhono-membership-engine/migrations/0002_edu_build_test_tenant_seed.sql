@@ -31,7 +31,11 @@ WITH tenant AS (
       "workplaceExperienceRequiresSupervision":true,
       "workplaceExperienceRequiresEvidenceLogbook":true,
       "assessmentByAuthorisedPersonnel":true,
-      "ownerAssignmentStatus":"awaiting-institutional-admin-claim"
+      "ownerAssignmentStatus":"awaiting-institutional-admin-claim",
+      "institutionAdminEmail":"info@edubuildshelton.org.za",
+      "adminClaimRequiresVerifiedEmail":true,
+      "adminClaimRole":"tenant_admin",
+      "adminClaimAllowedOnce":true
     }'::jsonb
   )
   ON CONFLICT (slug) DO NOTHING
