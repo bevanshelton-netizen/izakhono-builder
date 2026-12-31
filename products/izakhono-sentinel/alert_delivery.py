@@ -7,6 +7,7 @@ SMS, push or webhook recipients and never owns delivery credentials.
 from __future__ import annotations
 
 from hashlib import sha256
+import re
 from typing import Any, Callable, Mapping
 
 ALLOWED_EVENTS = frozenset({"INCIDENT_OPENED", "INCIDENT_RESOLVED"})
@@ -21,8 +22,12 @@ def build_incident_notification(event: Mapping[str, Any]) -> tuple[dict[str, Any
     target_id = event.get("target_id")
     if not isinstance(incident_id, str) or not incident_id.startswith("inc_"):
         raise ValueError("invalid_incident_identity")
-    if not isinstance(target_id, str) or not (target_id in {"NODE01", "NODE02", "NODE03", "NODE04"} or target_id.startswith("service:")):
+    if not isinstance(target_id, str):
         raise ValueError("invalid_incident_target")
+    if target_id not in {"NODE01", "NODE02", "NODE03", "NODE04"}:
+        slug = target_id.removeprefix("service:")
+        if not target_id.startswith("service:") or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", slug):
+            raise ValueError("invalid_incident_target")
     severity = event.get("severity", "WARNING")
     if severity not in ALLOWED_SEVERITIES:
         raise ValueError("invalid_incident_severity")
