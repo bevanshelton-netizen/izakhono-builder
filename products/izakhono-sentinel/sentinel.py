@@ -517,9 +517,25 @@ def scheduler_loop():
         time.sleep(interval)
 
 
+def validate_production_runtime():
+    if DATA_STORE.get("store") is None:
+        raise RuntimeError("owner_runtime_database_not_attached")
+    if not STATE_PATH.is_absolute() or STATE_PATH.is_symlink():
+        raise RuntimeError("owner_runtime_state_directory_invalid")
+    if any(part in {"tmp", "var_tmp"} for part in STATE_PATH.resolve().parts):
+        raise RuntimeError("temporary_state_directory_forbidden")
+    if not STATE_PATH.is_dir() or (STATE_PATH.stat().st_mode & 0o777) != 0o700:
+        raise RuntimeError("owner_runtime_state_directory_must_be_private")
+    return True
+
+
 def main():
     if not TOKEN or len(TOKEN) < 24:
         raise SystemExit("Set IZAKHONO_SENTINEL_TOKEN to a random secret of at least 24 characters")
+    try:
+        validate_production_runtime()
+    except RuntimeError as exc:
+        raise SystemExit(f"SENTINEL owner-runtime release gate failed: {exc}") from exc
     load_config()
     threading.Thread(target=scheduler_loop, name="sentinel-scheduler", daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
