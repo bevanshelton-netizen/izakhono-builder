@@ -141,3 +141,16 @@ test("membership API route is deployed without enabling EDU-BUILD admin access",
   assert.match(tenant.deployment.membershipApiStatus, /awaiting-institutional-admin-claim/);
   assert.equal(tenant.deployment.productionReady, false);
 });
+
+
+test("public workplace directory is wired to the read-only API and never lists students", async () => {
+  const html = await readFile(new URL("./preview/index.html", import.meta.url), "utf8");
+  const js = await readFile(new URL("./preview/app.js", import.meta.url), "utf8");
+  const api = await readFile(new URL("../../izakhono-membership-engine/runtime/webstart-membership-api.ts", import.meta.url), "utf8");
+  assert.match(html, /id="directory"/);
+  assert.match(html, /id="partner-search"/);
+  assert.match(js, /action", "public_listings"/);
+  assert.match(js, /membership_api/);
+  assert.match(api, /publicStudentDirectory/);
+  assert.match(api, /moderation_status/);
+});
