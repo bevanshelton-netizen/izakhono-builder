@@ -100,6 +100,7 @@ export function validateExecutionReceipt(receipt: ExecutionReceipt): void {
     throw new Error("Invalid execution next action");
   }
   if (receipt.result === "success" && receipt.nextAction !== "complete") throw new Error("Successful execution must complete");
+  if (receipt.result === "retryable_failure" && receipt.nextAction !== "retry") throw new Error("Retryable execution must retry");
   if (receipt.result === "permanent_failure" && receipt.nextAction !== "dead_letter") throw new Error("Permanent failure must dead-letter");
   if (receipt.adapter !== "metricool" && receipt.adapter !== "owned") throw new Error("Invalid execution adapter");
 }
