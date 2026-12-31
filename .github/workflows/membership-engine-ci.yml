@@ -1,0 +1,30 @@
+name: IZAKHONO Membership Engine CI
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-membership-engine/**"
+      - ".github/workflows/membership-engine-ci.yml"
+  push:
+    branches:
+      - "build/izakhono-membership-directory-engine"
+    paths:
+      - "products/izakhono-membership-engine/**"
+      - ".github/workflows/membership-engine-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  membership-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run domain and service tests
+        working-directory: products/izakhono-membership-engine
+        run: npm test
