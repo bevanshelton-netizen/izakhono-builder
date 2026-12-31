@@ -107,8 +107,10 @@ try {
   const heartbeatStore = new FileExecutionPersistenceStore(join(directory, "heartbeat-ledger.jsonl"));
   class SlowExecutor implements AdapterExecutor {
     async execute(): Promise<"success"> {
-      await new Promise((resolve) => setTimeout(resolve, 70));
-      now += 70;
+      for (let elapsed = 0; elapsed < 70; elapsed += 10) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        now += 10;
+      }
       return "success";
     }
   }
