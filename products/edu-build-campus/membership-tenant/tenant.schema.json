@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/edu-build-membership-tenant-v1.json",
+  "title": "EDU-BUILD Membership Engine Tenant Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "tenant", "brand", "contact", "operatingModel", "memberCategories", "monetisation", "publicationGates", "integrations", "deployment"],
+  "properties": {
+    "schemaVersion": {"const": "1.0"},
+    "tenant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "legalDisplayName", "displayName", "institutionType", "status", "independentBrand", "dataIsolation"],
+      "properties": {
+        "slug": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "legalDisplayName": {"const": "EDU-BUILD INSTITUTE SHELTON CAMPUSES"},
+        "displayName": {"const": "EDU-BUILD INSTITUTE SHELTON CAMPUSES"},
+        "institutionType": {"const": "online-first-education-institution"},
+        "status": {"enum": ["test-configuration", "provisioning", "active", "suspended"]},
+        "independentBrand": {"const": true},
+        "dataIsolation": {
+          "type": "object",
+          "required": ["separateTenant", "separateStudentRecords", "separateStaffRecords", "separatePartnerRecords", "publicStudentDirectory"],
+          "properties": {
+            "separateTenant": {"const": true},
+            "separateStudentRecords": {"const": true},
+            "separateStaffRecords": {"const": true},
+            "separatePartnerRecords": {"const": true},
+            "publicStudentDirectory": {"const": false}
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "brand": {"type": "object", "required": ["primaryColor", "secondaryColor", "accentColor"], "properties": {"logoAsset": {"type": ["string", "null"]}, "primaryColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}, "secondaryColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}, "accentColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}, "fontFamily": {"type": "string"}, "note": {"type": "string"}}, "additionalProperties": false},
+    "contact": {"type": "object", "required": ["publicEmail", "phone", "physicalAddress"], "properties": {"publicEmail": {"type": "string", "format": "email"}, "phone": {"type": ["string", "null"]}, "physicalAddress": {"type": ["string", "null"]}}, "additionalProperties": false},
+    "operatingModel": {"type": "object", "required": ["deliveryMode", "onlineLearning", "aiTutor", "nationalWorkplacePartnerNetwork", "workplaceExperience", "physicalFacilitiesAssumption"], "properties": {"deliveryMode": {"const": "online-first"}, "onlineLearning": {"const": true}, "aiTutor": {"const": true}, "nationalWorkplacePartnerNetwork": {"const": true}, "workplaceExperience": {"type": "object", "required": ["requiresApprovedPartner", "requiresSupervision", "requiresEvidenceLogbook", "assessmentByAuthorisedPersonnel"], "properties": {"requiresApprovedPartner": {"const": true}, "requiresSupervision": {"const": true}, "requiresEvidenceLogbook": {"const": true}, "assessmentByAuthorisedPersonnel": {"const": true}}, "additionalProperties": false}, "physicalFacilitiesAssumption": {"const": false}}, "additionalProperties": false},
+    "memberCategories": {"type": "array", "minItems": 5, "items": {"type": "object", "required": ["key", "label", "accessModel", "directoryVisibility", "billingSource"], "properties": {"key": {"enum": ["applicant", "student", "staff", "workplace-partner", "alumnus"]}, "label": {"type": "string"}, "accessModel": {"type": "string"}, "directoryVisibility": {"type": "string"}, "billingSource": {"type": "string"}}, "additionalProperties": false}},
+    "monetisation": {"type": "object", "required": ["genericMembershipSubscriptionsEnabled", "tuitionManagedByMembershipEngine", "studentFinanceSystem", "paymentProvider", "paymentAuthority", "paidDirectoryListingsEnabled", "featuredPartnerPlacementEnabled", "advertisingEnabled", "note"], "properties": {"genericMembershipSubscriptionsEnabled": {"const": false}, "tuitionManagedByMembershipEngine": {"const": false}, "studentFinanceSystem": {"const": "edu-build-campus"}, "paymentProvider": {"const": "ikhokha"}, "paymentAuthority": {"const": "edu-build-student-finance"}, "paidDirectoryListingsEnabled": {"const": false}, "featuredPartnerPlacementEnabled": {"const": false}, "advertisingEnabled": {"const": false}, "note": {"type": "string"}}, "additionalProperties": false},
+    "publicationGates": {"type": "object", "required": ["programmeCatalogueSource", "requirePublicationEvidence", "requireProgrammeSpecificApprovalWhereApplicable", "studentDirectoryPublic", "workplacePartnerDirectoryRequiresConsent", "workplacePartnerDirectoryRequiresInstitutionalApproval"], "properties": {"programmeCatalogueSource": {"const": "edu-build-campus-regulatory-publication-gates"}, "requirePublicationEvidence": {"const": true}, "requireProgrammeSpecificApprovalWhereApplicable": {"const": true}, "studentDirectoryPublic": {"const": false}, "workplacePartnerDirectoryRequiresConsent": {"const": true}, "workplacePartnerDirectoryRequiresInstitutionalApproval": {"const": true}}, "additionalProperties": false},
+    "integrations": {"type": "object", "required": ["identity", "membershipEngine", "academicSystem", "payments", "provisioning", "database", "privateDocuments"], "properties": {"identity": {"const": "izakhono-fortress"}, "membershipEngine": {"const": "izakhono-membership-engine"}, "academicSystem": {"const": "edu-build-campus"}, "payments": {"const": "izakhono-pay-ikhokha"}, "provisioning": {"const": "izakhono-provisioner"}, "database": {"const": "izakhono-owned-postgresql"}, "privateDocuments": {"const": "izakhono-owned-private-object-storage"}}, "additionalProperties": false},
+    "deployment": {"type": "object", "required": ["environment", "publiclyAccessible", "domain", "provisioningStatus", "productionReady"], "properties": {"environment": {"const": "test"}, "publiclyAccessible": {"const": false}, "domain": {"type": ["string", "null"]}, "provisioningStatus": {"enum": ["not-requested", "queued", "provisioned", "verified"]}, "productionReady": {"const": false}}, "additionalProperties": false}
+  }
+}
