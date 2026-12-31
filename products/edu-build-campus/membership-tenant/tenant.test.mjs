@@ -140,7 +140,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 31);
+  assert.equal(tenant.preview.rendererVersion, 32);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -182,7 +182,7 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.studentDataOwnership, "edu-build-campus-only");
   assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
   assert.equal(tenant.membershipEngineSettings.campusSystemStatus, "inactive");
-  assert.equal(tenant.preview.rendererVersion, 31);
+  assert.equal(tenant.preview.rendererVersion, 32);
 });
 
 
@@ -260,4 +260,35 @@ test("partner portal is wired to the deployed passwordless route and role revoca
   assert.match(migration, /status='suspended'/);
   assert.equal(tenant.preview.partnerPortalUrl, "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-partner-portal");
   assert.equal(tenant.deployment.partnerPortalStatus, "deployed-awaiting-approved-partner-claim");
+});
+
+
+test("EDU-BUILD public news and events are draft-first and public-only", async () => {
+  const api = await readFile(new URL("../../izakhono-membership-engine/runtime/webstart-membership-api.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../../izakhono-membership-engine/migrations/0008_membership_content_events.sql", import.meta.url), "utf8");
+  const adminHtml = await readFile(new URL("./deployment/edu-build-admin.html", import.meta.url), "utf8");
+  const adminJs = await readFile(new URL("./admin/app.js", import.meta.url), "utf8");
+  const previewHtml = await readFile(new URL("./preview/index.html", import.meta.url), "utf8");
+  const previewJs = await readFile(new URL("./preview/app.js", import.meta.url), "utf8");
+  assert.match(api, /public_content/);
+  assert.match(api, /public_events/);
+  assert.match(api, /"content.create"/);
+  assert.match(api, /"content.publish"/);
+  assert.match(api, /"events.create"/);
+  assert.match(api, /"events.publish"/);
+  assert.match(migration, /status='draft'/);
+  assert.match(migration, /access_level='public'/);
+  assert.match(migration, /status='published'/);
+  assert.match(migration, /eventTicketingEnabled/);
+  assert.match(adminHtml, /News and notices/);
+  assert.match(adminHtml, /FREE EVENTS ONLY/);
+  assert.match(adminJs, /content\.publish/);
+  assert.match(adminJs, /events\.publish/);
+  assert.match(previewHtml, /id="news-items"/);
+  assert.match(previewHtml, /id="event-items"/);
+  assert.match(previewJs, /public_content/);
+  assert.match(previewJs, /public_events/);
+  assert.equal(tenant.membershipEngineSettings.publicContentEnabled, true);
+  assert.equal(tenant.membershipEngineSettings.publicEventsEnabled, true);
+  assert.equal(tenant.membershipEngineSettings.eventTicketingEnabled, false);
 });
