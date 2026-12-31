@@ -42,6 +42,7 @@ export class ReconciliationRuntime {
     store: ReconciliationJournalStore,
     private readonly persistence?: ExecutionPersistenceStore,
     finalizations: FinalizationStore = new MemoryFinalizationStore(),
+    private readonly ownerId: string = process.env.IZAKHONO_EXECUTION_OWNER_ID?.trim() || "reconciliation-runtime",
   ) {
     this.journal = new ReconciliationJournal(store);
     this.finalizations = finalizations;
@@ -102,7 +103,7 @@ export class ReconciliationRuntime {
       decision: reconciliation.state === "completed" ? "completed" : reconciliation.state === "retryable" ? "retryable" : reconciliation.state === "dead_letter" ? "dead_letter" : "unknown_external_state",
       observedAt: observation.observedAt,
       reconciledAt: new Date().toISOString(),
-      ownerId: process.env.IZAKHONO_EXECUTION_OWNER_ID?.trim() || "reconciliation-runtime",
+      ownerId: this.ownerId,
     };
     const finalization = {
       schema: "izakhono.marketing.recovery-finalization.v1" as const,
