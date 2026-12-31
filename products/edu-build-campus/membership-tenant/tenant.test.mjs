@@ -292,3 +292,16 @@ test("EDU-BUILD public news and events are draft-first and public-only", async (
   assert.equal(tenant.membershipEngineSettings.publicEventsEnabled, true);
   assert.equal(tenant.membershipEngineSettings.eventTicketingEnabled, false);
 });
+
+
+test("content and event database functions are service-role-only and publish-gated", async () => {
+  const migration = await readFile(new URL("../../izakhono-membership-engine/migrations/0008_membership_content_events.sql", import.meta.url), "utf8");
+  assert.match(migration, /DENIED: content administration role required/);
+  assert.match(migration, /DENIED: event administration role required/);
+  assert.match(migration, /status='published' AND access_level='public'/);
+  assert.match(migration, /status='published' AND starts_at>=now\(\)/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.membership_public_content\(uuid\) FROM PUBLIC,anon,authenticated/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_public_content\(uuid\) TO service_role/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.membership_public_events\(uuid\) FROM PUBLIC,anon,authenticated/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.membership_public_events\(uuid\) TO service_role/);
+});
