@@ -7,6 +7,8 @@ logical software node. It does not execute remote commands or accept commands.
 from __future__ import annotations
 
 import json
+import secrets
+import time
 import os
 import shutil
 import time
@@ -14,6 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from datetime import datetime, timezone
+
+from agent_security import sign_request
 
 MAX_RESPONSE_BYTES = 4096
 ALLOWED_METRICS = {
@@ -92,10 +96,19 @@ def send_report(endpoint: str, token: str, report: dict, timeout: int = 8) -> di
     if not isinstance(token, str) or len(token) < 24:
         raise ValueError("agent_token_too_short")
     body = json.dumps(report, separators=(",", ":")).encode()
+    timestamp = str(int(time.time()))
+    nonce = secrets.token_urlsafe(24)
+    signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
     request = urllib.request.Request(
         endpoint.rstrip("/") + "/api/v1/node-report",
         data=body,
-        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+        headers={
+            "Authorization": "Bearer " + token,
+            "X-Sentinel-Timestamp": timestamp,
+            "X-Sentinel-Nonce": nonce,
+            "X-Sentinel-Signature": signature,
+            "Content-Type": "application/json",
+        },
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=max(2, min(timeout, 20))) as response:
