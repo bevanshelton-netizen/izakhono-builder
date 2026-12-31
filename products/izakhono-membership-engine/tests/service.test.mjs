@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMembershipService } from "../src/service.mjs";
+
+function fixture() {
+  const db = { tenants:[], plans:[], members:[], listings:[], subscriptions:[], events:[], audits:[] };
+  const repository = {
+    async createTenant(x){ const row={id:"t1",...x}; db.tenants.push(row); return row; },
+    async getTenant({tenantId}){ return db.tenants.find(x=>x.id===tenantId)||null; },
+    async createPlan(x){ const row={id:"p1",...x}; db.plans.push(row); return row; },
+    async createMember(x){ const row={id:"m1",...x}; db.members.push(row); return row; },
+    async createListing(x){ const row={id:"l1",...x}; db.listings.push(row); return row; },
+    async getListing({tenantId,listingId}){ return db.listings.find(x=>x.tenantId===tenantId&&x.id===listingId)||null; },
+    async updateListing({tenantId,listingId,...patch}){ const row=await this.getListing({tenantId,listingId}); Object.assign(row,patch); return row; },
+    async createSubscription(x){ const row={id:"s1",amountMinor:49900,currency:"ZAR",...x}; db.subscriptions.push(row); return row; },
+    async getSubscription({tenantId,subscriptionId}){ return db.subscriptions.find(x=>x.tenantId===tenantId&&x.id===subscriptionId)||null; },
+    async saveSubscription({tenantId,subscriptionId,patch}){ const row=await this.getSubscription({tenantId,subscriptionId}); Object.assign(row,patch); return row; },
+    async findPaymentEvent({provider,providerEventId}){ return db.events.find(x=>x.provider===provider&&x.providerEventId===providerEventId)||null; },
+    async recordPaymentEvent(x){ const row={id:"e1",...x}; db.events.push(row); return row; },
+    async writeAudit(x){ db.audits.push(x); }
+  };
+  const paymentVerifier = { async verify(raw){ if(raw.signature!=="valid") throw new Error("DENIED: invalid provider signature"); return {tenantId:"t1",subscriptionId:"s1",provider:"ikhokha",providerEventId:raw.id,amountMinor:49900,currency:"ZAR",payloadDigest:"b".repeat(64),eventType:"payment.succeeded"}; } };
+  return { db, repository, service:createMembershipService({repository,paymentVerifier,clock:()=> "2026-12-31T00:00:00.000Z"}) };
+}
+
+test("tenant creation requires platform owner and writes audit", async()=>{
+  const {db,service}=fixture();
+  await assert.rejects(service.createTenant({principal:{subject:"u1"},legalName:"Acme",displayName:"Acme",slug:"acme"}),/platform owner/);
+  const tenant=await service.createTenant({principal:{subject:"owner-1",platformRole:"platform_owner"},legalName:"Acme Pty",displayName:"Acme",slug:"acme"});
+  assert.equal(tenant.status,"pending");
+  assert.equal(db.audits[0].action,"tenant.create");
+});
+
+test("plan and member operations enforce tenant roles", async()=>{
+  const {service}=fixture();
+  const admin={subject:"u1",tenantId:"t1",roles:["tenant_admin"]};
+  const plan=await service.createPlan({principal:admin,tenantId:"t1",plan:{name:"Standard",amountMinor:49900,currency:"ZAR",interval:"monthly"}});
+  assert.equal(plan.status,"draft");
+  const member=await service.enrollMember({principal:admin,tenantId:"t1",member:{email:"HELLO@example.com",displayName:"Hello"}});
+  assert.equal(member.emailNormalized,"hello@example.com");
+  await assert.rejects(service.createPlan({principal:{...admin,tenantId:"t2"},tenantId:"t1",plan:{name:"x",amountMinor:0,currency:"ZAR",interval:"once"}}),/tenant context mismatch/);
+});
+
+test("listing is private until moderator approves it", async()=>{
+  const {service}=fixture();
+  const admin={subject:"u1",tenantId:"t1",roles:["tenant_admin"]};
+  const listing=await service.createListing({principal:admin,tenantId:"t1",listing:{name:"Builders Guild"}});
+  assert.equal(await service.getPublicListing({tenantId:"t1",listingId:listing.id}),null);
+  await service.moderateListing({principal:admin,tenantId:"t1",listingId:listing.id,decision:"approved"});
+  assert.equal((await service.getPublicListing({tenantId:"t1",listingId:listing.id})).visibility,"public");
+});
+
+test("payment processing requires verified iKhokha event and is idempotent", async()=>{
+  const {db,service}=fixture();
+  await service.createSubscription({principal:{subject:"u1",tenantId:"t1",roles:["tenant_admin"]},tenantId:"t1",memberId:"m1",planId:"p1"});
+  await assert.rejects(service.processVerifiedPayment({id:"evt-1",signature:"bad"}),/invalid provider signature/);
+  const first=await service.processVerifiedPayment({id:"evt-1",signature:"valid"});
+  assert.equal(first.duplicate,false);
+  assert.equal(first.subscription.status,"active");
+  const second=await service.processVerifiedPayment({id:"evt-1",signature:"valid"});
+  assert.equal(second.duplicate,true);
+  assert.equal(db.events.length,1);
+});
