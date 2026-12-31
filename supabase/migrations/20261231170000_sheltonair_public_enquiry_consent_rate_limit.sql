@@ -8,7 +8,7 @@ alter function public.sheltonair_api(text, text, jsonb)
   rename to sheltonair_api_unchecked;
 
 revoke all on function public.sheltonair_api_unchecked(text, text, jsonb)
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 
 create or replace function public.sheltonair_api(
   p_action text,
