@@ -24,3 +24,57 @@ function showNotice(message) {
 document.querySelector("#portal-button")?.addEventListener("click", () => {
   showNotice("Student sign-in is not connected in this private preview. No credentials have been requested or collected.");
 });
+
+
+const partnerSearch = document.querySelector("#partner-search");
+const partnerListings = document.querySelector("#partner-listings");
+const directoryStatus = document.querySelector("#directory-status");
+let approvedPartners = [];
+
+function renderPartnerDirectory() {
+  if (!partnerListings) return;
+  const query = (partnerSearch?.value || "").trim().toLowerCase();
+  const matches = approvedPartners.filter(item => [item.name,item.summary,item.description,item.category,item.location?.city,item.location?.province,item.location?.display].filter(Boolean).join(" ").toLowerCase().includes(query));
+  partnerListings.replaceChildren();
+  if (!matches.length) {
+    const empty = document.createElement("div");
+    empty.className = "directory-empty";
+    empty.textContent = approvedPartners.length ? "No approved partners match that search." : "The partner directory is not open yet. Approved and consenting workplace partners will appear here after institutional activation.";
+    partnerListings.appendChild(empty);
+    return;
+  }
+  for (const partner of matches) {
+    const card = document.createElement("article");
+    card.className = "directory-card";
+    const heading = document.createElement("h3");
+    heading.textContent = partner.name || "Approved workplace partner";
+    const summary = document.createElement("p");
+    summary.textContent = partner.summary || partner.description || "";
+    const category = document.createElement("small");
+    category.textContent = [partner.category, partner.location?.display || partner.location?.city || partner.location?.province].filter(Boolean).join(" · ");
+    card.append(heading, summary, category);
+    partnerListings.appendChild(card);
+  }
+}
+
+partnerSearch?.addEventListener("input", renderPartnerDirectory);
+
+async function loadPartnerDirectory() {
+  if (!partnerListings || !directoryStatus) return;
+  try {
+    const endpoint = new URL("/functions/v1/webstart-site", window.location.origin);
+    endpoint.searchParams.set("membership_api", "1");
+    endpoint.searchParams.set("action", "public_listings");
+    endpoint.searchParams.set("tenant_id", "7089b2d0-be09-4c18-b316-54aefcaf8d83");
+    const response = await fetch(endpoint, { headers: { apikey: "sb_publishable_3KY--8Y_uuKEdfdumC2txg__OWTRo2p", accept: "application/json" } });
+    if (!response.ok) throw new Error("directory_unavailable");
+    const data = await response.json();
+    approvedPartners = Array.isArray(data.listings) ? data.listings : [];
+    directoryStatus.textContent = approvedPartners.length ? approvedPartners.length + " approved workplace partner(s)." : "No approved workplace partners are published yet.";
+    renderPartnerDirectory();
+  } catch {
+    directoryStatus.textContent = "The partner directory service is not available in this preview.";
+    renderPartnerDirectory();
+  }
+}
+loadPartnerDirectory();
