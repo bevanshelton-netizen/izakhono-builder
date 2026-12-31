@@ -56,3 +56,26 @@ test("tenant schema encodes critical immutable boundaries", () => {
   assert.equal(schema.properties.deployment.properties.productionReady.const, false);
   assert.equal(schema.properties.deployment.properties.publiclyAccessible.const, false);
 });
+
+
+test("public preview is clearly non-transactional and contains no credential/application form", async () => {
+  const html = await readFile(new URL("./preview/index.html", import.meta.url), "utf8");
+  assert.match(html, /PRIVATE BUILD PREVIEW/);
+  assert.match(html, /Applications and student sign-in are not live/);
+  assert.match(html, /Programme catalogue is being prepared/);
+  assert.match(html, /info@edubuildshelton\.org\.za/);
+  assert.doesNotMatch(html, /<form\b/i);
+  assert.doesNotMatch(html, /type=["']password["']/i);
+  assert.doesNotMatch(html, /type=["']file["']/i);
+});
+
+test("preview uses local assets and has an accessible mobile navigation", async () => {
+  const html = await readFile(new URL("./preview/index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("./preview/styles.css", import.meta.url), "utf8");
+  const js = await readFile(new URL("./preview/app.js", import.meta.url), "utf8");
+  assert.match(html, /href="\.\/styles\.css"/);
+  assert.match(html, /src="\.\/app\.js"/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(css, /@media\(max-width:700px\)/);
+  assert.match(js, /setAttribute\("aria-expanded"/);
+});
