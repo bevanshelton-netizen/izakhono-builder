@@ -1,0 +1,62 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from agent_security import AgentCredentialStore, sign_request
+
+
+class AgentSecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.now = [1_800_000_000]
+        self.store = AgentCredentialStore(Path(self.temp.name), clock=lambda: self.now[0])
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_enrollment_issues_random_secret_and_persists_only_hash(self):
+        credential_id, token = self.store.enroll("NODE01")
+        self.assertTrue(credential_id.startswith("agent_"))
+        self.assertGreaterEqual(len(token), 32)
+        persisted = (Path(self.temp.name) / "agent-credentials.json").read_text()
+        self.assertNotIn(token, persisted)
+
+    def test_signed_report_is_accepted_once_and_replay_rejected(self):
+        _, token = self.store.enroll("NODE02")
+        body = b'{"id":"NODE02","healthy":true}'
+        timestamp, nonce = str(self.now[0]), "nonce_value_that_is_long_enough_123"
+        signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
+        self.assertTrue(self.store.verify("NODE02", token, body, timestamp, nonce, signature))
+        self.assertFalse(self.store.verify("NODE02", token, body, timestamp, nonce, signature))
+
+    def test_signature_cannot_be_reused_for_changed_body(self):
+        _, token = self.store.enroll("NODE03")
+        timestamp, nonce = str(self.now[0]), "another_nonce_value_long_enough_123"
+        signature = sign_request(token, b'{"id":"NODE03"}', timestamp=timestamp, nonce=nonce)
+        self.assertFalse(self.store.verify("NODE03", token, b'{"id":"NODE03","healthy":false}', timestamp, nonce, signature))
+
+    def test_expired_timestamp_rejected(self):
+        _, token = self.store.enroll("NODE04")
+        timestamp, nonce = str(self.now[0] - 301), "expired_nonce_value_long_enough_123"
+        signature = sign_request(token, b"{}", timestamp=timestamp, nonce=nonce)
+        self.assertFalse(self.store.verify("NODE04", token, b"{}", timestamp, nonce, signature))
+
+    def test_revoked_credential_rejected(self):
+        _, token = self.store.enroll("NODE01")
+        self.assertTrue(self.store.revoke("NODE01"))
+        timestamp, nonce = str(self.now[0]), "revoked_nonce_value_long_enough_123"
+        signature = sign_request(token, b"{}", timestamp=timestamp, nonce=nonce)
+        self.assertFalse(self.store.verify("NODE01", token, b"{}", timestamp, nonce, signature))
+
+    def test_nonce_replay_survives_store_restart(self):
+        _, token = self.store.enroll("NODE01")
+        timestamp, nonce = str(self.now[0]), "restart_nonce_value_long_enough_123"
+        body = b"{}"
+        signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
+        self.assertTrue(self.store.verify("NODE01", token, body, timestamp, nonce, signature))
+        restarted = AgentCredentialStore(Path(self.temp.name), clock=lambda: self.now[0])
+        self.assertFalse(restarted.verify("NODE01", token, body, timestamp, nonce, signature))
+
+
+if __name__ == "__main__":
+    unittest.main()
