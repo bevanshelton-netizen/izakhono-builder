@@ -96,6 +96,7 @@ export class ReconciliationRuntime {
       receipt: receiptFromObservation(record, observation),
     };
     const journalIntent: Omit<ReconciliationJournalEntry, "sequence"> = {
+      schema: "izakhono.marketing.reconciliation-journal.v1",
       executionId: reconciliation.executionId,
       idempotencyKey: reconciliation.idempotencyKey,
       adapter: reconciliation.adapter,
