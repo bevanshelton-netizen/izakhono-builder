@@ -58,7 +58,7 @@ export class ExecutionRuntime {
       });
       this.ledger.append(receipt);
       return undefined;
-    });
+    }, true);
   }
 
   private async withLease<T>(key: string, work: (lease: ExecutionLease) => Promise<T>, retryContention = false): Promise<T> {
