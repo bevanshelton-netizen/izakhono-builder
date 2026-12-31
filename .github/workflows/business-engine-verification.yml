@@ -24,3 +24,16 @@ jobs:
         run: node --test izakhono-business-engine/lib/internal-worker-auth-core.test.mjs
       - name: Verify venture workflow
         run: npm run business-engine:venture-test
+      - name: Verify owner authorization contract
+        run: node --test izakhono-business-engine/lib/owner-auth-contract.test.mjs
+      - name: Install Business Engine dependencies
+        run: npm install --prefix izakhono-business-engine --ignore-scripts --no-audit --no-fund
+      - name: Build Business Engine
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-only-public-placeholder
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_ANON_KEY: build-only-public-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: build-only-server-placeholder
+          BUSINESS_ENGINE_APP_URL: https://example.invalid
+        run: npm run build --prefix izakhono-business-engine
