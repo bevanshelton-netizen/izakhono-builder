@@ -27,6 +27,8 @@ export async function POST(request: Request) {
         ok: true,
         order: { id: order.id, status: order.status },
         payment: { activationAuthority: 'verified_webhook', checkoutAlreadyCompleted: true },
+        nextAction: 'already_paid',
+        checkoutUrl: null,
       });
     }
 
@@ -55,6 +57,9 @@ export async function POST(request: Request) {
         liveChargeCreated: false,
         activationAuthority: 'verified_webhook',
       },
+      checkoutUrl: checkout.checkoutUrl || null,
+      checkoutReference: checkout.checkoutReference || null,
+      nextAction: checkout.checkoutUrl ? 'redirect_to_checkout' : 'provider_checkout_adapter',
     });
   } catch (error) {
     console.error('Business Engine checkout failed', error);
