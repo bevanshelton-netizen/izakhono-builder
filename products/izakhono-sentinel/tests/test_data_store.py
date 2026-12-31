@@ -1,4 +1,5 @@
 import unittest
+import sys
 
 from data_store import PostgresSentinelStore
 
