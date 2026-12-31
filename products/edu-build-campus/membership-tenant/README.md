@@ -67,3 +67,8 @@ The existing **Edu-Build Institute 360** Supabase project (`tzjnhmrvqbisiegpgxcg
 The passwordless institutional admin console is deployed at `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-admin`. It manages partner contact records, public location/contact channels and a signed-consent reference. It does not manage student enrolment, results, attendance, fees, classroom content or academic records. The first administrator claim is limited to the verified institutional mailbox `info@edubuildshelton.org.za`; no sign-in email has been sent automatically.
 
 Before broader authentication rollout, the shared Supabase Auth project still has a leaked-password-protection warning. The admin console is passwordless, but password-based student/staff authentication must not be enabled until that security setting and the redirect/email configuration are reviewed.
+
+
+## Workplace partner self-service
+
+The passwordless partner portal is deployed at `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-partner-portal`. An existing partner can request a one-time sign-in link to their registered email. The verified email must match an EDU-BUILD workplace-partner record; the server links that identity, grants the member role only when the institution has approved the record, and exposes only that partner's own profile and listings. A partner may submit a public listing with contact details and a signed-consent record reference. Every submission is private and pending until institutional moderation approves it.

@@ -119,20 +119,22 @@
     "membershipApiStatus": "deployed-awaiting-verified-institutional-email-claim",
     "adminConsoleStatus": "deployed-passwordless-magic-link-awaiting-institutional-mailbox-use",
     "campusIntegrationStatus": "deferred-project-inactive",
-    "previewPubliclyAccessible": true
+    "previewPubliclyAccessible": true,
+    "partnerPortalStatus": "deployed-awaiting-approved-partner-claim"
   },
   "preview": {
     "status": "deployed-static-preview",
     "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
     "renderer": "IZAKHONO WebStart",
-    "rendererVersion": 29,
+    "rendererVersion": 31,
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false,
     "membershipApiUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?membership_api=1",
     "directoryApiAction": "public_listings",
     "directoryIsLiveReadOnly": true,
-    "adminConsoleUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-admin"
+    "adminConsoleUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-admin",
+    "partnerPortalUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-partner-portal"
   },
   "membershipEngineSettings": {
     "membershipSubscriptionsEnabled": false,
@@ -157,7 +159,10 @@
     "campusSystemProjectId": "tzjnhmrvqbisiegpgxcg",
     "campusSystemStatus": "inactive",
     "studentDataOwnership": "edu-build-campus-only",
-    "membershipEngineStudentRecordsAllowed": false
+    "membershipEngineStudentRecordsAllowed": false,
+    "partnerSelfServiceEnabled": true,
+    "memberClaimRequiresVerifiedEmail": true,
+    "partnerListingSubmissionRequiresConsentReference": true
   },
   "databaseTenantId": "7089b2d0-be09-4c18-b316-54aefcaf8d83"
 }

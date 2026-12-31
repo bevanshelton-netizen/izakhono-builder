@@ -6,7 +6,7 @@ const MEMBERSHIP_ALLOWED_ORIGINS = new Set([
   "https://www.edubuildshelton.org.za"
 ]);
 const MEMBERSHIP_ACTIONS = new Set([
-  "tenant.claim","tenant.summary","members.list","member.enroll","member.approve",
+  "member.claim","member.portal","listing.create_own","tenant.claim","tenant.summary","members.list","member.enroll","member.approve",
   "listings.list","listing.create","listing.moderate","plan.create","plan.publish","subscription.create"
 ]);
 
@@ -105,6 +105,46 @@ async function handleMembershipApi(req: Request): Promise<Response> {
   if (authError || !user || !user.email_confirmed_at) {
     return membershipResponse({ error: "VERIFIED_ACCOUNT_REQUIRED" }, 401, origin);
   }
+  if (action === "member.claim") {
+    const { data: claimData, error: claimError } = await service.rpc("membership_claim_member", {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id
+    });
+    if (claimError) {
+      const message = String(claimError.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("NOT_FOUND") ? 404 : 500;
+      return membershipResponse({ error: status === 500 ? "MEMBER_CLAIM_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: claimData }, 200, origin);
+  }
+
+  if (action === "member.portal") {
+    const { data: portalData, error: portalError } = await service.rpc("membership_member_portal", {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id
+    });
+    if (portalError) {
+      const message = String(portalError.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("NOT_FOUND") ? 404 : 500;
+      return membershipResponse({ error: status === 500 ? "MEMBER_PORTAL_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: portalData }, 200, origin);
+  }
+
+  if (action === "listing.create_own") {
+    const { data: listingData, error: listingError } = await service.rpc("membership_create_own_listing", {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id,
+      p_payload: body.payload && typeof body.payload === "object" ? body.payload : {}
+    });
+    if (listingError) {
+      const message = String(listingError.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("NOT_FOUND") ? 404 : message.includes("INVALID") ? 400 : 500;
+      return membershipResponse({ error: status === 500 ? "PARTNER_LISTING_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: listingData }, 200, origin);
+  }
+
   if (action === "plan.publish") {
     const { data: planData, error: planError } = await service.rpc("membership_publish_plan", {
       p_tenant_id: tenantId,

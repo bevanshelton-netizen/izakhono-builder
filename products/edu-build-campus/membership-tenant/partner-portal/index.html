@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><title>EDU-BUILD Workplace Partner Portal</title><link rel="stylesheet" href="./styles.css"><script src="./app.js" defer></script></head>
+<body><header class="topbar"><div class="brand">EDU-BUILD <span>WORKPLACE PARTNER PORTAL</span></div><div id="partner-email-display"></div></header>
+<main class="shell">
+<section id="login" class="panel login"><p class="eyebrow">FORTRESS PASSWORDLESS ACCESS</p><h1>Your partner <em>workspace.</em></h1><p class="muted">Use the email address registered with EDU-BUILD. A one-time sign-in link will be sent only after you request it. Your partner record must be approved by the institution before you can manage a public listing.</p><label for="partner-email">Registered partner email</label><input id="partner-email" type="email" autocomplete="email" placeholder="The email EDU-BUILD registered for you"><button id="send-link" class="primary">Send secure sign-in link</button><p id="login-message" class="message" role="status" aria-live="polite"></p></section>
+<section id="pending" class="panel" hidden><p class="eyebrow">INSTITUTIONAL APPROVAL</p><h1>Your partner record is <em>awaiting approval.</em></h1><p class="muted">Your verified email has been linked to the EDU-BUILD partner record. The institution must approve the record before you can submit or manage a public directory listing.</p><button id="pending-signout" class="quiet">Sign out</button></section>
+<section id="workspace" hidden><div class="welcome"><div><p class="eyebrow">EDU-BUILD · PARTNER WORKSPACE</p><h1>Partner <em>profile.</em></h1><p class="muted">You can manage only your own workplace-partner record and listings. Public listings remain private until EDU-BUILD moderation approves them.</p></div><button id="sign-out" class="quiet">Sign out</button></div>
+<div id="workspace-message" class="message" role="status" aria-live="polite"></div>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">YOUR REGISTERED DETAILS</p><h2 id="member-name">Partner profile</h2></div><span class="tag" id="member-status"></span></div><p class="muted" id="member-email"></p></section>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">PUBLIC DIRECTORY</p><h2>Your listings</h2></div><span class="tag">MODERATED</span></div><div id="my-listings" class="records"></div></section>
+<section class="panel"><p class="eyebrow">SUBMIT A PUBLIC LISTING</p><h2>Tell people about your organisation.</h2><p class="muted">A signed-consent record reference is required. Your listing remains private until the institution approves it.</p>
+<div class="listing-form">
+<div><label for="listing-name">Organisation / listing name</label><input id="listing-name" placeholder="Organisation name"></div>
+<div><label for="listing-category">Service category</label><input id="listing-category" placeholder="e.g. Hospitality, Engineering"></div>
+<div><label for="listing-city">City / town</label><input id="listing-city" placeholder="City or town"></div>
+<div><label for="listing-province">Province</label><input id="listing-province" placeholder="Province"></div>
+<div><label for="listing-email">Public contact email</label><input id="listing-email" type="email" placeholder="contact@example.org"></div>
+<div><label for="listing-phone">Public contact phone</label><input id="listing-phone" type="tel" placeholder="+27"></div>
+<div><label for="listing-website">Website</label><input id="listing-website" type="url" placeholder="https://example.org"></div>
+<div class="wide"><label for="listing-summary">Public summary</label><textarea id="listing-summary" rows="3" placeholder="Short public description"></textarea></div>
+<div class="wide"><label for="consent-reference">Signed consent record reference</label><input id="consent-reference" placeholder="Reference to your signed consent record"></div>
+<label class="consent"><input id="directory-consent" type="checkbox"> I expressly consent to the public display of the organisation name, description, location and contact details entered above.</label>
+<button id="submit-listing" class="primary">Submit for EDU-BUILD moderation</button></div>
+</section>
+<footer class="footer">IZAKHONO WebStart · Tenant-isolated partner access · Student records remain in EDU-BUILD Digital Campus</footer></section></main></body></html>
