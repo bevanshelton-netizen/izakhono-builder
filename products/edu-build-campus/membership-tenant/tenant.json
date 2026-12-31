@@ -120,13 +120,14 @@
     "adminConsoleStatus": "deployed-passwordless-magic-link-awaiting-institutional-mailbox-use",
     "campusIntegrationStatus": "deferred-project-inactive",
     "previewPubliclyAccessible": true,
-    "partnerPortalStatus": "deployed-awaiting-approved-partner-claim"
+    "partnerPortalStatus": "deployed-awaiting-approved-partner-claim",
+    "contentEventsStatus": "deployed-draft-publishing"
   },
   "preview": {
     "status": "deployed-static-preview",
     "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
     "renderer": "IZAKHONO WebStart",
-    "rendererVersion": 31,
+    "rendererVersion": 32,
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false,
@@ -162,7 +163,11 @@
     "membershipEngineStudentRecordsAllowed": false,
     "partnerSelfServiceEnabled": true,
     "memberClaimRequiresVerifiedEmail": true,
-    "partnerListingSubmissionRequiresConsentReference": true
+    "partnerListingSubmissionRequiresConsentReference": true,
+    "publicContentEnabled": true,
+    "publicEventsEnabled": true,
+    "publicContentOnly": true,
+    "eventTicketingEnabled": false
   },
   "databaseTenantId": "7089b2d0-be09-4c18-b316-54aefcaf8d83"
 }
