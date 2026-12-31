@@ -1,0 +1,112 @@
+"""Per-agent credential issuance and replay-resistant report authentication."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+
+NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+
+
+class AgentCredentialStore:
+    """Stores only token hashes; persists replay nonces across service restarts."""
+
+    def __init__(self, directory: str | Path, *, clock=time.time, max_skew_seconds=300):
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.credentials_file = self.directory / "agent-credentials.json"
+        self.nonces_file = self.directory / "agent-nonces.json"
+        self.clock = clock
+        self.max_skew_seconds = max_skew_seconds
+        self.lock = threading.RLock()
+
+    def _read(self, path):
+        if not path.exists():
+            return {}
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 1_000_000:
+            raise ValueError("agent_security_state_unavailable")
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise ValueError("agent_security_state_invalid")
+        return value
+
+    def _write(self, path, value):
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(value, stream, sort_keys=True, separators=(",", ":"))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+            os.chmod(path, 0o600)
+        finally:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+
+    def enroll(self, node_id: str) -> tuple[str, str]:
+        if node_id not in {"NODE01", "NODE02", "NODE03", "NODE04"}:
+            raise ValueError("logical_node_not_allowlisted")
+        token = secrets.token_urlsafe(48)
+        credential_id = "agent_" + secrets.token_hex(12)
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        with self.lock:
+            records = self._read(self.credentials_file)
+            records[node_id] = {"credential_id": credential_id, "token_sha256": digest, "issued_at": int(self.clock()), "revoked": False}
+            self._write(self.credentials_file, records)
+        return credential_id, token
+
+    def revoke(self, node_id: str) -> bool:
+        with self.lock:
+            records = self._read(self.credentials_file)
+            record = records.get(node_id)
+            if not record:
+                return False
+            record["revoked"] = True
+            record["revoked_at"] = int(self.clock())
+            self._write(self.credentials_file, records)
+            return True
+
+    def verify(self, node_id: str, token: str, body: bytes, timestamp: str, nonce: str, signature: str) -> bool:
+        if node_id not in {"NODE01", "NODE02", "NODE03", "NODE04"}:
+            return False
+        if not isinstance(timestamp, str) or not timestamp.isdigit() or len(timestamp) > 12:
+            return False
+        now = int(self.clock())
+        if abs(now - int(timestamp)) > self.max_skew_seconds or not isinstance(nonce, str) or not NONCE_RE.fullmatch(nonce):
+            return False
+        if not isinstance(token, str) or len(token) < 32:
+            return False
+        with self.lock:
+            records = self._read(self.credentials_file)
+            record = records.get(node_id, {})
+            candidate = hashlib.sha256(token.encode()).hexdigest()
+            expected_digest = record.get("token_sha256", "0" * 64)
+            if record.get("revoked") or not hmac.compare_digest(candidate, expected_digest):
+                return False
+            canonical = timestamp.encode() + b"\n" + nonce.encode() + b"\n" + body
+            expected_signature = hmac.new(token.encode(), canonical, hashlib.sha256).hexdigest()
+            if not isinstance(signature, str) or not hmac.compare_digest(signature, expected_signature):
+                return False
+            replay = self._read(self.nonces_file)
+            node_nonces = replay.get(node_id, {})
+            node_nonces = {key: expiry for key, expiry in node_nonces.items() if isinstance(expiry, int) and expiry >= now}
+            if nonce in node_nonces:
+                return False
+            node_nonces[nonce] = now + self.max_skew_seconds
+            replay[node_id] = node_nonces
+            self._write(self.nonces_file, replay)
+            return True
+
+
+def sign_request(token: str, body: bytes, *, timestamp: str, nonce: str) -> str:
+    canonical = timestamp.encode() + b"\n" + nonce.encode() + b"\n" + body
+    return hmac.new(token.encode(), canonical, hashlib.sha256).hexdigest()
