@@ -17,7 +17,7 @@ Validate that the shared IZAKHONO membership engine can serve a real online-firs
 - Membership tiers in this test are access classifications, **not tuition products or recurring fees**.
 - Tuition, registration charges, instalments and student balances remain in EDU-BUILD student finance and its iKhokha-only payment flow. The generic membership subscription engine must not invoice tuition or mark academic fees paid.
 - No public student/member directory by default. Student profiles and records are private.
-- The public directory is for approved workplace partners only, and publication requires explicit partner consent and institutional approval.
+- The public directory is for approved workplace partners only, and publication requires explicit partner consent, a recorded signed-consent reference and institutional approval. Public location and contact channels are shown only after approval and consent.
 - Qualification/programme pages are published only after the existing programme evidence and programme-specific regulatory approval gates pass. No unverified qualification is seeded.
 - Physical facilities are not assumed. Workplace experience is coordinated through approved employer/industry partners, supervised evidence/logbooks and authorised assessment.
 
