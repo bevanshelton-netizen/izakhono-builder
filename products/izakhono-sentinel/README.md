@@ -14,6 +14,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Hash-chained local evidence journal.
 - Optional GUARDIAN evidence ingestion.
 - FORTRESS audit-store adapter using an injected authorized store.
+- IZAKHONO DATA PostgreSQL evidence adapter with tenant-scoped event and node-state tables; the owner runtime injects the authorized database connection.
 - Default-deny action policy; no remote shell or arbitrary command execution.
 - Outbound-only runtime agent with an allowlisted telemetry schema.
 - Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
@@ -65,7 +66,7 @@ python3 products/izakhono-sentinel/runtime_agent.py
 python3 -m unittest discover -s products/izakhono-sentinel/tests -v
 ```
 
-Passing local tests do not prove enrollment, endpoint reachability, valid production credentials or live monitoring.
+The PostgreSQL adapter and migration are provided, but SENTINEL does not open database connections or run migrations itself. The owner runtime must inject the authorized IZAKHONO DATA connection and apply the migration. Passing local tests do not prove database connectivity, enrollment, endpoint reachability, valid production credentials or live monitoring.
 
 ## Release gates
 
