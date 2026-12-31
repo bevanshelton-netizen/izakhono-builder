@@ -10,6 +10,15 @@ const KNOWN_EPHEMERAL_PREFIXES = ["/tmp", "/var/task", "/workspace"];
 const LEDGER_LOCK_TTL_MS = 30_000;
 const LEDGER_LOCK_RETRY_MS = 25;
 const LEDGER_LOCK_TIMEOUT_MS = 10_000;
+const LEDGER_SEQUENCE_WAIT_MS = 1_000;
+const LEDGER_SEQUENCE_RETRY_MS = 10;
+
+class PersistenceSequenceGapError extends Error {
+  constructor(readonly expectedSequence: number, readonly actualSequence: number) {
+    super("Persistence sequence must be contiguous");
+    this.name = "PersistenceSequenceGapError";
+  }
+}
 
 /**
  * Durable JSONL persistence for an IZAKHONO-owned persistent runtime.
@@ -41,18 +50,29 @@ export class FileExecutionPersistenceStore implements ExecutionPersistenceStore 
   }
 
   async append(record: RecoveryRecord): Promise<void> {
-    const operation = this.writeQueue.then(async () => {
-      await this.ensureParent();
-      const lease = await this.acquireLedgerLease();
-      try {
-        await this.appendUnderLease(record, lease);
-      } finally {
-        await this.leaseStore.release(lease);
-      }
-    });
+    const startedAt = Date.now();
+    while (true) {
+      const operation = this.writeQueue.then(async () => {
+        await this.ensureParent();
+        const lease = await this.acquireLedgerLease();
+        try {
+          await this.appendUnderLease(record, lease);
+        } finally {
+          await this.leaseStore.release(lease);
+        }
+      });
 
-    this.writeQueue = operation.catch(() => undefined);
-    await operation;
+      this.writeQueue = operation.catch(() => undefined);
+      try {
+        await operation;
+        return;
+      } catch (error) {
+        const isPendingSequenceGap = error instanceof PersistenceSequenceGapError
+          && error.actualSequence > error.expectedSequence;
+        if (!isPendingSequenceGap || Date.now() - startedAt >= LEDGER_SEQUENCE_WAIT_MS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, LEDGER_SEQUENCE_RETRY_MS));
+      }
+    }
   }
 
   private async appendUnderLease(record: RecoveryRecord, lease: ExecutionLease): Promise<void> {
@@ -61,6 +81,9 @@ export class FileExecutionPersistenceStore implements ExecutionPersistenceStore 
     const latest = existing[existing.length - 1];
     const expectedSequence = latest ? latest.sequence + 1 : 1;
     if (record.sequence !== expectedSequence) {
+      if (record.sequence > expectedSequence) {
+        throw new PersistenceSequenceGapError(expectedSequence, record.sequence);
+      }
       throw new Error("Persistence sequence must be contiguous");
     }
     if (record.schema !== "izakhono.marketing.recovery-record.v1") {
@@ -87,7 +110,7 @@ export class FileExecutionPersistenceStore implements ExecutionPersistenceStore 
         return await this.leaseStore.acquire(this.leaseKey, this.ownerId, now, LEDGER_LOCK_TTL_MS);
       } catch (error) {
         lastError = error;
-        if (!(error instanceof Error) || !/Execution lease (?:is held|contention):/.test(error.message)) throw error;
+        if (!(error instanceof Error) || !/Execution lease (?:is held|contention):|Execution lease metadata was not published during coordination/.test(error.message)) throw error;
         await new Promise((resolve) => setTimeout(resolve, LEDGER_LOCK_RETRY_MS));
       }
     }
