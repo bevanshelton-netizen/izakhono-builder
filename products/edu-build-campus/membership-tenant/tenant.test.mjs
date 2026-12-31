@@ -97,3 +97,14 @@ test("deployed preview metadata is present and remains non-transactional", () =>
   assert.equal(tenant.preview.containsStudentAuthentication, false);
   assert.equal(tenant.preview.containsStudentRecords, false);
 });
+
+
+test("the exact deployment artifact is a read-only institutional preview", async () => {
+  const artifact = await readFile(new URL("./deployment/edu-build-campus-preview.html", import.meta.url), "utf8");
+  assert.match(artifact, /<title>EDU-BUILD INSTITUTE SHELTON CAMPUSES<\\/title>/);
+  assert.match(artifact, /INSTITUTIONAL PREVIEW/);
+  assert.match(artifact, /Applications and student sign-in are not live/);
+  assert.doesNotMatch(artifact, /<form\\b/i);
+  assert.doesNotMatch(artifact, /type=["']password["']/i);
+  assert.doesNotMatch(artifact, /type=["']file["']/i);
+});
