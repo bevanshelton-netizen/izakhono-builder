@@ -42,6 +42,7 @@ const finalization = {
   preparedAt: "2026-10-28T05:00:03.000Z",
 };
 
+async function main(): Promise<void> {
 const persistence = new MemoryExecutionPersistenceStore();
 await persistence.append(source);
 const journal = new MemoryReconciliationJournalStore();
@@ -82,3 +83,9 @@ assert.equal((await persistence.load()).length, 2);
 assert.equal((await journal.load()).length, 1);
 
 console.log("startup finalization replay tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
