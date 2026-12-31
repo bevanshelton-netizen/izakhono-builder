@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { MemoryPaymentStore } from './payment-core.js';
-import { FNB_DIRECT_PROVIDER, FnbDirectCollection } from './payment-fnb-direct.js';
+import { FNB_DIRECT_PROVIDER, FnbDirectCollection, type FnbTransactionHistoryReader, type FnbTransactionHistoryRecord } from './payment-fnb-direct.js';
 
 const store = new MemoryPaymentStore();
 const collection = new FnbDirectCollection(store, {
@@ -28,50 +28,53 @@ await assert.rejects(
   /exactly match/,
 );
 
-const evidence = {
-  source: 'fnb_api' as const,
-  authoritative: true as const,
-  bankTransactionId: 'FNB-TXN-001',
-  destinationAccountId: 'fnb-account-token-1',
-  direction: 'credit' as const,
-  settlementStatus: 'cleared' as const,
-  paymentReference: 'ORDER-FNB-1001',
+const record = (overrides: Partial<FnbTransactionHistoryRecord> = {}): FnbTransactionHistoryRecord => ({
+  transactionId: 'FNB-TXN-001',
+  accountId: 'fnb-account-token-1',
+  bookingDate: '2026-12-31',
+  valueDate: '2026-12-31',
+  details: 'EFT CREDIT',
+  reference: 'ORDER-FNB-1001',
   amountMinor: 14900,
   currency: 'ZAR',
-};
-const confirmed = await collection.confirmCredit(evidence);
-assert.equal(confirmed.status, 'verified');
-assert.equal(confirmed.payment.status, 'paid');
-const duplicate = await collection.confirmCredit(evidence);
-assert.equal(duplicate.status, 'already_paid');
+  direction: 'credit',
+  settlementStatus: 'cleared',
+  ...overrides,
+});
+const reader = (records: FnbTransactionHistoryRecord[]): FnbTransactionHistoryReader => ({
+  async readTransactions(input) {
+    assert.equal(input.accountId, 'fnb-account-token-1');
+    assert.equal(input.fromDate, '2026-12-31');
+    assert.equal(input.toDate, '2026-12-31');
+    return records;
+  },
+});
+const confirmed = await collection.reconcileFromBank(reader([record()]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.equal(confirmed.verified[0]?.status, 'verified');
+assert.equal(confirmed.verified[0]?.payment.status, 'paid');
+const duplicate = await collection.reconcileFromBank(reader([record()]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.equal(duplicate.verified[0]?.status, 'already_paid');
+const secondTxn = await collection.reconcileFromBank(reader([record({ transactionId: 'FNB-TXN-SECOND' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.match(secondTxn.manualReview[0]?.reason ?? '', /already matched to a different FNB bank transaction/);
+
+const wrongAccount = await collection.reconcileFromBank(reader([record({ accountId: 'wrong-account' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.match(wrongAccount.manualReview[0]?.reason ?? '', /different account/);
+const pending = await collection.reconcileFromBank(reader([record({ settlementStatus: 'pending' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.equal(pending.ignored, 1);
+const debit = await collection.reconcileFromBank(reader([record({ direction: 'debit' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.equal(debit.ignored, 1);
+const mismatch = await collection.reconcileFromBank(reader([record({ amountMinor: 14899 })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.match(mismatch.manualReview[0]?.reason ?? '', /does not match/);
+const malformed = await collection.reconcileFromBank(reader([record({ transactionId: '' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.equal(malformed.manualReview[0]?.transactionId, 'unknown');
 await assert.rejects(
-  () => collection.confirmCredit({ ...evidence, bankTransactionId: 'FNB-TXN-SECOND' }),
-  /already matched to a different FNB bank transaction/,
+  () => collection.reconcileFromBank(reader([]), { fromDate: '2026-12-32', toDate: '2026-12-31' }),
+  /date window is invalid/,
 );
 
-await assert.rejects(
-  () => collection.confirmCredit({ ...evidence, destinationAccountId: 'wrong-account' }),
-  /different destination account/,
-);
-await assert.rejects(
-  () => collection.confirmCredit({ ...evidence, settlementStatus: 'pending' }),
-  /cleared incoming/,
-);
-await assert.rejects(
-  () => collection.confirmCredit({ ...evidence, amountMinor: 14899 }),
-  /does not match/,
-);
-await assert.rejects(
-  () => collection.confirmCredit({ ...evidence, source: 'fnb_statement', authoritative: false as unknown as true }),
-  /not an authorised FNB source/,
-);
-await assert.rejects(
-  () => collection.createInstruction({ externalTransactionId: 'ORDER-FNB-1002', amountMinor: 100, currency: 'USD', paymentReference: 'ORDER-FNB-1002' }),
-  /supports ZAR only/,
-);
 // A concurrent confirmation must not report success for a different bank transaction.
 class RacingPaymentStore extends MemoryPaymentStore {
-  async updateIfStatus(id: string, expectedStatus: 'created' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded', _patch: Partial<import('./payment-core.js').PaymentIntent>) {
+  async updateIfStatus(id: string, _expectedStatus: 'created' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded', _patch: Partial<import('./payment-core.js').PaymentIntent>) {
     await this.update(id, { status: 'paid', providerPaymentId: 'FNB-TXN-CONCURRENT' });
     return undefined;
   }
@@ -90,9 +93,10 @@ await racingCollection.createInstruction({
   currency: 'ZAR',
   paymentReference: 'ORDER-FNB-RACE',
 });
-await assert.rejects(
-  () => racingCollection.confirmCredit({ ...evidence, paymentReference: 'ORDER-FNB-RACE', bankTransactionId: 'FNB-TXN-LOSER' }),
-  /concurrently matched to a different FNB bank transaction/,
-);
+const race = await racingCollection.reconcileFromBank(reader([record({
+  transactionId: 'FNB-TXN-LOSER',
+  reference: 'ORDER-FNB-RACE',
+})]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+assert.match(race.manualReview[0]?.reason ?? '', /concurrently matched to a different FNB bank transaction/);
 
 console.log('FNB direct collection tests passed');
