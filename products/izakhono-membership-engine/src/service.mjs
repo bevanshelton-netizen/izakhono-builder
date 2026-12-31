@@ -8,7 +8,7 @@ function requireMethod(repository, name) {
 }
 
 export function createMembershipService({ repository, paymentVerifier, clock = () => new Date().toISOString() }) {
-  for (const name of ["createTenant","getTenant","createPlan","createMember","getMember","updateMember","createListing","getListing","updateListing","createSubscription","getSubscription","saveSubscription","findPaymentEvent","recordPaymentEvent","writeAudit"]) {
+  for (const name of ["createTenant","getTenant","createPlan","getPlan","updatePlan","createMember","getMember","updateMember","createListing","getListing","updateListing","createSubscription","getSubscription","saveSubscription","findPaymentEvent","recordPaymentEvent","writeAudit"]) {
     requireMethod(repository, name);
   }
   if (!paymentVerifier || typeof paymentVerifier.verify !== "function") {
@@ -58,6 +58,18 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
       const record = await repository.createPlan({ ...safePlan, tenantId, status: "draft", createdAt: clock() });
       await audit({ tenantId, actorSubject: principal.subject, action: "plan.create", resourceType: "plan", resourceId: record.id, outcome: "allowed" });
       return record;
+    },
+
+    async publishPlan({ principal, tenantId, planId }) {
+      assertTenantAccess({ principal, tenantId, allowedRoles: ["tenant_admin","membership_manager"] });
+      const settings = await tenantSettings(tenantId);
+      if (settings.membershipSubscriptionsEnabled === false) throw new Error("DENIED: membership subscriptions are disabled for this tenant");
+      const plan = await repository.getPlan({ tenantId, planId });
+      if (!plan) throw new Error("NOT_FOUND: plan");
+      if (plan.status !== "draft") throw new Error("INVALID: only draft plans can be published");
+      const updated = await repository.updatePlan({ tenantId, planId, status: "active", updatedAt: clock() });
+      await audit({ tenantId, actorSubject: principal.subject, action: "plan.publish", resourceType: "plan", resourceId: planId, outcome: "allowed" });
+      return updated;
     },
 
     async enrollMember({ principal, tenantId, member }) {
