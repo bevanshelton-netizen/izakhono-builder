@@ -31,6 +31,7 @@ const client = new HttpOwnedNodeObservationClient({
     }), { status: 200, headers: { "content-type": "application/json" } });
   },
 });
+async function main(): Promise<void> {
 const observation = await createOwnedNodeObservationAdapter(client).observe(record);
 assert.equal(observation.providerResult, "success");
 assert.match(requestBody, /exec-owned-1/);
@@ -48,3 +49,9 @@ const malformed = new HttpOwnedNodeObservationClient({
 await assert.rejects(() => malformed.observe(record), /executionId is required/);
 
 console.log("owned-node observation tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
