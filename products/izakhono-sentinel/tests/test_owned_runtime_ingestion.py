@@ -38,7 +38,7 @@ class OwnedRuntimeIngestionTests(unittest.TestCase):
         if params["p_action"] == "service_overview":
             return {
                 "contracts": [{"service_slug": "fortress", "enabled": True}],
-                "runtime": [{"service_slug": "fortress", "state": "ready", "health": "degraded",
+                "runtime": [{"service_slug": "fortress", "state": "verified", "health": "degraded",
                              "version": "1.0", "last_check_at": datetime.now(timezone.utc).isoformat()}],
             }
         raise AssertionError("unexpected owner runtime RPC")
