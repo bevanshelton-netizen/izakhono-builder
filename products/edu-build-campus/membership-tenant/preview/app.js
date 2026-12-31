@@ -56,7 +56,7 @@ function renderPartnerDirectory() {
     const contact = partner.contact || {};
     const contactLinks = document.createElement("div");
     contactLinks.className = "directory-contact";
-    if (contact.email && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contact.email)) {
+    if (contact.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
       const emailLink = document.createElement("a"); emailLink.href = "mailto:" + contact.email; emailLink.textContent = contact.email; contactLinks.appendChild(emailLink);
     }
     if (contact.phone && /^[+0-9 ()-]{7,}$/.test(contact.phone)) {
