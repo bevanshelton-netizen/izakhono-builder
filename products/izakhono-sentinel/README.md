@@ -11,7 +11,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Read-only HTTP(S) service probes for explicitly allowlisted endpoints.
 - DNS and TLS observations, latency and incident lifecycle.
 - Authenticated API and operator console.
-- Hash-chained local evidence journal with full-chain verification and tamper detection at GET /api/v1/evidence/verify; the operator console displays its integrity state.
+- Hash-chained local evidence journal with full-chain verification and tamper detection at GET /api/v1/evidence/verify; the operator console displays its integrity state. Journal writes are serialized and fail closed if any prior record fails verification.
 - Optional GUARDIAN evidence ingestion.
 - Read-only owner-runtime bridge using the existing IZAKHONO ONE `iz_one_node_control` RPC for logical-node registry and service-runtime overview.
 - Minimal GUARDIAN decision evidence generated from the owner registry, with fail-closed freshness/security checks and no raw metadata or workload payload leakage.
