@@ -20,7 +20,7 @@ SENTINEL owns its inventory, policy, observation schedule, incident state, opera
 - Owner-runtime bootstrap contract that attaches the authorized database connection, initializes private persistent state and relocates credential/replay state before service start.
 - Typed in-app incident notification adapter with stable idempotency keys; it uses an injected IZAKHONO ONE notifier and never selects email/SMS/push/webhook delivery.
 - Default-deny action policy; no remote shell or arbitrary command execution.
-- Outbound-only runtime agent with an allowlisted telemetry schema.
+- Outbound-only runtime agent with an allowlisted telemetry schema; both agent and server reject negative, boolean, NaN and infinite metric values.
 - Per-logical-node credential issuance, SHA-256 token-hash storage, HMAC-signed reports, timestamp bounds and persisted nonce replay protection.
 - Admin-authenticated credential revocation at POST /api/v1/agents/revoke; re-enrollment rotates the node credential and invalidates the previous one.
 
