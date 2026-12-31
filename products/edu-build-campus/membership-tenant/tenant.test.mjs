@@ -107,3 +107,11 @@ test("the exact deployment artifact is a read-only institutional preview", async
   assert.doesNotMatch(artifact, /type=["']password["']/i);
   assert.doesNotMatch(artifact, /type=["']file["']/i);
 });
+
+
+test("EDU-BUILD engine settings preserve institution-specific billing and directory boundaries", () => {
+  assert.equal(tenant.membershipEngineSettings.membershipSubscriptionsEnabled, false);
+  assert.deepEqual(tenant.membershipEngineSettings.publicListingMemberCategories, ["workplace-partner"]);
+  assert.equal(tenant.membershipEngineSettings.publicStudentDirectory, false);
+  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["applicant","student","staff","workplace-partner","alumnus"]);
+});
