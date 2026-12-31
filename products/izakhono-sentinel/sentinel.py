@@ -35,6 +35,7 @@ STATE = {"started_at": datetime.now(timezone.utc).isoformat(), "checks": {}, "no
 FORTRESS_AUDIT = {"store": None, "tenant_id": None, "job_id": None, "actor": "sentinel", "last_success": None, "last_error": None, "persisted": 0, "failed": 0}
 AGENT_CREDENTIALS = AgentCredentialStore(STATE_PATH / "security")
 DATA_STORE = {"store": None, "last_success": None, "last_error": None, "persisted": 0, "failed": 0}
+NOTIFICATIONS = {"dispatcher": None, "last_success": None, "last_error": None, "delivered": 0, "failed": 0}
 
 
 def utc_now():
@@ -69,6 +70,17 @@ def attach_data_store(store):
     with LOCK:
         DATA_STORE.update({"store": store, "last_error": None})
     return True
+
+
+
+def attach_notification_dispatcher(notifier):
+    """Attach an IZAKHONO ONE notification callback supplied by the owner runtime."""
+    if not callable(notifier):
+        raise TypeError("sentinel_notification_dispatcher_contract_required")
+    with LOCK:
+        NOTIFICATIONS.update({"dispatcher": notifier, "last_error": None})
+    return True
+
 
 
 def persist_data_event(record):
@@ -231,7 +243,7 @@ def guardian_integration_module():
     return module
 
 
-def ingest_guardian_decision(config):
+def ingest_guardian_decision(config, notifier=None):
     """Ingest a bounded GUARDIAN decision file only when explicitly enabled."""
     settings = config.get("guardian", {})
     if not settings.get("enabled", False):
@@ -256,6 +268,8 @@ def ingest_guardian_decision(config):
             incident_event = update_incident(ident, {"healthy": node["healthy"], "error": None if node["healthy"] else "guardian_node_unhealthy"})
             if incident_event:
                 append_event(incident_event)
+                if (notifier is not None or NOTIFICATIONS["dispatcher"] is not None) and not dispatch_incident_notification(notifier, incident_event):
+                    append_event({"type": "ALERT_DELIVERY_DEFERRED", "incident_id": incident_event["id"], "target_id": ident, "channel": "in_app"})
     return events
 
 
@@ -278,11 +292,27 @@ def alert_delivery_module():
 
 
 def dispatch_incident_notification(notifier, incident_event):
-    """Send only a minimised in-app incident transition through an owner callback."""
-    if notifier is None:
+    """Send a minimised in-app transition through the injected owner notifier."""
+    sink = notifier or NOTIFICATIONS.get("dispatcher")
+    if sink is None:
         return False
-    module = alert_delivery_module()
-    return module.dispatch_incident_alert(notifier, incident_event)
+    try:
+        module = alert_delivery_module()
+        delivered = module.dispatch_incident_alert(sink, incident_event)
+    except Exception as exc:
+        delivered = False
+        error = type(exc).__name__
+    else:
+        error = None if delivered else "delivery_not_confirmed"
+    with LOCK:
+        if delivered:
+            NOTIFICATIONS["last_success"] = utc_now()
+            NOTIFICATIONS["last_error"] = None
+            NOTIFICATIONS["delivered"] += 1
+        else:
+            NOTIFICATIONS["last_error"] = error
+            NOTIFICATIONS["failed"] += 1
+    return delivered
 
 
 
@@ -418,14 +448,14 @@ def persist_fortress_event(record):
         return False
 
 
-def run_probes():
+def run_probes(notifier=None):
     config = load_config()
     timeout = max(1, min(int(config.get("request_timeout_seconds", 5)), 20))
     results = {}
     for target in config.get("targets", []):
         if target.get("enabled"):
             results[target["id"]] = probe_target(target, timeout)
-    ingest_guardian_decision(config)
+    ingest_guardian_decision(config, notifier=notifier)
     with LOCK:
         previous = STATE["checks"]
         STATE["checks"] = results
@@ -437,6 +467,8 @@ def run_probes():
             incident_event = update_incident(ident, result)
             if incident_event:
                 append_event(incident_event)
+                if (notifier is not None or NOTIFICATIONS["dispatcher"] is not None) and not dispatch_incident_notification(notifier, incident_event):
+                    append_event({"type": "ALERT_DELIVERY_DEFERRED", "incident_id": incident_event["id"], "target_id": ident, "channel": "in_app"})
         snapshot = snapshot_state()
         LATEST.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     return snapshot
@@ -453,6 +485,7 @@ def snapshot_state():
             "mode": "READ_ONLY_OBSERVABILITY",
             "fortress_audit": {key: FORTRESS_AUDIT[key] for key in ("last_success", "last_error", "persisted", "failed")} | {"enabled": FORTRESS_AUDIT["store"] is not None},
             "data_store": {key: DATA_STORE[key] for key in ("last_success", "last_error", "persisted", "failed")} | {"enabled": DATA_STORE["store"] is not None},
+            "notifications": {key: NOTIFICATIONS[key] for key in ("last_success", "last_error", "delivered", "failed")} | {"enabled": NOTIFICATIONS["dispatcher"] is not None},
         }
 
 
