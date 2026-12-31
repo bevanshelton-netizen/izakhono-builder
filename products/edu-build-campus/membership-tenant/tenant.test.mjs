@@ -79,3 +79,12 @@ test("preview uses local assets and has an accessible mobile navigation", async 
   assert.match(css, /@media\(max-width:700px\)/);
   assert.match(js, /setAttribute\("aria-expanded"/);
 });
+
+
+test("deployed static preview mirrors the reviewed source preview", async () => {
+  for (const file of ["index.html", "styles.css", "app.js"]) {
+    const source = await readFile(new URL(`./preview/${file}`, import.meta.url), "utf8");
+    const deployed = await readFile(new URL(`../../../../public/edu-build-preview/${file}`, import.meta.url), "utf8");
+    assert.equal(deployed, source, `public preview asset ${file} must match reviewed source`);
+  }
+});
