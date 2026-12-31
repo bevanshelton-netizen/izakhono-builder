@@ -72,7 +72,8 @@ test("EDU-BUILD disables generic membership billing and exposes only approved wo
     allowedMemberCategories:["applicant","student","staff","workplace-partner","alumnus"],
     publicDirectoryEnabled:true,
     publicStudentDirectory:false,
-    publicListingMemberCategories:["workplace-partner"]
+    publicListingMemberCategories:["workplace-partner"],
+    workplacePartnerDirectoryRequiresConsent:true
   };
   const admin={subject:"edu-admin",tenantId:"t1",roles:["tenant_admin"]};
   await assert.rejects(service.createPlan({principal:admin,tenantId:"t1",plan:{name:"Tuition",amountMinor:250000,currency:"ZAR",interval:"once"}}),/subscriptions are disabled/);
