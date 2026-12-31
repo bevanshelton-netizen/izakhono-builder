@@ -39,7 +39,7 @@ class RuntimeBootstrapTests(unittest.TestCase):
             self.assertEqual(result.stat().st_mode & 0o777, 0o700)
 
     def test_owner_runtime_injects_connection_and_credential_store(self):
-        with tempfile.TemporaryDirectory(dir="/") as root:
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as root:
             path = Path(root) / "sentinel-state"
             result = runtime_bootstrap.initialize_owned_runtime(
                 database_connection=FakeConnection(),
@@ -63,7 +63,7 @@ class RuntimeBootstrapTests(unittest.TestCase):
     def test_relative_path_and_symlink_are_rejected(self):
         with self.assertRaises(ValueError):
             runtime_bootstrap.validate_state_directory("relative/path")
-        with tempfile.TemporaryDirectory(dir="/") as root:
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as root:
             target = Path(root) / "target"
             target.mkdir()
             link = Path(root) / "link"
