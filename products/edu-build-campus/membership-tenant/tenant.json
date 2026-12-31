@@ -121,5 +121,20 @@
     "containsApplicationIntake": false,
     "containsStudentAuthentication": false,
     "containsStudentRecords": false
+  },
+  "membershipEngineSettings": {
+    "membershipSubscriptionsEnabled": false,
+    "allowedMemberCategories": [
+      "applicant",
+      "student",
+      "staff",
+      "workplace-partner",
+      "alumnus"
+    ],
+    "publicDirectoryEnabled": true,
+    "publicStudentDirectory": false,
+    "publicListingMemberCategories": [
+      "workplace-partner"
+    ]
   }
 }
