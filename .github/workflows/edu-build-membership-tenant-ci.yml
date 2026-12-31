@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "products/edu-build-campus/membership-tenant/**"
+      - "public/edu-build-preview/**"
       - ".github/workflows/edu-build-membership-tenant-ci.yml"
   push:
     branches:
