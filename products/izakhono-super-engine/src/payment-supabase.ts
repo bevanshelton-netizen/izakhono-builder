@@ -105,6 +105,21 @@ export class SupabasePaymentStore implements PaymentStore {
     if (!rows[0]) throw new Error(`Unknown payment intent: ${id}`);
     return toPaymentIntent(rows[0]);
   }
+
+  async updateIfStatus(id: string, expectedStatus: PaymentStatus, patch: Partial<PaymentIntent>): Promise<PaymentIntent | undefined> {
+    const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (patch.status !== undefined) payload.status = patch.status;
+    if (patch.providerPaymentId !== undefined) payload.provider_payment_id = patch.providerPaymentId ?? null;
+    if (patch.provider !== undefined) payload.provider = patch.provider ?? null;
+    const query = `${this.baseUrl}?id=eq.${encodeURIComponent(id)}&status=eq.${encodeURIComponent(expectedStatus)}`;
+    const response = await this.request(query, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(payload),
+    });
+    const rows = await response.json() as PaymentRow[];
+    return rows[0] ? toPaymentIntent(rows[0]) : undefined;
+  }
 }
 
 function toPaymentIntent(row: PaymentRow): PaymentIntent {
