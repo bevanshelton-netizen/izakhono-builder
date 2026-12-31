@@ -7,7 +7,7 @@
 - Logical software identities NODE01–NODE04 are independent of runtime host identifiers.
 - Read-only HTTP(S) probes are restricted to explicitly configured targets; redirects are not followed.
 - Runtime agent is outbound-only and reports a strict operational-metrics allowlist; client and server reject negative, boolean, NaN and infinite metric values.
-- Per-node enrolment issues random credentials; only SHA-256 token hashes are stored. Credential state directories reject symlinks, credential files must not be group/world-readable, and temporary writes refuse symlink targets.
+- Per-node enrolment issues random credentials; only SHA-256 token hashes are stored. Credential state directories reject symlinks, credential files must not be group/world-readable, temporary writes refuse symlink targets, and malformed credential/replay records fail closed.
 - Reports are HMAC-SHA256 signed over the exact request body, timestamp and nonce.
 - Five-minute timestamp window and persistent nonce replay protection are enforced.
 - Re-enrolment rotates a node credential; operator-authenticated revocation is available.
