@@ -6,7 +6,7 @@ const MEMBERSHIP_ALLOWED_ORIGINS = new Set([
   "https://www.edubuildshelton.org.za"
 ]);
 const MEMBERSHIP_ACTIONS = new Set([
-  "member.claim","member.portal","listing.create_own","tenant.claim","tenant.summary","members.list","member.enroll","member.approve",
+  "member.claim","member.portal","listing.create_own","content.list","content.create","content.publish","events.list","events.create","events.publish","tenant.claim","tenant.summary","members.list","member.enroll","member.approve",
   "listings.list","listing.create","listing.moderate","plan.create","plan.publish","subscription.create"
 ]);
 
@@ -79,6 +79,17 @@ async function handleMembershipApi(req: Request): Promise<Response> {
     return membershipResponse({ listings }, 200, origin);
   }
 
+  if (req.method === "GET" && (url.searchParams.get("action") === "public_content" || url.searchParams.get("action") === "public_events")) {
+    const tenantId = url.searchParams.get("tenant_id") || "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) {
+      return membershipResponse({ error: "INVALID_TENANT" }, 400, origin);
+    }
+    const isContent = url.searchParams.get("action") === "public_content";
+    const { data, error } = await service.rpc(isContent ? "membership_public_content" : "membership_public_events", { p_tenant_id: tenantId });
+    if (error) return membershipResponse({ error: isContent ? "CONTENT_UNAVAILABLE" : "EVENTS_UNAVAILABLE" }, 503, origin);
+    return membershipResponse({ items: data || [] }, 200, origin);
+  }
+
   if (req.method !== "POST") return membershipResponse({ error: "METHOD_NOT_ALLOWED" }, 405, origin);
   const contentType = req.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("application/json")) {
@@ -105,6 +116,48 @@ async function handleMembershipApi(req: Request): Promise<Response> {
   if (authError || !user || !user.email_confirmed_at) {
     return membershipResponse({ error: "VERIFIED_ACCOUNT_REQUIRED" }, 401, origin);
   }
+  if (action === "content.list" || action === "events.list") {
+    const rpc = action === "content.list" ? "membership_admin_list_content" : "membership_admin_list_events";
+    const { data, error } = await service.rpc(rpc, { p_tenant_id: tenantId, p_actor_user_id: user.id });
+    if (error) {
+      const message = String(error.message || "");
+      const status = message.includes("DENIED") ? 403 : 500;
+      return membershipResponse({ error: status === 500 ? "ADMIN_LIST_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: data || [] }, 200, origin);
+  }
+
+  if (action === "content.create" || action === "events.create") {
+    const rpc = action === "content.create" ? "membership_admin_create_content" : "membership_admin_create_event";
+    const { data, error } = await service.rpc(rpc, {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id,
+      p_payload: body.payload && typeof body.payload === "object" ? body.payload : {}
+    });
+    if (error) {
+      const message = String(error.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("INVALID") ? 400 : message.includes("NOT_FOUND") ? 404 : 500;
+      return membershipResponse({ error: status === 500 ? "CONTENT_EVENT_CREATE_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: data }, 200, origin);
+  }
+
+  if (action === "content.publish" || action === "events.publish") {
+    const isContent = action === "content.publish";
+    const rpc = isContent ? "membership_admin_publish_content" : "membership_admin_publish_event";
+    const { data, error } = await service.rpc(rpc, {
+      p_tenant_id: tenantId,
+      p_actor_user_id: user.id,
+      [isContent ? "p_content_id" : "p_event_id"]: body.payload?.id
+    });
+    if (error) {
+      const message = String(error.message || "");
+      const status = message.includes("DENIED") ? 403 : message.includes("INVALID") ? 400 : message.includes("NOT_FOUND") ? 404 : 500;
+      return membershipResponse({ error: status === 500 ? "CONTENT_EVENT_PUBLISH_FAILED" : message }, status, origin);
+    }
+    return membershipResponse({ ok: true, result: data }, 200, origin);
+  }
+
   if (action === "member.claim") {
     const { data: claimData, error: claimError } = await service.rpc("membership_claim_member", {
       p_tenant_id: tenantId,
