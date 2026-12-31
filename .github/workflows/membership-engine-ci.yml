@@ -2,6 +2,7 @@ name: IZAKHONO Membership Engine CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     paths:
       - "products/izakhono-membership-engine/**"
       - "products/edu-build-campus/membership-tenant/**"
