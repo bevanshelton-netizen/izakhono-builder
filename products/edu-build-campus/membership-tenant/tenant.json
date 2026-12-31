@@ -110,8 +110,9 @@
     "environment": "test",
     "publiclyAccessible": false,
     "domain": null,
-    "provisioningStatus": "not-requested",
-    "productionReady": false
+    "provisioningStatus": "tenant-record-created-owner-claim-pending",
+    "productionReady": false,
+    "databaseProject": "IZAKHONO WebStart"
   },
   "preview": {
     "status": "deployed-static-preview",
@@ -136,5 +137,6 @@
     "publicListingMemberCategories": [
       "workplace-partner"
     ]
-  }
+  },
+  "databaseTenantId": "7089b2d0-be09-4c18-b316-54aefcaf8d83"
 }
