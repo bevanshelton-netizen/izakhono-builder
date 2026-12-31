@@ -140,7 +140,11 @@
     "publicStudentDirectory": false,
     "publicListingMemberCategories": [
       "workplace-partner"
-    ]
+    ],
+    "institutionAdminEmail": "info@edubuildshelton.org.za",
+    "adminClaimRequiresVerifiedEmail": true,
+    "adminClaimRole": "tenant_admin",
+    "adminClaimAllowedOnce": true
   },
   "databaseTenantId": "7089b2d0-be09-4c18-b316-54aefcaf8d83"
 }
