@@ -85,6 +85,7 @@ export class StartupRecoveryController {
           try { const repaired = await this.repairTerminalJournal(record); if (repaired) summary.journalEntries.push(repaired); }
           catch (error) { summary.failed += 1; summary.failures.push({ idempotencyKey: record.receipt.idempotencyKey, error: error instanceof Error ? error.message : String(error) }); continue; }
           summary.skippedTerminal += 1;
+          if (record.receipt.nextAction === "complete") summary.skippedPreviouslyCompleted += 1;
           continue;
         }
         summary.candidates += 1;
