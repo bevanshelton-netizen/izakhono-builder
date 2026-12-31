@@ -7,7 +7,7 @@
 - Logical software identities NODE01–NODE04 are independent of runtime host identifiers.
 - Read-only HTTP(S) probes are restricted to explicitly configured targets; redirects are not followed.
 - Runtime agent is outbound-only and reports a strict operational-metrics allowlist; client and server reject negative, boolean, NaN and infinite metric values.
-- Per-node enrolment issues random credentials; only SHA-256 token hashes are stored.
+- Per-node enrolment issues random credentials; only SHA-256 token hashes are stored. Credential state directories reject symlinks, credential files must not be group/world-readable, and temporary writes refuse symlink targets.
 - Reports are HMAC-SHA256 signed over the exact request body, timestamp and nonce.
 - Five-minute timestamp window and persistent nonce replay protection are enforced.
 - Re-enrolment rotates a node credential; operator-authenticated revocation is available.
@@ -15,7 +15,7 @@
 - PostgreSQL adapter uses tenant context and row-level security policies.
 - Production startup is blocked unless an owner-authorized data adapter is attached and a private, non-temporary state directory is validated.
 - Read-only IZAKHONO ONE node/service registry bridge is implemented; validated evidence flows into SENTINEL's node state, evidence journal and incident lifecycle. Node jobs are not invoked.
-- In-app incident notification adapter is implemented with deterministic idempotency and deferred-delivery evidence; actual delivery requires the owner runtime to inject its notification callback.
+- In-app incident notification adapter is implemented with deterministic idempotency and deferred-delivery evidence; actual delivery requires the owner runtime to inject its notification callback. The operator console displays the authenticated evidence-chain verification result.
 - No remote shell, arbitrary command execution or silent infrastructure mutation.
 
 ## CI evidence
