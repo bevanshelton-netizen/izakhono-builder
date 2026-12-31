@@ -20,7 +20,7 @@
 
 ## CI evidence
 
-GitHub Actions run 53001791915 completed successfully for commit e51c10c21b2c997f7666206c0c06b6c1152a9121. Compilation passed and **89 unit tests passed**, including full-chain evidence verification, tamper detection and refusal to append to a corrupted journal.
+GitHub Actions run 53002104891 completed successfully for commit 7b100085dd01719e19bcab0ea8b756ce428149e6. Compilation passed and **92 unit tests passed**, including full-chain evidence verification, tamper detection, refusal to append to a corrupted journal, and credential-state symlink/permission protections.
 
 ## Production gates still open
 
