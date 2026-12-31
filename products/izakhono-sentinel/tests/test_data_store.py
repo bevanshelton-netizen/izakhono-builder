@@ -33,7 +33,10 @@ class DataStoreTests(unittest.TestCase):
 
     def test_event_insert_is_tenant_scoped_and_idempotent(self):
         self.store.append_event({"at":"2026-12-31T00:00:00+00:00","hash":"a"*64,"previous_hash":"GENESIS","event":{"type":"NODE_REPORT"}})
-        sql, params = self.connection.calls[0]
+        tenant_sql, tenant_params = self.connection.calls[0]
+        sql, params = self.connection.calls[1]
+        self.assertIn("set_config", tenant_sql)
+        self.assertEqual(tenant_params[0], "izakhono-owner")
         self.assertIn("ON CONFLICT (tenant_id, event_hash) DO NOTHING", sql)
         self.assertEqual(params[0], "izakhono-owner")
         self.assertEqual(params[1], "a"*64)
@@ -48,6 +51,10 @@ class DataStoreTests(unittest.TestCase):
     def test_secret_or_invalid_event_is_rejected_before_database_write(self):
         with self.assertRaises(ValueError):
             self.store.append_event({"hash":"a"*64,"event":"not-an-object"})
+        with self.assertRaises(ValueError):
+            self.store.append_event({"hash":"c"*64,"event":{"type":"BAD","access_token":"secret"}})
+        with self.assertRaises(ValueError):
+            self.store.upsert_node({"id":"NODE01","metadata":{"password":"secret"}})
         self.assertEqual(self.connection.calls, [])
 
     def test_database_failure_rolls_back(self):
