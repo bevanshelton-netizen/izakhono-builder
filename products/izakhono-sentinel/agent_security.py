@@ -78,7 +78,7 @@ class AgentCredentialStore:
         with self.lock:
             records = self._read(self.credentials_file)
             record = records.get(node_id)
-            if not record:
+            if not isinstance(record, dict):
                 return False
             record["revoked"] = True
             record["revoked_at"] = int(self.clock())
@@ -98,9 +98,15 @@ class AgentCredentialStore:
         with self.lock:
             records = self._read(self.credentials_file)
             record = records.get(node_id, {})
+            if not isinstance(record, dict):
+                return False
+            expected_digest = record.get("token_sha256", "")
+            if not isinstance(expected_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
+                return False
+            if not isinstance(record.get("revoked"), bool):
+                return False
             candidate = hashlib.sha256(token.encode()).hexdigest()
-            expected_digest = record.get("token_sha256", "0" * 64)
-            if record.get("revoked") or not hmac.compare_digest(candidate, expected_digest):
+            if record["revoked"] or not hmac.compare_digest(candidate, expected_digest):
                 return False
             canonical = timestamp.encode() + b"\n" + nonce.encode() + b"\n" + body
             expected_signature = hmac.new(token.encode(), canonical, hashlib.sha256).hexdigest()
@@ -108,7 +114,17 @@ class AgentCredentialStore:
                 return False
             replay = self._read(self.nonces_file)
             node_nonces = replay.get(node_id, {})
-            node_nonces = {key: expiry for key, expiry in node_nonces.items() if isinstance(expiry, int) and expiry >= now}
+            if not isinstance(node_nonces, dict):
+                return False
+            if any(
+                not isinstance(key, str)
+                or not NONCE_RE.fullmatch(key)
+                or isinstance(expiry, bool)
+                or not isinstance(expiry, int)
+                for key, expiry in node_nonces.items()
+            ):
+                return False
+            node_nonces = {key: expiry for key, expiry in node_nonces.items() if expiry >= now}
             if nonce in node_nonces:
                 return False
             node_nonces[nonce] = now + self.max_skew_seconds
