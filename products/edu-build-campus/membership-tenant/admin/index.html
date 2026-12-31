@@ -44,8 +44,14 @@
 <div><label for="partner-owner">Active workplace partner</label><select id="partner-owner"><option value="">Select an approved workplace partner</option></select></div>
 <div><label for="partner-name">Organisation / listing name</label><input id="partner-name" placeholder="Organisation name"></div>
 <div><label for="partner-category">Service category</label><input id="partner-category" placeholder="e.g. Hospitality, Engineering"></div>
+<div><label for="partner-city">City / town</label><input id="partner-city" placeholder="Rustenburg"></div>
+<div><label for="partner-province">Province</label><input id="partner-province" placeholder="North West"></div>
+<div><label for="partner-public-email">Public contact email</label><input id="partner-public-email" type="email" placeholder="contact@example.org"></div>
+<div><label for="partner-public-phone">Public contact phone</label><input id="partner-public-phone" type="tel" placeholder="+27"></div>
+<div><label for="partner-website">Website</label><input id="partner-website" type="url" placeholder="https://example.org"></div>
 <div class="wide"><label for="partner-summary">Public description</label><textarea id="partner-summary" rows="3" placeholder="Short description approved for public display"></textarea></div>
-<label class="consent"><input id="partner-consent" type="checkbox"> I confirm the workplace partner has expressly consented to this public listing.</label>
+<div class="wide"><label for="partner-consent-reference">Consent record reference</label><input id="partner-consent-reference" placeholder="Reference to signed partner consent record"></div>
+<label class="consent"><input id="partner-consent" type="checkbox"> I confirm the partner expressly consented to public display of the organisation, description, location and contact details above.</label>
 <button id="create-partner" class="primary">Submit listing for moderation</button>
 </div>
 <div id="partners-list" class="records"></div>
