@@ -53,14 +53,14 @@ async function providerStatus(paylinkId) {
   const result = await response.json();
   return result;
 }
-async function database(path, method = "GET", body) {
+async function database(path, method = "GET", body, prefer = "return=representation") {
   const response = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
     method,
     headers: {
       apikey: SERVICE,
       authorization: "Bearer " + SERVICE,
       "content-type": "application/json",
-      prefer: "return=representation",
+      prefer,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -206,6 +206,7 @@ Deno.serve(async (request) => {
             last_paid_order_id: order.id,
             updated_at: paidAt.toISOString(),
           },
+          "resolution=merge-duplicates,return=representation",
         );
         const subscription = Array.isArray(subscriptionRows) ? subscriptionRows[0] : null;
         if (!subscription?.id) throw new Error("subscription_activation_failed");
