@@ -382,15 +382,25 @@ class Handler(BaseHTTPRequestHandler):
                 ident = report.get("id")
                 healthy = report.get("healthy")
                 role = report.get("role")
+                runtime_binding = report.get("runtime_binding")
+                identity_type = report.get("identity_type")
+                metrics = report.get("metrics", {})
                 if not isinstance(ident, str) or not isinstance(healthy, bool):
                     return self.send_json(400, {"error": "invalid_node_report_fields"})
-                if role is not None and not isinstance(role, str):
+                if role is not None and (not isinstance(role, str) or len(role) > 80):
                     return self.send_json(400, {"error": "invalid_node_report_fields"})
+                if runtime_binding is not None and (not isinstance(runtime_binding, str) or not runtime_binding.strip() or len(runtime_binding) > 120):
+                    return self.send_json(400, {"error": "invalid_node_report_fields"})
+                if identity_type not in (None, "software-runtime"):
+                    return self.send_json(400, {"error": "invalid_node_report_identity_type"})
+                metric_keys = {"load_1m", "load_5m", "load_15m", "memory_total_bytes", "memory_available_bytes", "disk_total_bytes", "disk_free_bytes", "uptime_seconds"}
+                if not isinstance(metrics, dict) or set(metrics) - metric_keys or any(not isinstance(v, (int, float)) or v < 0 for v in metrics.values()):
+                    return self.send_json(400, {"error": "invalid_node_report_metrics"})
                 config = load_config()
                 allowed = {n["id"] for n in config.get("logical_nodes", []) if n.get("enabled")}
                 if ident not in allowed:
                     return self.send_json(403, {"error": "node_not_allowlisted"})
-                safe = {"id": ident, "role": role, "healthy": healthy, "reported_at": utc_now(), "source": "authenticated-node-report"}
+                safe = {"id": ident, "role": role, "healthy": healthy, "reported_at": utc_now(), "source": "authenticated-node-report", "identity_type": "software-runtime", "runtime_host_is_separate": True, "runtime_binding": runtime_binding, "metrics": metrics}
                 with LOCK:
                     STATE["nodes"][ident] = safe
                 append_event({"type": "LOGICAL_NODE_REPORT", "report": safe})
