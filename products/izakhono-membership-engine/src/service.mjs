@@ -96,6 +96,9 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
       if (settings.publicListingMemberCategories) {
         const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
         assertDirectoryMemberAllowed(settings, owner);
+        if (settings.workplacePartnerDirectoryRequiresConsent === true && listing.directoryConsent !== true) {
+          throw new Error("DENIED: explicit workplace partner directory consent is required");
+        }
       }
       const record = await repository.createListing({
         tenantId,
@@ -105,6 +108,9 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
         summary: String(listing.summary || "").trim(),
         description: String(listing.description || ""),
         category: listing.category || null,
+        location: listing.location || {},
+        contact: listing.contact || {},
+        attributes: { ...(listing.attributes || {}), directoryConsent: listing.directoryConsent === true, consentTimestamp: listing.directoryConsent === true ? clock() : null },
         visibility: "private",
         moderationStatus: "pending",
         createdAt: clock()
@@ -123,6 +129,9 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
         if (settings.publicListingMemberCategories) {
           const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
           assertDirectoryMemberAllowed(settings, owner);
+          if (settings.workplacePartnerDirectoryRequiresConsent === true && listing.attributes?.directoryConsent !== true) {
+            throw new Error("DENIED: workplace partner directory consent is not recorded");
+          }
         }
       }
       const updated = await repository.updateListing({ tenantId, listingId, moderationStatus: decision, visibility: decision === "approved" ? "public" : "private", updatedAt: clock() });
@@ -138,6 +147,7 @@ export function createMembershipService({ repository, paymentVerifier, clock = (
       if (settings.publicListingMemberCategories) {
         const owner = listing.ownerMemberId ? await repository.getMember({ tenantId, memberId: listing.ownerMemberId }) : null;
         try { assertDirectoryMemberAllowed(settings, owner); } catch { return null; }
+        if (settings.workplacePartnerDirectoryRequiresConsent === true && listing.attributes?.directoryConsent !== true) return null;
       }
       return listing;
     },
