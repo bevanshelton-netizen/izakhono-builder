@@ -24,7 +24,20 @@ export async function POST(request: Request) {
     });
 
     const row = Array.isArray(result) ? result[0] : result;
-    return NextResponse.json({ ok: true, ...row });
+    if (!row?.order_id || !row?.workspace_id) {
+      return NextResponse.json({ ok: false, error: 'Commercial order creation was incomplete.' }, { status: 500 });
+    }
+    return NextResponse.json({
+      ok: true,
+      orderId: row.order_id,
+      workspaceId: row.workspace_id,
+      campaignId: row.campaign_id,
+      plan: row.plan,
+      setupAmountZar: row.setup_amount_zar,
+      monthlyAmountZar: row.monthly_amount_zar,
+      status: row.status,
+      nextAction: row.next_action,
+    });
   } catch (error) {
     console.error('Business Engine commercial onboarding failed', error);
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : 'Unable to create onboarding.' }, { status: 400 });
