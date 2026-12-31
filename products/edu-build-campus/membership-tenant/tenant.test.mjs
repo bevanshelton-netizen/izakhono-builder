@@ -140,7 +140,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 28);
+  assert.equal(tenant.preview.rendererVersion, 29);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -182,7 +182,7 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.studentDataOwnership, "edu-build-campus-only");
   assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
   assert.equal(tenant.membershipEngineSettings.campusSystemStatus, "inactive");
-  assert.equal(tenant.preview.rendererVersion, 28);
+  assert.equal(tenant.preview.rendererVersion, 29);
 });
 
 
@@ -216,6 +216,8 @@ test("institutional admin console is passwordless and uses session-only token st
   assert.match(adminHtml, /partner-public-email/);
   assert.match(adminHtml, /Partner contact name/);
   assert.match(adminHtml, /EDU-BUILD Digital Campus/);
+  assert.doesNotMatch(adminHtml, /value="student"/);
+  assert.match(adminHtml, /Approved workplace partner register/);
   assert.doesNotMatch(adminHtml, /value="student"/);
   assert.match(adminHtml, /partner-consent-reference/);
   assert.match(adminJs, /consentReference/);
