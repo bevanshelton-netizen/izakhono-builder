@@ -32,7 +32,7 @@ async function handleMembershipApi(req: Request): Promise<Response> {
   if (origin && !MEMBERSHIP_ALLOWED_ORIGINS.has(origin)) {
     return membershipResponse({ error: "ORIGIN_DENIED" }, 403);
   }
-  if (req.method === "OPTIONS") return membershipResponse({ ok: true }, 204, origin);
+  if (req.method === "OPTIONS") return membershipResponse({ ok: true }, 200, origin);
 
   const service = createClient(SUPABASE_URL, SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false }
