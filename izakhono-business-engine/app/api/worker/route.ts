@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
+import { requireInternalWorker } from '../../../lib/internal-worker-auth';
 import { claimNextExecution, executeNextStep, finalizeExecution } from '../../../lib/orchestrator';
 
-export async function POST() {
+export async function POST(request: Request) {
+  const denied = requireInternalWorker(request);
+  if (denied) return denied;
   try {
     const job = await claimNextExecution();
     if (!job) return NextResponse.json({ ok: true, message: 'No queued execution jobs.' });
