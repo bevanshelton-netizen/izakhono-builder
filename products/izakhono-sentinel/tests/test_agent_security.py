@@ -1,4 +1,5 @@
 import tempfile
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -58,6 +59,22 @@ class AgentSecurityTests(unittest.TestCase):
         timestamp, nonce = str(self.now[0]), "nonce_value_that_is_long_enough_123"
         signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
         self.assertTrue(self.store.verify("NODE02", token, body, timestamp, nonce, signature))
+        self.assertFalse(self.store.verify("NODE02", token, body, timestamp, nonce, signature))
+
+    def test_malformed_credential_record_fails_closed(self):
+        _, token = self.store.enroll("NODE01")
+        self.store.credentials_file.write_text(json.dumps({"NODE01": "corrupt"}))
+        timestamp, nonce = str(self.now[0]), "malformed_credential_nonce_123456"
+        body = b"{}"
+        signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
+        self.assertFalse(self.store.verify("NODE01", token, body, timestamp, nonce, signature))
+
+    def test_malformed_nonce_state_fails_closed(self):
+        _, token = self.store.enroll("NODE02")
+        self.store.nonces_file.write_text(json.dumps({"NODE02": ["not-a-nonce-map"]}))
+        timestamp, nonce = str(self.now[0]), "malformed_nonce_state_value_123456"
+        body = b"{}"
+        signature = sign_request(token, body, timestamp=timestamp, nonce=nonce)
         self.assertFalse(self.store.verify("NODE02", token, body, timestamp, nonce, signature))
 
     def test_signature_cannot_be_reused_for_changed_body(self):
