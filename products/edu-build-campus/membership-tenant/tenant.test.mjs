@@ -113,7 +113,11 @@ test("EDU-BUILD engine settings preserve institution-specific billing and direct
   assert.equal(tenant.membershipEngineSettings.membershipSubscriptionsEnabled, false);
   assert.deepEqual(tenant.membershipEngineSettings.publicListingMemberCategories, ["workplace-partner"]);
   assert.equal(tenant.membershipEngineSettings.publicStudentDirectory, false);
-  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["applicant","student","staff","workplace-partner","alumnus"]);
+  assert.deepEqual(tenant.membershipEngineSettings.allowedMemberCategories, ["workplace-partner"]);
+  assert.deepEqual(tenant.membershipEngineSettings.campusOwnedMemberCategories, ["applicant","student","staff","alumnus"]);
+  assert.equal(tenant.membershipEngineSettings.membershipEngineStudentRecordsAllowed, false);
+  assert.equal(tenant.integrations.academicSystemStatus, "inactive");
+  assert.equal(tenant.deployment.campusIntegrationStatus, "deferred-project-inactive");
 });
 
 
