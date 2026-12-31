@@ -44,6 +44,7 @@ Current:
 
 Planned:
 - `POST /api/v1/enroll` (implemented; admin-authenticated, per-node token issued once)
+- `POST /api/v1/agents/revoke` (implemented; admin-authenticated credential revocation)
 - `POST /api/v1/heartbeat`
 - `GET /api/v1/agent/policy` (signed, read-only policy snapshot)
 - `POST /api/v1/action-proposals`
