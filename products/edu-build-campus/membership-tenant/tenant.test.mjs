@@ -136,7 +136,7 @@ test("membership API is FORTRESS-authenticated and has no direct client database
 });
 
 test("membership API route is deployed without enabling EDU-BUILD admin access", () => {
-  assert.equal(tenant.preview.rendererVersion, 27);
+  assert.equal(tenant.preview.rendererVersion, 28);
   assert.match(tenant.preview.membershipApiUrl, /membership_api=1/);
   assert.match(tenant.deployment.membershipApiStatus, /verified-institutional-email-claim/);
   assert.equal(tenant.deployment.productionReady, false);
@@ -173,7 +173,7 @@ test("institutional admin claim policy is pinned to the public institutional mai
   assert.equal(tenant.membershipEngineSettings.institutionAdminEmail, "info@edubuildshelton.org.za");
   assert.equal(tenant.membershipEngineSettings.adminClaimRequiresVerifiedEmail, true);
   assert.equal(tenant.membershipEngineSettings.adminClaimAllowedOnce, true);
-  assert.equal(tenant.preview.rendererVersion, 27);
+  assert.equal(tenant.preview.rendererVersion, 28);
 });
 
 
@@ -204,4 +204,11 @@ test("institutional admin console is passwordless and uses session-only token st
   assert.doesNotMatch(adminJs, /localStorage/);
   assert.doesNotMatch(adminHtml, /type=["']password["']/i);
   assert.match(adminJs, /membership_api=1/);
+  assert.match(adminHtml, /partner-public-email/);
+  assert.match(adminHtml, /partner-consent-reference/);
+  assert.match(adminJs, /consentReference/);
+  assert.match(adminJs, /location,contact/);
+  const previewJs = await readFile(new URL("./preview/app.js", import.meta.url), "utf8");
+  assert.match(previewJs, /mailto:/);
+  assert.match(previewJs, /noopener noreferrer/);
 });
