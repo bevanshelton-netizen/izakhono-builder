@@ -56,3 +56,14 @@ The server-side API accepts the claim at `/functions/v1/webstart-site?membership
 This is a configuration and integration test package. A pending test tenant record has been created in the existing IZAKHONO WebStart PostgreSQL database with tenant-scoped RLS and service-role-only table grants. No institutional user has been assigned yet. The first administrator can claim the tenant only by signing in with a verified account matching the institution's published mailbox, info@edubuildshelton.org.za. The claim is one-time, grants the tenant_admin role and is audit logged. Until that happens, administrative actions remain denied. The public directory stays closed while the tenant is pending. No domain is provisioned, no student/staff/partner records exist, no applications are collected and no payment credentials are connected. Those actions must be executed through verified IZAKHONO FORTRESS, PROVISIONER, HOST, EDGE, PostgreSQL, storage and IZAKHONO PAY services after runtime and institutional approval are verified.
 
 The contact address in this configuration is the institution's published contact email: `info@edubuildshelton.org.za`. No private personal contact details are included.
+
+
+## Campus data ownership boundary
+
+The existing **Edu-Build Institute 360** Supabase project (`tzjnhmrvqbisiegpgxcg`) is currently inactive. This build deliberately does not reactivate it or create a second student database. Applicant, student, staff and alumni records remain owned by EDU-BUILD Digital Campus. The IZAKHONO Membership & Directory Engine stores workplace-partner records only for this tenant; its allowed member category is restricted to `workplace-partner`. The campus integration is deferred until the existing project is safely available and its actual API contract can be verified. No campus records have been copied into IZAKHONO WebStart.
+
+## Admin console
+
+The passwordless institutional admin console is deployed at `https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-admin`. It manages partner contact records, public location/contact channels and a signed-consent reference. It does not manage student enrolment, results, attendance, fees, classroom content or academic records. The first administrator claim is limited to the verified institutional mailbox `info@edubuildshelton.org.za`; no sign-in email has been sent automatically.
+
+Before broader authentication rollout, the shared Supabase Auth project still has a leaked-password-protection warning. The admin console is passwordless, but password-based student/staff authentication must not be enabled until that security setting and the redirect/email configuration are reviewed.
