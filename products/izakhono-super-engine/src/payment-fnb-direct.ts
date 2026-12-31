@@ -62,18 +62,19 @@ export class FnbDirectCollection {
     description?: string;
     paymentReference: string;
   }): Promise<{ payment: PaymentIntent; instruction: FnbPaymentInstruction }> {
-    if (!input.externalTransactionId.trim()) throw new Error('Order transaction ID is required');
+    const externalTransactionId = input.externalTransactionId.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{6,20}$/.test(externalTransactionId)) throw new Error('Order transaction ID must be 6–20 letters, digits or hyphens');
     if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) throw new Error('Payment amount must be a positive integer in minor currency units');
     if (input.currency !== 'ZAR') throw new Error('FNB direct-transfer collection currently supports ZAR only');
     const reference = input.paymentReference.trim().toUpperCase();
     if (!/^[A-Z0-9-]{6,20}$/.test(reference)) throw new Error('Payment reference must be 6–20 letters, digits or hyphens');
-    if (reference !== input.externalTransactionId.trim().toUpperCase()) throw new Error('Payment reference must exactly match the unique order transaction ID');
-    if (await this.store.getByExternalTransactionId(input.externalTransactionId)) throw new Error('Duplicate external transaction ID');
+    if (reference !== externalTransactionId) throw new Error('Payment reference must exactly match the unique order transaction ID');
+    if (await this.store.getByExternalTransactionId(externalTransactionId)) throw new Error('Duplicate external transaction ID');
 
     const now = new Date().toISOString();
     const payment: PaymentIntent = {
       id: `pay_${crypto.randomUUID()}`,
-      externalTransactionId: input.externalTransactionId,
+      externalTransactionId,
       amountMinor: input.amountMinor,
       currency: 'ZAR',
       description: input.description,
