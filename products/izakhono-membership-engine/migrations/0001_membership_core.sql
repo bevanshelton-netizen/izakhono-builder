@@ -19,6 +19,17 @@ CREATE TABLE IF NOT EXISTS membership_tenants (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS membership_tenant_roles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES membership_tenants(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('tenant_admin','membership_manager','directory_moderator','member','student','staff','workplace_partner','applicant','alumnus')),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended')),
+  assigned_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, user_id, role)
+);
+
 CREATE TABLE IF NOT EXISTS membership_tenant_domains (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES membership_tenants(id) ON DELETE CASCADE,
@@ -212,6 +223,7 @@ CREATE TABLE IF NOT EXISTS membership_audit_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE INDEX IF NOT EXISTS membership_tenant_roles_user_idx ON membership_tenant_roles(tenant_id, user_id, status);
 CREATE INDEX IF NOT EXISTS membership_members_tenant_status_idx ON membership_members(tenant_id, status);
 CREATE INDEX IF NOT EXISTS membership_subscriptions_due_idx ON membership_subscriptions(tenant_id, status, current_period_end);
 CREATE INDEX IF NOT EXISTS membership_listings_search_idx ON membership_listings(tenant_id, moderation_status, visibility, category);
@@ -225,7 +237,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
-    'membership_tenant_domains','membership_plans','membership_members',
+    'membership_tenant_roles','membership_tenant_domains','membership_plans','membership_members',
     'membership_subscriptions','membership_listings','membership_content',
     'membership_events','membership_reviews','membership_leads',
     'membership_payment_events','membership_audit_events'
@@ -246,5 +258,6 @@ CREATE POLICY tenant_registry_context ON membership_tenants
   USING (id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
+COMMENT ON TABLE membership_tenant_roles IS 'FORTRESS-authenticated user role assignments scoped to one membership tenant.';
 COMMENT ON TABLE membership_tenants IS 'Independent membership organisations hosted by IZAKHONO.';
 COMMENT ON TABLE membership_payment_events IS 'Idempotent iKhokha event ledger; only verified authoritative events may mutate subscription state.';
