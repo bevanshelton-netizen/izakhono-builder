@@ -31,15 +31,7 @@ Replace SentinelX with an IZAKHONO-owned control plane and agent fabric. Sentine
 
 ## Agent enrollment hardening gate
 
-The current runtime agent uses the existing bearer-authenticated report API as an initial integration bridge. Before broad deployment, replace shared bearer auth with:
-- one-time enrollment token, short expiry and one-use;
-- per-agent random credential or asymmetric identity;
-- signed request body, timestamp and nonce;
-- replay window and nonce store;
-- revocation and rotation;
-- tenant and logical-node binding;
-- certificate validation and key protection;
-- audit events for enrollment, rotation, revocation and rejected reports.
+The runtime agent now uses per-node random credentials issued through the admin-authenticated enrollment endpoint. The server stores only SHA-256 token hashes. Every report is signed over the exact body, timestamp and nonce with HMAC-SHA256; the server enforces a five-minute timestamp window and persists nonces to prevent replay across restarts. Re-enrollment rotates a node credential; revocation is supported by the security store. Remaining production gates: VAULT-backed delivery and key protection, tenant binding, rotation/revocation operator API and audit tests for all rejected credential states.
 
 ## Control plane API roadmap
 
@@ -51,7 +43,7 @@ Current:
 - `POST /api/v1/node-report`
 
 Planned:
-- `POST /api/v1/enroll`
+- `POST /api/v1/enroll` (implemented; admin-authenticated, per-node token issued once)
 - `POST /api/v1/heartbeat`
 - `GET /api/v1/agent/policy` (signed, read-only policy snapshot)
 - `POST /api/v1/action-proposals`
@@ -78,7 +70,7 @@ A restart/reload is not enabled merely by being listed. Each operation needs:
 ## Implementation sequence
 
 1. Extend read-only monitoring with a minimal runtime agent and strict telemetry allowlist.
-2. Implement per-agent enrollment and signed/replay-protected reports.
+2. Implement per-agent enrollment and signed/replay-protected reports. (Core implementation and unit tests now present; VAULT delivery and operational controls remain.)
 3. Move evidence journal to durable IZAKHONO DATA/PostgreSQL storage with backup and restore proof.
 4. Integrate FORTRESS identity and policy decisions.
 5. Integrate GUARDIAN and PROVISIONER using explicit contracts.
