@@ -11,3 +11,6 @@
 .authForm small{color:var(--muted,#9db0bf);line-height:1.5}
 .authStrip{display:flex;align-items:center;gap:9px;margin:12px 0;padding:10px 14px;border:1px solid rgba(40,209,124,.24);border-radius:12px;background:rgba(40,209,124,.07);color:#b7ffd4;font-size:.86rem}
 @media(max-width:760px){.authPanel{grid-template-columns:1fr;padding:18px}.authForm{width:100%}}
+
+
+.preview{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid rgba(160,175,190,.24);border-radius:999px;color:#aebdca;background:rgba(160,175,190,.08);font-size:.7rem;font-weight:700;letter-spacing:.08em}
