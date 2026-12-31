@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "products/izakhono-membership-engine/**"
+      - "products/edu-build-campus/membership-tenant/**"
       - ".github/workflows/membership-engine-ci.yml"
   push:
     branches:
@@ -28,3 +29,7 @@ jobs:
       - name: Run domain and service tests
         working-directory: products/izakhono-membership-engine
         run: npm test
+      - name: Validate EDU-BUILD test tenant contract
+        if: ${{ hashFiles('products/edu-build-campus/membership-tenant/tenant.test.mjs') != '' }}
+        working-directory: products/edu-build-campus/membership-tenant
+        run: node --test tenant.test.mjs
