@@ -261,3 +261,7 @@ CREATE POLICY tenant_registry_context ON membership_tenants
 COMMENT ON TABLE membership_tenant_roles IS 'FORTRESS-authenticated user role assignments scoped to one membership tenant.';
 COMMENT ON TABLE membership_tenants IS 'Independent membership organisations hosted by IZAKHONO.';
 COMMENT ON TABLE membership_payment_events IS 'Idempotent iKhokha event ledger; only verified authoritative events may mutate subscription state.';
+
+-- API clients have no direct table privileges. Trusted FORTRESS-backed service operations use service_role.
+REVOKE ALL ON TABLE public.membership_tenants, public.membership_tenant_roles, public.membership_tenant_domains, public.membership_plans, public.membership_members, public.membership_subscriptions, public.membership_listings, public.membership_content, public.membership_events, public.membership_reviews, public.membership_leads, public.membership_payment_events, public.membership_audit_events FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.membership_tenants, public.membership_tenant_roles, public.membership_tenant_domains, public.membership_plans, public.membership_members, public.membership_subscriptions, public.membership_listings, public.membership_content, public.membership_events, public.membership_reviews, public.membership_leads, public.membership_payment_events, public.membership_audit_events TO service_role;
