@@ -23,19 +23,26 @@ const record: RecoveryRecord = {
   receipt,
 };
 
-const store = new MemoryReconciliationJournalStore();
-const runtime = new ReconciliationRuntime(store);
-const result = await runtime.reconcile(record, {
-  idempotencyKey: receipt.idempotencyKey,
-  executionId: receipt.executionId,
-  observedAt: "2026-10-27T10:00:02.000Z",
-  providerResult: "success",
+async function main(): Promise<void> {
+  const store = new MemoryReconciliationJournalStore();
+  const runtime = new ReconciliationRuntime(store);
+  const result = await runtime.reconcile(record, {
+    idempotencyKey: receipt.idempotencyKey,
+    executionId: receipt.executionId,
+    observedAt: "2026-10-27T10:00:02.000Z",
+    providerResult: "success",
+  });
+
+  assert.equal(result.reconciliation.state, "completed");
+  assert.equal(result.journal.decision, "completed");
+  assert.equal(result.journal.observed, "provider_success");
+  assert.equal(result.journal.sequence, 1);
+  assert.deepEqual(await store.load(), [result.journal]);
+
+  console.log("reconciliation runtime tests passed");
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
 });
-
-assert.equal(result.reconciliation.state, "completed");
-assert.equal(result.journal.decision, "completed");
-assert.equal(result.journal.observed, "provider_success");
-assert.equal(result.journal.sequence, 1);
-assert.deepEqual(await store.load(), [result.journal]);
-
-console.log("reconciliation runtime tests passed");
