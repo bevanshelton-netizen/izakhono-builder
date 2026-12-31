@@ -121,7 +121,10 @@ export class FnbDirectCollection {
     if (payment.amountMinor !== evidence.amountMinor || payment.currency !== evidence.currency) {
       throw new Error('FNB credit amount does not match the order; manual review required');
     }
-    if (payment.status === 'paid') return { status: 'already_paid', payment, bankTransactionId: evidence.bankTransactionId };
+    if (payment.status === 'paid') {
+      if (payment.providerPaymentId === evidence.bankTransactionId) return { status: 'already_paid', payment, bankTransactionId: evidence.bankTransactionId };
+      throw new Error('Order is already matched to a different FNB bank transaction; manual review required');
+    }
     if (payment.status !== 'pending') throw new Error(`Order cannot be paid from its current state: ${payment.status}`);
     if (!this.store.updateIfStatus) throw new Error('Payment store must support atomic conditional updates before FNB credit confirmation');
     const updated = await this.store.updateIfStatus(payment.id, 'pending', {
