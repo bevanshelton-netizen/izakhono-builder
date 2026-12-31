@@ -10,6 +10,16 @@ The controlled iKhokha-labeled lifecycle acceptance suite passed 6/6 checks. Thi
 
 The legacy Cloudflare D1 Worker is not a production provider runtime. Its production configuration is disabled, and payment-intent creation/webhook mutation fail closed. Only the guarded Supabase Edge Functions are approved for provider execution.
 
+## Verified configuration snapshot — 31 December 2026
+
+- iKhokha is the only enabled external live-routing rule.
+- PayFast, Paystack and Ozow routing rules and provider-account records are disabled. The internal sandbox route remains available only for test-environment traffic.
+- The iKhokha provider account is recorded as `configured`, not independently live-verified.
+- The merchant API-key inventory contains an active test-environment demo key only; no production merchant API key is recorded.
+- No payment intents or provider transactions were present in the inspected I-Pay database at this audit point.
+
+This is why live money movement remains OFF. Do not promote the provider account or create production checkout until the production merchant key, iKhokha credentials, account binding and provider acceptance evidence are securely installed and verified.
+
 ## Provider boundary
 
 I-Pay owns merchant experience, payment intent lifecycle, idempotency, transaction state, provider-event records, reconciliation, reporting and replaceable provider adapters. An authorised provider remains responsible for regulated payment processing, acquiring, clearing, settlement and custody unless and until IZAKHONO obtains all required authorisations.
