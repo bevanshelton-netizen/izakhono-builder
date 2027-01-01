@@ -1206,7 +1206,13 @@ export function createEduBuildApi(dependencies) {
       }
 
 
-      if (request.method === 'POST' && markMatch) {
+      const markPathPrefix = API_ROOT + '/staff/assessments/';
+      const markPathParts = url.pathname.startsWith(markPathPrefix)
+        ? url.pathname.slice(markPathPrefix.length).split('/')
+        : [];
+      const markSubmissionId = markPathParts.length === 2 && markPathParts[1] === 'mark'
+        ? decodeURIComponent(markPathParts[0]) : null;
+      if (request.method === 'POST' && markSubmissionId) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'assessment:grade:assigned');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
@@ -1225,7 +1231,7 @@ export function createEduBuildApi(dependencies) {
         }
         const submission = await dependencies.database.markAssessmentSubmission({
           tenantId: principal.tenantId, actorUserId: principal.userId,
-          submissionId: decodeURIComponent(markMatch[1]), score: body.score ?? (rubricMarks?.reduce((total, mark) => total + mark.points_awarded, 0) ?? 0),
+          submissionId: markSubmissionId, score: body.score ?? (rubricMarks?.reduce((total, mark) => total + mark.points_awarded, 0) ?? 0),
           feedback: body.feedback ?? null,
           rubricMarks: rubricMarks?.map((mark) => ({
             criterionId: mark.criterion_id,
