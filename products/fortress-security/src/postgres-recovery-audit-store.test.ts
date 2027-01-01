@@ -4,7 +4,7 @@ import {
   type FortressPgConnection,
   type FortressPgPool,
 } from "./postgres-recovery-audit-store.js";
-import type { AuditEvent } from "./audit-log.js";
+import { createAuditEvent, type AuditEvent } from "./audit-log.js";
 
 class FakeConnection implements FortressPgConnection {
   calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
@@ -32,9 +32,7 @@ class FakePool implements FortressPgPool {
   async connect() { return this.connection; }
 }
 
-const event: AuditEvent = {
-  id: "0123456789abcdef01234567",
-  occurredAt: "2027-01-01T10:00:00.000Z",
+const event: AuditEvent = createAuditEvent({
   principalId: "approver-01",
   tenantId: "tenant-a",
   action: "recovery:approve",
@@ -43,7 +41,7 @@ const event: AuditEvent = {
   requestId: "request-01",
   requesterId: "requester-01",
   approverId: "approver-01",
-};
+});
 
 async function main() {
   const pool = new FakePool();
@@ -90,6 +88,7 @@ async function main() {
 
   const invalidPool = new FakePool();
   const invalidStore = createPostgresRecoveryAuditStore(invalidPool);
+  await assert.rejects(() => invalidStore.append({ ...event, resource: "tampered-resource" }), /integrity check failed/);
   await assert.rejects(() => invalidStore.append({ ...event, approverId: "someone-else" }));
   await assert.rejects(() => invalidStore.consumeApprovedRequest({ ...lookup, tenantId: " " }));
   assert.equal(invalidPool.connection.calls.length, 0);
