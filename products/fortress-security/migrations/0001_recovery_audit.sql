@@ -14,11 +14,19 @@ CREATE TABLE IF NOT EXISTS fortress_recovery_audit_events (
   requester_id TEXT CHECK (requester_id IS NULL OR char_length(requester_id) BETWEEN 1 AND 256),
   approver_id TEXT CHECK (approver_id IS NULL OR char_length(approver_id) BETWEEN 1 AND 256),
   CHECK (
+    action <> 'recovery:request' OR outcome <> 'ALLOWED' OR
+    (request_id IS NOT NULL AND requester_id IS NOT NULL AND requester_id = principal_id)
+  ),
+  CHECK (
     action <> 'recovery:approve' OR outcome <> 'ALLOWED' OR
     (request_id IS NOT NULL AND requester_id IS NOT NULL AND approver_id IS NOT NULL
       AND approver_id = principal_id AND requester_id <> approver_id)
   )
 );
+
+CREATE INDEX IF NOT EXISTS idx_fortress_recovery_request_lookup
+  ON fortress_recovery_audit_events (tenant_id, request_id, resource, requester_id)
+  WHERE action = 'recovery:request' AND outcome = 'ALLOWED';
 
 CREATE INDEX IF NOT EXISTS idx_fortress_recovery_approval_lookup
   ON fortress_recovery_audit_events
