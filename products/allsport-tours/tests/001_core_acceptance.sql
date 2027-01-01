@@ -19,6 +19,16 @@ INSERT INTO travel_packages (
   'ZAR'
 );
 
+INSERT INTO travel_packages (
+  id, package_code, internal_name, collection_key, quote_currency
+) VALUES (
+  '30000000-0000-4000-8000-000000000002',
+  'CI-DRAFT-TARGET',
+  'CI draft target for gate-move test',
+  'DISCOVERY',
+  'ZAR'
+);
+
 INSERT INTO package_release_gates (
   id, package_id, gate_key, gate_state, evidence_reference, reviewer_id, reviewed_at
 )
@@ -59,6 +69,16 @@ BEGIN
     WHERE package_id = '30000000-0000-4000-8000-000000000001'
       AND gate_key = 'ticket_rights';
     RAISE EXCEPTION 'Expected weakening a BOOKABLE package gate to be rejected';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE package_release_gates
+    SET package_id = '30000000-0000-4000-8000-000000000002'
+    WHERE package_id = '30000000-0000-4000-8000-000000000001'
+      AND gate_key = 'ticket_rights';
+    RAISE EXCEPTION 'Expected moving a gate out of a BOOKABLE package to be rejected';
   EXCEPTION WHEN check_violation THEN
     NULL;
   END;
