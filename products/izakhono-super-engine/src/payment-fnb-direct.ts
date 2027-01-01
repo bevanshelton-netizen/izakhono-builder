@@ -82,6 +82,7 @@ export class FnbDirectCollection {
   constructor(
     private readonly store: PaymentStore,
     private readonly account: FnbDirectAccountConfig,
+    private readonly transactionReader?: FnbTransactionHistoryReader,
   ) {
     for (const [name, value] of Object.entries(account)) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`FNB account configuration is missing ${name}`);
@@ -141,11 +142,10 @@ export class FnbDirectCollection {
    * when a prior bus delivery failed after the bank credit was committed.
    */
   async reconcileAndPublish(
-    reader: FnbTransactionHistoryReader,
     window: FnbReconciliationWindow,
     bus: ServiceBus,
   ): Promise<FnbReconciliationResult> {
-    const result = await this.reconcileFromBank(reader, window);
+    const result = await this.reconcileFromBank(window);
     for (const item of result.verified) {
       await bus.publish(createPaymentPaidMessage(item.payment));
     }
@@ -158,13 +158,13 @@ export class FnbDirectCollection {
    * supplied by a browser, customer, uploaded proof-of-payment, or public API caller.
    */
   async reconcileFromBank(
-    reader: FnbTransactionHistoryReader,
     window: FnbReconciliationWindow,
   ): Promise<FnbReconciliationResult> {
+    if (!this.transactionReader) throw new Error('Trusted server-side FNB transaction reader is not configured');
     if (!isValidIsoDate(window.fromDate) || !isValidIsoDate(window.toDate) || window.fromDate > window.toDate) {
       throw new Error('FNB transaction-history date window is invalid');
     }
-    const records = await reader.readTransactions({
+    const records = await this.transactionReader.readTransactions({
       accountId: this.account.destinationAccountId,
       fromDate: window.fromDate,
       toDate: window.toDate,
