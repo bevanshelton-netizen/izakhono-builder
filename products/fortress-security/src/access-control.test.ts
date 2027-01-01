@@ -33,6 +33,10 @@ assert.throws(
   () => authorize(analyst, '   ', 'scan:run'),
   /tenant scope is missing or invalid/,
 );
+assert.throws(
+  () => authorize({ ...analyst, id: " user-1" }, "tenant-a", "scan:run"),
+  /identity is incomplete/,
+);
 assert.equal(can(analyst, ''), false);
 assert.throws(() => authorize(analyst, 'tenant-a', ''), /lacks/);
 
