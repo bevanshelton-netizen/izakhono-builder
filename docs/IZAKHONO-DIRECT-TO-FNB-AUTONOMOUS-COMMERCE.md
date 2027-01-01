@@ -88,16 +88,24 @@ The AI must not initiate withdrawals or transfers from the FNB account. Read-onl
 Before live collection automation:
 1. Confirm the exact legal account holder is IZAKHONO AFRICA (PTY) LTD and the account is an eligible FNB business account.
 2. Obtain FNB's written confirmation of permitted integration products, API scopes, notification mechanisms, transaction-history access, rate limits, costs and production onboarding.
-3. Register the integration through FNB's official channel; use OAuth/mTLS/signature requirements exactly as FNB specifies.
-4. Store credentials only in the IZAKHONO secrets vault; rotate and audit them.
+3. Register the integration through FNB's official channel; use OAuth/mTLS/signature requirements exactly as FNB specifies. FNB's public Transaction History page says business, commercial, corporate and investment customers in South Africa may qualify, requires Online Banking Enterprise or platform registration, and documents OAuth 2.0 access tokens. The API supports the client's own integration without a technology intermediary, subject to eligibility and approval.
+4. Store credentials only in the IZAKHONO secrets vault; rotate and audit them. Never send FNB client secrets, authorisation codes, refresh tokens or access tokens through chat or source control.
 5. Validate account ownership and settlement destination using FNB's official process.
 6. Test incoming EFT/PayShap references, delayed settlement, duplicate events, reversals, partial/overpayments and statement reconciliation in a bank-approved test process.
-7. Obtain owner approval for production activation and perform a low-value real transaction with documented consent.
+7. Obtain owner approval for production activation and perform a low-value real transaction with documented consent. Ask FNB to confirm whether API Real Time Notifications, Transaction History and Payment Request are available for this exact business account, along with pricing, polling limits, event authenticity and reconciliation rules.
 8. Confirm actual cleared credit in the nominated FNB account and reconcile it to the order before claiming success.
 
 No banking credentials or one-time passwords are to be requested from the owner in chat.
 
-## 8. Revenue-first launch sequence
+## 8. Transaction-history adapter boundary
+
+The collection module no longer accepts caller-supplied evidence objects carrying an `authoritative: true` flag, and its public reconciliation methods do not accept a reader or transaction records as arguments. The `FnbTransactionHistoryReader` is injected once when the collection service is constructed in trusted server composition; the public methods then use that private dependency. Credit confirmation is private to the collection service. Browser requests, customer uploads and proof-of-payment images must never be wired as this reader.
+
+The normalised record contract includes the bank transaction ID, destination account identity, booking/value dates, transaction details, reference, amount, currency, credit/debit direction and settlement classification. This is IZAKHONO's internal adapter contract, not a claim about FNB's raw JSON property names. FNB's public page confirms that Transaction History returns transaction ID, value date, booking date, transaction details, reference, amount, currency, debit/credit indicator and balances, and that the API is polled. The account-specific OpenAPI document and onboarding configuration must be obtained through the approved FNB subscription before implementing the raw-response mapper. A transaction is not treated as cleared merely because an arbitrary caller says so.
+
+The authenticated reader must be composed only in trusted server code using approved credentials from the IZAKHONO secrets vault. The reader must validate the FNB response, account identity and booking state, handle pagination/date overlap, and preserve transaction IDs for idempotent replay. The current code has only the private injected reader contract; the authenticated raw FNB adapter is not implemented until the account-approved specification is supplied. The public FNB API description does not expose the complete account-specific schema, endpoint, token parameters or exact settlement-state semantics; these are deliberately not guessed in this implementation.
+
+## 9. Revenue-first launch sequence
 
 Phase A — Asset and product audit:
 - inventory existing IZAKHONO products, prices, content rights, customer channels, fulfilment capability and live URLs;
@@ -122,7 +130,7 @@ Phase E — AI-managed growth:
 - automate routine operations;
 - expand to additional products/businesses only after unit economics and fulfilment reliability are demonstrated.
 
-## 9. Financial reporting
+## 10. Financial reporting
 
 Report separately:
 - gross order value;
@@ -138,7 +146,7 @@ Report separately:
 
 Never label gross sales, pending payments, forecast revenue or uncollected invoices as money received or profit.
 
-## 10. Acceptance criteria
+## 11. Acceptance criteria
 
 The pilot is not complete until:
 - no iKhokha or other intermediary is in the collection path;
@@ -152,6 +160,30 @@ The pilot is not complete until:
 - security, privacy, recovery and owner acceptance checks pass;
 - a real low-value payment is confirmed in the FNB account.
 
-## 11. Current limitations and truthful status
+## 12. FNB public integration references
 
-This document records the approved design only. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that code has been deployed; that a live account has been connected; or that any revenue has been received. The existing IZAKHONO WebStart Supabase project was identified, but database inspection timed out during this work. Re-check the project before applying schema changes. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
+The following official FNB pages are the current design references; they do not constitute account-specific approval:
+- Integration Channel overview and contact route: https://www.fnb.co.za/integration-channel/index.html
+- API Transaction History scope and security: https://www.fnb.co.za/integration-channel/catalogue/serviceCatalogue-ZA/services.html?catalogue=serviceCatalogue-ZA&service=Transaction-History&type=API
+- Integration Channel service catalogue, including API Real Time Notifications and Payment Request: https://www.fnb.co.za/integration-channel/catalogue/serviceCatalogue-ZA/
+
+FNB lists 087 736 2247, option 3 then option 1, for Integration Channel enquiries on its overview page. Verify the contact route when onboarding.
+
+## 13. Implemented database safeguard
+
+Applied and independently verified in IZAKHONO WebStart (`yfawrenhudjomhnglfhq`): a partial unique index on `iz_payment_intents.provider_payment_id` for `provider = 'fnb_direct_transfer'`. This prevents a single FNB bank transaction ID from being assigned to more than one FNB payment intent. The migration source is recorded at `docs/database-migrations/20261231124507_fnb_direct_bank_transaction_idempotency.sql`. Existing rows were checked for duplicate FNB transaction IDs before applying the index; none were found. This is an additive database safeguard, not an FNB API connection.
+
+
+## 15. Fulfillment event and concurrency safeguards
+
+A reconciled or already-matched FNB payment can publish the deterministic internal `payment.paid` event. Re-publishing an already-matched credit allows recovery if a prior service-bus delivery failed after the payment state was committed. The event factory rejects non-paid records or records without a provider transaction identity. Fulfillment resolves the payment again from the durable payment store, validates the event's payment-intent identifier, and creates one fulfillment job per payment intent.
+
+Fulfillment workers atomically claim jobs only while their status is `queued` or `failed`. A competing worker cannot claim a job already `running` or `completed`, preventing duplicate concurrent provisioning. The Supabase implementation uses a conditional PostgREST update; the in-memory implementation mirrors the same state transition for tests. Failed jobs remain retryable. Worker-crash lease recovery and a production scheduler still need separate implementation before unattended operation.
+
+## 16. FORTRESS database access hardening
+
+Applied and verified in IZAKHONO WebStart: revoked all table privileges from `anon` and `authenticated` on `iz_payment_intents`, `iz_payment_events`, `iz_fulfillment_jobs`, `iz_reconciliation_records` and `iz_settlement_batches`. Row Level Security is enabled on these tables and no client policies are configured. The `service_role` privileges required by the server-side stores remain intact. The SQL is recorded at `docs/database-migrations/20270101121000_revoke_client_access_from_payment_tables.sql`. This is defense in depth; it does not replace keeping the service-role key exclusively in the trusted server-side secrets vault.
+
+## 17. Current limitations and truthful status
+
+This document records the approved design and the specific development/database safeguards described above. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that a live FNB account has been connected; or that any revenue has been received. The WebStart database was inspected and the additive FNB transaction-id uniqueness index was applied and verified. The FNB bank adapter remains disconnected pending account-specific FNB onboarding. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
