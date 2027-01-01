@@ -278,3 +278,41 @@ test('institutional partner registration creates only a prospective organisation
   await assert.rejects(registerInstitutionalPartner({ principal: admin, tenantId: 'tenant-a', partnerCode: 'EMPLOYER-002', legalName: 'Example', repository }), (error) => error.code === 'ROLE_PERMISSION_DENIED');
   await assert.rejects(registerInstitutionalPartner({ principal: institutionAdmin, tenantId: 'tenant-a', partnerCode: 'x', legalName: 'Example', repository }), (error) => error.code === 'PARTNER_CODE_INVALID');
 });
+
+test('partner approval requires verified private clean agreement evidence and an allowed transition', async () => {
+  const { transitionInstitutionalPartner } = await import('../src/partner-portal.mjs');
+  const institutionAdmin = { userId: 'institution-admin', tenantId: 'tenant-a', role: 'administrator' };
+  let input;
+  const repository = { async transitionInstitutionalPartner(value) { input = value; return { id: value.partnerId, partner_status: value.nextStatus }; } };
+  const base = {
+    principal: institutionAdmin, tenantId: 'tenant-a', partnerId: '11111111-1111-4111-8111-111111111111',
+    nextStatus: 'approved', reason: 'Agreement reviewed and verified.',
+    agreementReference: 'EDU-AGREEMENT-2027-01',
+    agreementEvidenceKey: 'edu-build/tenant-a/private/partner-agreement.pdf',
+    repository, clock: () => new Date('2027-01-01T08:00:00.000Z'),
+  };
+  await assert.rejects(transitionInstitutionalPartner(base), (error) => error.code === 'PARTNER_EVIDENCE_VERIFIER_UNAVAILABLE');
+  await assert.rejects(transitionInstitutionalPartner({ ...base, verifyAgreementEvidence: async () => ({ verified: true, private: true, malwareScanStatus: 'pending' }) }), (error) => error.code === 'PARTNER_AGREEMENT_EVIDENCE_UNVERIFIED');
+  const result = await transitionInstitutionalPartner({
+    ...base,
+    verifyAgreementEvidence: async () => ({ verified: true, private: true, malwareScanStatus: 'clean' }),
+  });
+  assert.equal(result.partner_status, 'approved');
+  assert.equal(input.nextStatus, 'approved');
+  assert.equal(input.agreementReference, 'EDU-AGREEMENT-2027-01');
+  assert.deepEqual(input.allowedPreviousStatuses, ['due_diligence']);
+  assert.equal(input.transitionedAt, '2027-01-01T08:00:00.000Z');
+  await assert.rejects(transitionInstitutionalPartner({
+    ...base, agreementEvidenceKey: 'edu-build/tenant-b/private/other.pdf',
+    verifyAgreementEvidence: async () => ({ verified: true, private: true, malwareScanStatus: 'clean' }),
+  }), (error) => error.code === 'PARTNER_AGREEMENT_EVIDENCE_INVALID');
+});
+
+test('partner lifecycle requires an institutional review reason and valid transition', async () => {
+  const { transitionInstitutionalPartner } = await import('../src/partner-portal.mjs');
+  const institutionAdmin = { userId: 'institution-admin', tenantId: 'tenant-a', role: 'administrator' };
+  const repository = { async transitionInstitutionalPartner(value) { return value; } };
+  const base = { principal: institutionAdmin, tenantId: 'tenant-a', partnerId: '11111111-1111-4111-8111-111111111111', repository };
+  await assert.rejects(transitionInstitutionalPartner({ ...base, nextStatus: 'approved', reason: '' }), (error) => error.code === 'PARTNER_REVIEW_REASON_REQUIRED');
+  await assert.rejects(transitionInstitutionalPartner({ ...base, nextStatus: 'unknown', reason: 'Review' }), (error) => error.code === 'PARTNER_STATUS_INVALID');
+});
