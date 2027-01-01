@@ -5,7 +5,7 @@ export type RecoveryAction = "read" | "request" | "approve" | "execute";
 
 export interface RecoveryAuditStore {
   append(event: AuditEvent): Promise<void>;
-  /** Return true only for a durably recorded, allowed approval matching every field. */
+  /** Atomically consume one durably recorded allowed approval matching every field; false means absent or already used. */
   consumeApprovedRequest(input: {
     requestId: string;
     tenantId: string;
