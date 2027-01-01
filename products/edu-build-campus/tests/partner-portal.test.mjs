@@ -12,6 +12,8 @@ import {
   activatePartnerMembership,
   listPendingPartnerMemberships,
   revokePartnerMembership,
+  listInstitutionalPartners,
+  registerInstitutionalPartner,
 } from '../src/partner-portal.mjs';
 
 const admin = { userId: 'partner-admin-user', tenantId: 'tenant-a', role: 'workplace_partner_admin' };
@@ -246,4 +248,33 @@ test('student cannot revoke partner membership', async () => {
     revokePartnerMembership({ principal: student, tenantId: 'tenant-a', membershipId: 'member-1', repository }),
     (error) => error.code === 'ROLE_PERMISSION_DENIED',
   );
+});
+
+test('institutional partner register is restricted to authorised institutional roles and tenant scope', async () => {
+  const institutionAdmin = { userId: 'institution-admin', tenantId: 'tenant-a', role: 'administrator' };
+  let input;
+  const repository = { async listInstitutionalPartners(value) { input = value; return [{ partner_code: 'EMPLOYER-1' }]; } };
+  const partners = await listInstitutionalPartners({ principal: institutionAdmin, tenantId: 'tenant-a', repository });
+  assert.equal(partners[0].partner_code, 'EMPLOYER-1');
+  assert.equal(input.tenantId, 'tenant-a');
+  assert.equal(input.actorUserId, institutionAdmin.userId);
+  await assert.rejects(listInstitutionalPartners({ principal: institutionAdmin, tenantId: 'tenant-b', repository }));
+  await assert.rejects(listInstitutionalPartners({ principal: admin, tenantId: 'tenant-a', repository }), (error) => error.code === 'ROLE_PERMISSION_DENIED');
+});
+
+test('institutional partner registration creates only a prospective organisation', async () => {
+  const institutionAdmin = { userId: 'institution-admin', tenantId: 'tenant-a', role: 'administrator' };
+  let input;
+  const repository = { async registerInstitutionalPartner(value) { input = value; return { id: 'partner-1', partner_status: 'prospective' }; } };
+  const partner = await registerInstitutionalPartner({
+    principal: institutionAdmin, tenantId: 'tenant-a', partnerCode: 'EMPLOYER-001',
+    legalName: 'Example Employer (Pty) Ltd', industry: 'Manufacturing', repository,
+    clock: () => new Date('2027-01-01T08:00:00.000Z'),
+  });
+  assert.equal(partner.partner_status, 'prospective');
+  assert.equal(input.partnerCode, 'EMPLOYER-001');
+  assert.equal(input.legalName, 'Example Employer (Pty) Ltd');
+  assert.equal(input.createdAt, '2027-01-01T08:00:00.000Z');
+  await assert.rejects(registerInstitutionalPartner({ principal: admin, tenantId: 'tenant-a', partnerCode: 'EMPLOYER-002', legalName: 'Example', repository }), (error) => error.code === 'ROLE_PERMISSION_DENIED');
+  await assert.rejects(registerInstitutionalPartner({ principal: institutionAdmin, tenantId: 'tenant-a', partnerCode: 'x', legalName: 'Example', repository }), (error) => error.code === 'PARTNER_CODE_INVALID');
 });
