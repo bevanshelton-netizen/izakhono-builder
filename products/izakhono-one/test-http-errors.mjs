@@ -4,6 +4,9 @@ import { classifyApiError } from "./supabase/functions/izakhono-one-api/_shared/
 const cases = [
   [new SyntaxError("unexpected token"), "request_parse", 400, "INVALID_JSON"],
   [new Error("owner_authentication_required"), "owner_auth", 401, "AUTHENTICATION_REQUIRED"],
+  [new Error("Owner token or verified Supabase session required."), "owner_auth", 401, "AUTHENTICATION_REQUIRED"],
+  [new Error("Invalid IZAKHONO ONE token."), "owner_auth", 401, "AUTHENTICATION_REQUIRED"],
+  [new Error("Growth admin permission required."), "owner_auth", 403, "PERMISSION_REQUIRED"],
   [new Error("owner_email_verification_required"), "owner_auth", 403, "EMAIL_VERIFICATION_REQUIRED"],
   [new Error("owner_account_link_requires_existing_owner_credential"), "owner_auth", 409, "OWNER_LINK_REQUIRED"],
   [new Error("owner_credential_email_mismatch"), "owner_auth", 403, "OWNER_IDENTITY_MISMATCH"],
