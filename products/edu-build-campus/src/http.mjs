@@ -549,6 +549,37 @@ export function createEduBuildApi(dependencies) {
         });
         return json({ ok: true, invitation: result });
       }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/partners') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:manage:organisations');
+        if (typeof dependencies.services?.listInstitutionalPartners !== 'function') {
+          return json({ ok: false, error: 'Institutional partner register is not connected.' }, 503);
+        }
+        const partners = await dependencies.services.listInstitutionalPartners({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, partners });
+      }
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/staff/partners') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:register:organisations');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.registerInstitutionalPartner !== 'function') {
+          return json({ ok: false, error: 'Institutional partner registration is not connected.' }, 503);
+        }
+        const body = await readJson(request, 8192);
+        const allowed = new Set(['partner_code','legal_name','industry']);
+        if (Object.keys(body).some((key) => !allowed.has(key))
+          || typeof body.partner_code !== 'string' || typeof body.legal_name !== 'string'
+          || (body.industry !== undefined && typeof body.industry !== 'string')) {
+          return json({ ok: false, error: 'Partner organisation fields are invalid or contain unsupported properties.' }, 400);
+        }
+        const partner = await dependencies.services.registerInstitutionalPartner({
+          principal, tenantId: principal.tenantId, partnerCode: body.partner_code,
+          legalName: body.legal_name, industry: body.industry ?? null,
+        });
+        return json({ ok: true, partner }, 201);
+      }
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/partner-memberships/pending') {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'partner:activate:members');
