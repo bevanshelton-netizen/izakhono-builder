@@ -13,9 +13,10 @@ import {
   revokePartnerMembership,
   listInstitutionalPartners,
   registerInstitutionalPartner,
+  transitionInstitutionalPartner,
 } from './partner-portal.mjs';
 
-export function createEduBuildPartnerPortalServices({ database, clock, notificationService, publicOrigin, sessionVerifier, registryDirectory, systemActorUserId }) {
+export function createEduBuildPartnerPortalServices({ database, clock, notificationService, publicOrigin, sessionVerifier, registryDirectory, systemActorUserId, verifyAgreementEvidence }) {
   if (!database) throw new TypeError('EDU-BUILD partner portal requires the institutional PostgreSQL adapter.');
   const repository = new EduBuildPartnerPortalPostgres(database);
   return Object.freeze({
@@ -48,6 +49,9 @@ export function createEduBuildPartnerPortalServices({ database, clock, notificat
     listInstitutionalPartners: (input) => listInstitutionalPartners({ ...input, repository }),
     registerInstitutionalPartner: (input) => registerInstitutionalPartner({
       ...input, repository, ...(clock ? { clock } : {}),
+    }),
+    transitionInstitutionalPartner: (input) => transitionInstitutionalPartner({
+      ...input, repository, verifyAgreementEvidence, ...(clock ? { clock } : {}),
     }),
   });
 }
