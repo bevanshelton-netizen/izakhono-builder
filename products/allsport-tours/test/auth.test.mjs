@@ -22,7 +22,9 @@ test('JWT verification rejects expired and tampered tokens',()=>{
  const expired={headers:{authorization:'Bearer '+token(claims)}};
  assert.throws(()=>verifyBearer(expired,{publicKey:keys.publicKey,issuer:'izakhono-auth',audience:'allsport-tours'}),e=>e.status===401);
  const valid={...claims,exp:Math.floor(Date.now()/1000)+60};
- const [header,payload,signature]=token(valid).split('.');\n const tamperedSignature=(signature[0]==='A'?'B':'A')+signature.slice(1);\n const raw=[header,payload,tamperedSignature].join('.');
+ const [header,payload,signature]=token(valid).split('.');
+ const tamperedSignature=(signature[0]==='A'?'B':'A')+signature.slice(1);
+ const raw=[header,payload,tamperedSignature].join('.');
  assert.throws(()=>verifyBearer({headers:{authorization:'Bearer '+raw}},{publicKey:keys.publicKey,issuer:'izakhono-auth',audience:'allsport-tours'}),e=>e.status===401);
 });
 test('role guard denies unauthorized staff roles',()=>{
