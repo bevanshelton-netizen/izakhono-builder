@@ -1164,7 +1164,48 @@ export function createEduBuildApi(dependencies) {
         return json({ ok: true, submissions: submissions ?? [] });
       }
 
-      const rubricMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/assignments/([^/]+)/rubric
+      const rubricPathPrefix = API_ROOT + '/staff/assignments/';
+      const rubricPathParts = url.pathname.startsWith(rubricPathPrefix)
+        ? url.pathname.slice(rubricPathPrefix.length).split('/')
+        : [];
+      const rubricAssignmentId = rubricPathParts.length === 2 && rubricPathParts[1] === 'rubric'
+        ? decodeURIComponent(rubricPathParts[0]) : null;
+      if (request.method === 'GET' && rubricAssignmentId) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['assessment:read:assigned', 'assignment:manage:assigned', 'course:manage', 'assessment:moderate']);
+        if (typeof dependencies.database.listAssessmentRubric !== 'function') return json({ ok: false, error: 'Assessment rubric service is not connected.' }, 503);
+        const rubric = await dependencies.database.listAssessmentRubric({
+          tenantId: principal.tenantId, userId: principal.userId,
+          assignmentId: rubricAssignmentId,
+        });
+        return rubric ? json({ ok: true, ...rubric }) : json({ ok: false, error: 'Assignment is not available to this staff account.' }, 404);
+      }
+
+      if (request.method === 'POST' && rubricAssignmentId) {
+        const principal = await principalFor(request, dependencies);
+        assertAnyPermission(principal, ['assignment:manage:assigned', 'course:manage']);
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.database.createAssessmentRubricCriterion !== 'function') return json({ ok: false, error: 'Rubric authoring service is not connected.' }, 503);
+        const body = await readJson(request);
+        const criterionCode = typeof body.criterion_code === 'string' ? body.criterion_code.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const maxPoints = body.max_points;
+        const sortOrder = body.sort_order ?? 0;
+        if (!criterionCode || criterionCode.length > 80 || !title || title.length > 200
+          || typeof maxPoints !== 'number' || !Number.isFinite(maxPoints) || maxPoints <= 0
+          || !Number.isInteger(sortOrder) || sortOrder < 0
+          || (body.description !== undefined && (typeof body.description !== 'string' || body.description.length > 1000))) {
+          return json({ ok: false, error: 'Rubric criterion details are invalid.' }, 400);
+        }
+        const criterion = await dependencies.database.createAssessmentRubricCriterion({
+          tenantId: principal.tenantId, actorUserId: principal.userId,
+          assignmentId: rubricAssignmentId, criterionCode, title,
+          description: body.description ?? null, maxPoints, sortOrder,
+        });
+        return criterion ? json({ ok: true, criterion }, 201) : json({ ok: false, error: 'Rubric can only be edited by assigned academic staff while the assignment is a draft or in review.' }, 409);
+      }
+
+
       if (request.method === 'POST' && markMatch) {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'assessment:grade:assigned');
