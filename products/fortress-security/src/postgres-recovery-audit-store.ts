@@ -18,7 +18,7 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 const MAX_FIELD = 2048;
 
 function nonBlank(value: unknown, max = MAX_FIELD): value is string {
-  return typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  return typeof value === "string" && value.trim().length > 0 && value === value.trim() && value.length <= max;
 }
 
 function validateAuditEvent(event: AuditEvent): void {
