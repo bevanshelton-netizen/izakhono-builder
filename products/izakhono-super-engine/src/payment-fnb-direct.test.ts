@@ -68,8 +68,12 @@ assert.match(mismatch.manualReview[0]?.reason ?? '', /does not match/);
 const malformed = await collection.reconcileFromBank(reader([record({ transactionId: '' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
 assert.equal(malformed.manualReview[0]?.transactionId, 'unknown');
 await assert.rejects(
-  () => collection.reconcileFromBank(reader([]), { fromDate: '2026-12-32', toDate: '2026-12-31' }),
+  () => collection.reconcileFromBank(reader([]), { fromDate: '2026-02-30', toDate: '2026-03-01' }),
   /date window is invalid/,
+);
+await assert.rejects(
+  () => new FnbDirectCollection(store, { accountHolder: 'IZAKHONO AFRICA (PTY) LTD', accountNumber: 'ABC123', branchCode: '250655', accountType: 'Business Cheque', destinationAccountId: 'fnb-account-token-1' }),
+  /account number configuration is invalid/,
 );
 
 // A concurrent confirmation must not report success for a different bank transaction.
