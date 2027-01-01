@@ -5,6 +5,10 @@ on:
     paths:
       - 'products/allsport-tours/**'
       - '.github/workflows/allsport-tours-foundation.yml'
+  pull_request:
+    paths:
+      - 'products/allsport-tours/**'
+      - '.github/workflows/allsport-tours-foundation.yml'
   workflow_dispatch:
 permissions:
   contents: read
