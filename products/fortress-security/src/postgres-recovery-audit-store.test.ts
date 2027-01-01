@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  createPostgresFortressRecoveryGate,
   createPostgresRecoveryAuditStore,
   type FortressPgConnection,
   type FortressPgPool,
@@ -50,6 +51,7 @@ const event: AuditEvent = createAuditEvent({
 async function main() {
   const pool = new FakePool();
   const store = createPostgresRecoveryAuditStore(pool);
+  assert.equal(typeof createPostgresFortressRecoveryGate(pool).authorize, "function");
 
   await store.append(event);
   const insert = pool.connection.calls.find(call => call.sql.includes("INSERT INTO fortress_recovery_audit_events"));
