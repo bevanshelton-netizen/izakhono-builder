@@ -9,7 +9,7 @@ export type SupabasePaymentEventStoreConfig = {
 /**
  * Maps the payment event contract onto the deployed iz_payment_events schema.
  * event_key is the database-enforced idempotency key; payload_hash stores the
- * stable event fingerprint for audit and payload integrity correlation.
+ * SHA-256 digest of the serialized payload for integrity verification.
  */
 export class SupabasePaymentEventStore implements PaymentEventStore {
   private readonly baseUrl: string;
