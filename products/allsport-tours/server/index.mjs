@@ -1,0 +1,84 @@
+import http from 'node:http';
+import pg from 'pg';
+import {verifyBearer,requireRole} from './auth.mjs';
+import {readJson,sendJson,createRequestId,createRateLimiter} from './http.mjs';
+import {SUPPLIER_TRANSITIONS,PACKAGE_TRANSITIONS,canTransition,calculateQuote,assertBookable} from './domain.mjs';
+
+const {Pool}=pg;
+const env=process.env;
+const pool=new Pool({connectionString:env.DATABASE_URL,ssl:env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000});
+const allowRate=createRateLimiter({limit:40,windowMs:60000});
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const required=(body,fields)=>{const missing=fields.filter(k=>body[k]===undefined||body[k]===null||body[k]==='');if(missing.length)throw Object.assign(new Error('Required fields are missing.'),{status:400,code:'missing_fields',fields:missing});};
+async function withTenant(user,fn){
+ const client=await pool.connect();
+ try{await client.query('BEGIN');await client.query("SELECT set_config('app.tenant_id',$1,true)",[user.tenantId]);const result=await fn(client);await client.query('COMMIT');return result;}
+ catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+function auth(request,roles){
+ const user=verifyBearer(request,{publicKey:env.IZAKHONO_AUTH_PUBLIC_KEY,issuer:env.IZAKHONO_AUTH_ISSUER,audience:env.IZAKHONO_AUTH_AUDIENCE});
+ requireRole(user,roles);return user;
+}
+const json=(res,status,data,id)=>sendJson(res,status,data,id);
+async function handle(req,res){
+ const id=createRequestId(),url=new URL(req.url,'http://localhost');
+ try{
+  if(!allowRate(req.socket.remoteAddress||'unknown'))return json(res,429,{error:'rate_limited',requestId:id},id);
+  if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{ok:true,service:'allsport-tours-api',release:'foundation',productionReady:false},id);
+  if(req.method==='GET'&&url.pathname==='/api/ready'){await pool.query('SELECT 1');return json(res,200,{ok:true,database:'reachable'},id);}
+  if(req.method==='POST'&&url.pathname==='/api/public/enquiries'){
+   const body=await readJson(req);required(body,['name','email','sport']);
+   if(typeof body.name!=='string'||body.name.length>160||typeof body.email!=='string'||body.email.length>254||!/^\S+@\S+\.\S+$/.test(body.email))throw Object.assign(new Error('Invalid enquiry details.'),{status:400,code:'invalid_input'});
+   const result=await pool.query('INSERT INTO public_enquiries (name,email,sport,destination,tier,party_size,message,source_ip_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,created_at',[body.name.trim(),body.email.trim().toLowerCase(),String(body.sport).slice(0,80),String(body.destination||'').slice(0,160),String(body.tier||'').slice(0,24),Math.min(1000,Math.max(1,Number.parseInt(body.party_size||'1',10)||1)),String(body.message||'').slice(0,2000),null]);
+   return json(res,201,{enquiry:{id:result.rows[0].id,createdAt:result.rows[0].created_at}},id);
+  }
+  if(req.method==='GET'&&url.pathname==='/api/admin/suppliers'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPLIER_MANAGER','READ_ONLY']);
+   const result=await withTenant(user,c=>c.query('SELECT id,legal_name,trading_name,category,country_code,status,created_at FROM suppliers WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200',[user.tenantId]));
+   return json(res,200,{suppliers:result.rows},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/suppliers'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPLIER_MANAGER']);const body=await readJson(req);required(body,['legal_name','category']);
+   const result=await withTenant(user,c=>c.query("INSERT INTO suppliers(tenant_id,legal_name,trading_name,category,country_code,status) VALUES($1,$2,$3,$4,$5,'PROSPECT') RETURNING id,status",[user.tenantId,String(body.legal_name).slice(0,200),String(body.trading_name||'').slice(0,200),String(body.category).slice(0,80),String(body.country_code||'').slice(0,2)]));
+   return json(res,201,{supplier:result.rows[0]},id);
+  }
+  const supplierMatch=url.pathname.match(/^\/api\/admin\/suppliers\/([0-9a-f-]+)\/transition$/i);
+  if(req.method==='POST'&&supplierMatch){
+   const user=auth(req,['OWNER','ADMIN','SUPPLIER_MANAGER']);if(!uuid.test(supplierMatch[1]))throw Object.assign(new Error('Invalid supplier id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['to']);const result=await withTenant(user,async c=>{
+    const current=await c.query('SELECT status FROM suppliers WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[supplierMatch[1],user.tenantId]);if(!current.rowCount)throw Object.assign(new Error('Supplier not found.'),{status:404,code:'not_found'});
+    if(!canTransition(SUPPLIER_TRANSITIONS,current.rows[0].status,body.to))throw Object.assign(new Error('Supplier status transition is not permitted.'),{status:409,code:'invalid_transition'});
+    if(body.to==='APPROVED'){const ev=await c.query("SELECT count(*)::int AS n FROM supplier_evidence WHERE supplier_id=$1 AND verified_at IS NOT NULL AND (expires_at IS NULL OR expires_at>=CURRENT_DATE)",[supplierMatch[1]]);if(ev.rows[0].n<1)throw Object.assign(new Error('Verified current supplier evidence is required.'),{status:409,code:'evidence_required'});}
+    return c.query('UPDATE suppliers SET status=$1,approved_by=CASE WHEN $1=\'APPROVED\' THEN $2 ELSE approved_by END,approved_at=CASE WHEN $1=\'APPROVED\' THEN now() ELSE approved_at END,updated_at=now() WHERE id=$3 RETURNING id,status',[body.to, user.subject, supplierMatch[1]]);
+   });return json(res,200,{supplier:result.rows[0]},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/packages'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['name','tier']);
+   const result=await withTenant(user,c=>c.query('INSERT INTO packages(tenant_id,name,tier,destination_city,destination_country,public_summary,status) VALUES($1,$2,$3,$4,$5,$6,\'DRAFT\') RETURNING id,status',[user.tenantId,String(body.name).slice(0,200),body.tier,String(body.destination_city||'').slice(0,100),String(body.destination_country||'').slice(0,2),String(body.public_summary||'').slice(0,2000)]));
+   return json(res,201,{package:result.rows[0]},id);
+  }
+  const packageMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/transition$/i);
+  if(req.method==='POST'&&packageMatch){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS']);if(!uuid.test(packageMatch[1]))throw Object.assign(new Error('Invalid package id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['to']);const result=await withTenant(user,async c=>{
+    const current=await c.query('SELECT status FROM packages WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[packageMatch[1],user.tenantId]);if(!current.rowCount)throw Object.assign(new Error('Package not found.'),{status:404,code:'not_found'});
+    if(!canTransition(PACKAGE_TRANSITIONS,current.rows[0].status,body.to))throw Object.assign(new Error('Package status transition is not permitted.'),{status:409,code:'invalid_transition'});
+    if(body.to==='BOOKABLE'){
+     const q=await c.query("SELECT q.gross_margin_percent,q.approved_at,(SELECT count(*) FROM package_components pc WHERE pc.package_id=p.id) AS components,(SELECT count(*) FROM package_components pc JOIN suppliers s ON s.id=pc.supplier_id WHERE pc.package_id=p.id AND s.status IN ('APPROVED','ACTIVE','PERFORMANCE_MONITORING') AND pc.rights_verified AND pc.inventory_confirmed) AS verified_components FROM packages p LEFT JOIN package_quotes q ON q.package_id=p.id WHERE p.id=$1 ORDER BY q.created_at DESC LIMIT 1",[packageMatch[1]]);
+     const row=q.rows[0];const gate=assertBookable({ownerApproved:user.role==='OWNER',currentQuote:!!row?.approved_at,ticketRightsVerified:Number(row?.components||0)>0&&Number(row?.verified_components||0)===Number(row?.components||0),inventoryConfirmed:Number(row?.components||0)>0&&Number(row?.verified_components||0)===Number(row?.components||0),allSuppliersActive:Number(row?.components||0)>0&&Number(row?.verified_components||0)===Number(row?.components||0),visaFeasibilityChecked:false,customerTermsReady:false,grossMarginPercent:Number(row?.gross_margin_percent||0),minimumMarginPercent:20});
+     if(!gate.ok)throw Object.assign(new Error('Package has not passed the bookability gate.'),{status:409,code:'bookability_gate_failed',missing:gate.missing});
+    }
+    return c.query('UPDATE packages SET status=$1,approved_by=CASE WHEN $1=\'BOOKABLE\' THEN $2 ELSE approved_by END,approved_at=CASE WHEN $1=\'BOOKABLE\' THEN now() ELSE approved_at END,bookable_at=CASE WHEN $1=\'BOOKABLE\' THEN now() ELSE bookable_at END,updated_at=now() WHERE id=$3 RETURNING id,status',[body.to,user.subject,packageMatch[1]]);
+   });return json(res,200,{package:result.rows[0]},id);
+  }
+  if(req.method==='GET'&&url.pathname==='/api/admin/owner-summary'){
+   const user=auth(req,['OWNER','ADMIN','FINANCE','READ_ONLY']);const result=await withTenant(user,c=>c.query("SELECT (SELECT count(*)::int FROM suppliers WHERE tenant_id=$1) suppliers,(SELECT count(*)::int FROM packages WHERE tenant_id=$1) packages,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1) bookings,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1 AND status='CONFIRMED') confirmed_bookings",( [user.tenantId] )));
+   return json(res,200,{summary:result.rows[0]},id);
+  }
+  return json(res,404,{error:'not_found',requestId:id},id);
+ }catch(error){const status=Number.isInteger(error.status)?error.status:500;return json(res,status,{error:error.code||'internal_error',message:status>=500?'The request could not be completed.':error.message,fields:error.fields,missing:error.missing,requestId:id},id);}
+}
+const server=http.createServer((req,res)=>{void handle(req,res);});
+const port=Number(env.PORT||8080);
+server.listen(port,'0.0.0.0',()=>process.stdout.write('ALLSPORT TOURS API listening on '+port+'\n'));
+for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{server.close(()=>pool.end(()=>process.exit(0)));});
