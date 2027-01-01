@@ -5,10 +5,7 @@ export type RecoveryAction = "read" | "request" | "approve" | "execute";
 
 export interface RecoveryAuditStore {
   append(event: AuditEvent): Promise<void>;
-  /**
-   * Must return true only for a durably recorded approval matching every supplied
-   * field. Implementations must not infer approval from caller-supplied metadata.
-   */
+  /** Return true only for a durably recorded, allowed approval matching every field. */
   hasApprovedRequest(input: {
     requestId: string;
     tenantId: string;
@@ -50,7 +47,7 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
       let failure: Error | undefined;
       try {
         if (input.action === "approve" || input.action === "execute") {
-          if (!input.requestId || !input.requestId.trim() || !input.requesterId || !input.requesterId.trim()) {
+          if (!input.requestId?.trim() || !input.requesterId?.trim()) {
             throw new Error("FORTRESS recovery approval requires a request ID and requester identity");
           }
           if (input.requesterId === input.principal.id) {
@@ -71,9 +68,7 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
             requesterId: input.requesterId!,
             approverId: input.approverId,
           });
-          if (!approved) {
-            throw new Error("FORTRESS recovery execution requires a persisted matching approval");
-          }
+          if (!approved) throw new Error("FORTRESS recovery execution requires a persisted matching approval");
         }
         authorize(input.principal, input.tenantId, PERMISSIONS[input.action]);
       } catch (error) {
@@ -88,6 +83,10 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
         outcome: failure ? "DENIED" : "ALLOWED",
         ...(failure ? { reason: failure.message } : {}),
         ...(input.evidenceDigest ? { evidenceDigest: input.evidenceDigest } : {}),
+        ...(input.requestId ? { requestId: input.requestId } : {}),
+        ...(input.requesterId ? { requesterId: input.requesterId } : {}),
+        ...(input.action === "approve" && !failure ? { approverId: input.principal.id } : {}),
+        ...(input.action === "execute" && input.approverId ? { approverId: input.approverId } : {}),
       });
       // Fail closed: a permission is never granted if its audit event cannot be persisted.
       await auditStore.append(auditEvent);
