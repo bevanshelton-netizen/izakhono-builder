@@ -697,6 +697,64 @@ async function loadMentorOperations() {
   }
 }
 
+async function loadPartnerOrganisationOperations() {
+  const section = document.querySelector('#partner-organisation-operations');
+  if (!section) return;
+  section.hidden = false;
+  const root = document.querySelector('#staff-partner-organisations');
+  const form = document.querySelector('#staff-partner-register-form');
+  if (['administrator','programme_manager'].includes(principal?.role)) {
+    form.hidden = false;
+    if (!form.dataset.bound) {
+      form.dataset.bound = 'true';
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(form);
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          await requestJson('/staff/partners', {
+            method: 'POST',
+            body: JSON.stringify({
+              partner_code: value(data, 'partner_code'),
+              legal_name: value(data, 'legal_name'),
+              industry: value(data, 'industry'),
+            }),
+          });
+          form.reset();
+          showMessage('Prospective workplace partner registered. Due diligence and formal approval remain outstanding.');
+          await loadPartnerOrganisationOperations();
+        } catch (error) {
+          showMessage(error.message || 'The prospective partner could not be registered.');
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    }
+  }
+  root.replaceChildren();
+  try {
+    const data = await requestJson('/staff/partners');
+    const partners = data.partners ?? [];
+    if (!partners.length) {
+      root.append(node('p', 'student-empty', 'No workplace partner organisations have been registered.'));
+      return;
+    }
+    for (const partner of partners) {
+      const card = node('article', 'staff-service-card');
+      card.append(
+        node('h3', '', partner.legal_name),
+        node('p', '', [partner.partner_code, partner.industry].filter(Boolean).join(' · ')),
+        node('span', 'student-status-pill', String(partner.partner_status || 'prospective').replaceAll('_', ' ')),
+        node('p', '', 'Active members: ' + (partner.member_count ?? 0) + ' · Sites: ' + (partner.site_count ?? 0) + ' · Placements: ' + (partner.placement_count ?? 0)),
+      );
+      root.append(card);
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'The institutional partner register is unavailable.'));
+  }
+}
+
 async function loadPartnerMembershipOperations() {
   const section = document.querySelector('#partner-membership-operations');
   if (!section) return;
@@ -806,6 +864,7 @@ async function loadStaffWorkspace() {
     }
     const tasks = [];
     if (['admissions_officer','registrar','administrator'].includes(principal.role)) tasks.push(loadAdmissionsOperations());
+    if (['administrator','programme_manager','quality_assurance'].includes(principal.role)) tasks.push(loadPartnerOrganisationOperations());
     if (['administrator','programme_manager','quality_assurance'].includes(principal.role)) tasks.push(loadPartnerMembershipOperations());
     if (['academic_advisor','administrator'].includes(principal.role)) tasks.push(loadSupportOperations());
     if (['workplace_mentor','administrator'].includes(principal.role)) tasks.push(loadMentorOperations());
