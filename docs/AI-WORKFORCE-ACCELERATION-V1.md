@@ -6,7 +6,7 @@
 
 ## Design
 
-The worker executes independent native Builder plans concurrently with a bounded pool. The default is four plans, configurable from one to sixteen with `IZAKHONO_AGENT_CONCURRENCY`. Dependency chains inside each plan remain sequential. Plans that invoke shared NODE or infrastructure control-plane actions remain serial until their adapters declare and test concurrency safety.
+The worker executes independent native Builder plans concurrently with a bounded pool. The default global concurrency budget is four, configurable from one to sixteen with `IZAKHONO_AGENT_CONCURRENCY`. When multiple plans are active, this budget is shared between plan-level and within-plan execution so aggregate active work stays bounded. Dependency chains inside each plan remain ordered. After generation, the independent read-only validation, security and test gates can execute concurrently; packaging waits for all three. Only those explicitly approved read-only actions are eligible for within-plan parallelism. Plans that invoke shared NODE or infrastructure control-plane actions remain serial until their adapters declare and test concurrency safety.
 
 Each plan receives a separate artifact workspace. Workers mutate only their in-memory plan and queue item; the shared JSON state and queue are persisted once after all workers settle. Step execution time, plan elapsed time, run elapsed time, parallel-plan count and serial-plan count are returned as telemetry.
 
@@ -14,6 +14,9 @@ Each plan receives a separate artifact workspace. Workers mutate only their in-m
 
 - Independent native Builder plans demonstrably overlap.
 - Steps within a dependency chain never run before their dependencies complete.
+- Independent read-only Builder validation, security and test gates overlap only after their common generation dependency completes.
+- Packaging waits until every required quality gate has completed.
+- The combined plan and step worker pool never exceeds the configured global concurrency budget.
 - A failed step blocks only its own plan.
 - A waiting step preserves the waiting state and does not claim completion.
 - Approval-required plans do not execute before approval.
