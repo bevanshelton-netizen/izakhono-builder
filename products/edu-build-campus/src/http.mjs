@@ -1183,7 +1183,7 @@ export function createEduBuildApi(dependencies) {
         }
         const submission = await dependencies.database.markAssessmentSubmission({
           tenantId: principal.tenantId, actorUserId: principal.userId,
-          submissionId: decodeURIComponent(markMatch[1]), score: body.score ?? 0,
+          submissionId: decodeURIComponent(markMatch[1]), score: body.score ?? (rubricMarks?.reduce((total, mark) => total + mark.points_awarded, 0) ?? 0),
           feedback: body.feedback ?? null,
           rubricMarks: rubricMarks?.map((mark) => ({
             criterionId: mark.criterion_id,
