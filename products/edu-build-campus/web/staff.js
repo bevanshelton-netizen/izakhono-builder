@@ -283,6 +283,24 @@ function renderCourseActions(root, course, modules, assignments, cohorts) {
     const row = node('div', 'staff-lesson-row');
     row.append(node('span', '', assignment.title + ' · ' + assignment.assignment_code));
     row.append(node('small', 'student-status-pill', assignment.assignment_status));
+    if (canAuthor() && ['draft','review'].includes(assignment.assignment_status)) {
+      const rubricForm = formWithFields('staff-form staff-nested-form', [
+        field('Criterion code', 'criterion_code', '', 'text', true),
+        field('Criterion title', 'title', '', 'text', true),
+        field('Description', 'description', '', 'textarea'),
+        field('Maximum points', 'max_points', '', 'number', true),
+      ], 'Add rubric criterion', async (data) => {
+        await post('/staff/assignments/' + encodeURIComponent(assignment.id) + '/rubric', {
+          criterion_code: value(data, 'criterion_code'),
+          title: value(data, 'title'),
+          description: value(data, 'description'),
+          max_points: Number(value(data, 'max_points')),
+        });
+        showMessage('Rubric criterion added. Its maximum is included in the assignment total.');
+        await loadCourse(course.id);
+      });
+      row.append(rubricForm);
+    }
     if (canPublish() && assignment.assignment_status !== 'published') {
       row.append(button('Publish assignment', async () => {
         await post('/staff/assignments/' + encodeURIComponent(assignment.id) + '/publish', {});
@@ -389,24 +407,63 @@ function renderSubmissions(submissions) {
   }
   for (const submission of submissions) {
     const card = node('article', 'staff-submission-card');
+    const rubric = Array.isArray(submission.rubric) ? submission.rubric : [];
     card.append(node('small', 'student-course-code', submission.course_code + ' · ' + submission.assignment_code));
     card.append(node('h3', '', submission.assignment_title));
     card.append(node('p', '', submission.student_name + ' · ' + submission.student_number));
     card.append(node('small', 'student-status-pill', submission.submission_status));
     card.append(node('p', 'staff-submission-text', submission.submission_text || 'No text body; this submission may require a private attachment viewer.'));
+    if (rubric.length) {
+      const rubricSummary = node('section', 'staff-rubric-summary');
+      rubricSummary.append(node('h4', '', 'Assessment rubric'));
+      for (const criterion of rubric) {
+        const awarded = criterion.points_awarded === null || criterion.points_awarded === undefined
+          ? 'Not marked' : criterion.points_awarded + ' / ' + criterion.max_points;
+        rubricSummary.append(node('p', '', criterion.title + ': ' + awarded
+          + (criterion.criterion_feedback ? ' — ' + criterion.criterion_feedback : '')));
+      }
+      card.append(rubricSummary);
+    }
     if (submission.score !== null && submission.score !== undefined) {
       card.append(node('strong', 'student-result-score', submission.score + ' / ' + submission.max_score));
     }
     if (canMark() && ['submitted','under_review','returned'].includes(submission.submission_status)) {
-      const markForm = formWithFields('staff-form', [
-        field('Score (maximum ' + submission.max_score + ')', 'score', '', 'number', true),
-        field('Feedback', 'feedback', '', 'textarea'),
-      ], 'Save mark', async (data) => {
-        await post('/staff/assessments/' + encodeURIComponent(submission.id) + '/mark', {
-          score: Number(value(data, 'score')),
-          feedback: value(data, 'feedback'),
-        });
-        showMessage('Assessment mark saved.');
+      const markFields = [];
+      if (rubric.length) {
+        for (const criterion of rubric) {
+          const points = field(criterion.title + ' (maximum ' + criterion.max_points + ')', 'rubric_' + criterion.id,
+            criterion.points_awarded ?? '0', 'number', true);
+          const input = points.querySelector('input');
+          input.min = '0';
+          input.max = String(criterion.max_points);
+          input.step = '0.01';
+          markFields.push(points);
+          markFields.push(field('Feedback — ' + criterion.title, 'rubric_feedback_' + criterion.id,
+            criterion.criterion_feedback ?? '', 'textarea'));
+        }
+      } else {
+        const scoreField = field('Score (maximum ' + submission.max_score + ')', 'score', '', 'number', true);
+        const input = scoreField.querySelector('input');
+        input.min = '0';
+        input.max = String(submission.max_score);
+        input.step = '0.01';
+        markFields.push(scoreField);
+      }
+      markFields.push(field('Overall feedback', 'feedback', '', 'textarea'));
+      const markForm = formWithFields('staff-form', markFields, 'Save assessment mark', async (data) => {
+        const payload = { feedback: value(data, 'feedback') };
+        if (rubric.length) {
+          payload.rubric_marks = rubric.map((criterion) => ({
+            criterion_id: criterion.id,
+            points_awarded: Number(value(data, 'rubric_' + criterion.id)),
+            feedback: value(data, 'rubric_feedback_' + criterion.id),
+          }));
+          payload.score = payload.rubric_marks.reduce((sum, mark) => sum + mark.points_awarded, 0);
+        } else {
+          payload.score = Number(value(data, 'score'));
+        }
+        await post('/staff/assessments/' + encodeURIComponent(submission.id) + '/mark', payload);
+        showMessage('Assessment mark saved' + (rubric.length ? ' with criterion-level evidence.' : '.'));
         await loadSubmissions();
       });
       card.append(markForm);
@@ -434,7 +491,6 @@ function renderSubmissions(submissions) {
     root.append(card);
   }
 }
-
 async function loadSubmissions() {
   const data = await requestJson('/staff/assessments/submissions');
   renderSubmissions(data.submissions ?? []);
