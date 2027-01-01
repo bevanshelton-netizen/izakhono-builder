@@ -24,5 +24,7 @@ jobs:
         run: node products/allsport-tours/self-test.mjs
       - name: Check server syntax
         run: node --check products/allsport-tours/server/index.mjs && node --check products/allsport-tours/server/auth.mjs && node --check products/allsport-tours/server/http.mjs && node --check products/allsport-tours/server/domain.mjs
-      - name: Run domain, HTTP and authentication tests
-        run: node --test products/allsport-tours/test/*.test.mjs
+      - name: Run domain, HTTP, authentication and operations workspace checks
+        run: cd products/allsport-tours && npm run check
+      - name: Validate standalone operations workspace source
+        run: node --check products/allsport-tours/operations/operations.js
