@@ -33,6 +33,11 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
       await fs.writeFile(temporary, JSON.stringify(asArray(rows), null, 2), { mode: 0o600 });
       await fs.rename(temporary, file);
     }
+    async function storeAudit(event) {
+      const events = await read(files.audit);
+      events.push({ ...event, entity_id: entityId, occurred_at: event.occurred_at || new Date().toISOString() });
+      await write(files.audit, events);
+    }
     return {
       mode,
       async initialize() {},
@@ -61,6 +66,7 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
         if (!exists) events.push({ id: eventId, property: order.property, offer: order.offer, type: "sale", amount_minor: order.amount_minor, currency: order.currency, payment_reference: order.external_transaction_id, verification_status: "provider_confirmed", public_consent: false, public_message: "", recorded_at: recordedAt, provider: "iKhokha", provider_payment_id: order.paylink_id });
         await write(files.orders, orders);
         if (!exists) await write(files.revenue, events);
+        await storeAudit({ actor_type: "provider", action: "payment.verified", resource_type: "payment_order", resource_id: order.id, details: { provider: "iKhokha", property: order.property, duplicate: exists }, occurred_at: recordedAt });
         return { found: true, duplicate: wasPaid && exists, order };
       },
       async markPaymentFailed({ externalTransactionId, paylinkId, status, updatedAt }) {
@@ -72,6 +78,7 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
           order.provider_status = status;
           order.updated_at = updatedAt;
           await write(files.orders, orders);
+          await storeAudit({ actor_type: "provider", action: "payment.failed", resource_type: "payment_order", resource_id: order.id, details: { provider: "iKhokha", status }, occurred_at: updatedAt });
         }
         return { found: true, status: order.status };
       },
@@ -279,18 +286,33 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
   }
 
   async function markPaymentFailed({ externalTransactionId, paylinkId, status, updatedAt }) {
-    const result = await pool.query(
-      `UPDATE growth_payment_orders SET status='failed', provider_status=$4, updated_at=$5::timestamptz
-       WHERE entity_id=$1 AND external_transaction_id=$2 AND paylink_id=$3 AND status <> 'paid'
-       RETURNING status`,
-      [entityId, externalTransactionId, paylinkId, status, updatedAt]
-    );
-    if (result.rowCount) return { found: true, status: "failed" };
-    const check = await pool.query(
-      "SELECT status FROM growth_payment_orders WHERE entity_id=$1 AND external_transaction_id=$2 AND paylink_id=$3",
-      [entityId, externalTransactionId, paylinkId]
-    );
-    return check.rows?.[0] ? { found: true, status: check.rows[0].status } : { found: false };
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const selected = await client.query(
+        "SELECT id, status FROM growth_payment_orders WHERE entity_id=$1 AND external_transaction_id=$2 AND paylink_id=$3 FOR UPDATE",
+        [entityId, externalTransactionId, paylinkId]
+      );
+      const order = selected.rows?.[0];
+      if (!order) { await client.query("ROLLBACK"); return { found: false }; }
+      if (order.status !== "paid") {
+        await client.query(
+          "UPDATE growth_payment_orders SET status='failed', provider_status=$4, updated_at=$5::timestamptz WHERE entity_id=$1 AND external_transaction_id=$2 AND paylink_id=$3",
+          [entityId, externalTransactionId, paylinkId, status, updatedAt]
+        );
+        await client.query(
+          "INSERT INTO growth_audit_log (entity_id, actor_type, action, resource_type, resource_id, occurred_at, details) VALUES ($1,'provider','payment.failed','payment_order',$2,$3::timestamptz,$4::jsonb)",
+          [entityId, order.id, updatedAt, JSON.stringify({ provider: "iKhokha", status })]
+        );
+      }
+      await client.query("COMMIT");
+      return { found: true, status: order.status === "paid" ? "paid" : "failed" };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   return {
