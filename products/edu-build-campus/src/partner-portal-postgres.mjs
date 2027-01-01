@@ -474,4 +474,59 @@ export class EduBuildPartnerPortalPostgres {
     });
   }
 
+
+  async listInstitutionalPartnerSites({ tenantId, actorUserId }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `SELECT s.id, s.partner_id, s.site_code, s.site_name, s.address_line,
+                s.locality, s.province, s.postal_code, s.site_status,
+                s.reviewed_by, s.reviewed_at, s.created_at,
+                p.partner_code, p.legal_name AS partner_name, p.partner_status
+         FROM edu_build.workplace_partner_sites s
+         JOIN edu_build.workplace_partners p
+           ON p.tenant_id=s.tenant_id AND p.id=s.partner_id
+         WHERE s.tenant_id=$1
+         ORDER BY CASE s.site_status WHEN 'proposed' THEN 0 WHEN 'under_review' THEN 1 ELSE 2 END,
+                  s.created_at DESC
+         LIMIT 500`,
+        [tenantId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
+  async transitionInstitutionalPartnerSite({
+    tenantId, actorUserId, siteId, nextStatus, reason, reviewedAt, allowedPreviousStatuses,
+  }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const current = await client.query(
+        `SELECT id, partner_id, site_status FROM edu_build.workplace_partner_sites
+         WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+        [tenantId, siteId],
+      );
+      const site = current.rows?.[0];
+      if (!site) throw new EduBuildDataError('Workplace site was not found.', 404, 'PARTNER_SITE_NOT_FOUND');
+      if (!allowedPreviousStatuses.includes(site.site_status)) {
+        throw new EduBuildDataError('The workplace site cannot move from its current status to the requested status.', 409, 'PARTNER_SITE_STATUS_TRANSITION_INVALID');
+      }
+      const result = await client.query(
+        `UPDATE edu_build.workplace_partner_sites
+         SET site_status=$3,
+             reviewed_by=CASE WHEN $3='approved' THEN $4 ELSE reviewed_by END,
+             reviewed_at=CASE WHEN $3='approved' THEN $5 ELSE reviewed_at END,
+             updated_at=$5
+         WHERE tenant_id=$1 AND id=$2
+         RETURNING id, partner_id, site_code, site_name, site_status, reviewed_by, reviewed_at, updated_at`,
+        [tenantId, siteId, nextStatus, actorUserId, reviewedAt],
+      );
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_site_status_changed','workplace_partner_site',$3,$4::jsonb,$5)`,
+        [tenantId, actorUserId, siteId, JSON.stringify({ from: site.site_status, to: nextStatus, reason }), reviewedAt],
+      );
+      return result.rows?.[0];
+    });
+  }
+
 }
