@@ -1172,7 +1172,8 @@ export function createEduBuildApi(dependencies) {
         if (typeof dependencies.database.markAssessmentSubmission !== 'function') return json({ ok: false, error: 'Assessment marking service is not connected.' }, 503);
         const body = await readJson(request);
         const rubricMarks = body.rubric_marks;
-        if ((body.score !== undefined && (typeof body.score !== 'number' || !Number.isFinite(body.score) || body.score < 0))
+        if ((rubricMarks === undefined && (typeof body.score !== 'number' || !Number.isFinite(body.score) || body.score < 0))
+          || (body.score !== undefined && (typeof body.score !== 'number' || !Number.isFinite(body.score) || body.score < 0))
           || (body.feedback !== undefined && (typeof body.feedback !== 'string' || body.feedback.length > 4000))
           || (rubricMarks !== undefined && (!Array.isArray(rubricMarks) || rubricMarks.length > 100
             || rubricMarks.some((mark) => !mark || typeof mark.criterion_id !== 'string'
