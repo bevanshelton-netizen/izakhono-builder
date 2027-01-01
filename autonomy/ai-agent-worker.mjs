@@ -7,6 +7,7 @@ import { runBuilderAdapter } from './builder-adapter.mjs';
 const root = process.cwd();
 const statePath = process.env.IZAKHONO_AGENT_STATE_PATH || path.join(root, 'autonomy', 'agent-state.json');
 const queuePath = process.env.IZAKHONO_AGENT_QUEUE_PATH || path.join(root, 'autonomy', 'agent-queue.json');
+const PARALLEL_SAFE_ACTIONS = new Set(['builder-validate', 'builder-security', 'builder-test']);
 const NATIVE_BUILDER_ACTIONS = new Set([
   'run-worker', 'adapter-contract', 'plan-only', 'builder-scaffold',
   'builder-generate', 'builder-validate', 'builder-security',
@@ -75,38 +76,50 @@ function applyResult(step, result, startedAt) {
   return 'failed';
 }
 
-async function processItem(item, plan, executeStep, maxStepsPerPlan) {
+async function processItem(item, plan, executeStep, maxStepsPerPlan, concurrency) {
   const planStartedAt = Date.now();
   item.status = 'running';
   plan.status = 'running';
   let progressed = 0;
 
   for (let count = 0; count < maxStepsPerPlan; count += 1) {
-    const step = nextReadyStep(plan);
-    if (!step) break;
+    const ready = plan.steps.filter((candidate) =>
+      candidate.status === 'queued'
+      && candidate.dependsOn.every((id) => plan.steps.find((entry) => entry.id === id)?.status === 'completed')
+    );
+    if (!ready.length) break;
 
-    step.status = 'running';
-    step.startedAt = new Date().toISOString();
-    const startedAt = Date.now();
-    let result;
-    try {
-      result = await executeStep(step, plan);
-    } catch (error) {
-      result = { status: 'failed', reason: error?.message || 'agent-step-threw' };
-    }
-    applyResult(step, result, startedAt);
-    progressed += 1;
+    // Only explicitly declared, read-only Builder QA gates may share a plan
+    // concurrently. Mutating build stages always run alone.
+    const parallel = ready.filter((candidate) =>
+      candidate.parallelSafe === true && PARALLEL_SAFE_ACTIONS.has(candidate.action)
+    );
+    const batch = parallel.length ? parallel.slice(0, concurrency) : [ready[0]];
+    const executions = await Promise.all(batch.map(async (step) => {
+      step.status = 'running';
+      step.startedAt = new Date().toISOString();
+      const startedAt = Date.now();
+      let result;
+      try {
+        result = await executeStep(step, plan);
+      } catch (error) {
+        result = { status: 'failed', reason: error?.message || 'agent-step-threw' };
+      }
+      return { step, result, startedAt };
+    }));
 
-    if (step.status === 'failed') {
-      plan.status = 'blocked';
-      item.status = 'blocked';
-      break;
+    for (const { step, result, startedAt } of executions) {
+      applyResult(step, result, startedAt);
+      progressed += 1;
+      if (step.status === 'failed') {
+        plan.status = 'blocked';
+        item.status = 'blocked';
+      } else if (step.status === 'waiting' && plan.status !== 'blocked') {
+        plan.status = 'waiting';
+        item.status = 'waiting';
+      }
     }
-    if (step.status === 'waiting') {
-      plan.status = 'waiting';
-      item.status = 'waiting';
-      break;
-    }
+    if (plan.status === 'blocked' || plan.status === 'waiting') break;
   }
 
   if (plan.status !== 'blocked' && plan.status !== 'waiting') {
@@ -176,10 +189,10 @@ export async function runAgentWorker(options = {}) {
 
   let progressed = 0;
   await runPool(nativeParallel, concurrency, async ({ item, plan }) => {
-    progressed += await processItem(item, plan, executeStep, maxStepsPerPlan);
+    progressed += await processItem(item, plan, executeStep, maxStepsPerPlan, concurrency);
   });
   for (const { item, plan } of serial) {
-    progressed += await processItem(item, plan, executeStep, maxStepsPerPlan);
+    progressed += await processItem(item, plan, executeStep, maxStepsPerPlan, concurrency);
   }
 
   writeJson(statePath, state);
