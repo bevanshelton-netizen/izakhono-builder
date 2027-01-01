@@ -66,7 +66,13 @@ Configure these secrets only in the private IZAKHONO runtime secret store:
 
 The callback URL registered with iKhokha must be exactly `https://<your-growth-engine-host>/api/payments/ikhokha/callback`. Keep payment API secrets out of chat, source code, client JavaScript, logs and screenshots. Do not enable live mode until iKhokha has approved the merchant credentials and a controlled test payment has passed. A payment success redirect alone never marks an order paid; the signed callback does.
 
-The current implementation stores revenue events and payment orders in the service data directory. An additive PostgreSQL schema is prepared at `db/001_growth_engine.sql` for orders, revenue events, leads and audit records, but the application has **not** yet been wired to PostgreSQL. Production acceptance still requires a PostgreSQL runtime adapter, migration application in the owned database, transaction/locking and recovery tests, backup/restore verification, callback delivery verification, reconciliation/exception handling and a full controlled test payment before real sales are enabled.
+The service now supports an owned PostgreSQL storage adapter. Configure `GROWTH_STORAGE=postgres` and a private `DATABASE_URL` in the IZAKHONO runtime secret store. The adapter uses the `pg` driver, TLS certificate verification by default, a bounded connection pool, parameterized SQL and a strict startup schema check. It refuses to start in PostgreSQL mode if the required tables are absent; it never runs migrations automatically.
+
+Apply `db/001_growth_engine.sql` manually to the dedicated owned PostgreSQL database/schema after a verified backup, then set the runtime variables. Keep `GROWTH_PG_SSL` unset for verified TLS; only set it to `disable` for a deliberately isolated local test database. `GROWTH_STORAGE=json` remains the local-development default and is not the accepted production persistence mode.
+
+Verified iKhokha success callbacks now use a PostgreSQL transaction: the matching payment order is locked with `SELECT ... FOR UPDATE`, the order is marked paid, and the provider-confirmed revenue event is inserted with a database uniqueness guard in the same transaction. Repeated callbacks cannot create duplicate revenue events. This code path is covered by adapter-level tests; it has not yet been exercised against the live owned PostgreSQL service.
+
+The PostgreSQL schema includes leads, orders, revenue events and audit-log tables. The current adapter persists the operational lead/order/revenue records; the audit-log table is provisioned but application-wide audit-event emission and retention policy remain to be connected. Production acceptance still requires applying the migration on the owned database, live connection and read/write verification, backup/restore evidence, reconciliation/exception handling, iKhokha callback delivery verification and a controlled test payment before real sales are enabled.
 
 ## NODE01
 
