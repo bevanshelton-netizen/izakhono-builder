@@ -171,12 +171,25 @@ export class FnbDirectCollection {
     });
     const result: FnbReconciliationResult = { scanned: records.length, verified: [], ignored: 0, manualReview: [] };
     for (const record of records) {
-      if (!record.transactionId?.trim()) {
+      const transactionId = typeof record.transactionId === 'string' ? record.transactionId.trim() : '';
+      if (!transactionId) {
         result.manualReview.push({ transactionId: 'unknown', reason: 'FNB transaction record has no transaction ID' });
         continue;
       }
       if (record.accountId !== this.account.destinationAccountId) {
-        result.manualReview.push({ transactionId: record.transactionId, reason: 'Transaction belongs to a different account' });
+        result.manualReview.push({ transactionId, reason: 'Transaction belongs to a different account' });
+        continue;
+      }
+      if (!isValidIsoDate(record.bookingDate) || !isValidIsoDate(record.valueDate)) {
+        result.manualReview.push({ transactionId, reason: 'FNB transaction record has an invalid booking or value date' });
+        continue;
+      }
+      if (record.bookingDate < window.fromDate || record.bookingDate > window.toDate) {
+        result.manualReview.push({ transactionId, reason: 'FNB transaction booking date is outside the requested reconciliation window' });
+        continue;
+      }
+      if (record.settlementStatus === 'reversed') {
+        result.manualReview.push({ transactionId, reason: 'FNB transaction is reversed; review any prior fulfillment' });
         continue;
       }
       if (record.direction !== 'credit' || record.settlementStatus !== 'cleared') {
@@ -185,7 +198,7 @@ export class FnbDirectCollection {
       }
       try {
         const payment = await this.confirmCredit({
-          bankTransactionId: record.transactionId,
+          bankTransactionId: transactionId,
           paymentReference: record.reference,
           amountMinor: record.amountMinor,
           currency: record.currency,
