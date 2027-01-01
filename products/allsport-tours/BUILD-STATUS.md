@@ -10,7 +10,7 @@
 
 - Product brief and business boundaries
 - Public mobile-first expression-of-interest website
-- PostgreSQL baseline schema and ordered migrations 0001–0004 for tenants, users, suppliers, evidence, commercial terms, events, packages, quote costing, customers, groups, bookings, GroupPay, payment ledger, visa workflow, traveller incidents, consents and audit
+- PostgreSQL baseline schema and ordered migrations 0001–0005 for tenants, users, suppliers, evidence, commercial terms, events, packages, quote costing, customers, groups, bookings, GroupPay, payment ledger, visa workflow, traveller incidents, consents and audit
 - Native IZAKHONO service architecture and API surface
 - Bookability, payment, privacy and commercial safety invariants
 - Deterministic static foundation self-test
@@ -21,6 +21,7 @@
 - Group travel and contribution allocations with over-allocation prevention
 - Visa-support case and traveller-incident workflows
 - PostgreSQL row-level security policies, including transaction-scoped tenant isolation for public enquiry inserts
+- Public enquiry collection fails closed until an approved privacy-notice version is configured and the visitor acknowledges the notice; draft notice is explicitly marked for owner/legal review
 - Automated domain, HTTP parsing, JWT and API syntax tests
 
 ## Blockers to application completion
