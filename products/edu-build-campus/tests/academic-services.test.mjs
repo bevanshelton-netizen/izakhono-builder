@@ -51,9 +51,16 @@ test('lesson authoring serializes structured lesson content and does not accept 
 });
 
 test('assessment marking is assignment-scoped and writes an audit event in the same transaction', async () => {
-  const { client, calls } = makeClient((sql) => sql.includes('UPDATE edu_build.assessment_submissions')
-    ? { rows: [{ id: 'submission-1', submission_status: 'marked', score: 85 }] }
-    : { rows: [] });
+  const { client, calls } = makeClient((sql) => {
+    if (sql.includes('SELECT s.id, s.assignment_id, a.max_score')) {
+      return { rows: [{ id: 'submission-1', assignment_id: 'assignment-1', max_score: 100 }] };
+    }
+    if (sql.includes('SELECT id, max_points FROM edu_build.assessment_rubric_criteria')) return { rows: [] };
+    if (sql.includes('UPDATE edu_build.assessment_submissions')) {
+      return { rows: [{ id: 'submission-1', submission_status: 'marked', score: 85 }] };
+    }
+    return { rows: [] };
+  });
   const db = new EduBuildPostgres({ async connect() { return client; } });
   const marked = await db.markAssessmentSubmission({
     tenantId: TENANT, actorUserId: 'assessor-1',
@@ -62,7 +69,8 @@ test('assessment marking is assignment-scoped and writes an audit event in the s
   assert.equal(marked.score, 85);
   const update = calls.find((call) => call.sql.includes('UPDATE edu_build.assessment_submissions'));
   assert.deepEqual(update.values, [TENANT, 'assessor-1', 'submission-1', 85, 'Good work.']);
-  assert.match(update.sql, /course_staff_assignments/);
+  const target = calls.find((call) => call.sql.includes('SELECT s.id, s.assignment_id, a.max_score'));
+  assert.match(target.sql, /course_staff_assignments/);
   assert.equal(calls.some((call) => call.sql.includes('assessment.marked')), true);
 });
 
