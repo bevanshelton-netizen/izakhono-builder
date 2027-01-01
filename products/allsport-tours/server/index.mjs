@@ -6,6 +6,7 @@ import {SUPPLIER_TRANSITIONS,PACKAGE_TRANSITIONS,canTransition,calculateQuote,as
 
 const {Pool}=pg;
 const env=process.env;
+if(env.NODE_ENV==='production'&&(!env.DATABASE_URL||env.PGSSL!=='true'))throw new Error('Production requires DATABASE_URL and PGSSL=true with certificate verification.');
 const pool=new Pool({connectionString:env.DATABASE_URL,ssl:env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:5000});
 const allowRate=createRateLimiter({limit:40,windowMs:60000});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
