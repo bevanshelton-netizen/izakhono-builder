@@ -19,6 +19,7 @@ DEPLOY_ADAPTER="${IZAKHONO_RUNTIME_DEPLOY_ADAPTER:-}"
 
 [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || fail "release revision must be a full commit SHA"
 [[ "$PUBLIC_URL" =~ ^https://[^/]+/?$ ]] || fail "public URL must be a verified HTTPS origin"
+[[ -n "$STATE_ROOT" ]] || fail "state root is required"
 [[ -f "$CONTRACT" ]] || fail "release contract is missing"
 [[ -f "$BINDING" ]] || fail "approved runtime binding file is missing"
 [[ -x "$DEPLOY_ADAPTER" ]] || fail "approved IZAKHONO runtime deploy adapter is unavailable"
@@ -54,7 +55,6 @@ pass "building immutable NexTradeFinX release from $REVISION"
 
 docker buildx build \
   --file Dockerfile \
-  --platform linux/amd64 \
   --push \
   --tag "$IMAGE_TAG" \
   --metadata-file "$METADATA" \
@@ -77,7 +77,7 @@ pass "immutable image published: $IMAGE"
 # A healthy public endpoint is only a deployment handoff signal. The release
 # authority writes live=false; independent acceptance and promotion are separate.
 HEALTHY=false
-for attempt in $(seq 1 12); do
+for attempt in {1..12}; do
   if curl --fail --silent --show-error --max-time 5 "$PUBLIC_URL/api/status" >/dev/null 2>&1; then
     HEALTHY=true
     break
