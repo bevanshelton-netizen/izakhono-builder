@@ -10,14 +10,18 @@ import { inferPlanSteps } from './ai-agent-planner.mjs';
 const root = process.cwd();
 const requestedSamples = Number(process.env.IZAKHONO_BENCHMARK_SAMPLE_COUNT || 4);
 const sampleCount = Number.isInteger(requestedSamples) ? Math.max(2, Math.min(8, requestedSamples)) : 4;
+const requestedRepetitions = Number(process.env.IZAKHONO_BENCHMARK_REPETITIONS || 3);
+const repetitions = Number.isInteger(requestedRepetitions) ? Math.max(3, Math.min(8, requestedRepetitions)) : 3;
 const goal = process.env.IZAKHONO_BENCHMARK_GOAL || 'Build a professional community organisation website with clear services, contact information and accessible responsive layout';
+const requestedConcurrency = Number(process.env.IZAKHONO_BENCHMARK_CONCURRENCY || 4);
+const benchmarkConcurrency = Number.isInteger(requestedConcurrency) ? Math.max(1, Math.min(16, requestedConcurrency)) : 4;
 
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\\n');
 }
 
-function runScenario(concurrency, label) {
+function runScenario(concurrency, label, repetition) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `izakhono-benchmark-${label}-`));
   const artifactRoot = path.join(dir, 'artifacts');
   const plans = Array.from({ length: sampleCount }, () => {
@@ -67,6 +71,7 @@ function runScenario(concurrency, label) {
   if (child.status !== 0) throw new Error(`${label} benchmark failed: ${child.stderr || child.stdout}`);
 
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  const completed = plans.map((plan) => state.plans[plan.planId]);
   const accepted = plans.filter((plan) => {
     const result = state.plans[plan.planId];
     const artifact = path.join(artifactRoot, plan.planId, 'build-result.json');
@@ -75,24 +80,75 @@ function runScenario(concurrency, label) {
       && fs.existsSync(artifact);
   }).length;
   assert.equal(accepted, sampleCount, `${label} scenario must produce the same accepted deliverables`);
-  return { label, concurrency, sampleCount, accepted, elapsedMs: Math.round(elapsedMs), workerOutput: child.stdout.trim() };
+  const generationModes = completed.map((plan) =>
+    plan?.steps?.find((step) => step.action === 'builder-generate')?.result?.generationMode || 'not-applicable'
+  );
+  return {
+    label,
+    repetition,
+    concurrency,
+    sampleCount,
+    accepted,
+    elapsedMs: Math.round(elapsedMs),
+    generationModes,
+    modelBackedAccepted: accepted === sampleCount && generationModes.every((mode) => mode === 'local-model'),
+    workerOutput: child.stdout.trim(),
+  };
 }
 
-const requestedConcurrency = Number(process.env.IZAKHONO_BENCHMARK_CONCURRENCY || 4);
-const benchmarkConcurrency = Number.isInteger(requestedConcurrency) ? Math.max(1, Math.min(16, requestedConcurrency)) : 4;
-const baseline = runScenario(1, 'sequential-baseline');
-const accelerated = runScenario(benchmarkConcurrency, 'parallel');
-const speedup = baseline.elapsedMs / Math.max(1, accelerated.elapsedMs);
+function percentile(values, p) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)];
+}
+
+function summarize(runs) {
+  const values = runs.map((run) => run.elapsedMs);
+  const middle = [...values].sort((a, b) => a - b);
+  const medianMs = middle.length % 2
+    ? middle[(middle.length - 1) / 2]
+    : Math.round((middle[middle.length / 2 - 1] + middle[middle.length / 2]) / 2);
+  return {
+    repetitions: runs.length,
+    medianMs,
+    p90Ms: percentile(values, 0.9),
+    minMs: Math.min(...values),
+    maxMs: Math.max(...values),
+    runs,
+  };
+}
+
+const baselineRuns = [];
+const acceleratedRuns = [];
+for (let repetition = 0; repetition < repetitions; repetition += 1) {
+  const baseline = () => runScenario(1, 'sequential-baseline', repetition + 1);
+  const accelerated = () => runScenario(benchmarkConcurrency, 'parallel', repetition + 1);
+  if (repetition % 2 === 0) {
+    baselineRuns.push(baseline());
+    acceleratedRuns.push(accelerated());
+  } else {
+    acceleratedRuns.push(accelerated());
+    baselineRuns.push(baseline());
+  }
+}
+const baseline = summarize(baselineRuns);
+const accelerated = summarize(acceleratedRuns);
+const speedup = baseline.medianMs / Math.max(1, accelerated.medianMs);
+const measurementValid = baselineRuns.every((run) => run.modelBackedAccepted)
+  && acceleratedRuns.every((run) => run.modelBackedAccepted);
 const report = {
-  schema: 'izakhono.ai-workforce-benchmark/v1',
+  schema: 'izakhono.ai-workforce-benchmark/v2',
   status: 'measured',
   taskClass: 'native-builder-website',
   acceptance: 'all plan steps completed and portable build-result artifact exists',
+  workloadFidelity: measurementValid ? 'local-model-backed' : 'deterministic-fallback-or-mixed',
+  measurementValidForFourXClaim: measurementValid,
   baseline,
   accelerated,
   speedup: Number(speedup.toFixed(2)),
   targetSpeedup: 4,
-  targetAchieved: speedup >= 4,
-  note: 'This is a local runtime measurement for this workload and environment, not a portfolio-wide performance claim.',
+  targetAchieved: measurementValid && speedup >= 4,
+  note: measurementValid
+    ? 'Repeated model-backed measurements for this workload and runtime only; not a portfolio-wide performance claim.'
+    : 'At least one accepted build used deterministic fallback rather than the configured local model. Timing is diagnostic only and is not valid evidence of the 4x target.',
 };
 console.log(JSON.stringify(report, null, 2));
