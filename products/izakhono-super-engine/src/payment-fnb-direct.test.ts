@@ -96,7 +96,7 @@ await assert.rejects(
   () => collectionWith([]).reconcileFromBank({ fromDate: '2026-02-30', toDate: '2026-03-01' }),
   /date window is invalid/,
 );
-await assert.rejects(
+assert.throws(
   () => new FnbDirectCollection(store, { accountHolder: 'IZAKHONO AFRICA (PTY) LTD', accountNumber: 'ABC123', branchCode: '250655', accountType: 'Business Cheque', destinationAccountId: 'fnb-account-token-1' }),
   /account number configuration is invalid/,
 );
