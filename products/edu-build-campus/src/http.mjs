@@ -560,7 +560,7 @@ export function createEduBuildApi(dependencies) {
         });
         return json({ ok: true, partners });
       }
-      const partnerTransitionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/partners/([^/]+)/status
+      if (request.method === 'POST' && url.pathname === API_ROOT + '/staff/partners') {
         const principal = await principalFor(request, dependencies);
         assertPermission(principal, 'partner:register:organisations');
         if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
@@ -579,6 +579,62 @@ export function createEduBuildApi(dependencies) {
           legalName: body.legal_name, industry: body.industry ?? null,
         });
         return json({ ok: true, partner }, 201);
+      }
+      const partnerTransitionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/partners/([^/]+)/status$'));
+      if (request.method === 'POST' && partnerTransitionMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:manage:organisations');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.transitionInstitutionalPartner !== 'function') {
+          return json({ ok: false, error: 'Workplace partner approval service is not connected.' }, 503);
+        }
+        const body = await readJson(request, 8192);
+        const allowed = new Set(['status','reason','agreement_reference','agreement_evidence_key']);
+        if (Object.keys(body).some((key) => !allowed.has(key))
+          || typeof body.status !== 'string' || typeof body.reason !== 'string'
+          || (body.agreement_reference !== undefined && typeof body.agreement_reference !== 'string')
+          || (body.agreement_evidence_key !== undefined && typeof body.agreement_evidence_key !== 'string')) {
+          return json({ ok: false, error: 'Partner status transition fields are invalid or contain unsupported properties.' }, 400);
+        }
+        const partner = await dependencies.services.transitionInstitutionalPartner({
+          principal, tenantId: principal.tenantId,
+          partnerId: decodeURIComponent(partnerTransitionMatch[1]),
+          nextStatus: body.status, reason: body.reason,
+          agreementReference: body.agreement_reference ?? null,
+          agreementEvidenceKey: body.agreement_evidence_key ?? null,
+        });
+        return json({ ok: true, partner });
+      }
+      if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/partner-sites') {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:review:sites');
+        if (typeof dependencies.services?.listInstitutionalPartnerSites !== 'function') {
+          return json({ ok: false, error: 'Institutional workplace site register is not connected.' }, 503);
+        }
+        const sites = await dependencies.services.listInstitutionalPartnerSites({
+          principal, tenantId: principal.tenantId,
+        });
+        return json({ ok: true, sites });
+      }
+      const partnerSiteTransitionMatch = url.pathname.match(new RegExp('^' + API_ROOT + '/staff/partner-sites/([^/]+)/status$'));
+      if (request.method === 'POST' && partnerSiteTransitionMatch) {
+        const principal = await principalFor(request, dependencies);
+        assertPermission(principal, 'partner:review:sites');
+        if (!sameOrigin(request, url)) return json({ ok: false, error: 'Same-origin request required.' }, 403);
+        if (typeof dependencies.services?.transitionInstitutionalPartnerSite !== 'function') {
+          return json({ ok: false, error: 'Institutional workplace site review is not connected.' }, 503);
+        }
+        const body = await readJson(request, 8192);
+        if (Object.keys(body).some((key) => !['status','reason'].includes(key))
+          || typeof body.status !== 'string' || typeof body.reason !== 'string') {
+          return json({ ok: false, error: 'Workplace site review fields are invalid or contain unsupported properties.' }, 400);
+        }
+        const site = await dependencies.services.transitionInstitutionalPartnerSite({
+          principal, tenantId: principal.tenantId,
+          siteId: decodeURIComponent(partnerSiteTransitionMatch[1]),
+          nextStatus: body.status, reason: body.reason,
+        });
+        return json({ ok: true, site });
       }
       if (request.method === 'GET' && url.pathname === API_ROOT + '/staff/partner-memberships/pending') {
         const principal = await principalFor(request, dependencies);
