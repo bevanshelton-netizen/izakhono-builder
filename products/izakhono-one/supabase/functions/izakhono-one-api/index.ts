@@ -774,6 +774,7 @@ Deno.serve(async req=>{
  let failureStage="request_parse";
  try{
    const b=await req.json();
+   failureStage="request_handler";
    action=txt(b?.action,40)||"missing";
     if(action==="node_control")return await nodeControl(req,b);
    if(action==="owner_session"){const {a,user,entitlements}=await owner("",req,txt(b.claim_token,512));if(!user)return json({ok:false,error:"supabase_owner_session_required"},401);return json({ok:true,owner:{user_id:user.id,email:user.email,business_name:a.business_name,plan:a.plan,status:a.status,entitlements},auth_mode:"verified_supabase_email"});}
