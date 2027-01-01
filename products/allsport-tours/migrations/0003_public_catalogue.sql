@@ -9,7 +9,7 @@ DROP POLICY IF EXISTS public_package_catalogue ON packages;
 CREATE POLICY public_package_catalogue ON packages FOR SELECT USING (status='BOOKABLE' AND bookable_at IS NOT NULL AND bookable_at<=now());
 
 DROP POLICY IF EXISTS public_enquiry_insert ON public_enquiries;
-CREATE POLICY public_enquiry_insert ON public_enquiries FOR INSERT WITH CHECK (tenant_id IS NOT NULL);
+CREATE POLICY public_enquiry_insert ON public_enquiries FOR INSERT WITH CHECK (tenant_id = current_setting('app.tenant_id',true)::uuid);
 DROP POLICY IF EXISTS tenant_enquiry_read ON public_enquiries;
 CREATE POLICY tenant_enquiry_read ON public_enquiries FOR SELECT USING (tenant_id=current_setting('app.tenant_id',true)::uuid);
 
