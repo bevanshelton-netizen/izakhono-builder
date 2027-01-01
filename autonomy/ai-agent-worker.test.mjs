@@ -71,4 +71,46 @@ assert.ok(maxActive >= 2, `expected concurrent workers, observed maxActive=${max
 
 const finalState = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_STATE_PATH, 'utf8'));
 assert.ok(parallelPlans.every((p) => finalState.plans[p.planId].status === 'completed'));
+assert.ok(parallelPlans.every((p) => finalState.plans[p.planId].status === 'completed'));
+
+// Verify explicitly safe, read-only QA gates overlap inside one dependency graph,
+// while packaging waits until every gate has completed.
+const qaPlan = createPlan({
+  goal: 'Parallel independent quality gates',
+  steps: [
+    { id: 'foundation', action: 'plan-only', title: 'Create foundation' },
+    { id: 'qa-structure', action: 'builder-validate', title: 'Structure QA', dependsOn: ['foundation'], parallelSafe: true },
+    { id: 'qa-security', action: 'builder-security', title: 'Security QA', dependsOn: ['foundation'], parallelSafe: true },
+    { id: 'qa-tests', action: 'builder-test', title: 'Test QA', dependsOn: ['foundation'], parallelSafe: true },
+    { id: 'package', action: 'builder-package', title: 'Package', dependsOn: ['qa-structure', 'qa-security', 'qa-tests'] },
+  ],
+});
+const qaQueue = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, 'utf8'));
+qaQueue.items.push({ id: 'parallel-qa', planId: qaPlan.planId, queuedAt: new Date().toISOString(), status: 'queued' });
+fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(qaQueue, null, 2) + '\\n');
+
+active = 0;
+maxActive = 0;
+const qaResult = await runAgentWorker({
+  concurrency: 3,
+  executeStep: async (step) => {
+    if (step.action.startsWith('builder-qa') || step.id.startsWith('qa-')) {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      active -= 1;
+    }
+    return { status: 'completed', evidence: [{ name: 'qa-test', status: 'passed' }] };
+  },
+});
+assert.equal(qaResult.progressed, 5);
+assert.ok(maxActive >= 2, `expected independent QA gates to overlap, observed maxActive=${maxActive}`);
+const qaState = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_STATE_PATH, 'utf8'));
+assert.equal(qaState.plans[qaPlan.planId].status, 'completed');
+assert.ok(qaState.plans[qaPlan.planId].steps.every((step) => step.status === 'completed'));
+assert.deepEqual(
+  qaState.plans[qaPlan.planId].steps.find((step) => step.id === 'package').dependsOn,
+  ['qa-structure', 'qa-security', 'qa-tests'],
+);
+
 console.log('[PASS] Native AI agent worker builds portable artifacts and parallelises independent plans safely.');
