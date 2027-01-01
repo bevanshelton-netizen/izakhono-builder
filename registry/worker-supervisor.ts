@@ -46,7 +46,7 @@ export async function runBuildWorkerCycle(db:D1Database,handlers:SupervisorWorke
   if(claimed.length>=Math.min(limit,bounded))break;
   const input=job.input as Record<string,unknown>|null;
   if(!input||typeof input.repository!=='string'||typeof input.revision!=='string'||!Array.isArray(input.checks))continue;
-  const capacityLease=await acquireWorkforceCapacityLease(db,'izakhono-global',job.workerId,capacity);
+  const capacityLease=await acquireWorkforceCapacityLease(db,'izakhono-global',job.workerId,capacity,900);
   if(!capacityLease)break;
   const lease=await claimSupervisorLease(db,job.id,job.workerId,`build-cycle:${job.id}:${job.attempts+1}`);
   if(!lease){await releaseWorkforceCapacityLease(db,capacityLease);continue;}
