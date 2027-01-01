@@ -18,13 +18,15 @@ export interface PaymentOrchestratorConfig { merchantId: string; serviceId: stri
 export class OrchestratedFnbPaidPaymentProcessor implements FnbDirectPaidPaymentProcessor {
   constructor(
     private readonly orchestrator: PaymentOrchestrator,
-    private readonly config: PaymentOrchestratorConfig,
-  ) {
-    if (!config.merchantId.trim() || !config.serviceId.trim()) throw new Error('Trusted merchant and service configuration are required');
-  }
+    private readonly resolveConfig: (payment: PaymentIntent) => Promise<PaymentOrchestratorConfig> | PaymentOrchestratorConfig,
+  ) {}
 
   async recordPaid(payment: PaymentIntent): Promise<void> {
-    await this.orchestrator.recordPaid(payment, this.config);
+    const config = await this.resolveConfig(payment);
+    if (!config?.merchantId?.trim() || !config?.serviceId?.trim()) {
+      throw new Error('Trusted order-to-merchant mapping did not resolve a valid merchant and service');
+    }
+    await this.orchestrator.recordPaid(payment, config);
   }
 }
 
