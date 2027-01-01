@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const base = new URL('./', import.meta.url);
-const [html, css, js] = await Promise.all(['index.html','operations.css','operations.js'].map(p=>readFile(new URL(p,base),'utf8')));
+const [html, css, js, server] = await Promise.all(['index.html','operations.css','operations.js'].map(p=>readFile(new URL(p,base),'utf8')).concat([readFile(new URL('../server/index.mjs',base),'utf8')]));
 assert.match(html,/ALLSPORT TOURS/);
 assert.match(html,/id="access-token"/);
 assert.match(html,/Content-Security-Policy/);
@@ -14,6 +14,6 @@ assert.match(js,/accessToken\s*=\s*''/);
 assert.match(js,/pagehide/);
 assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB|document\.cookie|innerHTML/);
 assert.match(js,/api\('\/api\/admin\/owner-summary'\)/);
-assert.match(js,/api\('\/api\/admin\/suppliers'/);
+assert.match(js,/api\('\/api\/admin\/suppliers'/);\nassert.match(server,/api\\/admin\\/enquiries[\\s\\S]*?auth\\(req,\\['OWNER','ADMIN','OPERATIONS','SALES','READ_ONLY'\\]\\)/);\nassert.match(server,/api\\/admin\\/owner-summary[\\s\\S]*?auth\\(req,\\['OWNER','ADMIN','OPERATIONS','SALES','FINANCE','SUPPLIER_MANAGER','READ_ONLY'\\]\\)/);
 assert.match(css,/@media\(max-width:760px\)/);
 console.log('ALLSPORT TOURS operations workspace checks passed.');
