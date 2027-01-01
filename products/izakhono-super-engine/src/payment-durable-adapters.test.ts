@@ -4,7 +4,7 @@ import { SupabasePaymentLedgerStore } from './payment-durable.js';
 import type { LedgerTransaction } from './payment-ledger.js';
 
 function response(status: number, body: unknown = []): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function main(): Promise<void> {
