@@ -11,6 +11,7 @@ class CapacityDb implements D1Database {
   rows = new Map<string, Row>();
   prepare(sql: string): D1Statement {
     let values: unknown[] = [];
+    const thisDb = this;
     return {
       bind(...args: unknown[]) { values = args; return this; },
       async first<T>() { return null as T | null; },
@@ -40,7 +41,6 @@ class CapacityDb implements D1Database {
         return { meta: { changes: 0 } };
       },
     } as D1Statement;
-    const thisDb=this;
   }
 }
 
