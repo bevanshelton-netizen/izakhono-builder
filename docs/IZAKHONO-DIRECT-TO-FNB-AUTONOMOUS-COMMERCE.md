@@ -196,3 +196,23 @@ This document records the approved design and the specific development/database 
 ## 19. Durable payment event adapter schema alignment
 
 The deployed `public.iz_payment_events` table uses `event_key`, `event_type`, `payload_hash`, and `payload` columns. The server adapter now maps the payment event contract to those exact columns rather than assuming `fingerprint` and `kind` columns exist. The database's unique `event_key` constraint is the idempotency boundary; lookup uses that same key. The payload hash is calculated as SHA-256 over the serialized event payload and is not confused with the event's human-readable idempotency fingerprint. The service-role-only adapter has regression tests for the inserted row shape, duplicate conflict handling, payload hash, and fingerprint lookup. This change does not grant client access to the payment event table.
+
+## 20. Durable double-entry payment ledger
+
+A dedicated append-only payment ledger has been added to IZAKHONO WebStart:
+- `iz_payment_ledger_accounts` stores merchant payable accounts and account status.
+- `iz_payment_ledger_transactions` stores immutable journal headers with unique transaction references.
+- `iz_payment_ledger_lines` stores the debit and credit lines for each journal.
+- `iz_append_payment_ledger_transaction(jsonb)` validates balanced, positive-minor-unit lines and writes a journal header and all lines atomically in one database transaction.
+
+The tables have RLS enabled, no `anon` or `authenticated` table privileges, and server-side `service_role` access only. The RPC function uses `SECURITY INVOKER`; execution is revoked from `PUBLIC`, `anon` and `authenticated`, and granted to `service_role`. The implementation is in `SupabasePaymentLedgerStore` and the migration source is `docs/database-migrations/20270101150000_izakhono_payment_ledger_core.sql`.
+
+The database schema and function were applied and verified. A balanced two-line journal was inserted and read inside a transaction, then rolled back; a subsequent query confirmed that no test rows remained. The Supabase adapter has regression tests for merchant-account creation/lookup, atomic journal append, idempotent duplicate reference handling and retrieval of both journal lines.
+
+## 21. Verified FNB credit to merchant ledger bridge
+
+`FnbDirectCollection.reconcileAndPublish` now requires a trusted server-side paid-payment processor. It will not publish a paid event unless that processor has first recorded the payment in the merchant ledger and durable payment-event store. The `OrchestratedFnbPaidPaymentProcessor` bridge delegates to the payment orchestrator and resolves the merchant/service configuration through an injected trusted order-to-merchant resolver; no merchant identity is inferred from a customer-supplied field or hardcoded into the collection adapter.
+
+The payment orchestrator now writes the idempotent ledger transaction before recording the `payment.paid` event marker. If event persistence fails after the ledger append, a replay finds the existing ledger reference and retries event persistence without creating another journal entry. FNB reconciliation republishes the paid event on later polls after a bus failure, and the processor is retried idempotently before each dispatch.
+
+This completes the application and durable-storage bridge in code, but the production composition still needs a trusted order-to-merchant resolver and the approved FNB API reader to be configured. No live bank session, merchant mapping, production payment or delivery is claimed.
