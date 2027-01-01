@@ -3,6 +3,7 @@ export * from './modules.js';
 export * from './engine.js';
 export * from './service-bus.js';
 export * from './payment-core.js';
+export * from './payment-fnb-direct.js';
 export * from './payment-ledger.js';
 export * from './payment-workflow.js';
 export * from './payment-fulfillment.js';
