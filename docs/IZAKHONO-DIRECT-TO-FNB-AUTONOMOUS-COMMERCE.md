@@ -192,3 +192,7 @@ Also applied and verified: for objects created by the `postgres` role in the `pu
 ## 18. Current limitations and truthful status
 
 This document records the approved design and the specific development/database safeguards described above. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that a live FNB account has been connected; or that any revenue has been received. The WebStart database was inspected and the additive FNB transaction-id uniqueness index was applied and verified. The FNB bank adapter remains disconnected pending account-specific FNB onboarding. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
+
+## 19. Durable payment event adapter schema alignment
+
+The deployed `public.iz_payment_events` table uses `event_key`, `event_type`, `payload_hash`, and `payload` columns. The server adapter now maps the payment event contract to those exact columns rather than assuming `fingerprint` and `kind` columns exist. The database's unique `event_key` constraint is the idempotency boundary; lookup uses that same key. The payload hash is calculated as SHA-256 over the serialized event payload and is not confused with the event's human-readable idempotency fingerprint. The service-role-only adapter has regression tests for the inserted row shape, duplicate conflict handling, payload hash, and fingerprint lookup. This change does not grant client access to the payment event table.
