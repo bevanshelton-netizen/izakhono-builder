@@ -20,7 +20,7 @@ function json(data, status = 200) {
   });
 }
 function allowed(req) {
-  const forwarded = req.headers.get("cf-connecting-ip");
+  const forwarded = req.headers.get("x-izakhono-client-ip") || req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for");
   const ip = clean(forwarded || "unknown", 80);
   const now = Date.now();
   const active = (buckets.get(ip) || []).filter((time) => now - time < WINDOW_MS);
@@ -34,7 +34,7 @@ function allowed(req) {
   return true;
 }
 async function ensureTable(db) {
-  await db.prepare(\`CREATE TABLE IF NOT EXISTS dynasty_interest_leads (
+  await db.prepare(`CREATE TABLE IF NOT EXISTS dynasty_interest_leads (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     organization TEXT NOT NULL DEFAULT '',
@@ -46,7 +46,7 @@ async function ensureTable(db) {
     privacy_notice_version TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'new',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )\`).run();
+  )`).run();
 }
 function validEmail(value) {
   return value.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -77,9 +77,9 @@ export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
     await ensureTable(env.DB);
     const id = "dyn_" + crypto.randomUUID().replaceAll("-", "");
     const consentAt = new Date().toISOString();
-    await env.DB.prepare(\`INSERT INTO dynasty_interest_leads
+    await env.DB.prepare(`INSERT INTO dynasty_interest_leads
       (id,name,organization,email,phone,interest_type,message,consent_at,privacy_notice_version)
-      VALUES(?,?,?,?,?,?,?,?,?)\`)
+      VALUES(?,?,?,?,?,?,?,?,?)`)
       .bind(id, name, organization, email, phone, interest, message, consentAt, NOTICE_VERSION).run();
 
     return json({ ok: true, reference: id, message: "Your request has been received. The private office will review it." }, 201);
@@ -90,8 +90,8 @@ export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
     if (!(await ownerAuthorized())) return json({ ok: false, error: "Unauthorized" }, 401);
     if (!env?.DB) return json({ ok: false, error: "Database unavailable" }, 503);
     await ensureTable(env.DB);
-    const rows = await env.DB.prepare(\`SELECT id,name,organization,email,phone,interest_type,message,status,created_at
-      FROM dynasty_interest_leads ORDER BY created_at DESC LIMIT 200\`).all();
+    const rows = await env.DB.prepare(`SELECT id,name,organization,email,phone,interest_type,message,status,created_at
+      FROM dynasty_interest_leads ORDER BY created_at DESC LIMIT 200`).all();
     return json({ ok: true, items: rows.results || [] });
   }
   return null;
