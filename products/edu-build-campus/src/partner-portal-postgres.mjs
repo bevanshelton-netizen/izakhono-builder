@@ -435,4 +435,50 @@ export class EduBuildPartnerPortalPostgres {
     });
   }
 
+
+  async transitionInstitutionalPartner({
+    tenantId, actorUserId, partnerId, nextStatus, reason,
+    agreementReference, agreementEvidenceKey, transitionedAt, allowedPreviousStatuses,
+  }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      await client.query('BEGIN');
+      try {
+        const current = await client.query(
+          `SELECT id, partner_status FROM edu_build.workplace_partners
+           WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+          [tenantId, partnerId],
+        );
+        const partner = current.rows?.[0];
+        if (!partner) throw new EduBuildDataError('Workplace partner was not found.', 404, 'PARTNER_NOT_FOUND');
+        if (!allowedPreviousStatuses.includes(partner.partner_status)) {
+          throw new EduBuildDataError('The workplace partner cannot move from its current status to the requested status.', 409, 'PARTNER_STATUS_TRANSITION_INVALID');
+        }
+        const result = await client.query(
+          `UPDATE edu_build.workplace_partners
+           SET partner_status=$3,
+               agreement_reference=CASE WHEN $3='approved' THEN $4 ELSE agreement_reference END,
+               agreement_evidence_key=CASE WHEN $3='approved' THEN $5 ELSE agreement_evidence_key END,
+               approved_by=CASE WHEN $3='approved' THEN $6 ELSE approved_by END,
+               approved_at=CASE WHEN $3='approved' THEN $7 ELSE approved_at END,
+               updated_at=$7
+           WHERE tenant_id=$1 AND id=$2
+           RETURNING id, partner_code, legal_name, partner_status, agreement_reference, approved_by, approved_at, updated_at`,
+          [tenantId, partnerId, nextStatus, agreementReference, agreementEvidenceKey, actorUserId, transitionedAt],
+        );
+        await client.query(
+          `INSERT INTO edu_build.audit_events
+             (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+           VALUES ($1,$2,$3,'workplace_partner',$4,$5::jsonb,$6)`,
+          [tenantId, actorUserId, 'workplace.partner_status_changed', partnerId,
+           JSON.stringify({ from: partner.partner_status, to: nextStatus, reason }), transitionedAt],
+        );
+        await client.query('COMMIT');
+        return result.rows?.[0];
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+  }
+
 }
