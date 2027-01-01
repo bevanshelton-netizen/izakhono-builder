@@ -4,15 +4,10 @@ export type RepositoryCheck = {
   detail: string;
 };
 
-const PREVIEW_SECRETS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'];
 
 function cleanSlug(value: unknown): string {
   const slug = String(value || 'izakhono-app').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
   return slug || 'izakhono-app';
-}
-
-function previewPrefix(slug: string): string {
-  return (`izk-${slug}`).slice(0, 48).replace(/-+$/g, '') || 'izk-preview';
 }
 
 function lines(values: string[]): string {
@@ -21,7 +16,6 @@ function lines(values: string[]): string {
 
 export function generatedRepositoryFiles(project: any): Record<string, string> {
   const slug = cleanSlug(project?.slug);
-  const prefix = previewPrefix(slug);
 
   const ci = lines([
     'name: IZAKHONO Generated App CI',
@@ -51,7 +45,7 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
   ]);
 
   const preview = lines([
-    'name: IZAKHONO Isolated Preview',
+    'name: IZAKHONO Internal Preview Validation',
     '',
     'on:',
     '  pull_request:',
@@ -61,12 +55,8 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
     'permissions:',
     '  contents: read',
     '',
-    'env:',
-    '  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}',
-    '  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
-    '',
     'jobs:',
-    '  preview:',
+    '  validate-private-preview-candidate:',
     '    runs-on: ubuntu-latest',
     '    steps:',
     '      - name: Checkout',
@@ -77,17 +67,10 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
     "          node-version: '22'",
     '      - name: Install dependencies',
     '        run: npm install --ignore-scripts --no-audit --no-fund',
-    '      - name: Validate preview candidate',
+    '      - name: Validate private preview candidate',
     '        run: npm run validate',
-    '      - name: Record credential gate',
-    "        if: ${{ env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' }}",
-    "        run: echo 'Provider preview is credential-gated. Configure the two repository secrets; no credential is ever generated into source.'",
-    '      - name: Deploy isolated pull-request preview',
-    "        if: ${{ github.event_name == 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}",
-    '        run: npx wrangler deploy --name "' + prefix + '-pr-${{ github.event.number }}"',
-    '      - name: Deploy isolated manual preview',
-    "        if: ${{ github.event_name == 'workflow_dispatch' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}",
-    '        run: npx wrangler deploy --name "' + prefix + '-manual"',
+    '      - name: Confirm no external deployment',
+    "        run: echo 'Validation only. The versioned preview remains in the private IZAKHONO Builder runtime; this workflow does not deploy to an external provider.'",
   ]);
 
   const contract = {
@@ -104,11 +87,12 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
     },
     preview: {
       builder_preview: 'versioned-technical-preview',
-      provider: 'cloudflare-worker',
-      workflow: '.github/workflows/izakhono-isolated-preview.yml',
+      provider: 'izakhono-internal',
+      workflow: '.github/workflows/izakhono-internal-preview.yml',
       isolated_per_pull_request: true,
-      provider_secrets: PREVIEW_SECRETS,
-      note: 'Provider credentials are repository secrets and are never generated into source.',
+      external_deployment: false,
+      provider_secrets: [],
+      note: 'Versioned technical previews remain in the private IZAKHONO Builder runtime. Generated repository workflows validate only and never deploy externally.',
     },
   };
 
@@ -125,7 +109,7 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
 
   return {
     '.github/workflows/izakhono-generated-ci.yml': ci,
-    '.github/workflows/izakhono-isolated-preview.yml': preview,
+    '.github/workflows/izakhono-internal-preview.yml': preview,
     '.izakhono.repository.json': JSON.stringify(contract, null, 2),
     '.gitignore': gitignore,
   };
@@ -133,7 +117,7 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
 
 export function validateRepositoryFiles(project: any, files: Record<string, string>): RepositoryCheck[] {
   const ci = String(files['.github/workflows/izakhono-generated-ci.yml'] || '');
-  const preview = String(files['.github/workflows/izakhono-isolated-preview.yml'] || '');
+  const preview = String(files['.github/workflows/izakhono-internal-preview.yml'] || '');
   const gitignore = String(files['.gitignore'] || '');
   let contract: any = {};
   try { contract = JSON.parse(String(files['.izakhono.repository.json'] || '')); } catch { contract = {}; }
@@ -155,14 +139,14 @@ export function validateRepositoryFiles(project: any, files: Record<string, stri
       detail: 'Generated repository has a least-privilege validation workflow.',
     },
     {
-      name: 'isolated_preview_workflow',
-      passed: preview.includes('pull_request:') && preview.includes('wrangler deploy --name') && preview.includes('-pr-${{ github.event.number }}'),
-      detail: 'Generated repository has an isolated pull-request preview workflow.',
+      name: 'internal_preview_validation_workflow',
+      passed: preview.includes('pull_request:') && preview.includes('npm run validate') && preview.includes('private IZAKHONO Builder runtime') && !preview.includes('wrangler deploy'),
+      detail: 'Generated repository validates pull-request previews without external deployment.',
     },
     {
-      name: 'safe_preview_trigger',
-      passed: !preview.includes('pull_request_target') && preview.includes('${{ secrets.CLOUDFLARE_API_TOKEN }}') && preview.includes('${{ secrets.CLOUDFLARE_ACCOUNT_ID }}'),
-      detail: 'Preview deployment uses repository secrets without pull_request_target.',
+      name: 'no_external_preview_credentials',
+      passed: !preview.includes('pull_request_target') && !preview.includes('CLOUDFLARE_') && !preview.includes('VERCEL_') && !preview.includes('wrangler deploy') && contract?.preview?.provider === 'izakhono-internal' && contract?.preview?.external_deployment === false && Array.isArray(contract?.preview?.provider_secrets) && contract.preview.provider_secrets.length === 0,
+      detail: 'Default preview path is IZAKHONO-internal and carries no external deployment credentials.',
     },
     {
       name: 'local_secret_exclusions',
@@ -182,8 +166,10 @@ export function repositoryAutomationCapabilities(env: any) {
     versioned_builder_preview: true,
     github_repository_publish: Boolean(owner && token && (kind === 'user' || kind === 'org')),
     github_owner_kind: owner ? kind : null,
-    provider_preview_workflow: true,
-    provider_preview_credentials_required: PREVIEW_SECRETS,
+    internal_preview: true,
+    internal_preview_storage: 'private-builder-runtime',
+    provider_preview_workflow: false,
+    provider_preview_credentials_required: [],
   };
 }
 
@@ -335,8 +321,10 @@ export async function publishGeneratedRepository(env: any, project: any, generat
       },
       generated_file_count: Object.keys(generated.files).length,
       provider_preview: {
-        workflow_generated: true,
-        repository_secrets_required: PREVIEW_SECRETS,
+        workflow_generated: false,
+        repository_secrets_required: [],
+        internal_preview: true,
+        delivery: 'private-builder-runtime',
       },
     };
   } catch (error: any) {
