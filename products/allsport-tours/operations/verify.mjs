@@ -12,6 +12,8 @@ assert.match(js,/credentials:\s*'same-origin'/);
 assert.match(js,/cache:\s*'no-store'/);
 assert.match(js,/accessToken\s*=\s*''/);
 assert.match(js,/pagehide/);
+assert.match(js,/Promise\.allSettled/);
+assert.match(js,/This section is not available to your assigned role/);
 assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB|document\.cookie|innerHTML/);
 assert.match(js,/api\('\/api\/admin\/owner-summary'\)/);
 assert.match(js,/api\('\/api\/admin\/suppliers'/);
