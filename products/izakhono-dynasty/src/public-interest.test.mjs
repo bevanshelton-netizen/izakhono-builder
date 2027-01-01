@@ -16,6 +16,7 @@ function mockDb() {
           };
         },
         async run() { calls.push({ sql, values: [] }); return { success: true }; },
+        async all() { return { results: [{ id: "dyn_test", name: "Demo" }] }; },
       };
     },
   };
