@@ -52,6 +52,11 @@ function validateAuditEvent(event: AuditEvent): void {
       throw new TypeError("Invalid FORTRESS recovery approval metadata");
     }
   }
+  if (event.action === "recovery:request" && event.outcome === "ALLOWED") {
+    if (!event.requestId || !event.requesterId || event.requesterId !== event.principalId) {
+      throw new TypeError("Allowed recovery request must bind its authenticated requester");
+    }
+  }
   if (event.action === "recovery:approve" && event.outcome === "ALLOWED") {
     if (!event.requestId || !event.requesterId || !event.approverId ||
         event.approverId !== event.principalId || event.requesterId === event.approverId) {
@@ -118,6 +123,25 @@ export function createPostgresRecoveryAuditStore(pool: FortressPgPool): Recovery
            event.resource, event.outcome, event.reason ?? null, event.evidenceDigest ?? null,
            event.requestId ?? null, event.requesterId ?? null, event.approverId ?? null],
         );
+      });
+    },
+
+    async hasRequestedRecovery(input): Promise<boolean> {
+      if (!input || !nonBlank(input.requestId, 256) || !nonBlank(input.tenantId, 256) ||
+          !nonBlank(input.resource, 1024) || !nonBlank(input.requesterId, 256)) {
+        throw new TypeError("Invalid FORTRESS recovery request lookup");
+      }
+      return withTenant(input.tenantId, async client => {
+        const result = await client.query<{ requested: boolean }>(
+          "SELECT EXISTS (" +
+          "SELECT 1 FROM fortress_recovery_audit_events " +
+          "WHERE tenant_id = $1 AND request_id = $2 AND resource = $3 " +
+          "AND requester_id = $4 AND principal_id = $4 " +
+          "AND action = 'recovery:request' AND outcome = 'ALLOWED'" +
+          ") AS requested",
+          [input.tenantId, input.requestId, input.resource, input.requesterId],
+        );
+        return result.rows[0]?.requested === true;
       });
     },
 
