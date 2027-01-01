@@ -93,6 +93,27 @@ assert.equal(mismatchAudit?.expectedAmountMinor, 14900);
 assert.equal(mismatchAudit?.observedAmountMinor, 14899);
 assert.match(mismatchAudit?.reason ?? '', /does not match/);
 
+
+const auditFailureOrder = await collection.createInstruction({
+  externalTransactionId: 'ORDER-FNB-AUDIT',
+  amountMinor: 5000,
+  currency: 'ZAR',
+  paymentReference: 'ORDER-FNB-AUDIT',
+});
+const auditFailureRecord = record({ transactionId: 'FNB-TXN-AUDIT-FAIL', reference: 'ORDER-FNB-AUDIT', amountMinor: 5000 });
+const failingAuditStore = {
+  async getByExternalTransactionId() { return undefined; },
+  async save() { throw new Error('audit database temporarily unavailable'); },
+};
+const auditFailureResult = await new FnbDirectCollection(store, accountConfig, reader([auditFailureRecord]), failingAuditStore).reconcileFromBank(window);
+assert.match(auditFailureResult.manualReview[0]?.reason ?? '', /Verified credit audit persistence failed/);
+assert.equal(auditFailureResult.verified.length, 0);
+assert.equal((await store.getByExternalTransactionId('ORDER-FNB-AUDIT'))?.status, 'paid');
+const recoveredAuditStore = new MemoryReconciliationStore();
+const auditRecovery = await new FnbDirectCollection(store, accountConfig, reader([auditFailureRecord]), recoveredAuditStore).reconcileFromBank(window);
+assert.equal(auditRecovery.verified[0]?.status, 'already_paid');
+assert.equal((await recoveredAuditStore.getByExternalTransactionId('FNB-TXN-AUDIT-FAIL'))?.matched, true);
+
 const duplicate = await collectionWith([record()]).reconcileFromBank(window);
 assert.equal(duplicate.verified[0]?.status, 'already_paid');
 const secondTxn = await collectionWith([record({ transactionId: 'FNB-TXN-SECOND' })]).reconcileFromBank(window);
