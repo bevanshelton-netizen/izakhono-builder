@@ -23,3 +23,16 @@ test('HOST route contract keeps scripts and styles same-origin without unsafe-in
   assert.doesNotMatch(contract, /unsafe-inline/);
   assert.match(contract, /frame-ancestors 'none'/);
 });
+
+
+test('partner invitation removes the bearer token from the URL immediately', async () => {
+  const source = await readFile(new URL('../web/partner-invite.js', import.meta.url), 'utf8');
+  const tokenRead = source.indexOf("const token = fragment.get('token');");
+  const scrub = source.indexOf("history.replaceState(null, '', location.pathname + location.search);");
+  const claimHandler = source.indexOf("acceptButton.addEventListener('click'");
+  assert.ok(tokenRead >= 0, 'invitation token must be read from the fragment');
+  assert.ok(scrub > tokenRead && scrub < claimHandler, 'URL fragment must be scrubbed before any user action or network request');
+  assert.match(source, /credentials:\s*'same-origin'/, 'claim request must use same-origin credentials');
+  assert.match(source, /cache:\s*'no-store'/, 'claim request must not be cached');
+  assert.doesNotMatch(source, /localStorage|sessionStorage/, 'bearer token must not be persisted in browser storage');
+});
