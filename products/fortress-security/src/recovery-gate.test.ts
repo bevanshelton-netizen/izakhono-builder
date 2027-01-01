@@ -58,6 +58,12 @@ const approvedResult = await gate.authorize({
 });
 assert.equal(approvedResult.auditEvent.outcome, "ALLOWED");
 
+await assert.rejects(gate.authorize({
+  principal: viewer, tenantId: "tenant-a", action: "execute",
+  resource, requestId, requesterId: analyst.id, approverId: owner.id,
+}), /lacks recovery:execute/);
+assert.equal(events.at(-1)?.outcome, "DENIED");
+
 const executed = await gate.authorize({
   principal: owner, tenantId: "tenant-a", action: "execute",
   resource, requestId, requesterId: analyst.id, approverId: owner.id,
@@ -70,11 +76,7 @@ await assert.rejects(gate.authorize({
   resource, requestId, requesterId: analyst.id, approverId: owner.id,
 }), /unused persisted matching approval/);
 
-await assert.rejects(gate.authorize({
-  principal: viewer, tenantId: "tenant-a", action: "execute",
-  resource, requestId, requesterId: analyst.id, approverId: owner.id,
-}), /authenticated approver/);
-assert.equal(events.at(-1)?.outcome, "DENIED");
+
 
 await assert.rejects(gate.authorize({
   principal: owner, tenantId: "tenant-b", action: "read",
