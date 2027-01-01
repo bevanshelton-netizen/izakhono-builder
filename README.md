@@ -84,7 +84,7 @@ The system-wide rule is **NODE01 IS SOFTWARE**. NODE01 is a stable logical softw
 
 ## FounderOS — Portfolio Operating System
 
-FounderOS is the shared founder-intelligence, portfolio-governance and execution layer for the IZAKHONO alternative business universe. It preserves independent legal entities, customer records, financial books, intellectual property and permissions while providing one founder command environment. The architecture baseline and rollout gates are documented in [FounderOS — Portfolio Operating System](docs/FOUNDEROS-PORTFOLIO-OPERATING-SYSTEM.md).
+FounderOS is the shared founder-intelligence, portfolio-governance and execution layer for the IZAKHONO alternative business universe. It preserves independent legal entities, customer records, financial books, intellectual property and permissions while providing one founder command environment. The architecture baseline and rollout gates are documented in [FounderOS — Portfolio Operating System](docs/FOUNDEROS-PORTFOLIO-OPERATING-SYSTEM.md). The initial read-only infrastructure assessment is recorded in [FounderOS — Discovery Baseline](docs/FOUNDEROS-DISCOVERY-BASELINE-2027-01-01.md).
 
 FounderOS is owned-first, mobile-first and evidence-gated. It uses IZAKHONO-native identity, Builder, HOST, FORTRESS and workflow capabilities where available; external providers remain optional and replaceable.
 
