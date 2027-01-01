@@ -14,6 +14,10 @@ test("JSON storage remains available for local development and writes atomically
     const lead = { id: "lead-test", campaign: "test", consent: true };
     await store.writeLeads([lead]);
     assert.deepEqual(await store.readLeads(), [lead]);
+    await store.recordAuditEvent({ action: "test.created", resource_type: "lead", resource_id: lead.id });
+    const audit = JSON.parse(await fs.readFile(path.join(dataDir, "audit-events.json"), "utf8"));
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].action, "test.created");
     assert.equal(store.mode, "json");
   } finally {
     await fs.rm(dataDir, { recursive: true, force: true });
@@ -81,4 +85,29 @@ test("PostgreSQL settlement locks the order and records the sale in one transact
     externalTransactionId: "tx-1", paylinkId: "link-1", eventId: "rev-2", recordedAt: "2027-01-01T00:01:00.000Z"
   });
   assert.deepEqual(second, { found: true, duplicate: true });
+});
+
+test("JSON payment callback is idempotent and writes a minimal audit event", async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "izakhono-payment-"));
+  try {
+    const store = await createGrowthStore({ mode: "json", dataDir });
+    await store.writeIkOrders([{
+      id: "order-1", property: "kora", offer: "Ticket", amount_minor: 12000, currency: "ZAR",
+      external_transaction_id: "tx-1", paylink_id: "link-1", status: "pending"
+    }]);
+    const first = await store.recordVerifiedPayment({
+      externalTransactionId: "tx-1", paylinkId: "link-1", eventId: "rev-1", recordedAt: "2027-01-01T00:00:00.000Z"
+    });
+    const second = await store.recordVerifiedPayment({
+      externalTransactionId: "tx-1", paylinkId: "link-1", eventId: "rev-2", recordedAt: "2027-01-01T00:01:00.000Z"
+    });
+    assert.equal(first.found, true);
+    assert.equal(first.duplicate, false);
+    assert.equal(second.duplicate, true);
+    assert.equal((await store.readRevenueEvents()).length, 1);
+    const audit = JSON.parse(await fs.readFile(path.join(dataDir, "audit-events.json"), "utf8"));
+    assert.equal(audit.length, 2);
+  } finally {
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
 });
