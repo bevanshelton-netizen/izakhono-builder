@@ -92,10 +92,10 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
         outcome: failure ? "DENIED" : "ALLOWED",
         ...(failure ? { reason: failure.message } : {}),
         ...(input.evidenceDigest ? { evidenceDigest: input.evidenceDigest } : {}),
-        ...(input.requestId ? { requestId: input.requestId } : {}),
-        ...(input.requesterId ? { requesterId: input.requesterId } : {}),
+        ...(input.requestId && input.requestId === input.requestId.trim() ? { requestId: input.requestId } : {}),
+        ...(input.requesterId && input.requesterId === input.requesterId.trim() ? { requesterId: input.requesterId } : {}),
         ...(input.action === "approve" && !failure ? { approverId: input.principal.id } : {}),
-        ...(input.action === "execute" && input.approverId ? { approverId: input.approverId } : {}),
+        ...(input.action === "execute" && input.approverId && input.approverId === input.approverId.trim() ? { approverId: input.approverId } : {}),
       });
       // Fail closed: a permission is never granted if its audit event cannot be persisted.
       await auditStore.append(auditEvent);
