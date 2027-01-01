@@ -19,6 +19,8 @@ export interface FulfillmentStore {
   create(job: FulfillmentJob): Promise<FulfillmentJob>;
   getByPaymentIntent(paymentIntentId: string): Promise<FulfillmentJob | undefined>;
   update(id: string, patch: Partial<FulfillmentJob>): Promise<FulfillmentJob>;
+  /** Atomically claim a queued or failed job; only one worker may win. */
+  claim(id: string): Promise<FulfillmentJob | undefined>;
 }
 
 export class MemoryFulfillmentStore implements FulfillmentStore {
@@ -32,6 +34,13 @@ export class MemoryFulfillmentStore implements FulfillmentStore {
   async getByPaymentIntent(paymentIntentId: string): Promise<FulfillmentJob | undefined> {
     const job = [...this.jobs.values()].find((item) => item.paymentIntentId === paymentIntentId);
     return job ? { ...job } : undefined;
+  }
+  async claim(id: string): Promise<FulfillmentJob | undefined> {
+    const current = this.jobs.get(id);
+    if (!current || (current.status !== 'queued' && current.status !== 'failed')) return undefined;
+    const updated = { ...current, status: 'running' as const, attempts: current.attempts + 1, updatedAt: new Date().toISOString() };
+    this.jobs.set(id, updated);
+    return { ...updated };
   }
   async update(id: string, patch: Partial<FulfillmentJob>): Promise<FulfillmentJob> {
     const current = this.jobs.get(id);
@@ -51,7 +60,7 @@ export interface PaymentFulfillmentConfig { merchantId: string; serviceId: strin
 export class PaymentFulfillment {
   constructor(private readonly store: FulfillmentStore, private readonly provisioner: ProvisionerHandler) {}
   async enqueue(payment: PaymentIntent, config: PaymentFulfillmentConfig): Promise<FulfillmentJob> {
-    if (payment.status !== 'paid') throw new Error('Only paid payments can be fulfilled');
+    if (payment.status !== 'paid' || !payment.provider?.trim()) throw new Error('Only durably recorded paid payments with a provider identity can be fulfilled');
     if (!config.merchantId.trim() || !config.serviceId.trim()) throw new Error('Merchant and service IDs are required');
     const existing = await this.store.getByPaymentIntent(payment.id);
     if (existing) return existing;
@@ -59,7 +68,14 @@ export class PaymentFulfillment {
     return this.store.create({ id: `fulfill_${crypto.randomUUID()}`, paymentIntentId: payment.id, merchantId: config.merchantId, serviceId: config.serviceId, status: 'queued', attempts: 0, createdAt: now, updatedAt: now });
   }
   async execute(job: FulfillmentJob, payment: PaymentIntent): Promise<FulfillmentJob> {
-    const running = await this.store.update(job.id, { status: 'running', attempts: job.attempts + 1 });
+    if (payment.id !== job.paymentIntentId) throw new Error('Fulfillment payment does not match the queued payment intent');
+    if (payment.status !== 'paid' || !payment.provider?.trim()) throw new Error('Only durably recorded paid payments with a provider identity can be fulfilled');
+    const running = await this.store.claim(job.id);
+    if (!running) {
+      const current = await this.store.getByPaymentIntent(job.paymentIntentId);
+      if (current) return current;
+      throw new Error('Fulfillment job is unavailable or has already been claimed');
+    }
     try {
       await this.provisioner.provision({ job: running, payment });
       return this.store.update(job.id, { status: 'completed', lastError: undefined });
