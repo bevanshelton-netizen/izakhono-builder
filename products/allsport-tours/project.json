@@ -1,0 +1,42 @@
+{
+  "schema": "izakhono.application-project/v1",
+  "name": "ALLSPORT TOURS",
+  "slug": "allsport-tours",
+  "operator": "IZAKHONO AFRICA (PTY) LTD",
+  "trading_name": "ALLSPORT TOURS",
+  "project_status": "BUILT_SOURCE_PREVIEW_PENDING_VALIDATION",
+  "build_context": "apps/allsport-tours",
+  "entrypoint": "index.html",
+  "runtime": {
+    "target": "IZAKHONO HOST",
+    "policy": "owned-first-externally-reversible",
+    "logical_software_identity": "NODE01",
+    "runtime_identity_is_not_infrastructure": true,
+    "public_route": "NOT_YET_VERIFIED"
+  },
+  "services": {
+    "hosting": {"provider": "IZAKHONO HOST", "activation": "evidence-gated"},
+    "database": {"provider": "IZAKHONO PostgreSQL", "required_for_public_preview": false, "required_for_operations": true},
+    "object_storage": {"provider": "IZAKHONO-owned MinIO-compatible storage", "required_for_public_preview": false, "required_for_traveller_documents": true},
+    "cache_and_jobs": {"provider": "IZAKHONO Valkey", "required_for_public_preview": false},
+    "edge_and_tls": {"provider": "IZAKHONO EDGE / Caddy", "activation": "evidence-gated"},
+    "dns": {"provider": "IZAKHONO authoritative DNS", "activation": "evidence-gated"},
+    "identity_and_policy": {"provider": "FORTRESS / GUARDIAN", "activation": "required_before_customer_accounts"},
+    "payments": {"provider": "iKhokha", "enabled": false, "reason": "Merchant/API/webhook/refund/reconciliation acceptance pending"},
+    "email": {"provider": "IZAKHONO MAIL", "activation": "evidence-gated"}
+  },
+  "delivery": {
+    "preview_required": true,
+    "custom_domain_required_for_live": true,
+    "rollback_required": true,
+    "backup_and_restore_evidence_required": true,
+    "public_live_requires_end_to_end_acceptance": true
+  },
+  "external_dependencies": [],
+  "commercial_guardrails": {
+    "company_registration": "PENDING_OWNER_CONFIRMATION",
+    "supplier_authority": "WRITTEN_EVIDENCE_REQUIRED",
+    "customer_payments": "DISABLED",
+    "bookable_inventory": "DISABLED_UNTIL_ALL_GATES_PASS"
+  }
+}
