@@ -78,8 +78,8 @@ export class FnbDirectCollection {
     for (const [name, value] of Object.entries(account)) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`FNB account configuration is missing ${name}`);
     }
-    if (!/^\\d{6,20}$/.test(account.accountNumber)) throw new Error('FNB account number configuration is invalid');
-    if (!/^\\d{6}$/.test(account.branchCode)) throw new Error('FNB branch code must contain six digits');
+    if (!/^\d{6,20}$/.test(account.accountNumber)) throw new Error('FNB account number configuration is invalid');
+    if (!/^\d{6}$/.test(account.branchCode)) throw new Error('FNB branch code must contain six digits');
   }
 
   async createInstruction(input: {
@@ -136,7 +136,7 @@ export class FnbDirectCollection {
     reader: FnbTransactionHistoryReader,
     window: FnbReconciliationWindow,
   ): Promise<FnbReconciliationResult> {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(window.fromDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(window.toDate) || window.fromDate > window.toDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(window.fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(window.toDate) || window.fromDate > window.toDate) {
       throw new Error('FNB transaction-history date window is invalid');
     }
     const records = await reader.readTransactions({
