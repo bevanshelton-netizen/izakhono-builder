@@ -72,7 +72,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON fortress_recovery_audit_events FROM PUBLIC;
 CREATE OR REPLACE FUNCTION fortress_recovery_approval_validate()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF NEW.action = 'recovery:approve' AND NEW.outcome = 'ALLOWED' AND NOT EXISTS (
     SELECT 1 FROM fortress_recovery_audit_events
@@ -88,7 +88,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS fortress_recovery_approval_requires_request ON fortress_recovery_audit_events;
 CREATE TRIGGER fortress_recovery_approval_requires_request
