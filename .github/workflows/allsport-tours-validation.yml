@@ -1,0 +1,29 @@
+name: ALLSPORT TOURS source validation
+
+on:
+  push:
+    branches:
+      - build/allsport-tours-foundation
+    paths:
+      - "apps/allsport-tours/**"
+      - "products/allsport-tours/**"
+      - ".github/workflows/allsport-tours-validation.yml"
+  pull_request:
+    paths:
+      - "apps/allsport-tours/**"
+      - "products/allsport-tours/**"
+      - ".github/workflows/allsport-tours-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate static preview and owned-first project policy
+        run: node apps/allsport-tours/verify.mjs
