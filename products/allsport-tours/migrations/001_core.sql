@@ -247,9 +247,11 @@ BEGIN
     END IF;
 
     IF NOT EXISTS (
-      SELECT 1 FROM package_release_gates
-      WHERE package_id = NEW.id AND gate_key = 'owner_approval' AND gate_state = 'passed'
-        AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL
+      SELECT 1 FROM package_release_gates g
+      JOIN principal_roles pr ON pr.principal_id = g.reviewer_id
+      JOIN app_roles r ON r.id = pr.role_id AND r.role_key = 'OWNER'
+      WHERE g.package_id = NEW.id AND g.gate_key = 'owner_approval' AND g.gate_state = 'passed'
+        AND g.reviewer_id = NEW.release_approved_by AND g.reviewed_at IS NOT NULL
     ) THEN
       RAISE EXCEPTION 'Package % cannot become BOOKABLE without recorded owner approval', NEW.id
         USING ERRCODE = 'check_violation';
@@ -276,7 +278,8 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
       RAISE EXCEPTION 'Release gates for BOOKABLE package % cannot be deleted; withdraw package first', target_package_id
         USING ERRCODE = 'check_violation';
-    ELSIF NEW.gate_state NOT IN ('passed','not_applicable') OR
+    ELSIF NEW.package_id <> OLD.package_id OR NEW.gate_key <> OLD.gate_key OR
+          NEW.gate_state NOT IN ('passed','not_applicable') OR
           NEW.evidence_reference IS NULL OR NEW.reviewer_id IS NULL OR NEW.reviewed_at IS NULL THEN
       RAISE EXCEPTION 'Release gates for BOOKABLE package % cannot be weakened; withdraw package first', target_package_id
         USING ERRCODE = 'check_violation';
