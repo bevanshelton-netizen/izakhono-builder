@@ -67,11 +67,13 @@ Risk register, control owners, regulatory obligations, incidents, audit trail, d
 The initial adoption scope includes, at minimum, the following portfolio families. This is a planning register, not a claim that every named venture is active, incorporated, connected or technically integrated.
 
 - **IZAKHONO and infrastructure:** IZAKHONO AFRICA, IZAKHONO Infrastructure, IZAKHONO One, Builder/THOR, PROVISIONER, HOST, DEPLOYER, FORTRESS, GUARDIAN, FABRIC, EDGE and related platform services.
-- **Finance and business services:** NEXTRADEFINX, FAISReady, DOXA-SURE, PAY/SEND, CashFlow Guardian, LeadPilot and Skills-to-Income.
-- **Media, entertainment and IP:** KORA, K-VIBEZ, Allegro Vibez, IZA-TV, publishing, music and content initiatives.
+- **Finance and business services:** IZAKHONO BUSINESS GROWTH, NEXTRADEFINX, FAISReady, DOXA-SURE, PAY/SEND, CashFlow Guardian, LeadPilot and Skills-to-Income.
+- **Media, entertainment and IP:** KORA, YHVH, K-VIBEZ, Allegro Vibez, IZA-TV, publishing, music, books and content initiatives, including THE BUSINESS OF MUSIC and other publishing programmes.
 - **Mobility and industry:** Shelton Motor Corporation, SHELTON S1 and related vehicle programmes, SheltonAir, FleetShield, Free Bird Agri-Quip and Classique Furniture.
 - **Education and development:** Edu-Build Institute / ECD360, StudyPal, Matric Rewrite Academy and Kingdom Business House.
-- **Other ventures and programmes:** ARTWORK, Work, Connect and any further ventures entered into the canonical registry.
+- **Consumer products and commerce:** IZAKHONO GoodLife and related verified natural-products and commerce initiatives.
+- **Travel, sport and experiences:** AllSport Tours and related sports-travel programmes.
+- **Other ventures and programmes:** ARTWORK, Work, Connect and any further ventures entered into the canonical registry. Conditional, dormant or excluded projects must retain their explicit status and must not appear as active operating businesses.
 
 Each entry must be verified and classified before activation: legal entity, division, brand, product, project, proposed venture, dormant venture or retired initiative. The registry must record known ownership boundaries. For example, Edu-Build Institute Shelton Campuses is separately owned and must not be represented as an IZAKHONO-owned subsidiary.
 
