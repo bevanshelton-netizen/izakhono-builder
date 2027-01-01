@@ -3,64 +3,82 @@ import { createFortressRecoveryGate } from "./recovery-gate.js";
 import type { AuditEvent } from "./audit-log.js";
 
 const events: AuditEvent[] = [];
-const gate = createFortressRecoveryGate({ async append(event) { events.push(event); } });
+const approved = new Map<string, { tenantId: string; resource: string; requesterId: string; approverId: string }>();
+const gate = createFortressRecoveryGate({
+  async append(event) {
+    events.push(event);
+    if (event.action === "recovery:approve" && event.outcome === "ALLOWED") {
+      const requestId = event.resource.split("|")[0];
+      approved.set(requestId, { tenantId: event.tenantId, resource: event.resource, requesterId: "analyst-1", approverId: event.principalId });
+    }
+  },
+  async hasApprovedRequest(input) {
+    const stored = approved.get(input.requestId);
+    return !!stored && stored.tenantId === input.tenantId &&
+      stored.resource === input.resource && stored.requesterId === input.requesterId &&
+      stored.approverId === input.approverId;
+  },
+});
 const owner = { id: "owner-1", tenantId: "tenant-a", role: "OWNER" as const, active: true };
 const analyst = { id: "analyst-1", tenantId: "tenant-a", role: "ANALYST" as const, active: true };
 const viewer = { id: "viewer-1", tenantId: "tenant-a", role: "VIEWER" as const, active: true };
+const requestId = "request-123";
+const resource = requestId + "|recovery-point:abc";
 
 const requested = await gate.authorize({
   principal: analyst, tenantId: "tenant-a", action: "request",
-  resource: "recovery-point:abc", evidenceDigest: "a".repeat(64),
+  resource, evidenceDigest: "a".repeat(64),
 });
 assert.equal(requested.authorized, true);
 assert.equal(requested.auditEvent.outcome, "ALLOWED");
 
-await assert.rejects(
-  gate.authorize({
-    principal: analyst, tenantId: "tenant-a", action: "approve",
-    resource: "recovery-point:abc", requesterId: analyst.id,
-  }),
-  /distinct reviewer/,
-);
+// A caller cannot invent an approver identity.
+await assert.rejects(gate.authorize({
+  principal: owner, tenantId: "tenant-a", action: "approve",
+  resource, requestId, requesterId: analyst.id, approverId: "other-owner",
+}), /authenticated principal/);
 assert.equal(events.at(-1)?.outcome, "DENIED");
 
-const approved = await gate.authorize({
+// No execution is permitted before a matching approval is durably recorded.
+await assert.rejects(gate.authorize({
+  principal: owner, tenantId: "tenant-a", action: "execute",
+  resource: "request-unapproved|recovery-point:abc", requestId: "request-unapproved",
+  requesterId: analyst.id, approverId: owner.id,
+}), /persisted matching approval/);
+assert.equal(events.at(-1)?.outcome, "DENIED");
+
+const approvedResult = await gate.authorize({
   principal: owner, tenantId: "tenant-a", action: "approve",
-  resource: "recovery-point:abc", requesterId: analyst.id,
+  resource, requestId, requesterId: analyst.id,
 });
-assert.equal(approved.auditEvent.outcome, "ALLOWED");
+assert.equal(approvedResult.auditEvent.outcome, "ALLOWED");
 
 const executed = await gate.authorize({
   principal: owner, tenantId: "tenant-a", action: "execute",
-  resource: "recovery-point:abc", requesterId: analyst.id, approverId: owner.id,
+  resource, requestId, requesterId: analyst.id, approverId: owner.id,
 });
 assert.equal(executed.auditEvent.outcome, "ALLOWED");
 
-await assert.rejects(
-  gate.authorize({
-    principal: viewer, tenantId: "tenant-a", action: "execute",
-    resource: "recovery-point:abc", requesterId: analyst.id, approverId: owner.id,
-  }),
-  /lacks recovery:execute/,
-);
+await assert.rejects(gate.authorize({
+  principal: viewer, tenantId: "tenant-a", action: "execute",
+  resource, requestId, requesterId: analyst.id, approverId: owner.id,
+}), /lacks recovery:execute/);
 assert.equal(events.at(-1)?.outcome, "DENIED");
 
-await assert.rejects(
-  gate.authorize({
-    principal: owner, tenantId: "tenant-b", action: "read",
-    resource: "recovery-point:abc",
-  }),
-  /cross-tenant/,
-);
+await assert.rejects(gate.authorize({
+  principal: owner, tenantId: "tenant-b", action: "read",
+  resource,
+}), /cross-tenant/);
 assert.equal(events.at(-1)?.outcome, "DENIED");
 
-const failingGate = createFortressRecoveryGate({ async append() { throw new Error("audit unavailable"); } });
-await assert.rejects(
-  failingGate.authorize({
-    principal: owner, tenantId: "tenant-a", action: "read",
-    resource: "recovery-point:abc",
-  }),
-  /audit unavailable/,
-);
+const failingGate = createFortressRecoveryGate({
+  async append() { throw new Error("audit unavailable"); },
+  async hasApprovedRequest() { return true; },
+});
+await assert.rejects(failingGate.authorize({
+  principal: owner, tenantId: "tenant-a", action: "read",
+  resource,
+}), /audit unavailable/);
 
+assert.throws(() => createFortressRecoveryGate({ async append() {} } as never), /hasApprovedRequest/);
 console.log("FORTRESS recovery gate tests: PASS");
