@@ -758,11 +758,20 @@ export class EduBuildPostgres {
           [tenantId, courseId],
         ),
         client.query(
-          `SELECT id, assignment_code, title, assignment_status, due_at,
-                  max_score, max_attempts, moderation_required
-           FROM edu_build.assignments
-           WHERE tenant_id = $1 AND course_id = $2
-           ORDER BY assignment_code`,
+          `SELECT a.id, a.assignment_code, a.title, a.assignment_status, a.due_at,
+                  a.max_score, a.max_attempts, a.moderation_required,
+                  COALESCE((
+                    SELECT json_agg(json_build_object(
+                      'id', rc.id, 'criterion_code', rc.criterion_code, 'title', rc.title,
+                      'description', rc.description, 'max_points', rc.max_points,
+                      'sort_order', rc.sort_order
+                    ) ORDER BY rc.sort_order, rc.criterion_code)
+                    FROM edu_build.assessment_rubric_criteria rc
+                    WHERE rc.tenant_id = a.tenant_id AND rc.assignment_id = a.id
+                  ), '[]'::json) AS rubric_criteria
+           FROM edu_build.assignments a
+           WHERE a.tenant_id = $1 AND a.course_id = $2
+           ORDER BY a.assignment_code`,
           [tenantId, courseId],
         ),
         client.query(
