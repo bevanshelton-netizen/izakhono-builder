@@ -33,6 +33,10 @@ const PERMISSIONS: Record<RecoveryAction, string> = {
   execute: "recovery:execute",
 };
 
+function isRecoveryAction(value: unknown): value is RecoveryAction {
+  return typeof value === "string" && Object.hasOwn(PERMISSIONS, value);
+}
+
 export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
   if (!auditStore || typeof auditStore.append !== "function" ||
       typeof auditStore.hasApprovedRequest !== "function") {
@@ -41,8 +45,11 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
 
   return Object.freeze({
     async authorize(input: RecoveryAuthorizationInput): Promise<{ authorized: true; auditEvent: AuditEvent }> {
-      if (!input || !input.principal || !input.tenantId || !input.resource) {
-        throw new TypeError("principal, tenantId and resource are required");
+      if (!input || typeof input !== "object" || !input.principal ||
+          typeof input.tenantId !== "string" || !input.tenantId.trim() ||
+          typeof input.resource !== "string" || !input.resource.trim() ||
+          !isRecoveryAction(input.action)) {
+        throw new TypeError("valid principal, tenantId, action and resource are required");
       }
       let failure: Error | undefined;
       try {
