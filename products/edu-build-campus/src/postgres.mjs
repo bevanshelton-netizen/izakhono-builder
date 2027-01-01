@@ -1291,11 +1291,12 @@ export class EduBuildPostgres {
         [tenantId, submission.assignment_id],
       );
       let finalScore = score;
+      let byId = new Map();
       if (criteria.rows?.length) {
         if (!Array.isArray(rubricMarks) || rubricMarks.length !== criteria.rows.length) {
           throw new EduBuildDataError('Every rubric criterion must be marked exactly once.', 400, 'RUBRIC_MARKS_REQUIRED');
         }
-        const byId = new Map(rubricMarks.map((mark) => [mark.criterionId, mark]));
+        byId = new Map(rubricMarks.map((mark) => [mark.criterionId, mark]));
         if (byId.size !== criteria.rows.length || criteria.rows.some((criterion) => !byId.has(criterion.id))) {
           throw new EduBuildDataError('Rubric marks do not match the assignment criteria.', 400, 'RUBRIC_MARKS_INVALID');
         }
