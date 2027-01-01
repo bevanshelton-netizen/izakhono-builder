@@ -251,3 +251,56 @@ export async function registerInstitutionalPartner({
     createdAt: clock().toISOString(),
   });
 }
+
+const PARTNER_TRANSITIONS = Object.freeze({
+  due_diligence: new Set(['prospective']),
+  approved: new Set(['due_diligence']),
+  suspended: new Set(['approved']),
+  inactive: new Set(['prospective','due_diligence','suspended']),
+});
+
+export async function transitionInstitutionalPartner({
+  principal, tenantId, partnerId, nextStatus, reason = null,
+  agreementReference = null, agreementEvidenceKey = null,
+  repository, verifyAgreementEvidence, clock = () => new Date(),
+}) {
+  scope(principal, tenantId, 'partner:manage:organisations');
+  requireRepository(repository, 'transitionInstitutionalPartner');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(partnerId || ''))) {
+    throw new EduBuildPartnerPortalError('A valid partner organisation identifier is required.', 400, 'PARTNER_ID_INVALID');
+  }
+  if (!Object.hasOwn(PARTNER_TRANSITIONS, nextStatus)) {
+    throw new EduBuildPartnerPortalError('The requested partner status is not supported.', 400, 'PARTNER_STATUS_INVALID');
+  }
+  if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 1000) {
+    throw new EduBuildPartnerPortalError('A review reason of up to 1,000 characters is required.', 400, 'PARTNER_REVIEW_REASON_REQUIRED');
+  }
+  if (nextStatus === 'approved') {
+    if (typeof agreementReference !== 'string' || !agreementReference.trim() || agreementReference.trim().length > 120) {
+      throw new EduBuildPartnerPortalError('A signed agreement reference is required for approval.', 400, 'PARTNER_AGREEMENT_REFERENCE_REQUIRED');
+    }
+    const expectedPrefix = 'edu-build/' + tenantId + '/';
+    if (typeof agreementEvidenceKey !== 'string' || !agreementEvidenceKey.startsWith(expectedPrefix)
+      || agreementEvidenceKey.length > 512 || agreementEvidenceKey.includes('..')
+      || agreementEvidenceKey.includes('\\')) {
+      throw new EduBuildPartnerPortalError('A tenant-scoped private agreement evidence key is required.', 400, 'PARTNER_AGREEMENT_EVIDENCE_INVALID');
+    }
+    if (typeof verifyAgreementEvidence !== 'function') {
+      throw new EduBuildPartnerPortalError('Private evidence verification is not connected; partner approval remains blocked.', 503, 'PARTNER_EVIDENCE_VERIFIER_UNAVAILABLE');
+    }
+    const verified = await verifyAgreementEvidence({
+      tenantId, objectKey: agreementEvidenceKey, purpose: 'workplace-partner-agreement',
+    });
+    if (verified?.verified !== true || verified?.malwareScanStatus !== 'clean' || verified?.private !== true) {
+      throw new EduBuildPartnerPortalError('The signed agreement evidence has not passed private-storage and malware verification.', 409, 'PARTNER_AGREEMENT_EVIDENCE_UNVERIFIED');
+    }
+  } else if (agreementReference !== null || agreementEvidenceKey !== null) {
+    throw new EduBuildPartnerPortalError('Agreement evidence fields are accepted only when approving a partner.', 400, 'PARTNER_EVIDENCE_UNEXPECTED');
+  }
+  return repository.transitionInstitutionalPartner({
+    tenantId, actorUserId: principal.userId, partnerId, nextStatus,
+    reason: reason.trim(), agreementReference: agreementReference?.trim() ?? null,
+    agreementEvidenceKey, transitionedAt: clock().toISOString(),
+    allowedPreviousStatuses: [...PARTNER_TRANSITIONS[nextStatus]],
+  });
+}
