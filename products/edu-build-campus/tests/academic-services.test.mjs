@@ -212,3 +212,72 @@ test('cohort membership activation binds the enrolment and programme to the stud
   assert.match(query.sql, /e\.student_id = cm\.student_id/);
   assert.match(query.sql, /e\.programme_id = c\.programme_id/);
 });
+
+
+test('rubric criteria are limited to the assignment maximum and require assigned academic authority', async () => {
+  const { client, calls } = makeClient((sql) => {
+    if (sql.includes('SELECT a.id, a.max_score')) return { rows: [{ id: 'assignment-1', max_score: 100, assignment_status: 'draft' }] };
+    if (sql.includes('SELECT COALESCE(SUM(max_points)')) return { rows: [{ total: 60 }] };
+    if (sql.includes('INSERT INTO edu_build.assessment_rubric_criteria')) {
+      return { rows: [{ id: 'criterion-2', criterion_code: 'C2', title: 'Analysis', max_points: 40 }] };
+    }
+    return { rows: [] };
+  });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const criterion = await db.createAssessmentRubricCriterion({
+    tenantId: TENANT, actorUserId: 'lecturer-1', assignmentId: 'assignment-1',
+    criterionCode: 'C2', title: 'Analysis', maxPoints: 40, sortOrder: 2,
+  });
+  assert.equal(criterion.id, 'criterion-2');
+  const insert = calls.find((call) => call.sql.includes('INSERT INTO edu_build.assessment_rubric_criteria'));
+  assert.deepEqual(insert.values, [TENANT, 'assignment-1', 'C2', 'Analysis', null, 40, 2]);
+  assert.match(calls.find((call) => call.sql.includes('SELECT a.id, a.max_score')).sql, /assignment_role = 'lecturer'/);
+});
+
+test('rubric marking stores each criterion mark and derives the audited total in one transaction', async () => {
+  const { client, calls } = makeClient((sql) => {
+    if (sql.includes('SELECT s.id, s.assignment_id, a.max_score')) {
+      return { rows: [{ id: 'submission-1', assignment_id: 'assignment-1', max_score: 100 }] };
+    }
+    if (sql.includes('SELECT id, max_points FROM edu_build.assessment_rubric_criteria')) {
+      return { rows: [{ id: 'criterion-1', max_points: 40 }, { id: 'criterion-2', max_points: 60 }] };
+    }
+    if (sql.includes('UPDATE edu_build.assessment_submissions')) {
+      return { rows: [{ id: 'submission-1', submission_status: 'marked', score: 75 }] };
+    }
+    return { rows: [] };
+  });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  const result = await db.markAssessmentSubmission({
+    tenantId: TENANT, actorUserId: 'assessor-1', submissionId: 'submission-1',
+    score: 75, feedback: 'Good work.',
+    rubricMarks: [
+      { criterionId: 'criterion-1', pointsAwarded: 30, feedback: 'Sound approach.' },
+      { criterionId: 'criterion-2', pointsAwarded: 45, feedback: 'Good evidence.' },
+    ],
+  });
+  assert.equal(result.score, 75);
+  const inserts = calls.filter((call) => call.sql.includes('INSERT INTO edu_build.assessment_rubric_marks'));
+  assert.equal(inserts.length, 2);
+  assert.deepEqual(inserts[0].values, [TENANT, 'submission-1', 'criterion-1', 30, 'Sound approach.', 'assessor-1']);
+  assert.deepEqual(inserts[1].values, [TENANT, 'submission-1', 'criterion-2', 45, 'Good evidence.', 'assessor-1']);
+  assert.equal(calls.some((call) => call.sql.includes('assessment.marked')), true);
+});
+
+test('rubric marking rejects a total that differs from the criterion marks before writing results', async () => {
+  const { client, calls } = makeClient((sql) => {
+    if (sql.includes('SELECT s.id, s.assignment_id, a.max_score')) {
+      return { rows: [{ id: 'submission-1', assignment_id: 'assignment-1', max_score: 100 }] };
+    }
+    if (sql.includes('SELECT id, max_points FROM edu_build.assessment_rubric_criteria')) {
+      return { rows: [{ id: 'criterion-1', max_points: 100 }] };
+    }
+    return { rows: [] };
+  });
+  const db = new EduBuildPostgres({ async connect() { return client; } });
+  await assert.rejects(db.markAssessmentSubmission({
+    tenantId: TENANT, actorUserId: 'assessor-1', submissionId: 'submission-1',
+    score: 80, rubricMarks: [{ criterionId: 'criterion-1', pointsAwarded: 70 }],
+  }), /Overall score must equal the sum of rubric marks/);
+  assert.equal(calls.some((call) => call.sql.includes('INSERT INTO edu_build.assessment_rubric_marks')), false);
+});
