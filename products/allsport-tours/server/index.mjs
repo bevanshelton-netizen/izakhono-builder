@@ -206,7 +206,7 @@ async function handle(req,res){
   }
   if(req.method==='GET'&&contributionMatch){
    const user=auth(req,['OWNER','ADMIN','OPERATIONS','FINANCE','READ_ONLY']);if(!uuid.test(contributionMatch[1]))throw Object.assign(new Error('Invalid booking id.'),{status:400,code:'invalid_id'});
-   const result=await withTenant(user,c=>c.query('SELECT gc.id,gc.contributor_name,gc.contributor_email,gc.amount_due_minor,gc.due_at,gc.status,COALESCE(sum(pl.amount_minor) FILTER(WHERE pl.status=\\'SETTLED\\'),0)::bigint AS settled_minor FROM group_contributions gc LEFT JOIN payment_ledger pl ON pl.contribution_id=gc.id WHERE gc.booking_id=$1 GROUP BY gc.id ORDER BY gc.created_at',[contributionMatch[1]]));
+   const result=await withTenant(user,c=>c.query(`SELECT gc.id,gc.contributor_name,gc.contributor_email,gc.amount_due_minor,gc.due_at,gc.status,COALESCE(sum(pl.amount_minor) FILTER(WHERE pl.status='SETTLED'),0)::bigint AS settled_minor FROM group_contributions gc LEFT JOIN payment_ledger pl ON pl.contribution_id=gc.id WHERE gc.booking_id=$1 GROUP BY gc.id ORDER BY gc.created_at`,[contributionMatch[1]]));
    return json(res,200,{contributions:result.rows},id);
   }
   if(req.method==='POST'&&url.pathname==='/api/admin/visa-cases'){
