@@ -283,6 +283,19 @@ function renderCourseActions(root, course, modules, assignments, cohorts) {
     const row = node('div', 'staff-lesson-row');
     row.append(node('span', '', assignment.title + ' · ' + assignment.assignment_code));
     row.append(node('small', 'student-status-pill', assignment.assignment_status));
+    const rubricCriteria = Array.isArray(assignment.rubric_criteria) ? assignment.rubric_criteria : [];
+    if (rubricCriteria.length) {
+      const rubricList = node('div', 'staff-rubric-summary');
+      rubricList.append(node('strong', '', 'Rubric criteria'));
+      for (const criterion of rubricCriteria) {
+        rubricList.append(node('p', '', criterion.criterion_code + ' · ' + criterion.title + ' — ' + criterion.max_points + ' points'));
+      }
+      const rubricTotal = rubricCriteria.reduce((sum, criterion) => sum + Number(criterion.max_points), 0);
+      rubricList.append(node('small', 'staff-role-note', 'Rubric maximum: ' + rubricTotal + ' / ' + assignment.max_score));
+      row.append(rubricList);
+    } else {
+      row.append(node('small', 'staff-role-note', 'No rubric configured; total-score marking will be used.'));
+    }
     if (canAuthor() && ['draft','review'].includes(assignment.assignment_status)) {
       const rubricForm = formWithFields('staff-form staff-nested-form', [
         field('Criterion code', 'criterion_code', '', 'text', true),
