@@ -52,3 +52,34 @@ CREATE TRIGGER fortress_recovery_audit_immutable
   FOR EACH ROW EXECUTE FUNCTION fortress_recovery_audit_reject_mutation();
 
 REVOKE UPDATE, DELETE, TRUNCATE ON fortress_recovery_audit_events FROM PUBLIC;
+
+-- A successful approval is single-use. The unique scope key makes consumption
+-- atomic under concurrent execution attempts; the referenced approval remains immutable.
+CREATE TABLE IF NOT EXISTS fortress_recovery_approval_consumptions (
+  approval_event_id TEXT NOT NULL REFERENCES fortress_recovery_audit_events(id),
+  tenant_id TEXT NOT NULL CHECK (char_length(tenant_id) BETWEEN 1 AND 256),
+  request_id TEXT NOT NULL CHECK (char_length(request_id) BETWEEN 1 AND 256),
+  resource TEXT NOT NULL CHECK (char_length(resource) BETWEEN 1 AND 1024),
+  requester_id TEXT NOT NULL CHECK (char_length(requester_id) BETWEEN 1 AND 256),
+  approver_id TEXT NOT NULL CHECK (char_length(approver_id) BETWEEN 1 AND 256),
+  consumed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (approval_event_id),
+  UNIQUE (tenant_id, request_id, resource, requester_id, approver_id),
+  CHECK (requester_id <> approver_id)
+);
+
+ALTER TABLE fortress_recovery_approval_consumptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fortress_recovery_approval_consumptions FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS fortress_recovery_consumption_tenant_scope ON fortress_recovery_approval_consumptions;
+CREATE POLICY fortress_recovery_consumption_tenant_scope
+  ON fortress_recovery_approval_consumptions
+  USING (tenant_id = NULLIF(current_setting('app.fortress_tenant_id', true), ''))
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.fortress_tenant_id', true), ''));
+
+DROP TRIGGER IF EXISTS fortress_recovery_consumption_immutable ON fortress_recovery_approval_consumptions;
+CREATE TRIGGER fortress_recovery_consumption_immutable
+  BEFORE UPDATE OR DELETE ON fortress_recovery_approval_consumptions
+  FOR EACH ROW EXECUTE FUNCTION fortress_recovery_audit_reject_mutation();
+
+REVOKE UPDATE, DELETE, TRUNCATE ON fortress_recovery_approval_consumptions FROM PUBLIC;
