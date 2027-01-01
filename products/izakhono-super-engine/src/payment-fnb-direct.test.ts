@@ -54,6 +54,14 @@ const reader = (records: FnbTransactionHistoryRecord[]): FnbTransactionHistoryRe
   },
 });
 const collectionWith = (records: FnbTransactionHistoryRecord[]) => new FnbDirectCollection(store, accountConfig, reader(records));
+let ledgerProcessAttempts = 0;
+const trustedProcessor = { async recordPaid(payment: import('./payment-core.js').PaymentIntent) {
+  assert.equal(payment.status, 'paid');
+  assert.equal(payment.provider, FNB_DIRECT_PROVIDER);
+  ledgerProcessAttempts++;
+} };
+const collectionWithProcessor = (records: FnbTransactionHistoryRecord[]) =>
+  new FnbDirectCollection(store, accountConfig, reader(records), undefined, trustedProcessor);
 const window = { fromDate: '2026-12-31', toDate: '2026-12-31' };
 await assert.rejects(
   () => collection.reconcileFromBank(window),
@@ -97,7 +105,8 @@ bus.subscribe('provisioning', async (message) => {
   assert.equal((message.payload as { paymentIntentId: string }).paymentIntentId, confirmed.verified[0]?.payment.id);
   paidEvents++;
 });
-const replayDispatch = await collectionWith([record()]).reconcileAndPublish(window, bus);
+await assert.rejects(() => collectionWith([record()]).reconcileAndPublish(window, bus), /Trusted FNB paid-payment processor is not configured/);
+const replayDispatch = await collectionWithProcessor([record()]).reconcileAndPublish(window, bus);
 assert.equal(replayDispatch.verified[0]?.status, 'already_paid');
 assert.equal(paidEvents, 1);
 let deliveryAttempts = 0;
@@ -107,12 +116,13 @@ retryBus.subscribe('provisioning', async () => {
   if (deliveryAttempts === 1) throw new Error('temporary fulfillment bus failure');
 });
 await assert.rejects(
-  () => collectionWith([record()]).reconcileAndPublish(window, retryBus),
+  () => collectionWithProcessor([record()]).reconcileAndPublish(window, retryBus),
   /temporary fulfillment bus failure/,
 );
-const recoveredDispatch = await collectionWith([record()]).reconcileAndPublish(window, retryBus);
+const recoveredDispatch = await collectionWithProcessor([record()]).reconcileAndPublish(window, retryBus);
 assert.equal(recoveredDispatch.verified[0]?.status, 'already_paid');
 assert.equal(deliveryAttempts, 2);
+assert.equal(ledgerProcessAttempts, 3); // initial dispatch, bus-failure retry, and successful replay
 
 assert.throws(
   () => createPaymentPaidMessage(created.payment),
