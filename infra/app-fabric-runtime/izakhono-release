@@ -86,17 +86,20 @@ umask 077
 
 SOURCE_TARBALL="$WORK_ROOT/source.tar.gz"
 SOURCE_DIR="$WORK_ROOT/source"
-if [ ! -d "$SOURCE_DIR" ]; then
-  rm -rf "$SOURCE_DIR"
-  mkdir -p "$SOURCE_DIR"
-  curl -fsSL "https://github.com/$REPO/archive/$REVISION.tar.gz" -o "$SOURCE_TARBALL"
-  tar -xzf "$SOURCE_TARBALL" -C "$WORK_ROOT"
-  EXTRACTED="$(find "$WORK_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$(basename "${REPO#*/}")-*" | head -1)"
+SOURCE_MARKER="$SOURCE_DIR/.izakhono-source-ready"
+if [ ! -f "$SOURCE_MARKER" ] || [ "$(cat "$SOURCE_MARKER" 2>/dev/null || true)" != "$REVISION" ]; then
+  rm -rf "$SOURCE_DIR" "$WORK_ROOT/source.extract" "$WORK_ROOT/source.new"
+  mkdir -p "$WORK_ROOT/source.extract" "$WORK_ROOT/source.new"
+  curl -fsSL --retry 3 --retry-all-errors "https://github.com/$REPO/archive/$REVISION.tar.gz" -o "$SOURCE_TARBALL"
+  tar -xzf "$SOURCE_TARBALL" -C "$WORK_ROOT/source.extract"
+  EXTRACTED="$(find "$WORK_ROOT/source.extract" -mindepth 1 -maxdepth 1 -type d -name "$(basename "${REPO#*/}")-*" -print -quit)"
   [ -n "$EXTRACTED" ] || { echo '[FAIL] source archive extraction failed.' >&2; exit 6; }
-  mv "$EXTRACTED"/* "$SOURCE_DIR"/
-  mv "$EXTRACTED"/.[!.]* "$SOURCE_DIR"/ 2>/dev/null || true
-  rmdir "$EXTRACTED"
+  cp -a "$EXTRACTED/." "$WORK_ROOT/source.new/"
+  printf '%s\\n' "$REVISION" > "$WORK_ROOT/source.new/.izakhono-source-ready"
+  mv "$WORK_ROOT/source.new" "$SOURCE_DIR"
+  rm -rf "$WORK_ROOT/source.extract"
 fi
+[ "$(cat "$SOURCE_MARKER")" = "$REVISION" ] || { echo '[FAIL] source revision marker mismatch.' >&2; exit 6; }
 
 [ -f "$SOURCE_DIR/scripts/izakhono/production-cutover.sh" ] || {
   echo '[FAIL] application production cutover script is missing at the requested revision.' >&2
