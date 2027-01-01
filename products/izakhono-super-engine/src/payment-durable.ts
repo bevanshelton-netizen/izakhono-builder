@@ -65,6 +65,21 @@ export class SupabaseFulfillmentStore extends SupabaseRestStore implements Fulfi
     return rows[0] ? fromFulfillmentRow(rows[0]) : undefined;
   }
 
+  async claim(id: string): Promise<FulfillmentJob | undefined> {
+    const response = await this.request(`${this.restUrl}?id=eq.${encodeURIComponent(id)}&status=in.(queued,failed)`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ status: 'running', updated_at: new Date().toISOString() }),
+    });
+    const rows = await response.json() as FulfillmentRow[];
+    if (!rows[0]) return undefined;
+    // Increment from the persisted value rather than trusting a caller's stale job.
+    const claimed = await this.request(`${this.restUrl}?id=eq.${encodeURIComponent(id)}&select=*`, { method: 'GET' });
+    const latest = await claimed.json() as FulfillmentRow[];
+    if (!latest[0]) throw new Error(`Claimed fulfillment job disappeared: ${id}`);
+    return fromFulfillmentRow(latest[0]);
+  }
+
   async update(id: string, patch: Partial<FulfillmentJob>): Promise<FulfillmentJob> {
     const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (patch.paymentIntentId !== undefined) payload.payment_intent_id = patch.paymentIntentId;
