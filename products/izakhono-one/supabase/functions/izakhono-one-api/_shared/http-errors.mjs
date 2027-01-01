@@ -1,5 +1,8 @@
 const SAFE_ERRORS = new Map([
   ["owner_authentication_required", { status: 401, code: "AUTHENTICATION_REQUIRED", message: "A valid owner session is required." }],
+  ["Owner token or verified Supabase session required.", { status: 401, code: "AUTHENTICATION_REQUIRED", message: "A valid owner session is required." }],
+  ["Invalid IZAKHONO ONE token.", { status: 401, code: "AUTHENTICATION_REQUIRED", message: "A valid owner session is required." }],
+  ["Growth admin permission required.", { status: 403, code: "PERMISSION_REQUIRED", message: "You do not have permission to perform this action." }],
   ["owner_email_verification_required", { status: 403, code: "EMAIL_VERIFICATION_REQUIRED", message: "Verify the owner email address before continuing." }],
   ["owner_account_link_requires_existing_owner_credential", { status: 409, code: "OWNER_LINK_REQUIRED", message: "The existing owner credential is required to link this account." }],
   ["owner_credential_email_mismatch", { status: 403, code: "OWNER_IDENTITY_MISMATCH", message: "The verified email does not match the existing owner account." }],
