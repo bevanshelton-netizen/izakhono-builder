@@ -24,6 +24,20 @@ CREATE TABLE app_roles (
   description text NOT NULL
 );
 
+
+INSERT INTO app_roles (id, role_key, description) VALUES
+  ('10000000-0000-4000-8000-000000000001','OWNER','Portfolio owner with final commercial and release authority'),
+  ('10000000-0000-4000-8000-000000000002','OPERATIONS_ADMIN','Manages operational workflows and approved configuration'),
+  ('10000000-0000-4000-8000-000000000003','TRAVEL_CONSULTANT','Qualifies enquiries and prepares customer proposals'),
+  ('10000000-0000-4000-8000-000000000004','SUPPLIER_REVIEWER','Reviews supplier evidence and rights documentation'),
+  ('10000000-0000-4000-8000-000000000005','FINANCE','Reviews costing, settlements, refunds and reconciliation'),
+  ('10000000-0000-4000-8000-000000000006','CUSTOMER_SUPPORT','Handles customer communication and support cases'),
+  ('10000000-0000-4000-8000-000000000007','SAFETY_OFFICER','Manages traveller safety and incident escalation'),
+  ('10000000-0000-4000-8000-000000000008','CONTENT_EDITOR','Maintains approved public content'),
+  ('10000000-0000-4000-8000-000000000009','SUPPLIER_USER','Accesses only the supplier organisation and assigned records'),
+  ('10000000-0000-4000-8000-000000000010','CUSTOMER','Accesses own traveller and booking records'),
+  ('10000000-0000-4000-8000-000000000011','GROUP_ORGANISER','Manages own group invitations and contribution information');
+
 CREATE TABLE principal_roles (
   principal_id uuid NOT NULL REFERENCES app_principals(id) ON DELETE CASCADE,
   role_id uuid NOT NULL REFERENCES app_roles(id) ON DELETE RESTRICT,
