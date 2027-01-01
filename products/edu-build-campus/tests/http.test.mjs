@@ -1139,3 +1139,31 @@ test('staff rubric API creates criteria only through a same-origin authorised re
   }));
   assert.equal(crossOrigin.status, 403);
 });
+
+test('partner status transition route requires same-origin and strict review fields', async () => {
+  let input;
+  const api = createEduBuildApi({
+    tenantId: 'tenant-a', database: {},
+    verifier: { async verifySession() { return { active: true, subjectId: 'subject-a', sessionId: 'session-a', tenantId: 'tenant-a', expiresAt: '2027-01-02T00:00:00.000Z' }; } },
+    directory: { async findByIdentity() { return { id: 'admin-a', tenantId: 'tenant-a', identitySubject: 'subject-a', accountStatus: 'active', role: 'administrator' }; } },
+    services: { async transitionInstitutionalPartner(value) { input = value; return { id: value.partnerId, partner_status: value.nextStatus }; } },
+  });
+  const url = 'https://campus.example/api/edu-build/v1/staff/partners/11111111-1111-4111-8111-111111111111/status';
+  const blocked = await api(new Request(url, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+    body: JSON.stringify({ status: 'due_diligence', reason: 'Review started' }),
+  }));
+  assert.equal(blocked.status, 403);
+  const accepted = await api(new Request(url, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://campus.example' },
+    body: JSON.stringify({ status: 'due_diligence', reason: 'Review started' }),
+  }));
+  assert.equal(accepted.status, 200);
+  assert.equal(input.nextStatus, 'due_diligence');
+  assert.equal(input.reason, 'Review started');
+  const extra = await api(new Request(url, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://campus.example' },
+    body: JSON.stringify({ status: 'due_diligence', reason: 'Review started', arbitrary: 'ignored?' }),
+  }));
+  assert.equal(extra.status, 400);
+});
