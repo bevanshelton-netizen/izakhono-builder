@@ -304,3 +304,37 @@ export async function transitionInstitutionalPartner({
     allowedPreviousStatuses: [...PARTNER_TRANSITIONS[nextStatus]],
   });
 }
+
+export async function listInstitutionalPartnerSites({ principal, tenantId, repository }) {
+  scope(principal, tenantId, 'partner:review:sites');
+  requireRepository(repository, 'listInstitutionalPartnerSites');
+  return repository.listInstitutionalPartnerSites({ tenantId, actorUserId: principal.userId });
+}
+
+const SITE_TRANSITIONS = Object.freeze({
+  under_review: new Set(['proposed']),
+  approved: new Set(['under_review']),
+  suspended: new Set(['approved']),
+  closed: new Set(['suspended']),
+});
+
+export async function transitionInstitutionalPartnerSite({
+  principal, tenantId, siteId, nextStatus, reason, repository, clock = () => new Date(),
+}) {
+  scope(principal, tenantId, 'partner:review:sites');
+  requireRepository(repository, 'transitionInstitutionalPartnerSite');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(siteId || ''))) {
+    throw new EduBuildPartnerPortalError('A valid workplace site identifier is required.', 400, 'PARTNER_SITE_ID_INVALID');
+  }
+  if (!Object.hasOwn(SITE_TRANSITIONS, nextStatus)) {
+    throw new EduBuildPartnerPortalError('The requested workplace site status is not supported.', 400, 'PARTNER_SITE_STATUS_INVALID');
+  }
+  if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 1000) {
+    throw new EduBuildPartnerPortalError('A site review reason of up to 1,000 characters is required.', 400, 'PARTNER_SITE_REVIEW_REASON_REQUIRED');
+  }
+  return repository.transitionInstitutionalPartnerSite({
+    tenantId, actorUserId: principal.userId, siteId, nextStatus,
+    reason: reason.trim(), reviewedAt: clock().toISOString(),
+    allowedPreviousStatuses: [...SITE_TRANSITIONS[nextStatus]],
+  });
+}
