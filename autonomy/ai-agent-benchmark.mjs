@@ -18,7 +18,7 @@ const benchmarkConcurrency = Number.isInteger(requestedConcurrency) ? Math.max(1
 
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\\n');
+  fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 }
 
 function runScenario(concurrency, label, repetition) {
