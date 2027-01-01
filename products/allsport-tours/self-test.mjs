@@ -11,6 +11,7 @@ const architecture = read('business/architecture.md');
 const migration = read('migrations/0002_operational_security.sql');
 const publicMigration = read('migrations/0003_public_catalogue.sql');
 const api = read('server/index.mjs');
+const privacyPage = read('public/privacy.html');
 const html = read('public/index.html');
 
 assert.equal(brief.product, 'ALLSPORT TOURS');
@@ -35,6 +36,9 @@ assert.match(publicMigration, /WITH CHECK \(tenant_id = current_setting\('app\.t
 assert.match(api, /async function withPublicTenant\(tenantId,fn\)/);
 assert.match(api, /set_config\('app\.tenant_id',\$1,true\)/);
 assert.match(api, /withPublicTenant\(env\.ALLSPORT_TENANT_ID/);
+assert.match(api, /ALLSPORT_PRIVACY_NOTICE_VERSION/);
+assert.match(api, /privacy_notice_acknowledged/);
+assert.match(privacyPage, /DRAFT — OWNER REVIEW REQUIRED/);
 assert.match(html, /ALLSPORT TOURS/);
 assert.match(html, /expression of interest/i);
 assert.match(html, /No booking is created and no payment is collected/);
