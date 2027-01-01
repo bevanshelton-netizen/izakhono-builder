@@ -46,14 +46,25 @@ printf '%s' "$REGISTRY" | grep -Eq '^[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)*$' || { 
 for cmd in curl tar docker jq; do command -v "$cmd" >/dev/null 2>&1 || { echo "[FAIL] $cmd is required." >&2; exit 4; }; done
 docker buildx version >/dev/null 2>&1 || { echo '[FAIL] Docker Buildx is required.' >&2; exit 4; }
 
-jq -e --arg url "$PUBLIC_URL" '
+# Resolve protected inputs before changing into the downloaded application source tree.
+CONTRACT="$(readlink -f "$CONTRACT")"
+BINDING="$(readlink -f "$BINDING")"
+DEPLOY_ADAPTER="$(readlink -f "$DEPLOY_ADAPTER")"
+ADAPTER_MODE="$(stat -c '%a' "$DEPLOY_ADAPTER")"
+[[ "$ADAPTER_MODE" =~ ^[0-7]{3,4}$ ]] || { echo '[FAIL] cannot verify deploy-adapter permissions.' >&2; exit 5; }
+(( (8#$ADAPTER_MODE & 0022) == 0 )) || { echo '[FAIL] deploy adapter must not be group/world writable.' >&2; exit 5; }
+
+jq -e --arg url "$PUBLIC_URL" --arg app "$APP" '
+  .application == $app and
   .identity_type == "software-runtime" and
   .ownership == "izakhono-owned" and
   .production_claim == "NOT_YET_PUBLIC" and
   .public_url == $url
-' "$CONTRACT" >/dev/null || { echo '[FAIL] release contract identity, ownership or approved public URL is invalid.' >&2; exit 5; }
+' "$CONTRACT" >/dev/null || { echo '[FAIL] release contract application, identity, ownership or approved public URL is invalid.' >&2; exit 5; }
 
-jq -e --arg url "$PUBLIC_URL" '
+jq -e --arg url "$PUBLIC_URL" --arg app "$APP" --arg registry "$REGISTRY" '
+  .application == $app and
+  .oci_registry == $registry and
   .schema == "izakhono.runtime-binding/v1" and
   .logical_node_id == "NODE01" and
   .identity_type == "software-runtime" and
