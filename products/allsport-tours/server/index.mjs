@@ -173,6 +173,46 @@ async function handle(req,res){
     return c.query('UPDATE packages SET status=$1,approved_by=CASE WHEN $1=\'BOOKABLE\' THEN $2 ELSE approved_by END,approved_at=CASE WHEN $1=\'BOOKABLE\' THEN now() ELSE approved_at END,bookable_at=CASE WHEN $1=\'BOOKABLE\' THEN now() ELSE bookable_at END,updated_at=now() WHERE id=$3 RETURNING id,status',[body.to,user.actorId,packageMatch[1]]);
    });return json(res,200,{package:result.rows[0]},id);
   }
+  if(req.method==='POST'&&url.pathname==='/api/admin/groups'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['name']);
+   const result=await withTenant(user,c=>c.query('INSERT INTO travel_groups(tenant_id,name,organiser_customer_id,target_size) VALUES($1,$2,$3,$4) RETURNING id,name,target_size',[user.tenantId,String(body.name).slice(0,160),body.organiser_customer_id||null,body.target_size||null]));
+   return json(res,201,{group:result.rows[0]},id);
+  }
+  const contributionMatch=url.pathname.match(/^\/api\/admin\/bookings\/([0-9a-f-]+)\/contributions$/i);
+  if(req.method==='POST'&&contributionMatch){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','FINANCE']);if(!uuid.test(contributionMatch[1]))throw Object.assign(new Error('Invalid booking id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['contributor_name','amount_due_minor']);
+   if(!Number.isSafeInteger(body.amount_due_minor)||body.amount_due_minor<=0)throw Object.assign(new Error('Contribution must be a positive integer minor-unit amount.'),{status:400,code:'invalid_amount'});
+   const result=await withTenant(user,async c=>{
+    const booking=await c.query('SELECT id,total_minor FROM bookings WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[contributionMatch[1],user.tenantId]);if(!booking.rowCount)throw Object.assign(new Error('Booking not found.'),{status:404,code:'not_found'});
+    const sum=await c.query("SELECT COALESCE(sum(amount_due_minor),0)::bigint AS allocated FROM group_contributions WHERE booking_id=$1 AND status<>'REFUNDED'",[contributionMatch[1]]);
+    if(Number(sum.rows[0].allocated)+body.amount_due_minor>Number(booking.rows[0].total_minor))throw Object.assign(new Error('Group contributions cannot exceed the booking total.'),{status:409,code:'allocation_exceeds_booking'});
+    return c.query("INSERT INTO group_contributions(booking_id,contributor_name,contributor_email,amount_due_minor,due_at) VALUES($1,$2,$3,$4,$5) RETURNING id,contributor_name,amount_due_minor,due_at,status",[contributionMatch[1],String(body.contributor_name).slice(0,160),String(body.contributor_email||'').slice(0,254),body.amount_due_minor,body.due_at||null]);
+   });return json(res,201,{contribution:result.rows[0]},id);
+  }
+  if(req.method==='GET'&&contributionMatch){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','FINANCE','READ_ONLY']);if(!uuid.test(contributionMatch[1]))throw Object.assign(new Error('Invalid booking id.'),{status:400,code:'invalid_id'});
+   const result=await withTenant(user,c=>c.query('SELECT gc.id,gc.contributor_name,gc.contributor_email,gc.amount_due_minor,gc.due_at,gc.status,COALESCE(sum(pl.amount_minor) FILTER(WHERE pl.status=\\'SETTLED\\'),0)::bigint AS settled_minor FROM group_contributions gc LEFT JOIN payment_ledger pl ON pl.contribution_id=gc.id WHERE gc.booking_id=$1 GROUP BY gc.id ORDER BY gc.created_at',[contributionMatch[1]]));
+   return json(res,200,{contributions:result.rows},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/visa-cases'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPORT']);const body=await readJson(req);required(body,['booking_id','traveller_customer_id','destination_country']);
+   if(!uuid.test(body.booking_id)||!uuid.test(body.traveller_customer_id))throw Object.assign(new Error('Invalid booking or traveller reference.'),{status:400,code:'invalid_id'});
+   const result=await withTenant(user,async c=>{
+    const booking=await c.query('SELECT id FROM bookings WHERE id=$1 AND tenant_id=$2',[body.booking_id,user.tenantId]);if(!booking.rowCount)throw Object.assign(new Error('Booking not found.'),{status:404,code:'not_found'});
+    const customer=await c.query('SELECT id FROM customers WHERE id=$1 AND tenant_id=$2',[body.traveller_customer_id,user.tenantId]);if(!customer.rowCount)throw Object.assign(new Error('Traveller not found.'),{status:404,code:'traveller_not_found'});
+    return c.query("INSERT INTO visa_cases(booking_id,traveller_customer_id,destination_country,passport_country,travel_date,disclaimer_acknowledged_at,assigned_to) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,status,destination_country,travel_date",[body.booking_id,body.traveller_customer_id,String(body.destination_country).slice(0,2).toUpperCase(),String(body.passport_country||'').slice(0,2).toUpperCase(),body.travel_date||null,body.disclaimer_acknowledged?new Date():null,user.actorId]);
+   });return json(res,201,{visaCase:result.rows[0],advisory:'Administrative document support only. Visa decisions are made by official authorities.'},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/incidents'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPORT']);const body=await readJson(req);required(body,['booking_id','severity','incident_type','description','occurred_at']);
+   if(!uuid.test(body.booking_id))throw Object.assign(new Error('Invalid booking id.'),{status:400,code:'invalid_id'});
+   if(!['LOW','MEDIUM','HIGH','CRITICAL'].includes(body.severity))throw Object.assign(new Error('Invalid incident severity.'),{status:400,code:'invalid_severity'});
+   const result=await withTenant(user,async c=>{
+    const booking=await c.query('SELECT id FROM bookings WHERE id=$1 AND tenant_id=$2',[body.booking_id,user.tenantId]);if(!booking.rowCount)throw Object.assign(new Error('Booking not found.'),{status:404,code:'not_found'});
+    return c.query('INSERT INTO traveller_incidents(booking_id,severity,incident_type,description,occurred_at,response_owner) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,severity,incident_type,occurred_at',[body.booking_id,body.severity,String(body.incident_type).slice(0,100),String(body.description).slice(0,4000),body.occurred_at,user.actorId]);
+   });return json(res,201,{incident:result.rows[0]},id);
+  }
   if(req.method==='GET'&&url.pathname==='/api/admin/owner-summary'){
    const user=auth(req,['OWNER','ADMIN','FINANCE','READ_ONLY']);const result=await withTenant(user,c=>c.query("SELECT (SELECT count(*)::int FROM suppliers WHERE tenant_id=$1) suppliers,(SELECT count(*)::int FROM packages WHERE tenant_id=$1) packages,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1) bookings,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1 AND status='CONFIRMED') confirmed_bookings",( [user.tenantId] )));
    return json(res,200,{summary:result.rows[0]},id);
