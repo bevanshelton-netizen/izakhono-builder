@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AuditEvent } from "./audit-log.js";
 import type { RecoveryAuditStore } from "./recovery-gate.js";
 
@@ -31,6 +32,14 @@ function validateAuditEvent(event: AuditEvent): void {
       !["ALLOWED", "DENIED"].includes(event.outcome) ||
       !Number.isFinite(Date.parse(event.occurredAt))) {
     throw new TypeError("Invalid FORTRESS recovery audit event");
+  }
+  const { id, occurredAt, ...payload } = event;
+  const expectedId = createHash("sha256")
+    .update(JSON.stringify({ ...payload, occurredAt }))
+    .digest("hex")
+    .slice(0, 24);
+  if (id !== expectedId) {
+    throw new TypeError("FORTRESS audit event integrity check failed");
   }
   if (event.reason !== undefined && !nonBlank(event.reason, 1000)) {
     throw new TypeError("Invalid FORTRESS audit reason");
