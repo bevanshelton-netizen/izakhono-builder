@@ -44,7 +44,7 @@ export async function runJarvisSupervisor(env = process.env, worker = runJarvisW
         status: "failed",
         claimed: false,
         agent_id: agentId,
-        error: String(error instanceof Error ? error.message : error).replace(/[\\r\\n\\t]+/g, " ").slice(0, 1000),
+        error: String(error instanceof Error ? error.message : error).replace(/[\r\n\t]+/g, " ").slice(0, 1000),
       };
     }
   });
