@@ -808,6 +808,47 @@ async function loadPartnerOrganisationOperations() {
   }
 }
 
+async function loadInstitutionalPartnerSites() {
+  const section = document.querySelector('#partner-site-review-operations');
+  if (!section) return;
+  section.hidden = false;
+  const root = document.querySelector('#staff-partner-site-register');
+  root.replaceChildren();
+  try {
+    const data = await requestJson('/staff/partner-sites');
+    const sites = data.sites ?? [];
+    if (!sites.length) {
+      root.append(node('p', 'student-empty', 'No workplace sites are awaiting or recorded for review.'));
+      return;
+    }
+    for (const site of sites) {
+      const card = node('article', 'staff-service-card');
+      card.append(
+        node('h3', '', site.site_name),
+        node('p', '', [site.partner_name, site.partner_code].filter(Boolean).join(' · ')),
+        node('p', '', [site.address_line, site.locality, site.province, site.postal_code].filter(Boolean).join(', ')),
+        node('span', 'student-status-pill', String(site.site_status || 'proposed').replaceAll('_', ' ')),
+      );
+      const transition = (status, label) => button(label, async () => {
+        const reason = window.prompt('Record the institutional review reason for this site:');
+        if (!reason?.trim()) return;
+        await requestJson('/staff/partner-sites/' + encodeURIComponent(site.id) + '/status', {
+          method: 'POST', body: JSON.stringify({ status, reason }),
+        });
+        showMessage('Workplace site status updated.');
+        await loadInstitutionalPartnerSites();
+      });
+      if (site.site_status === 'proposed') card.append(transition('under_review', 'Begin site review'));
+      if (site.site_status === 'under_review') card.append(transition('approved', 'Approve site'));
+      if (site.site_status === 'approved') card.append(transition('suspended', 'Suspend site'));
+      if (site.site_status === 'suspended') card.append(transition('closed', 'Close site'));
+      root.append(card);
+    }
+  } catch (error) {
+    root.replaceChildren(node('p', 'student-empty', error.message || 'The workplace site register is unavailable.'));
+  }
+}
+
 async function loadPartnerMembershipOperations() {
   const section = document.querySelector('#partner-membership-operations');
   if (!section) return;
@@ -918,6 +959,7 @@ async function loadStaffWorkspace() {
     const tasks = [];
     if (['admissions_officer','registrar','administrator'].includes(principal.role)) tasks.push(loadAdmissionsOperations());
     if (['administrator','programme_manager','quality_assurance'].includes(principal.role)) tasks.push(loadPartnerOrganisationOperations());
+    if (['administrator','programme_manager','quality_assurance'].includes(principal.role)) tasks.push(loadInstitutionalPartnerSites());
     if (['administrator','programme_manager','quality_assurance'].includes(principal.role)) tasks.push(loadPartnerMembershipOperations());
     if (['academic_advisor','administrator'].includes(principal.role)) tasks.push(loadSupportOperations());
     if (['workplace_mentor','administrator'].includes(principal.role)) tasks.push(loadMentorOperations());
