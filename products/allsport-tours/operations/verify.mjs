@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const base = new URL('./', import.meta.url);
-const [html, css, js, server] = await Promise.all(['index.html','operations.css','operations.js'].map(p=>readFile(new URL(p,base),'utf8')).concat([readFile(new URL('../server/index.mjs',base),'utf8')]));
+const [html, css, js, server, bindingStatus] = await Promise.all(['index.html','operations.css','operations.js'].map(p=>readFile(new URL(p,base),'utf8')).concat([readFile(new URL('../server/index.mjs',base),'utf8'),readFile(new URL('../RUNTIME-BINDING-STATUS.md',base),'utf8')]));
 assert.match(html,/ALLSPORT TOURS/);
 assert.match(html,/id="access-token"/);
 assert.match(html,/Content-Security-Policy/);
@@ -19,5 +19,8 @@ assert.match(js,/api\('\/api\/admin\/owner-summary'\)/);
 assert.match(js,/api\('\/api\/admin\/suppliers'/);
 assert.ok(server.includes("auth(req,['OWNER','ADMIN','OPERATIONS','SALES','READ_ONLY'])"), 'read-only staff can inspect enquiries');
 assert.ok(server.includes("auth(req,['OWNER','ADMIN','OPERATIONS','SALES','FINANCE','SUPPLIER_MANAGER','READ_ONLY'])"), 'operational roles can load the dashboard summary');
+assert.match(server,/NODE_ENV==='production'&&\(!env\.DATABASE_URL\|\|env\.PGSSL!=='true'\)/);
+assert.match(bindingStatus,/Authentication compatibility blocker/);
+assert.match(bindingStatus,/Status: BLOCKED \/ SOURCE ONLY/);
 assert.match(css,/@media\(max-width:760px\)/);
 console.log('ALLSPORT TOURS operations workspace checks passed.');
