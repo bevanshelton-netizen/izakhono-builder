@@ -223,3 +223,31 @@ export async function revokePartnerMembership({
     revokedAt: clock().toISOString(), partnerScoped,
   });
 }
+
+export async function listInstitutionalPartners({ principal, tenantId, repository }) {
+  scope(principal, tenantId, 'partner:manage:organisations');
+  requireRepository(repository, 'listInstitutionalPartners');
+  return repository.listInstitutionalPartners({ tenantId, actorUserId: principal.userId });
+}
+
+export async function registerInstitutionalPartner({
+  principal, tenantId, partnerCode, legalName, industry = null, repository,
+  clock = () => new Date(),
+}) {
+  scope(principal, tenantId, 'partner:register:organisations');
+  requireRepository(repository, 'registerInstitutionalPartner');
+  if (typeof partnerCode !== 'string' || !/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(partnerCode)) {
+    throw new EduBuildPartnerPortalError('Partner code must be 3–32 uppercase letters, digits or hyphens.', 400, 'PARTNER_CODE_INVALID');
+  }
+  if (typeof legalName !== 'string' || !legalName.trim() || legalName.trim().length > 200) {
+    throw new EduBuildPartnerPortalError('A legal organisation name of up to 200 characters is required.', 400, 'PARTNER_LEGAL_NAME_INVALID');
+  }
+  if (industry !== null && (typeof industry !== 'string' || industry.trim().length > 120)) {
+    throw new EduBuildPartnerPortalError('Industry must be 120 characters or fewer.', 400, 'PARTNER_INDUSTRY_INVALID');
+  }
+  return repository.registerInstitutionalPartner({
+    tenantId, actorUserId: principal.userId, partnerCode,
+    legalName: legalName.trim(), industry: industry?.trim() || null,
+    createdAt: clock().toISOString(),
+  });
+}
