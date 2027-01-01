@@ -92,7 +92,9 @@ export function generatedRepositoryFiles(project: any): Record<string, string> {
       isolated_per_pull_request: true,
       external_deployment: false,
       provider_secrets: [],
-      note: 'Versioned technical previews remain in the private IZAKHONO Builder runtime. Generated repository workflows validate only and never deploy externally.',
+      storage_binding: 'Builder DB binding',
+      storage_ownership_verified: false,
+      note: 'Versioned previews remain private within the Builder application. The current DB binding provider/ownership has not been verified as IZAKHONO-owned; do not represent it as sovereign storage until the binding is migrated or independently verified. Generated repository workflows validate only and never deploy externally.',
     },
   };
 
@@ -167,7 +169,8 @@ export function repositoryAutomationCapabilities(env: any) {
     github_repository_publish: Boolean(owner && token && (kind === 'user' || kind === 'org')),
     github_owner_kind: owner ? kind : null,
     internal_preview: true,
-    internal_preview_storage: 'private-builder-runtime',
+    internal_preview_storage: 'builder-database-binding',
+    internal_preview_storage_ownership_verified: false,
     provider_preview_workflow: false,
     provider_preview_credentials_required: [],
   };
@@ -324,7 +327,8 @@ export async function publishGeneratedRepository(env: any, project: any, generat
         workflow_generated: false,
         repository_secrets_required: [],
         internal_preview: true,
-        delivery: 'private-builder-runtime',
+        delivery: 'private-builder-database-binding',
+        storage_ownership_verified: false,
       },
     };
   } catch (error: any) {
