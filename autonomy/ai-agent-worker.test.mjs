@@ -8,6 +8,7 @@ process.env.IZAKHONO_AGENT_STATE_PATH = path.join(dir, 'state.json');
 process.env.IZAKHONO_AGENT_QUEUE_PATH = path.join(dir, 'queue.json');
 process.env.IZAKHONO_BUILD_ARTIFACT_ROOT = path.join(dir, 'artifacts');
 process.env.IZAKHONO_AGENT_MAX_STEPS_PER_RUN = '25';
+process.env.IZAKHONO_AGENT_CONCURRENCY = '4';
 
 const { createPlan, enqueue } = await import('./ai-agent.mjs');
 const { runAgentWorker } = await import('./ai-agent-worker.mjs');
@@ -40,4 +41,34 @@ assert.ok(fs.existsSync(path.join(artifactDir, 'package.json')));
 assert.ok(fs.existsSync(path.join(artifactDir, 'index.mjs')));
 assert.ok(fs.existsSync(path.join(artifactDir, 'build-result.json')));
 
-console.log('[PASS] AI agent worker drains native Builder stages and records portable build artifacts.');
+// Verify real overlap across independent native-builder plans while each plan's
+// own dependency chain remains sequential.
+const parallelPlans = [
+  createPlan({ goal: 'Parallel benchmark A', steps: [{ id: 'a', action: 'plan-only', title: 'A' }] }),
+  createPlan({ goal: 'Parallel benchmark B', steps: [{ id: 'b', action: 'plan-only', title: 'B' }] }),
+];
+const queue = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, 'utf8'));
+parallelPlans.forEach((p, index) => queue.items.push({
+  id: `parallel-${index}`, planId: p.planId, queuedAt: new Date().toISOString(), status: 'queued',
+}));
+fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(queue, null, 2) + '\\n');
+
+let active = 0;
+let maxActive = 0;
+const parallelResult = await runAgentWorker({
+  concurrency: 2,
+  executeStep: async () => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    active -= 1;
+    return { status: 'completed', evidence: [{ name: 'parallel-test', status: 'passed' }] };
+  },
+});
+assert.equal(parallelResult.parallelPlans, 2);
+assert.equal(parallelResult.concurrency, 2);
+assert.ok(maxActive >= 2, `expected concurrent workers, observed maxActive=${maxActive}`);
+
+const finalState = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_STATE_PATH, 'utf8'));
+assert.ok(parallelPlans.every((p) => finalState.plans[p.planId].status === 'completed'));
+console.log('[PASS] Native AI agent worker builds portable artifacts and parallelises independent plans safely.');
