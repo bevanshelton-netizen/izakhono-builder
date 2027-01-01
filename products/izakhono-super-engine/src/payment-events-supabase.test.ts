@@ -34,7 +34,9 @@ async function main(): Promise<void> {
   assert.equal(body.provider, event.provider);
   assert.equal(body.event_type, event.kind);
   assert.equal(body.external_transaction_id, event.externalTransactionId);
-  assert.equal(body.payload_hash, event.fingerprint);
+  const expectedDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(body.payload)));
+  const expectedPayloadHash = [...new Uint8Array(expectedDigest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  assert.equal(body.payload_hash, expectedPayloadHash);
   assert.deepEqual(body.payload, {
     id: event.id,
     kind: event.kind,
