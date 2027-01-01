@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+const [html, css, js, profileText, projectText] = await Promise.all([
+  read("./index.html"),
+  read("./styles.css"),
+  read("./app.js"),
+  read("../../products/allsport-tours/site-profile.json"),
+  read("../../products/allsport-tours/project.json")
+]);
+const profile = JSON.parse(profileText);
+const project = JSON.parse(projectText);
+
+assert.match(html, /<html lang="en">/);
+assert.match(html, /name="viewport"/);
+assert.match(html, /Skip to content/);
+assert.match(html, /ALLSPORT TOURS — More Than the Match/);
+assert.match(html, /id="collections"/);
+assert.match(html, /id="sports"/);
+assert.match(html, /id="how-it-works"/);
+assert.match(html, /No bookings or payments are being taken through this preview/);
+assert.match(html, /href="\.\/styles\.css"/);
+assert.match(html, /src="\.\/app\.js"/);
+assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com|<form\b|<input\b/i);
+assert.match(css, /@media\(max-width:680px\)/);
+assert.match(css, /prefers-reduced-motion/);
+assert.match(js, /aria-expanded/);
+assert.match(js, /is-open/);
+assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);
+assert.equal(profile.launch_state, "PRE_LAUNCH_PREVIEW");
+assert.equal(project.runtime.target, "IZAKHONO HOST");
+assert.equal(project.runtime.logical_software_identity, "NODE01");
+assert.equal(project.services.payments.enabled, false);
+assert.equal(project.commercial_guardrails.customer_payments, "DISABLED");
+assert.equal(project.commercial_guardrails.bookable_inventory, "DISABLED_UNTIL_ALL_GATES_PASS");
+assert.deepEqual(project.external_dependencies, []);
+
+console.log("ALLSPORT TOURS static preview checks passed.");
