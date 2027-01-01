@@ -22,8 +22,8 @@ export function assertActive(principal: FortressPrincipal): void {
     throw new Error('FORTRESS access denied: principal is inactive.');
   }
   if (
-    typeof principal.id !== 'string' || !principal.id.trim() ||
-    typeof principal.tenantId !== 'string' || !principal.tenantId.trim()
+    typeof principal.id !== 'string' || !principal.id.trim() || principal.id !== principal.id.trim() ||
+    typeof principal.tenantId !== 'string' || !principal.tenantId.trim() || principal.tenantId !== principal.tenantId.trim()
   ) {
     throw new Error('FORTRESS access denied: principal identity is incomplete.');
   }
@@ -48,7 +48,7 @@ export function assertPermission(principal: FortressPrincipal, permission: strin
 
 export function assertTenant(principal: FortressPrincipal, tenantId: string): void {
   assertActive(principal);
-  if (typeof tenantId !== 'string' || !tenantId.trim()) {
+  if (typeof tenantId !== 'string' || !tenantId.trim() || tenantId !== tenantId.trim()) {
     throw new Error('FORTRESS access denied: tenant scope is missing or invalid.');
   }
   if (principal.tenantId !== tenantId) {
