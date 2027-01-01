@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { PAGE_REGISTRY, validateRevenueEvent, summarizeRevenueEvents, getPublicProofs } from "./revenue.mjs";
 import { signIkhokhaRequest, verifyIkhokhaCallback } from "./ikhokha.mjs";
+import { createGrowthStore } from "./storage.mjs";
 
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const PORT=Number(process.env.PORT||8096);
@@ -36,15 +37,19 @@ const uid=p=>p+"_"+crypto.randomBytes(8).toString("hex");
 const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]));
 function json(res,status,data){res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});res.end(JSON.stringify(data))}
 async function readBody(req){let s="";for await(const c of req){s+=c;if(Buffer.byteLength(s)>262144)throw Object.assign(new Error("payload too large"),{status:413})}if(!s)return{};try{return JSON.parse(s)}catch{throw Object.assign(new Error("invalid json"),{status:400})}}
-async function readLeads(){try{const x=JSON.parse(await fs.readFile(LEADS_FILE,"utf8"));return Array.isArray(x)?x:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
-async function writeLeads(x){const tmp=LEADS_FILE+".tmp";await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,LEADS_FILE)}
-
-async function readArray(file){try{const x=JSON.parse(await fs.readFile(file,"utf8"));return Array.isArray(x)?x:[]}catch(e){if(e.code==="ENOENT")return[];throw e}}
-async function writeArray(file,x){const tmp=file+".tmp";await fs.writeFile(tmp,JSON.stringify(x,null,2));await fs.rename(tmp,file)}
-const readRevenueEvents=()=>readArray(REVENUE_FILE);
-const writeRevenueEvents=x=>writeArray(REVENUE_FILE,x);
-const readIkOrders=()=>readArray(IK_ORDERS_FILE);
-const writeIkOrders=x=>writeArray(IK_ORDERS_FILE);
+const storage = await createGrowthStore({
+  mode: process.env.GROWTH_STORAGE || "json",
+  databaseUrl: process.env.DATABASE_URL || "",
+  dataDir: DATA_DIR,
+  entityId: process.env.GROWTH_ENTITY_ID || "izakhono-africa"
+});
+await storage.initialize();
+const readLeads=()=>storage.readLeads();
+const writeLeads=x=>storage.writeLeads(x);
+const readRevenueEvents=()=>storage.readRevenueEvents();
+const writeRevenueEvents=x=>storage.writeRevenueEvents(x);
+const readIkOrders=()=>storage.readIkOrders();
+const writeIkOrders=x=>storage.writeIkOrders(x);
 
 function isAdmin(req){const raw=req.headers.authorization||"";return Boolean(ADMIN_TOKEN)&&raw===("Bearer "+ADMIN_TOKEN)}
 function getCampaign(slug){return campaigns.campaigns.find(x=>x.slug===slug)}
@@ -192,7 +197,7 @@ async function staticFile(url,res){const rel=url.pathname==="/"?"index.html":url
 export async function handler(req,res){
   try{
     const url=new URL(req.url,`http://${req.headers.host||"localhost"}`);
-    if(req.method==="GET"&&url.pathname==="/health")return json(res,200,{ok:true,service:"izakhono-growth-engine",version:"0.2.0",owned_first:true,crm_adapter:Boolean(CRM_URL&&CRM_TOKEN),public_live_verified:false});
+    if(req.method==="GET"&&url.pathname==="/health")return json(res,200,{ok:true,service:"izakhono-growth-engine",version:"0.3.0",owned_first:true,storage:storage.mode,crm_adapter:Boolean(CRM_URL&&CRM_TOKEN),public_live_verified:false});
 
     if(req.method==="GET"&&url.pathname==="/api/revenue/dashboard"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});const events=await readRevenueEvents();return json(res,200,{pages:PAGE_REGISTRY,summary:summarizeRevenueEvents(events),event_count:events.length,ikhokha_configured:Boolean(IK_APPID&&IK_APPSECRET&&IK_ENTITY_ID&&IK_MODE&&PUBLIC_BASE_URL),verification_note:"Provider-confirmed entries are created only from a verified iKhokha callback."})}
     if(req.method==="GET"&&url.pathname==="/api/revenue/events"){if(!isAdmin(req))return json(res,401,{error:"unauthorized"});return json(res,200,{items:await readRevenueEvents()})}
