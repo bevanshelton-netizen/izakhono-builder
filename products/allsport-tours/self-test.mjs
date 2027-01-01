@@ -6,6 +6,7 @@ const root = path.dirname(new URL(import.meta.url).pathname);
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const brief = JSON.parse(read('business/brief.json'));
 const schema = read('schema.sql');
+const initialSchema = read('migrations/0001_initial_schema.sql');
 const architecture = read('business/architecture.md');
 const migration = read('migrations/0002_operational_security.sql');
 const publicMigration = read('migrations/0003_public_catalogue.sql');
@@ -16,6 +17,7 @@ assert.equal(brief.product, 'ALLSPORT TOURS');
 assert.equal(brief.tagline, 'MORE THAN THE MATCH.');
 assert.equal(brief.status, 'FOUNDATION_IN_PROGRESS');
 assert.equal(brief.productionReady, false);
+assert.equal(initialSchema, schema, 'migration 0001 must be the canonical initial schema');
 for (const tier of ['DISCOVERY','COMFORT','PREMIUM','LUXURY','BESPOKE']) assert.ok(brief.tiers.some(x => x.name === tier));
 for (const table of ['tenants','app_users','suppliers','supplier_evidence','supplier_terms','events','packages','package_components','package_quotes','customers','travel_groups','bookings','group_contributions','payment_ledger','visa_cases','traveller_incidents','consents','audit_log']) {
   assert.match(schema, new RegExp('CREATE TABLE ' + table + '\\b'));
