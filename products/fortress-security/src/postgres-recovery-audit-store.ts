@@ -112,19 +112,23 @@ export function createPostgresRecoveryAuditStore(pool: FortressPgPool): Recovery
       });
     },
 
-    async hasApprovedRequest(input): Promise<boolean> {
+    async consumeApprovedRequest(input): Promise<boolean> {
       validateApprovalQuery(input);
       return withTenant(input.tenantId, async client => {
-        const result = await client.query<{ approved: boolean }>(
-          "SELECT EXISTS (" +
-          "SELECT 1 FROM fortress_recovery_audit_events " +
+        const result = await client.query<{ approval_event_id: string }>(
+          "INSERT INTO fortress_recovery_approval_consumptions " +
+          "(approval_event_id, tenant_id, request_id, resource, requester_id, approver_id) " +
+          "SELECT id, tenant_id, request_id, resource, requester_id, approver_id " +
+          "FROM fortress_recovery_audit_events " +
           "WHERE tenant_id = $1 AND request_id = $2 AND resource = $3 " +
           "AND requester_id = $4 AND approver_id = $5 AND principal_id = $5 " +
-          "AND action = 'recovery:approve' AND outcome = 'ALLOWED'" +
-          ") AS approved",
+          "AND action = 'recovery:approve' AND outcome = 'ALLOWED' " +
+          "ORDER BY occurred_at DESC LIMIT 1 " +
+          "ON CONFLICT (tenant_id, request_id, resource, requester_id, approver_id) DO NOTHING " +
+          "RETURNING approval_event_id",
           [input.tenantId, input.requestId, input.resource, input.requesterId, input.approverId],
         );
-        return result.rows[0]?.approved === true;
+        return result.rowCount === 1 && typeof result.rows[0]?.approval_event_id === "string";
       });
     },
   };
