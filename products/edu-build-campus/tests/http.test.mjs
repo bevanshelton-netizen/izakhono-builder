@@ -1167,3 +1167,26 @@ test('partner status transition route requires same-origin and strict review fie
   }));
   assert.equal(extra.status, 400);
 });
+
+test('institutional workplace site review route enforces same-origin and delegates authorised review', async () => {
+  let input;
+  const api = createEduBuildApi({
+    tenantId: 'tenant-a', database: {},
+    verifier: { async verifySession() { return { active: true, subjectId: 'qa-subject', sessionId: 'qa-session', tenantId: 'tenant-a', expiresAt: '2027-01-02T00:00:00.000Z' }; } },
+    directory: { async findByIdentity() { return { id: 'qa-a', tenantId: 'tenant-a', identitySubject: 'qa-subject', accountStatus: 'active', role: 'quality_assurance' }; } },
+    services: { async transitionInstitutionalPartnerSite(value) { input = value; return { id: value.siteId, site_status: value.nextStatus }; } },
+  });
+  const url = 'https://campus.example/api/edu-build/v1/staff/partner-sites/11111111-1111-4111-8111-111111111111/status';
+  const blocked = await api(new Request(url, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://other.example' },
+    body: JSON.stringify({ status: 'approved', reason: 'Review complete' }),
+  }));
+  assert.equal(blocked.status, 403);
+  const accepted = await api(new Request(url, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://campus.example' },
+    body: JSON.stringify({ status: 'approved', reason: 'Review complete' }),
+  }));
+  assert.equal(accepted.status, 200);
+  assert.equal(input.nextStatus, 'approved');
+  assert.equal(input.reason, 'Review complete');
+});
