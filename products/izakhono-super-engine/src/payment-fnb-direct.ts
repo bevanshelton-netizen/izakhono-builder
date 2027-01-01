@@ -153,6 +153,7 @@ export class FnbDirectCollection {
     window: FnbReconciliationWindow,
     bus: ServiceBus,
   ): Promise<FnbReconciliationResult> {
+    if (!this.reconciliationStore) throw new Error('Durable FNB reconciliation audit store is not configured');
     if (!this.paidPaymentProcessor) throw new Error('Trusted FNB paid-payment processor is not configured');
     const result = await this.reconcileFromBank(window);
     for (const item of result.verified) {
