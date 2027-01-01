@@ -73,9 +73,13 @@ export class SupabaseFulfillmentStore extends SupabaseRestStore implements Fulfi
     });
     const rows = await response.json() as FulfillmentRow[];
     if (!rows[0]) return undefined;
-    // Increment from the persisted value rather than trusting a caller's stale job.
-    const claimed = await this.request(`${this.restUrl}?id=eq.${encodeURIComponent(id)}&select=*`, { method: 'GET' });
-    const latest = await claimed.json() as FulfillmentRow[];
+    // The status transition is the atomic claim. Only its winner increments attempts.
+    const incremented = await this.request(`${this.restUrl}?id=eq.${encodeURIComponent(id)}&status=eq.running`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ attempts: rows[0].attempts + 1, updated_at: new Date().toISOString() }),
+    });
+    const latest = await incremented.json() as FulfillmentRow[];
     if (!latest[0]) throw new Error(`Claimed fulfillment job disappeared: ${id}`);
     return fromFulfillmentRow(latest[0]);
   }
