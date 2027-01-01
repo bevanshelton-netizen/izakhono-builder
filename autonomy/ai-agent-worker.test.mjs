@@ -51,7 +51,7 @@ const queue = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, 
 parallelPlans.forEach((p, index) => queue.items.push({
   id: `parallel-${index}`, planId: p.planId, queuedAt: new Date().toISOString(), status: 'queued',
 }));
-fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(queue, null, 2) + '\\n');
+fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(queue, null, 2) + '\n');
 
 let active = 0;
 let maxActive = 0;
