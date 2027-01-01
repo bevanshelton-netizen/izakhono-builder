@@ -27,10 +27,14 @@ async function handle(req,res){
   if(req.method==='GET'&&url.pathname==='/api/health')return json(res,200,{ok:true,service:'allsport-tours-api',release:'foundation',productionReady:false},id);
   if(req.method==='GET'&&url.pathname==='/api/ready'){await pool.query('SELECT 1');return json(res,200,{ok:true,database:'reachable'},id);}
   if(req.method==='POST'&&url.pathname==='/api/public/enquiries'){
-   const body=await readJson(req);required(body,['name','email','sport']);
+   const body=await readJson(req);required(body,['name','email','sport']);if(!uuid.test(env.ALLSPORT_TENANT_ID||''))throw Object.assign(new Error('Public enquiry tenant is not configured.'),{status:503,code:'public_tenant_unavailable'});
    if(typeof body.name!=='string'||body.name.length>160||typeof body.email!=='string'||body.email.length>254||!/^\S+@\S+\.\S+$/.test(body.email))throw Object.assign(new Error('Invalid enquiry details.'),{status:400,code:'invalid_input'});
-   const result=await pool.query('INSERT INTO public_enquiries (name,email,sport,destination,tier,party_size,message) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,created_at',[body.name.trim(),body.email.trim().toLowerCase(),String(body.sport).slice(0,80),String(body.destination||'').slice(0,160),String(body.tier||'').slice(0,24),Math.min(1000,Math.max(1,Number.parseInt(body.party_size||'1',10)||1)),String(body.message||'').slice(0,2000)]);
+   const result=await pool.query('INSERT INTO public_enquiries (tenant_id,name,email,sport,destination,tier,party_size,message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,created_at',[env.ALLSPORT_TENANT_ID,body.name.trim(),body.email.trim().toLowerCase(),String(body.sport).slice(0,80),String(body.destination||'').slice(0,160),String(body.tier||'').slice(0,24),Math.min(1000,Math.max(1,Number.parseInt(body.party_size||'1',10)||1)),String(body.message||'').slice(0,2000)]);
    return json(res,201,{enquiry:{id:result.rows[0].id,createdAt:result.rows[0].created_at}},id);
+  }
+  if(req.method==='GET'&&url.pathname==='/api/admin/enquiries'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const result=await withTenant(user,c=>c.query("SELECT id,name,email,sport,destination,tier,party_size,message,status,created_at FROM public_enquiries WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200",[user.tenantId]));
+   return json(res,200,{enquiries:result.rows},id);
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/suppliers'){
    const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPLIER_MANAGER','READ_ONLY']);
@@ -175,7 +179,7 @@ async function handle(req,res){
   }
   if(req.method==='POST'&&url.pathname==='/api/admin/groups'){
    const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['name']);
-   const result=await withTenant(user,c=>c.query('INSERT INTO travel_groups(tenant_id,name,organiser_customer_id,target_size) VALUES($1,$2,$3,$4) RETURNING id,name,target_size',[user.tenantId,String(body.name).slice(0,160),body.organiser_customer_id||null,body.target_size||null]));
+   const result=await withTenant(user,async c=>{if(body.organiser_customer_id){const customer=await c.query('SELECT id FROM customers WHERE id=$1 AND tenant_id=$2',[body.organiser_customer_id,user.tenantId]);if(!customer.rowCount)throw Object.assign(new Error('Group organiser not found.'),{status:404,code:'customer_not_found'});}return c.query('INSERT INTO travel_groups(tenant_id,name,organiser_customer_id,target_size) VALUES($1,$2,$3,$4) RETURNING id,name,target_size',[user.tenantId,String(body.name).slice(0,160),body.organiser_customer_id||null,body.target_size||null]);});
    return json(res,201,{group:result.rows[0]},id);
   }
   const contributionMatch=url.pathname.match(/^\/api\/admin\/bookings\/([0-9a-f-]+)\/contributions$/i);
@@ -196,7 +200,7 @@ async function handle(req,res){
    return json(res,200,{contributions:result.rows},id);
   }
   if(req.method==='POST'&&url.pathname==='/api/admin/visa-cases'){
-   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPORT']);const body=await readJson(req);required(body,['booking_id','traveller_customer_id','destination_country']);
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SUPPORT']);const body=await readJson(req);required(body,['booking_id','traveller_customer_id','destination_country','disclaimer_acknowledged']);if(body.disclaimer_acknowledged!==true)throw Object.assign(new Error('Visa-support disclaimer must be acknowledged.'),{status:400,code:'disclaimer_required'});
    if(!uuid.test(body.booking_id)||!uuid.test(body.traveller_customer_id))throw Object.assign(new Error('Invalid booking or traveller reference.'),{status:400,code:'invalid_id'});
    const result=await withTenant(user,async c=>{
     const booking=await c.query('SELECT id FROM bookings WHERE id=$1 AND tenant_id=$2',[body.booking_id,user.tenantId]);if(!booking.rowCount)throw Object.assign(new Error('Booking not found.'),{status:404,code:'not_found'});
