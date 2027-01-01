@@ -11,6 +11,8 @@ import {
   listPendingPartnerMemberships,
   activatePartnerMembership,
   revokePartnerMembership,
+  listInstitutionalPartners,
+  registerInstitutionalPartner,
 } from './partner-portal.mjs';
 
 export function createEduBuildPartnerPortalServices({ database, clock, notificationService, publicOrigin, sessionVerifier, registryDirectory, systemActorUserId }) {
@@ -41,6 +43,10 @@ export function createEduBuildPartnerPortalServices({ database, clock, notificat
       ...input, repository, ...(clock ? { clock } : {}),
     }),
     revokePartnerMembership: (input) => revokePartnerMembership({
+      ...input, repository, ...(clock ? { clock } : {}),
+    }),
+    listInstitutionalPartners: (input) => listInstitutionalPartners({ ...input, repository }),
+    registerInstitutionalPartner: (input) => registerInstitutionalPartner({
       ...input, repository, ...(clock ? { clock } : {}),
     }),
   });
