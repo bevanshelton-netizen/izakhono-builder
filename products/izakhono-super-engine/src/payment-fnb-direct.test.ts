@@ -54,6 +54,10 @@ const reader = (records: FnbTransactionHistoryRecord[]): FnbTransactionHistoryRe
 });
 const collectionWith = (records: FnbTransactionHistoryRecord[]) => new FnbDirectCollection(store, accountConfig, reader(records));
 const window = { fromDate: '2026-12-31', toDate: '2026-12-31' };
+await assert.rejects(
+  () => collection.reconcileFromBank(window),
+  /Trusted server-side FNB transaction reader is not configured/,
+);
 const confirmed = await collectionWith([record()]).reconcileFromBank(window);
 assert.equal(confirmed.verified[0]?.status, 'verified');
 assert.equal(confirmed.verified[0]?.payment.status, 'paid');
@@ -105,13 +109,11 @@ class RacingPaymentStore extends MemoryPaymentStore {
   }
 }
 const racingStore = new RacingPaymentStore();
-const racingCollection = new FnbDirectCollection(racingStore, {
-  accountHolder: 'IZAKHONO AFRICA (PTY) LTD',
-  accountNumber: '1234567890',
-  branchCode: '250655',
-  accountType: 'Business Cheque',
-  destinationAccountId: 'fnb-account-token-1',
-});
+const racingCollection = new FnbDirectCollection(
+  racingStore,
+  accountConfig,
+  reader([record({ transactionId: 'FNB-TXN-LOSER', reference: 'ORDER-FNB-RACE' })]),
+);
 await racingCollection.createInstruction({
   externalTransactionId: 'ORDER-FNB-RACE',
   amountMinor: 14900,
