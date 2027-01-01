@@ -7,6 +7,7 @@ COPY storage.mjs ./
 COPY revenue.mjs ./
 COPY ikhokha.mjs ./
 COPY campaigns ./campaigns
+COPY db ./db
 COPY public ./public
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node
