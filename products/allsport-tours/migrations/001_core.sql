@@ -217,7 +217,8 @@ CREATE TABLE package_release_gates (
   reviewed_at timestamptz,
   rationale text,
   UNIQUE (package_id, gate_key),
-  CHECK (gate_state <> 'not_applicable' OR (rationale IS NOT NULL AND length(trim(rationale)) > 0))
+  CHECK (gate_state <> 'not_applicable' OR (rationale IS NOT NULL AND length(trim(rationale)) > 0)),
+  CHECK (gate_state <> 'passed' OR (evidence_reference IS NOT NULL AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL))
 );
 
 CREATE FUNCTION allsport_assert_package_bookable() RETURNS trigger
@@ -261,6 +262,33 @@ $$;
 CREATE TRIGGER travel_packages_bookable_gate
 BEFORE INSERT OR UPDATE OF publication_state ON travel_packages
 FOR EACH ROW EXECUTE FUNCTION allsport_assert_package_bookable();
+
+
+CREATE FUNCTION allsport_protect_bookable_gates() RETURNS trigger
+LANGUAGE plpgsql AS $
+DECLARE
+  target_package_id uuid;
+  current_state text;
+BEGIN
+  target_package_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.package_id ELSE NEW.package_id END;
+  SELECT publication_state INTO current_state FROM travel_packages WHERE id = target_package_id;
+  IF current_state = 'BOOKABLE' THEN
+    IF TG_OP = 'DELETE' THEN
+      RAISE EXCEPTION 'Release gates for BOOKABLE package % cannot be deleted; withdraw package first', target_package_id
+        USING ERRCODE = 'check_violation';
+    ELSIF NEW.gate_state NOT IN ('passed','not_applicable') OR
+          NEW.evidence_reference IS NULL OR NEW.reviewer_id IS NULL OR NEW.reviewed_at IS NULL THEN
+      RAISE EXCEPTION 'Release gates for BOOKABLE package % cannot be weakened; withdraw package first', target_package_id
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$;
+
+CREATE TRIGGER package_release_gates_protect_bookable
+BEFORE UPDATE OR DELETE ON package_release_gates
+FOR EACH ROW EXECUTE FUNCTION allsport_protect_bookable_gates();
 
 CREATE TABLE customer_enquiries (
   id uuid PRIMARY KEY,
@@ -400,6 +428,10 @@ CREATE TABLE payment_transactions (
   CHECK (booking_id IS NOT NULL OR group_id IS NOT NULL)
 );
 -- No PAN, CVV, card credentials, or provider secrets are stored in this table.
+
+ALTER TABLE contribution_ledger
+  ADD CONSTRAINT contribution_payment_transaction_fk
+  FOREIGN KEY (payment_transaction_id) REFERENCES payment_transactions(id);
 
 CREATE TABLE traveller_profiles (
   id uuid PRIMARY KEY,
