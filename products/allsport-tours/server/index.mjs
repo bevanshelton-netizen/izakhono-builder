@@ -57,6 +57,41 @@ async function handle(req,res){
    const result=await withTenant(user,c=>c.query('INSERT INTO packages(tenant_id,name,tier,destination_city,destination_country,public_summary,status) VALUES($1,$2,$3,$4,$5,$6,\'DRAFT\') RETURNING id,status',[user.tenantId,String(body.name).slice(0,200),body.tier,String(body.destination_city||'').slice(0,100),String(body.destination_country||'').slice(0,2),String(body.public_summary||'').slice(0,2000)]));
    return json(res,201,{package:result.rows[0]},id);
   }
+  const componentMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/components$/i);
+  if(req.method==='POST'&&componentMatch){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS']);if(!uuid.test(componentMatch[1]))throw Object.assign(new Error('Invalid package id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['supplier_id','component_type','description','currency','unit_cost_minor']);
+   if(!uuid.test(body.supplier_id)||!Number.isSafeInteger(body.unit_cost_minor)||body.unit_cost_minor<0)throw Object.assign(new Error('Invalid component values.'),{status:400,code:'invalid_input'});
+   const result=await withTenant(user,async c=>{
+    const p=await c.query('SELECT id FROM packages WHERE id=$1 AND tenant_id=$2',[componentMatch[1],user.tenantId]);if(!p.rowCount)throw Object.assign(new Error('Package not found.'),{status:404,code:'not_found'});
+    const supplier=await c.query("SELECT id FROM suppliers WHERE id=$1 AND tenant_id=$2 AND status IN ('APPROVED','ACTIVE','PERFORMANCE_MONITORING')",[body.supplier_id,user.tenantId]);if(!supplier.rowCount)throw Object.assign(new Error('Supplier must be approved before use.'),{status:409,code:'supplier_not_approved'});
+    return c.query('INSERT INTO package_components(package_id,supplier_id,component_type,description,quantity,currency,unit_cost_minor,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[componentMatch[1],body.supplier_id,String(body.component_type).slice(0,80),String(body.description).slice(0,500),Number(body.quantity||1),String(body.currency).toUpperCase().slice(0,3),body.unit_cost_minor,body.due_at||null]);
+   });return json(res,201,{component:result.rows[0]},id);
+  }
+  const quoteMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/quotes$/i);
+  if(req.method==='POST'&&quoteMatch){
+   const user=auth(req,['OWNER','ADMIN','FINANCE']);if(!uuid.test(quoteMatch[1]))throw Object.assign(new Error('Invalid package id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['supplierCostMinor','sellPriceMinor','currency']);
+   const calc=calculateQuote({supplierCostMinor:body.supplierCostMinor,taxesFeesMinor:body.taxesFeesMinor||0,paymentCostMinor:body.paymentCostMinor||0,riskReserveMinor:body.riskReserveMinor||0,sellPriceMinor:body.sellPriceMinor});
+   if(!/^[A-Z]{3}$/.test(String(body.currency).toUpperCase()))throw Object.assign(new Error('Currency must be a three-letter ISO code.'),{status:400,code:'invalid_currency'});
+   const approve=body.approve===true&&user.role==='OWNER';
+   if(body.approve===true&&!approve)throw Object.assign(new Error('Only the owner can approve a package quote.'),{status:403,code:'owner_approval_required'});
+   if(approve&&calc.grossMarginPercent<20)throw Object.assign(new Error('Quote is below the ordinary 20% gross-margin gate.'),{status:409,code:'margin_gate_failed'});
+   const result=await withTenant(user,async c=>{
+    const p=await c.query('SELECT id FROM packages WHERE id=$1 AND tenant_id=$2',[quoteMatch[1],user.tenantId]);if(!p.rowCount)throw Object.assign(new Error('Package not found.'),{status:404,code:'not_found'});
+    return c.query('INSERT INTO package_quotes(package_id,currency,supplier_cost_minor,taxes_fees_minor,payment_cost_minor,risk_reserve_minor,sell_price_minor,gross_margin_percent,contribution_minor,approved_by,approved_at,valid_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $10::uuid IS NULL THEN NULL ELSE now() END,$11) RETURNING id,gross_margin_percent,contribution_minor,approved_at',[quoteMatch[1],String(body.currency).toUpperCase(),body.supplierCostMinor,body.taxesFeesMinor||0,body.paymentCostMinor||0,body.riskReserveMinor||0,body.sellPriceMinor,calc.grossMarginPercent,calc.contributionMinor,approve?user.actorId:null,body.validUntil||null]);
+   });return json(res,201,{quote:result.rows[0]},id);
+  }
+  const readinessMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/readiness$/i);
+  if(req.method==='POST'&&readinessMatch){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS']);if(!uuid.test(readinessMatch[1]))throw Object.assign(new Error('Invalid package id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['ticketAuthorityVerified','visaFeasibilityChecked','customerTermsReady','evidence']);
+   if(user.role!=='OWNER')throw Object.assign(new Error('Owner approval is required to certify package readiness.'),{status:403,code:'owner_approval_required'});
+   const e=body.evidence;if(!e||typeof e!=='object'||(body.ticketAuthorityVerified&&!e.ticketAuthorityRef)||(body.visaFeasibilityChecked&&!e.visaFeasibilityRef)||(body.customerTermsReady&&!e.customerTermsRef))throw Object.assign(new Error('Evidence references are required for every readiness assertion.'),{status:400,code:'readiness_evidence_required'});
+   const result=await withTenant(user,c=>c.query('UPDATE packages SET ticket_authority_verified=$1,visa_feasibility_checked=$2,customer_terms_ready=$3,readiness_evidence=$4::jsonb,readiness_checked_at=now(),updated_at=now() WHERE id=$5 AND tenant_id=$6 RETURNING id,ticket_authority_verified,visa_feasibility_checked,customer_terms_ready,readiness_checked_at',[!!body.ticketAuthorityVerified,!!body.visaFeasibilityChecked,!!body.customerTermsReady,JSON.stringify(e),readinessMatch[1],user.tenantId]));
+   if(!result.rowCount)throw Object.assign(new Error('Package not found.'),{status:404,code:'not_found'});
+   return json(res,200,{readiness:result.rows[0]},id);
+  }
   const packageMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/transition$/i);
   if(req.method==='POST'&&packageMatch){
    const user=auth(req,['OWNER','ADMIN','OPERATIONS']);if(!uuid.test(packageMatch[1]))throw Object.assign(new Error('Invalid package id.'),{status:400,code:'invalid_id'});
