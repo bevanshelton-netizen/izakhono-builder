@@ -665,6 +665,7 @@ async function openMentorPlacement(placement) {
         });
         card.append(form);
       }
+      card.append(buildPartnerLifecycleControls(partner));
       root.append(card);
     }
   } catch (error) {
@@ -695,6 +696,58 @@ async function loadMentorOperations() {
   } catch (error) {
     root.replaceChildren(node('p', 'student-empty', error.message || 'Mentor placements are unavailable.'));
   }
+}
+
+function buildPartnerLifecycleControls(partner) {
+  const controls = node('div', 'staff-partner-lifecycle');
+  const status = partner.partner_status;
+  if (status === 'prospective') {
+    controls.append(button('Start due diligence', async () => {
+      const reason = window.prompt('Record the due-diligence review reason:');
+      if (!reason?.trim()) return;
+      await requestJson('/staff/partners/' + encodeURIComponent(partner.id) + '/status', {
+        method: 'POST', body: JSON.stringify({ status: 'due_diligence', reason }),
+      });
+      showMessage('Partner moved into due diligence.');
+      await loadPartnerOrganisationOperations();
+    }));
+  } else if (status === 'due_diligence') {
+    controls.append(formWithFields('staff-form staff-partner-approval-form', [
+      field('Signed agreement reference', 'agreement_reference', '', 'text', true),
+      field('Private evidence object key', 'agreement_evidence_key', '', 'text', true),
+      field('Approval review reason', 'reason', '', 'textarea', true),
+    ], 'Approve after evidence verification', async (data) => {
+      await requestJson('/staff/partners/' + encodeURIComponent(partner.id) + '/status', {
+        method: 'POST', body: JSON.stringify({
+          status: 'approved', agreement_reference: value(data, 'agreement_reference'),
+          agreement_evidence_key: value(data, 'agreement_evidence_key'), reason: value(data, 'reason'),
+        }),
+      });
+      showMessage('Partner approved. Approved status is recorded only after private evidence and malware checks pass.');
+      await loadPartnerOrganisationOperations();
+    }));
+  } else if (status === 'approved') {
+    controls.append(button('Suspend partner', async () => {
+      const reason = window.prompt('Record the reason for suspending this workplace partner:');
+      if (!reason?.trim()) return;
+      await requestJson('/staff/partners/' + encodeURIComponent(partner.id) + '/status', {
+        method: 'POST', body: JSON.stringify({ status: 'suspended', reason }),
+      });
+      showMessage('Workplace partner suspended.');
+      await loadPartnerOrganisationOperations();
+    }));
+  } else if (status === 'suspended') {
+    controls.append(button('Mark inactive', async () => {
+      const reason = window.prompt('Record the reason for closing this workplace partner record:');
+      if (!reason?.trim()) return;
+      await requestJson('/staff/partners/' + encodeURIComponent(partner.id) + '/status', {
+        method: 'POST', body: JSON.stringify({ status: 'inactive', reason }),
+      });
+      showMessage('Workplace partner marked inactive.');
+      await loadPartnerOrganisationOperations();
+    }));
+  }
+  return controls;
 }
 
 async function loadPartnerOrganisationOperations() {
