@@ -389,4 +389,50 @@ export class EduBuildPartnerPortalPostgres {
     });
   }
 
+
+  async listInstitutionalPartners({ tenantId, actorUserId }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `SELECT p.id, p.partner_code, p.legal_name, p.industry, p.partner_status,
+                p.agreement_reference, p.approved_at, p.created_at, p.updated_at,
+                count(DISTINCT m.id)::int AS member_count,
+                count(DISTINCT ps.id)::int AS site_count,
+                count(DISTINCT wp.id)::int AS placement_count
+         FROM edu_build.workplace_partners p
+         LEFT JOIN edu_build.workplace_partner_memberships m
+           ON m.tenant_id=p.tenant_id AND m.partner_id=p.id AND m.membership_status='active'
+         LEFT JOIN edu_build.workplace_partner_sites ps
+           ON ps.tenant_id=p.tenant_id AND ps.partner_id=p.id
+         LEFT JOIN edu_build.workplace_placements wp
+           ON wp.tenant_id=p.tenant_id AND wp.partner_id=p.id
+         WHERE p.tenant_id=$1
+         GROUP BY p.id
+         ORDER BY p.created_at DESC, p.legal_name
+         LIMIT 500`,
+        [tenantId],
+      );
+      return result.rows ?? [];
+    });
+  }
+
+  async registerInstitutionalPartner({ tenantId, actorUserId, partnerCode, legalName, industry, createdAt }) {
+    return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const result = await client.query(
+        `INSERT INTO edu_build.workplace_partners
+           (tenant_id, partner_code, legal_name, industry, partner_status, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,'prospective',$5,$5)
+         RETURNING id, partner_code, legal_name, industry, partner_status, created_at`,
+        [tenantId, partnerCode, legalName, industry, createdAt],
+      );
+      const partner = result.rows?.[0];
+      await client.query(
+        `INSERT INTO edu_build.audit_events
+           (tenant_id, actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at)
+         VALUES ($1,$2,'workplace.partner_registered','workplace_partner',$3,$4::jsonb,$5)`,
+        [tenantId, actorUserId, partner.id, JSON.stringify({ partnerCode, legalName, industry }), createdAt],
+      );
+      return partner;
+    });
+  }
+
 }
