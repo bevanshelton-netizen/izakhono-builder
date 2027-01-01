@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import {
+  createPostgresRecoveryAuditStore,
+  type FortressPgConnection,
+  type FortressPgPool,
+} from "./postgres-recovery-audit-store.js";
+import type { AuditEvent } from "./audit-log.js";
+
+class FakeConnection implements FortressPgConnection {
+  calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  released = false;
+  approved = true;
+  failInsert = false;
+
+  async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
+    this.calls.push({ sql, values });
+    if (sql.includes("INSERT INTO fortress_recovery_audit_events") && this.failInsert) {
+      throw new Error("simulated durable-store failure");
+    }
+    if (sql.includes("SELECT EXISTS")) {
+      return { rows: [{ approved: this.approved }] as Row[], rowCount: 1 };
+    }
+    return { rows: [] as Row[], rowCount: 1 };
+  }
+
+  release() { this.released = true; }
+}
+class FakePool implements FortressPgPool {
+  connection = new FakeConnection();
+  async connect() { return this.connection; }
+}
+
+const event: AuditEvent = {
+  id: "0123456789abcdef01234567",
+  occurredAt: "2027-01-01T10:00:00.000Z",
+  principalId: "approver-01",
+  tenantId: "tenant-a",
+  action: "recovery:approve",
+  resource: "backup:production",
+  outcome: "ALLOWED",
+  requestId: "request-01",
+  requesterId: "requester-01",
+  approverId: "approver-01",
+};
+
+async function main() {
+  const pool = new FakePool();
+  const store = createPostgresRecoveryAuditStore(pool);
+
+  await store.append(event);
+  const insert = pool.connection.calls.find(call => call.sql.includes("INSERT INTO fortress_recovery_audit_events"));
+  assert.ok(insert);
+  assert.deepEqual(insert.values, [
+    event.id, event.occurredAt, event.principalId, event.tenantId, event.action,
+    event.resource, event.outcome, null, null, event.requestId, event.requesterId, event.approverId,
+  ]);
+  assert.ok(pool.connection.calls.some(call => call.sql === "BEGIN"));
+  assert.ok(pool.connection.calls.some(call =>
+    call.sql.includes("set_config('app.fortress_tenant_id', $1, true)") &&
+    call.values?.[0] === event.tenantId));
+  assert.ok(pool.connection.calls.some(call => call.sql === "COMMIT"));
+  assert.equal(pool.connection.released, true);
+
+  const lookup = {
+    requestId: event.requestId!,
+    tenantId: event.tenantId,
+    resource: event.resource,
+    requesterId: event.requesterId!,
+    approverId: event.approverId!,
+  };
+  assert.equal(await store.hasApprovedRequest(lookup), true);
+  const lookupCall = pool.connection.calls.find(call => call.sql.includes("SELECT EXISTS"));
+  assert.ok(lookupCall?.sql.includes("action = 'recovery:approve'"));
+  assert.ok(lookupCall?.sql.includes("outcome = 'ALLOWED'"));
+  assert.deepEqual(lookupCall?.values, [
+    lookup.tenantId, lookup.requestId, lookup.resource, lookup.requesterId, lookup.approverId,
+  ]);
+  pool.connection.approved = false;
+  assert.equal(await store.hasApprovedRequest(lookup), false);
+
+  const failedPool = new FakePool();
+  failedPool.connection.failInsert = true;
+  const failedStore = createPostgresRecoveryAuditStore(failedPool);
+  await assert.rejects(() => failedStore.append(event), /simulated durable-store failure/);
+  assert.ok(failedPool.connection.calls.some(call => call.sql === "ROLLBACK"));
+  assert.equal(failedPool.connection.released, true);
+
+  const invalidPool = new FakePool();
+  const invalidStore = createPostgresRecoveryAuditStore(invalidPool);
+  await assert.rejects(() => invalidStore.append({ ...event, approverId: "someone-else" }));
+  await assert.rejects(() => invalidStore.hasApprovedRequest({ ...lookup, tenantId: " " }));
+  assert.equal(invalidPool.connection.calls.length, 0);
+
+  console.log("FORTRESS PostgreSQL recovery audit adapter: PASS");
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
