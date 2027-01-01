@@ -15,7 +15,8 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
     const files = {
       leads: path.join(dataDir, "leads.json"),
       revenue: path.join(dataDir, "revenue-events.json"),
-      orders: path.join(dataDir, "ikhokha-orders.json")
+      orders: path.join(dataDir, "ikhokha-orders.json"),
+      audit: path.join(dataDir, "audit-events.json")
     };
     await fs.mkdir(dataDir, { recursive: true });
     async function read(file) {
@@ -41,6 +42,11 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
       writeRevenueEvents: rows => write(files.revenue, rows),
       readIkOrders: () => read(files.orders),
       writeIkOrders: rows => write(files.orders, rows),
+      async recordAuditEvent(event) {
+        const events = await read(files.audit);
+        events.push({ ...event, entity_id: entityId, occurred_at: event.occurred_at || new Date().toISOString() });
+        await write(files.audit, events);
+      },
       async recordVerifiedPayment({ externalTransactionId, paylinkId, eventId, recordedAt }) {
         const orders = await read(files.orders);
         const order = orders.find(row => row.external_transaction_id === externalTransactionId && row.paylink_id === paylinkId);
@@ -223,6 +229,13 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
     }
   }
 
+  async function recordAuditEvent(event) {
+    await pool.query(
+      "INSERT INTO growth_audit_log (entity_id, actor_type, actor_id, action, resource_type, resource_id, occurred_at, request_id, details) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz,now()),$8,$9::jsonb)",
+      [entityId, event.actor_type || "system", event.actor_id || null, event.action, event.resource_type, event.resource_id, event.occurred_at || null, event.request_id || null, JSON.stringify(event.details || {})]
+    );
+  }
+
   async function recordVerifiedPayment({ externalTransactionId, paylinkId, eventId, recordedAt }) {
     const client = await pool.connect();
     try {
@@ -251,6 +264,10 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
           order.external_transaction_id, order.paylink_id, recordedAt,
           JSON.stringify({ provider: "iKhokha", provider_payment_id: order.paylink_id })]
       );
+      await client.query(
+        "INSERT INTO growth_audit_log (entity_id, actor_type, action, resource_type, resource_id, occurred_at, details) VALUES ($1,'provider','payment.verified','payment_order',$2,$3::timestamptz,$4::jsonb)",
+        [entityId, order.id, recordedAt, JSON.stringify({ provider: "iKhokha", property: order.property_slug, duplicate: (inserted.rowCount || 0) === 0 })]
+      );
       await client.query("COMMIT");
       return { found: true, duplicate: wasPaid && (inserted.rowCount || 0) === 0 };
     } catch (error) {
@@ -278,7 +295,7 @@ export async function createGrowthStore({ mode = "json", databaseUrl = "", dataD
 
   return {
     mode, initialize, readLeads, writeLeads, readRevenueEvents, writeRevenueEvents,
-    readIkOrders, writeIkOrders, recordVerifiedPayment, markPaymentFailed,
+    readIkOrders, writeIkOrders, recordAuditEvent, recordVerifiedPayment, markPaymentFailed,
     close: () => pool.end()
   };
 }
