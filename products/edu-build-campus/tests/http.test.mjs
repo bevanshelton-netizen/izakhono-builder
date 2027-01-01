@@ -1090,3 +1090,52 @@ test('workplace evidence read route delegates to owner and assigned-mentor polic
   assert.equal((await response.json()).document.url, 'https://private.invalid/signed');
   assert.equal(reads, 1);
 });
+
+
+test('staff rubric API lists criteria only for an assigned academic identity', async () => {
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'lecturer-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'lecturer', accountStatus: 'active' };
+    } },
+    database: {
+      async listAssessmentRubric(input) {
+        assert.equal(input.tenantId, TENANT);
+        assert.equal(input.userId, 'lecturer-1');
+        assert.equal(input.assignmentId, 'assignment-1');
+        return { assignment: { id: 'assignment-1', max_score: 100 }, criteria: [{ id: 'criterion-1', title: 'Analysis', max_points: 100 }] };
+      },
+    },
+  });
+  const response = await f.handle(new Request(API + '/staff/assignments/assignment-1/rubric'));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.criteria[0].id, 'criterion-1');
+});
+
+test('staff rubric API creates criteria only through a same-origin authorised request', async () => {
+  let created;
+  const f = makeApi({
+    directory: { async findByIdentity() {
+      return { id: 'lecturer-1', tenantId: TENANT, identitySubject: 'registry-subject', role: 'lecturer', accountStatus: 'active' };
+    } },
+    database: { async createAssessmentRubricCriterion(input) {
+      created = input;
+      return { id: 'criterion-1', title: input.title, max_points: input.maxPoints };
+    } },
+  });
+  const response = await f.handle(new Request(API + '/staff/assignments/assignment-1/rubric', {
+    method: 'POST',
+    headers: { origin: 'https://campus.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ criterion_code: 'C1', title: 'Analysis', max_points: 40 }),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(created.actorUserId, 'lecturer-1');
+  assert.equal(created.maxPoints, 40);
+
+  const crossOrigin = await f.handle(new Request(API + '/staff/assignments/assignment-1/rubric', {
+    method: 'POST',
+    headers: { origin: 'https://attacker.invalid', 'content-type': 'application/json' },
+    body: JSON.stringify({ criterion_code: 'C2', title: 'Other', max_points: 10 }),
+  }));
+  assert.equal(crossOrigin.status, 403);
+});
