@@ -26,8 +26,8 @@ export interface FulfillmentStore {
 export class MemoryFulfillmentStore implements FulfillmentStore {
   private readonly jobs = new Map<string, FulfillmentJob>();
   async create(job: FulfillmentJob): Promise<FulfillmentJob> {
-    const existing = await this.getByPaymentIntent(job.paymentIntentId);
-    if (existing) return existing;
+    const existing = [...this.jobs.values()].find((item) => item.paymentIntentId === job.paymentIntentId);
+    if (existing) return { ...existing };
     this.jobs.set(job.id, { ...job });
     return { ...job };
   }
@@ -97,7 +97,11 @@ export function registerPaymentFulfillment(bus: ServiceBus, store: FulfillmentSt
   const fulfillment = new PaymentFulfillment(store, provisioner);
   return bus.subscribe('provisioning', async (message) => {
     if (message.topic !== 'payment.paid') return;
-    const payment = await paymentResolver(message.payload.paymentIntentId);
+    const payload = message.payload as { paymentIntentId?: unknown };
+    if (typeof payload?.paymentIntentId !== 'string' || !payload.paymentIntentId.trim()) {
+      throw new Error('Payment fulfillment event has no valid payment intent ID');
+    }
+    const payment = await paymentResolver(payload.paymentIntentId);
     if (!payment) throw new Error('Payment intent not found for fulfillment event');
     const job = await fulfillment.enqueue(payment, configResolver(payment));
     if (job.status !== 'completed') await fulfillment.execute(job, payment);
