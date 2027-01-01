@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { MemoryPaymentStore } from './payment-core.js';
-import { MemoryFulfillmentStore, PaymentFulfillment } from './payment-fulfillment.js';
+import { MemoryFulfillmentStore, PaymentFulfillment, createPaymentPaidMessage } from './payment-fulfillment.js';
+import { ServiceBus } from './service-bus.js';
 import { FNB_DIRECT_PROVIDER, FnbDirectCollection, type FnbTransactionHistoryReader, type FnbTransactionHistoryRecord } from './payment-fnb-direct.js';
 
 const store = new MemoryPaymentStore();
@@ -57,6 +58,26 @@ const duplicate = await collection.reconcileFromBank(reader([record()]), { fromD
 assert.equal(duplicate.verified[0]?.status, 'already_paid');
 const secondTxn = await collection.reconcileFromBank(reader([record({ transactionId: 'FNB-TXN-SECOND' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
 assert.match(secondTxn.manualReview[0]?.reason ?? '', /already matched to a different FNB bank transaction/);
+
+
+const bus = new ServiceBus(['payments', 'provisioning']);
+let paidEvents = 0;
+bus.subscribe('provisioning', async (message) => {
+  assert.equal(message.topic, 'payment.paid');
+  assert.equal(message.payload.paymentIntentId, confirmed.verified[0]?.payment.id);
+  paidEvents++;
+});
+const replayDispatch = await collection.reconcileAndPublish(
+  reader([record()]),
+  { fromDate: '2026-12-31', toDate: '2026-12-31' },
+  bus,
+);
+assert.equal(replayDispatch.verified[0]?.status, 'already_paid');
+assert.equal(paidEvents, 1);
+assert.throws(
+  () => createPaymentPaidMessage(created.payment),
+  /verified, durably recorded paid payment/,
+);
 
 const wrongAccount = await collection.reconcileFromBank(reader([record({ accountId: 'wrong-account' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
 assert.match(wrongAccount.manualReview[0]?.reason ?? '', /different account/);
