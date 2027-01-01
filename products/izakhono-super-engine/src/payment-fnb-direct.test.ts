@@ -84,6 +84,10 @@ assert.throws(
 
 const wrongAccount = await collectionWith([record({ accountId: 'wrong-account' })]).reconcileFromBank(window);
 assert.match(wrongAccount.manualReview[0]?.reason ?? '', /different account/);
+const outOfWindow = await collectionWith([record({ bookingDate: '2027-01-01' })]).reconcileFromBank(window);
+assert.match(outOfWindow.manualReview[0]?.reason ?? '', /outside the requested reconciliation window/);
+const reversed = await collectionWith([record({ settlementStatus: 'reversed' })]).reconcileFromBank(window);
+assert.match(reversed.manualReview[0]?.reason ?? '', /transaction is reversed/);
 const pending = await collectionWith([record({ settlementStatus: 'pending' })]).reconcileFromBank(window);
 assert.equal(pending.ignored, 1);
 const debit = await collectionWith([record({ direction: 'debit' })]).reconcileFromBank(window);
