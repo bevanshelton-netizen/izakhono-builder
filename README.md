@@ -82,6 +82,12 @@ The system-wide rule is **NODE01 IS SOFTWARE**. NODE01 is a stable logical softw
 
 - [NODE01 Identity Standard](architecture/NODE01-IDENTITY-STANDARD.md)
 
+## FounderOS — Portfolio Operating System
+
+FounderOS is the shared founder-intelligence, portfolio-governance and execution layer for the IZAKHONO alternative business universe. It preserves independent legal entities, customer records, financial books, intellectual property and permissions while providing one founder command environment. The architecture baseline and rollout gates are documented in [FounderOS — Portfolio Operating System](docs/FOUNDEROS-PORTFOLIO-OPERATING-SYSTEM.md).
+
+FounderOS is owned-first, mobile-first and evidence-gated. It uses IZAKHONO-native identity, Builder, HOST, FORTRESS and workflow capabilities where available; external providers remain optional and replaceable.
+
 ## IZAKHONO Resilience Operations
 
 The portfolio-wide recovery architecture is defined in [IZAKHONO Resilience Operations — Software-First Architecture](docs/IZAKHONO-RESILIENCE-OPERATIONS-SOFTWARE-FIRST.md). It covers asset inventory, versioned recovery manifests, provider-neutral storage adapters, integrity verification, isolated restoration, AI-specific recovery, evidence and release gates. The document is an architecture baseline; operational recovery claims require independently recorded backup, restore and acceptance evidence.
