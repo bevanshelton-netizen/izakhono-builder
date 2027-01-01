@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [html, css, js, profileText, projectText] = await Promise.all([
+const [html, css, js, profileText, projectText, schema, apiContract] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
   read("./app.js"),
   read("../../products/allsport-tours/site-profile.json"),
-  read("../../products/allsport-tours/project.json")
+  read("../../products/allsport-tours/project.json"),
+  read("../../products/allsport-tours/migrations/001_core.sql"),
+  read("../../products/allsport-tours/API-CONTRACT.md")
 ]);
 const profile = JSON.parse(profileText);
 const project = JSON.parse(projectText);
@@ -35,5 +37,13 @@ assert.equal(project.services.payments.enabled, false);
 assert.equal(project.commercial_guardrails.customer_payments, "DISABLED");
 assert.equal(project.commercial_guardrails.bookable_inventory, "DISABLED_UNTIL_ALL_GATES_PASS");
 assert.deepEqual(project.external_dependencies, []);
+assert.match(schema, /CREATE TABLE package_release_gates/);
+assert.match(schema, /allsport_assert_package_bookable/);
+assert.match(schema, /allsport_protect_bookable_gates/);
+assert.match(schema, /role_key = 'OWNER'/);
+assert.match(schema, /provider text NOT NULL DEFAULT 'IKHOKHA'/);
+assert.match(schema, /encrypted boolean NOT NULL DEFAULT true CHECK \(encrypted = true\)/);
+assert.match(apiContract, /Contract state:\*\* design baseline/);
+assert.match(apiContract, /Payment routes — disabled until acceptance/);
 
 console.log("ALLSPORT TOURS static preview checks passed.");
