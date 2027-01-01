@@ -101,5 +101,9 @@ await assert.rejects(gate.authorize({
   principal: owner, tenantId: "tenant-a", action: "read",
   resource: "   ",
 }), /valid principal, tenantId, action and resource/);
+await assert.rejects(gate.authorize({
+  principal: owner, tenantId: "tenant-a", action: "approve",
+  resource, requestId: " request-padded ", requesterId: analyst.id,
+}), /request ID and requester identity/);
 assert.throws(() => createFortressRecoveryGate({ async append() {} } as never), /consumeApprovedRequest/);
 console.log("FORTRESS recovery gate tests: PASS");
