@@ -65,7 +65,7 @@ assert.equal(executed.auditEvent.outcome, "ALLOWED");
 await assert.rejects(gate.authorize({
   principal: viewer, tenantId: "tenant-a", action: "execute",
   resource, requestId, requesterId: analyst.id, approverId: owner.id,
-}), /lacks recovery:execute/);
+}), /authenticated approver/);
 assert.equal(events.at(-1)?.outcome, "DENIED");
 
 await assert.rejects(gate.authorize({
