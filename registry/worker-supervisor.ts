@@ -1,5 +1,6 @@
 import {WORKERS,WORKER_INDEX} from './workers';
 import {resolveConcurrency,runBoundedPool} from '../autonomy/workforce-scheduler.mjs';
+import {acquireWorkforceCapacityLease,releaseWorkforceCapacityLease,type WorkforceCapacityLease} from './workforce-capacity';
 import {executeLeasedSupervisorJob, type SupervisorWorkerHandlers} from './worker-executor';
 import {D1Database} from './d1-store';
 import {discoverBuilderQueue,classifyBuilderIssue,shouldIngest} from './builder-queue';
@@ -35,20 +36,26 @@ export async function advanceReadyWorkers(db:D1Database,limit=25,eligibleWorkerI
  return advanced;
 }
 
-export async function runBuildWorkerCycle(db:D1Database,handlers:SupervisorWorkerHandlers,limit=5,concurrency=3){
+export async function runBuildWorkerCycle(db:D1Database,handlers:SupervisorWorkerHandlers,limit=5,concurrency=3,globalCapacity=4){
  await recoverExpiredSupervisorLeases(db);
  const jobs=await listSupervisorJobs(db);
- const claimed:Array<{job:SupervisorJob;lease:SupervisorLease}>=[];
+ const claimed:Array<{job:SupervisorJob;lease:SupervisorLease;capacityLease:WorkforceCapacityLease}>=[];
+ const bounded=resolveConcurrency(concurrency,{min:1,max:16,defaultValue:3});
+ const capacity=resolveConcurrency(globalCapacity,{min:1,max:256,defaultValue:4});
  for(const job of jobs.filter(j=>j.workerId==='build-worker'&&ready(j,jobs)).sort((a,b)=>b.priority-a.priority)){
-  if(claimed.length>=limit)break;
+  if(claimed.length>=Math.min(limit,bounded))break;
   const input=job.input as Record<string,unknown>|null;
   if(!input||typeof input.repository!=='string'||typeof input.revision!=='string'||!Array.isArray(input.checks))continue;
+  const capacityLease=await acquireWorkforceCapacityLease(db,'izakhono-global',job.workerId,capacity);
+  if(!capacityLease)break;
   const lease=await claimSupervisorLease(db,job.id,job.workerId,`build-cycle:${job.id}:${job.attempts+1}`);
-  if(!lease)continue;
-  claimed.push({job,lease});
+  if(!lease){await releaseWorkforceCapacityLease(db,capacityLease);continue;}
+  claimed.push({job,lease,capacityLease});
  }
- const bounded=resolveConcurrency(concurrency,{min:1,max:16,defaultValue:3});
- return runBoundedPool(claimed,bounded,({lease})=>executeLeasedSupervisorJob(db,lease,handlers));
+ return runBoundedPool(claimed,bounded,async({lease,capacityLease})=>{
+  try{return await executeLeasedSupervisorJob(db,lease,handlers);}
+  finally{await releaseWorkforceCapacityLease(db,capacityLease);}
+ });
 }
 
 export async function pumpWorkers(db:D1Database,handlers?:SupervisorWorkerHandlers){
