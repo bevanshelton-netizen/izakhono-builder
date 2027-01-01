@@ -208,15 +208,14 @@ export class FnbDirectCollection {
         result.ignored++;
         continue;
       }
+      let payment: FnbCreditResult;
       try {
-        const payment = await this.confirmCredit({
+        payment = await this.confirmCredit({
           bankTransactionId: transactionId,
           paymentReference: record.reference,
           amountMinor: record.amountMinor,
           currency: record.currency,
         });
-        await this.auditCredit(record, payment.payment.amountMinor, true);
-        result.verified.push(payment);
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'Unknown reconciliation error';
         try {
@@ -235,7 +234,19 @@ export class FnbDirectCollection {
           continue;
         }
         result.manualReview.push({ transactionId, reason });
+        continue;
       }
+
+      try {
+        await this.auditCredit(record, payment.payment.amountMinor, true);
+      } catch (auditError) {
+        result.manualReview.push({
+          transactionId,
+          reason: `Verified credit audit persistence failed; paid event withheld for safe replay: ${auditError instanceof Error ? auditError.message : 'unknown audit error'}`,
+        });
+        continue;
+      }
+      result.verified.push(payment);
     }
     return result;
   }
