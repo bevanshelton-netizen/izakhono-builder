@@ -14,6 +14,8 @@ import {
   listInstitutionalPartners,
   registerInstitutionalPartner,
   transitionInstitutionalPartner,
+  listInstitutionalPartnerSites,
+  transitionInstitutionalPartnerSite,
 } from './partner-portal.mjs';
 
 export function createEduBuildPartnerPortalServices({ database, clock, notificationService, publicOrigin, sessionVerifier, registryDirectory, systemActorUserId, verifyAgreementEvidence }) {
@@ -52,6 +54,10 @@ export function createEduBuildPartnerPortalServices({ database, clock, notificat
     }),
     transitionInstitutionalPartner: (input) => transitionInstitutionalPartner({
       ...input, repository, verifyAgreementEvidence, ...(clock ? { clock } : {}),
+    }),
+    listInstitutionalPartnerSites: (input) => listInstitutionalPartnerSites({ ...input, repository }),
+    transitionInstitutionalPartnerSite: (input) => transitionInstitutionalPartnerSite({
+      ...input, repository, ...(clock ? { clock } : {}),
     }),
   });
 }
