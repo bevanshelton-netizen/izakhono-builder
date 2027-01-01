@@ -7,6 +7,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const brief = JSON.parse(read('business/brief.json'));
 const schema = read('schema.sql');
 const architecture = read('business/architecture.md');
+const migration = read('migrations/0002_operational_security.sql');
 const html = read('public/index.html');
 
 assert.equal(brief.product, 'ALLSPORT TOURS');
@@ -23,6 +24,9 @@ assert.match(schema, /CHECK \(\(status <> 'BOOKABLE'\)/);
 assert.match(schema, /UNIQUE\(provider,provider_reference\)/);
 assert.match(architecture, /No package reaches BOOKABLE/);
 assert.match(architecture, /Cross-tenant reads\/writes are denied/);
+assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+assert.match(migration, /FORCE ROW LEVEL SECURITY/);
+assert.doesNotMatch(migration, /CREATE POLICY tenant_enquiry_read/);
 assert.match(html, /ALLSPORT TOURS/);
 assert.match(html, /expression of interest/i);
 assert.match(html, /No booking is created and no payment is collected/);
