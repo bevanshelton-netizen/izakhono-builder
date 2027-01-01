@@ -83,6 +83,8 @@ function runScenario(concurrency, label, repetition) {
   const generationModes = completed.map((plan) =>
     plan?.steps?.find((step) => step.action === 'builder-generate')?.result?.generationMode || 'not-applicable'
   );
+  const modelBackedAccepted = accepted === sampleCount && generationModes.every((mode) => mode === 'local-model');
+  fs.rmSync(dir, { recursive: true, force: true });
   return {
     label,
     repetition,
@@ -91,7 +93,7 @@ function runScenario(concurrency, label, repetition) {
     accepted,
     elapsedMs: Math.round(elapsedMs),
     generationModes,
-    modelBackedAccepted: accepted === sampleCount && generationModes.every((mode) => mode === 'local-model'),
+    modelBackedAccepted,
     workerOutput: child.stdout.trim(),
   };
 }
