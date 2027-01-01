@@ -91,6 +91,8 @@ def main() -> None:
             ("555555555555555555555555", "approver-a", "tenant-a",
              "backup:prod", "request-2", "requester-a", "approver-a"),
         )
+        # Make the request and approval visible to both racing sessions.
+        app.commit()
 
         def concurrent_consume() -> int:
             with psycopg.connect(dsn) as connection:
