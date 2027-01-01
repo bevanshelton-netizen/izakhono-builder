@@ -6,6 +6,9 @@ const fragment = new URLSearchParams(location.hash.slice(1));
 const tenantId = fragment.get('tenant');
 const token = fragment.get('token');
 
+// Invitation credentials must not remain in browser history or the visible URL.
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
 if (!tenantId || !token) {
   statusNode.textContent = 'This invitation link is incomplete. Ask the partner administrator to issue a new invitation.';
 } else {
@@ -27,7 +30,6 @@ acceptButton.addEventListener('click', async () => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'The invitation could not be claimed.');
-    history.replaceState(null, '', location.pathname);
     statusNode.textContent = result.claim?.awaitingInstitutionalActivation
       ? 'Invitation claimed. Your EDU-BUILD partner membership is awaiting institutional activation. You will receive access after approval.'
       : 'Your partner membership is already active.';
