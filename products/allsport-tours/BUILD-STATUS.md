@@ -23,6 +23,13 @@
 - PostgreSQL row-level security policies, including transaction-scoped tenant isolation for public enquiry inserts
 - Public enquiry collection fails closed until an approved privacy-notice version is configured and the visitor acknowledges the notice; draft notice is explicitly marked for owner/legal review
 - Automated domain, HTTP parsing, JWT and API syntax tests
+- Mobile-first private operations workspace source for enquiries, supplier prospects, booking records and aggregate operations metrics
+- Token held in page memory only, same-origin API requests, no browser persistence, role-specific panel failure handling, and a manual disconnect/page-close token clear
+- Operations workspace static security/structure checks wired into the product validation command
+
+## Additional operations workspace boundary
+
+The operations workspace is source-complete as a first read/controlled-prospect interface, but is not yet runtime-integrated. It expects the API to be reverse-proxied on the same origin at `/api`, and requires a valid IZAKHONO AUTH token. It does not persist tokens, upload supplier documents, approve suppliers, create packages, accept bookings, or collect payments. Role checks remain server-side. No AUTH issuer/key/audience or API origin binding has been verified, so the workspace must remain inaccessible to public visitors and must not be described as live.
 
 ## Blockers to application completion
 
@@ -37,7 +44,7 @@
 1. Connect the product to IZAKHONO AUTH and provision the owner/staff identities.
 2. Provision PostgreSQL through IZAKHONO DATA and apply migrations 0001–0004 with least-privilege roles.
 3. Bind private object storage for supplier evidence and travel documents.
-4. Complete package, customer, booking, GroupPay and supplier operations screens in the PWA.
+4. Bind the private operations workspace to verified IZAKHONO AUTH and same-origin API routing; then complete package, customer, booking, GroupPay and supplier evidence screens in the PWA.
 5. Implement iKhokha payment intent, signed webhook, settlement reconciliation and refund handling after merchant onboarding.
 6. Implement booking confirmation, supplier due-date controls, customer notices and itinerary/document delivery.
 7. Complete privacy, security, abuse, tenancy, integration and end-to-end tests.
