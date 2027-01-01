@@ -5,6 +5,17 @@ export type RecoveryAction = "read" | "request" | "approve" | "execute";
 
 export interface RecoveryAuditStore {
   append(event: AuditEvent): Promise<void>;
+  /**
+   * Must return true only for a durably recorded approval matching every supplied
+   * field. Implementations must not infer approval from caller-supplied metadata.
+   */
+  hasApprovedRequest(input: {
+    requestId: string;
+    tenantId: string;
+    resource: string;
+    requesterId: string;
+    approverId: string;
+  }): Promise<boolean>;
 }
 
 export interface RecoveryAuthorizationInput {
@@ -12,6 +23,7 @@ export interface RecoveryAuthorizationInput {
   tenantId: string;
   action: RecoveryAction;
   resource: string;
+  requestId?: string;
   evidenceDigest?: string;
   requesterId?: string;
   approverId?: string;
@@ -25,8 +37,9 @@ const PERMISSIONS: Record<RecoveryAction, string> = {
 };
 
 export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
-  if (!auditStore || typeof auditStore.append !== "function") {
-    throw new TypeError("FORTRESS recovery audit store must implement append()");
+  if (!auditStore || typeof auditStore.append !== "function" ||
+      typeof auditStore.hasApprovedRequest !== "function") {
+    throw new TypeError("FORTRESS recovery audit store must implement append() and hasApprovedRequest()");
   }
 
   return Object.freeze({
@@ -36,14 +49,30 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
       }
       let failure: Error | undefined;
       try {
-        if (input.action === "approve") {
-          if (!input.requesterId || input.requesterId === input.principal.id) {
+        if (input.action === "approve" || input.action === "execute") {
+          if (!input.requestId || !input.requestId.trim() || !input.requesterId || !input.requesterId.trim()) {
+            throw new Error("FORTRESS recovery approval requires a request ID and requester identity");
+          }
+          if (input.requesterId === input.principal.id) {
             throw new Error("FORTRESS recovery approval requires a distinct reviewer");
           }
         }
+        if (input.action === "approve" && input.approverId !== undefined && input.approverId !== input.principal.id) {
+          throw new Error("FORTRESS approval identity must match the authenticated principal");
+        }
         if (input.action === "execute") {
-          if (!input.requesterId || !input.approverId || input.requesterId === input.approverId) {
-            throw new Error("FORTRESS recovery execution requires a separately approved request");
+          if (!input.approverId || input.approverId !== input.principal.id) {
+            throw new Error("FORTRESS recovery execution must be performed by the authenticated approver");
+          }
+          const approved = await auditStore.hasApprovedRequest({
+            requestId: input.requestId!,
+            tenantId: input.tenantId,
+            resource: input.resource,
+            requesterId: input.requesterId!,
+            approverId: input.approverId,
+          });
+          if (!approved) {
+            throw new Error("FORTRESS recovery execution requires a persisted matching approval");
           }
         }
         authorize(input.principal, input.tenantId, PERMISSIONS[input.action]);
