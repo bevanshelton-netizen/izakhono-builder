@@ -1,0 +1,35 @@
+# IZAKHONO AI Workforce Acceleration Engine v1
+
+**Owner approval:** 1 January 2027  
+**Target:** 4× throughput for equivalent, accepted work (<= 25% of baseline elapsed time).  
+**Implementation home:** IZAKHONO Native Builder / FounderOS.
+
+## Design
+
+The worker executes independent native Builder plans concurrently with a bounded pool. The default is four plans, configurable from one to sixteen with `IZAKHONO_AGENT_CONCURRENCY`. Dependency chains inside each plan remain sequential. Plans that invoke shared NODE or infrastructure control-plane actions remain serial until their adapters declare and test concurrency safety.
+
+Each plan receives a separate artifact workspace. Workers mutate only their in-memory plan and queue item; the shared JSON state and queue are persisted once after all workers settle. Step execution time, plan elapsed time, run elapsed time, parallel-plan count and serial-plan count are returned as telemetry.
+
+## Acceptance requirements
+
+- Independent native Builder plans demonstrably overlap.
+- Steps within a dependency chain never run before their dependencies complete.
+- A failed step blocks only its own plan.
+- A waiting step preserves the waiting state and does not claim completion.
+- Approval-required plans do not execute before approval.
+- Shared-infrastructure plans remain serial.
+- Queue and state persistence occurs after worker completion.
+- Tenant isolation, FORTRESS controls, QA and production evidence gates are not weakened.
+- A deliverable counts toward the 4× objective only when it passes the same acceptance criteria as its baseline.
+
+## Operational controls
+
+Set `IZAKHONO_AGENT_CONCURRENCY` to tune bounded concurrency (default 4, hard maximum 16). Set `IZAKHONO_AGENT_MAX_STEPS_PER_RUN` to bound work per plan execution. Keep concurrency conservative until adapter-level idempotency, cancellation, leases and durable queue semantics are proven.
+
+## Measurement plan
+
+For each task class, capture baseline and accelerated median/p90 elapsed time, queue wait, execution duration, retries, accepted-deliverable rate and QA/security outcomes. Report actual measured speedup; do not claim 4× until the benchmark shows it.
+
+## Current scope
+
+This first implementation accelerates independent native Builder plans. It does not yet parallelise shared infrastructure operations or concurrent steps within a single plan. Follow-on work should add reusable artifact caching, structured worker handoffs, durable leases/retries/cancellation and parallel independent QA gates, each with race-condition and tenant-isolation tests.
