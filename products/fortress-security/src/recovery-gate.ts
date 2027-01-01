@@ -46,8 +46,8 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
   return Object.freeze({
     async authorize(input: RecoveryAuthorizationInput): Promise<{ authorized: true; auditEvent: AuditEvent }> {
       if (!input || typeof input !== "object" || !input.principal ||
-          typeof input.tenantId !== "string" || !input.tenantId.trim() ||
-          typeof input.resource !== "string" || !input.resource.trim() ||
+          typeof input.tenantId !== "string" || !input.tenantId.trim() || input.tenantId !== input.tenantId.trim() ||
+          typeof input.resource !== "string" || !input.resource.trim() || input.resource !== input.resource.trim() ||
           !isRecoveryAction(input.action)) {
         throw new TypeError("valid principal, tenantId, action and resource are required");
       }
@@ -56,7 +56,8 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
         // Check authenticated role and tenant scope before attempting to consume an approval.
         authorize(input.principal, input.tenantId, PERMISSIONS[input.action]);
         if (input.action === "approve" || input.action === "execute") {
-          if (!input.requestId?.trim() || !input.requesterId?.trim()) {
+          if (!input.requestId?.trim() || input.requestId !== input.requestId.trim() ||
+              !input.requesterId?.trim() || input.requesterId !== input.requesterId.trim()) {
             throw new Error("FORTRESS recovery approval requires a request ID and requester identity");
           }
           if (input.requesterId === input.principal.id) {
