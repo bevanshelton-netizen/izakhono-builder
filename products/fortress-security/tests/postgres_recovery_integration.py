@@ -43,6 +43,23 @@ def main() -> None:
             ("111111111111111111111111", "requester-a", "tenant-a",
              "backup:prod", "request-1", "requester-a"),
         )
+        # Database-side guard: an application writer cannot forge an approval
+        # when the matching request has not been durably recorded.
+        try:
+            with app.transaction():
+                app.execute(
+                    """INSERT INTO fortress_recovery_audit_events
+                       (id, occurred_at, principal_id, tenant_id, action, resource, outcome,
+                        request_id, requester_id, approver_id)
+                       VALUES (%s, now(), %s, %s, 'recovery:approve', %s, 'ALLOWED', %s, %s, %s)""",
+                    ("666666666666666666666666", "approver-a", "tenant-a",
+                     "backup:prod", "missing-request", "requester-a", "approver-a"),
+                )
+        except errors.RaiseException as exc:
+            assert "persisted recovery request" in str(exc)
+        else:
+            raise AssertionError("database must reject approval without a matching request")
+
         app.execute(
             """INSERT INTO fortress_recovery_audit_events
                (id, occurred_at, principal_id, tenant_id, action, resource, outcome,
@@ -172,6 +189,19 @@ def main() -> None:
             assert "append-only" in str(exc)
         else:
             raise AssertionError("append-only trigger must reject audit mutation")
+
+        # Even the table owner cannot bypass append-only with TRUNCATE.
+        for table in (
+            "fortress_recovery_audit_events",
+            "fortress_recovery_approval_consumptions",
+        ):
+            try:
+                with owner.transaction():
+                    owner.execute(f"TRUNCATE TABLE {table}")
+            except errors.RaiseException as exc:
+                assert "append-only" in str(exc)
+            else:
+                raise AssertionError(f"append-only trigger must reject TRUNCATE on {table}")
 
     print("FORTRESS_POSTGRES_INTEGRATION: PASS")
 
