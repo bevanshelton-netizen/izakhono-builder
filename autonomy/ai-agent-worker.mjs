@@ -3,6 +3,7 @@ import path from 'node:path';
 import { nextReadyStep } from './ai-agent.mjs';
 import { runNodeAdapter } from './node-adapter.mjs';
 import { runBuilderAdapter } from './builder-adapter.mjs';
+import { resolveConcurrency, runBoundedPool } from './workforce-scheduler.mjs';
 
 const root = process.cwd();
 const statePath = process.env.IZAKHONO_AGENT_STATE_PATH || path.join(root, 'autonomy', 'agent-state.json');
@@ -137,24 +138,6 @@ async function processItem(item, plan, executeStep, maxStepsPerPlan, concurrency
   return progressed;
 }
 
-function boundedConcurrency(value) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return 4;
-  return Math.max(1, Math.min(16, Math.floor(parsed)));
-}
-
-async function runPool(items, concurrency, handler) {
-  let cursor = 0;
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (cursor < items.length) {
-      const index = cursor;
-      cursor += 1;
-      await handler(items[index]);
-    }
-  });
-  await Promise.all(workers);
-}
-
 /**
  * Parallelises independent native-builder plans while preserving sequential
  * dependencies inside each plan. NODE/control-plane plans remain serial because
@@ -170,7 +153,7 @@ export async function runAgentWorker(options = {}) {
   const queue = readJson(queuePath, { schema: 'izakhono.agent-queue/v1', items: [] });
   const executeStep = options.executeStep || execute;
   const maxStepsPerPlan = Math.max(1, Number(options.maxStepsPerPlan || process.env.IZAKHONO_AGENT_MAX_STEPS_PER_RUN || 25));
-  const concurrency = boundedConcurrency(options.concurrency ?? process.env.IZAKHONO_AGENT_CONCURRENCY ?? 4);
+  const concurrency = resolveConcurrency(options.concurrency ?? process.env.IZAKHONO_AGENT_CONCURRENCY, { min: 1, max: 16, defaultValue: 4 });
   const pending = queue.items.filter((entry) => entry.status === 'queued' || entry.status === 'running');
   const nativeParallel = [];
   const serial = [];
@@ -190,7 +173,7 @@ export async function runAgentWorker(options = {}) {
   let progressed = 0;
   const planConcurrency = Math.min(concurrency, Math.max(1, nativeParallel.length));
   const stepConcurrency = Math.max(1, Math.floor(concurrency / planConcurrency));
-  await runPool(nativeParallel, concurrency, async ({ item, plan }) => {
+  await runBoundedPool(nativeParallel, concurrency, async ({ item, plan }) => {
     progressed += await processItem(item, plan, executeStep, maxStepsPerPlan, stepConcurrency);
   });
   for (const { item, plan } of serial) {
