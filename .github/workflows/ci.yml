@@ -32,6 +32,7 @@ jobs:
         run: npm run ai-agent:benchmark
         env:
           IZAKHONO_BENCHMARK_SAMPLE_COUNT: '4'
+          IZAKHONO_BENCHMARK_REPETITIONS: '3'
           IZAKHONO_BENCHMARK_CONCURRENCY: '4'
 
       - name: iKhokha payment verification regression tests
