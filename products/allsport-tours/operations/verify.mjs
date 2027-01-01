@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const base = new URL('./', import.meta.url);
+const [html, css, js] = await Promise.all(['index.html','operations.css','operations.js'].map(p=>readFile(new URL(p,base),'utf8')));
+assert.match(html,/ALLSPORT TOURS/);
+assert.match(html,/id="access-token"/);
+assert.match(html,/id="workspace"/);
+assert.match(html,/id="supplier-form"/);
+assert.match(js,/credentials:\s*'same-origin'/);
+assert.match(js,/cache:\s*'no-store'/);
+assert.match(js,/accessToken\s*=\s*''/);
+assert.match(js,/pagehide/);
+assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB|document\.cookie/);
+assert.match(js,/api\('\/api\/admin\/owner-summary'\)/);
+assert.match(js,/api\('\/api\/admin\/suppliers'/);
+assert.match(css,/@media\(max-width:760px\)/);
+console.log('ALLSPORT TOURS operations workspace checks passed.');
