@@ -157,7 +157,7 @@ export function createPostgresRecoveryAuditStore(pool: FortressPgPool): Recovery
           "AND requester_id = $4 AND approver_id = $5 AND principal_id = $5 " +
           "AND action = 'recovery:approve' AND outcome = 'ALLOWED' " +
           "ORDER BY occurred_at DESC LIMIT 1 " +
-          "ON CONFLICT (tenant_id, request_id, resource, requester_id, approver_id) DO NOTHING " +
+          "ON CONFLICT (tenant_id, request_id, resource, requester_id) DO NOTHING " +
           "RETURNING approval_event_id",
           [input.tenantId, input.requestId, input.resource, input.requesterId, input.approverId],
         );
