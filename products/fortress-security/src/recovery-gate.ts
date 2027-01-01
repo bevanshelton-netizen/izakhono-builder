@@ -104,7 +104,7 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
       }
 
       const auditEvent = createAuditEvent({
-        principalId: typeof input.principal?.id === "string" && input.principal.id.trim() ? input.principal.id : "unknown",
+        principalId: typeof input.principal?.id === "string" && input.principal.id.trim() && input.principal.id === input.principal.id.trim() ? input.principal.id : "unknown",
         tenantId: input.tenantId,
         action: "recovery:" + input.action,
         resource: input.resource,
