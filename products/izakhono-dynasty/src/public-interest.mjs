@@ -1,0 +1,98 @@
+const LIMIT = 5;
+const WINDOW_MS = 60 * 60 * 1000;
+const buckets = new Map();
+const NOTICE_VERSION = "2027-01";
+
+function clean(value, max = 500) {
+  return typeof value === "string"
+    ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max)
+    : "";
+}
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+    },
+  });
+}
+function allowed(req) {
+  const forwarded = req.headers.get("cf-connecting-ip");
+  const ip = clean(forwarded || "unknown", 80);
+  const now = Date.now();
+  const active = (buckets.get(ip) || []).filter((time) => now - time < WINDOW_MS);
+  if (active.length >= LIMIT) {
+    buckets.set(ip, active);
+    return false;
+  }
+  active.push(now);
+  buckets.set(ip, active);
+  if (buckets.size > 5000) buckets.clear();
+  return true;
+}
+async function ensureTable(db) {
+  await db.prepare(\`CREATE TABLE IF NOT EXISTS dynasty_interest_leads (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    organization TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    interest_type TEXT NOT NULL,
+    message TEXT NOT NULL DEFAULT '',
+    consent_at TEXT NOT NULL,
+    privacy_notice_version TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )\`).run();
+}
+function validEmail(value) {
+  return value.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
+  if (url.pathname === "/api/public/dynasty-interest") {
+    if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
+    if (!allowed(req)) return json({ ok: false, error: "Please try again later." }, 429);
+    const length = Number(req.headers.get("content-length") || 0);
+    if (length > 8000) return json({ ok: false, error: "Request is too large." }, 413);
+    let input;
+    try { input = await req.json(); } catch { return json({ ok: false, error: "Expected JSON." }, 400); }
+    if (clean(input.website, 160)) return json({ ok: true }, 202);
+    if (input.consent !== true) return json({ ok: false, error: "Please accept the privacy notice before submitting." }, 400);
+
+    const name = clean(input.name, 120);
+    const organization = clean(input.organization, 160);
+    const email = clean(input.email, 200).toLowerCase();
+    const phone = clean(input.phone, 40);
+    const interest = clean(input.interest_type, 40);
+    const message = clean(input.message, 700);
+    const allowedInterests = new Set(["family-office", "business-dynasty", "private-client", "professional-adviser", "other"]);
+    if (name.length < 2) return json({ ok: false, error: "Please enter your name." }, 400);
+    if (!validEmail(email)) return json({ ok: false, error: "Please enter a valid email address." }, 400);
+    if (!allowedInterests.has(interest)) return json({ ok: false, error: "Please select an enquiry type." }, 400);
+    if (!env?.DB) return json({ ok: false, error: "Enquiry service is temporarily unavailable." }, 503);
+
+    await ensureTable(env.DB);
+    const id = "dyn_" + crypto.randomUUID().replaceAll("-", "");
+    const consentAt = new Date().toISOString();
+    await env.DB.prepare(\`INSERT INTO dynasty_interest_leads
+      (id,name,organization,email,phone,interest_type,message,consent_at,privacy_notice_version)
+      VALUES(?,?,?,?,?,?,?,?,?)\`)
+      .bind(id, name, organization, email, phone, interest, message, consentAt, NOTICE_VERSION).run();
+
+    return json({ ok: true, reference: id, message: "Your request has been received. The private office will review it." }, 201);
+  }
+
+  if (url.pathname === "/api/owner/dynasty-interest") {
+    if (req.method !== "GET") return json({ ok: false, error: "Method not allowed" }, 405);
+    if (!(await ownerAuthorized())) return json({ ok: false, error: "Unauthorized" }, 401);
+    if (!env?.DB) return json({ ok: false, error: "Database unavailable" }, 503);
+    await ensureTable(env.DB);
+    const rows = await env.DB.prepare(\`SELECT id,name,organization,email,phone,interest_type,message,status,created_at
+      FROM dynasty_interest_leads ORDER BY created_at DESC LIMIT 200\`).all();
+    return json({ ok: true, items: rows.results || [] });
+  }
+  return null;
+}
