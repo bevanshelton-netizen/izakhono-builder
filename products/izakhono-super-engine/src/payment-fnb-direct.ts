@@ -1,6 +1,7 @@
 import type { PaymentIntent, PaymentStore } from './payment-core.js';
 import type { ServiceBus } from './service-bus.js';
 import { createPaymentPaidMessage } from './payment-fulfillment.js';
+import type { ReconciliationStore } from './payment-reconciliation.js';
 
 export const FNB_DIRECT_PROVIDER = 'fnb_direct_transfer' as const;
 
@@ -83,6 +84,7 @@ export class FnbDirectCollection {
     private readonly store: PaymentStore,
     private readonly account: FnbDirectAccountConfig,
     private readonly transactionReader?: FnbTransactionHistoryReader,
+    private readonly reconciliationStore?: ReconciliationStore,
   ) {
     for (const [name, value] of Object.entries(account)) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`FNB account configuration is missing ${name}`);
@@ -203,15 +205,52 @@ export class FnbDirectCollection {
           amountMinor: record.amountMinor,
           currency: record.currency,
         });
+        await this.auditCredit(record, payment.payment.amountMinor, true);
         result.verified.push(payment);
       } catch (error) {
-        result.manualReview.push({
-          transactionId: record.transactionId,
-          reason: error instanceof Error ? error.message : 'Unknown reconciliation error',
-        });
+        const reason = error instanceof Error ? error.message : 'Unknown reconciliation error';
+        try {
+          const reference = typeof record.reference === 'string' ? record.reference.trim().toUpperCase() : '';
+          const expected = /^[A-Z0-9-]{6,20}$/.test(reference)
+            ? await this.store.getByExternalTransactionId(reference)
+            : undefined;
+          if (expected?.provider === FNB_DIRECT_PROVIDER && Number.isSafeInteger(record.amountMinor) && record.amountMinor > 0 && record.currency === 'ZAR') {
+            await this.auditCredit(record, expected.amountMinor, false, reason);
+          }
+        } catch (auditError) {
+          result.manualReview.push({
+            transactionId,
+            reason: `Reconciliation audit persistence failed: ${auditError instanceof Error ? auditError.message : 'unknown audit error'}`,
+          });
+          continue;
+        }
+        result.manualReview.push({ transactionId, reason });
       }
     }
     return result;
+  }
+
+  /** Persist only the minimum reconciliation fields supported by the existing durable audit table. */
+  private async auditCredit(
+    record: FnbTransactionHistoryRecord,
+    expectedAmountMinor: number,
+    matched: boolean,
+    reason?: string,
+  ): Promise<void> {
+    if (!this.reconciliationStore) return;
+    const existing = await this.reconciliationStore.getByExternalTransactionId(record.transactionId);
+    if (existing) return;
+    await this.reconciliationStore.save({
+      id: `recon_${crypto.randomUUID()}`,
+      provider: FNB_DIRECT_PROVIDER,
+      externalTransactionId: record.transactionId,
+      expectedAmountMinor,
+      observedAmountMinor: record.amountMinor,
+      currency: record.currency,
+      matched,
+      reason,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   private async confirmCredit(evidence: {
