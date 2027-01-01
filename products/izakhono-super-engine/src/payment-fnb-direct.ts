@@ -142,7 +142,7 @@ export class FnbDirectCollection {
     reader: FnbTransactionHistoryReader,
     window: FnbReconciliationWindow,
   ): Promise<FnbReconciliationResult> {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(window.fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(window.toDate) || window.fromDate > window.toDate) {
+    if (!isValidIsoDate(window.fromDate) || !isValidIsoDate(window.toDate) || window.fromDate > window.toDate) {
       throw new Error('FNB transaction-history date window is invalid');
     }
     const records = await reader.readTransactions({
