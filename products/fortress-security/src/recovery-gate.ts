@@ -112,7 +112,7 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
         ...(failure ? { reason: failure.message } : {}),
         ...(input.evidenceDigest ? { evidenceDigest: input.evidenceDigest } : {}),
         ...(input.requestId && input.requestId === input.requestId.trim() ? { requestId: input.requestId } : {}),
-        ...(input.action === "request" && !input.requesterId ? { requesterId: input.principal.id } : {}),
+        ...(input.action === "request" && !input.requesterId && typeof input.principal?.id === "string" && input.principal.id === input.principal.id.trim() ? { requesterId: input.principal.id } : {}),
         ...(input.requesterId && input.requesterId === input.requesterId.trim() ? { requesterId: input.requesterId } : {}),
         ...(input.action === "approve" && !failure ? { approverId: input.principal.id } : {}),
         ...(input.action === "execute" && input.approverId && input.approverId === input.approverId.trim() ? { approverId: input.approverId } : {}),
