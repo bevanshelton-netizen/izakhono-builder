@@ -83,3 +83,31 @@ CREATE TRIGGER fortress_recovery_consumption_immutable
   FOR EACH ROW EXECUTE FUNCTION fortress_recovery_audit_reject_mutation();
 
 REVOKE UPDATE, DELETE, TRUNCATE ON fortress_recovery_approval_consumptions FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION fortress_recovery_consumption_validate()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM fortress_recovery_audit_events
+    WHERE id = NEW.approval_event_id
+      AND tenant_id = NEW.tenant_id
+      AND request_id = NEW.request_id
+      AND resource = NEW.resource
+      AND requester_id = NEW.requester_id
+      AND approver_id = NEW.approver_id
+      AND principal_id = NEW.approver_id
+      AND action = 'recovery:approve'
+      AND outcome = 'ALLOWED'
+  ) THEN
+    RAISE EXCEPTION 'FORTRESS approval consumption must reference an exact allowed approval';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS fortress_recovery_consumption_validate_insert ON fortress_recovery_approval_consumptions;
+CREATE TRIGGER fortress_recovery_consumption_validate_insert
+  BEFORE INSERT ON fortress_recovery_approval_consumptions
+  FOR EACH ROW EXECUTE FUNCTION fortress_recovery_consumption_validate();
