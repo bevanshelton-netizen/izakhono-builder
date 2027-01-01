@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { MemoryPaymentStore } from './payment-core.js';
 import { MemoryFulfillmentStore, PaymentFulfillment, createPaymentPaidMessage } from './payment-fulfillment.js';
 import { ServiceBus } from './service-bus.js';
+import { MemoryReconciliationStore } from './payment-reconciliation.js';
 import { FNB_DIRECT_PROVIDER, FnbDirectCollection, type FnbTransactionHistoryReader, type FnbTransactionHistoryRecord } from './payment-fnb-direct.js';
 
 const store = new MemoryPaymentStore();
@@ -61,6 +62,28 @@ await assert.rejects(
 const confirmed = await collectionWith([record()]).reconcileFromBank(window);
 assert.equal(confirmed.verified[0]?.status, 'verified');
 assert.equal(confirmed.verified[0]?.payment.status, 'paid');
+const auditStore = new MemoryReconciliationStore();
+const auditedCollection = new FnbDirectCollection(store, accountConfig, reader([record()]), auditStore);
+const auditedResult = await auditedCollection.reconcileFromBank(window);
+assert.equal(auditedResult.verified[0]?.status, 'already_paid');
+const verifiedAudit = await auditStore.getByExternalTransactionId('FNB-TXN-001');
+assert.equal(verifiedAudit?.matched, true);
+assert.equal(verifiedAudit?.expectedAmountMinor, 14900);
+assert.equal(verifiedAudit?.observedAmountMinor, 14900);
+const auditedMismatch = new FnbDirectCollection(
+  store,
+  accountConfig,
+  reader([record({ transactionId: 'FNB-TXN-MISMATCH', amountMinor: 14899 })]),
+  auditStore,
+);
+const mismatchAuditResult = await auditedMismatch.reconcileFromBank(window);
+assert.match(mismatchAuditResult.manualReview[0]?.reason ?? '', /does not match/);
+const mismatchAudit = await auditStore.getByExternalTransactionId('FNB-TXN-MISMATCH');
+assert.equal(mismatchAudit?.matched, false);
+assert.equal(mismatchAudit?.expectedAmountMinor, 14900);
+assert.equal(mismatchAudit?.observedAmountMinor, 14899);
+assert.match(mismatchAudit?.reason ?? '', /does not match/);
+
 const duplicate = await collectionWith([record()]).reconcileFromBank(window);
 assert.equal(duplicate.verified[0]?.status, 'already_paid');
 const secondTxn = await collectionWith([record({ transactionId: 'FNB-TXN-SECOND' })]).reconcileFromBank(window);
