@@ -28,7 +28,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$NODE" = NODE01 ] || { echo '[FAIL] release authority accepts NODE01 only.' >&2; exit 3; }
-[ "$APP" = allegro-vibez ] || { echo "[FAIL] unsupported application: $APP" >&2; exit 3; }
+case "$APP" in allegro-vibez|nextradefinx) ;; *) echo "[FAIL] unsupported application: $APP" >&2; exit 3;; esac
 printf '%s' "$REVISION" | grep -Eq '^[0-9a-f]{40}$' || { echo '[FAIL] revision must be a 40-character commit SHA.' >&2; exit 3; }
 printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || { echo '[FAIL] invalid source repository.' >&2; exit 3; }
 printf '%s' "$PUBLIC_URL" | grep -Eq '^https://[^/]+/?$' || { echo '[FAIL] public URL must be HTTPS.' >&2; exit 3; }
