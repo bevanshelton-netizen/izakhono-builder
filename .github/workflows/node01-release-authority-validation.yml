@@ -1,0 +1,29 @@
+name: NODE01 Release Authority Validation
+on:
+  pull_request:
+    paths:
+      - "infra/app-fabric-runtime/izakhono-release"
+      - ".github/workflows/node01-release-authority-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/app-fabric-runtime/izakhono-release"
+      - ".github/workflows/node01-release-authority-validation.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release authority shell syntax
+        run: bash -n infra/app-fabric-runtime/izakhono-release
+      - name: Verify required runtime gates are wired
+        run: |
+          set -euo pipefail
+          grep -q -- '--runtime-binding' infra/app-fabric-runtime/izakhono-release
+          grep -q -- '--oci-registry' infra/app-fabric-runtime/izakhono-release
+          grep -q -- '--deploy-adapter' infra/app-fabric-runtime/izakhono-release
+          grep -q 'IZAKHONO_RUNTIME_BINDING_FILE' infra/app-fabric-runtime/izakhono-release
+          grep -q 'IZAKHONO_RUNTIME_DEPLOY_ADAPTER' infra/app-fabric-runtime/izakhono-release
+          grep -q 'live:false' infra/app-fabric-runtime/izakhono-release

@@ -2,48 +2,83 @@
 set -euo pipefail
 
 # IZAKHONO sovereign release authority for logical NODE runtimes.
-# This command is the handoff target used by NODE01 release pollers.
-# It does not manufacture LIVE evidence; acceptance/promotion remain separate gates.
+# NODE01 is a software identity; the runtime host is a separate execution environment.
+# This command never promotes a release or sets LIVE=true.
 
 usage(){
   cat >&2 <<'EOF'
 Usage: izakhono-release --application APP --revision SHA --source-repository OWNER/REPO \
-  --public-url URL --logical-node NODE --release-contract PATH --state-root DIR
+  --public-url URL --logical-node NODE --release-contract PATH --state-root DIR \
+  --runtime-binding PATH --oci-registry HOST/PATH --deploy-adapter EXECUTABLE
 EOF
   exit 2
 }
 
 APP=''; REVISION=''; REPO=''; PUBLIC_URL=''; NODE=''; CONTRACT=''; STATE_ROOT=''
+BINDING=''; REGISTRY=''; DEPLOY_ADAPTER=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --application) APP="$2"; shift 2;;
-    --revision) REVISION="$2"; shift 2;;
-    --source-repository) REPO="$2"; shift 2;;
-    --public-url) PUBLIC_URL="$2"; shift 2;;
-    --logical-node) NODE="$2"; shift 2;;
-    --release-contract) CONTRACT="$2"; shift 2;;
-    --state-root) STATE_ROOT="$2"; shift 2;;
+    --application) [ "$#" -ge 2 ] || usage; APP="$2"; shift 2;;
+    --revision) [ "$#" -ge 2 ] || usage; REVISION="$2"; shift 2;;
+    --source-repository) [ "$#" -ge 2 ] || usage; REPO="$2"; shift 2;;
+    --public-url) [ "$#" -ge 2 ] || usage; PUBLIC_URL="$2"; shift 2;;
+    --logical-node) [ "$#" -ge 2 ] || usage; NODE="$2"; shift 2;;
+    --release-contract) [ "$#" -ge 2 ] || usage; CONTRACT="$2"; shift 2;;
+    --state-root) [ "$#" -ge 2 ] || usage; STATE_ROOT="$2"; shift 2;;
+    --runtime-binding) [ "$#" -ge 2 ] || usage; BINDING="$2"; shift 2;;
+    --oci-registry) [ "$#" -ge 2 ] || usage; REGISTRY="$2"; shift 2;;
+    --deploy-adapter) [ "$#" -ge 2 ] || usage; DEPLOY_ADAPTER="$2"; shift 2;;
     *) usage;;
   esac
 done
 
 [ "$NODE" = NODE01 ] || { echo '[FAIL] release authority accepts NODE01 only.' >&2; exit 3; }
-[ "$APP" = allegro-vibez ] || { echo "[FAIL] unsupported application: $APP" >&2; exit 3; }
+case "$APP" in allegro-vibez|nextradefinx) ;; *) echo "[FAIL] unsupported application: $APP" >&2; exit 3;; esac
 printf '%s' "$REVISION" | grep -Eq '^[0-9a-f]{40}$' || { echo '[FAIL] revision must be a 40-character commit SHA.' >&2; exit 3; }
 printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || { echo '[FAIL] invalid source repository.' >&2; exit 3; }
 printf '%s' "$PUBLIC_URL" | grep -Eq '^https://[^/]+/?$' || { echo '[FAIL] public URL must be HTTPS.' >&2; exit 3; }
 [ -f "$CONTRACT" ] || { echo "[FAIL] release contract not found: $CONTRACT" >&2; exit 4; }
 [ -n "$STATE_ROOT" ] || { echo '[FAIL] state root is required.' >&2; exit 4; }
+[ -f "$BINDING" ] || { echo '[FAIL] approved runtime/ingress binding file is required.' >&2; exit 4; }
+[ -x "$DEPLOY_ADAPTER" ] || { echo '[FAIL] approved IZAKHONO deploy adapter is unavailable.' >&2; exit 4; }
+printf '%s' "$REGISTRY" | grep -Eq '^[A-Za-z0-9._:-]+(/[A-Za-z0-9._-]+)*$' || { echo '[FAIL] IZAKHONO OCI registry is invalid.' >&2; exit 4; }
 
-command -v curl >/dev/null 2>&1 || { echo '[FAIL] curl is required.' >&2; exit 4; }
-command -v tar >/dev/null 2>&1 || { echo '[FAIL] tar is required.' >&2; exit 4; }
-command -v docker >/dev/null 2>&1 || { echo '[FAIL] docker is required.' >&2; exit 4; }
+for cmd in curl tar docker jq; do command -v "$cmd" >/dev/null 2>&1 || { echo "[FAIL] $cmd is required." >&2; exit 4; }; done
+docker buildx version >/dev/null 2>&1 || { echo '[FAIL] Docker Buildx is required.' >&2; exit 4; }
 
-grep -q '"identity_type"[[:space:]]*:[[:space:]]*"software-runtime"' "$CONTRACT" || { echo '[FAIL] contract identity_type is not software-runtime.' >&2; exit 5; }
-grep -q '"ownership"[[:space:]]*:[[:space:]]*"izakhono-owned"' "$CONTRACT" || { echo '[FAIL] contract is not IZAKHONO-owned.' >&2; exit 5; }
-grep -q '"production_claim"[[:space:]]*:[[:space:]]*"NOT_YET_PUBLIC"' "$CONTRACT" || { echo '[FAIL] release contract must start NOT_YET_PUBLIC.' >&2; exit 5; }
+# Resolve protected inputs before changing into the downloaded application source tree.
+CONTRACT="$(readlink -f "$CONTRACT")"
+BINDING="$(readlink -f "$BINDING")"
+DEPLOY_ADAPTER="$(readlink -f "$DEPLOY_ADAPTER")"
+ADAPTER_MODE="$(stat -c '%a' "$DEPLOY_ADAPTER")"
+[[ "$ADAPTER_MODE" =~ ^[0-7]{3,4}$ ]] || { echo '[FAIL] cannot verify deploy-adapter permissions.' >&2; exit 5; }
+(( (8#$ADAPTER_MODE & 0022) == 0 )) || { echo '[FAIL] deploy adapter must not be group/world writable.' >&2; exit 5; }
+
+jq -e --arg url "$PUBLIC_URL" --arg app "$APP" '
+  .application == $app and
+  .identity_type == "software-runtime" and
+  .ownership == "izakhono-owned" and
+  .production_claim == "NOT_YET_PUBLIC" and
+  .public_url == $url
+' "$CONTRACT" >/dev/null || { echo '[FAIL] release contract application, identity, ownership or approved public URL is invalid.' >&2; exit 5; }
+
+jq -e --arg url "$PUBLIC_URL" --arg app "$APP" --arg registry "$REGISTRY" '
+  .application == $app and
+  .oci_registry == $registry and
+  .schema == "izakhono.runtime-binding/v1" and
+  .logical_node_id == "NODE01" and
+  .identity_type == "software-runtime" and
+  .ownership == "izakhono-owned" and
+  .runtime_host_is_separate == true and
+  (.runtime_host | type == "string" and length > 0) and
+  .approved == true and
+  .ingress_approved == true and
+  .public_url == $url
+' "$BINDING" >/dev/null || { echo '[FAIL] runtime binding/ingress route is not approved for this URL.' >&2; exit 5; }
 
 STATE_ROOT="$(readlink -f "$STATE_ROOT")"
+mkdir -p "$STATE_ROOT"
+[ -d "$STATE_ROOT" ] && [ -w "$STATE_ROOT" ] || { echo '[FAIL] protected state root is not writable.' >&2; exit 5; }
 WORK_ROOT="$STATE_ROOT/releases/$APP/$REVISION"
 RECEIPT_DIR="$STATE_ROOT/evidence/$APP"
 mkdir -p "$WORK_ROOT" "$RECEIPT_DIR"
@@ -51,25 +86,26 @@ umask 077
 
 SOURCE_TARBALL="$WORK_ROOT/source.tar.gz"
 SOURCE_DIR="$WORK_ROOT/source"
-if [ ! -d "$SOURCE_DIR/.git" ]; then
-  rm -rf "$SOURCE_DIR"
-  mkdir -p "$SOURCE_DIR"
-  curl -fsSL "https://github.com/$REPO/archive/$REVISION.tar.gz" -o "$SOURCE_TARBALL"
-  tar -xzf "$SOURCE_TARBALL" -C "$WORK_ROOT"
-  EXTRACTED="$(find "$WORK_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$(basename "${REPO#*/}")-*" | head -1)"
+SOURCE_MARKER="$SOURCE_DIR/.izakhono-source-ready"
+if [ ! -f "$SOURCE_MARKER" ] || [ "$(cat "$SOURCE_MARKER" 2>/dev/null || true)" != "$REVISION" ]; then
+  rm -rf "$SOURCE_DIR" "$WORK_ROOT/source.extract" "$WORK_ROOT/source.new"
+  mkdir -p "$WORK_ROOT/source.extract" "$WORK_ROOT/source.new"
+  curl -fsSL --retry 3 --retry-all-errors "https://github.com/$REPO/archive/$REVISION.tar.gz" -o "$SOURCE_TARBALL"
+  tar -xzf "$SOURCE_TARBALL" -C "$WORK_ROOT/source.extract"
+  EXTRACTED="$(find "$WORK_ROOT/source.extract" -mindepth 1 -maxdepth 1 -type d -name "$(basename "${REPO#*/}")-*" -print -quit)"
   [ -n "$EXTRACTED" ] || { echo '[FAIL] source archive extraction failed.' >&2; exit 6; }
-  mv "$EXTRACTED"/* "$SOURCE_DIR"/
-  mv "$EXTRACTED"/.[!.]* "$SOURCE_DIR"/ 2>/dev/null || true
-  rmdir "$EXTRACTED"
+  cp -a "$EXTRACTED/." "$WORK_ROOT/source.new/"
+  printf '%s\\n' "$REVISION" > "$WORK_ROOT/source.new/.izakhono-source-ready"
+  mv "$WORK_ROOT/source.new" "$SOURCE_DIR"
+  rm -rf "$WORK_ROOT/source.extract"
 fi
+[ "$(cat "$SOURCE_MARKER")" = "$REVISION" ] || { echo '[FAIL] source revision marker mismatch.' >&2; exit 6; }
 
 [ -f "$SOURCE_DIR/scripts/izakhono/production-cutover.sh" ] || {
-  echo '[FAIL] ALLEGRO production cutover script is missing at the requested revision.' >&2
+  echo '[FAIL] application production cutover script is missing at the requested revision.' >&2
   exit 7
 }
 
-# Execute only the repository-owned cutover contract. The cutover script itself
-# performs health/public-HTTPS checks and writes a receipt with live_claim=false.
 export IZAKHONO_NODE01_EXECUTE=true
 export IZAKHONO_LOGICAL_NODE=NODE01
 export IZAKHONO_RUNTIME_IDENTITY=software-runtime
@@ -79,10 +115,9 @@ export IZAKHONO_PUBLIC_URL="$PUBLIC_URL"
 export IZAKHONO_RELEASE_REVISION="$REVISION"
 export IZAKHONO_RELEASE_CONTRACT="$CONTRACT"
 export IZAKHONO_STATE_ROOT="$STATE_ROOT"
-
-if [ -n "${ACME_EMAIL:-}" ]; then
-  export ACME_EMAIL
-fi
+export IZAKHONO_RUNTIME_BINDING_FILE="$BINDING"
+export IZAKHONO_OCI_REGISTRY="$REGISTRY"
+export IZAKHONO_RUNTIME_DEPLOY_ADAPTER="$DEPLOY_ADAPTER"
 
 cd "$SOURCE_DIR"
 bash "$SOURCE_DIR/scripts/izakhono/production-cutover.sh" \
@@ -92,24 +127,10 @@ bash "$SOURCE_DIR/scripts/izakhono/production-cutover.sh" \
   --release-contract "$CONTRACT"
 
 RECEIPT="$RECEIPT_DIR/$REVISION.json"
-cat > "$RECEIPT" <<EOF
-{
-  "schema":"izakhono.release-authority/v1",
-  "application":"$APP",
-  "revision":"$REVISION",
-  "logical_node_id":"NODE01",
-  "identity_type":"software-runtime",
-  "ownership":"izakhono-owned",
-  "runtime_host_is_separate":true,
-  "source_repository":"$REPO",
-  "public_url":"$PUBLIC_URL",
-  "production_claim":"NOT_YET_PUBLIC",
-  "handoff":"PASS",
-  "acceptance":"PENDING",
-  "promotion":"PENDING",
-  "live":false
-}
-EOF
+jq -n \
+  --arg app "$APP" --arg revision "$REVISION" --arg repo "$REPO" --arg url "$PUBLIC_URL" \
+  '{schema:"izakhono.release-authority/v1",application:$app,revision:$revision,logical_node_id:"NODE01",identity_type:"software-runtime",ownership:"izakhono-owned",runtime_host_is_separate:true,source_repository:$repo,public_url:$url,production_claim:"NOT_YET_PUBLIC",handoff:"PASS",acceptance:"PENDING",promotion:"PENDING",live:false}' \
+  > "$RECEIPT"
 chmod 600 "$RECEIPT"
 printf '%s\n' "[PASS] IZAKHONO release authority completed NODE01 handoff for $APP@$REVISION."
 printf '%s\n' "[HOLD] Acceptance and promotion remain separate; LIVE=false."
