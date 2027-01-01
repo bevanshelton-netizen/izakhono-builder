@@ -69,3 +69,7 @@ This branch is a foundation and implementation candidate, not a live booking ser
 ## Build
 
 The application runtime is intentionally not bound to an external SaaS host. The schema targets PostgreSQL. Apply the ordered migrations 0001–0005 beginning with `migrations/0001_initial_schema.sql`; do not apply the root schema separately as well. Public enquiry collection remains disabled until an approved privacy notice is configured server-side and the visitor acknowledges it. Runtime adapters must be provided by IZAKHONO HOST / DATA / AUTH / FORTRESS before production promotion.
+
+## Private operations workspace
+
+The first operations interface is in `operations/`. It provides role-gated, tenant-scoped views for enquiries, suppliers and booking records plus aggregate counts. The access token is held only in page memory and sent only to same-origin `/api` endpoints; it is not written to browser storage. The initial supplier action creates a PROSPECT record only. The interface is source code, not a live service: reverse-proxy, IZAKHONO AUTH, PostgreSQL and private runtime bindings must be verified before activation. Run `npm run check` to include its static checks.
