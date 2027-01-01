@@ -9,7 +9,7 @@ import type { AuditEvent } from "./audit-log.js";
 class FakeConnection implements FortressPgConnection {
   calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   released = false;
-  approved = true;
+  consumed = false;
   failInsert = false;
 
   async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
@@ -17,8 +17,10 @@ class FakeConnection implements FortressPgConnection {
     if (sql.includes("INSERT INTO fortress_recovery_audit_events") && this.failInsert) {
       throw new Error("simulated durable-store failure");
     }
-    if (sql.includes("SELECT EXISTS")) {
-      return { rows: [{ approved: this.approved }] as Row[], rowCount: 1 };
+    if (sql.includes("INSERT INTO fortress_recovery_approval_consumptions")) {
+      if (this.consumed) return { rows: [] as Row[], rowCount: 0 };
+      this.consumed = true;
+      return { rows: [{ approval_event_id: "0123456789abcdef01234567" }] as Row[], rowCount: 1 };
     }
     return { rows: [] as Row[], rowCount: 1 };
   }
@@ -68,15 +70,16 @@ async function main() {
     requesterId: event.requesterId!,
     approverId: event.approverId!,
   };
-  assert.equal(await store.hasApprovedRequest(lookup), true);
-  const lookupCall = pool.connection.calls.find(call => call.sql.includes("SELECT EXISTS"));
+  assert.equal(await store.consumeApprovedRequest(lookup), true);
+  const lookupCall = pool.connection.calls.find(call => call.sql.includes("INSERT INTO fortress_recovery_approval_consumptions"));
   assert.ok(lookupCall?.sql.includes("action = 'recovery:approve'"));
   assert.ok(lookupCall?.sql.includes("outcome = 'ALLOWED'"));
+  assert.ok(lookupCall?.sql.includes("ON CONFLICT"));
+  assert.ok(lookupCall?.sql.includes("RETURNING approval_event_id"));
   assert.deepEqual(lookupCall?.values, [
     lookup.tenantId, lookup.requestId, lookup.resource, lookup.requesterId, lookup.approverId,
   ]);
-  pool.connection.approved = false;
-  assert.equal(await store.hasApprovedRequest(lookup), false);
+  assert.equal(await store.consumeApprovedRequest(lookup), false, "approval cannot be consumed twice");
 
   const failedPool = new FakePool();
   failedPool.connection.failInsert = true;
@@ -88,7 +91,7 @@ async function main() {
   const invalidPool = new FakePool();
   const invalidStore = createPostgresRecoveryAuditStore(invalidPool);
   await assert.rejects(() => invalidStore.append({ ...event, approverId: "someone-else" }));
-  await assert.rejects(() => invalidStore.hasApprovedRequest({ ...lookup, tenantId: " " }));
+  await assert.rejects(() => invalidStore.consumeApprovedRequest({ ...lookup, tenantId: " " }));
   assert.equal(invalidPool.connection.calls.length, 0);
 
   console.log("FORTRESS PostgreSQL recovery audit adapter: PASS");
