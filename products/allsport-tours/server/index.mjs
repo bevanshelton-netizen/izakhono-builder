@@ -139,6 +139,16 @@ async function handle(req,res){
     return c.query('INSERT INTO package_components(package_id,supplier_id,component_type,description,quantity,currency,unit_cost_minor,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[componentMatch[1],body.supplier_id,String(body.component_type).slice(0,80),String(body.description).slice(0,500),Number(body.quantity||1),String(body.currency).toUpperCase().slice(0,3),body.unit_cost_minor,body.due_at||null]);
    });return json(res,201,{component:result.rows[0]},id);
   }
+  const componentVerifyMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/components\/([0-9a-f-]+)\/verify$/i);
+  if(req.method==='POST'&&componentVerifyMatch){
+   const user=auth(req,['OWNER']);if(!uuid.test(componentVerifyMatch[1])||!uuid.test(componentVerifyMatch[2]))throw Object.assign(new Error('Invalid component reference.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['rightsEvidenceRef','inventoryEvidenceRef']);
+   const result=await withTenant(user,async c=>{
+    const check=await c.query('SELECT pc.id FROM package_components pc JOIN packages p ON p.id=pc.package_id WHERE pc.id=$1 AND pc.package_id=$2 AND p.tenant_id=$3',[componentVerifyMatch[2],componentVerifyMatch[1],user.tenantId]);
+    if(!check.rowCount)throw Object.assign(new Error('Package component not found.'),{status:404,code:'not_found'});
+    return c.query('UPDATE package_components SET rights_verified=true,inventory_confirmed=true,rights_evidence_ref=$1,inventory_evidence_ref=$2,verified_by=$3,verified_at=now() WHERE id=$4 RETURNING id,rights_verified,inventory_confirmed,verified_at',[String(body.rightsEvidenceRef).slice(0,500),String(body.inventoryEvidenceRef).slice(0,500),user.actorId,componentVerifyMatch[2]]);
+   });return json(res,200,{component:result.rows[0]},id);
+  }
   const quoteMatch=url.pathname.match(/^\/api\/admin\/packages\/([0-9a-f-]+)\/quotes$/i);
   if(req.method==='POST'&&quoteMatch){
    const user=auth(req,['OWNER','ADMIN','FINANCE']);if(!uuid.test(quoteMatch[1]))throw Object.assign(new Error('Invalid package id.'),{status:400,code:'invalid_id'});
