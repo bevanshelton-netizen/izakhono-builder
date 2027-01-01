@@ -441,8 +441,6 @@ export class EduBuildPartnerPortalPostgres {
     agreementReference, agreementEvidenceKey, transitionedAt, allowedPreviousStatuses,
   }) {
     return this.database.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
-      await client.query('BEGIN');
-      try {
         const current = await client.query(
           `SELECT id, partner_status FROM edu_build.workplace_partners
            WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
@@ -472,12 +470,7 @@ export class EduBuildPartnerPortalPostgres {
           [tenantId, actorUserId, 'workplace.partner_status_changed', partnerId,
            JSON.stringify({ from: partner.partner_status, to: nextStatus, reason }), transitionedAt],
         );
-        await client.query('COMMIT');
-        return result.rows?.[0];
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      }
+      return result.rows?.[0];
     });
   }
 
