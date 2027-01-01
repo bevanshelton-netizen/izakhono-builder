@@ -1116,6 +1116,18 @@ export class EduBuildPostgres {
         `SELECT s.id, s.assignment_id, s.attempt_number, s.submission_text,
                 s.submission_status, s.submitted_at, s.score, s.feedback,
                 a.assignment_code, a.title AS assignment_title, a.max_score, a.moderation_required,
+                COALESCE((
+                  SELECT json_agg(json_build_object(
+                    'id', rc.id, 'criterion_code', rc.criterion_code, 'title', rc.title,
+                    'description', rc.description, 'max_points', rc.max_points,
+                    'points_awarded', rm.points_awarded, 'criterion_feedback', rm.feedback
+                  ) ORDER BY rc.sort_order, rc.criterion_code)
+                  FROM edu_build.assessment_rubric_criteria rc
+                  LEFT JOIN edu_build.assessment_rubric_marks rm
+                    ON rm.tenant_id = rc.tenant_id AND rm.criterion_id = rc.id
+                   AND rm.submission_id = s.id
+                  WHERE rc.tenant_id = s.tenant_id AND rc.assignment_id = s.assignment_id
+                ), '[]'::json) AS rubric,
                 c.course_code, c.title AS course_title,
                 st.student_number, u.display_name AS student_name
          FROM edu_build.assessment_submissions s
@@ -1149,16 +1161,103 @@ export class EduBuildPostgres {
     });
   }
 
-  async markAssessmentSubmission({ tenantId, actorUserId, submissionId, score, feedback = null }) {
-    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+  async listAssessmentRubric({ tenantId, userId, assignmentId }) {
+    return this.withTenantContext({ tenantId, userId }, async (client) => {
       const result = await client.query(
-        `UPDATE edu_build.assessment_submissions s
-         SET submission_status = 'marked', score = $4, feedback = $5,
-             marked_by = $2, marked_at = now(), updated_at = now()
-         FROM edu_build.assignments a, edu_build.users actor
-         WHERE s.tenant_id = $1 AND s.id = $3 AND s.assignment_id = a.id
-           AND a.tenant_id = s.tenant_id
-           AND actor.tenant_id = s.tenant_id AND actor.id = $2
+        `SELECT a.id AS assignment_id, a.title AS assignment_title, a.max_score,
+                a.assignment_status, rc.id, rc.criterion_code, rc.title,
+                rc.description, rc.max_points, rc.sort_order
+         FROM edu_build.assignments a
+         JOIN edu_build.courses c ON c.tenant_id = a.tenant_id AND c.id = a.course_id
+         JOIN edu_build.users actor ON actor.tenant_id = a.tenant_id AND actor.id = $2
+         LEFT JOIN edu_build.assessment_rubric_criteria rc
+           ON rc.tenant_id = a.tenant_id AND rc.assignment_id = a.id
+         WHERE a.tenant_id = $1 AND a.id = $3
+           AND (
+             actor.role IN ('programme_manager','quality_assurance','registrar','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments csa
+               WHERE csa.tenant_id = c.tenant_id AND csa.course_id = c.id
+                 AND csa.staff_user_id = $2 AND csa.assignment_role IN ('lecturer','assessor','moderator')
+             )
+           )
+         ORDER BY rc.sort_order, rc.criterion_code`,
+        [tenantId, userId, assignmentId],
+      );
+      if (!result.rows?.length) return null;
+      const first = result.rows[0];
+      return {
+        assignment: {
+          id: first.assignment_id, title: first.assignment_title,
+          max_score: first.max_score, assignment_status: first.assignment_status,
+        },
+        criteria: result.rows.filter((row) => row.id).map(({ id, criterion_code, title, description, max_points, sort_order }) => ({
+          id, criterion_code, title, description, max_points, sort_order,
+        })),
+      };
+    });
+  }
+
+  async createAssessmentRubricCriterion({
+    tenantId, actorUserId, assignmentId, criterionCode, title,
+    description = null, maxPoints, sortOrder = 0,
+  }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const assignment = await client.query(
+        `SELECT a.id, a.max_score, a.assignment_status
+         FROM edu_build.assignments a
+         JOIN edu_build.courses c ON c.tenant_id = a.tenant_id AND c.id = a.course_id
+         JOIN edu_build.users actor ON actor.tenant_id = a.tenant_id AND actor.id = $2
+         WHERE a.tenant_id = $1 AND a.id = $3
+           AND a.assignment_status IN ('draft','review')
+           AND (
+             actor.role IN ('programme_manager','administrator')
+             OR EXISTS (
+               SELECT 1 FROM edu_build.course_staff_assignments csa
+               WHERE csa.tenant_id = c.tenant_id AND csa.course_id = c.id
+                 AND csa.staff_user_id = $2 AND csa.assignment_role = 'lecturer'
+             )
+             OR EXISTS (
+               SELECT 1 FROM edu_build.class_groups g
+               WHERE g.tenant_id = c.tenant_id AND g.course_id = c.id AND g.lead_lecturer_user_id = $2
+             )
+           )
+         FOR UPDATE OF a`,
+        [tenantId, actorUserId, assignmentId],
+      );
+      const target = assignment.rows?.[0];
+      if (!target) return null;
+      const totals = await client.query(
+        `SELECT COALESCE(SUM(max_points), 0) AS total
+         FROM edu_build.assessment_rubric_criteria
+         WHERE tenant_id = $1 AND assignment_id = $2`,
+        [tenantId, assignmentId],
+      );
+      const nextTotal = Number(totals.rows?.[0]?.total ?? 0) + maxPoints;
+      if (nextTotal > Number(target.max_score)) {
+        throw new EduBuildDataError('Rubric maximum points cannot exceed the assignment maximum.', 400, 'RUBRIC_MAXIMUM_EXCEEDED');
+      }
+      const result = await client.query(
+        `INSERT INTO edu_build.assessment_rubric_criteria
+           (tenant_id, assignment_id, criterion_code, title, description, max_points, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         RETURNING id, criterion_code, title, description, max_points, sort_order`,
+        [tenantId, assignmentId, criterionCode, title, description, maxPoints, sortOrder],
+      );
+      return result.rows?.[0] ?? null;
+    });
+  }
+
+  async markAssessmentSubmission({
+    tenantId, actorUserId, submissionId, score, feedback = null, rubricMarks = null,
+  }) {
+    return this.withTenantContext({ tenantId, userId: actorUserId }, async (client) => {
+      const target = await client.query(
+        `SELECT s.id, s.assignment_id, a.max_score
+         FROM edu_build.assessment_submissions s
+         JOIN edu_build.assignments a ON a.tenant_id = s.tenant_id AND a.id = s.assignment_id
+         JOIN edu_build.users actor ON actor.tenant_id = s.tenant_id AND actor.id = $2
+         WHERE s.tenant_id = $1 AND s.id = $3
            AND s.submission_status IN ('submitted','under_review','returned')
            AND (
              actor.role = 'administrator'
@@ -1172,8 +1271,68 @@ export class EduBuildPostgres {
                WHERE g.tenant_id = a.tenant_id AND g.course_id = a.course_id AND g.lead_lecturer_user_id = $2
              )
            )
-         RETURNING s.id, s.submission_status, s.score, s.feedback, s.marked_at`,
-        [tenantId, actorUserId, submissionId, score, feedback],
+         FOR UPDATE OF s`,
+        [tenantId, actorUserId, submissionId],
+      );
+      const submission = target.rows?.[0];
+      if (!submission) return null;
+      const criteria = await client.query(
+        `SELECT id, max_points FROM edu_build.assessment_rubric_criteria
+         WHERE tenant_id = $1 AND assignment_id = $2 ORDER BY sort_order, criterion_code`,
+        [tenantId, submission.assignment_id],
+      );
+      let finalScore = score;
+      if (criteria.rows?.length) {
+        if (!Array.isArray(rubricMarks) || rubricMarks.length !== criteria.rows.length) {
+          throw new EduBuildDataError('Every rubric criterion must be marked exactly once.', 400, 'RUBRIC_MARKS_REQUIRED');
+        }
+        const byId = new Map(rubricMarks.map((mark) => [mark.criterionId, mark]));
+        if (byId.size !== criteria.rows.length || criteria.rows.some((criterion) => !byId.has(criterion.id))) {
+          throw new EduBuildDataError('Rubric marks do not match the assignment criteria.', 400, 'RUBRIC_MARKS_INVALID');
+        }
+        finalScore = 0;
+        for (const criterion of criteria.rows) {
+          const mark = byId.get(criterion.id);
+          const points = Number(mark.pointsAwarded);
+          if (!Number.isFinite(points) || points < 0 || points > Number(criterion.max_points)
+            || (mark.feedback !== null && mark.feedback !== undefined
+              && (typeof mark.feedback !== 'string' || mark.feedback.length > 2000))) {
+            throw new EduBuildDataError('Rubric mark is outside the criterion limit.', 400, 'RUBRIC_MARK_INVALID');
+          }
+          finalScore += points;
+        }
+        if (Math.abs(finalScore - score) > 0.001) {
+          throw new EduBuildDataError('Overall score must equal the sum of rubric marks.', 400, 'RUBRIC_TOTAL_MISMATCH');
+        }
+      } else if (Array.isArray(rubricMarks) && rubricMarks.length) {
+        throw new EduBuildDataError('This assignment has no rubric criteria.', 400, 'RUBRIC_NOT_CONFIGURED');
+      }
+      if (finalScore > Number(submission.max_score)) {
+        throw new EduBuildDataError('Assessment score cannot exceed the assignment maximum.', 400, 'ASSESSMENT_SCORE_INVALID');
+      }
+      if (criteria.rows?.length) {
+        await client.query(
+          `DELETE FROM edu_build.assessment_rubric_marks
+           WHERE tenant_id = $1 AND submission_id = $2`,
+          [tenantId, submissionId],
+        );
+        for (const criterion of criteria.rows) {
+          const mark = byId.get(criterion.id);
+          await client.query(
+            `INSERT INTO edu_build.assessment_rubric_marks
+               (tenant_id, submission_id, criterion_id, points_awarded, feedback, marked_by)
+             VALUES ($1,$2,$3,$4,$5,$6)`,
+            [tenantId, submissionId, criterion.id, Number(mark.pointsAwarded), mark.feedback ?? null, actorUserId],
+          );
+        }
+      }
+      const result = await client.query(
+        `UPDATE edu_build.assessment_submissions
+         SET submission_status = 'marked', score = $4, feedback = $5,
+             marked_by = $2, marked_at = now(), updated_at = now()
+         WHERE tenant_id = $1 AND id = $3
+         RETURNING id, submission_status, score, feedback, marked_at`,
+        [tenantId, actorUserId, submissionId, finalScore, feedback],
       );
       const row = result.rows?.[0];
       if (row) {
@@ -1181,7 +1340,7 @@ export class EduBuildPostgres {
           `INSERT INTO edu_build.audit_events
            (tenant_id, actor_user_id, event_type, entity_type, entity_id, occurred_at, event_data)
            VALUES ($1,$2,'assessment.marked','assessment_submission',$3,now(),$4::jsonb)`,
-          [tenantId, actorUserId, row.id, JSON.stringify({ score })],
+          [tenantId, actorUserId, row.id, JSON.stringify({ score: finalScore, rubricCriteria: criteria.rows?.length ?? 0 })],
         );
       }
       return row ?? null;
