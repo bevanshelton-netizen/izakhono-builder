@@ -184,6 +184,11 @@ Fulfillment workers atomically claim jobs only while their status is `queued` or
 
 Applied and verified in IZAKHONO WebStart: revoked all table privileges from `anon` and `authenticated` on `iz_payment_intents`, `iz_payment_events`, `iz_fulfillment_jobs`, `iz_reconciliation_records` and `iz_settlement_batches`. Row Level Security is enabled on these tables and no client policies are configured. The `service_role` privileges required by the server-side stores remain intact. The SQL is recorded at `docs/database-migrations/20270101121000_revoke_client_access_from_payment_tables.sql`. This is defense in depth; it does not replace keeping the service-role key exclusively in the trusted server-side secrets vault.
 
-## 17. Current limitations and truthful status
+
+## 17. Future public-schema defaults
+
+Also applied and verified: for objects created by the `postgres` role in the `public` schema, default table and sequence privileges are no longer granted to `anon` or `authenticated`, and default function execution is no longer granted to those client roles. The `service_role` defaults are preserved for trusted server-side adapters. This changes defaults for future objects created by `postgres`; it does not revoke existing application access, and it does not alter defaults owned by the platform's separate `supabase_admin` role. New public API surfaces must receive explicit grants and appropriate RLS policies.
+
+## 18. Current limitations and truthful status
 
 This document records the approved design and the specific development/database safeguards described above. It does not mean FNB has approved API access, a Shap Name, payment requests or notifications; that a live FNB account has been connected; or that any revenue has been received. The WebStart database was inspected and the additive FNB transaction-id uniqueness index was applied and verified. The FNB bank adapter remains disconnected pending account-specific FNB onboarding. Prefer IZAKHONO-owned infrastructure and existing portfolio components; external infrastructure is not assumed to be required.
