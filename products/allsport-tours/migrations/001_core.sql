@@ -281,7 +281,7 @@ FOR EACH ROW EXECUTE FUNCTION allsport_assert_package_bookable();
 
 
 CREATE FUNCTION allsport_protect_bookable_gates() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 DECLARE
   target_package_id uuid;
   current_state text;
@@ -301,7 +301,7 @@ BEGIN
   END IF;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END;
-$;
+$$;
 
 CREATE TRIGGER package_release_gates_protect_bookable
 BEFORE UPDATE OR DELETE ON package_release_gates
