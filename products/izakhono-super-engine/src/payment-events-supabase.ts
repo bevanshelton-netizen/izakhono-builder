@@ -31,6 +31,7 @@ export class SupabasePaymentEventStore implements PaymentEventStore {
       provider: event.provider,
       fingerprint: event.fingerprint,
     };
+    const payloadHash = await sha256Hex(JSON.stringify(payload));
     const response = await this.fetcher(this.baseUrl, {
       method: 'POST',
       headers: this.headers({ Prefer: 'return=minimal' }),
@@ -41,7 +42,7 @@ export class SupabasePaymentEventStore implements PaymentEventStore {
         provider: event.provider,
         event_type: event.kind,
         external_transaction_id: event.externalTransactionId,
-        payload_hash: event.fingerprint,
+        payload_hash: payloadHash,
         payload,
         created_at: event.createdAt,
       }),
@@ -68,4 +69,9 @@ export class SupabasePaymentEventStore implements PaymentEventStore {
     headers.set('Accept', 'application/json');
     return headers;
   }
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
