@@ -5,6 +5,7 @@ on:
     paths:
       - "products/izakhono-native-builder/**"
       - "src/sovereign.ts"
+      - "src/customer-api.ts"
       - "package.json"
       - ".github/workflows/native-builder.yml"
   push:
@@ -13,6 +14,7 @@ on:
       - "feat/sovereign-platform-stack-v2"
     paths:
       - "products/izakhono-native-builder/**"
+      - "src/customer-api.ts"
       - "package.json"
       - ".github/workflows/native-builder.yml"
 
@@ -30,6 +32,6 @@ jobs:
       - name: Run ESM native Builder, factory, SQL migration and owner preview integration tests
         run: npm run native-builder:test
       - name: Typecheck native Builder, persistence and queue
-        run: npm run native-builder:typecheck
+        run: npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext products/izakhono-native-builder/src/application-factory.ts products/izakhono-native-builder/src/application-artifacts.ts products/izakhono-native-builder/src/platform-stack.ts products/izakhono-native-builder/src/index.ts products/izakhono-native-builder/src/d1-store.ts products/izakhono-native-builder/src/queue.ts products/izakhono-native-builder/src/tenant-runtime.ts && npx --yes --package typescript@5.9.2 tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/customer-api.ts
       - name: Validate Build Anything integration syntax and imports
         run: npx --yes --package typescript@5.9.2 tsc --noEmit --noCheck --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler src/sovereign.ts
