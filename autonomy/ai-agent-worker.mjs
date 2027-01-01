@@ -188,8 +188,10 @@ export async function runAgentWorker(options = {}) {
   }
 
   let progressed = 0;
+  const planConcurrency = Math.min(concurrency, Math.max(1, nativeParallel.length));
+  const stepConcurrency = Math.max(1, Math.floor(concurrency / planConcurrency));
   await runPool(nativeParallel, concurrency, async ({ item, plan }) => {
-    progressed += await processItem(item, plan, executeStep, maxStepsPerPlan, concurrency);
+    progressed += await processItem(item, plan, executeStep, maxStepsPerPlan, stepConcurrency);
   });
   for (const { item, plan } of serial) {
     progressed += await processItem(item, plan, executeStep, maxStepsPerPlan, concurrency);
