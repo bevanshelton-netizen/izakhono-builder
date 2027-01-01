@@ -18,3 +18,7 @@ jobs:
           node-version: 22
       - name: Validate product brief and schema invariants
         run: node products/allsport-tours/self-test.mjs
+      - name: Check server syntax
+        run: node --check products/allsport-tours/server/index.mjs && node --check products/allsport-tours/server/auth.mjs && node --check products/allsport-tours/server/http.mjs && node --check products/allsport-tours/server/domain.mjs
+      - name: Run domain, HTTP and authentication tests
+        run: node --test products/allsport-tours/test/*.test.mjs
