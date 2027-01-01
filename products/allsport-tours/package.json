@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/index.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "node --check server/index.mjs && node --check server/auth.mjs && node --check server/domain.mjs && node --check server/http.mjs && node --test test/*.test.mjs"
+    "check": "node --check server/index.mjs && node --check server/auth.mjs && node --check server/domain.mjs && node --check server/http.mjs && node --test test/*.test.mjs && node operations/verify.mjs"
   },
   "dependencies": {
     "pg": "^8.13.1"
