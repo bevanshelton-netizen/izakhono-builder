@@ -65,6 +65,17 @@
       <p class="partner-note">Accepted applicants can be converted into institutional student records. The system issues the student number and creates a pending enrolment only after identity, privacy and programme checks pass.</p>
       <div id="staff-admissions-list" class="staff-service-list" aria-live="polite"></div>
     </section>
+    <section id="partner-organisation-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">EMPLOYER & INDUSTRY RELATIONS</p><h2>Workplace partner organisations</h2></div></div>
+      <p class="partner-note">Register prospective employers and maintain the institutional partner register. Registration does not approve a workplace or authorise student placements.</p>
+      <form id="staff-partner-register-form" class="staff-form" hidden>
+        <label>Partner code<input name="partner_code" required maxlength="32" pattern="[A-Z0-9][A-Z0-9-]{2,31}"></label>
+        <label>Legal organisation name<input name="legal_name" required maxlength="200"></label>
+        <label>Industry<input name="industry" maxlength="120"></label>
+        <button class="course-complete-button" type="submit">Register prospective partner</button>
+      </form>
+      <div id="staff-partner-organisations" class="staff-service-list" aria-live="polite"></div>
+    </section>
     <section id="partner-membership-operations" class="student-section staff-operations" hidden>
       <div class="student-section-heading"><div><p class="eyebrow">EMPLOYER PARTNER GOVERNANCE</p><h2>Partner membership approvals</h2></div></div>
       <p class="partner-note">New partner identities remain inactive until authorised institutional staff verify and activate the organisation membership.</p>
