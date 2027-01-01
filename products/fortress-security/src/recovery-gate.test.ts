@@ -15,11 +15,13 @@ const gate = createFortressRecoveryGate({
       });
     }
   },
-  async hasApprovedRequest(input) {
+  async consumeApprovedRequest(input) {
     const stored = approved.get(input.requestId);
-    return !!stored && stored.tenantId === input.tenantId &&
+    const matches = !!stored && stored.tenantId === input.tenantId &&
       stored.resource === input.resource && stored.requesterId === input.requesterId &&
       stored.approverId === input.approverId;
+    if (matches) approved.delete(input.requestId);
+    return matches;
   },
 });
 const owner = { id: "owner-1", tenantId: "tenant-a", role: "OWNER" as const, active: true };
@@ -47,7 +49,7 @@ await assert.rejects(gate.authorize({
   principal: owner, tenantId: "tenant-a", action: "execute",
   resource: "request-unapproved|recovery-point:abc", requestId: "request-unapproved",
   requesterId: analyst.id, approverId: owner.id,
-}), /persisted matching approval/);
+}), /unused persisted matching approval/);
 assert.equal(events.at(-1)?.outcome, "DENIED");
 
 const approvedResult = await gate.authorize({
@@ -61,6 +63,12 @@ const executed = await gate.authorize({
   resource, requestId, requesterId: analyst.id, approverId: owner.id,
 });
 assert.equal(executed.auditEvent.outcome, "ALLOWED");
+
+// A consumed approval cannot authorize a second execution.
+await assert.rejects(gate.authorize({
+  principal: owner, tenantId: "tenant-a", action: "execute",
+  resource, requestId, requesterId: analyst.id, approverId: owner.id,
+}), /unused persisted matching approval/);
 
 await assert.rejects(gate.authorize({
   principal: viewer, tenantId: "tenant-a", action: "execute",
@@ -76,7 +84,7 @@ assert.equal(events.at(-1)?.outcome, "DENIED");
 
 const failingGate = createFortressRecoveryGate({
   async append() { throw new Error("audit unavailable"); },
-  async hasApprovedRequest() { return true; },
+  async consumeApprovedRequest() { return true; },
 });
 await assert.rejects(failingGate.authorize({
   principal: owner, tenantId: "tenant-a", action: "read",
@@ -91,5 +99,5 @@ await assert.rejects(gate.authorize({
   principal: owner, tenantId: "tenant-a", action: "read",
   resource: "   ",
 }), /valid principal, tenantId, action and resource/);
-assert.throws(() => createFortressRecoveryGate({ async append() {} } as never), /hasApprovedRequest/);
+assert.throws(() => createFortressRecoveryGate({ async append() {} } as never), /consumeApprovedRequest/);
 console.log("FORTRESS recovery gate tests: PASS");
