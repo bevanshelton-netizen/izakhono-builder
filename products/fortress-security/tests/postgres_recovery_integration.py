@@ -197,7 +197,7 @@ def main() -> None:
         ):
             try:
                 with owner.transaction():
-                    owner.execute(f"TRUNCATE TABLE {table}")
+                    owner.execute(f"TRUNCATE TABLE {table} CASCADE")
             except errors.RaiseException as exc:
                 assert "append-only" in str(exc)
             else:
