@@ -38,7 +38,7 @@ async function handle(req,res){
    return json(res,201,{enquiry:{id:result.rows[0].id,createdAt:result.rows[0].created_at}},id);
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/enquiries'){
-   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const result=await withTenant(user,c=>c.query("SELECT id,name,email,sport,destination,tier,party_size,message,status,created_at FROM public_enquiries WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200",[user.tenantId]));
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES','READ_ONLY']);const result=await withTenant(user,c=>c.query("SELECT id,name,email,sport,destination,tier,party_size,message,status,created_at FROM public_enquiries WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200",[user.tenantId]));
    return json(res,200,{enquiries:result.rows},id);
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/suppliers'){
@@ -233,7 +233,7 @@ async function handle(req,res){
    });return json(res,201,{incident:result.rows[0]},id);
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/owner-summary'){
-   const user=auth(req,['OWNER','ADMIN','FINANCE','READ_ONLY']);const result=await withTenant(user,c=>c.query("SELECT (SELECT count(*)::int FROM suppliers WHERE tenant_id=$1) suppliers,(SELECT count(*)::int FROM packages WHERE tenant_id=$1) packages,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1) bookings,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1 AND status='CONFIRMED') confirmed_bookings",( [user.tenantId] )));
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES','FINANCE','SUPPLIER_MANAGER','READ_ONLY']);const result=await withTenant(user,c=>c.query("SELECT (SELECT count(*)::int FROM suppliers WHERE tenant_id=$1) suppliers,(SELECT count(*)::int FROM packages WHERE tenant_id=$1) packages,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1) bookings,(SELECT count(*)::int FROM bookings WHERE tenant_id=$1 AND status='CONFIRMED') confirmed_bookings",( [user.tenantId] )));
    return json(res,200,{summary:result.rows[0]},id);
   }
   return json(res,404,{error:'not_found',requestId:id},id);
