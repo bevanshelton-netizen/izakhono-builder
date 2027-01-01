@@ -64,7 +64,7 @@ const bus = new ServiceBus(['payments', 'provisioning']);
 let paidEvents = 0;
 bus.subscribe('provisioning', async (message) => {
   assert.equal(message.topic, 'payment.paid');
-  assert.equal(message.payload.paymentIntentId, confirmed.verified[0]?.payment.id);
+  assert.equal((message.payload as { paymentIntentId: string }).paymentIntentId, confirmed.verified[0]?.payment.id);
   paidEvents++;
 });
 const replayDispatch = await collection.reconcileAndPublish(
