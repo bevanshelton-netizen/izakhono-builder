@@ -68,4 +68,4 @@ This branch is a foundation and implementation candidate, not a live booking ser
 
 ## Build
 
-The application runtime is intentionally not bound to an external SaaS host. The schema targets PostgreSQL. Runtime adapters must be provided by IZAKHONO HOST / DATA / AUTH / FORTRESS before production promotion.
+The application runtime is intentionally not bound to an external SaaS host. The schema targets PostgreSQL. Apply the ordered migrations beginning with `migrations/0001_initial_schema.sql`; do not apply the root schema separately as well. Runtime adapters must be provided by IZAKHONO HOST / DATA / AUTH / FORTRESS before production promotion.
