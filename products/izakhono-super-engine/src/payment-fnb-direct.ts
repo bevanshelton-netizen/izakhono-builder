@@ -43,6 +43,11 @@ export interface FnbTransactionHistoryRecord {
   settlementStatus: 'cleared' | 'pending' | 'reversed';
 }
 
+export interface FnbDirectPaidPaymentProcessor {
+  /** Must durably post the payment to the merchant ledger and payment event store. */
+  recordPaid(payment: PaymentIntent): Promise<void>;
+}
+
 export interface FnbTransactionHistoryReader {
   readTransactions(input: {
     accountId: string;
@@ -85,6 +90,7 @@ export class FnbDirectCollection {
     private readonly account: FnbDirectAccountConfig,
     private readonly transactionReader?: FnbTransactionHistoryReader,
     private readonly reconciliationStore?: ReconciliationStore,
+    private readonly paidPaymentProcessor?: FnbDirectPaidPaymentProcessor,
   ) {
     for (const [name, value] of Object.entries(account)) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`FNB account configuration is missing ${name}`);
@@ -147,8 +153,12 @@ export class FnbDirectCollection {
     window: FnbReconciliationWindow,
     bus: ServiceBus,
   ): Promise<FnbReconciliationResult> {
+    if (!this.paidPaymentProcessor) throw new Error('Trusted FNB paid-payment processor is not configured');
     const result = await this.reconcileFromBank(window);
     for (const item of result.verified) {
+      // The processor writes the durable merchant journal and event marker first.
+      // Both verified and already-paid results are retried safely after partial failure.
+      await this.paidPaymentProcessor.recordPaid(item.payment);
       await bus.publish(createPaymentPaidMessage(item.payment));
     }
     return result;
