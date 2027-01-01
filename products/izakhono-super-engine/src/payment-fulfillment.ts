@@ -87,6 +87,9 @@ export class PaymentFulfillment {
 }
 
 export function createPaymentPaidMessage(payment: PaymentIntent): ServiceMessage<{ paymentIntentId: string; externalTransactionId: string; amountMinor: number; currency: string }> {
+  if (payment.status !== 'paid' || !payment.provider?.trim() || !payment.providerPaymentId?.trim()) {
+    throw new Error('A verified, durably recorded paid payment is required to publish fulfillment');
+  }
   return { id: `evt_payment_paid_${payment.id}`, source: 'payments', destination: 'provisioning', topic: 'payment.paid', payload: { paymentIntentId: payment.id, externalTransactionId: payment.externalTransactionId, amountMinor: payment.amountMinor, currency: payment.currency }, createdAt: new Date().toISOString(), external: false };
 }
 
