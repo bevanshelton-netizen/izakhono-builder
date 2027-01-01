@@ -17,6 +17,7 @@ ALTER TABLE packages ADD COLUMN IF NOT EXISTS visa_feasibility_checked boolean N
 ALTER TABLE packages ADD COLUMN IF NOT EXISTS customer_terms_ready boolean NOT NULL DEFAULT false;
 ALTER TABLE packages ADD COLUMN IF NOT EXISTS ticket_authority_verified boolean NOT NULL DEFAULT false;
 ALTER TABLE packages ADD COLUMN IF NOT EXISTS readiness_checked_at timestamptz;
+ALTER TABLE packages ADD COLUMN IF NOT EXISTS readiness_evidence jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 -- Tenant isolation for all tenant-owned parent records.
 DO $$
@@ -81,7 +82,7 @@ ALTER TABLE public_enquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public_enquiries FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS public_enquiry_insert ON public_enquiries;
 CREATE POLICY public_enquiry_insert ON public_enquiries FOR INSERT WITH CHECK (true);
-DROP POLICY IF EXISTS tenant_enquiry_read ON public_enquiries;
-CREATE POLICY tenant_enquiry_read ON public_enquiries FOR SELECT USING (current_setting('app.tenant_id',true) IS NOT NULL AND current_setting('app.tenant_id',true) <> '');
+-- No anonymous or tenant-wide SELECT policy is created for public enquiries.
+-- A future staff inbox must add tenant ownership and explicit role checks.
 
 -- Restrict public insert to the runtime role and deny anonymous read/update/delete at grants level.
