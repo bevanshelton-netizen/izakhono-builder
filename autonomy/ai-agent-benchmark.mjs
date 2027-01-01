@@ -8,7 +8,8 @@ import { performance } from 'node:perf_hooks';
 import { inferPlanSteps } from './ai-agent-planner.mjs';
 
 const root = process.cwd();
-const sampleCount = Math.max(2, Math.min(8, Number(process.env.IZAKHONO_BENCHMARK_SAMPLE_COUNT || 4)));
+const requestedSamples = Number(process.env.IZAKHONO_BENCHMARK_SAMPLE_COUNT || 4);
+const sampleCount = Number.isInteger(requestedSamples) ? Math.max(2, Math.min(8, requestedSamples)) : 4;
 const goal = process.env.IZAKHONO_BENCHMARK_GOAL || 'Build a professional community organisation website with clear services, contact information and accessible responsive layout';
 
 function writeJson(file, value) {
@@ -77,8 +78,10 @@ function runScenario(concurrency, label) {
   return { label, concurrency, sampleCount, accepted, elapsedMs: Math.round(elapsedMs), workerOutput: child.stdout.trim() };
 }
 
+const requestedConcurrency = Number(process.env.IZAKHONO_BENCHMARK_CONCURRENCY || 4);
+const benchmarkConcurrency = Number.isInteger(requestedConcurrency) ? Math.max(1, Math.min(16, requestedConcurrency)) : 4;
 const baseline = runScenario(1, 'sequential-baseline');
-const accelerated = runScenario(Number(process.env.IZAKHONO_BENCHMARK_CONCURRENCY || 4), 'parallel');
+const accelerated = runScenario(benchmarkConcurrency, 'parallel');
 const speedup = baseline.elapsedMs / Math.max(1, accelerated.elapsedMs);
 const report = {
   schema: 'izakhono.ai-workforce-benchmark/v1',
