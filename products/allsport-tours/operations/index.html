@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08131f">
+  <meta name="description" content="Private ALLSPORT TOURS operations workspace.">
+  <title>ALLSPORT TOURS — Operations</title>
+  <link rel="stylesheet" href="./operations.css">
+  <script src="./operations.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../public/index.html" aria-label="ALLSPORT TOURS"><span class="mark">A<span>+</span></span><span>ALLSPORT <b>TOURS</b><small>OPERATIONS CENTRE</small></span></a>
+    <div class="top-status"><span class="dot"></span><span id="connection-state">NOT CONNECTED</span></div>
+  </header>
+  <main class="shell">
+    <section class="welcome">
+      <p class="eyebrow">PRIVATE WORKSPACE · SOUTH AFRICA / GLOBAL</p>
+      <h1>Every journey.<br><em>Well managed.</em></h1>
+      <p>Supplier oversight, customer enquiries and travel operations in one controlled workspace.</p>
+    </section>
+    <section class="auth-panel" aria-labelledby="access-title">
+      <div><p class="eyebrow">SECURE ACCESS</p><h2 id="access-title">Connect your workspace</h2><p class="muted">Use an IZAKHONO AUTH access token. It stays in this page's memory only and is never saved in browser storage.</p></div>
+      <form id="connect-form" autocomplete="off">
+        <label for="access-token">Access token</label>
+        <input id="access-token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste your authorised access token">
+        <div class="form-actions"><button class="primary" type="submit">Connect securely</button><button class="quiet" id="disconnect" type="button" disabled>Disconnect</button></div>
+      </form>
+      <p class="notice" id="auth-message" role="status">No account is connected. API access remains unavailable until a valid IZAKHONO AUTH token and same-origin API are configured.</p>
+    </section>
+    <section id="workspace" hidden>
+      <div class="workspace-head"><div><p class="eyebrow">OPERATIONS OVERVIEW</p><h2>Control room</h2></div><button class="quiet" id="refresh" type="button">Refresh data ↻</button></div>
+      <div class="metric-grid" id="metrics">
+        <article class="metric"><span>Suppliers</span><strong id="metric-suppliers">—</strong></article>
+        <article class="metric"><span>Packages</span><strong id="metric-packages">—</strong></article>
+        <article class="metric"><span>Bookings</span><strong id="metric-bookings">—</strong></article>
+        <article class="metric"><span>Confirmed</span><strong id="metric-confirmed">—</strong></article>
+      </div>
+      <nav class="tabs" aria-label="Operations sections">
+        <button class="tab active" data-panel="enquiries" type="button">Enquiries</button>
+        <button class="tab" data-panel="suppliers" type="button">Suppliers</button>
+        <button class="tab" data-panel="bookings" type="button">Bookings</button>
+      </nav>
+      <section class="panel" id="panel-enquiries"><div class="panel-heading"><div><p class="eyebrow">CUSTOMER INTEREST</p><h3>Latest enquiries</h3></div><span class="count" id="enquiry-count">0</span></div><div class="table-wrap"><table><thead><tr><th>Contact</th><th>Interest</th><th>Journey</th><th>Received</th></tr></thead><tbody id="enquiries-body"><tr><td colspan="4" class="empty">Connect to load enquiries.</td></tr></tbody></table></div></section>
+      <section class="panel" id="panel-suppliers" hidden><div class="panel-heading"><div><p class="eyebrow">PARTNER NETWORK</p><h3>Supplier register</h3></div><span class="count" id="supplier-count">0</span></div>
+        <form id="supplier-form" class="inline-form">
+          <label>Legal name<input name="legal_name" maxlength="200" required placeholder="Registered supplier name"></label>
+          <label>Category<input name="category" maxlength="80" required placeholder="Hotel, transport, ticketing…"></label>
+          <label>Trading name<input name="trading_name" maxlength="200" placeholder="Optional"></label>
+          <label>Country code<input name="country_code" maxlength="2" placeholder="ZA"></label>
+          <button class="primary" type="submit">Add prospect</button>
+        </form>
+        <p class="notice">New records enter PROSPECT status. Adding a supplier does not verify, approve or appoint them.</p>
+        <div class="table-wrap"><table><thead><tr><th>Supplier</th><th>Category</th><th>Country</th><th>Status</th><th>Added</th></tr></thead><tbody id="suppliers-body"><tr><td colspan="5" class="empty">Connect to load suppliers.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel" id="panel-bookings" hidden><div class="panel-heading"><div><p class="eyebrow">TRAVEL PIPELINE</p><h3>Booking records</h3></div><span class="count" id="booking-count">0</span></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Journey</th><th>Travellers</th><th>Value</th><th>Status</th></tr></thead><tbody id="bookings-body"><tr><td colspan="5" class="empty">Connect to load bookings.</td></tr></tbody></table></div></section>
+      <p class="notice" id="workspace-message" role="status"></p>
+    </section>
+    <footer><span>ALLSPORT TOURS · MORE THAN THE MATCH.</span><span>PRIVATE OPERATIONS · NO PAYMENT PROCESSING</span></footer>
+  </main>
+</body>
+</html>
