@@ -53,6 +53,8 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
       }
       let failure: Error | undefined;
       try {
+        // Check authenticated role and tenant scope before attempting to consume an approval.
+        authorize(input.principal, input.tenantId, PERMISSIONS[input.action]);
         if (input.action === "approve" || input.action === "execute") {
           if (!input.requestId?.trim() || !input.requesterId?.trim()) {
             throw new Error("FORTRESS recovery approval requires a request ID and requester identity");
@@ -77,13 +79,12 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
           });
           if (!approved) throw new Error("FORTRESS recovery execution requires an unused persisted matching approval");
         }
-        authorize(input.principal, input.tenantId, PERMISSIONS[input.action]);
       } catch (error) {
         failure = error instanceof Error ? error : new Error(String(error));
       }
 
       const auditEvent = createAuditEvent({
-        principalId: input.principal.id,
+        principalId: typeof input.principal?.id === "string" && input.principal.id.trim() ? input.principal.id : "unknown",
         tenantId: input.tenantId,
         action: "recovery:" + input.action,
         resource: input.resource,
