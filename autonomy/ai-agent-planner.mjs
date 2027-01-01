@@ -16,19 +16,21 @@ export function inferPlanSteps(goal = '') {
   const webIntent = /\b(web|website|app|application|platform|portal|dashboard|site|service)\b/.test(lower);
   const selected = webIntent ? WEB_APP_ACTIONS : WEB_APP_ACTIONS.filter(([key]) => ['architecture', 'security', 'test', 'package'].includes(key));
 
+  const ids = Object.fromEntries(selected.map(([key], index) => [key, `auto-${key}-${index + 1}`]));
+  const qaKeys = ['validate', 'security', 'test'].filter((key) => ids[key]);
   return selected.map(([key, title, action, evidence], index) => {
-    const dependencies = key === 'validate' || key === 'security' || key === 'test'
-      ? ['auto-generate-3']
+    const dependencies = qaKeys.includes(key)
+      ? [ids.generate || ids.architecture]
       : key === 'package'
-        ? ['auto-validate-4', 'auto-security-5', 'auto-test-6']
-        : index ? [`auto-${selected[index - 1][0]}-${index}`] : [];
+        ? qaKeys.map((gate) => ids[gate])
+        : index ? [ids[selected[index - 1][0]]] : [];
     return {
-      id: `auto-${key}-${index + 1}`,
+      id: ids[key],
       title: `${title}: ${text}`,
       action,
       status: 'queued',
       dependsOn: dependencies,
-      parallelSafe: ['validate', 'security', 'test'].includes(key),
+      parallelSafe: qaKeys.includes(key),
       evidence,
       goal: text,
     };
