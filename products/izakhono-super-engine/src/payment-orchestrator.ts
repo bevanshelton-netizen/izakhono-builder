@@ -1,4 +1,5 @@
 import type { PaymentIntent, PaymentStore } from './payment-core.js';
+import type { FnbDirectPaidPaymentProcessor } from './payment-fnb-direct.js';
 import { createPaymentEvent, type PaymentEventStore } from './payment-events.js';
 import { PaymentFulfillment, type FulfillmentJob, type FulfillmentStore, type ProvisionerHandler } from './payment-fulfillment.js';
 import { PaymentRefundLedger, type RefundLedgerResult } from './payment-refund-ledger.js';
@@ -12,6 +13,20 @@ import { IzakhonoRefundRecovery } from './payment-refund-recovery.js';
 import type { RefundOperationStore } from './payment-refund-operations-supabase.js';
 
 export interface PaymentOrchestratorConfig { merchantId: string; serviceId: string; }
+
+/** Trusted server-side bridge from verified FNB credits into the payment ledger/event workflow. */
+export class OrchestratedFnbPaidPaymentProcessor implements FnbDirectPaidPaymentProcessor {
+  constructor(
+    private readonly orchestrator: PaymentOrchestrator,
+    private readonly config: PaymentOrchestratorConfig,
+  ) {
+    if (!config.merchantId.trim() || !config.serviceId.trim()) throw new Error('Trusted merchant and service configuration are required');
+  }
+
+  async recordPaid(payment: PaymentIntent): Promise<void> {
+    await this.orchestrator.recordPaid(payment, this.config);
+  }
+}
 
 /** Coordinates payment, ledger, fulfillment, reconciliation, settlement and refund transitions. */
 export class PaymentOrchestrator {
@@ -49,10 +64,10 @@ export class PaymentOrchestrator {
   async recordPaid(payment: PaymentIntent, config: PaymentOrchestratorConfig): Promise<boolean> {
     this.assertMerchant(config.merchantId);
     if (payment.status !== 'paid') throw new Error('Only paid payments can enter the payment fabric');
-    const first = await this.events.record(createPaymentEvent({ kind: 'payment.paid', paymentIntentId: payment.id, externalTransactionId: payment.externalTransactionId, provider: payment.provider, fingerprint: `payment.paid:${payment.id}` }));
-    if (!first) return false;
+    // Commit the idempotent journal entry before the event marker. If event storage
+    // fails, replay safely finds the existing ledger transaction and retries the event.
     await this.ledger.recordPayment({ paymentIntentId: payment.id, merchantId: config.merchantId, amountMinor: payment.amountMinor, currency: payment.currency });
-    return true;
+    return this.events.record(createPaymentEvent({ kind: 'payment.paid', paymentIntentId: payment.id, externalTransactionId: payment.externalTransactionId, provider: payment.provider, fingerprint: `payment.paid:${payment.id}` }));
   }
 
   async fulfillPaid(payment: PaymentIntent, config: PaymentOrchestratorConfig): Promise<FulfillmentJob> {
