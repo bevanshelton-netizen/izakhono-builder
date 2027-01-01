@@ -10,6 +10,11 @@ const pool=new Pool({connectionString:env.DATABASE_URL,ssl:env.PGSSL==='true'?{r
 const allowRate=createRateLimiter({limit:40,windowMs:60000});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const required=(body,fields)=>{const missing=fields.filter(k=>body[k]===undefined||body[k]===null||body[k]==='');if(missing.length)throw Object.assign(new Error('Required fields are missing.'),{status:400,code:'missing_fields',fields:missing});};
+async function withPublicTenant(tenantId,fn){
+ const client=await pool.connect();
+ try{await client.query('BEGIN');await client.query("SELECT set_config('app.tenant_id',$1,true)",[tenantId]);const result=await fn(client);await client.query('COMMIT');return result;}
+ catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
 async function withTenant(user,fn){
  const client=await pool.connect();
  try{await client.query('BEGIN');await client.query("SELECT set_config('app.tenant_id',$1,true)",[user.tenantId]);const identity=await client.query('SELECT id,role FROM app_users WHERE tenant_id=$1 AND auth_subject=$2 AND active=true',[user.tenantId,user.subject]);if(!identity.rowCount||identity.rows[0].role!==user.role)throw Object.assign(new Error('User identity or role is not provisioned.'),{status:403,code:'identity_not_provisioned'});user.actorId=identity.rows[0].id;const result=await fn(client);await client.query('COMMIT');return result;}
@@ -29,7 +34,7 @@ async function handle(req,res){
   if(req.method==='POST'&&url.pathname==='/api/public/enquiries'){
    const body=await readJson(req);required(body,['name','email','sport']);if(!uuid.test(env.ALLSPORT_TENANT_ID||''))throw Object.assign(new Error('Public enquiry tenant is not configured.'),{status:503,code:'public_tenant_unavailable'});
    if(typeof body.name!=='string'||body.name.length>160||typeof body.email!=='string'||body.email.length>254||!/^\S+@\S+\.\S+$/.test(body.email))throw Object.assign(new Error('Invalid enquiry details.'),{status:400,code:'invalid_input'});
-   const result=await pool.query('INSERT INTO public_enquiries (tenant_id,name,email,sport,destination,tier,party_size,message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,created_at',[env.ALLSPORT_TENANT_ID,body.name.trim(),body.email.trim().toLowerCase(),String(body.sport).slice(0,80),String(body.destination||'').slice(0,160),String(body.tier||'').slice(0,24),Math.min(1000,Math.max(1,Number.parseInt(body.party_size||'1',10)||1)),String(body.message||'').slice(0,2000)]);
+   const result=await withPublicTenant(env.ALLSPORT_TENANT_ID,c=>c.query('INSERT INTO public_enquiries (tenant_id,name,email,sport,destination,tier,party_size,message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,created_at',[env.ALLSPORT_TENANT_ID,body.name.trim(),body.email.trim().toLowerCase(),String(body.sport).slice(0,80),String(body.destination||'').slice(0,160),String(body.tier||'').slice(0,24),Math.min(1000,Math.max(1,Number.parseInt(body.party_size||'1',10)||1)),String(body.message||'').slice(0,2000)]));
    return json(res,201,{enquiry:{id:result.rows[0].id,createdAt:result.rows[0].created_at}},id);
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/enquiries'){
