@@ -14,6 +14,8 @@ The source router is `src/http.mjs`. It is framework-neutral and receives server
 - `POST /api/edu-build/v1/me/lessons/:lessonId/progress` — monotonic progress upsert only for a published lesson in the authenticated student's cohort.
 - `GET /api/edu-build/v1/me/assignments` and `/me/results` — own assignments and released results only.
 - `POST /api/edu-build/v1/me/assignments/:assignmentId/submissions` — text submission with active-cohort check, attempt limit, due/late-window enforcement, request hashing, transaction-scoped idempotency and audit event. Students may attach scanned PDF/JPEG/PNG evidence to eligible, unmarked submissions through the private assessment-attachment routes.
+- `GET /api/edu-build/v1/staff/partners` — institutional partner register, tenant-scoped and restricted to programme management, quality assurance and administrators.
+- `POST /api/edu-build/v1/staff/partners` — administrator/programme-manager registration of a prospective workplace organisation; writes an audit event. Registration does not approve the partner, validate an agreement or authorise placements.
 - `GET /api/edu-build/v1/staff/admissions` — role-gated and calls the injected admissions service.
 - Academic staff course authoring, cohort management, marking, moderation and result-release routes are implemented with separate role and assignment checks (see the staff routes in the section below).
 - `POST /api/edu-build/v1/staff/applications/:id/decision` — admissions-officer decision with accepted, conditionally accepted, declined or documents-required outcome, mandatory reason, transaction-scoped idempotency and immutable audit record.
