@@ -1,4 +1,6 @@
 import type { PaymentIntent, PaymentStore } from './payment-core.js';
+import type { ServiceBus } from './service-bus.js';
+import { createPaymentPaidMessage } from './payment-fulfillment.js';
 
 export const FNB_DIRECT_PROVIDER = 'fnb_direct_transfer' as const;
 
@@ -131,6 +133,23 @@ export class FnbDirectCollection {
         instruction: 'Pay by EFT directly to this FNB business account. Use the exact payment reference. The order is fulfilled only after the cleared credit is verified against authoritative FNB transaction evidence.',
       },
     };
+  }
+
+  /**
+   * Reconcile and publish a deterministic internal payment.paid event.
+   * Already-matched transactions are republished too, allowing safe recovery
+   * when a prior bus delivery failed after the bank credit was committed.
+   */
+  async reconcileAndPublish(
+    reader: FnbTransactionHistoryReader,
+    window: FnbReconciliationWindow,
+    bus: ServiceBus,
+  ): Promise<FnbReconciliationResult> {
+    const result = await this.reconcileFromBank(reader, window);
+    for (const item of result.verified) {
+      await bus.publish(createPaymentPaidMessage(item.payment));
+    }
+    return result;
   }
 
   /**
