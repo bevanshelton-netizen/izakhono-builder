@@ -15,22 +15,45 @@ const permissions: Record<FortressRole, ReadonlySet<string>> = {
 };
 
 export function assertActive(principal: FortressPrincipal): void {
-  if (!principal.active) throw new Error('FORTRESS access denied: principal is inactive.');
-  if (!principal.id.trim() || !principal.tenantId.trim()) throw new Error('FORTRESS access denied: principal identity is incomplete.');
+  if (!principal || typeof principal !== 'object') {
+    throw new Error('FORTRESS access denied: principal is missing or invalid.');
+  }
+  if (principal.active !== true) {
+    throw new Error('FORTRESS access denied: principal is inactive.');
+  }
+  if (
+    typeof principal.id !== 'string' || !principal.id.trim() ||
+    typeof principal.tenantId !== 'string' || !principal.tenantId.trim()
+  ) {
+    throw new Error('FORTRESS access denied: principal identity is incomplete.');
+  }
+  // Runtime data is not trusted merely because TypeScript declares a role union.
+  // Reject unknown roles before indexing the permission map (including inherited keys).
+  if (!Object.hasOwn(permissions, principal.role)) {
+    throw new Error('FORTRESS access denied: principal role is invalid.');
+  }
 }
 
 export function can(principal: FortressPrincipal, permission: string): boolean {
   assertActive(principal);
+  if (typeof permission !== 'string' || !permission.trim()) return false;
   return permissions[principal.role].has(permission);
 }
 
 export function assertPermission(principal: FortressPrincipal, permission: string): void {
-  if (!can(principal, permission)) throw new Error(`FORTRESS access denied: role ${principal.role} lacks ${permission}.`);
+  if (!can(principal, permission)) {
+    throw new Error(`FORTRESS access denied: role ${principal.role} lacks ${String(permission)}.`);
+  }
 }
 
 export function assertTenant(principal: FortressPrincipal, tenantId: string): void {
   assertActive(principal);
-  if (principal.tenantId !== tenantId) throw new Error('FORTRESS access denied: cross-tenant access is prohibited.');
+  if (typeof tenantId !== 'string' || !tenantId.trim()) {
+    throw new Error('FORTRESS access denied: tenant scope is missing or invalid.');
+  }
+  if (principal.tenantId !== tenantId) {
+    throw new Error('FORTRESS access denied: cross-tenant access is prohibited.');
+  }
 }
 
 export function authorize(principal: FortressPrincipal, tenantId: string, permission: string): void {
