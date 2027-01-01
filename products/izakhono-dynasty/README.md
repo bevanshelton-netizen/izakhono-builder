@@ -34,9 +34,9 @@ The demo data is static and synthetic. The public enquiry endpoint collects only
 
 ## Run tests
 
-\`\`\`sh
+```sh
 node --test products/izakhono-dynasty/src/public-interest.test.mjs
-\`\`\`
+```
 
 ## Commercial hypotheses (not validated prices)
 
