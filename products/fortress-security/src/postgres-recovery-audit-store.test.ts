@@ -10,12 +10,16 @@ class FakeConnection implements FortressPgConnection {
   calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   released = false;
   consumed = false;
+  requested = true;
   failInsert = false;
 
   async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
     this.calls.push({ sql, values });
     if (sql.includes("INSERT INTO fortress_recovery_audit_events") && this.failInsert) {
       throw new Error("simulated durable-store failure");
+    }
+    if (sql.includes("SELECT EXISTS")) {
+      return { rows: [{ requested: this.requested }] as Row[], rowCount: 1 };
     }
     if (sql.includes("INSERT INTO fortress_recovery_approval_consumptions")) {
       if (this.consumed) return { rows: [] as Row[], rowCount: 0 };
@@ -68,6 +72,22 @@ async function main() {
     requesterId: event.requesterId!,
     approverId: event.approverId!,
   };
+  const requestLookup = {
+    requestId: event.requestId!, tenantId: event.tenantId,
+    resource: event.resource, requesterId: event.requesterId!,
+  };
+  assert.equal(await store.hasRequestedRecovery(requestLookup), true);
+  const requestCall = pool.connection.calls.find(call =>
+    call.sql.includes("SELECT EXISTS") && call.sql.includes("recovery:request"));
+  assert.ok(requestCall?.sql.includes("principal_id = $4"));
+  assert.ok(requestCall?.sql.includes("outcome = 'ALLOWED'"));
+  assert.deepEqual(requestCall?.values, [
+    requestLookup.tenantId, requestLookup.requestId, requestLookup.resource, requestLookup.requesterId,
+  ]);
+  pool.connection.requested = false;
+  assert.equal(await store.hasRequestedRecovery(requestLookup), false);
+  pool.connection.requested = true;
+
   assert.equal(await store.consumeApprovedRequest(lookup), true);
   const lookupCall = pool.connection.calls.find(call => call.sql.includes("INSERT INTO fortress_recovery_approval_consumptions"));
   assert.ok(lookupCall?.sql.includes("action = 'recovery:approve'"));
@@ -90,6 +110,7 @@ async function main() {
   const invalidStore = createPostgresRecoveryAuditStore(invalidPool);
   await assert.rejects(() => invalidStore.append({ ...event, resource: "tampered-resource" }), /integrity check failed/);
   await assert.rejects(() => invalidStore.append({ ...event, approverId: "someone-else" }));
+  await assert.rejects(() => invalidStore.hasRequestedRecovery({ ...requestLookup, tenantId: " " }));
   await assert.rejects(() => invalidStore.consumeApprovedRequest({ ...lookup, tenantId: " " }));
   assert.equal(invalidPool.connection.calls.length, 0);
 
