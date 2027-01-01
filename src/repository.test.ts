@@ -7,6 +7,7 @@ const contract = JSON.parse(files['.izakhono.repository.json']);
 
 assert.equal(contract.preview.provider, 'izakhono-internal');
 assert.equal(contract.preview.external_deployment, false);
+assert.equal(contract.preview.storage_ownership_verified, false);
 assert.deepEqual(contract.preview.provider_secrets, []);
 assert.ok(files['.github/workflows/izakhono-internal-preview.yml']);
 assert.ok(!files['.github/workflows/izakhono-isolated-preview.yml']);
@@ -20,6 +21,7 @@ assert.ok(checks.every(check => check.passed), JSON.stringify(checks, null, 2));
 
 const capabilities = repositoryAutomationCapabilities({});
 assert.equal(capabilities.internal_preview, true);
+assert.equal(capabilities.internal_preview_storage_ownership_verified, false);
 assert.equal(capabilities.provider_preview_workflow, false);
 assert.deepEqual(capabilities.provider_preview_credentials_required, []);
 
