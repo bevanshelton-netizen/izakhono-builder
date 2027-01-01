@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { inferPlanSteps } from './ai-agent-planner.mjs';
+
+const root = process.cwd();
+const sampleCount = Math.max(2, Math.min(8, Number(process.env.IZAKHONO_BENCHMARK_SAMPLE_COUNT || 4)));
+const goal = process.env.IZAKHONO_BENCHMARK_GOAL || 'Build a professional community organisation website with clear services, contact information and accessible responsive layout';
+
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+}
+
+function runScenario(concurrency, label) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `izakhono-benchmark-${label}-`));
+  const artifactRoot = path.join(dir, 'artifacts');
+  const plans = Array.from({ length: sampleCount }, () => {
+    const planId = crypto.randomUUID();
+    return {
+      schema: 'izakhono.agent-plan/v1',
+      planId,
+      goal,
+      createdAt: new Date().toISOString(),
+      status: 'queued',
+      autonomy: true,
+      approvalRequired: false,
+      planningMode: 'native-goal-decomposition',
+      steps: inferPlanSteps(goal),
+    };
+  });
+  writeJson(path.join(dir, 'state.json'), {
+    schema: 'izakhono.agent-state/v1',
+    plans: Object.fromEntries(plans.map((plan) => [plan.planId, plan])),
+  });
+  writeJson(path.join(dir, 'queue.json'), {
+    schema: 'izakhono.agent-queue/v1',
+    items: plans.map((plan) => ({
+      id: crypto.randomUUID(),
+      planId: plan.planId,
+      queuedAt: new Date().toISOString(),
+      status: 'queued',
+    })),
+  });
+
+  const started = performance.now();
+  const child = spawnSync(process.execPath, ['autonomy/ai-agent-worker.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 10 * 60 * 1000,
+    env: {
+      ...process.env,
+      IZAKHONO_AGENT_STATE_PATH: path.join(dir, 'state.json'),
+      IZAKHONO_AGENT_QUEUE_PATH: path.join(dir, 'queue.json'),
+      IZAKHONO_BUILD_ARTIFACT_ROOT: artifactRoot,
+      IZAKHONO_AGENT_CONCURRENCY: String(concurrency),
+      IZAKHONO_AGENT_MAX_STEPS_PER_RUN: '25',
+    },
+  });
+  const elapsedMs = performance.now() - started;
+  if (child.error) throw child.error;
+  if (child.status !== 0) throw new Error(`${label} benchmark failed: ${child.stderr || child.stdout}`);
+
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  const accepted = plans.filter((plan) => {
+    const result = state.plans[plan.planId];
+    const artifact = path.join(artifactRoot, plan.planId, 'build-result.json');
+    return result?.status === 'completed'
+      && result.steps.every((step) => step.status === 'completed')
+      && fs.existsSync(artifact);
+  }).length;
+  assert.equal(accepted, sampleCount, `${label} scenario must produce the same accepted deliverables`);
+  return { label, concurrency, sampleCount, accepted, elapsedMs: Math.round(elapsedMs), workerOutput: child.stdout.trim() };
+}
+
+const baseline = runScenario(1, 'sequential-baseline');
+const accelerated = runScenario(Number(process.env.IZAKHONO_BENCHMARK_CONCURRENCY || 4), 'parallel');
+const speedup = baseline.elapsedMs / Math.max(1, accelerated.elapsedMs);
+const report = {
+  schema: 'izakhono.ai-workforce-benchmark/v1',
+  status: 'measured',
+  taskClass: 'native-builder-website',
+  acceptance: 'all plan steps completed and portable build-result artifact exists',
+  baseline,
+  accelerated,
+  speedup: Number(speedup.toFixed(2)),
+  targetSpeedup: 4,
+  targetAchieved: speedup >= 4,
+  note: 'This is a local runtime measurement for this workload and environment, not a portfolio-wide performance claim.',
+};
+console.log(JSON.stringify(report, null, 2));
