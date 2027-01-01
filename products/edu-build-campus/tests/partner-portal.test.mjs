@@ -316,3 +316,22 @@ test('partner lifecycle requires an institutional review reason and valid transi
   await assert.rejects(transitionInstitutionalPartner({ ...base, nextStatus: 'approved', reason: '' }), (error) => error.code === 'PARTNER_REVIEW_REASON_REQUIRED');
   await assert.rejects(transitionInstitutionalPartner({ ...base, nextStatus: 'unknown', reason: 'Review' }), (error) => error.code === 'PARTNER_STATUS_INVALID');
 });
+
+test('institutional workplace site review enforces role, reason and valid transitions', async () => {
+  const { transitionInstitutionalPartnerSite } = await import('../src/partner-portal.mjs');
+  const qa = { userId: 'qa-user', tenantId: 'tenant-a', role: 'quality_assurance' };
+  let input;
+  const repository = { async transitionInstitutionalPartnerSite(value) { input = value; return { id: value.siteId, site_status: value.nextStatus }; } };
+  const result = await transitionInstitutionalPartnerSite({
+    principal: qa, tenantId: 'tenant-a', siteId: '11111111-1111-4111-8111-111111111111',
+    nextStatus: 'approved', reason: 'Site evidence and supervision arrangements reviewed.',
+    repository, clock: () => new Date('2027-01-01T08:00:00.000Z'),
+  });
+  assert.equal(result.site_status, 'approved');
+  assert.deepEqual(input.allowedPreviousStatuses, ['under_review']);
+  assert.equal(input.actorUserId, qa.userId);
+  await assert.rejects(transitionInstitutionalPartnerSite({
+    principal: admin, tenantId: 'tenant-a', siteId: '11111111-1111-4111-8111-111111111111',
+    nextStatus: 'approved', reason: '', repository,
+  }), (error) => error.code === 'PARTNER_SITE_REVIEW_REASON_REQUIRED');
+});
