@@ -84,6 +84,41 @@ async function handle(req,res){
     return c.query('INSERT INTO supplier_terms(supplier_id,product_scope,commission_percent,net_rate_allowed,resale_rights,territory,minimum_volume,deposit_required,payment_terms,cancellation_terms,contract_evidence_id,valid_from,valid_to,approved) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id,approved,resale_rights',[termsMatch[1],String(body.product_scope).slice(0,160),body.commission_percent??null,!!body.net_rate_allowed,body.resale_rights,String(body.territory||'').slice(0,160),body.minimum_volume??null,!!body.deposit_required,String(body.payment_terms||'').slice(0,1000),String(body.cancellation_terms||'').slice(0,1000),body.contract_evidence_id||null,body.valid_from||null,body.valid_to||null,approved]);
    });return json(res,201,{terms:result.rows[0]},id);
   }
+  if(req.method==='GET'&&url.pathname==='/api/public/events'){
+   const result=await pool.query("SELECT id,name,sport,venue,city,country_code,starts_at,ends_at,official_url FROM events WHERE starts_at IS NULL OR starts_at>=now()-interval '1 day' ORDER BY starts_at NULLS LAST LIMIT 100");
+   return json(res,200,{events:result.rows},id);
+  }
+  if(req.method==='GET'&&url.pathname==='/api/public/packages'){
+   const result=await pool.query("SELECT p.id,p.name,p.tier,p.destination_city,p.destination_country,p.duration_days,p.public_summary,e.name AS event_name,e.sport,q.currency,q.sell_price_minor FROM packages p LEFT JOIN events e ON e.id=p.event_id JOIN LATERAL (SELECT currency,sell_price_minor FROM package_quotes WHERE package_id=p.id AND approved_at IS NOT NULL AND (valid_until IS NULL OR valid_until>=now()) ORDER BY created_at DESC LIMIT 1) q ON true WHERE p.status='BOOKABLE' AND p.bookable_at<=now() ORDER BY p.created_at DESC LIMIT 100");
+   return json(res,200,{packages:result.rows},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/events'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS']);const body=await readJson(req);required(body,['name','sport']);
+   const result=await withTenant(user,c=>c.query('INSERT INTO events(tenant_id,name,sport,organiser,venue,city,country_code,starts_at,ends_at,official_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,name,sport,ticket_authority_status',[user.tenantId,String(body.name).slice(0,200),String(body.sport).slice(0,80),String(body.organiser||'').slice(0,200),String(body.venue||'').slice(0,200),String(body.city||'').slice(0,120),String(body.country_code||'').slice(0,2),body.starts_at||null,body.ends_at||null,String(body.official_url||'').slice(0,500)]));
+   return json(res,201,{event:result.rows[0]},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/customers'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['full_name','email']);
+   if(!/^\\S+@\\S+\\.\\S+$/.test(body.email)||String(body.email).length>254)throw Object.assign(new Error('Invalid customer email.'),{status:400,code:'invalid_input'});
+   const result=await withTenant(user,c=>c.query('INSERT INTO customers(tenant_id,full_name,email,phone,country_code,preferred_currency,privacy_notice_version) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,email) DO UPDATE SET full_name=EXCLUDED.full_name,phone=COALESCE(EXCLUDED.phone,customers.phone) RETURNING id,full_name,email',[user.tenantId,String(body.full_name).slice(0,200),body.email.trim().toLowerCase(),String(body.phone||'').slice(0,40),String(body.country_code||'').slice(0,2),String(body.preferred_currency||'ZAR').slice(0,3),String(body.privacy_notice_version||'').slice(0,40)]));
+   return json(res,201,{customer:result.rows[0]},id);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/admin/bookings'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['package_id','customer_id','party_size']);
+   if(!uuid.test(body.package_id)||!uuid.test(body.customer_id)||!Number.isSafeInteger(body.party_size)||body.party_size<1||body.party_size>1000)throw Object.assign(new Error('Invalid booking details.'),{status:400,code:'invalid_input'});
+   const result=await withTenant(user,async c=>{
+    const customer=await c.query('SELECT id FROM customers WHERE id=$1 AND tenant_id=$2',[body.customer_id,user.tenantId]);if(!customer.rowCount)throw Object.assign(new Error('Customer not found.'),{status:404,code:'customer_not_found'});
+    const pack=await c.query("SELECT p.id,p.status,q.currency,q.sell_price_minor FROM packages p JOIN LATERAL (SELECT currency,sell_price_minor FROM package_quotes WHERE package_id=p.id AND approved_at IS NOT NULL AND (valid_until IS NULL OR valid_until>=now()) ORDER BY created_at DESC LIMIT 1) q ON true WHERE p.id=$1 AND p.tenant_id=$2 FOR UPDATE OF p",[body.package_id,user.tenantId]);
+    if(!pack.rowCount||pack.rows[0].status!=='BOOKABLE')throw Object.assign(new Error('Only a currently bookable package can be reserved.'),{status:409,code:'package_not_bookable'});
+    const total=Number(pack.rows[0].sell_price_minor)*body.party_size;if(!Number.isSafeInteger(total))throw Object.assign(new Error('Booking total exceeds supported amount range.'),{status:400,code:'amount_overflow'});
+    return c.query("INSERT INTO bookings(tenant_id,package_id,customer_id,status,party_size,currency,total_minor) VALUES($1,$2,$3,'AWAITING_CUSTOMER',$4,$5,$6) RETURNING id,status,party_size,currency,total_minor",[user.tenantId,body.package_id,body.customer_id,body.party_size,pack.rows[0].currency,total]);
+   });return json(res,201,{booking:result.rows[0],paymentRequired:false},id);
+  }
+  if(req.method==='GET'&&url.pathname==='/api/admin/bookings'){
+   const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES','FINANCE','READ_ONLY']);
+   const result=await withTenant(user,c=>c.query('SELECT b.id,b.status,b.party_size,b.currency,b.total_minor,b.created_at,c.full_name AS customer_name,p.name AS package_name FROM bookings b JOIN customers c ON c.id=b.customer_id JOIN packages p ON p.id=b.package_id WHERE b.tenant_id=$1 ORDER BY b.created_at DESC LIMIT 200',[user.tenantId]));
+   return json(res,200,{bookings:result.rows},id);
+  }
   if(req.method==='POST'&&url.pathname==='/api/admin/packages'){
    const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['name','tier']);
    const result=await withTenant(user,c=>c.query('INSERT INTO packages(tenant_id,name,tier,destination_city,destination_country,public_summary,status) VALUES($1,$2,$3,$4,$5,$6,\'DRAFT\') RETURNING id,status',[user.tenantId,String(body.name).slice(0,200),body.tier,String(body.destination_city||'').slice(0,100),String(body.destination_country||'').slice(0,2),String(body.public_summary||'').slice(0,2000)]));
