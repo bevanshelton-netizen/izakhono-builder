@@ -77,6 +77,20 @@ bus.subscribe('provisioning', async (message) => {
 const replayDispatch = await collectionWith([record()]).reconcileAndPublish(window, bus);
 assert.equal(replayDispatch.verified[0]?.status, 'already_paid');
 assert.equal(paidEvents, 1);
+let deliveryAttempts = 0;
+const retryBus = new ServiceBus(['payments', 'provisioning']);
+retryBus.subscribe('provisioning', async () => {
+  deliveryAttempts++;
+  if (deliveryAttempts === 1) throw new Error('temporary fulfillment bus failure');
+});
+await assert.rejects(
+  () => collectionWith([record()]).reconcileAndPublish(window, retryBus),
+  /temporary fulfillment bus failure/,
+);
+const recoveredDispatch = await collectionWith([record()]).reconcileAndPublish(window, retryBus);
+assert.equal(recoveredDispatch.verified[0]?.status, 'already_paid');
+assert.equal(deliveryAttempts, 2);
+
 assert.throws(
   () => createPaymentPaidMessage(created.payment),
   /verified, durably recorded paid payment/,
