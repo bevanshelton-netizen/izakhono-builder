@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { AuditEvent } from "./audit-log.js";
-import type { RecoveryAuditStore } from "./recovery-gate.js";
+import { createFortressRecoveryGate, type RecoveryAuditStore } from "./recovery-gate.js";
 
 export interface FortressPgResult<Row = Record<string, unknown>> {
   rows: Row[];
@@ -165,4 +165,9 @@ export function createPostgresRecoveryAuditStore(pool: FortressPgPool): Recovery
       });
     },
   };
+}
+
+/** Compose the FORTRESS recovery gate with the IZAKHONO PostgreSQL audit store. */
+export function createPostgresFortressRecoveryGate(pool: FortressPgPool) {
+  return createFortressRecoveryGate(createPostgresRecoveryAuditStore(pool));
 }
