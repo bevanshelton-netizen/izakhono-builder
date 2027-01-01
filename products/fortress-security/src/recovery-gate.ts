@@ -6,7 +6,7 @@ export type RecoveryAction = "read" | "request" | "approve" | "execute";
 export interface RecoveryAuditStore {
   append(event: AuditEvent): Promise<void>;
   /** Return true only for a durably recorded, allowed approval matching every field. */
-  hasApprovedRequest(input: {
+  consumeApprovedRequest(input: {
     requestId: string;
     tenantId: string;
     resource: string;
@@ -39,8 +39,8 @@ function isRecoveryAction(value: unknown): value is RecoveryAction {
 
 export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
   if (!auditStore || typeof auditStore.append !== "function" ||
-      typeof auditStore.hasApprovedRequest !== "function") {
-    throw new TypeError("FORTRESS recovery audit store must implement append() and hasApprovedRequest()");
+      typeof auditStore.consumeApprovedRequest !== "function") {
+    throw new TypeError("FORTRESS recovery audit store must implement append() and consumeApprovedRequest()");
   }
 
   return Object.freeze({
@@ -68,14 +68,14 @@ export function createFortressRecoveryGate(auditStore: RecoveryAuditStore) {
           if (!input.approverId || input.approverId !== input.principal.id) {
             throw new Error("FORTRESS recovery execution must be performed by the authenticated approver");
           }
-          const approved = await auditStore.hasApprovedRequest({
+          const approved = await auditStore.consumeApprovedRequest({
             requestId: input.requestId!,
             tenantId: input.tenantId,
             resource: input.resource,
             requesterId: input.requesterId!,
             approverId: input.approverId,
           });
-          if (!approved) throw new Error("FORTRESS recovery execution requires a persisted matching approval");
+          if (!approved) throw new Error("FORTRESS recovery execution requires an unused persisted matching approval");
         }
         authorize(input.principal, input.tenantId, PERMISSIONS[input.action]);
       } catch (error) {
