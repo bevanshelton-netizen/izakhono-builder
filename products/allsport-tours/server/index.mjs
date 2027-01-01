@@ -52,6 +52,38 @@ async function handle(req,res){
     return c.query('UPDATE suppliers SET status=$1,approved_by=CASE WHEN $1=\'APPROVED\' THEN $2 ELSE approved_by END,approved_at=CASE WHEN $1=\'APPROVED\' THEN now() ELSE approved_at END,updated_at=now() WHERE id=$3 RETURNING id,status',[body.to, user.actorId, supplierMatch[1]]);
    });return json(res,200,{supplier:result.rows[0]},id);
   }
+  const evidenceMatch=url.pathname.match(/^\/api\/admin\/suppliers\/([0-9a-f-]+)\/evidence$/i);
+  if(req.method==='POST'&&evidenceMatch){
+   const user=auth(req,['OWNER','ADMIN','SUPPLIER_MANAGER']);if(!uuid.test(evidenceMatch[1]))throw Object.assign(new Error('Invalid supplier id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['evidence_type','storage_key']);
+   if(!/^[a-zA-Z0-9/_-]{8,500}$/.test(body.storage_key)||body.storage_key.includes('..'))throw Object.assign(new Error('Invalid private storage reference.'),{status:400,code:'invalid_storage_key'});
+   const result=await withTenant(user,async c=>{
+    const supplier=await c.query('SELECT id FROM suppliers WHERE id=$1 AND tenant_id=$2',[evidenceMatch[1],user.tenantId]);if(!supplier.rowCount)throw Object.assign(new Error('Supplier not found.'),{status:404,code:'not_found'});
+    return c.query('INSERT INTO supplier_evidence(supplier_id,evidence_type,storage_key,issuer,issued_at,expires_at,checksum_sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,evidence_type,expires_at,verified_at',[evidenceMatch[1],String(body.evidence_type).slice(0,80),body.storage_key,String(body.issuer||'').slice(0,160),body.issued_at||null,body.expires_at||null,body.checksum_sha256||null]);
+   });return json(res,201,{evidence:result.rows[0]},id);
+  }
+  const verifyEvidenceMatch=url.pathname.match(/^\/api\/admin\/suppliers\/([0-9a-f-]+)\/evidence\/([0-9a-f-]+)\/verify$/i);
+  if(req.method==='POST'&&verifyEvidenceMatch){
+   const user=auth(req,['OWNER','ADMIN']);if(!uuid.test(verifyEvidenceMatch[1])||!uuid.test(verifyEvidenceMatch[2]))throw Object.assign(new Error('Invalid evidence reference.'),{status:400,code:'invalid_id'});
+   const result=await withTenant(user,async c=>{
+    const check=await c.query('SELECT se.id FROM supplier_evidence se JOIN suppliers s ON s.id=se.supplier_id WHERE se.id=$1 AND se.supplier_id=$2 AND s.tenant_id=$3 AND (se.expires_at IS NULL OR se.expires_at>=CURRENT_DATE)',[verifyEvidenceMatch[2],verifyEvidenceMatch[1],user.tenantId]);
+    if(!check.rowCount)throw Object.assign(new Error('Current evidence not found.'),{status:404,code:'not_found'});
+    return c.query('UPDATE supplier_evidence SET verified_by=$1,verified_at=now() WHERE id=$2 RETURNING id,verified_at',[user.actorId,verifyEvidenceMatch[2]]);
+   });return json(res,200,{evidence:result.rows[0]},id);
+  }
+  const termsMatch=url.pathname.match(/^\/api\/admin\/suppliers\/([0-9a-f-]+)\/terms$/i);
+  if(req.method==='POST'&&termsMatch){
+   const user=auth(req,['OWNER','ADMIN','SUPPLIER_MANAGER']);if(!uuid.test(termsMatch[1]))throw Object.assign(new Error('Invalid supplier id.'),{status:400,code:'invalid_id'});
+   const body=await readJson(req);required(body,['product_scope','resale_rights']);
+   const approved=body.approve===true&&user.role==='OWNER';
+   if(body.approve===true&&!approved)throw Object.assign(new Error('Only the owner can approve supplier terms.'),{status:403,code:'owner_approval_required'});
+   if(!['UNCONFIRMED','NO_RESALE','RESALE_ALLOWED','INCLUDED_IN_PACKAGE'].includes(body.resale_rights))throw Object.assign(new Error('Invalid resale-rights status.'),{status:400,code:'invalid_resale_rights'});
+   const result=await withTenant(user,async c=>{
+    const supplier=await c.query('SELECT id FROM suppliers WHERE id=$1 AND tenant_id=$2',[termsMatch[1],user.tenantId]);if(!supplier.rowCount)throw Object.assign(new Error('Supplier not found.'),{status:404,code:'not_found'});
+    if(approved){const ev=await c.query('SELECT id FROM supplier_evidence WHERE id=$1 AND supplier_id=$2 AND verified_at IS NOT NULL',[body.contract_evidence_id,termsMatch[1]]);if(!ev.rowCount)throw Object.assign(new Error('Verified contract evidence is required.'),{status:409,code:'contract_evidence_required'});}
+    return c.query('INSERT INTO supplier_terms(supplier_id,product_scope,commission_percent,net_rate_allowed,resale_rights,territory,minimum_volume,deposit_required,payment_terms,cancellation_terms,contract_evidence_id,valid_from,valid_to,approved) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id,approved,resale_rights',[termsMatch[1],String(body.product_scope).slice(0,160),body.commission_percent??null,!!body.net_rate_allowed,body.resale_rights,String(body.territory||'').slice(0,160),body.minimum_volume??null,!!body.deposit_required,String(body.payment_terms||'').slice(0,1000),String(body.cancellation_terms||'').slice(0,1000),body.contract_evidence_id||null,body.valid_from||null,body.valid_to||null,approved]);
+   });return json(res,201,{terms:result.rows[0]},id);
+  }
   if(req.method==='POST'&&url.pathname==='/api/admin/packages'){
    const user=auth(req,['OWNER','ADMIN','OPERATIONS','SALES']);const body=await readJson(req);required(body,['name','tier']);
    const result=await withTenant(user,c=>c.query('INSERT INTO packages(tenant_id,name,tier,destination_city,destination_country,public_summary,status) VALUES($1,$2,$3,$4,$5,$6,\'DRAFT\') RETURNING id,status',[user.tenantId,String(body.name).slice(0,200),body.tier,String(body.destination_city||'').slice(0,100),String(body.destination_country||'').slice(0,2),String(body.public_summary||'').slice(0,2000)]));
