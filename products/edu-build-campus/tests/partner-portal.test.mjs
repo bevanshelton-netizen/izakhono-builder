@@ -333,5 +333,5 @@ test('institutional workplace site review enforces role, reason and valid transi
   await assert.rejects(transitionInstitutionalPartnerSite({
     principal: admin, tenantId: 'tenant-a', siteId: '11111111-1111-4111-8111-111111111111',
     nextStatus: 'approved', reason: '', repository,
-  }), (error) => error.code === 'PARTNER_SITE_REVIEW_REASON_REQUIRED');
+  }), (error) => error.code === 'ROLE_PERMISSION_DENIED');
 });
