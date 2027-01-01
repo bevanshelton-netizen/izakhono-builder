@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS fortress_recovery_approval_consumptions (
   approver_id TEXT NOT NULL CHECK (char_length(approver_id) BETWEEN 1 AND 256),
   consumed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (approval_event_id),
-  UNIQUE (tenant_id, request_id, resource, requester_id, approver_id),
+  UNIQUE (tenant_id, request_id, resource, requester_id),
   CHECK (requester_id <> approver_id)
 );
 
