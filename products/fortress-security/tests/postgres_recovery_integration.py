@@ -73,6 +73,46 @@ def main() -> None:
         )
         assert second.rowcount == 0, "a recovery request must not be consumed twice"
 
+        # A separate recovery request is raced by two independent PostgreSQL
+        # sessions. The unique scope constraint must permit exactly one winner.
+        app.execute(
+            """INSERT INTO fortress_recovery_audit_events
+               (id, occurred_at, principal_id, tenant_id, action, resource, outcome,
+                request_id, requester_id)
+               VALUES (%s, now(), %s, %s, 'recovery:request', %s, 'ALLOWED', %s, %s)""",
+            ("444444444444444444444444", "requester-a", "tenant-a",
+             "backup:prod", "request-2", "requester-a"),
+        )
+        app.execute(
+            """INSERT INTO fortress_recovery_audit_events
+               (id, occurred_at, principal_id, tenant_id, action, resource, outcome,
+                request_id, requester_id, approver_id)
+               VALUES (%s, now(), %s, %s, 'recovery:approve', %s, 'ALLOWED', %s, %s, %s)""",
+            ("555555555555555555555555", "approver-a", "tenant-a",
+             "backup:prod", "request-2", "requester-a", "approver-a"),
+        )
+
+        def concurrent_consume() -> int:
+            with psycopg.connect(dsn) as connection:
+                connection.execute("SET ROLE fortress_app")
+                connection.execute(
+                    "SELECT set_config('app.fortress_tenant_id', %s, true)",
+                    ("tenant-a",),
+                )
+                result = connection.execute(
+                    consume_sql,
+                    ("tenant-a", "request-2", "backup:prod",
+                     "requester-a", "approver-a", "approver-a"),
+                )
+                return result.rowcount
+
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            raced = list(executor.map(lambda _: concurrent_consume(), range(2)))
+        assert sorted(raced) == [0, 1], (
+            "concurrent execution attempts must produce exactly one winner"
+        )
+
         visible = app.execute(
             "SELECT count(*) FROM fortress_recovery_audit_events"
         ).fetchone()[0]
