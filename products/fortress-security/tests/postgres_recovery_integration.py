@@ -84,18 +84,18 @@ def main() -> None:
         ).fetchone()[0]
         assert hidden == 0, "tenant-b must not see tenant-a audit events"
 
-        with app.transaction():
-            try:
+        try:
+            with app.transaction():
                 app.execute(
                     """INSERT INTO fortress_recovery_audit_events
                        (id, occurred_at, principal_id, tenant_id, action, resource, outcome)
                        VALUES (%s, now(), %s, %s, 'recovery:read', %s, 'ALLOWED')""",
                     ("333333333333333333333333", "intruder", "tenant-a", "backup:prod"),
                 )
-            except errors.InsufficientPrivilege:
-                pass
-            else:
-                raise AssertionError("RLS must reject cross-tenant writes")
+        except errors.InsufficientPrivilege:
+            pass
+        else:
+            raise AssertionError("RLS must reject cross-tenant writes")
 
         privileges = app.execute(
             """SELECT has_table_privilege('fortress_app',
