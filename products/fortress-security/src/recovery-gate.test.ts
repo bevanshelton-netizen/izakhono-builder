@@ -7,9 +7,12 @@ const approved = new Map<string, { tenantId: string; resource: string; requester
 const gate = createFortressRecoveryGate({
   async append(event) {
     events.push(event);
-    if (event.action === "recovery:approve" && event.outcome === "ALLOWED") {
-      const requestId = event.resource.split("|")[0];
-      approved.set(requestId, { tenantId: event.tenantId, resource: event.resource, requesterId: "analyst-1", approverId: event.principalId });
+    if (event.action === "recovery:approve" && event.outcome === "ALLOWED" &&
+        event.requestId && event.requesterId && event.approverId) {
+      approved.set(event.requestId, {
+        tenantId: event.tenantId, resource: event.resource,
+        requesterId: event.requesterId, approverId: event.approverId,
+      });
     }
   },
   async hasApprovedRequest(input) {
