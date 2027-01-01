@@ -25,6 +25,35 @@ const orchestrator = new PaymentOrchestrator(paymentStore, ledger, events, fulfi
 assert.equal(await orchestrator.recordPaid(payment, { merchantId: 'merchant_1', serviceId: 'website' }), true);
 assert.equal(await orchestrator.recordPaid(payment, { merchantId: 'merchant_1', serviceId: 'website' }), false);
 assert.equal((await ledgerStore.listTransactions()).length, 1);
+
+class FailOncePaymentEventStore extends MemoryPaymentEventStore {
+  private failed = false;
+  override async record(event: import('./payment-events.js').PaymentEvent): Promise<boolean> {
+    if (!this.failed) {
+      this.failed = true;
+      throw new Error('temporary payment-event storage failure');
+    }
+    return super.record(event);
+  }
+}
+const retryLedgerStore = new MemoryPaymentLedgerStore();
+const retryLedger = new IzakhonoPaymentLedger(retryLedgerStore);
+const retryEvents = new FailOncePaymentEventStore();
+const retryOrchestrator = new PaymentOrchestrator(
+  paymentStore, retryLedger, retryEvents, fulfillmentStore,
+  { async provision() {} }, settlementStore, reconciliationStore, stateEvents,
+  { async requestRefund() { return { providerRefundId: 'unused' }; } },
+);
+await assert.rejects(
+  () => retryOrchestrator.recordPaid(payment, { merchantId: 'merchant_retry', serviceId: 'website' }),
+  /temporary payment-event storage failure/,
+);
+assert.equal((await retryLedgerStore.listTransactions()).length, 1);
+assert.equal(await retryOrchestrator.recordPaid(payment, { merchantId: 'merchant_retry', serviceId: 'website' }), true);
+assert.equal((await retryLedgerStore.listTransactions()).length, 1);
+assert.equal(await retryOrchestrator.recordPaid(payment, { merchantId: 'merchant_retry', serviceId: 'website' }), false);
+
+
 const job = await orchestrator.fulfillPaid(payment, { merchantId: 'merchant_1', serviceId: 'website' });
 const completed = await orchestrator.executeFulfillment(job, payment);
 assert.equal(completed.status, 'completed');
