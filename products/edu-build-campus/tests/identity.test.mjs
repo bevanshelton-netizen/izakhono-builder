@@ -80,6 +80,7 @@ test('cross-institution session cannot resolve an EDU-BUILD principal', async ()
       expectedTenantId: TENANT,
       verifier: f.verifier,
       directory: f.directory,
+      now: new Date('2026-12-30T00:00:00.000Z'),
     }),
     (error) => error instanceof IdentityError && error.code === 'INSTITUTION_SCOPE_DENIED',
   );
