@@ -5,6 +5,7 @@ interface DynastyDatabase {
       all(): Promise<{ results?: unknown[] }>;
     };
     run(): Promise<unknown>;
+    all(): Promise<{ results?: unknown[] }>;
   };
 }
 export function dynastyInterestRoute(
