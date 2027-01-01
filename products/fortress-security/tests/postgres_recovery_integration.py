@@ -115,10 +115,16 @@ def main() -> None:
             "concurrent execution attempts must produce exactly one winner"
         )
 
+        # SET LOCAL tenant context is transaction-scoped. The commit above
+        # deliberately ended that context, so re-establish it for this read.
+        app.execute(
+            "SELECT set_config('app.fortress_tenant_id', %s, true)",
+            ("tenant-a",),
+        )
         visible = app.execute(
             "SELECT count(*) FROM fortress_recovery_audit_events"
         ).fetchone()[0]
-        assert visible == 2, "tenant-a must see its own request and approval"
+        assert visible == 4, "tenant-a must see both matching request/approval pairs"
 
         app.execute("SELECT set_config('app.fortress_tenant_id', %s, true)", ("tenant-b",))
         hidden = app.execute(
