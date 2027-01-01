@@ -55,6 +55,36 @@
       </div>
       <pre id="generated">Campaign output will appear here.</pre>
     </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><p class="eyebrow">OWNED-PAGE MONETIZATION</p><h2>Portfolio revenue</h2><p>Sales and refunds by IZAKHONO property. Owner access required.</p></div></div>
+      <form id="revenueAuth"><label>Owner access token<input id="revenueToken" type="password" autocomplete="current-password" required></label><button type="submit">Open revenue view</button></form>
+      <div id="revenuePanel" hidden>
+        <p id="revenueProviderStatus" class="note"></p>
+        <div id="pageRegistry" class="grid"></div><div id="revenueSummary" class="grid"></div>
+        <h3>Create an iKhokha payment link</h3>
+        <form id="ikhokhaCheckout">
+          <label>Property<select name="property" id="revenueProperty" required></select></label>
+          <label>Offer / product<input name="offer" required maxlength="100"></label>
+          <label>Amount (ZAR)<input name="amount" type="number" min="0.01" max="10000000" step="0.01" required></label>
+          <button type="submit">Create payment link</button>
+        </form>
+        <p id="checkoutStatus" class="note"></p>
+        <h3>Record a manual sale or refund</h3>
+        <form id="revenueEntry">
+          <label>Property<select name="property" id="manualRevenueProperty" required></select></label>
+          <label>Offer / product<input name="offer" required maxlength="100"></label>
+          <label>Type<select name="type"><option value="sale">Sale</option><option value="refund">Refund</option></select></label>
+          <label>Amount (ZAR)<input name="amount" type="number" min="0.01" max="10000000" step="0.01" required></label>
+          <label>Payment reference<input name="payment_reference" required maxlength="120"></label>
+          <label><input name="payment_confirmed" type="checkbox"> I have checked the payment and confirm it was received.</label>
+          <label><input name="public_consent" type="checkbox"> Customer explicitly agreed to a public proof message.</label>
+          <label>Public message (optional)<input name="public_message" maxlength="140"></label>
+          <button type="submit">Save revenue entry</button>
+        </form>
+        <p id="revenueStatus" class="note"></p>
+      </div>
+    </section>
   </main>
   <script src="/app.js"></script>
 </body>

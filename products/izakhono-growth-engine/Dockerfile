@@ -1,8 +1,13 @@
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
 COPY server.mjs ./
+COPY storage.mjs ./
+COPY revenue.mjs ./
+COPY ikhokha.mjs ./
 COPY campaigns ./campaigns
+COPY db ./db
 COPY public ./public
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node

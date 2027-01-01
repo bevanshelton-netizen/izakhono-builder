@@ -1,0 +1,29 @@
+name: Growth Engine checks
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-growth-engine/**"
+      - ".github/workflows/growth-engine-check.yml"
+  push:
+    branches:
+      - "feat/growth-engine-revenue-current-main"
+    paths:
+      - "products/izakhono-growth-engine/**"
+      - ".github/workflows/growth-engine-check.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: products/izakhono-growth-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: npm run check
+      - name: Unit tests
+        run: npm test
