@@ -5,13 +5,14 @@ import { ServiceBus } from './service-bus.js';
 import { FNB_DIRECT_PROVIDER, FnbDirectCollection, type FnbTransactionHistoryReader, type FnbTransactionHistoryRecord } from './payment-fnb-direct.js';
 
 const store = new MemoryPaymentStore();
-const collection = new FnbDirectCollection(store, {
+const accountConfig = {
   accountHolder: 'IZAKHONO AFRICA (PTY) LTD',
   accountNumber: '1234567890',
   branchCode: '250655',
   accountType: 'Business Cheque',
   destinationAccountId: 'fnb-account-token-1',
-});
+};
+const collection = new FnbDirectCollection(store, accountConfig);
 
 const created = await collection.createInstruction({
   externalTransactionId: 'ORDER-FNB-1001',
@@ -51,12 +52,14 @@ const reader = (records: FnbTransactionHistoryRecord[]): FnbTransactionHistoryRe
     return records;
   },
 });
-const confirmed = await collection.reconcileFromBank(reader([record()]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const collectionWith = (records: FnbTransactionHistoryRecord[]) => new FnbDirectCollection(store, accountConfig, reader(records));
+const window = { fromDate: '2026-12-31', toDate: '2026-12-31' };
+const confirmed = await collectionWith([record()]).reconcileFromBank(window);
 assert.equal(confirmed.verified[0]?.status, 'verified');
 assert.equal(confirmed.verified[0]?.payment.status, 'paid');
-const duplicate = await collection.reconcileFromBank(reader([record()]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const duplicate = await collectionWith([record()]).reconcileFromBank(window);
 assert.equal(duplicate.verified[0]?.status, 'already_paid');
-const secondTxn = await collection.reconcileFromBank(reader([record({ transactionId: 'FNB-TXN-SECOND' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const secondTxn = await collectionWith([record({ transactionId: 'FNB-TXN-SECOND' })]).reconcileFromBank(window);
 assert.match(secondTxn.manualReview[0]?.reason ?? '', /already matched to a different FNB bank transaction/);
 
 
@@ -67,11 +70,7 @@ bus.subscribe('provisioning', async (message) => {
   assert.equal((message.payload as { paymentIntentId: string }).paymentIntentId, confirmed.verified[0]?.payment.id);
   paidEvents++;
 });
-const replayDispatch = await collection.reconcileAndPublish(
-  reader([record()]),
-  { fromDate: '2026-12-31', toDate: '2026-12-31' },
-  bus,
-);
+const replayDispatch = await collectionWith([record()]).reconcileAndPublish(window, bus);
 assert.equal(replayDispatch.verified[0]?.status, 'already_paid');
 assert.equal(paidEvents, 1);
 assert.throws(
@@ -79,18 +78,18 @@ assert.throws(
   /verified, durably recorded paid payment/,
 );
 
-const wrongAccount = await collection.reconcileFromBank(reader([record({ accountId: 'wrong-account' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const wrongAccount = await collectionWith([record({ accountId: 'wrong-account' })]).reconcileFromBank(window);
 assert.match(wrongAccount.manualReview[0]?.reason ?? '', /different account/);
-const pending = await collection.reconcileFromBank(reader([record({ settlementStatus: 'pending' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const pending = await collectionWith([record({ settlementStatus: 'pending' })]).reconcileFromBank(window);
 assert.equal(pending.ignored, 1);
-const debit = await collection.reconcileFromBank(reader([record({ direction: 'debit' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const debit = await collectionWith([record({ direction: 'debit' })]).reconcileFromBank(window);
 assert.equal(debit.ignored, 1);
-const mismatch = await collection.reconcileFromBank(reader([record({ amountMinor: 14899 })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const mismatch = await collectionWith([record({ amountMinor: 14899 })]).reconcileFromBank(window);
 assert.match(mismatch.manualReview[0]?.reason ?? '', /does not match/);
-const malformed = await collection.reconcileFromBank(reader([record({ transactionId: '' })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const malformed = await collectionWith([record({ transactionId: '' })]).reconcileFromBank(window);
 assert.equal(malformed.manualReview[0]?.transactionId, 'unknown');
 await assert.rejects(
-  () => collection.reconcileFromBank(reader([]), { fromDate: '2026-02-30', toDate: '2026-03-01' }),
+  () => collectionWith([]).reconcileFromBank({ fromDate: '2026-02-30', toDate: '2026-03-01' }),
   /date window is invalid/,
 );
 await assert.rejects(
@@ -119,10 +118,7 @@ await racingCollection.createInstruction({
   currency: 'ZAR',
   paymentReference: 'ORDER-FNB-RACE',
 });
-const race = await racingCollection.reconcileFromBank(reader([record({
-  transactionId: 'FNB-TXN-LOSER',
-  reference: 'ORDER-FNB-RACE',
-})]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
+const race = await racingCollection.reconcileFromBank(window);
 assert.match(race.manualReview[0]?.reason ?? '', /concurrently matched to a different FNB bank transaction/);
 
 
