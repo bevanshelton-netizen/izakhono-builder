@@ -18,14 +18,25 @@ begin
       raise exception 'Admissions idempotency table % must enforce tenant RLS', table_name;
     end if;
   end loop;
+  -- The migration deliberately assigns stable, explicit constraint names.
+  -- Assert those names rather than PostgreSQL's generated table/column names.
   if not exists (
-    select 1 from pg_constraint where conname='application_intake_requests_tenant_id_idempotency_key_sha256_key'
+    select 1 from pg_constraint
+    where conname='application_intake_idempotency_uq'
+      and conrelid='edu_build.application_intake_requests'::regclass
+      and contype='u'
   ) then raise exception 'Public application idempotency key must be unique per tenant'; end if;
   if not exists (
-    select 1 from pg_constraint where conname='application_decision_requests_tenant_id_idempotency_key_sha256_key'
+    select 1 from pg_constraint
+    where conname='application_decision_idempotency_uq'
+      and conrelid='edu_build.application_decision_requests'::regclass
+      and contype='u'
   ) then raise exception 'Admissions decision idempotency key must be unique per tenant'; end if;
   if not exists (
-    select 1 from pg_constraint where conname='application_intake_requests_request_sha256_check'
+    select 1 from pg_constraint
+    where conname='application_intake_requests_request_sha256_check'
+      and conrelid='edu_build.application_intake_requests'::regclass
+      and contype='c'
   ) then raise exception 'Public application request checksum constraint is required'; end if;
 end;
 $$;
