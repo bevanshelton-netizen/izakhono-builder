@@ -87,7 +87,7 @@ const qaPlan = createPlan({
 });
 const qaQueue = JSON.parse(fs.readFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, 'utf8'));
 qaQueue.items.push({ id: 'parallel-qa', planId: qaPlan.planId, queuedAt: new Date().toISOString(), status: 'queued' });
-fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(qaQueue, null, 2) + '\\n');
+fs.writeFileSync(process.env.IZAKHONO_AGENT_QUEUE_PATH, JSON.stringify(qaQueue, null, 2) + '\n');
 
 active = 0;
 maxActive = 0;
