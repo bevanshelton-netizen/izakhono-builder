@@ -14,25 +14,32 @@
 - Native IZAKHONO service architecture and API surface
 - Bookability, payment, privacy and commercial safety invariants
 - Deterministic static foundation self-test
+- Node.js API foundation with RS256 IZAKHONO AUTH token verification and tenant-user role binding
+- Tenant-scoped supplier, evidence verification, supplier commercial terms and supplier approval workflows
+- Event catalogue, public bookable-package catalogue, customer records and booking intake
+- Quote calculation, owner margin approval, component verification and package bookability gates
+- Group travel and contribution allocations with over-allocation prevention
+- Visa-support case and traveller-incident workflows
+- PostgreSQL row-level security policies and public enquiry tenant isolation
+- Automated domain, HTTP parsing, JWT and API syntax tests
 
 ## Blockers to application completion
 
-1. Native Builder currently documents deterministic website generation and scaffold validation; arbitrary full-stack application generation is a separate capability and is not yet evidenced by its adapter.
+1. The native Builder currently documents deterministic website generation and scaffold validation; this API application has been authored as a portable product source package, but native Builder full-stack generation is not yet evidenced.
 2. No connected, operational IZAKHONO runtime target is available to apply migrations, provision identity/storage, run the API or deploy.
-3. No verified domain binding, PostgreSQL endpoint, mail transport or iKhokha merchant integration is available in this build context.
+3. No verified domain binding, PostgreSQL endpoint, IZAKHONO AUTH public-key/issuer/audience binding, private object storage, mail transport or iKhokha merchant integration is available in this build context.
 4. No legal entity registration details or business bank account have been supplied yet; these are required for supplier onboarding and merchant verification, not for building the source foundation.
+5. Payment intent, signed iKhokha webhook, settlement reconciliation, refunds, notification delivery and full booking confirmation flows remain unimplemented.
 
 ## Next execution order
 
-1. Extend native Builder with a full-stack application recipe and deterministic file generation.
-2. Implement tenant-scoped API and authentication adapters.
-3. Add RLS policies and migration runner for PostgreSQL.
-4. Add supplier evidence workflow and package BOOKABLE gate.
-5. Add quote engine and margin calculation with currency/FX and fee inputs.
-6. Add bookings, groups, contribution ledger and refund reconciliation.
-7. Add iKhokha adapter only after merchant credentials are configured securely.
-8. Add visa-support case workflow and traveller safety module.
-9. Run automated unit, integration, security and end-to-end tests.
-10. Deploy through IZAKHONO HOST and verify public HTTPS, backup/restore, rollback and production monitoring.
+1. Connect the product to IZAKHONO AUTH and provision the owner/staff identities.
+2. Provision PostgreSQL through IZAKHONO DATA and apply migrations 0001–0004 with least-privilege roles.
+3. Bind private object storage for supplier evidence and travel documents.
+4. Complete package, customer, booking, GroupPay and supplier operations screens in the PWA.
+5. Implement iKhokha payment intent, signed webhook, settlement reconciliation and refund handling after merchant onboarding.
+6. Implement booking confirmation, supplier due-date controls, customer notices and itinerary/document delivery.
+7. Complete privacy, security, abuse, tenancy, integration and end-to-end tests.
+8. Deploy through IZAKHONO HOST and verify public HTTPS, backup/restore, rollback and production monitoring.
 
 This record is intentionally explicit: source files are not a deployed platform, and a public enquiry form is not a booking engine.
