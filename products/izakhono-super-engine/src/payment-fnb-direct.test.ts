@@ -60,8 +60,9 @@ const trustedProcessor = { async recordPaid(payment: import('./payment-core.js')
   assert.equal(payment.provider, FNB_DIRECT_PROVIDER);
   ledgerProcessAttempts++;
 } };
+const dispatchAuditStore = new MemoryReconciliationStore();
 const collectionWithProcessor = (records: FnbTransactionHistoryRecord[]) =>
-  new FnbDirectCollection(store, accountConfig, reader(records), undefined, trustedProcessor);
+  new FnbDirectCollection(store, accountConfig, reader(records), dispatchAuditStore, trustedProcessor);
 const window = { fromDate: '2026-12-31', toDate: '2026-12-31' };
 await assert.rejects(
   () => collection.reconcileFromBank(window),
@@ -105,7 +106,7 @@ bus.subscribe('provisioning', async (message) => {
   assert.equal((message.payload as { paymentIntentId: string }).paymentIntentId, confirmed.verified[0]?.payment.id);
   paidEvents++;
 });
-await assert.rejects(() => collectionWith([record()]).reconcileAndPublish(window, bus), /Trusted FNB paid-payment processor is not configured/);
+await assert.rejects(() => new FnbDirectCollection(store, accountConfig, reader([record()]), new MemoryReconciliationStore()).reconcileAndPublish(window, bus), /Trusted FNB paid-payment processor is not configured/);
 const replayDispatch = await collectionWithProcessor([record()]).reconcileAndPublish(window, bus);
 assert.equal(replayDispatch.verified[0]?.status, 'already_paid');
 assert.equal(paidEvents, 1);
