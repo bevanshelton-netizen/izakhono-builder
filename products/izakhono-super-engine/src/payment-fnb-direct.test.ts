@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { MemoryPaymentStore } from './payment-core.js';
+import { MemoryFulfillmentStore, PaymentFulfillment } from './payment-fulfillment.js';
 import { FNB_DIRECT_PROVIDER, FnbDirectCollection, type FnbTransactionHistoryReader, type FnbTransactionHistoryRecord } from './payment-fnb-direct.js';
 
 const store = new MemoryPaymentStore();
@@ -102,5 +103,34 @@ const race = await racingCollection.reconcileFromBank(reader([record({
   reference: 'ORDER-FNB-RACE',
 })]), { fromDate: '2026-12-31', toDate: '2026-12-31' });
 assert.match(race.manualReview[0]?.reason ?? '', /concurrently matched to a different FNB bank transaction/);
+
+
+const fulfilledPayment = { ...created.payment, status: 'paid' as const, providerPaymentId: 'FNB-TXN-FULFILL' };
+const fulfillmentStore = new MemoryFulfillmentStore();
+let provisionCount = 0;
+const fulfillment = new PaymentFulfillment(fulfillmentStore, {
+  async provision({ payment }) {
+    assert.equal(payment.id, fulfilledPayment.id);
+    provisionCount++;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  },
+});
+const queued = await fulfillment.enqueue(fulfilledPayment, { merchantId: 'IZAKHONO', serviceId: 'digital-product' });
+const [workerA, workerB] = await Promise.all([
+  fulfillment.execute(queued, fulfilledPayment),
+  fulfillment.execute(queued, fulfilledPayment),
+]);
+assert.equal(provisionCount, 1);
+assert.equal((await fulfillmentStore.getByPaymentIntent(fulfilledPayment.id))?.status, 'completed');
+assert.ok(workerA.status === 'completed' || workerA.status === 'running');
+assert.ok(workerB.status === 'completed' || workerB.status === 'running');
+await assert.rejects(
+  () => fulfillment.execute(queued, { ...fulfilledPayment, id: 'different-payment' }),
+  /does not match/,
+);
+await assert.rejects(
+  () => fulfillment.execute(queued, { ...fulfilledPayment, status: 'pending' }),
+  /Only durably recorded paid payments/,
+);
 
 console.log('FNB direct collection tests passed');
