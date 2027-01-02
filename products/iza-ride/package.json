@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "test": "node --test src/*.test.mjs",
-    "check": "node --check src/domain.mjs && node --check src/dispatch.mjs && node --check src/runtime-contract.mjs && node --check src/http-api.mjs"
+    "test": "node --test src/*.test.mjs server.test.mjs",
+    "check": "node --check src/domain.mjs && node --check src/dispatch.mjs && node --check src/runtime-contract.mjs && node --check src/http-api.mjs && node --check server.mjs"
   }
 }
