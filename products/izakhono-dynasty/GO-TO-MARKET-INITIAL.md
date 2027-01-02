@@ -22,6 +22,12 @@ Lead with a **Family Continuity Operating System**: the Continuity Graph maps pe
 | BlackLeaf | Corporate advisory and family-office services, including governance, entity/trust coordination and succession readiness. | https://www.blackleaf.co.za/ | Test a specialist partner or referral relationship. |
 | Garde Capital | Boutique multi-family-office advisory for high-net-worth and multigenerational families. | https://gardecapital.co.za/about/ | Interview on family complexity, governance and continuity pain points. |
 | IQ-EQ South Africa | Family-office services include governance, structures, asset protection, reporting and luxury assets. | https://iqeq.com/za/services/family-office-services/ | Explore whether continuity knowledge and steward handover add value. |
+| Schmidt Family Office | South African multi-family office based in Stellenbosch with an international presence. | https://www.sfo.co.za/ | Explore adviser workflow and continuity gaps across multigenerational family clients. |
+| Bay Capital | Cape Town-based multi-family office serving select client families across the globe. | https://baycapital.co.za/ | Test a partner-led Continuity Graph and stewardship review. |
+| Cantilever Family | South African multi-family office with Johannesburg, Zurich and Mauritius presence. | https://cantilever-family.com/ | Explore cross-border family continuity and handover needs. |
+| Capital Efficiency Group | South African advisory group combining corporate finance and a multi-family-office model. | https://www.capef.co.za/ | Test whether continuity mapping complements corporate and family advisory. |
+| Carmel Wealth | South African independent wealth and advisory group with family-office and succession interests. | https://carmelwealth.co.za/ | Explore channel interest and the needs of adviser-led client families. |
+| Private Client Financial | South African family-office and wealth advisory proposition. | https://www.privateclientfinancial.co.za/ | Assess whether the Continuity Graph solves a distinct problem alongside existing services. |
 | PwC South Africa | Family-business and private-wealth advisory covering governance, succession, family offices and estate planning. | https://www.pwc.co.za/en/services/private-company-services/family-business-services.html | Benchmark assurance requirements and adviser channel interest. |
 
 ## Product competitors and benchmarks
@@ -33,6 +39,17 @@ Lead with a **Family Continuity Operating System**: the Continuity Graph maps pe
 - FundCount: https://fundcount.com/ — accounting and investment administration.
 
 Do not claim these capabilities are absent from competitors. Validate the proposed Continuity Graph and Stewardship Rehearsal as a distinct problem category.
+
+## Family-business networks and specialist channels
+
+- FABASA (Family Business Association of South Africa): https://fabasa.co.za/ — family-business development, governance, succession and service-provider ecosystem.
+- African Family Firms: https://www.africanfamilyfirms.org/ — membership network for established African family businesses and next-generation leaders.
+- Africa Family Business Summit network: https://www.afbsummit.org/ — peer learning, governance, succession and partnership access.
+- Family Business Hub: https://familybusinesshub.co/ — African family-business owner community and advisory network.
+- VQS Family Business: https://www.vqs.co.za/ — specialist family-business governance and advisory.
+- André Diederichs & Associates: https://andrediederichs.co.za/family-business-consulting/ — family-business consulting and succession expertise.
+- Nedbank Private Wealth: https://private.nedbank.co.za/content/nedbank/za/en/wealth/home.html — possible ecosystem conversation, not assumed buyer; the bank already provides wealth structuring and estate planning.
+- Absa Wealth Banking: https://www.absa.co.za/private-wealth/wealth-management/ — possible ecosystem conversation, not assumed buyer; existing private wealth services must be respected.
 
 ## Strategic benchmarks / possible ecosystem conversations
 
