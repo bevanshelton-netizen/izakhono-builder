@@ -2,19 +2,28 @@
 
 ## Purpose
 
-A premium family-continuity and legacy-management proposition for family offices, established business families, private clients and professional advisers.
+A premium **Family Continuity Operating System** proposition for family offices, established business families, private clients and professional advisers. The proposed differentiator is the DYNASTY Continuity Graph: a permission-aware map of people, responsibilities, entities, knowledge, decisions and succession dependencies. See `COMPETITIVE-POSITION.md`.
 
 The first release is a **demonstration and demand-validation product**, not a production repository for confidential family records.
 
 ## Included in this pilot
 
 - A responsive, mobile-first premium product page and interactive demonstration.
+- A product thesis for the Continuity Graph and Stewardship Rehearsal, to be validated with buyers.
+- A market map and competitor review that avoids claiming wealth aggregation, document vaults or AI as unique.
 - Clearly fictional sample family, property, company and archive records.
 - A privacy-conscious private-briefing enquiry form.
 - Explicit consent capture, input validation, a honeypot and rate limiting.
 - Owner-authorised enquiry retrieval.
 - No financial balances, net-worth estimates, account numbers, identity documents or actual family documents are collected.
 - No third-party analytics, advertising pixels, tracking cookies, external fonts or external scripts.
+
+## Next product increments after discovery
+
+1. Synthetic Continuity Graph with explicit links between people, roles, entities, knowledge and decisions.
+2. Stewardship Rehearsal for single-person dependencies, missing handovers and readiness actions.
+3. Permission-aware family knowledge assistant with source citations, only after production security and privacy gates pass.
+4. Controlled onboarding and annual continuity review as a premium managed service.
 
 ## Explicitly not enabled
 
@@ -24,6 +33,7 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - Automated transfers, payments or changes to ownership.
 - Death/incapacity-triggered release of confidential material.
 - AI access to customer records.
+- Continuity graph over real family records or automated stewardship decisions.
 - Customer account registration or production family tenancy.
 
 Those capabilities require authenticated tenant-scoped services, encryption/key management, recovery tests, independent security review, legal review and verified operational controls.
