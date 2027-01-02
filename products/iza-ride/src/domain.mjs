@@ -4,7 +4,11 @@ const TRANSITIONS = Object.freeze({
  accepted:new Set(['driver_arriving','cancelled']), driver_arriving:new Set(['in_progress','cancelled']),
  in_progress:new Set(['completed','disputed']), completed:new Set(['disputed']), cancelled:new Set(), expired:new Set(), disputed:new Set()
 });
-const validDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const validDate = value => {
+ if(typeof value!=='string'||! /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value))return false;
+ const timestamp=Date.parse(value),day=value.slice(0,10),dayTimestamp=Date.parse(day+'T00:00:00.000Z');
+ return Number.isFinite(timestamp)&&Number.isFinite(dayTimestamp)&&new Date(dayTimestamp).toISOString().slice(0,10)===day;
+};
 const validNow = value => value instanceof Date && Number.isFinite(value.getTime());
 export function assertNavProviderEligible(provider,now=new Date()){
  if(!validNow(now)) throw new Error('INVALID_CURRENT_TIME');
