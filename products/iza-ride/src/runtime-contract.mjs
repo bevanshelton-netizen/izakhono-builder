@@ -47,8 +47,11 @@ export async function authorizeRuntimeRequest({ request, adapters, action, resou
 /** NAV is authoritative; the freshness and service-permission checks are repeated locally. */
 export async function requireCurrentNavProvider({ adapters, tenantId, providerId, now = new Date() }) {
   if (!isFunction(adapters?.nav?.getProviderClearance)) throw new RuntimeGateError("NAV_UNAVAILABLE");
+  if (!validTenantId(tenantId) || typeof providerId !== "string" || !providerId.trim()) throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new RuntimeGateError("INVALID_CURRENT_TIME");
-  const c = await adapters.nav.getProviderClearance({ tenantId, providerId });
+  let c;
+  try { c = await adapters.nav.getProviderClearance({ tenantId, providerId }); }
+  catch { throw new RuntimeGateError("NAV_UNAVAILABLE"); }
   const providerTypeAllowed = ["driver", "fleet", "subcontractor"].includes(c?.providerType);
   if (!c || c.providerId !== providerId || !providerTypeAllowed || c.status !== "verified"
     || c.identityStatus !== "verified" || c.complianceStatus !== "active" || c.suspended !== false
