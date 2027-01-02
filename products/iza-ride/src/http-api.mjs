@@ -213,6 +213,8 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});
      if(body.availability==="available"&&!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
+     const activeTrip=rowsOf(await tx.query("select id from ride_trips where tenant_id=$1 and driver_profile_id=$2 and status in ('accepted','driver_arriving','in_progress') for update",[context.tenantId,p.id]))[0];
+     if(activeTrip)throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
      return rowsOf(await tx.query("update ride_driver_profiles set availability=$3 where tenant_id=$1 and id=$2 returning id,availability",[context.tenantId,p.id,body.availability]))[0];
     });
     await context.audit({outcome:"driver_availability_changed",availability:body.availability});return json({ok:true,driver:result});
