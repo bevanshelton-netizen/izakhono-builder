@@ -125,7 +125,7 @@ CREATE TABLE group_invitations (
   group_id uuid NOT NULL REFERENCES trip_groups(id) ON DELETE CASCADE,
   invited_email_normalized text NOT NULL,
   invited_name text,
-  token_sha256 char(64) NOT NULL UNIQUE CHECK (token_sha256 ~ '^[0-9a-f]{64}
+  token_sha256 char(64) NOT NULL UNIQUE,
   invitation_state text NOT NULL DEFAULT 'PENDING'
     CHECK (invitation_state IN ('PENDING','SENT','ACCEPTED','DECLINED','EXPIRED','REVOKED')),
   expires_at timestamptz NOT NULL,
