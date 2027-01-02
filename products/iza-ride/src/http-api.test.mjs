@@ -19,7 +19,7 @@ function makeAdapters(overrides={}) {
 }
 const request=(path,body,headers={})=>new Request("https://iza.invalid"+path,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
 test("health reports no production readiness even when adapters exist",async()=>{const h=await createRideApi({adapters:makeAdapters()})(new Request("https://iza.invalid/api/health"));const data=await h.json();assert.equal(data.ready,false);assert.equal(data.production_verified,false);});
-test("quote requires authenticated identity and server route/fare policy",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides/quotes",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3}}));assert.equal(h.status,200);assert.equal((await h.json()).amountMinor,4500);});
+test("quote requires authenticated identity and server route/fare policy",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides/quotes",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3}}));assert.equal(h.status,200);const data=await h.json();assert.equal(data.amountMinor,4500);assert.equal(data.quoteId,"00000000-0000-4000-8000-000000000001");});
 test("booking requires idempotency and writes tenant-scoped ride atomically",async()=>{const a=makeAdapters();const h=await createRideApi({adapters:a})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",acceptedQuoteId:"00000000-0000-4000-8000-000000000001",acceptedAmountMinor:4500,acceptedPricingVersion:"v1",acceptedQuoteExpiresAt:future},{"idempotency-key":"ride-request-0001"}));assert.equal(h.status,201);assert.equal((await h.json()).id,"ride-1");assert.ok(a.calls.some(c=>c[1].includes("set_config('app.tenant_id'")));assert.ok(a.calls.some(c=>c[1].includes("set_config('app.actor_subject'")));assert.ok(a.calls.some(c=>c[1].includes("insert into ride_trip_events")));});
 test("booking rejects absent idempotency key",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides",{pickup:{lat:1,lng:1},dropoff:{lat:2,lng:2},pickupLabel:"A",dropoffLabel:"B"}));assert.equal(h.status,400);});
 test("booking rejects unverified passenger identity",async()=>{const a=makeAdapters({identity:{getPassengerIdentity:async()=>({status:"pending"})}});const h=await createRideApi({adapters:a})(request("/api/v1/rides",{pickup:{lat:1,lng:1},dropoff:{lat:2,lng:2},pickupLabel:"A",dropoffLabel:"B"},{"idempotency-key":"ride-request-0002"}));assert.equal(h.status,403);});
@@ -195,4 +195,25 @@ test("driver cannot change availability while an active trip is assigned",async(
  }})}});
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/driver/availability",{availability:"available"}));
  assert.equal(h.status,409);assert.equal((await h.json()).error,"DRIVER_NOT_AVAILABLE");assert.equal(updated,false);
+});
+
+
+test("fare quote token is single-use across distinct booking requests",async()=>{
+ let consumed=false;
+ const quote={id:"00000000-0000-4000-8000-000000000001",pickup_label:"A",pickup_lat:"-25.7",pickup_lng:"27.2",dropoff_label:"B",dropoff_lat:"-25.8",dropoff_lng:"27.3",amount_minor:"4500",pricing_version:"v1",ride_type:"standard",seats_required:1,expires_at:future};
+ const a=makeAdapters({database:{transaction:async fn=>fn({query:async(sql,params)=>{
+  if(sql.includes("select request_hash"))return {rows:[]};
+  if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+  if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+  if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};
+  if(sql.includes("from ride_quote_tokens"))return {rows:consumed?[]:[quote]};
+  if(sql.includes("update ride_quote_tokens")){consumed=true;return {rows:[{id:quote.id}]};}
+  if(sql.includes("insert into ride_trips"))return {rows:[{id:"ride-1",status:"requested",quoted_fare_minor:"4500",currency:"ZAR",requested_at:"2027-01-02T12:00:00Z"}]};
+  return {rows:[]};
+ }})}});
+ const body={pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",acceptedQuoteId:quote.id,acceptedAmountMinor:4500,acceptedPricingVersion:"v1",acceptedQuoteExpiresAt:future};
+ const first=await createRideApi({adapters:a})(request("/api/v1/rides",body,{"idempotency-key":"quote-consume-first-001"}));
+ assert.equal(first.status,201);
+ const second=await createRideApi({adapters:a})(request("/api/v1/rides",body,{"idempotency-key":"quote-consume-second-01"}));
+ assert.equal(second.status,409);assert.equal((await second.json()).error,"QUOTE_EXPIRED");
 });
