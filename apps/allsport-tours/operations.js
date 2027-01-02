@@ -121,6 +121,7 @@ async function loadSecureWorkbench(){
     showForm("supplier-approval-form",owner);
     showForm("package-gate-form",owner||admin||supplierReviewer||finance);
     showForm("package-release-form",owner);
+    showForm("package-withdraw-form",owner);
     if(status)status.textContent="FORTRESS VERIFIED · "+roles.join(" / ");
     if(workspaceStatus)workspaceStatus.lastChild.textContent=" FORTRESS VERIFIED · LIVE DATA";
     if(owner||admin||supplierReviewer){
@@ -139,13 +140,14 @@ async function loadSecureWorkbench(){
         const packages=data.items||[];
         fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
         fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");
+  fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
       }catch(error){
         if(status)status.textContent="PACKAGE DATA UNAVAILABLE · "+error.code;
       }
     }
   }catch(error){
     if(status)status.textContent=error.status===401?"FORTRESS SESSION REQUIRED":error.status===403?"ALLSPORT STAFF ROLE REQUIRED":"SECURE WORKSPACE UNAVAILABLE";
-    ["supplier-create-form","supplier-transition-form","supplier-approval-form","package-gate-form","package-release-form"].forEach(id=>showForm(id,false));
+    ["supplier-create-form","supplier-transition-form","supplier-approval-form","package-gate-form","package-release-form","package-withdraw-form"].forEach(id=>showForm(id,false));
   }
 }
 function bindActionForm(id,pathFor,bodyFor,onSuccess){
@@ -202,3 +204,5 @@ bindActionForm("package-release-form",data=>"/api/v1/ops/packages/"+encodeURICom
   evidence_reference:data.evidence_reference
 }),async()=>{await refreshPackageOptions();await loadOperationalOverview();await loadApprovalQueue();});
 loadSecureWorkbench();
+
+bindActionForm("package-withdraw-form",data=>"/api/v1/ops/packages/"+encodeURIComponent(data.package_id)+"/withdraw",data=>({reason:data.reason}),async()=>{await refreshPackageOptions();await loadOperationalOverview();await loadApprovalQueue();});
