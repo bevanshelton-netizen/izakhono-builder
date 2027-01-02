@@ -90,7 +90,7 @@ test("rejects cross-origin requests before writing contact data", async () => {
 test("enforces the streaming request body limit", async () => {
   const DB = mockDb();
   const req = request({ ...valid, message: "x".repeat(9000) }, "POST", "198.51.100.21");
-  const res = await dynastyInterestRoute(req, { DB }, new URL(req.url), async () => false);
+  const res = await dynastyInterestRoute(req, { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL(req.url), async () => false);
   assert.equal(res.status, 413);
   assert.equal(DB.calls.length, 0);
 });
