@@ -53,6 +53,14 @@ test("an ALLSPORT OWNER grant cannot be backed by a weaker FORTRESS role",async(
     await assert.rejects(()=>requireAllsportPrincipal(fakeRequest({authorization:"Bearer signed-session"}),fakePool(),env),{code:"OWNER_REQUIRED"});
   }finally{globalThis.fetch=previous}
 });
+test("internal ALLSPORT staff roles require at least FORTRESS ANALYST",async()=>{
+  const previous=globalThis.fetch;
+  globalThis.fetch=async()=>({ok:true,status:200,json:async()=>({valid:true,principal:{id:subject,tenantId:env.FORTRESS_TENANT_ID,role:"VIEWER"}})});
+  try{
+    const pool={async query(){return {rowCount:1,rows:[{id:"20000000-0000-4000-8000-000000000001",display_name:"Consultant",email_normalized:"consultant@example.invalid",status:"active",roles:["TRAVEL_CONSULTANT"]}]};}};
+    await assert.rejects(()=>requireAllsportPrincipal(fakeRequest({authorization:"Bearer signed-session"}),pool,env),{code:"PRIVILEGED_ROLE_REQUIRED"});
+  }finally{globalThis.fetch=previous}
+});
 test("missing or unavailable FORTRESS identity fails closed",async()=>{
   const previous=globalThis.fetch;
   globalThis.fetch=async()=>{throw new Error("unavailable")};
