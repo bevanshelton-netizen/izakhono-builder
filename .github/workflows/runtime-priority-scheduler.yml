@@ -18,6 +18,14 @@ on:
   push:
     branches: [main]
     paths:
+      - 'autonomy/runtime-inventory-snapshot.mjs'
+      - 'autonomy/runtime-inventory-snapshot.test.mjs'
+      - 'autonomy/runtime-fleet-capacity.mjs'
+      - 'autonomy/runtime-fleet-capacity.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-FLEET-CAPACITY.md'
+      - 'autonomy/runtime-capacity-attestation.mjs'
+      - 'autonomy/runtime-capacity-attestation.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-CAPACITY-ATTESTATION.md'
       - 'autonomy/priority-scheduler.mjs'
       - 'autonomy/priority-scheduler.test.mjs'
       - '.github/workflows/runtime-priority-scheduler.yml'
