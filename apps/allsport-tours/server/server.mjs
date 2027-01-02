@@ -190,7 +190,7 @@ async function transitionSupplier(req,actor,requestIdValue,supplierId){
   const body=await readBody(req);
   const nextState=cleanText(body.next_state,40).toUpperCase();
   const reason=cleanText(body.reason,500);
-  const states=new Set(["CONTACTED","RESPONDED","DOCUMENTS_REQUESTED","UNDER_REVIEW","VERIFIED","APPROVED","ACTIVE","PERFORMANCE_MONITORING","SUSPENDED","REJECTED","EXPIRED"]);
+  const states=new Set(["CONTACTED","RESPONDED","DOCUMENTS_REQUESTED","UNDER_REVIEW","VERIFIED","APPROVED","ACTIVE","PERFORMANCE_MONITORING","SUSPENDED","REJECTED"]);
   if(!states.has(nextState)||reason.length<5)throw Object.assign(new Error("valid_next_state_and_reason_required"),{status:400,code:"VALIDATION_ERROR"});
   if(nextState==="VERIFIED")assertPermission(actor.roles,"suppliers:evidence:review");
   else if(["APPROVED","ACTIVE","PERFORMANCE_MONITORING"].includes(nextState))assertOwner(actor.roles);
