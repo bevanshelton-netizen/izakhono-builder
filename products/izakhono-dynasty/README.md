@@ -12,7 +12,7 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - A product thesis for the Continuity Graph and Stewardship Rehearsal, to be validated with buyers.
 - A market map and competitor review that avoids claiming wealth aggregation, document vaults or AI as unique.
 - Clearly fictional sample family, property, company and archive records.
-- A privacy-conscious private-briefing enquiry form.
+- A privacy-gated private-briefing enquiry form, disabled in the public demonstration by default.
 - Explicit consent capture, input validation, a honeypot and a best-effort in-process throttle; production-grade persistent throttling remains a release gate.
 - Owner-authorised enquiry retrieval.
 - No financial balances, net-worth estimates, account numbers, identity documents or actual family documents are collected.
