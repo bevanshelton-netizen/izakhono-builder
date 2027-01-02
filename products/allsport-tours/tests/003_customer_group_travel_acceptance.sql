@@ -87,12 +87,23 @@ END;
 $accept$;
 
 INSERT INTO payment_transactions (
- id, group_id, provider_transaction_reference, idempotency_key, amount,
+ id, group_id, payer_principal_id, provider_transaction_reference, idempotency_key, amount,
  currency_code, transaction_state, provider_event_reference, initiated_at, settled_at
 ) VALUES (
  '38000000-0000-4000-8000-000000000001',
- '33000000-0000-4000-8000-000000000001','CI-IKHOKHA-TXN-001',
- 'ci-idempotency-group-001',12000.00,'ZAR','SUCCEEDED','CI-IKHOKHA-EVENT-001',now(),now()
+ '33000000-0000-4000-8000-000000000001','31000000-0000-4000-8000-000000000003',
+ 'CI-IKHOKHA-TXN-001','ci-idempotency-group-001',12000.00,'ZAR','SUCCEEDED','CI-IKHOKHA-EVENT-001',now(),now()
+);
+
+
+INSERT INTO contribution_ledger (
+ id, group_id, member_name, entry_type, amount, currency_code,
+ payment_transaction_id, reference_note, recorded_by
+) VALUES (
+ '3b000000-0000-4000-8000-000000000001',
+ '33000000-0000-4000-8000-000000000001','CI Invitee','RECEIVED',
+ 12000.00,'ZAR','38000000-0000-4000-8000-000000000001',
+ 'CI verified contribution','31000000-0000-4000-8000-000000000001'
 );
 
 INSERT INTO travel_schedule_funding (
@@ -140,6 +151,9 @@ BEGIN
   END IF;
   IF (SELECT schedule_state FROM travel_payment_schedules WHERE id = '35000000-0000-4000-8000-000000000001') <> 'FUNDED' THEN
     RAISE EXCEPTION 'Planned GroupPay schedule state changed unexpectedly';
+  END IF;
+  IF (SELECT count(*) FROM contribution_ledger WHERE payment_transaction_id = '38000000-0000-4000-8000-000000000001' AND entry_type = 'RECEIVED') <> 1 THEN
+    RAISE EXCEPTION 'Group contribution attribution missing';
   END IF;
   IF (SELECT count(*) FROM customer_support_messages WHERE case_id = '36000000-0000-4000-8000-000000000001') <> 1 THEN
     RAISE EXCEPTION 'Customer support message missing';
