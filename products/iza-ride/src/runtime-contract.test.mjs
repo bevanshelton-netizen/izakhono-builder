@@ -57,3 +57,12 @@ test("NAV rejects impossible calendar dates in clearance timestamps",async()=>{
   await assert.rejects(()=>requireCurrentNavProvider({adapters:a,tenantId,providerId,now}),e=>e.code==="NAV_PROVIDER_NOT_CLEARED");
  }
 });
+
+test("NAV accepts valid date-only expiry but rejects impossible date-only expiry",async()=>{
+ const tenantId="cccccccc-cccc-4ccc-8ccc-cccccccccccc",providerId="p",now=new Date("2027-01-02T12:00:00.000Z");
+ const base={tenantId,providerId,providerType:"driver",status:"verified",identityStatus:"verified",complianceStatus:"active",suspended:false,agreementStatus:"signed",agreementRef:"nav-agreement:test",evidenceRef:"nav-evidence:test",permissions:["iza_ride"],validUntil:"2027-12-31",lastCheckedAt:"2027-01-02T11:59:00.000Z"};
+ const valid=adapters({nav:{getProviderClearance:async()=>base}});
+ await requireCurrentNavProvider({adapters:valid,tenantId,providerId,now});
+ const invalid=adapters({nav:{getProviderClearance:async()=>({...base,validUntil:"2027-02-31"})}});
+ await assert.rejects(()=>requireCurrentNavProvider({adapters:invalid,tenantId,providerId,now}),e=>e.code==="NAV_PROVIDER_NOT_CLEARED");
+});
