@@ -98,3 +98,23 @@ test("payment intent is created only for the passenger and an approved iKhokha c
  const h=await createRideApi({adapters:a})(request("/api/v1/rides/00000000-0000-4000-8000-000000000001/payment-intent",{},{"idempotency-key":"payment-intent-0001"}));
  const data=await h.json();assert.equal(h.status,201,JSON.stringify(data));assert.equal(data.checkoutUrl,"https://pay.ikhokha.com/checkout/1");
 });
+
+test("verified iKhokha webhook updates payment and appends ledger and audit in one tenant transaction",async()=>{
+ const statements=[];
+ const a=makeAdapters({
+  payments:{verifyWebhook:async()=>({verified:true,tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",eventId:"evt-iza-001",externalTransactionId:"iza-txn-001",providerPaymentId:"ik-pay-001",status:"paid",amountMinor:4500,currency:"ZAR"})},
+  database:{transaction:async fn=>fn({query:async(sql,params)=>{
+   statements.push(sql);
+   if(sql.includes("select request_hash"))return {rows:[]};
+   if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+   if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+   if(sql.includes("select id,trip_id,amount_minor,status from ride_payments"))return {rows:[{id:"payment-1",trip_id:"trip-1",amount_minor:"4500",status:"pending"}]};
+   if(sql.includes("update ride_payments set status"))return {rows:[{id:"payment-1",status:"paid"}]};
+   return {rows:[]};
+  }})}
+ });
+ const h=await createRideApi({adapters:a})(request("/api/v1/payments/ikhokha/webhook",{}));
+ const data=await h.json();assert.equal(h.status,200,JSON.stringify(data));assert.equal(data.processed,true);
+ assert.ok(statements.some(x=>x.includes("insert into ride_ledger_entries")));
+ assert.ok(statements.some(x=>x.includes("insert into ride_audit_events")));
+});
