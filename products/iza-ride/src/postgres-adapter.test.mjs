@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPostgresAdapter } from "./postgres-adapter.mjs";
 
-function fakePoolFactory({pingRow={database:"iza_ride",version:"17",is_superuser:false,bypass_rls:false,schema_ready:true,migration_count:6},failAt=null}={}){
+function fakePoolFactory({pingRow={database:"iza_ride",version:"17",is_superuser:false,bypass_rls:false,schema_ready:true,migration_count:7},failAt=null}={}){
  const state={queries:[],released:0,ended:false};
  class Pool{
   constructor(options){state.options=options;}
