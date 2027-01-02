@@ -1,6 +1,6 @@
 # ALLSPORT TOURS API — IZAKHONO-owned runtime
 
-This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAKHONO HOST. It uses IZAKHONO PostgreSQL and the FORTRESS identity/session boundary. It has no Vercel, external Hercules, Supabase, Cloudflare D1 or third-party API dependency.
+This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAKHONO HOST. It uses IZAKHONO PostgreSQL and is designed for the IZAKHONO-owned FORTRESS identity/session boundary. It does not depend on Vercel, external Hercules or Supabase. The current FORTRESS Identity source is Worker/D1-based; it must be ported or deployed on IZAKHONO-owned runtime with MFA and a dedicated ALLSPORT audience before production. ALLSPORT must not depend on a third-party-hosted FORTRESS deployment.
 
 ## Implemented routes
 
@@ -38,17 +38,20 @@ The API does not create FORTRESS identities or grant supplier portal access. Sup
 - `DATABASE_SSL=true` — enable certificate-verified PostgreSQL TLS where the owned database endpoint requires it.
 - `FORTRESS_IDENTITY_URL` — HTTPS URL of the IZAKHONO-owned internal FORTRESS identity/session service, normally `https://fortress.izakhono.internal`.
 - `FORTRESS_TENANT_ID` — exact ALLSPORT tenant ID expected from FORTRESS introspection.
+- `FORTRESS_AUDIENCE=allsport-tours-api` — exact relying-party audience expected for ALLSPORT.
+- `FORTRESS_INTEGRATION_ACCEPTED=true` — set only after FORTRESS identity, tenant, audience and revocation tests pass.
+- `FORTRESS_MFA_ENFORCED=true` — set only after MFA is enforced by the trusted FORTRESS service and independently tested.
 - `APP_PUBLIC_ORIGIN` — exact browser origin for cookie-session CSRF checks, e.g. the approved ALLSPORT origin.
 - `DB_POOL_SIZE` — optional pool size, default 8.
 - `RELEASE_VERSION` — optional release identifier.
 
-The identity adapter calls `GET /api/fortress/session` using the user's bearer session token. The internal service must validate token signature, issuer, audience, expiry, revocation/JTI and active principal, then return the signed-session principal. The adapter fails closed if FORTRESS is absent, unreachable, returns invalid data or reports a tenant mismatch. It accepts only HTTPS on an `.izakhono.internal` hostname in production.
+The identity adapter calls `GET /api/fortress/session` using the user's bearer session token. The internal service must validate token signature, issuer, the dedicated `allsport-tours-api` audience, expiry, revocation/JTI and active principal, then return the signed-session principal. The adapter fails closed unless the audience, MFA and integration-acceptance flags are explicitly configured. It fails closed if FORTRESS is absent, unreachable, returns invalid data or reports a tenant mismatch. It accepts only HTTPS on an `.izakhono.internal` hostname in production.
 
-**Important integration gate:** the current FORTRESS Identity source has a Creator-specific default audience. Before enabling ALLSPORT sessions, FORTRESS must register/issue the dedicated `allsport-tours-api` audience (or an equivalent audience-bound native service contract). Do not reuse a Creator-only token audience or trust unsigned identity headers. Do not route this API to a Cloudflare/D1 deployment as a production dependency.
+**Important integration gate:** the current FORTRESS Identity source has a Creator-specific default audience and does not yet enforce MFA. Before enabling ALLSPORT sessions, FORTRESS must be ported to IZAKHONO-owned runtime, enforce MFA, register/issue the dedicated `allsport-tours-api` audience and pass revocation, tenant-isolation and relying-party tests. Do not reuse a Creator-only token audience or trust unsigned identity headers. Do not route this API to a third-party-hosted Worker/D1 deployment as a production dependency.
 
 ## Database
 
-The service never runs migrations automatically. Apply migrations 001–003 only through the IZAKHONO migration runner after backup verification and a non-production rehearsal. It expects the schema and explicit `app_principals` / `principal_roles` grants to exist.
+The service never runs migrations automatically. Apply migrations 001–004 only through the IZAKHONO migration runner after backup verification and a non-production rehearsal. It expects the schema and explicit `app_principals` / `principal_roles` grants to exist.
 
 No public endpoint can bootstrap the first OWNER, assign roles or alter FORTRESS credentials. Owner mapping and role grants must be provisioned through a trusted FORTRESS/IZAKHONO administrative procedure and audited.
 
