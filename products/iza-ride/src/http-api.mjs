@@ -101,6 +101,8 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      if(!payment)throw new RuntimeGateError("PAYMENT_NOT_FOUND");
      if(Number(payment.amount_minor)!==verified.amountMinor)throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
      const updated=rowsOf(await tx.query("update ride_payments set status=$3,provider_payment_id=coalesce(provider_payment_id,$4),updated_at=now() where tenant_id=$1 and id=$2 returning id,status",[verified.tenantId,payment.id,verified.status,verified.providerPaymentId??null]))[0];
+     if(verified.status==="paid")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'fare_gross',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,Number(payment.amount_minor),"ikhokha:"+verified.eventId+":gross"]);
+     if(verified.status==="refunded")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'refund',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,-Number(payment.amount_minor),"ikhokha:"+verified.eventId+":refund"]);
      await tx.query("insert into ride_trip_events(tenant_id,trip_id,event_type,payload) values($1,$2,$3,$4::jsonb)",[verified.tenantId,payment.trip_id,"payment."+verified.status,JSON.stringify({eventId:verified.eventId,paymentId:payment.id})]);
      return {status:200,body:{processed:!!updated,paymentId:payment.id}};
     }));
