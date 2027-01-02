@@ -18,3 +18,7 @@ This module is the native contract for customer provisioning. It prevents a cust
 - No module in this state machine claims public availability without acceptance evidence.
 
 The state machine is deliberately provider-neutral. Domain registration, DNS, TLS, mail, CRM, WhatsApp, forms and payment-link adapters can be replaced without changing the provisioning contract.
+
+## Shared release integration
+
+The relationship between HOST customer provisioning, THOR release management and the shared IZAKHONO Provisioner is defined in [THOR-INTEGRATION.md](./THOR-INTEGRATION.md). HOST retains its customer lifecycle; THOR retains its build/release lifecycle; infrastructure allocation and deployment remain with the shared Provisioner. These are connected by evidence-bearing adapters, not duplicated state machines.
