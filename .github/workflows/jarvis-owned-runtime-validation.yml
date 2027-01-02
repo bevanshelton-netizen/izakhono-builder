@@ -81,7 +81,7 @@ jobs:
           db = sqlite3.connect(":memory:")
           db.execute("PRAGMA foreign_keys = ON")
           migrations = sorted(pathlib.Path("migrations").glob("00[2-3]*_jarvis_*.sql"))
-          expected = [f"{n:04d}" for n in range(25, 32)]
+          expected = [f"{n:04d}" for n in range(25, 33)]
           actual = [p.name[:4] for p in migrations]
           if actual != expected:
               raise SystemExit(f"Expected migrations {expected}, found {actual}")
@@ -94,11 +94,12 @@ jobs:
               "jarvis_action_proposals", "jarvis_proposal_decisions",
               "jarvis_audit_events", "jarvis_conversations", "jarvis_messages",
               "jarvis_orchestration_runs", "jarvis_orchestration_steps",
+              "jarvis_release_approvals", "jarvis_release_approval_decisions", "jarvis_release_approval_events",
           }
           missing = required - tables
           if missing:
               raise SystemExit("Missing tables: " + ", ".join(sorted(missing)))
-          print("PASS all seven J.A.R.V.I.S. SQLite migrations applied in order")
+          print("PASS all eight J.A.R.V.I.S. SQLite migrations applied in order")
           PY
 
       - name: Confirm owned-runtime source validation is not deployment

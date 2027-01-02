@@ -1,0 +1,125 @@
+name: JARVIS Release Approval Contract
+on:
+  pull_request:
+    paths:
+      - 'products/izakhono-jarvis/src/release-approvals.*'
+      - 'migrations/0032_jarvis_release_specific_approvals.sql'
+      - '.github/workflows/jarvis-release-approval-ci.yml'
+  push:
+    paths:
+      - 'products/izakhono-jarvis/src/release-approvals.*'
+      - 'migrations/0032_jarvis_release_specific_approvals.sql'
+      - '.github/workflows/jarvis-release-approval-ci.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check module syntax
+        run: node --check products/izakhono-jarvis/src/release-approvals.mjs
+      - name: Run release approval contract tests
+        run: node --test products/izakhono-jarvis/src/release-approvals.test.mjs
+      - name: Validate migration against SQLite
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(':memory:')
+          db.executescript(Path('migrations/0032_jarvis_release_specific_approvals.sql').read_text())
+          names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table','trigger')")}
+          required = {
+              'jarvis_release_approvals',
+              'jarvis_release_approval_decisions',
+              'jarvis_release_approval_events',
+              'jarvis_release_decisions_guard_insert',
+              'jarvis_release_approvals_guard_insert',
+              'jarvis_release_approvals_no_delete',
+              'jarvis_release_approvals_guard_update',
+              'jarvis_release_decisions_no_update',
+              'jarvis_release_decisions_no_delete',
+              'jarvis_release_approval_events_guard_insert',
+              'jarvis_release_approval_events_no_update',
+              'jarvis_release_approval_events_no_delete',
+          }
+          missing = required - names
+          if missing:
+              raise SystemExit(f'missing migration objects: {sorted(missing)}')
+          db.execute("""INSERT INTO jarvis_release_approvals(
+              id,tenant_id,platform_id,release_id,release_digest,execution_host_id,
+              host_evidence_ref,host_evidence_digest,edge_evidence_ref,edge_evidence_digest,
+              proposed_by,expires_at,created_at
+            ) VALUES('rap_test','tenant-a','platform-a','release-a',?,'host-a',
+              'host-ref',?,'edge-ref',?,'owner-a','2026-12-27T12:00:00Z','2026-12-27T00:00:00Z')""",
+            ('sha256:' + 'a' * 64, 'a' * 64, 'b' * 64))
+          try:
+              db.execute("""INSERT INTO jarvis_release_approvals(
+                  id,tenant_id,platform_id,release_id,release_digest,execution_host_id,
+                  host_evidence_ref,host_evidence_digest,edge_evidence_ref,edge_evidence_digest,
+                  proposed_by,expires_at,created_at
+                ) VALUES('rap_bad_digest','tenant-a','platform-a','release-a',?,'host-a',
+                  'host-ref',?,'edge-ref',?,'owner-a','2026-12-27T12:00:00Z','2026-12-27T00:00:00Z')""",
+                ('sha256:' + 'g' * 64, 'a' * 64, 'b' * 64))
+              raise SystemExit('non-hex release digest unexpectedly accepted')
+          except sqlite3.IntegrityError:
+              pass
+          try:
+              db.execute("""INSERT INTO jarvis_release_approvals(
+                  id,tenant_id,platform_id,release_id,release_digest,execution_host_id,
+                  host_evidence_ref,host_evidence_digest,edge_evidence_ref,edge_evidence_digest,
+                  status,proposed_by,approver_id,decision_id,reason,expires_at,created_at,decided_at
+                ) VALUES('rap_forged','tenant-a','platform-a','release-a',?,'host-a',
+                  'host-ref',?,'edge-ref',?,'approved','owner-a','owner-b','rad-forged','forged',
+                  '2026-12-27T12:00:00Z','2026-12-27T00:00:00Z','2026-12-27T00:00:00Z')""",
+                ('sha256:' + 'a' * 64, 'a' * 64, 'b' * 64))
+              raise SystemExit('pre-approved release record insert unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          try:
+              db.execute("UPDATE jarvis_release_approvals SET release_digest=? WHERE id='rap_test'", ('sha256:' + 'c' * 64,))
+              raise SystemExit('immutable release binding update unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          db.execute("""INSERT INTO jarvis_release_approval_decisions(
+              id,approval_id,tenant_id,platform_id,decision,approver_id,reason,decided_at
+            ) VALUES('rad_test','rap_test','tenant-a','platform-a','approved','owner-b','approved','2026-12-27T00:00:00Z')""")
+          db.execute("""UPDATE jarvis_release_approvals SET status='approved',approver_id='owner-b',
+              decision_id='rad_test',reason='approved',decided_at='2026-12-27T00:00:00Z'
+              WHERE id='rap_test'""")
+          try:
+              db.execute("UPDATE jarvis_release_approvals SET status='rejected' WHERE id='rap_test'")
+              raise SystemExit('second approval decision unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          try:
+              db.execute("DELETE FROM jarvis_release_approvals WHERE id='rap_test'")
+              raise SystemExit('release approval deletion unexpectedly succeeded')
+          except sqlite3.IntegrityError:
+              pass
+          for sql in (
+              "UPDATE jarvis_release_approval_decisions SET reason='tampered' WHERE id='rad_test'",
+              "DELETE FROM jarvis_release_approval_decisions WHERE id='rad_test'",
+          ):
+              try:
+                  db.execute(sql)
+                  raise SystemExit('immutable decision mutation unexpectedly succeeded')
+              except sqlite3.IntegrityError:
+                  pass
+          db.execute("""INSERT INTO jarvis_release_approval_events(
+              id,approval_id,tenant_id,platform_id,event_type,actor_id,detail_json,occurred_at
+            ) VALUES('rae_test','rap_test','tenant-a','platform-a','approval.approved','owner-b','{"decision_id":"rad_test"}','2026-12-27T00:00:00Z')""")
+          for sql in (
+              "UPDATE jarvis_release_approval_events SET detail_json='{}' WHERE id='rae_test'",
+              "DELETE FROM jarvis_release_approval_events WHERE id='rae_test'",
+          ):
+              try:
+                  db.execute(sql)
+                  raise SystemExit('immutable event mutation unexpectedly succeeded')
+              except sqlite3.IntegrityError:
+                  pass
+          print('release approval migration, immutable binding, one-way decision and append-only ledgers validated')
+          PY
