@@ -65,3 +65,6 @@ The current database migration chain is 0001–0005. CI applies the full ordered
 ## HOST/NODE composition root
 
 `runtime.mjs` is the server-side composition root. It combines the injected IZAKHONO-native service adapters with the owned PostgreSQL adapter, refuses to construct a runtime when required capabilities are missing, and refuses to start if the PostgreSQL role is superuser or has `BYPASSRLS`. It does not claim production readiness merely because the server can start.
+
+
+The runtime health gate now also requires all six ordered migrations to be recorded in `ride_schema_migrations`. The database adapter will not report healthy when the schema is incomplete or when the application role is superuser/`BYPASSRLS`.
