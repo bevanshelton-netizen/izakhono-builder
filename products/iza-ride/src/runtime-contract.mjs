@@ -49,7 +49,12 @@ export async function requireCurrentNavProvider({ adapters, tenantId, providerId
   if (!isFunction(adapters?.nav?.getProviderClearance)) throw new RuntimeGateError("NAV_UNAVAILABLE");
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new RuntimeGateError("INVALID_CURRENT_TIME");
   const c = await adapters.nav.getProviderClearance({ tenantId, providerId });
-  if (!c || c.status !== "verified" || c.agreementStatus !== "signed" || !Array.isArray(c.permissions) || !c.permissions.includes("iza_ride")
+  const providerTypeAllowed = ["driver", "fleet", "subcontractor"].includes(c?.providerType);
+  if (!c || c.providerId !== providerId || !providerTypeAllowed || c.status !== "verified"
+    || c.identityStatus !== "verified" || c.complianceStatus !== "active" || c.suspended !== false
+    || c.agreementStatus !== "signed" || typeof c.agreementRef !== "string" || !c.agreementRef.trim()
+    || typeof c.evidenceRef !== "string" || !c.evidenceRef.trim()
+    || !Array.isArray(c.permissions) || !c.permissions.includes("iza_ride")
     || typeof c.validUntil !== "string" || !Number.isFinite(Date.parse(c.validUntil)) || Date.parse(c.validUntil) <= now.getTime()
     || typeof c.lastCheckedAt !== "string" || !Number.isFinite(Date.parse(c.lastCheckedAt)) || now.getTime() - Date.parse(c.lastCheckedAt) > 300000 || Date.parse(c.lastCheckedAt) > now.getTime() + 30000) {
     throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
