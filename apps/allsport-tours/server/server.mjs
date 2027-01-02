@@ -408,7 +408,7 @@ async function customerReadiness(principal,bookingId){
        FROM booking_travellers bt
        JOIN traveller_profiles tp ON tp.id=bt.traveller_id
        LEFT JOIN traveller_checklist_items tc ON tc.booking_id=bt.booking_id AND tc.traveller_id=bt.traveller_id
-      WHERE bt.booking_id=$1 ORDER BY bt.added_at,tc.item_key`,
+      WHERE bt.booking_id=$1 AND tc.item_key IS NOT NULL ORDER BY bt.added_at,tc.item_key`,
     [bookingId]
   );
   return {items:r.rows};
