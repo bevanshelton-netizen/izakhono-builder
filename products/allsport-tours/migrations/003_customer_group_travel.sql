@@ -74,6 +74,33 @@ CREATE TABLE group_invitations (
   )
 );
 
+
+CREATE FUNCTION allsport_validate_group_invitation_acceptance() RETURNS trigger
+LANGUAGE plpgsql AS $group_guard$
+DECLARE
+  invitee_email text;
+  principal_state text;
+BEGIN
+  IF NEW.invitation_state = 'ACCEPTED' AND OLD.invitation_state <> 'ACCEPTED' THEN
+    IF OLD.invitation_state NOT IN ('PENDING','SENT') OR OLD.expires_at <= now() THEN
+      RAISE EXCEPTION 'Group invitation is not open or has expired'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT email_normalized, status INTO invitee_email, principal_state
+    FROM app_principals WHERE id = NEW.accepted_by;
+    IF invitee_email IS NULL OR lower(invitee_email) <> NEW.invited_email_normalized OR principal_state <> 'active' THEN
+      RAISE EXCEPTION 'Group invitation must be accepted by the active principal matching the invited email'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$group_guard$;
+
+CREATE TRIGGER group_invitation_acceptance_guard
+BEFORE UPDATE OF invitation_state, accepted_by, accepted_at ON group_invitations
+FOR EACH ROW EXECUTE FUNCTION allsport_validate_group_invitation_acceptance();
+
 CREATE TABLE travel_payment_schedules (
   id uuid PRIMARY KEY,
   booking_id uuid REFERENCES bookings(id) ON DELETE CASCADE,
@@ -92,7 +119,7 @@ CREATE TABLE travel_payment_schedules (
   created_by uuid REFERENCES app_principals(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK ((booking_id IS NOT NULL)::integer + (group_id IS NOT NULL)::integer = 1),
+  CHECK ((booking_id IS NOT NULL) <> (group_id IS NOT NULL)),
   CHECK (supplier_due_at IS NULL OR supplier_due_at >= due_at),
   CHECK (schedule_state <> 'PARTIALLY_FUNDED' OR (funded_amount > 0 AND funded_amount < amount)),
   CHECK (schedule_state NOT IN ('FUNDED','PAID_TO_SUPPLIER') OR funded_amount = amount),
@@ -103,6 +130,111 @@ CREATE UNIQUE INDEX idx_schedule_group_milestone
   ON travel_payment_schedules (group_id, milestone_key) WHERE group_id IS NOT NULL;
 CREATE UNIQUE INDEX idx_schedule_booking_milestone
   ON travel_payment_schedules (booking_id, milestone_key) WHERE booking_id IS NOT NULL;
+
+
+CREATE TABLE travel_schedule_funding (
+  id uuid PRIMARY KEY,
+  schedule_id uuid NOT NULL REFERENCES travel_payment_schedules(id) ON DELETE RESTRICT,
+  payment_transaction_id uuid NOT NULL UNIQUE REFERENCES payment_transactions(id) ON DELETE RESTRICT,
+  amount numeric(18,2) NOT NULL CHECK (amount > 0),
+  currency_code char(3) NOT NULL,
+  funding_state text NOT NULL DEFAULT 'SETTLED' CHECK (funding_state IN ('SETTLED','REVERSED')),
+  recorded_by uuid REFERENCES app_principals(id),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (schedule_id, payment_transaction_id)
+);
+
+CREATE FUNCTION allsport_guard_travel_payment_schedule() RETURNS trigger
+LANGUAGE plpgsql AS $group_guard$
+DECLARE
+  ledger_total numeric(18,2);
+BEGIN
+  SELECT COALESCE(sum(amount),0) INTO ledger_total
+  FROM travel_schedule_funding
+  WHERE schedule_id = NEW.id AND funding_state = 'SETTLED';
+
+  IF NEW.funded_amount <> ledger_total THEN
+    RAISE EXCEPTION 'Schedule funded amount must equal verified funding ledger total'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.schedule_state IN ('FUNDED','PAID_TO_SUPPLIER') AND NEW.funded_amount <> NEW.amount THEN
+    RAISE EXCEPTION 'A schedule cannot be funded or paid to supplier before it is fully funded'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.schedule_state = 'PARTIALLY_FUNDED' AND NOT (NEW.funded_amount > 0 AND NEW.funded_amount < NEW.amount) THEN
+    RAISE EXCEPTION 'PARTIALLY_FUNDED requires a positive balance below the schedule total'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$group_guard$;
+
+CREATE TRIGGER travel_payment_schedule_funding_guard
+BEFORE UPDATE OF funded_amount, schedule_state ON travel_payment_schedules
+FOR EACH ROW EXECUTE FUNCTION allsport_guard_travel_payment_schedule();
+
+CREATE FUNCTION allsport_validate_schedule_funding() RETURNS trigger
+LANGUAGE plpgsql AS $group_guard$
+DECLARE
+  schedule_row travel_payment_schedules%ROWTYPE;
+  payment_row payment_transactions%ROWTYPE;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Funding ledger rows cannot be deleted; reverse them with an audited state change'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  SELECT * INTO schedule_row FROM travel_payment_schedules WHERE id = NEW.schedule_id;
+  SELECT * INTO payment_row FROM payment_transactions WHERE id = NEW.payment_transaction_id;
+
+  IF NEW.funding_state = 'SETTLED' THEN
+    IF payment_row.transaction_state <> 'SUCCEEDED'
+      OR payment_row.currency_code <> schedule_row.currency_code
+      OR NEW.currency_code <> schedule_row.currency_code
+      OR NEW.amount > payment_row.amount
+      OR (schedule_row.group_id IS NOT NULL AND payment_row.group_id <> schedule_row.group_id)
+      OR (schedule_row.booking_id IS NOT NULL AND payment_row.booking_id <> schedule_row.booking_id) THEN
+      RAISE EXCEPTION 'Schedule funding requires a matching succeeded payment transaction'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$group_guard$;
+
+CREATE TRIGGER travel_schedule_funding_validate
+BEFORE INSERT OR UPDATE ON travel_schedule_funding
+FOR EACH ROW EXECUTE FUNCTION allsport_validate_schedule_funding();
+
+CREATE FUNCTION allsport_recalculate_schedule_funding() RETURNS trigger
+LANGUAGE plpgsql AS $group_guard$
+DECLARE
+  affected_schedule uuid;
+  settled_total numeric(18,2);
+  schedule_total numeric(18,2);
+BEGIN
+  affected_schedule := CASE WHEN TG_OP = 'DELETE' THEN OLD.schedule_id ELSE NEW.schedule_id END;
+  SELECT COALESCE(sum(amount),0) INTO settled_total
+  FROM travel_schedule_funding
+  WHERE schedule_id = affected_schedule AND funding_state = 'SETTLED';
+  SELECT amount INTO schedule_total FROM travel_payment_schedules WHERE id = affected_schedule;
+
+  UPDATE travel_payment_schedules
+  SET funded_amount = settled_total,
+      schedule_state = CASE
+        WHEN settled_total = schedule_total THEN 'FUNDED'
+        WHEN settled_total > 0 THEN 'PARTIALLY_FUNDED'
+        ELSE CASE WHEN schedule_state IN ('FUNDED','PARTIALLY_FUNDED') THEN 'DUE' ELSE schedule_state END
+      END
+  WHERE id = affected_schedule;
+
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$group_guard$;
+
+CREATE TRIGGER travel_schedule_funding_recalculate
+AFTER INSERT OR UPDATE OF funding_state OR DELETE ON travel_schedule_funding
+FOR EACH ROW EXECUTE FUNCTION allsport_recalculate_schedule_funding();
 
 CREATE TABLE customer_support_cases (
   id uuid PRIMARY KEY,
@@ -150,6 +282,7 @@ CREATE TABLE booking_fulfilment_tasks (
   CHECK (task_state <> 'COMPLETED' OR (completed_at IS NOT NULL AND completion_reference IS NOT NULL))
 );
 
+CREATE INDEX idx_schedule_funding_schedule ON travel_schedule_funding (schedule_id, recorded_at);
 CREATE INDEX idx_customer_consents_principal ON customer_consents (principal_id, purpose_key, recorded_at DESC);
 CREATE INDEX idx_traveller_checklist_booking ON traveller_checklist_items (booking_id, item_state, due_at);
 CREATE INDEX idx_group_invitations_queue ON group_invitations (group_id, invitation_state, expires_at);
