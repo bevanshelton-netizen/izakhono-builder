@@ -60,8 +60,8 @@ export function planPrioritySchedule({
   const ownerActive = active.filter(task => task.priorityValue === PRIORITY.OWNER).length;
   const controlActive = active.filter(task => task.priorityValue === PRIORITY.CONTROL_PLANE).length;
   const nonReservedActive = active.filter(task => task.priorityValue >= PRIORITY.PRODUCTION_CRITICAL).length;
-  const ownerReservedFree = Math.max(0, ownerReservedSlots - ownerActive);
-  const controlReservedFree = Math.max(0, controlPlaneReservedSlots - controlActive);
+  let ownerReservedFree = Math.max(0, ownerReservedSlots - ownerActive);
+  let controlReservedFree = Math.max(0, controlPlaneReservedSlots - controlActive);
   const sharedUsed = Math.max(0, active.length - Math.min(ownerActive, ownerReservedSlots) -
     Math.min(controlActive, controlPlaneReservedSlots));
   let totalFree = totalSlots - active.length;
@@ -100,13 +100,13 @@ export function planPrioritySchedule({
       sharedFree -= 1;
     } else if (task.priorityValue === PRIORITY.OWNER) {
       if (ownerReservedFree > 0) {
-        // Reservation remains available to P0; shared capacity is untouched.
+        ownerReservedFree -= 1;
       } else if (sharedFree > 0) {
         sharedFree -= 1;
       }
     } else if (task.priorityValue === PRIORITY.CONTROL_PLANE) {
       if (controlReservedFree > 0) {
-        // Reservation remains available to P1; shared capacity is untouched.
+        controlReservedFree -= 1;
       } else if (sharedFree > 0) {
         sharedFree -= 1;
       }
