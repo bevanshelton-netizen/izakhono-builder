@@ -112,7 +112,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      if(!inserted)throw new RuntimeGateError("PAYMENT_INTENT_ALREADY_EXISTS");
      const intent=await adapters.payments.createIntent({tenantId:context.tenantId,tripId:trip.id,externalTransactionId,amountMinor:Number(trip.amount_minor),currency:"ZAR",idempotencyKey:externalTransactionId});
      let checkout;try{checkout=new URL(intent?.checkoutUrl);}catch{throw new RuntimeGateError("PAYMENT_INTENT_INVALID");}
-     if(intent?.status!=="pending"||typeof intent.providerPaymentId!=="string"||!intent.providerPaymentId||checkout.protocol!=="https:"||!paymentPolicy.checkoutHosts.includes(checkout.hostname))throw new RuntimeGateError("PAYMENT_INTENT_INVALID");
+     if(intent?.status!=="pending"||typeof intent.providerPaymentId!=="string"||!intent.providerPaymentId||checkout.protocol!=="https:"||(checkout.port!==""&&checkout.port!=="443")||checkout.username!==""||checkout.password!==""||!paymentPolicy.checkoutHosts.includes(checkout.hostname))throw new RuntimeGateError("PAYMENT_INTENT_INVALID");
      await tx.query("update ride_payments set provider_payment_id=$3,status='pending',updated_at=now() where tenant_id=$1 and id=$2",[context.tenantId,inserted.id,intent.providerPaymentId]);
      return {status:201,body:{paymentId:inserted.id,externalTransactionId,amountMinor:Number(trip.amount_minor),currency:"ZAR",status:"pending",checkoutUrl:checkout.toString()}};
     }));
