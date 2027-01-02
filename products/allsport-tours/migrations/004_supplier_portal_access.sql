@@ -49,11 +49,11 @@ BEGIN
     RAISE EXCEPTION 'Supplier portal principal must have SUPPLIER_USER application role'
       USING ERRCODE='check_violation';
   END IF;
-  IF NOT EXISTS (
+  IF NEW.access_state='ACTIVE' AND NOT EXISTS (
     SELECT 1 FROM suppliers s
     WHERE s.id=NEW.supplier_id AND s.lifecycle_state='ACTIVE'
   ) THEN
-    RAISE EXCEPTION 'Supplier portal access requires an ACTIVE supplier'
+    RAISE EXCEPTION 'Active supplier portal access requires an ACTIVE supplier'
       USING ERRCODE='check_violation';
   END IF;
   IF NEW.access_state='ACTIVE' AND NEW.valid_until IS NOT NULL AND NEW.valid_until<CURRENT_DATE THEN
@@ -92,6 +92,22 @@ $supplier_portal_guard$;
 CREATE TRIGGER supplier_contact_principal_guard
 BEFORE INSERT OR UPDATE OF supplier_id,principal_id,email_normalized ON supplier_contacts
 FOR EACH ROW EXECUTE FUNCTION allsport_validate_supplier_contact_principal();
+
+CREATE FUNCTION allsport_suspend_supplier_portal_access() RETURNS trigger
+LANGUAGE plpgsql AS $supplier_portal_guard$
+BEGIN
+  IF NEW.lifecycle_state<>'ACTIVE' AND OLD.lifecycle_state='ACTIVE' THEN
+    UPDATE supplier_principal_access
+       SET access_state='SUSPENDED'
+     WHERE supplier_id=NEW.id AND access_state='ACTIVE';
+  END IF;
+  RETURN NEW;
+END;
+$supplier_portal_guard$;
+
+CREATE TRIGGER supplier_lifecycle_suspends_portal_access
+AFTER UPDATE OF lifecycle_state ON suppliers
+FOR EACH ROW EXECUTE FUNCTION allsport_suspend_supplier_portal_access();
 
 CREATE INDEX idx_supplier_portal_access_supplier
   ON supplier_principal_access(supplier_id,access_state,valid_until);
