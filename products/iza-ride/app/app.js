@@ -25,7 +25,7 @@ async function confirmRide(){
   const bookingKey=pendingIdempotencyKey;
   const result=await api('/v1/rides',{method:'POST',headers:{'idempotency-key':bookingKey},body:JSON.stringify(pendingBooking)});
   clearPendingBooking();
-  message.textContent='Ride request received · '+result.id+'. Driver dispatch will begin when an eligible provider is available.';
+  message.textContent='Ride request received · '+result.id+'. Your request is queued; no driver has been assigned yet.';
   try{
    const payment=await api('/v1/rides/'+result.id+'/payment-intent',{method:'POST',headers:{'idempotency-key':'pay-'+bookingKey},body:'{}'});
    const link=document.createElement('a');link.href=payment.checkoutUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Continue to secure iKhokha payment';
