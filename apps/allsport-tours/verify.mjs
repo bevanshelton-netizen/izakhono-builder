@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [
   html, css, js, operationsHtml, operationsCss, operationsJs,
+  apiServer, apiFortress, apiAccess, apiAccessTests, apiFortressTests, apiPackage, apiDocker,
   customerHtml, partnerHtml, portalCss, brandMark,
   profileText, projectText, schema, supplierSchema, customerSchema,
   apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
@@ -14,6 +15,13 @@ const [
   read("./operations.html"),
   read("./operations.css"),
   read("./operations.js"),
+  read("./server/server.mjs"),
+  read("./server/fortress.mjs"),
+  read("./server/access.mjs"),
+  read("./server/access.test.mjs"),
+  read("./server/fortress.test.mjs"),
+  read("./server/package.json"),
+  read("./server/Dockerfile"),
   read("./customer.html"),
   read("./partner.html"),
   read("./portal.css"),
@@ -64,6 +72,17 @@ assert.match(customerHtml, /passport, visa, insurance/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
 assert.match(portalCss, /@media\(max-width:700px\)/);
 assert.match(brandMark, /<svg/);
+assert.match(apiServer, /\/api\/v1\/ops\/overview/);
+assert.match(apiServer, /supplier\.prospect\.created/);
+assert.match(apiServer, /assertCsrf/);
+assert.match(apiFortress, /fortress_identity_unavailable/);
+assert.match(apiFortress, /fortress_tenant_mismatch/);
+assert.match(apiFortress, /endsWith\("\.izakhono\.internal"\)/);
+assert.match(apiAccess, /OWNER:new Set\(\["\*"\]\)/);
+assert.match(apiAccessTests, /operations administrator cannot grant itself owner authority/);
+assert.match(apiFortressTests, /FORTRESS tenant mismatch is denied/);
+assert.equal(JSON.parse(apiPackage).dependencies.pg, "8.16.3");
+assert.match(apiDocker, /USER node/);
 assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);
 assert.equal(profile.launch_state, "PRE_LAUNCH_PREVIEW");
 assert.equal(project.runtime.target, "IZAKHONO HOST");
