@@ -693,7 +693,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     if(req.method==="GET"&&url.pathname==="/health")return send(res,200,{ok:true,service:"allsport-api",version:VERSION},id);
     if(req.method==="GET"&&url.pathname==="/ready"){
-      if(!pool||!process.env.FORTRESS_IDENTITY_URL||!process.env.FORTRESS_TENANT_ID)return send(res,503,{ok:false,status:"not_configured",request_id:id},id);
+      if(!pool||!process.env.FORTRESS_IDENTITY_URL||!process.env.FORTRESS_TENANT_ID||process.env.FORTRESS_AUDIENCE!=="allsport-tours-api"||process.env.FORTRESS_INTEGRATION_ACCEPTED!=="true"||process.env.FORTRESS_MFA_ENFORCED!=="true"||!process.env.APP_PUBLIC_ORIGIN)return send(res,503,{ok:false,status:"not_configured",request_id:id},id);
       try{const ready=await pool.query("SELECT to_regclass('public.app_principals') IS NOT NULL AS principals,
         to_regclass('public.principal_roles') IS NOT NULL AS grants,
         to_regclass('public.audit_events') IS NOT NULL AS audit,
