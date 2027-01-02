@@ -694,13 +694,13 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/health")return send(res,200,{ok:true,service:"allsport-api",version:VERSION},id);
     if(req.method==="GET"&&url.pathname==="/ready"){
       if(!pool||!process.env.FORTRESS_IDENTITY_URL||!process.env.FORTRESS_TENANT_ID||process.env.FORTRESS_AUDIENCE!=="allsport-tours-api"||process.env.FORTRESS_INTEGRATION_ACCEPTED!=="true"||process.env.FORTRESS_MFA_ENFORCED!=="true"||!process.env.APP_PUBLIC_ORIGIN)return send(res,503,{ok:false,status:"not_configured",request_id:id},id);
-      try{const ready=await pool.query("SELECT to_regclass('public.app_principals') IS NOT NULL AS principals,
+      try{const ready=await pool.query(`SELECT to_regclass('public.app_principals') IS NOT NULL AS principals,
         to_regclass('public.principal_roles') IS NOT NULL AS grants,
         to_regclass('public.audit_events') IS NOT NULL AS audit,
         to_regclass('public.package_release_gates') IS NOT NULL AS package_gates,
         to_regclass('public.supplier_quote_responses') IS NOT NULL AS supplier_quotes,
         to_regclass('public.customer_consents') IS NOT NULL AS customer,
-        to_regclass('public.supplier_principal_access') IS NOT NULL AS supplier_portal");if(!ready.rows[0].principals||!ready.rows[0].grants||!ready.rows[0].audit||!ready.rows[0].package_gates||!ready.rows[0].supplier_quotes||!ready.rows[0].customer||!ready.rows[0].supplier_portal)return send(res,503,{ok:false,status:"schema_not_ready",request_id:id},id);return send(res,200,{ok:true,status:"ready",version:VERSION},id);}
+        to_regclass('public.supplier_principal_access') IS NOT NULL AS supplier_portal`);if(!ready.rows[0].principals||!ready.rows[0].grants||!ready.rows[0].audit||!ready.rows[0].package_gates||!ready.rows[0].supplier_quotes||!ready.rows[0].customer||!ready.rows[0].supplier_portal)return send(res,503,{ok:false,status:"schema_not_ready",request_id:id},id);return send(res,200,{ok:true,status:"ready",version:VERSION},id);}
       catch{return send(res,503,{ok:false,status:"database_unavailable",request_id:id},id);}
     }
     if(!url.pathname.startsWith("/api/v1/"))return send(res,404,{ok:false,error:"not_found",request_id:id},id);
