@@ -34,7 +34,7 @@ test("NAV rejects provider identity mismatch, suspension, unverified evidence an
  const now=new Date("2027-01-02T12:00:00.000Z");
  const valid={tenantId:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",providerId:"p",providerType:"driver",status:"verified",identityStatus:"verified",complianceStatus:"active",suspended:false,agreementStatus:"signed",agreementRef:"nav-agreement:test",evidenceRef:"nav-evidence:test",permissions:["iza_ride"],validUntil:"2027-12-31T23:59:59.000Z",lastCheckedAt:"2027-01-02T11:59:00.000Z"};
  for(const patch of [
-  {providerId:"other"},{tenantId:"dddddddd-dddd-4ddd-8ddd-dddddddddddd"},{suspended:true},{identityStatus:"pending"},{complianceStatus:"suspended"},
+  {providerId:"other"},{tenantId:undefined},{tenantId:"dddddddd-dddd-4ddd-8ddd-dddddddddddd"},{suspended:true},{identityStatus:"pending"},{complianceStatus:"suspended"},
   {agreementStatus:"unsigned"},{agreementRef:""},{evidenceRef:""},{permissions:[]},{providerType:"unknown"},
   {validUntil:"2026-12-31T23:59:59.000Z"},{lastCheckedAt:"2027-01-02T11:00:00.000Z"}
  ]){
