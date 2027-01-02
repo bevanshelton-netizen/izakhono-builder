@@ -96,6 +96,12 @@ DECLARE
   invitee_email text;
   principal_state text;
 BEGIN
+  IF OLD.invitation_state = 'ACCEPTED' AND (
+    NEW.accepted_by IS DISTINCT FROM OLD.accepted_by OR NEW.accepted_at IS DISTINCT FROM OLD.accepted_at
+  ) THEN
+    RAISE EXCEPTION 'Accepted group invitation identity is immutable'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF NEW.invitation_state = 'ACCEPTED' AND OLD.invitation_state <> 'ACCEPTED' THEN
     IF OLD.invitation_state NOT IN ('PENDING','SENT') OR OLD.expires_at <= now() THEN
       RAISE EXCEPTION 'Group invitation is not open or has expired'
@@ -185,7 +191,7 @@ END;
 $group_guard$;
 
 CREATE TRIGGER travel_payment_schedule_funding_guard
-BEFORE UPDATE OF funded_amount, schedule_state ON travel_payment_schedules
+BEFORE INSERT OR UPDATE OF funded_amount, schedule_state ON travel_payment_schedules
 FOR EACH ROW EXECUTE FUNCTION allsport_guard_travel_payment_schedule();
 
 CREATE FUNCTION allsport_validate_schedule_funding() RETURNS trigger
