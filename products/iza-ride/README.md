@@ -60,3 +60,8 @@ The current database migration chain is 0001–0005. CI applies the full ordered
 ## Owned PostgreSQL
 
 `src/postgres-adapter.mjs` provides a transaction-safe PostgreSQL adapter using the Pool implementation injected by the IZAKHONO HOST/NODE runtime. It refuses superuser or `BYPASSRLS` database roles, applies bounded query/transaction timeouts and exposes rollback-safe tenant transactions. Database credentials are supplied only by the runtime secret store; none are committed here.
+
+
+## HOST/NODE composition root
+
+`runtime.mjs` is the server-side composition root. It combines the injected IZAKHONO-native service adapters with the owned PostgreSQL adapter, refuses to construct a runtime when required capabilities are missing, and refuses to start if the PostgreSQL role is superuser or has `BYPASSRLS`. It does not claim production readiness merely because the server can start.
