@@ -12,6 +12,10 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - **IZAKHONO DYNASTY** is the core continuity platform and premium implementation service.
 - **LEGACY VOICE** is a complementary, separately governed family-heritage product. It is not required to purchase DYNASTY and does not share customer databases or default access. See [the integration and security boundary](./ECOSYSTEM-INTEGRATION-AND-LEGACY-VOICE-BOUNDARY.md).
 - The initial South African referral and research landscape is documented in [the channel research register](./100-DYNASTIES-SOUTH-AFRICAN-CHANNEL-RESEARCH.md).
+- The market execution sequence and named target roles are in the [founding market playbook](./FOUNDING-MARKET-EXECUTION-PLAYBOOK.md).
+- The customer-facing proposition is in the [founding offer one-pager](./FOUNDING-OFFER-ONE-PAGER.md).
+- Tailored, permission-based first-contact drafts are in [outreach messages](./OUTREACH-MESSAGES-AND-INTRODUCTION-REQUESTS.md).
+- The [eight-minute demo narrative and discovery call guide](./DEMO-NARRATIVE-AND-DISCOVERY-CALL.md) standardise sales conversations.
 
 The 100-family target is a programme ambition, not a claim of 100 members or customers.
 
