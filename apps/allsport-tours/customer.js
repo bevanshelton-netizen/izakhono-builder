@@ -71,26 +71,70 @@ function renderConsents(container,items){
     container.appendChild(row);
   });
 }
+
+async function showGroupDetails(group,button,container){
+  button.disabled=true;button.textContent="Loading group…";
+  try{
+    const base="/api/v1/groups/"+encodeURIComponent(group.id);
+    const [summary,contributions,schedule]=await Promise.all([
+      customerApi(base+"/summary"),customerApi(base+"/contributions"),customerApi(base+"/payment-schedule")
+    ]);
+    const panel=node("div","group-details");
+    panel.appendChild(node("p","record-detail",summary.group.group_state+" · "+summary.group.joined_members+" joined"));
+    const heading=node("strong","group-detail-heading",contributions.view==="GROUP_TOTALS"?"Group contribution totals":"Your contributions");
+    panel.appendChild(heading);
+    (contributions.items||[]).forEach(item=>{
+      const row=node("div","consent-row");
+      const amount=contributions.view==="GROUP_TOTALS"?item.total:item.amount;
+      row.append(node("strong","",item.entry_type.replaceAll("_"," ")),node("span","",item.currency_code+" "+Number(amount).toLocaleString()));
+      panel.appendChild(row);
+    });
+    panel.appendChild(node("strong","group-detail-heading","Payment milestones"));
+    (schedule.items||[]).forEach(item=>{
+      const row=node("div","consent-row");
+      row.append(node("strong","",item.description),node("span","",item.currency_code+" "+Number(item.funded_amount).toLocaleString()+" / "+Number(item.amount).toLocaleString()+" · "+item.schedule_state));
+      panel.appendChild(row);
+    });
+    panel.appendChild(node("p","customer-empty","Payment collection is not enabled in this preview. Figures are displayed from the verified trip ledger."));
+    container.appendChild(panel);button.remove();
+  }catch{
+    button.disabled=false;button.textContent="Try again";
+  }
+}
+function renderGroups(container,items){
+  container.replaceChildren();
+  if(!items.length){renderEmpty(container,"You are not part of a group journey yet.");return;}
+  items.forEach(group=>{
+    const card=node("article","customer-record");
+    const top=node("div","record-top");
+    top.append(node("strong","",group.group_reference),node("span","record-state",group.group_state));
+    card.appendChild(top);card.appendChild(node("h4","",group.group_name));
+    card.appendChild(node("p","record-detail",group.joined_members+" joined"+(group.target_size?" · target "+group.target_size:"")));
+    const button=node("button","record-action","View group contributions & schedule ↗");
+    button.type="button";button.addEventListener("click",()=>showGroupDetails(group,button,card));
+    card.appendChild(button);container.appendChild(card);
+  });
+}
 async function loadCustomerWorkspace(){
   try{
-    const [profile,bookings,enquiries,consents]=await Promise.all([
+    const [profile,bookings,enquiries,consents,groups]=await Promise.all([
       customerApi("/api/v1/customer/profile"),
       customerApi("/api/v1/customer/bookings"),
       customerApi("/api/v1/customer/enquiries"),
-      customerApi("/api/v1/customer/consents")
+      customerApi("/api/v1/customer/consents"),\n      customerApi("/api/v1/customer/groups")
     ]);
     const live=document.querySelector("#customer-live-workspace");
     const gate=document.querySelector("#customer-preview-gate");
     if(!live||!gate)return;
     document.querySelector("#customer-name").textContent=profile.profile.display_name||"traveller";
     document.querySelector("#customer-email").textContent=profile.profile.email||"";
-    const bookingItems=bookings.items||[],enquiryItems=enquiries.items||[],consentItems=consents.items||[];
+    const bookingItems=bookings.items||[],enquiryItems=enquiries.items||[],consentItems=consents.items||[],groupItems=groups.items||[];
     document.querySelector("#booking-count").textContent=bookingItems.length;
     document.querySelector("#enquiry-count").textContent=enquiryItems.length;
-    document.querySelector("#consent-count").textContent=consentItems.length;
+    document.querySelector("#consent-count").textContent=consentItems.length;\n    document.querySelector("#group-count").textContent=groupItems.length;
     renderBookings(document.querySelector("#customer-bookings"),bookingItems);
     renderEnquiries(document.querySelector("#customer-enquiries"),enquiryItems);
-    renderConsents(document.querySelector("#customer-consents"),consentItems);
+    renderConsents(document.querySelector("#customer-consents"),consentItems);\n    renderGroups(document.querySelector("#customer-groups"),groupItems);
     gate.hidden=true;live.hidden=false;
   }catch(error){
     const message=document.querySelector("#customer-preview-gate .access-card p");
