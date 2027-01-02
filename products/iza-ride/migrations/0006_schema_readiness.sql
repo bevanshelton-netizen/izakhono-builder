@@ -14,9 +14,37 @@ BEGIN
      OR to_regclass('public.ride_ledger_entries') IS NULL
      OR to_regclass('public.ride_nav_providers') IS NULL
      OR to_regclass('public.ride_safety_incidents') IS NULL THEN
-    RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE';
+    RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: required tables missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='ride_trips' AND column_name='ride_type'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='ride_trips' AND column_name='seats_required'
+  ) THEN
+    RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: ride class migration missing';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_fleets_tenant_nav_provider_fk')
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_driver_profiles_tenant_nav_provider_fk')
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_ledger_entries_payment_tenant_fk') THEN
+    RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: tenant-composite foreign keys missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='ride_accounts'
+      AND c.relrowsecurity AND c.relforcerowsecurity
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname='ride_audit_actor_context' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: FORTRESS RLS/audit guards missing';
   END IF;
 END $$;
+
 INSERT INTO ride_schema_migrations(version) VALUES
  ('0001_iza_ride_core'),
  ('0002_dispatch_safety'),
