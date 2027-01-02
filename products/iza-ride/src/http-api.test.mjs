@@ -109,7 +109,7 @@ test("verified iKhokha webhook updates payment and appends ledger and audit in o
    if(sql.includes("select request_hash"))return {rows:[]};
    if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
    if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
-   if(sql.includes("select id,trip_id,amount_minor,status from ride_payments"))return {rows:[{id:"payment-1",trip_id:"trip-1",amount_minor:"4500",status:"pending"}]};
+   if(sql.includes("select id,trip_id,amount_minor,status,provider_payment_id from ride_payments"))return {rows:[{id:"payment-1",trip_id:"trip-1",amount_minor:"4500",status:"pending"}]};
    if(sql.includes("update ride_payments set status"))return {rows:[{id:"payment-1",status:"paid"}]};
    return {rows:[]};
   }})}
@@ -216,4 +216,22 @@ test("fare quote token is single-use across distinct booking requests",async()=>
  assert.equal(first.status,201);
  const second=await createRideApi({adapters:a})(request("/api/v1/rides",body,{"idempotency-key":"quote-consume-second-01"}));
  assert.equal(second.status,409);assert.equal((await second.json()).error,"QUOTE_EXPIRED");
+});
+
+
+test("signed iKhokha webhook cannot replace a different stored provider payment identity",async()=>{
+ let paymentUpdated=false;
+ const a=makeAdapters({
+  payments:{verifyWebhook:async()=>({verified:true,tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",eventId:"evt-iza-mismatch",externalTransactionId:"iza-txn-mismatch",providerPaymentId:"provider-payment-attacker",status:"paid",amountMinor:4500,currency:"ZAR"})},
+  database:{transaction:async fn=>fn({query:async sql=>{
+   if(sql.includes("select request_hash"))return {rows:[]};
+   if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:"ikhokha:evt-iza-mismatch"}]};
+   if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:"ikhokha:evt-iza-mismatch"}]};
+   if(sql.includes("from ride_payments where tenant_id"))return {rows:[{id:"payment-1",trip_id:"trip-1",amount_minor:"4500",status:"pending",provider_payment_id:"provider-payment-expected"}]};
+   if(sql.includes("update ride_payments set status")){paymentUpdated=true;return {rows:[{id:"payment-1",status:"paid"}]};}
+   return {rows:[]};
+  }})}
+ });
+ const h=await createRideApi({adapters:a})(request("/api/v1/payments/ikhokha/webhook",{}));
+ assert.equal(h.status,401);assert.equal((await h.json()).error,"PAYMENT_WEBHOOK_INVALID");assert.equal(paymentUpdated,false);
 });
