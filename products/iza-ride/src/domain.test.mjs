@@ -29,3 +29,8 @@ test('driver receives full tip and commission is bounded',()=>{
  assert.deepEqual(calculateSettlement({grossFareMinor:10000,commissionBps:800,tipMinor:500}),{currency:'ZAR',grossFareMinor:10000,commissionMinor:800,driverFareEarningMinor:9200,driverTipMinor:500,driverTotalCreditMinor:9700});
  assert.throws(()=>calculateSettlement({grossFareMinor:10000,commissionBps:4000}),/INVALID_SETTLEMENT_INPUT/);
 });
+
+test('NAV timestamps reject impossible calendar dates',()=>{
+ assert.throws(()=>assertNavProviderEligible({...cleared,validUntil:'2027-02-31T00:00:00.000Z'},now),/NAV_PROVIDER_CLEARANCE_EXPIRED/);
+ assert.throws(()=>assertNavProviderEligible({...cleared,lastCheckedAt:'2027-02-31T09:58:00.000Z'},now),/NAV_PROVIDER_STATUS_STALE/);
+});
