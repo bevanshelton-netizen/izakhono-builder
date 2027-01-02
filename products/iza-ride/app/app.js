@@ -38,5 +38,33 @@ async function confirmRide(){
  }
 }
 $('#driver-status').addEventListener('click',async()=>{try{const r=await api('/v1/driver/access',{method:'POST',body:'{}'});$('#driver-message').textContent=r.eligible?'Your NAV and vehicle checks currently permit driver access.':'Driver access is blocked pending compliance.';}catch{$('#driver-message').textContent='Driver access service is not connected or your account is not cleared.';}});
+async function setDriverAvailability(availability){
+ try{const r=await api('/v1/driver/availability',{method:'POST',body:JSON.stringify({availability})});$('#driver-message').textContent='Driver availability: '+r.driver.availability+'.';}
+ catch{$('#driver-message').textContent='Availability could not be changed. Confirm NAV clearance and that no active trip is assigned.';}
+}
+$('#driver-available')?.addEventListener('click',()=>setDriverAvailability('available'));
+$('#driver-offline')?.addEventListener('click',()=>setDriverAvailability('offline'));
+async function refreshDriverOffers(){
+ const list=$('#driver-offers');list.replaceChildren();$('#driver-message').textContent='Checking NAV clearance and available trip offers…';
+ try{
+  const result=await api('/v1/driver/offers');$('#driver-message').textContent='Availability: '+result.availability+'. '+result.offers.length+' current offer(s).';
+  if(!result.offers.length){const empty=document.createElement('p');empty.className='notice';empty.textContent='No active dispatch offers at the moment.';list.append(empty);return;}
+  for(const offer of result.offers){
+   const card=document.createElement('article');card.className='offer-card';
+   const route=document.createElement('b');route.textContent=(offer.pickup_label||'Pickup')+' → '+(offer.dropoff_label||'Destination');
+   const detail=document.createElement('p');detail.textContent=new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(offer.quoted_fare_minor)/100)+' · '+(Number(offer.distance_m)/1000).toFixed(1)+' km · '+offer.seats_required+' seat(s)';
+   const accept=document.createElement('button');accept.className='primary';accept.type='button';accept.textContent='Accept trip';
+   const decline=document.createElement('button');decline.className='secondary';decline.type='button';decline.textContent='Decline';
+   const respond=async response=>{
+    accept.disabled=true;decline.disabled=true;
+    try{await api('/v1/dispatch/offers/'+offer.id+'/respond',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({response})});$('#driver-message').textContent=response==='accept'?'Trip accepted. Follow the assigned trip instructions.':'Offer declined.';await refreshDriverOffers();}
+    catch(error){$('#driver-message').textContent=error.message==='DRIVER_NOT_AVAILABLE'?'You already have an active trip or are not available.':'This offer is no longer available.';await refreshDriverOffers();}
+   };
+   accept.addEventListener('click',()=>respond('accept'));decline.addEventListener('click',()=>respond('decline'));
+   card.append(route,detail,accept,decline);list.append(card);
+  }
+ }catch{$('#driver-message').textContent='Driver offer inbox is unavailable or your NAV/provider access is not cleared.';}
+}
+$('#refresh-offers')?.addEventListener('click',refreshDriverOffers);
 $('#fleet-status').addEventListener('click',async()=>{try{const r=await api('/v1/fleet/access',{method:'POST',body:'{}'});$('#fleet-message').textContent='Fleet status: '+r.fleet.status;}catch{$('#fleet-message').textContent='Fleet access service is not connected or NAV clearance is missing.';}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});check();
