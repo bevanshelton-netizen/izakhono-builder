@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { authorizeRuntimeRequest, requireCurrentNavProvider, RuntimeGateError, inspectRuntimeAdapters } from "./runtime-contract.mjs";
 import { assertPassengerEligible, quoteFare, transitionTrip } from "./domain.mjs";
+import { eligibleDispatchCandidates } from "./dispatch.mjs";
 
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});
 const fail=(code,status=400)=>json({ok:false,error:code},status);
@@ -235,6 +236,52 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      return rowsOf(await tx.query("select v.id,v.registration_number,v.make,v.model,v.seats,v.verification_status,v.status,v.roadworthy_until,v.insurance_until,v.operating_permit_until from ride_vehicles v join ride_fleets f on f.tenant_id=v.tenant_id and f.id=v.fleet_id where v.tenant_id=$1 and f.id=$2 order by v.registration_number",[context.tenantId,fleet.id]));
     });
     await context.audit({outcome:"fleet_compliance_read",recordCount:records.length});return json({ok:true,records});
+   }
+   const dispatchMatch=path.match(/^\\/api\\/v1\\/ops\\/dispatch\\/([0-9a-f-]{36})\\/offers$/i);
+   if(request.method==="POST"&&dispatchMatch){
+    const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.offers.create",resource:"ride:"+dispatchMatch[1],sensitive:true});
+    if(!["owner","dispatcher"].includes(context.role))throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
+    const policy=await adapters.configuration.getDispatchPolicy({tenantId:context.tenantId,service:"iza_ride"});
+    if(!policy||!Number.isFinite(policy.maxDistanceKm)||policy.maxDistanceKm<=0||!Number.isSafeInteger(policy.offerTtlSeconds)||policy.offerTtlSeconds<10||policy.offerTtlSeconds>300||!Number.isSafeInteger(policy.maxCandidates)||policy.maxCandidates<1||policy.maxCandidates>20)throw new RuntimeGateError("DISPATCH_POLICY_UNAVAILABLE");
+    const created=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+     const trip=rowsOf(await tx.query("select id,status,pickup_lat,pickup_lng from ride_trips where tenant_id=$1 and id=$2 for update",[context.tenantId,dispatchMatch[1]]))[0];
+     if(!trip||!["requested","dispatching"].includes(trip.status))throw new RuntimeGateError("RIDE_NOT_FOUND");
+     const rows=rowsOf(await tx.query(`select d.id,d.vehicle_id,d.availability,a.status account_status,a.identity_status,
+       d.licence_valid_until,d.professional_permit_until,n.nav_provider_id nav_external_id,
+       n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at,
+       v.status vehicle_status,v.verification_status vehicle_verification,v.seats,
+       v.roadworthy_until,v.insurance_until,v.operating_permit_until,
+       loc.latitude,loc.longitude
+       from ride_driver_profiles d
+       join ride_accounts a on a.tenant_id=d.tenant_id and a.id=d.account_id
+       join ride_nav_providers n on n.tenant_id=d.tenant_id and n.id=d.nav_provider_id
+       join ride_vehicles v on v.tenant_id=d.tenant_id and v.id=d.vehicle_id
+       join lateral (select latitude,longitude from ride_location_updates l where l.tenant_id=d.tenant_id and l.driver_profile_id=d.id order by recorded_at desc limit 1) loc on true
+       where d.tenant_id=$1 and d.availability='available' and a.status='active' and a.identity_status='verified'`,[context.tenantId]));
+     const navFresh=[];
+     for(const row of rows){
+      try{await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:row.nav_external_id,now:clock()});navFresh.push(row);}catch{}
+     }
+     const candidates=eligibleDispatchCandidates({drivers:navFresh.map(r=>({
+      id:r.id,vehicle:{id:r.vehicle_id,seats:r.seats,status:r.vehicle_status,verificationStatus:r.vehicle_verification,roadworthyUntil:r.roadworthy_until,insuranceUntil:r.insurance_until,operatingPermitUntil:r.operating_permit_until},
+      nav:{status:r.verification_status,agreementStatus:r.agreement_status,permissions:r.service_permissions,validUntil:r.valid_until,lastCheckedAt:r.last_checked_at},
+      accountStatus:r.account_status,availability:r.availability,identityStatus:r.identity_status,
+      licenceStatus:"valid",licenceValidUntil:r.licence_valid_until,professionalPermitUntil:r.professional_permit_until,
+      location:{lat:Number(r.latitude),lng:Number(r.longitude)}
+     })),pickup:{lat:Number(trip.pickup_lat),lng:Number(trip.pickup_lng)},now:clock(),maxDistanceKm:policy.maxDistanceKm,seatsRequired:1}).slice(0,policy.maxCandidates);
+     await tx.query("update ride_trips set status='dispatching' where tenant_id=$1 and id=$2 and status in ('requested','dispatching')",[context.tenantId,trip.id]);
+     const expiresAt=new Date(clock().getTime()+policy.offerTtlSeconds*1000).toISOString();
+     const offers=[];
+     for(const candidate of candidates){
+      const inserted=rowsOf(await tx.query("insert into ride_dispatch_offers(tenant_id,trip_id,driver_profile_id,vehicle_id,distance_m,status,expires_at) values($1,$2,$3,$4,$5,'offered',$6) on conflict do nothing returning id,driver_profile_id,expires_at",[context.tenantId,trip.id,candidate.driverId,candidate.vehicleId,Math.round(candidate.distanceKm*1000),expiresAt]))[0];
+      if(inserted)offers.push(inserted);
+     }
+     await appendEvent(tx,context.tenantId,trip.id,null,"dispatch.offers_created",{offerCount:offers.length});
+     return offers;
+    });
+    const notifications=await Promise.allSettled(created.map(offer=>adapters.notifications.send({tenantId:context.tenantId,recipientType:"driver_profile",recipientId:offer.driver_profile_id,event:"iza_ride.dispatch_offer",resourceId:offer.id,expiresAt:offer.expires_at})));
+    await context.audit({outcome:"dispatch_offers_created",resourceId:dispatchMatch[1],offerCount:created.length,notificationFailures:notifications.filter(x=>x.status==="rejected").length});
+    return json({ok:true,offersCreated:created.length,expiresAt:created[0]?.expires_at??null});
    }
    if(request.method==="GET"&&path==="/api/v1/ops/dispatch"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.queue.read",resource:"dispatch:queue",sensitive:true});
