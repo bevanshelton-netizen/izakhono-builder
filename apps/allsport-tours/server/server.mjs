@@ -381,13 +381,13 @@ async function customerItinerary(principal,bookingId){
   const r=await pool.query(
     `SELECT b.id,b.booking_reference,b.booking_state,q.quote_reference,q.customer_total,q.currency_code,
             p.public_name,p.package_code,
-            COALESCE(json_agg(json_build_object('component_type',pc.component_type,'description',pc.description,'quantity',pc.quantity)
-              ORDER BY pc.created_at) FILTER (WHERE pc.id IS NOT NULL),'[]'::json) AS components
+            COALESCE(json_agg(json_build_object('description',ql.description,'quantity',ql.quantity,'line_price',ql.line_price,'currency_code',ql.currency_code)
+              ORDER BY ql.created_at) FILTER (WHERE ql.id IS NOT NULL),'[]'::json) AS components
        FROM bookings b
        JOIN customer_enquiries e ON e.id=b.enquiry_id
        JOIN customer_quotes q ON q.id=b.quote_id
        LEFT JOIN travel_packages p ON p.id=b.package_id
-       LEFT JOIN package_components pc ON pc.package_id=p.id
+       LEFT JOIN quote_lines ql ON ql.quote_id=q.id
       WHERE b.id=$1 AND e.principal_id=$2
       GROUP BY b.id,q.id,p.id`,
     [bookingId,principal.id]
