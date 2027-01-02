@@ -45,3 +45,13 @@ The PWA shell is not a live ride-hailing service. No public bookings, driver dis
 - Added tenant-composite NAV-provider foreign keys in migration 0004.
 
 Still required before a live pilot: bind all adapters to real IZAKHONO-owned services; run migrations 0001–0004 in staging; verify iKhokha live merchant credentials and reconciliation; test end-to-end dispatch/payment/settlement; staff and test emergency escalation; verify NODE/HOST release, backup/restore and rollback; and complete South African regulatory, insurance and privacy review. No live service is claimed.
+
+## Further server and passenger-flow work
+
+- Added an owned Node HTTP adapter that serves only the explicit PWA asset allowlist and passes API requests to the injected handler. It requires IZAKHONO runtime adapters at construction and has body-size limits and security headers.
+- Connected the passenger UI to address-based quotes through IZAKHONO-owned place resolution; driver and fleet access buttons now use the implemented POST routes.
+- Added ride class and seat-capacity persistence, with dispatch capacity filtering.
+- Added idempotent iKhokha payment-intent creation with server-side checkout-host allowlisting; verified payment webhooks post gross/refund ledger entries and audit events without accepting client payment claims.
+- Made SOS actions idempotent and retained an explicit `responseStaffed: false` result.
+
+Still required: provide the actual IZAKHONO-owned adapter binding module; mount the HTTP server on the owned HOST/NODE runtime; run migrations 0001–0005 in staging; verify live iKhokha, routing, NAV and FORTRESS integrations; test settlement/reconciliation, backups, restore and rollback; staff emergency escalation; and complete South African regulatory, insurance and privacy review. No live service is claimed.
