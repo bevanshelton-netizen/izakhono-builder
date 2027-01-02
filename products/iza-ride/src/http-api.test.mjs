@@ -9,7 +9,7 @@ function makeAdapters(overrides={}) {
   nav:{getProviderClearance:async()=>({status:"verified",agreementStatus:"signed",permissions:["iza_ride"],validUntil:future,lastCheckedAt:"2027-01-02T11:59:00.000Z"})},
   identity:{getPassengerIdentity:async()=>({status:"verified"})},
   database:{ping:async()=>({healthy:true,evidenceRef:"test"}),query:async()=>({rows:[{id:"acct-1",status:"active",identity_status:"verified"}]}),transaction:async fn=>fn({query:async(sql,params)=>{calls.push(["sql",sql,params]);if(sql.includes("select request_hash"))return {rows:[]};if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("insert into ride_trips"))return {rows:[{id:"ride-1",status:"requested",quoted_fare_minor:"5000",currency:"ZAR",requested_at:"2027-01-02T12:00:00Z"}]};return {rows:[]};}})},
-  routing:{getRoute:async()=>({distanceKm:5,durationMinutes:10})},
+  routing:{getRoute:async()=>({distanceKm:5,durationMinutes:10}),resolvePlace:async({query})=>query==="A"?{lat:-25.7,lng:27.2}:{lat:-25.8,lng:27.3}},
   payments:{createIntent:async()=>({}),verifyWebhook:async()=>({valid:false})},
   safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},
   configuration:{getFarePolicy:async()=>({enabled:true,version:"v1",baseFareMinor:1000,perKmMinor:500,perMinuteMinor:100,minimumFareMinor:2000,surgeMultiplier:1}),getDispatchPolicy:async()=>({maxDistanceKm:15,offerTtlSeconds:30,maxCandidates:5})}
@@ -73,4 +73,13 @@ test("operations dispatch creates expiring offers only for current NAV-cleared c
  });
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/ops/dispatch/00000000-0000-4000-8000-000000000001/offers",{}));
  assert.equal(h.status,200);assert.equal((await h.json()).offersCreated,1);assert.equal(sent.length,1);
+});
+
+test("address quote resolves places through IZAKHONO-owned routing",async()=>{
+ const a=makeAdapters();const h=await createRideApi({adapters:a})(request("/api/v1/rides/quotes",{pickupAddress:"Rustenburg CBD",dropoffAddress:"Waterfall Mall"}));
+ assert.equal(h.status,200);assert.equal((await h.json()).currency,"ZAR");
+});
+test("booking rejects unsupported ride class or capacity",async()=>{
+ const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",rideType:"aircraft",seatsRequired:2},{"idempotency-key":"ride-request-invalid"}));
+ assert.equal(h.status,400);
 });
