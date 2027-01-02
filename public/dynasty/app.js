@@ -1,11 +1,8 @@
 (() => {
   const labels = {
-    overview: "Family overview",
-    assets: "Asset and entity register",
-    continuity: "Family continuity graph",
-    legacy: "Family legacy",
-    governance: "Family governance",
-    security: "FORTRESS security",
+    overview: "Family overview", assets: "Asset and entity register",
+    continuity: "Family continuity graph", legacy: "Family legacy",
+    governance: "Family governance", security: "FORTRESS security",
   };
   const buttons = Array.from(document.querySelectorAll("[data-tab]"));
   const panels = Array.from(document.querySelectorAll(".tab-panel"));
@@ -17,33 +14,63 @@
   }
   buttons.forEach((button) => button.addEventListener("click", () => selectTab(button.dataset.tab)));
 
-  const form = document.getElementById("interest-form");
-  const status = document.getElementById("form-status");
-  if (!form || !status) return;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    status.classList.remove("error");
-    status.textContent = "Sending your request…";
-    const button = form.querySelector("button[type=submit]");
-    button.disabled = true;
-    const values = Object.fromEntries(new FormData(form).entries());
-    values.consent = form.elements.consent.checked;
-    try {
-      const response = await fetch("/api/public/dynasty-interest", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(values),
-        credentials: "same-origin",
-      });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error || "Unable to submit your request.");
-      form.reset();
-      status.textContent = "Thank you. Your private briefing request has been received. Reference: " + data.reference;
-    } catch (error) {
-      status.classList.add("error");
-      status.textContent = error instanceof Error ? error.message : "Unable to submit your request. Please try again later.";
-    } finally {
-      button.disabled = false;
-    }
+  const filters = Array.from(document.querySelectorAll("[data-graph-filter]"));
+  const nodes = Array.from(document.querySelectorAll("[data-graph-node]"));
+  const detail = document.getElementById("graph-detail");
+  filters.forEach((filter) => filter.addEventListener("click", () => {
+    const category = filter.dataset.graphFilter;
+    filters.forEach((item) => {
+      const selected = item === filter;
+      item.classList.toggle("active", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    });
+    nodes.forEach((node) => {
+      node.hidden = category !== "all" && node.dataset.graphNode !== category;
+      node.classList.remove("selected");
+    });
+    if (detail) detail.innerHTML = "<small>FILTER: " + (category === "all" ? "ALL CONNECTIONS" : category.toUpperCase()) + "</small><b>Select a fictional node</b><p>Choose a visible category to inspect its illustrative relationships and review boundary.</p>";
+  }));
+  nodes.forEach((node) => node.addEventListener("click", () => {
+    nodes.forEach((item) => item.classList.toggle("selected", item === node));
+    if (!detail) return;
+    const small = document.createElement("small");
+    small.textContent = "FICTIONAL RELATIONSHIP / " + node.dataset.graphNode.toUpperCase();
+    const heading = document.createElement("b");
+    heading.textContent = node.dataset.nodeTitle;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = node.dataset.nodeDetail;
+    detail.replaceChildren(small, heading, paragraph);
+  }));
+  const dependencyToggle = document.getElementById("dependency-toggle");
+  const dependencyNote = document.getElementById("dependency-note");
+  if (dependencyToggle && dependencyNote) dependencyToggle.addEventListener("click", () => {
+    const enabled = dependencyToggle.getAttribute("aria-pressed") !== "true";
+    dependencyToggle.setAttribute("aria-pressed", String(enabled));
+    dependencyToggle.classList.toggle("active", enabled);
+    dependencyNote.hidden = !enabled;
+    dependencyToggle.textContent = enabled ? "Hide dependencies" : "Show dependencies";
   });
+
+  const runButton = document.getElementById("rehearsal-run");
+  const result = document.getElementById("rehearsal-result");
+  const actions = document.getElementById("rehearsal-actions");
+  if (runButton && result && actions) runButton.addEventListener("click", () => {
+    result.textContent = "Sample rehearsal complete. Three illustrative findings require human review; no authority or appointment has been changed.";
+    const rows = [
+      ["1", "Deputy not recorded for a critical responsibility"],
+      ["2", "Knowledge handover records incomplete"],
+      ["1", "Delegation evidence requires review"],
+    ];
+    actions.replaceChildren(...rows.map(([number, text]) => {
+      const item = document.createElement("span");
+      const count = document.createElement("b");
+      count.textContent = number;
+      item.append(count, document.createTextNode(" " + text));
+      return item;
+    }));
+    runButton.textContent = "Run sample rehearsal again →";
+  });
+
+  // The enquiry form is intentionally disabled in the public demonstration.
+  // Do not attach a submit handler or enable it until the privacy release gates pass.
 })();
