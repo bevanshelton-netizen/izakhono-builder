@@ -109,6 +109,22 @@ CREATE TRIGGER supplier_lifecycle_suspends_portal_access
 AFTER UPDATE OF lifecycle_state ON suppliers
 FOR EACH ROW EXECUTE FUNCTION allsport_suspend_supplier_portal_access();
 
+CREATE FUNCTION allsport_unbind_supplier_contact_on_access_suspension() RETURNS trigger
+LANGUAGE plpgsql AS $supplier_portal_guard$
+BEGIN
+  UPDATE supplier_contacts
+     SET principal_id=NULL,updated_at=now()
+   WHERE supplier_id=NEW.supplier_id AND principal_id=NEW.principal_id;
+  RETURN NEW;
+END;
+$supplier_portal_guard$;
+
+CREATE TRIGGER supplier_portal_access_unbind_contact
+AFTER UPDATE OF access_state ON supplier_principal_access
+FOR EACH ROW
+WHEN (OLD.access_state='ACTIVE' AND NEW.access_state IN ('SUSPENDED','REVOKED'))
+EXECUTE FUNCTION allsport_unbind_supplier_contact_on_access_suspension();
+
 CREATE INDEX idx_supplier_portal_access_supplier
   ON supplier_principal_access(supplier_id,access_state,valid_until);
 
