@@ -18,7 +18,7 @@ const securityHeaders={
  "x-content-type-options":"nosniff",
  "referrer-policy":"strict-origin-when-cross-origin",
  "x-frame-options":"DENY",
- "permissions-policy":"camera=(), microphone=(), geolocation=(), payment=()",
+ "permissions-policy":"camera=(), microphone=(), geolocation=(self), payment=()",
  "content-security-policy":"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'",
 };
 async function requestBody(req,maxBytes=65536){
