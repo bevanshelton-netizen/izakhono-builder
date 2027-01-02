@@ -4,11 +4,12 @@ const TRANSITIONS = Object.freeze({
  accepted:new Set(['driver_arriving','cancelled']), driver_arriving:new Set(['in_progress','cancelled']),
  in_progress:new Set(['completed','disputed']), completed:new Set(['disputed']), cancelled:new Set(), expired:new Set(), disputed:new Set()
 });
+const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 export function assertNavProviderEligible(provider,now=new Date()){
  if(!provider||provider.status!=='verified'||provider.agreementStatus!=='signed')throw new Error('NAV_PROVIDER_NOT_CLEARED');
  if(!Array.isArray(provider.permissions)||!provider.permissions.includes('iza_ride'))throw new Error('NAV_SERVICE_PERMISSION_REQUIRED');
- if(!provider.validUntil||new Date(provider.validUntil).getTime()<=now.getTime())throw new Error('NAV_PROVIDER_CLEARANCE_EXPIRED');
- if(!provider.lastCheckedAt||now.getTime()-new Date(provider.lastCheckedAt).getTime()>300000)throw new Error('NAV_PROVIDER_STATUS_STALE');
+ if(!validTimestamp(provider.validUntil)||Date.parse(provider.validUntil)<=now.getTime())throw new Error('NAV_PROVIDER_CLEARANCE_EXPIRED');
+ if(!validTimestamp(provider.lastCheckedAt)||now.getTime()-Date.parse(provider.lastCheckedAt)>300000||Date.parse(provider.lastCheckedAt)>now.getTime()+30000)throw new Error('NAV_PROVIDER_STATUS_STALE');
  return true;
 }
 export function assertPassengerEligible(passenger){
