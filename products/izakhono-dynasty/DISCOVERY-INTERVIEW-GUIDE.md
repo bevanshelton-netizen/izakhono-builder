@@ -66,11 +66,11 @@ A qualified opportunity scores at least 8/12, includes a budget owner, and has n
 
 Only after the problem and scope are understood, test the indicative founding scopes:
 
-- USD 25,000 — one-family private continuity environment and implementation.
-- USD 75,000 — complex family with multiple entities, responsibilities and adviser relationships.
-- USD 150,000 — family-office-scale or bespoke private deployment with expanded configuration and service.
+- USD 25,000 — one-family private continuity environment and initial implementation.
+- USD 75,000 — complex family with multiple entities, responsibilities and adviser relationships, plus initial implementation.
+- USD 150,000+ — family-office-scale or bespoke private deployment with expanded configuration and service.
 
-These are unvalidated hypotheses. Ask the buyer to explain what would make the scope worth the amount, what feels overpriced, and what evidence is required. Do not anchor the conversation before understanding their current spend and alternatives.
+These are unvalidated initial implementation hypotheses, not annual subscription prices. Any recurring platform, support, stewardship and recovery service must be scoped and priced separately. Ask the buyer to explain what would make the scope worth the amount, what feels overpriced, and what evidence is required. Do not anchor the conversation before understanding their current spend and alternatives.
 
 ## Record after every interview
 
