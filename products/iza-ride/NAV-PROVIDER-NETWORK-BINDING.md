@@ -22,6 +22,8 @@ The provider-network service must be separately identified from authoritative IZ
 
 For an IZA RIDE provider decision, the verified service contract must support:
 
+The returned clearance envelope must include `tenantId` and it must exactly equal the tenant ID supplied in the authenticated lookup. Missing tenant identity or a cross-tenant response is denied locally, even if the provider ID and all other clearance fields match.
+
 - stable provider identity and tenant ownership, matching the provider ID already stored in the tenant-scoped IZA RIDE profile;
 - provider classification appropriate to the actual NAV schema;
 - verified identity and active compliance status;
