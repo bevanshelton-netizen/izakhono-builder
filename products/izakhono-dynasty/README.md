@@ -18,6 +18,7 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - The expanded [US professional channel register](./US-PROFESSIONAL-CHANNEL-REGISTER.md) tracks 35 organisations, their publicly described relevance, official contact routes, fit and approach cautions.
 - The [US Wave 1 tailored outreach pack](./US-WAVE-1-TAILORED-OUTREACH-PACK.md) contains eight individual permission-first drafts. They are prepared but **not sent**.
 - The [buyer conversion and delivery system](./BUYER-CONVERSION-AND-DELIVERY-SYSTEM.md) defines qualification, discovery, paid diagnostic, procurement, security gates, delivery, outcome measures and renewal.
+- The [customer-facing sales experience specification](./CUSTOMER-FACING-SALES-EXPERIENCE.md) defines the premium buyer journey, synthetic Continuity Graph, Stewardship Rehearsal, diagnostic presentation, private-briefing gate and release acceptance criteria.
 - The market execution sequence and named South African target roles are in the [founding market playbook](./FOUNDING-MARKET-EXECUTION-PLAYBOOK.md).
 - The customer-facing proposition is in the [founding offer one-pager](./FOUNDING-OFFER-ONE-PAGER.md).
 - Tailored South African permission-based first-contact drafts are in [outreach messages](./OUTREACH-MESSAGES-AND-INTRODUCTION-REQUESTS.md).
