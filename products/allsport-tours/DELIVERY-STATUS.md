@@ -13,13 +13,17 @@
 - Supplier lifecycle transitions require recorded reasons; VERIFIED requires accepted current evidence; APPROVED/ACTIVE require a current scoped owner approval.
 - Operations workspace and supplier-management workflows documented, including role boundaries, quote controls and supplier portal privacy rules.
 - PostgreSQL CI expanded to apply both migrations and run supplier lifecycle/quote acceptance tests in a disposable database.
+- Customer workspace and GroupPay specifications added, including consent, own-record privacy, secure invitation and traveller-readiness workflows.
+- Migration 003 adds consent history, booking-traveller links, traveller checklist items, hashed group invitations, customer support, fulfilment tasks and dated travel payment schedules.
+- GroupPay funding is ledger-backed: schedule funding must match succeeded iKhokha transaction evidence and a joined group member's contribution; direct funded-amount edits are blocked.
+- Group invitations are bound to an active principal matching the invited email and require recorded group-sharing consent.
 - Database trigger requires ten release gates and a recorded OWNER-role approval before a package can become BOOKABLE; bookable gates cannot be weakened without withdrawing the package.
 - Versioned API contract and data/access model documented.
 - Static source validation workflow passed on the first public-site foundation PR.
 - Customer payment, customer-account activation and bookable inventory remain disabled.
 
 ## Not yet evidenced
-- PostgreSQL migration syntax and semantics for migration 002 are pending the new CI run; migration 001 has passed ephemeral PostgreSQL 15 acceptance.
+- PostgreSQL migration 003 and customer/GroupPay acceptance tests are pending the new CI run; migrations 001 and 002 have passed ephemeral PostgreSQL 15 acceptance.
 - Migration applied through IZAKHONO migration runner.
 - FORTRESS-backed owner bootstrap and role grants provisioned.
 - Native Builder registration/build execution for this application.
