@@ -53,7 +53,7 @@ assert.match(supplierSchema, /CREATE TABLE supplier_rate_cards/);
 assert.match(supplierSchema, /allsport_validate_supplier_transition/);
 assert.match(supplierSchema, /supplier_approval_owner_guard/);
 assert.match(supplierSchema, /lifecycle_change_reason/);
-assert.match(operationsSpec, /server-side least-privilege checks/);
+assert.match(operationsSpec, /application role, organisation\/record scope/);
 assert.match(operationsSpec, /ten release gates/);
 assert.match(supplierSpec, /written ticket\/hospitality rights/);
 assert.match(supplierSpec, /Supplier appointment never means/);
