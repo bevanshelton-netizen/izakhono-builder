@@ -420,8 +420,10 @@ const server=http.createServer(async(req,res)=>{
     }
     return send(res,404,{ok:false,error:"not_found",request_id:id},id);
   }catch(error){
-    const status=Number(error.status||500);
-    const code=error.code|| (status>=500?"INTERNAL_ERROR":"REQUEST_REJECTED");
+    const databaseErrors={"23514":[409,"CONSTRAINT_REJECTED"],"23503":[422,"REFERENCE_NOT_FOUND"],"23505":[409,"CONFLICT"],"22P02":[400,"INVALID_VALUE"],"23502":[400,"VALIDATION_ERROR"]};
+    const databaseFailure=databaseErrors[error.code];
+    const status=Number(error.status||databaseFailure?.[0]||500);
+    const code=error.status?error.code:(databaseFailure?.[1]||(status>=500?"INTERNAL_ERROR":"REQUEST_REJECTED"));
     if(status>=500)process.stderr.write(JSON.stringify({event:"allsport.api.error",request_id:id,code})+"\n");
     return send(res,status,{ok:false,error:code,request_id:id},id);
   }
