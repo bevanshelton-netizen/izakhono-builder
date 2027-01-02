@@ -52,11 +52,11 @@ node --test products/izakhono-dynasty/src/public-interest.test.mjs
 
 | Edition | Test price |
 |---|---:|
-| Dynasty Private | USD 25,000 |
-| Dynasty Executive | USD 75,000 |
-| Dynasty Family Office | USD 150,000 |
+| Dynasty Private | USD 25,000 initial implementation hypothesis |
+| Dynasty Executive | USD 75,000 initial implementation hypothesis |
+| Dynasty Family Office | USD 150,000+ bespoke implementation hypothesis |
 
-Prices are interview stimuli, not published offers or quotes. Final pricing depends on scope, security assurance, legal structure, integrations, service levels and willingness-to-pay evidence.
+These are initial implementation/founding-scope hypotheses, not annual subscriptions, published offers or quotes. Any recurring annual platform, stewardship, support and recovery service must be priced separately after cost and buyer validation. Final pricing depends on scope, security assurance, legal structure, integrations, service levels and willingness-to-pay evidence.
 
 ## Pilot success criteria
 
