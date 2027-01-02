@@ -68,7 +68,7 @@ async function quoteFor(context,adapters,body,now=new Date()){
  const bookingFeeMinor=Number.isSafeInteger(policy.bookingFeeMinor)&&policy.bookingFeeMinor>=0?policy.bookingFeeMinor:0;
  return {currency:"ZAR",amountMinor:fare.amountMinor+bookingFeeMinor,baseFareMinor:fare.amountMinor,bookingFeeMinor,route:{distanceKm:route.distanceKm,durationMinutes:route.durationMinutes},pricingVersion:policy.version,rideType,seatsRequired,expiresAt:new Date(now.getTime()+120000).toISOString(),pickup,dropoff,pickupLabel:pickupLabel.trim(),dropoffLabel:dropoffLabel.trim()};
 }
-async function driverProfile(tx,tenantId,subjectId){
+async function driverProfile(tx,tenantId,subjectId,lock=false){
  return rowsOf(await tx.query(`select d.id,d.account_id,d.nav_provider_id,d.vehicle_id,d.availability,
  n.nav_provider_id as nav_external_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at,
  a.status as account_status,a.identity_status,v.status as vehicle_status,v.verification_status as vehicle_verification,
@@ -76,7 +76,7 @@ async function driverProfile(tx,tenantId,subjectId){
  from ride_driver_profiles d join ride_accounts a on a.tenant_id=d.tenant_id and a.id=d.account_id
  join ride_nav_providers n on n.tenant_id=d.tenant_id and n.id=d.nav_provider_id
  left join ride_vehicles v on v.tenant_id=d.tenant_id and v.id=d.vehicle_id
- where d.tenant_id=$1 and a.fortress_subject_id=$2 for share of d,a,n`,[tenantId,subjectId]))[0]??null;
+ where d.tenant_id=$1 and a.fortress_subject_id=$2 ${lock?"for update of d":"for share of d,a,n"}`,[tenantId,subjectId]))[0]??null;
 }
 function navClearance(profile){return {status:profile.verification_status,agreementStatus:profile.agreement_status,permissions:profile.service_permissions,validUntil:profile.valid_until,lastCheckedAt:profile.last_checked_at};}
 function dateExpiry(value){
@@ -241,9 +241,11 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.offer.respond",resource:"dispatch-offer:"+offerMatch[1]});const key=requireIdempotency(request);
     if(!["accept","decline"].includes(body.response))throw new RuntimeGateError("INVALID_RIDE_INPUT");
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{offerId:offerMatch[1],response:body.response},async()=>{
-     const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
+     const p=await driverProfile(tx,context.tenantId,context.subjectId,true);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
      if(!["available","offered"].includes(p.availability))throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
+     const activeTrip=rowsOf(await tx.query("select id from ride_trips where tenant_id=$1 and driver_profile_id=$2 and status in ('accepted','driver_arriving','in_progress') for update",[context.tenantId,p.id]))[0];
+     if(activeTrip)throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
      const offer=rowsOf(await tx.query("select o.id,o.trip_id,o.driver_profile_id,o.status,o.expires_at,t.status trip_status from ride_dispatch_offers o join ride_trips t on t.tenant_id=o.tenant_id and t.id=o.trip_id where o.tenant_id=$1 and o.id=$2 for update of o,t",[context.tenantId,offerMatch[1]]))[0];
      if(!offer||offer.driver_profile_id!==p.id||offer.status!=="offered"||new Date(offer.expires_at)<=clock()||offer.trip_status!=="dispatching")throw new RuntimeGateError("OFFER_NOT_AVAILABLE");
      const updated=rowsOf(await tx.query("update ride_dispatch_offers set status=$3,responded_at=now() where tenant_id=$1 and id=$2 and status='offered' returning id,status",[context.tenantId,offer.id,body.response==="accept"?"accepted":"declined"]))[0];
@@ -331,7 +333,8 @@ export function createRideApi({adapters,clock=()=>new Date()}){
        join ride_nav_providers n on n.tenant_id=d.tenant_id and n.id=d.nav_provider_id
        join ride_vehicles v on v.tenant_id=d.tenant_id and v.id=d.vehicle_id
        join lateral (select latitude,longitude from ride_location_updates l where l.tenant_id=d.tenant_id and l.driver_profile_id=d.id order by recorded_at desc limit 1) loc on true
-       where d.tenant_id=$1 and d.availability='available' and a.status='active' and a.identity_status='verified'`,[context.tenantId]));
+       where d.tenant_id=$1 and d.availability='available' and a.status='active' and a.identity_status='verified'
+       and not exists (select 1 from ride_trips active where active.tenant_id=d.tenant_id and active.driver_profile_id=d.id and active.status in ('accepted','driver_arriving','in_progress'))`,[context.tenantId]));
      const navFresh=[];
      for(const row of rows){
       try{await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:row.nav_external_id,now:clock()});navFresh.push(row);}catch{}
