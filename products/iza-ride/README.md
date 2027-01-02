@@ -49,3 +49,9 @@ A generated UI, passing unit tests or a preview URL is not proof of production r
 ## Server API
 
 The authenticated server handler is implemented in `src/http-api.mjs`. It requires FORTRESS, NAV, identity, PostgreSQL, routing, payment, safety, notification and fare/dispatch configuration adapters. Tenant and actor context are transaction-local and server-derived. Migration 0004 strengthens NAV provider foreign-key isolation across tenants. The handler must be mounted on IZAKHONO-owned HOST/NODE only after real adapter binding and independent release verification.
+
+## Runtime and HTTP adapter
+
+`server.mjs` provides an owned Node HTTP adapter for the mobile PWA and authenticated API. It serves a strict asset allowlist, forwards API requests to `createRideApi`, and requires the actual IZAKHONO-native adapters to be injected by the owned HOST/NODE runtime. It does not bundle external hosting or payment credentials.
+
+The current database migration chain is 0001–0005. CI applies the full ordered chain to disposable PostgreSQL 16 and runs the tenant RLS acceptance test using a non-superuser role.
