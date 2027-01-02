@@ -1,10 +1,10 @@
 -- Acceptance checks for migration 003. Run only against disposable CI PostgreSQL.
 \set ON_ERROR_STOP on
 
-INSERT INTO app_principals (id, fortress_subject_id, display_name)
+INSERT INTO app_principals (id, fortress_subject_id, display_name, email_normalized)
 VALUES
- ('31000000-0000-4000-8000-000000000001','ci:group-owner','Group CI Owner'),
- ('31000000-0000-4000-8000-000000000002','ci:group-customer','Group CI Customer'),
+ ('31000000-0000-4000-8000-000000000001','ci:group-owner','Group CI Owner',NULL),
+ ('31000000-0000-4000-8000-000000000002','ci:group-customer','Group CI Customer','group-customer@example.invalid'),
  ('31000000-0000-4000-8000-000000000003','ci:group-invitee','Group CI Invitee','invitee@example.invalid');
 
 INSERT INTO principal_roles (principal_id, role_id)
@@ -18,6 +18,14 @@ INSERT INTO customer_consents (
  '32000000-0000-4000-8000-000000000001',
  '31000000-0000-4000-8000-000000000002',
  'SERVICE_PROCESSING','GRANTED','privacy-v1','CUSTOMER_PORTAL'
+);
+
+INSERT INTO customer_consents (
+ id, principal_id, purpose_key, consent_state, privacy_notice_version, capture_source
+) VALUES (
+ '32000000-0000-4000-8000-000000000002',
+ '31000000-0000-4000-8000-000000000003',
+ 'GROUP_SHARING','GRANTED','privacy-v1','CUSTOMER_PORTAL'
 );
 
 INSERT INTO trip_groups (
