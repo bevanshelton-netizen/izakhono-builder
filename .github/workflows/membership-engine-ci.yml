@@ -1,0 +1,36 @@
+name: IZAKHONO Membership Engine CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - "products/izakhono-membership-engine/**"
+      - "products/edu-build-campus/membership-tenant/**"
+      - ".github/workflows/membership-engine-ci.yml"
+  push:
+    branches:
+      - "build/izakhono-membership-directory-engine"
+    paths:
+      - "products/izakhono-membership-engine/**"
+      - ".github/workflows/membership-engine-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  membership-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run domain and service tests
+        working-directory: products/izakhono-membership-engine
+        run: npm test
+      - name: Validate EDU-BUILD test tenant contract
+        if: ${{ hashFiles('products/edu-build-campus/membership-tenant/tenant.test.mjs') != '' }}
+        working-directory: products/edu-build-campus/membership-tenant
+        run: node --test tenant.test.mjs

@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "1.0",
+  "tenant": {
+    "slug": "edu-build-institute-shelton-campuses",
+    "legalDisplayName": "EDU-BUILD INSTITUTE SHELTON CAMPUSES",
+    "displayName": "EDU-BUILD INSTITUTE SHELTON CAMPUSES",
+    "institutionType": "online-first-education-institution",
+    "status": "test-configuration",
+    "independentBrand": true,
+    "dataIsolation": {
+      "separateTenant": true,
+      "separateStudentRecords": true,
+      "separateStaffRecords": true,
+      "separatePartnerRecords": true,
+      "publicStudentDirectory": false
+    }
+  },
+  "brand": {
+    "logoAsset": null,
+    "primaryColor": "#14243A",
+    "secondaryColor": "#FFFFFF",
+    "accentColor": "#C5A15A",
+    "fontFamily": "system-ui",
+    "note": "Initial design tokens for the test tenant; confirm against EDU-BUILD's approved brand assets before public release."
+  },
+  "contact": {
+    "publicEmail": "info@edubuildshelton.org.za",
+    "phone": null,
+    "physicalAddress": null
+  },
+  "operatingModel": {
+    "deliveryMode": "online-first",
+    "onlineLearning": true,
+    "aiTutor": true,
+    "nationalWorkplacePartnerNetwork": true,
+    "workplaceExperience": {
+      "requiresApprovedPartner": true,
+      "requiresSupervision": true,
+      "requiresEvidenceLogbook": true,
+      "assessmentByAuthorisedPersonnel": true
+    },
+    "physicalFacilitiesAssumption": false
+  },
+  "memberCategories": [
+    {
+      "key": "applicant",
+      "label": "Applicant",
+      "accessModel": "application-status-only",
+      "directoryVisibility": "private",
+      "billingSource": "none"
+    },
+    {
+      "key": "student",
+      "label": "Registered Student",
+      "accessModel": "verified-active-enrolment",
+      "directoryVisibility": "private",
+      "billingSource": "edu-build-student-finance"
+    },
+    {
+      "key": "staff",
+      "label": "Academic and Administrative Staff",
+      "accessModel": "institution-assigned-role",
+      "directoryVisibility": "private",
+      "billingSource": "none"
+    },
+    {
+      "key": "workplace-partner",
+      "label": "Approved Workplace Partner",
+      "accessModel": "institution-verified-partner",
+      "directoryVisibility": "public-approved-profile-only",
+      "billingSource": "none"
+    },
+    {
+      "key": "alumnus",
+      "label": "Alumnus",
+      "accessModel": "institution-verified-alumni-status",
+      "directoryVisibility": "private-by-default",
+      "billingSource": "none"
+    }
+  ],
+  "monetisation": {
+    "genericMembershipSubscriptionsEnabled": false,
+    "tuitionManagedByMembershipEngine": false,
+    "studentFinanceSystem": "edu-build-campus",
+    "paymentProvider": "ikhokha",
+    "paymentAuthority": "edu-build-student-finance",
+    "paidDirectoryListingsEnabled": false,
+    "featuredPartnerPlacementEnabled": false,
+    "advertisingEnabled": false,
+    "note": "Do not enable commercial monetisation until EDU-BUILD explicitly approves its institutional fee and sponsorship policies."
+  },
+  "publicationGates": {
+    "programmeCatalogueSource": "edu-build-campus-regulatory-publication-gates",
+    "requirePublicationEvidence": true,
+    "requireProgrammeSpecificApprovalWhereApplicable": true,
+    "studentDirectoryPublic": false,
+    "workplacePartnerDirectoryRequiresConsent": true,
+    "workplacePartnerDirectoryRequiresInstitutionalApproval": true
+  },
+  "integrations": {
+    "identity": "izakhono-fortress",
+    "membershipEngine": "izakhono-membership-engine",
+    "academicSystem": "edu-build-campus",
+    "payments": "izakhono-pay-ikhokha",
+    "provisioning": "izakhono-provisioner",
+    "database": "izakhono-owned-postgresql",
+    "privateDocuments": "izakhono-owned-private-object-storage",
+    "academicSystemProjectId": "tzjnhmrvqbisiegpgxcg",
+    "academicSystemStatus": "inactive",
+    "studentDataOwnership": "edu-build-campus-only"
+  },
+  "deployment": {
+    "environment": "test",
+    "publiclyAccessible": false,
+    "domain": null,
+    "provisioningStatus": "tenant-record-created-owner-claim-pending",
+    "productionReady": false,
+    "databaseProject": "IZAKHONO WebStart",
+    "membershipApiStatus": "deployed-awaiting-verified-institutional-email-claim",
+    "adminConsoleStatus": "deployed-passwordless-magic-link-awaiting-institutional-mailbox-use",
+    "campusIntegrationStatus": "deferred-project-inactive",
+    "previewPubliclyAccessible": true,
+    "partnerPortalStatus": "deployed-awaiting-approved-partner-claim"
+  },
+  "preview": {
+    "status": "deployed-static-preview",
+    "publicUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-institute-shelton-campuses",
+    "renderer": "IZAKHONO WebStart",
+    "rendererVersion": 31,
+    "containsApplicationIntake": false,
+    "containsStudentAuthentication": false,
+    "containsStudentRecords": false,
+    "membershipApiUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?membership_api=1",
+    "directoryApiAction": "public_listings",
+    "directoryIsLiveReadOnly": true,
+    "adminConsoleUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-admin",
+    "partnerPortalUrl": "https://yfawrenhudjomhnglfhq.supabase.co/functions/v1/webstart-site?slug=edu-build-partner-portal"
+  },
+  "membershipEngineSettings": {
+    "membershipSubscriptionsEnabled": false,
+    "allowedMemberCategories": [
+      "workplace-partner"
+    ],
+    "publicDirectoryEnabled": true,
+    "publicStudentDirectory": false,
+    "publicListingMemberCategories": [
+      "workplace-partner"
+    ],
+    "institutionAdminEmail": "info@edubuildshelton.org.za",
+    "adminClaimRequiresVerifiedEmail": true,
+    "adminClaimRole": "tenant_admin",
+    "adminClaimAllowedOnce": true,
+    "campusOwnedMemberCategories": [
+      "applicant",
+      "student",
+      "staff",
+      "alumnus"
+    ],
+    "campusSystemProjectId": "tzjnhmrvqbisiegpgxcg",
+    "campusSystemStatus": "inactive",
+    "studentDataOwnership": "edu-build-campus-only",
+    "membershipEngineStudentRecordsAllowed": false,
+    "partnerSelfServiceEnabled": true,
+    "memberClaimRequiresVerifiedEmail": true,
+    "partnerListingSubmissionRequiresConsentReference": true
+  },
+  "databaseTenantId": "7089b2d0-be09-4c18-b316-54aefcaf8d83"
+}

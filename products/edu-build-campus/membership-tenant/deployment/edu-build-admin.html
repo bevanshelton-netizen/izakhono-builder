@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>EDU-BUILD Institutional Administration</title>
+<style>:root{--navy:#14243a;--gold:#c5a15a;--ink:#202b37;--muted:#687481;--line:#e1e4e5;--paper:#f4f3ef;--white:#fff}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}.topbar{height:72px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1120px)/2));border-bottom:3px solid var(--gold)}.brand{font-weight:900;letter-spacing:.13em;font-size:14px}.brand span{display:block;font-size:9px;color:#d7c59d;letter-spacing:.22em}.signed-user{font-size:11px;color:#e4d8bd}.shell{max-width:1120px;margin:42px auto;padding:0 22px}.panel{background:var(--white);border:1px solid var(--line);padding:30px;margin-bottom:24px;box-shadow:0 8px 30px #14243a0a}.login-panel{max-width:560px;margin:8vh auto;padding:38px}.eyebrow{font-size:10px;letter-spacing:.18em;color:#9a773b;font-weight:900;margin:0 0 12px}h1,h2{font-family:Georgia,serif;font-weight:500;color:var(--navy);line-height:1.12;margin:0 0 14px}h1{font-size:clamp(34px,5vw,52px)}h1 em{color:#a47d3c;font-style:normal}h2{font-size:28px}.intro{color:var(--muted);max-width:700px;margin:0 0 24px}.fine,.muted{font-size:12px;color:var(--muted)}label{display:block;font-size:11px;font-weight:800;color:var(--navy);margin:0 0 6px}input,select,textarea{width:100%;border:1px solid #d8dcde;background:#fff;padding:12px 13px;font:inherit;font-size:13px;color:var(--ink);border-radius:2px}input:focus,select:focus,textarea:focus{outline:2px solid #c5a15a66;border-color:var(--gold)}button{border:0;border-radius:2px;padding:12px 18px;font:700 11px system-ui;letter-spacing:.08em;cursor:pointer}.primary{background:var(--navy);color:#fff}.primary:hover{background:#203a5a}.quiet{background:#ece8df;color:var(--navy)}.login-panel .primary{width:100%;margin-top:18px}.message{font-size:12px;color:#5e6a74;min-height:20px;margin:14px 0}.message.error{color:#a2382d}.message.success{color:#2d7052}.welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:24px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}.metric{background:#fff;border:1px solid var(--line);padding:20px}.metric strong{display:block;font:32px Georgia,serif;color:var(--navy)}.metric span{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}.tabs{display:flex;gap:8px;margin:0 0 14px}.tab{background:#e9e7e1;color:#52606b}.tab.active{background:var(--navy);color:#fff}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.tag{font-size:9px;font-weight:900;letter-spacing:.12em;color:#89692f;border:1px solid #d8c79f;padding:7px 9px}.member-create,.partner-create{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end;background:#f8f7f4;border:1px solid var(--line);padding:18px;margin:22px 0}.partner-create{grid-template-columns:1fr 1fr 1fr}.partner-create .wide{grid-column:1/-1}.partner-create .consent{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-weight:600}.consent input{width:auto}.records{display:grid;gap:10px}.record{display:flex;align-items:center;justify-content:space-between;gap:20px;border:1px solid var(--line);padding:15px 17px;background:#fff}.record strong{display:block;color:var(--navy);font-size:13px}.record small{display:block;color:var(--muted);font-size:10px}.record-actions{display:flex;gap:7px;flex-shrink:0}.record-actions button{padding:9px 12px}.approve{background:#e6f1ea;color:#2b6749}.reject{background:#f7e9e7;color:#9a3d32}.empty{padding:22px;border:1px dashed #cbd0d0;color:var(--muted);font-size:12px}.footer{text-align:center;color:#87919a;font-size:10px;padding:22px}.hidden{display:none!important}@media(max-width:760px){.shell{margin:22px auto}.panel{padding:20px}.login-panel{margin:4vh auto;padding:25px}.metrics{grid-template-columns:repeat(2,1fr)}.member-create,.partner-create{grid-template-columns:1fr}.partner-create .wide,.partner-create .consent{grid-column:auto}.record{align-items:flex-start;flex-direction:column}.record-actions{width:100%}.welcome{align-items:flex-start}.welcome .quiet{margin-top:8px}}</style>
+<script defer>const SUPA="https://yfawrenhudjomhnglfhq.supabase.co";
+const PUBLIC_KEY="sb_publishable_3KY--8Y_uuKEdfdumC2txg__OWTRo2p";
+const TENANT_ID="7089b2d0-be09-4c18-b316-54aefcaf8d83";
+const ADMIN_EMAIL="info@edubuildshelton.org.za";
+const API=SUPA+"/functions/v1/webstart-site?membership_api=1";
+const $=id=>document.getElementById(id);
+let token=sessionStorage.getItem("edu_build_admin_access")||"";
+let members=[],listings=[],summary=null;
+
+function message(id,text,type=""){const el=$(id);el.textContent=text;el.className="message "+type}
+async function sendSignInLink(){
+  message("login-message","Sending a one-time sign-in link…");
+  $("send-link").disabled=true;
+  try{
+    const redirectTo=window.location.href.split("#")[0];
+    const endpoint=new URL(SUPA+"/auth/v1/otp");
+    endpoint.searchParams.set("redirect_to",redirectTo);
+    const response=await fetch(endpoint,{method:"POST",headers:{apikey:PUBLIC_KEY,"content-type":"application/json"},body:JSON.stringify({email:ADMIN_EMAIL,create_user:true})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.msg||data.message||data.error_description||"The sign-in link could not be sent. Check the Auth email and redirect configuration.");
+    message("login-message","A one-time sign-in link has been requested for "+ADMIN_EMAIL+". Check that mailbox and open the link on this same device.","success");
+  }catch(error){message("login-message",error.message||"Sign-in failed.","error")}
+  finally{$("send-link").disabled=false}
+}
+
+async function api(action,payload={}){
+  const response=await fetch(API,{method:"POST",headers:{apikey:PUBLIC_KEY,authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({action,tenant_id:TENANT_ID,payload})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"The institutional service rejected the request.");
+  return data.result;
+}
+async function bootstrap(){
+  try{
+    try{summary=await api("tenant.summary")}
+    catch(error){
+      if(!String(error.message).includes("DENIED"))throw error;
+      await api("tenant.claim");
+      summary=await api("tenant.summary");
+    }
+    $("login-panel").hidden=true;
+    $("dashboard").hidden=false;
+    $("signed-user").textContent=ADMIN_EMAIL;
+    await refreshAll();
+  }catch(error){
+    sessionStorage.removeItem("edu_build_admin_access");token="";
+    $("login-panel").hidden=false;$("dashboard").hidden=true;
+    message("login-message",error.message||"This account is not authorised for EDU-BUILD administration.","error");
+  }
+}
+async function refreshAll(){
+  try{
+    [summary,members,listings]=await Promise.all([api("tenant.summary"),api("members.list"),api("listings.list")]);
+    renderMetrics();renderMembers();renderPartners();message("dashboard-message","Institutional records refreshed.","success");
+  }catch(error){message("dashboard-message",error.message||"Unable to refresh institutional records.","error")}
+}
+function metric(label,value){const card=document.createElement("div");card.className="metric";const n=document.createElement("strong");n.textContent=String(value??0);const l=document.createElement("span");l.textContent=label;card.append(n,l);return card}
+function renderMetrics(){const box=$("metrics");box.replaceChildren();const c=summary?.counts||{};box.append(metric("Partner records",c.members),metric("Active partners",c.activeMembers),metric("Pending approval",c.pendingMembers),metric("Public listings",c.publicListings))}
+function record(title,sub,actions=[]){const row=document.createElement("div");row.className="record";const info=document.createElement("div");const strong=document.createElement("strong");strong.textContent=title;const small=document.createElement("small");small.textContent=sub;info.append(strong,small);row.append(info);if(actions.length){const controls=document.createElement("div");controls.className="record-actions";for(const a of actions){const b=document.createElement("button");b.textContent=a.label;b.className=a.className||"quiet";b.addEventListener("click",a.run);controls.append(b)}row.append(controls)}return row}
+function renderMembers(){
+  const box=$("members-list");box.replaceChildren();
+  if(!members.length){const e=document.createElement("div");e.className="empty";e.textContent="No members have been enrolled yet.";box.append(e);return}
+  for(const m of members){const category=m.profile?.memberCategory||"member";const actions=[];if(m.status==="pending")actions.push({label:"Approve",className:"approve",run:()=>approveMember(m.id)});box.append(record(m.displayName||"Unnamed member",m.email+" · "+category+" · "+m.status,actions))}
+  const owners=$("partner-owner");const current=owners.value;owners.replaceChildren(new Option("Select an approved workplace partner",""));
+  for(const m of members){if(m.status==="active"&&m.profile?.memberCategory==="workplace-partner")owners.add(new Option(m.displayName+" · "+m.email,m.id))}
+  owners.value=current;
+}
+function renderPartners(){
+  const box=$("partners-list");box.replaceChildren();
+  if(!listings.length){const e=document.createElement("div");e.className="empty";e.textContent="No workplace partner listings have been submitted.";box.append(e);return}
+  for(const l of listings){const actions=[];if(l.moderationStatus==="pending")actions.push({label:"Approve",className:"approve",run:()=>moderateListing(l.id,"approved")},{label:"Reject",className:"reject",run:()=>moderateListing(l.id,"rejected")});box.append(record(l.name,(l.category||"Partner")+" · "+l.moderationStatus+" · "+l.visibility,actions))}
+}
+async function enrollMember(){
+  const display_name=$("member-name").value.trim(),email=$("member-email").value.trim(),member_category=$("member-category").value;
+  if(!display_name||!email){message("dashboard-message","Enter the member's name and email.","error");return}
+  try{await api("member.enroll",{display_name,email,member_category,privacy_notice_version:"edu-build-privacy-v1"});$("member-name").value="";$("member-email").value="";message("dashboard-message","Member enrolled as pending approval.","success");await refreshAll()}
+  catch(error){message("dashboard-message",error.message,"error")}
+}
+async function approveMember(member_id){try{await api("member.approve",{member_id});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
+async function createPartner(){
+  const owner_member_id=$("partner-owner").value,name=$("partner-name").value.trim(),category=$("partner-category").value.trim(),summary=$("partner-summary").value.trim(),directory_consent=$("partner-consent").checked;
+  const city=$("partner-city").value.trim(),province=$("partner-province").value.trim();
+  const email=$("partner-public-email").value.trim(),phone=$("partner-public-phone").value.trim(),website=$("partner-website").value.trim();
+  const consentReference=$("partner-consent-reference").value.trim();
+  if(!owner_member_id||!name||!directory_consent||!consentReference||(!email&&!phone&&!website)){message("dashboard-message","Select an active partner, enter its public details, record the signed consent reference and confirm express consent.","error");return}
+  const location={city,province,display:[city,province].filter(Boolean).join(", ")};
+  const contact={email,phone,website};
+  try{
+    await api("listing.create",{owner_member_id,name,category,summary,location,contact,directory_consent,attributes:{consentVersion:"edu-build-directory-consent-v1",consentReference}});
+    ["partner-name","partner-category","partner-summary","partner-city","partner-province","partner-public-email","partner-public-phone","partner-website","partner-consent-reference"].forEach(id=>$(id).value="");
+    $("partner-consent").checked=false;message("dashboard-message","Partner listing submitted for institutional moderation.","success");await refreshAll()
+  }catch(error){message("dashboard-message",error.message,"error")}
+}
+async function moderateListing(listing_id,decision){try{await api("listing.moderate",{listing_id,decision});await refreshAll()}catch(error){message("dashboard-message",error.message,"error")}}
+async function signOut(){try{if(token)await fetch(SUPA+"/auth/v1/logout",{method:"POST",headers:{apikey:PUBLIC_KEY,authorization:"Bearer "+token}})}catch{}sessionStorage.removeItem("edu_build_admin_access");token="";window.location.hash="";window.location.reload()}
+function showTab(tab){
+  $("members-panel").hidden=tab!=="members";$("partners-panel").hidden=tab!=="partners";
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+}
+$("send-link").addEventListener("click",sendSignInLink);
+$("sign-out").addEventListener("click",signOut);
+$("enrol-member").addEventListener("click",enrollMember);
+$("create-partner").addEventListener("click",createPartner);
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+const fragment=new URLSearchParams(window.location.hash.slice(1));
+const incoming=fragment.get("access_token");
+if(incoming){token=incoming;sessionStorage.setItem("edu_build_admin_access",token);history.replaceState(null,"",window.location.pathname+window.location.search)}
+if(token)bootstrap();
+</script>
+</head>
+<body>
+<header class="topbar"><div class="brand">EDU-BUILD <span>INSTITUTIONAL ADMINISTRATION</span></div><div id="signed-user" class="signed-user"></div></header>
+<main class="shell">
+<section id="login-panel" class="panel login-panel">
+<p class="eyebrow">FORTRESS SECURE ACCESS</p>
+<h1>Institutional <em>administrator.</em></h1>
+<p class="intro">Sign in using the institution's verified mailbox. No password is requested on this page. A one-time sign-in link will be sent to the official EDU-BUILD address.</p>
+<label for="admin-email">Institutional email</label>
+<input id="admin-email" type="email" value="info@edubuildshelton.org.za" readonly>
+<button id="send-link" class="primary">Send secure sign-in link</button>
+<p id="login-message" class="message" role="status" aria-live="polite">The first administrator claim is restricted to this verified institutional mailbox.</p>
+<p class="fine">The one-time claim grants the tenant administrator role, activates the test tenant and records an audit event. Other email addresses are denied.</p>
+</section>
+<section id="dashboard" hidden>
+<div class="welcome"><div><p class="eyebrow">EDU-BUILD · CONTROL CENTRE</p><h1>Institutional <em>overview.</em></h1><p class="intro">Manage workplace-partner directory records only. Applicant, student, staff and alumni records remain in EDU-BUILD Digital Campus and are not copied into this directory engine.</p></div><button id="sign-out" class="quiet">Sign out</button></div>
+<div id="dashboard-message" class="message" role="status" aria-live="polite"></div>
+<div class="metrics" id="metrics"></div>
+<nav class="tabs"><button data-tab="members" class="tab active">Members</button><button data-tab="partners" class="tab">Workplace partners</button></nav>
+<section id="members-panel" class="panel">
+<div class="section-head"><div><p class="eyebrow">MEMBER REGISTER</p><h2>Approved workplace partner register</h2></div><span class="tag">PRIVATE RECORDS</span></div>
+<p class="muted">This register contains workplace-partner contact records only. Student, applicant, staff and alumni records remain in the separate EDU-BUILD Digital Campus.</p>
+<div class="member-create">
+<div><label for="member-name">Partner contact name</label><input id="member-name" autocomplete="name" placeholder="Member full name"></div>
+<div><label for="member-email">Partner contact email</label><input id="member-email" type="email" autocomplete="email" placeholder="member@example.org"></div>
+<div><label for="member-category">Member category</label><select id="member-category"><option value="workplace-partner">Workplace partner</option></select></div>
+<button id="enrol-member" class="primary">Add member</button>
+</div>
+<div id="members-list" class="records"></div>
+</section>
+<section id="partners-panel" class="panel" hidden>
+<div class="section-head"><div><p class="eyebrow">APPROVED WORKPLACE PARTNERS</p><h2>Partner directory</h2></div><span class="tag">CONSENT + MODERATION</span></div>
+<p class="muted">Only active workplace-partner members can be listed. Publication requires express partner consent and institutional moderation. Student profiles cannot be published.</p>
+<div class="partner-create">
+<div><label for="partner-owner">Active workplace partner</label><select id="partner-owner"><option value="">Select an approved workplace partner</option></select></div>
+<div><label for="partner-name">Organisation / listing name</label><input id="partner-name" placeholder="Organisation name"></div>
+<div><label for="partner-category">Service category</label><input id="partner-category" placeholder="e.g. Hospitality, Engineering"></div>
+<div><label for="partner-city">City / town</label><input id="partner-city" placeholder="Rustenburg"></div>
+<div><label for="partner-province">Province</label><input id="partner-province" placeholder="North West"></div>
+<div><label for="partner-public-email">Public contact email</label><input id="partner-public-email" type="email" placeholder="contact@example.org"></div>
+<div><label for="partner-public-phone">Public contact phone</label><input id="partner-public-phone" type="tel" placeholder="+27"></div>
+<div><label for="partner-website">Website</label><input id="partner-website" type="url" placeholder="https://example.org"></div>
+<div class="wide"><label for="partner-summary">Public description</label><textarea id="partner-summary" rows="3" placeholder="Short description approved for public display"></textarea></div>
+<div class="wide"><label for="partner-consent-reference">Consent record reference</label><input id="partner-consent-reference" placeholder="Reference to signed partner consent record"></div>
+<label class="consent"><input id="partner-consent" type="checkbox"> I confirm the partner expressly consented to public display of the organisation, description, location and contact details above.</label>
+<button id="create-partner" class="primary">Submit listing for moderation</button>
+</div>
+<div id="partners-list" class="records"></div>
+</section>
+<footer class="footer">IZAKHONO WebStart · FORTRESS authenticated · Tenant-isolated administration</footer>
+</section>
+</main>
+</body>
+</html>
