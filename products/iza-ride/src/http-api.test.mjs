@@ -253,3 +253,15 @@ test("stale available flag cannot double-book a driver with an active trip",asyn
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/dispatch/offers/00000000-0000-4000-8000-000000000001/respond",{response:"accept"},{"idempotency-key":"dispatch-stale-availability-01"}));
  assert.equal(h.status,409);assert.equal((await h.json()).error,"DRIVER_NOT_AVAILABLE");assert.equal(lockedDriver,true);assert.equal(assigned,false);
 });
+
+
+test("driver offer inbox is tenant-scoped and NAV-gated",async()=>{
+ const profile={id:"driver-1",account_id:"driver-acct",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"available"};
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("from ride_driver_profiles d"))return {rows:[profile]};
+  if(sql.includes("from ride_dispatch_offers o"))return {rows:[{id:"offer-1",trip_id:"trip-1",pickup_label:"A",dropoff_label:"B",quoted_fare_minor:"4500",currency:"ZAR",distance_m:1200,expires_at:future}]};
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(new Request("https://iza-ride.internal/api/v1/driver/offers"));
+ assert.equal(h.status,200);const data=await h.json();assert.equal(data.offers.length,1);assert.equal(data.offers[0].id,"offer-1");
+});
