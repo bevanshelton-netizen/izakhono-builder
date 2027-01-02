@@ -377,6 +377,46 @@ const server=http.createServer(async(req,res)=>{
       await authenticate(req,"packages:read");
       return send(res,200,{ok:true,...await listPackages(url)},id);
     }
+    if(req.method==="GET"&&url.pathname==="/api/v1/ops/approvals"){
+      await authenticate(req,"approvals:read");
+      return send(res,200,{ok:true,...await listApprovals()},id);
+    }
+    const supplierTransition=url.pathname.match(/^\/api\/v1\/ops\/suppliers\/([0-9a-f-]{36})\/transition$/i);
+    if(req.method==="POST"&&supplierTransition){
+      const actor=await authenticate(req,"suppliers:transition");
+      const supplier=await transitionSupplier(req,actor,id,supplierTransition[1]);
+      return send(res,200,{ok:true,supplier},id);
+    }
+    const supplierApproval=url.pathname.match(/^\/api\/v1\/ops\/suppliers\/([0-9a-f-]{36})\/approvals$/i);
+    if(req.method==="POST"&&supplierApproval){
+      const actor=await authenticate(req,"suppliers:read");
+      const approval=await approveSupplierScope(req,actor,id,supplierApproval[1]);
+      return send(res,201,{ok:true,approval},id);
+    }
+    const ticketReview=url.pathname.match(/^\/api\/v1\/ops\/ticket-rights\/([0-9a-f-]{36})\/review$/i);
+    if(req.method==="POST"&&ticketReview){
+      const actor=await authenticate(req,"ticket-rights:verify");
+      const right=await reviewTicketRight(req,actor,id,ticketReview[1]);
+      return send(res,200,{ok:true,ticket_right:right},id);
+    }
+    const packageGate=url.pathname.match(/^\/api\/v1\/ops\/packages\/([0-9a-f-]{36})\/gates\/([a-z_]+)$/i);
+    if(req.method==="POST"&&packageGate){
+      const actor=await authenticate(req,"packages:gates:write");
+      const gate=await reviewPackageGate(req,actor,id,packageGate[1],packageGate[2]);
+      return send(res,200,{ok:true,gate},id);
+    }
+    const packageRelease=url.pathname.match(/^\/api\/v1\/ops\/packages\/([0-9a-f-]{36})\/release$/i);
+    if(req.method==="POST"&&packageRelease){
+      const actor=await authenticate(req,"packages:read");
+      const packageRecord=await releasePackage(req,actor,id,packageRelease[1]);
+      return send(res,200,{ok:true,package:packageRecord},id);
+    }
+    const packageWithdraw=url.pathname.match(/^\/api\/v1\/ops\/packages\/([0-9a-f-]{36})\/withdraw$/i);
+    if(req.method==="POST"&&packageWithdraw){
+      const actor=await authenticate(req,"packages:read");
+      const packageRecord=await withdrawPackage(actor,id,packageWithdraw[1]);
+      return send(res,200,{ok:true,package:packageRecord},id);
+    }
     return send(res,404,{ok:false,error:"not_found",request_id:id},id);
   }catch(error){
     const status=Number(error.status||500);
