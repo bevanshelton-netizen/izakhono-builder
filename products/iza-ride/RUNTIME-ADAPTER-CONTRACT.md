@@ -73,3 +73,8 @@ The database ping must prove the application role is non-superuser, has no `BYPA
 
 
 The least-privilege database role bootstrap is in ops/create-app-role.sql. It grants only the table operations used by the API, with append-only event, ledger, location and audit tables restricted to SELECT/INSERT. It deliberately creates a NOSUPERUSER NOBYPASSRLS role and embeds no password. Follow ops/README.md to apply it and configure authentication through the IZAKHONO secret store.
+
+
+## NAV provider-network binding boundary
+
+See [NAV-PROVIDER-NETWORK-BINDING.md](./NAV-PROVIDER-NETWORK-BINDING.md). The separate IZAKHONO NAV voice-navigation engine provides routing, place search and map tiles; it is not the provider-management registry and must not be used to satisfy `nav.getProviderClearance`. The IZA RIDE provider-network adapter remains an injected, unverified contract until the authoritative provider service and its real API are identified. Provider access remains fail-closed in the absence of that binding.
