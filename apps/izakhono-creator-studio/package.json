@@ -1,0 +1,14 @@
+{
+  "name": "izakhono-creator-studio",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "npm run check && node --test",
+    "check": "node --check server.js && node --check auth.mjs && node --check auth-ui.js && node --check generator.mjs && node --check api/session.js && node --check api/generate.js && node --check api/health.js"
+  }
+}

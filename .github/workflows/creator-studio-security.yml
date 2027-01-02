@@ -1,0 +1,33 @@
+name: IZAKHONO Creator Studio Security
+
+on:
+  pull_request:
+    paths:
+      - 'apps/izakhono-creator-studio/**'
+      - '.github/workflows/creator-studio-security.yml'
+      - 'scripts/architecture/check-node01-identity.py'
+      - 'architecture/NODE01-IDENTITY-STANDARD.md'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/izakhono-creator-studio/**'
+      - '.github/workflows/creator-studio-security.yml'
+      - 'scripts/architecture/check-node01-identity.py'
+      - 'architecture/NODE01-IDENTITY-STANDARD.md'
+
+permissions:
+  contents: read
+
+jobs:
+  owner-auth-and-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check NODE01 software identity invariant
+        run: python3 scripts/architecture/check-node01-identity.py
+      - name: Check and test Creator Studio
+        working-directory: apps/izakhono-creator-studio
+        run: npm test

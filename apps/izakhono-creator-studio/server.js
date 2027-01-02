@@ -1,29 +1,104 @@
-import http from 'node:http';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseJsonBody, verifyOwnerRequest } from "./auth.mjs";
+import { generateCampaign } from "./generator.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
-const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
-const readBody = req => new Promise((resolve, reject) => { let raw=''; req.on('data', c => raw += c); req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch (e) { reject(e); } }); req.on('error', reject); });
 
-const server = http.createServer(async (req, res) => {
-  try {
-    if (req.url === '/api/health') return json(res, 200, { ok:true, service:'izakhono-creator-studio', controlPlane:'IZAKHONO PROVISIONER', deploymentModel:'owned-first', version:'1.0.0' });
-    if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
-      res.writeHead(200, { 'content-type':'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(root,'index.html')));
+function json(res, status, body) {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    pragma: "no-cache",
+    "x-content-type-options": "nosniff",
+    vary: "Authorization"
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function readRequestBody(req, maxBytes = 16384) {
+  const declared = Number(req.headers["content-length"] || 0);
+  if (declared > maxBytes) {
+    for await (const _chunk of req) { /* drain without buffering */ }
+    return { ok: false, status: 413, code: "payload_too_large" };
+  }
+  const chunks = [];
+  let size = 0;
+  let tooLarge = false;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) {
+      tooLarge = true;
+      chunks.length = 0;
+    } else if (!tooLarge) {
+      chunks.push(chunk);
     }
-    if (req.method === 'POST' && req.url === '/api/generate') {
-      const body = await readBody(req); const b = String(body.brief || '').trim();
-      if (!b) return json(res, 400, { error:'An instruction or question is required.' });
-      const mode = body.mode || 'campaign'; const lower = b.toLowerCase();
-      if (mode === 'view') return json(res, 200, { ok:true, mode:'view', engine:'IZAKHONO CEO Command Centre', title:"IZAKHONO's View", answer:'Make IZAKHONO the operating system around the opportunity, not another isolated app. Prioritize the smallest revenue-producing workflow, connect payment + customer capture + delivery, then instrument it before adding more features.', priorities:['1. Define the business outcome and one primary customer action.','2. Build the shortest end-to-end workflow that can produce that outcome.','3. Connect owned IZAKHONO infrastructure first; keep external services replaceable.','4. Add payment, CRM/lead capture and WhatsApp where relevant.','5. Measure conversion and repurpose successful outputs automatically.'], recommendedAction:`EXECUTE: ${b}`, workflow:['decide','plan','build','connect','measure','improve'] });
-      const school=/school|uniform|matric|learner/.test(lower); const lead=/lead|quote|enquir|book|contact/.test(lower); const product=/product|launch|sell|offer|store|catalogue/.test(lower);
-      const title=school?'School Uniform Campaign 2027':product?'Product Launch Campaign':lead?'Lead Generation Campaign':'Brand Growth Campaign'; const cta=school?'REQUEST THE 2027 SCHOOL UNIFORM CATALOGUE':lead?'REQUEST A QUOTE ON WHATSAPP':'START YOUR CAMPAIGN TODAY'; const headline=school?'Dress the future. Order your 2027 school uniforms now.':product?'Turn your next launch into a campaign people can act on.':'Build attention. Build trust. Build the business.';
-      return json(res,200,{ok:true,mode:'campaign',engine:'IZAKHONO Creator Engine v1',title,audience:school?'Schools, principals, procurement teams, parents and learners':'Prospects who value quality, African relevance and dependable delivery',headline,cta,copy:`IZAKHONO turns one clear idea into a connected commercial campaign. ${b}. Make the message clear, the offer compelling and the next action simple.`,assets:{video:`15–30s vertical ad\nOpening → benefit → proof → offer → ${cta}`,image:`Premium commercial visual direction; authentic African context; strong subject focus; mobile-first composition.`,landing:`Hero: ${headline}\nProof: quality • reliability • African relevance\nPrimary CTA: ${cta}`,whatsapp:`Greeting → qualification → need → catalogue/quote → order handoff`,social:'Hook → benefit → proof → CTA → channel variants',seo:`${title} | IZAKHONO`},workflow:['brief','plan','write','design','produce','approve','distribute','measure','repurpose'],channels:body.channels || ['Instagram','Facebook','WhatsApp','Web']});
+  }
+  if (tooLarge) return { ok: false, status: 413, code: "payload_too_large" };
+  return parseJsonBody(Buffer.concat(chunks).toString("utf8"), maxBytes);
+}
+
+export function createServer({ verifyOwner = verifyOwnerRequest } = {}) {
+  return http.createServer(async (req, res) => {
+    try {
+      const pathname = new URL(req.url || "/", "http://localhost").pathname;
+      if (req.method === "GET" && pathname === "/api/health") {
+        return json(res, 200, {
+          ok: true,
+          service: "izakhono-creator-studio",
+          process: "healthy",
+          dependencyCheck: "not_performed",
+          version: "1.1.0"
+        });
+      }
+      if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+        res.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        return res.end(fs.readFileSync(path.join(root, "index.html")));
+      }
+      if (req.method === "GET" && (pathname === "/auth-config.js" || pathname === "/auth-ui.js")) {
+        const file = path.join(root, pathname.slice(1));
+        res.writeHead(200, {
+          "content-type": "text/javascript; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        return res.end(fs.readFileSync(file));
+      }
+      if (pathname !== "/api/session" && pathname !== "/api/generate") {
+        return json(res, 404, { ok: false, error: "not_found" });
+      }
+      if (req.method !== "POST") return json(res, 405, { ok: false, error: "method_not_allowed" });
+      if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+        return json(res, 415, { ok: false, error: "content_type_required" });
+      }
+
+      const parsed = await readRequestBody(req, pathname === "/api/session" ? 8192 : 16384);
+      if (!parsed.ok) return json(res, parsed.status, { ok: false, error: parsed.code });
+
+      const auth = await verifyOwner({
+        authorization: req.headers.authorization || "",
+        claimToken: pathname === "/api/session" ? parsed.value.claim_token || "" : ""
+      });
+      if (!auth.ok) return json(res, auth.status, { ok: false, error: auth.code });
+
+      if (pathname === "/api/session") return json(res, 200, { ok: true, owner: auth.owner });
+      const generated = generateCampaign(parsed.value);
+      return json(res, generated.status, generated.body);
+    } catch {
+      return json(res, 500, { ok: false, error: "internal_error" });
     }
-    return json(res, 404, { error:'Not found' });
-  } catch (e) { return json(res, 500, { error:'Server error' }); }
-});
-server.listen(port, '0.0.0.0', () => console.log(`IZAKHONO Creator Studio listening on ${port}`));
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  createServer().listen(port, "0.0.0.0", () => {
+    process.stdout.write("IZAKHONO Creator Studio listening on " + port + "\n");
+  });
+}
