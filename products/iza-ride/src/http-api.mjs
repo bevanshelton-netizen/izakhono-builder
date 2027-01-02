@@ -16,7 +16,7 @@ const statusCode=code=>({
  FORTRESS_AUTHENTICATION_REQUIRED:401,FORTRESS_ACCESS_DENIED:403,FORTRESS_UNAVAILABLE:503,
  IZA_RIDE_RUNTIME_INCOMPLETE:503,NAV_UNAVAILABLE:503,NAV_PROVIDER_NOT_CLEARED:403,
  PASSENGER_IDENTITY_NOT_VERIFIED:403,DRIVER_IDENTITY_NOT_VERIFIED:403,
- RIDE_NOT_FOUND:404,DRIVER_PROFILE_NOT_FOUND:404,FLEET_NOT_FOUND:404,OFFER_NOT_AVAILABLE:409,
+ RIDE_NOT_FOUND:404,DRIVER_PROFILE_NOT_FOUND:404,FLEET_NOT_FOUND:404,FLEET_NOT_CLEARED:403,OFFER_NOT_AVAILABLE:409,
  IDEMPOTENCY_KEY_REQUIRED:400,IDEMPOTENCY_KEY_REUSED:409,IDEMPOTENCY_REQUEST_IN_PROGRESS:409,
  INVALID_TRIP_TRANSITION:409,QUOTE_ACCEPTANCE_REQUIRED:409,QUOTE_EXPIRED:409,INVALID_RIDE_INPUT:400,ROUTE_UNAVAILABLE:503,FARE_POLICY_UNAVAILABLE:503,
  DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404,PAYMENT_STATE_CONFLICT:409,PAYMENT_CONFIGURATION_UNAVAILABLE:503,PAYMENT_INTENT_INVALID:502,PAYMENT_INTENT_ALREADY_EXISTS:409,SAFETY_INCIDENT_RECORD_FAILED:503
@@ -220,8 +220,8 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="POST"&&path==="/api/v1/fleet/access"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.access",resource:"fleet"});
     const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
-     const fleet=rowsOf(await tx.query("select f.id,f.status,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
-     if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});return {id:fleet.id,status:fleet.status};
+     const fleet=rowsOf(await tx.query("select f.id,f.status,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at,a.status account_status,a.identity_status from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
+     if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");if(fleet.status!=="active"||fleet.account_status!=="active"||fleet.identity_status!=="verified")throw new RuntimeGateError("FLEET_NOT_CLEARED");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});return {id:fleet.id,status:fleet.status};
     });
     await context.audit({outcome:"fleet_access_checked",fleetId:result.id});return json({ok:true,fleet:result});
    }
@@ -294,7 +294,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.compliance.read",resource:"fleet:compliance",sensitive:true});
     const records=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const fleet=rowsOf(await tx.query("select f.id,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
-     if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});
+     if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");if(fleet.status!=="active"||fleet.account_status!=="active"||fleet.identity_status!=="verified")throw new RuntimeGateError("FLEET_NOT_CLEARED");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});
      return rowsOf(await tx.query("select v.id,v.registration_number,v.make,v.model,v.seats,v.verification_status,v.status,v.roadworthy_until,v.insurance_until,v.operating_permit_until from ride_vehicles v join ride_fleets f on f.tenant_id=v.tenant_id and f.id=v.fleet_id where v.tenant_id=$1 and f.id=$2 order by v.registration_number",[context.tenantId,fleet.id]));
     });
     await context.audit({outcome:"fleet_compliance_read",recordCount:records.length});return json({ok:true,records});
