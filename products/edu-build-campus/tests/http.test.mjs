@@ -279,6 +279,46 @@ test('admissions intake stays closed until privacy and transactional services ar
   assert.match((await response.json()).error, /not open yet/);
 });
 
+test('JSON endpoints reject lookalike media types while accepting JSON with charset parameters', async () => {
+  let limited = 0;
+  let created = 0;
+  const f = makeApi({
+    admissionsEnabled: true,
+    privacyNoticeVersion: 'approved-v1',
+    services: {
+      async rateLimit() { limited += 1; return { allowed: true }; },
+      async createApplication() { created += 1; return { reference: 'APP-TEST-JSON' }; },
+    },
+  });
+  const body = JSON.stringify({
+    applicant_name: 'Applicant One',
+    applicant_email: 'applicant@example.invalid',
+    programme_code: 'SC-001',
+    intake_code: '2027-01',
+    consent: true,
+    privacy_notice_version: 'approved-v1',
+  });
+  for (const contentType of ['application/jsonp', 'application/jsonx', 'text/application/json']) {
+    const response = await f.handle(new Request(API + '/applications', {
+      method: 'POST',
+      headers: { 'content-type': contentType, origin: 'https://campus.invalid', 'idempotency-key': 'request-json-01' },
+      body,
+    }));
+    assert.equal(response.status, 415, contentType);
+  }
+  assert.equal(limited, 0);
+  assert.equal(created, 0);
+
+  const accepted = await f.handle(new Request(API + '/applications', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json; charset=utf-8', origin: 'https://campus.invalid', 'idempotency-key': 'request-json-02' },
+    body,
+  }));
+  assert.equal(accepted.status, 201);
+  assert.equal(limited, 1);
+  assert.equal(created, 1);
+});
+
 test('enabled admissions requires same-origin, current privacy acknowledgement and idempotency', async () => {
   let created = 0;
   let limited = 0;
