@@ -78,3 +78,8 @@ The least-privilege database role bootstrap is in ops/create-app-role.sql. It gr
 ## NAV provider-network binding boundary
 
 See [NAV-PROVIDER-NETWORK-BINDING.md](./NAV-PROVIDER-NETWORK-BINDING.md). The separate IZAKHONO NAV voice-navigation engine provides routing, place search and map tiles; it is not the provider-management registry and must not be used to satisfy `nav.getProviderClearance`. The IZA RIDE provider-network adapter remains an injected, unverified contract until the authoritative provider service and its real API are identified. Provider access remains fail-closed in the absence of that binding.
+
+
+## NAV clearance tenant binding
+
+The injected `nav.getProviderClearance({ tenantId, providerId })` adapter must return a clearance envelope containing the exact same `tenantId` and `providerId` requested. IZA RIDE independently checks both values before considering provider type, identity, compliance, suspension, agreement, evidence, service permission, expiry or freshness. A missing tenant field or cross-tenant result is denied. This is a local adapter contract requirement, not a claim that a live NAV API has been discovered or connected.
