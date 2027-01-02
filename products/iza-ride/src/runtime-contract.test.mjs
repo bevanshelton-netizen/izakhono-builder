@@ -7,7 +7,7 @@ function adapters(overrides = {}) {
   nav:{getProviderClearance:async()=>({status:"verified",agreementStatus:"signed",permissions:["iza_ride"],validUntil:"2027-12-31T23:59:59.000Z",lastCheckedAt:"2027-01-02T11:59:00.000Z"})},
   identity:{getPassengerIdentity:async()=>({status:"verified"})},
   database:{ping:async()=>({healthy:true,evidenceRef:"db-check-1"}),transaction:async fn=>fn({})},
-  routing:{getRoute:async()=>({})},payments:{createIntent:async()=>({}),verifyWebhook:async()=>({})},
+  routing:{getRoute:async()=>({}),resolvePlace:async()=>({lat:-25.7,lng:27.2})},payments:{createIntent:async()=>({}),verifyWebhook:async()=>({})},
   safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},configuration:{getFarePolicy:async()=>({}),getDispatchPolicy:async()=>({})}
  };
  const merged={...value,...overrides};
