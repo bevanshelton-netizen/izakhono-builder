@@ -63,7 +63,7 @@ export async function requireCurrentNavProvider({ adapters, tenantId, providerId
     || c.agreementStatus !== "signed" || typeof c.agreementRef !== "string" || !c.agreementRef.trim()
     || typeof c.evidenceRef !== "string" || !c.evidenceRef.trim()
     || !Array.isArray(c.permissions) || !c.permissions.includes("iza_ride")
-    || !validTimestamp(c.validUntil) || Date.parse(c.validUntil) <= now.getTime()
+    || !validTimestamp(c.validUntil, true) || Date.parse(c.validUntil) <= now.getTime()
     || !validTimestamp(c.lastCheckedAt) || now.getTime() - Date.parse(c.lastCheckedAt) > 300000 || Date.parse(c.lastCheckedAt) > now.getTime() + 30000) {
     throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
   }
