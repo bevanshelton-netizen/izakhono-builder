@@ -5,7 +5,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [
   html, css, js, operationsHtml, operationsCss, operationsJs,
   apiServer, apiFortress, apiAccess, apiAccessTests, apiFortressTests, apiPackage, apiDocker,
-  manifestText, serviceWorker, customerHtml, partnerHtml, portalCss, brandMark,
+  manifestText, serviceWorker, customerHtml, customerJs, partnerHtml, portalCss, brandMark,
   profileText, projectText, schema, supplierSchema, customerSchema,
   apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
 ] = await Promise.all([
@@ -25,6 +25,7 @@ const [
   read("./manifest.webmanifest"),
   read("./service-worker.js"),
   read("./customer.html"),
+  read("./customer.js"),
   read("./partner.html"),
   read("./portal.css"),
   read("./assets/allsport-mark.svg"),
@@ -87,6 +88,10 @@ assert.match(operationsJs, /__Host-izakhono_csrf/);
 assert.match(operationsJs, /api\/v1\/ops\/approvals/);
 assert.match(customerHtml, /Customer access will open after IZAKHONO FORTRESS identity/);
 assert.match(customerHtml, /passport, visa, insurance/);
+assert.match(customerHtml, /customer-live-workspace/);
+assert.match(customerJs, /api\/v1\/customer\/bookings/);
+assert.match(customerJs, /api\/v1\/groups\//);
+assert.match(customerJs, /View traveller readiness/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
 assert.match(portalCss, /@media\(max-width:700px\)/);
 assert.match(brandMark, /<svg/);
@@ -96,6 +101,9 @@ assert.match(apiServer, /supplier\.scope\.approved/);
 assert.match(apiServer, /package\.released\.bookable/);
 assert.match(apiServer, /assertGateReviewer/);
 assert.match(apiServer, /package\.withdrawn\.for_review/);
+assert.match(apiServer, /customerEnquiries/);
+assert.match(apiServer, /groupContributions/);
+assert.match(apiServer, /customerReadiness/);
 assert.match(apiServer, /owner_approval/);
 assert.match(apiServer, /assertCsrf/);
 assert.match(apiFortress, /fortress_identity_unavailable/);
