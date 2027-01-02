@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { planPrioritySchedule } from './priority-scheduler.mjs';
+
+const pool = JSON.parse(fs.readFileSync(new URL('../infra/runtime-fabric/runtime-pool.target.json', import.meta.url), 'utf8'));
+assert.equal(pool.target.initialLogicalSlots, 50);
+assert.equal(pool.target.maximumLogicalSlots, null);
+assert.equal(pool.reservations.ownerInteractiveSlots, 2);
+assert.equal(pool.reservations.controlPlaneAndSecuritySlots, 2);
+assert.equal(pool.expansion.allowAutomaticPurchase, false);
+assert.equal(pool.expansion.allowUnapprovedExternalCapacity, false);
+assert.equal(pool.externalFallback, 'disabled');
+assert.equal(pool.status, 'design-target-not-provisioned');
 
 const plan = (input) => planPrioritySchedule(input);
 
