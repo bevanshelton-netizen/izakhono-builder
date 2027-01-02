@@ -4,7 +4,7 @@
   "slug": "allsport-tours",
   "operator": "IZAKHONO AFRICA (PTY) LTD",
   "trading_name": "ALLSPORT TOURS",
-  "project_status": "BUILT_SOURCE_PREVIEW_PENDING_VALIDATION",
+  "project_status": "PREMIUM_SOURCE_AND_INTERFACE_PREVIEWS_PENDING_VALIDATION",
   "build_context": "apps/allsport-tours",
   "entrypoint": "index.html",
   "runtime": {
@@ -15,22 +15,59 @@
     "public_route": "NOT_YET_VERIFIED"
   },
   "services": {
-    "hosting": {"provider": "IZAKHONO HOST", "activation": "evidence-gated"},
-    "database": {"provider": "IZAKHONO PostgreSQL", "required_for_public_preview": false, "required_for_operations": true},
-    "object_storage": {"provider": "IZAKHONO-owned MinIO-compatible storage", "required_for_public_preview": false, "required_for_traveller_documents": true},
-    "cache_and_jobs": {"provider": "IZAKHONO Valkey", "required_for_public_preview": false},
-    "edge_and_tls": {"provider": "IZAKHONO EDGE / Caddy", "activation": "evidence-gated"},
-    "dns": {"provider": "IZAKHONO authoritative DNS", "activation": "evidence-gated"},
-    "identity_and_policy": {"provider": "FORTRESS / GUARDIAN", "activation": "required_before_customer_accounts"},
-    "payments": {"provider": "iKhokha", "enabled": false, "reason": "Merchant/API/webhook/refund/reconciliation acceptance pending"},
-    "email": {"provider": "IZAKHONO MAIL", "activation": "evidence-gated"}
+    "hosting": {
+      "provider": "IZAKHONO HOST",
+      "activation": "evidence-gated"
+    },
+    "database": {
+      "provider": "IZAKHONO PostgreSQL",
+      "required_for_public_preview": false,
+      "required_for_operations": true
+    },
+    "object_storage": {
+      "provider": "IZAKHONO-owned MinIO-compatible storage",
+      "required_for_public_preview": false,
+      "required_for_traveller_documents": true
+    },
+    "cache_and_jobs": {
+      "provider": "IZAKHONO Valkey",
+      "required_for_public_preview": false
+    },
+    "edge_and_tls": {
+      "provider": "IZAKHONO EDGE / Caddy",
+      "activation": "evidence-gated"
+    },
+    "dns": {
+      "provider": "IZAKHONO authoritative DNS",
+      "activation": "evidence-gated"
+    },
+    "identity_and_policy": {
+      "provider": "FORTRESS / GUARDIAN",
+      "activation": "required_before_customer_accounts"
+    },
+    "payments": {
+      "provider": "iKhokha",
+      "enabled": false,
+      "reason": "Merchant/API/webhook/refund/reconciliation acceptance pending"
+    },
+    "email": {
+      "provider": "IZAKHONO MAIL",
+      "activation": "evidence-gated"
+    }
   },
   "delivery": {
     "preview_required": true,
     "custom_domain_required_for_live": true,
     "rollback_required": true,
     "backup_and_restore_evidence_required": true,
-    "public_live_requires_end_to_end_acceptance": true
+    "public_live_requires_end_to_end_acceptance": true,
+    "experience_surfaces": [
+      "public_brand_experience",
+      "operations_centre_preview",
+      "customer_workspace_preview",
+      "supplier_workspace_preview"
+    ],
+    "interface_activation": "PREVIEW_ONLY_FORTRESS_AND_API_ACCEPTANCE_REQUIRED"
   },
   "external_dependencies": [],
   "commercial_guardrails": {
