@@ -42,5 +42,8 @@ jobs:
             echo "Applying $migration"
             psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f "$migration"
           done
-          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -c "CREATE ROLE iza_ride_test LOGIN PASSWORD 'test-only'; GRANT USAGE ON SCHEMA public TO iza_ride_test; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO iza_ride_test; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO iza_ride_test;"
-          PGPASSWORD=test-only psql -h localhost -U iza_ride_test -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/tests/tenant_rls_acceptance.sql
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -c "CREATE ROLE iza_ride_rls_test LOGIN PASSWORD 'test-only'; GRANT USAGE ON SCHEMA public TO iza_ride_rls_test; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO iza_ride_rls_test; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO iza_ride_rls_test;"
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/ops/create-app-role.sql
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -c "ALTER ROLE iza_ride_app PASSWORD 'app-test-only';"
+          PGPASSWORD=app-test-only psql -h localhost -U iza_ride_app -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/tests/app_role_acceptance.sql
+          PGPASSWORD=test-only psql -h localhost -U iza_ride_rls_test -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/tests/tenant_rls_acceptance.sql
