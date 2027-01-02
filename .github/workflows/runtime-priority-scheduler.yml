@@ -12,6 +12,7 @@ on:
       - 'autonomy/runtime-inventory-version-ledger.test.mjs'
       - 'autonomy/runtime-execution-receipts.mjs'
       - 'autonomy/runtime-execution-receipts.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-EXECUTION-RECEIPTS.md'
       - 'infra/runtime-fabric/RUNTIME-FLEET-CAPACITY.md'
       - 'autonomy/runtime-capacity-attestation.mjs'
       - 'autonomy/runtime-capacity-attestation.test.mjs'
