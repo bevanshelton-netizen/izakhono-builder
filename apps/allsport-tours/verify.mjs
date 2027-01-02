@@ -5,7 +5,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [
   html, css, js, operationsHtml, operationsCss, operationsJs,
   apiServer, apiFortress, apiAccess, apiAccessTests, apiFortressTests, apiPackage, apiDocker,
-  customerHtml, partnerHtml, portalCss, brandMark,
+  manifestText, serviceWorker, customerHtml, partnerHtml, portalCss, brandMark,
   profileText, projectText, schema, supplierSchema, customerSchema,
   apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
 ] = await Promise.all([
@@ -22,6 +22,8 @@ const [
   read("./server/fortress.test.mjs"),
   read("./server/package.json"),
   read("./server/Dockerfile"),
+  read("./manifest.webmanifest"),
+  read("./service-worker.js"),
   read("./customer.html"),
   read("./partner.html"),
   read("./portal.css"),
@@ -46,7 +48,8 @@ assert.match(html, /Skip to content/);
 assert.match(html, /ALLSPORT TOURS — More Than the Match/);
 assert.match(html, /id="collections"/);
 assert.match(html, /id="sports"/);
-assert.match(html, /id="experience"/);\nassert.match(html, /rel="manifest"/);
+assert.match(html, /id="experience"/);
+assert.match(html, /rel="manifest"/);
 assert.match(html, /not currently taking bookings or payments/);
 assert.match(html, /href="\.\/styles\.css"/);
 assert.match(html, /src="\.\/app\.js"/);
@@ -58,17 +61,21 @@ assert.match(css, /prefers-reduced-motion/);
 assert.match(js, /aria-expanded/);
 assert.match(js, /is-open/);
 assert.match(js, /navigator\.clipboard\.writeText/);
-assert.match(js, /This is a non-binding planning brief only/);\nassert.match(js, /serviceWorker.register/);\nassert.match(serviceWorker, /url.pathname.includes("\/api\/")/);\nassert.match(serviceWorker, /allsport-public-shell-v1/);\nassert.equal(JSON.parse(manifestText).display, "standalone");
+assert.match(js, /This is a non-binding planning brief only/);
+assert.match(js, /serviceWorker\.register/);
+assert.match(serviceWorker, /url\.pathname\.includes\("\/api\/"\)/);
+assert.match(serviceWorker, /allsport-public-shell-v1/);
+assert.equal(JSON.parse(manifestText).display, "standalone");
 assert.match(operationsHtml, /OPERATIONS CENTRE/);
 assert.match(operationsHtml, /DESIGN PREVIEW · NO LIVE DATA/);
 assert.match(operationsHtml, /Identity integration pending/);
 assert.match(operationsHtml, /PAYMENTS DISABLED/);
 assert.match(operationsHtml, /customer\.html/);
 assert.match(operationsHtml, /partner\.html/);
+assert.match(operationsHtml, /data-metric="active_groups"/);
 assert.match(operationsCss, /@media\(max-width:760px\)/);
 assert.match(operationsJs, /IntersectionObserver/);
 assert.match(operationsJs, /api\/v1\/ops\/overview/);
-assert.match(operationsHtml, /data-metric="active_groups"/);
 assert.match(customerHtml, /Customer access will open after IZAKHONO FORTRESS identity/);
 assert.match(customerHtml, /passport, visa, insurance/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
@@ -85,7 +92,10 @@ assert.match(apiAccessTests, /operations administrator cannot grant itself owner
 assert.match(apiFortressTests, /FORTRESS tenant mismatch is denied/);
 assert.equal(JSON.parse(apiPackage).dependencies.pg, "8.16.3");
 assert.match(apiDocker, /USER node/);
-assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);\nfor (const sport of ["Football","Rugby","Cricket","Tennis","Motorsport","Athletics","Swimming","Basketball","Netball","Golf","Hockey","Cycling","Volleyball","Combat sports"]) assert.ok(profile.sports.includes(sport));\nassert.match(html, /data-sport="Volleyball"/);\nassert.match(html, /data-sport="Combat sports"/);
+assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);
+for (const sport of ["Football","Rugby","Cricket","Tennis","Motorsport","Athletics","Swimming","Basketball","Netball","Golf","Hockey","Cycling","Volleyball","Combat sports"]) assert.ok(profile.sports.includes(sport));
+assert.match(html, /data-sport="Volleyball"/);
+assert.match(html, /data-sport="Combat sports"/);
 assert.equal(profile.launch_state, "PRE_LAUNCH_PREVIEW");
 assert.equal(project.runtime.target, "IZAKHONO HOST");
 assert.equal(project.runtime.logical_software_identity, "NODE01");
@@ -120,4 +130,4 @@ assert.match(customerSpec, /cross-customer/);
 assert.match(groupSpec, /Customer contributions are trip-specific liabilities/);
 assert.match(groupSpec, /payment collection is disabled/);
 
-console.log("ALLSPORT TOURS premium experience and source checks passed.");
+console.log("ALLSPORT TOURS premium experience, PWA, API and source checks passed.");
