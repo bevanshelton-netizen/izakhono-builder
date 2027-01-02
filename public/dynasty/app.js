@@ -2,6 +2,7 @@
   const labels = {
     overview: "Family overview",
     assets: "Asset and entity register",
+    continuity: "Family continuity graph",
     legacy: "Family legacy",
     governance: "Family governance",
     security: "FORTRESS security",
