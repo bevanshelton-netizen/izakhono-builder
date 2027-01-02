@@ -1,7 +1,7 @@
 # ALLSPORT TOURS — Delivery Status
 
 **Last updated:** 2027-01-02  
-**Current status:** PREMIUM PUBLIC EXPERIENCE + OPERATIONS/CUSTOMER/SUPPLIER INTERFACE PREVIEWS — VALIDATION PENDING
+**Current status:** PREMIUM SOURCE EXPERIENCE + FORTRESS-GATED OPERATIONS API FOUNDATION — VALIDATION PENDING
 
 ## Evidence recorded
 - Product and delivery specification committed.
@@ -31,10 +31,13 @@
 ## Not yet evidenced
 - PostgreSQL migrations 001–003 and their package-release, supplier, customer and GroupPay acceptance suites have passed against disposable PostgreSQL 15 in CI.
 - Migration applied through IZAKHONO migration runner.
+- Browser-based visual, accessibility and mobile-device acceptance of the redesigned pages.
+- End-to-end API tests against a migrated non-production IZAKHONO PostgreSQL database.
+- Native FORTRESS identity audience and session introspection route provisioned for ALLSPORT (current Creator-specific audience must not be reused).
 - FORTRESS-backed owner bootstrap and role grants provisioned.
 - Native Builder registration/build execution for this application.
 - Automated HTML, accessibility, responsive, link and security validation beyond the current source checks.
-- Runtime image/package and IZAKHONO HOST provisioning.
+- API image build and IZAKHONO HOST provisioning.
 - Public route, DNS delegation, TLS, monitoring and production smoke checks.
 - Backup and restore acceptance.
 - Company registration and required travel-business legal/commercial readiness.
