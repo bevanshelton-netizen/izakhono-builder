@@ -6,7 +6,9 @@ The signed attestation verifier proves who signed a fresh capacity observation. 
 
 ## Inventory contract
 
-Inventory is supplied as an Ed25519-signed `izakhono.runtime-inventory-snapshot/v1` envelope. Verify it with `autonomy/runtime-inventory-snapshot.mjs` against a protected trusted-key map before reading its bindings. The snapshot must have a stable inventory ID, monotonically increasing version, issue/expiry timestamps and a fresh signature.\n\nEach authenticated inventory binding must include:
+Inventory is supplied as an Ed25519-signed `izakhono.runtime-inventory-snapshot/v1` envelope. Verify it with `autonomy/runtime-inventory-snapshot.mjs` against a protected trusted-key map before reading its bindings. The snapshot must have a stable inventory ID, monotonically increasing version, issue/expiry timestamps and a fresh signature.
+
+Each authenticated inventory binding must include:
 - `bindingId`: immutable approved binding identifier.
 - `resourceId`: immutable underlying execution resource identifier.
 - `capacityPoolId`: immutable identifier for the allocatable capacity pool. Multiple aliases or logical nodes backed by the same pool must share this identifier.
