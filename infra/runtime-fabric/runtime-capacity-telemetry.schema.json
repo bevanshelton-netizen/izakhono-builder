@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://izakhono.africa/schemas/runtime-capacity-telemetry.schema.json",
+  "title": "IZAKHONO Runtime Capacity Telemetry",
+  "description": "Authenticated, time-bounded evidence of schedulable logical runtime slots on an approved execution resource. CPU and memory totals alone are not slot capacity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "logicalNodeId", "executionResourceId", "bindingId", "observedAt", "expiresAt", "capacity", "attestation"],
+  "properties": {
+    "schema": { "const": "izakhono.runtime-capacity-telemetry/v1" },
+    "logicalNodeId": { "enum": ["NODE01", "NODE02", "NODE03", "NODE04"] },
+    "executionResourceId": { "type": "string", "minLength": 1 },
+    "bindingId": { "type": "string", "minLength": 1 },
+    "observedAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["totalSlots", "availableSlots", "slotProfile", "measurementId"],
+      "properties": {
+        "totalSlots": { "type": "integer", "minimum": 1 },
+        "availableSlots": { "type": "integer", "minimum": 0 },
+        "slotProfile": { "type": "string", "minLength": 1, "description": "Versioned workload resource profile used to determine a schedulable slot." },
+        "measurementId": { "type": "string", "minLength": 1, "description": "Unique measurement or capacity-allocation record." }
+      }
+    },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuer", "keyRef", "algorithm", "signature"],
+      "properties": {
+        "issuer": { "type": "string", "minLength": 1 },
+        "keyRef": { "type": "string", "minLength": 1, "description": "Reference to a Fortress-managed verification key; never the key itself." },
+        "algorithm": { "const": "HMAC-SHA256" },
+        "signature": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    }
+  }
+}
