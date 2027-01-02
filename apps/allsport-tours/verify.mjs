@@ -5,7 +5,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [
   html, css, js, operationsHtml, operationsCss, operationsJs,
   apiServer, apiFortress, apiAccess, apiAccessTests, apiFortressTests, apiPackage, apiDocker,
-  manifestText, serviceWorker, customerHtml, customerJs, partnerHtml, portalCss, brandMark,
+  manifestText, serviceWorker, customerHtml, customerJs, partnerHtml, partnerJs, portalCss, brandMark,
   profileText, projectText, schema, supplierSchema, customerSchema, supplierPortalSchema, supplierPortalTests,
   apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
 ] = await Promise.all([
@@ -27,6 +27,7 @@ const [
   read("./customer.html"),
   read("./customer.js"),
   read("./partner.html"),
+  read("./partner.js"),
   read("./portal.css"),
   read("./assets/allsport-mark.svg"),
   read("../../products/allsport-tours/site-profile.json"),
@@ -95,6 +96,9 @@ assert.match(customerJs, /api\/v1\/customer\/bookings/);
 assert.match(customerJs, /api\/v1\/groups\//);
 assert.match(customerJs, /View traveller readiness/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
+assert.match(partnerHtml, /supplier-live-workspace/);
+assert.match(partnerJs, /api\/v1\/supplier\/quote-responses/);
+assert.match(partnerJs, /__Host-izakhono_csrf/);
 assert.match(portalCss, /@media\(max-width:700px\)/);
 assert.match(brandMark, /<svg/);
 assert.match(apiServer, /\/api\/v1\/ops\/overview/);
@@ -105,6 +109,8 @@ assert.match(apiServer, /assertGateReviewer/);
 assert.match(apiServer, /package\.withdrawn\.for_review/);
 assert.match(apiServer, /customerEnquiries/);
 assert.match(apiServer, /groupContributions/);
+assert.match(apiServer, /requireSupplierPrincipal/);
+assert.match(apiServer, /submitSupplierQuoteResponse/);
 assert.match(apiServer, /customerReadiness/);
 assert.match(apiServer, /owner_approval/);
 assert.match(apiServer, /assertCsrf/);
