@@ -404,8 +404,9 @@ async function customerReadiness(principal,bookingId){
   );
   if(!access.rowCount)throw Object.assign(new Error("booking_not_found"),{status:404,code:"NOT_FOUND"});
   const r=await pool.query(
-    `SELECT bt.traveller_id,tc.item_key,tc.item_state,tc.required,tc.due_at,tc.verified_at
+    `SELECT tp.full_name,tc.item_key,tc.item_state,tc.required,tc.due_at,tc.verified_at
        FROM booking_travellers bt
+       JOIN traveller_profiles tp ON tp.id=bt.traveller_id
        LEFT JOIN traveller_checklist_items tc ON tc.booking_id=bt.booking_id AND tc.traveller_id=bt.traveller_id
       WHERE bt.booking_id=$1 ORDER BY bt.added_at,tc.item_key`,
     [bookingId]
