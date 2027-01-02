@@ -42,3 +42,10 @@ test("NAV rejects provider identity mismatch, suspension, unverified evidence an
   await assert.rejects(()=>requireCurrentNavProvider({adapters:a,tenantId:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",providerId:"p",now}),e=>e.code==="NAV_PROVIDER_NOT_CLEARED");
  }
 });
+
+test("NAV transport failures are normalized to unavailable and deny provider access",async()=>{
+ const unavailable=adapters({nav:{getProviderClearance:async()=>{throw Error("NAV network unavailable");}}});
+ await assert.rejects(()=>requireCurrentNavProvider({adapters:unavailable,tenantId:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",providerId:"p"}),e=>e.code==="NAV_UNAVAILABLE");
+ const invalidScope=adapters();
+ await assert.rejects(()=>requireCurrentNavProvider({adapters:invalidScope,tenantId:"not-a-tenant",providerId:"p"}),e=>e.code==="NAV_PROVIDER_NOT_CLEARED");
+});
