@@ -53,14 +53,19 @@ async function passengerFor(context,adapters,tx){
  return account;
 }
 async function quoteFor(context,adapters,body){
- if(!validPoint(body.pickup)||!validPoint(body.dropoff)||!validLabel(body.pickupLabel)||!validLabel(body.dropoffLabel))throw new RuntimeGateError("INVALID_RIDE_INPUT");
- const route=await adapters.routing.getRoute({tenantId:context.tenantId,pickup:body.pickup,dropoff:body.dropoff});
+ const pickupLabel=body.pickupLabel??body.pickupAddress??(typeof body.pickup==="string"?body.pickup:null);
+ const dropoffLabel=body.dropoffLabel??body.dropoffAddress??body.destination??(typeof body.dropoff==="string"?body.dropoff:null);
+ if(!validLabel(pickupLabel)||!validLabel(dropoffLabel))throw new RuntimeGateError("INVALID_RIDE_INPUT");
+ const pickup=validPoint(body.pickup)?body.pickup:await adapters.routing.resolvePlace({tenantId:context.tenantId,query:pickupLabel});
+ const dropoff=validPoint(body.dropoff)?body.dropoff:await adapters.routing.resolvePlace({tenantId:context.tenantId,query:dropoffLabel});
+ if(!validPoint(pickup)||!validPoint(dropoff))throw new RuntimeGateError("ROUTE_UNAVAILABLE");
+ const route=await adapters.routing.getRoute({tenantId:context.tenantId,pickup,dropoff});
  if(!route||route.serviceable===false||!Number.isFinite(route.distanceKm)||!Number.isFinite(route.durationMinutes)||route.distanceKm<=0||route.durationMinutes<=0)throw new RuntimeGateError("ROUTE_UNAVAILABLE");
  const policy=await adapters.configuration.getFarePolicy({tenantId:context.tenantId,service:"iza_ride"});
  if(!policy||policy.enabled!==true||typeof policy.version!=="string")throw new RuntimeGateError("FARE_POLICY_UNAVAILABLE");
  const fare=quoteFare({...policy,distanceKm:route.distanceKm,durationMinutes:route.durationMinutes});
  const bookingFeeMinor=Number.isSafeInteger(policy.bookingFeeMinor)&&policy.bookingFeeMinor>=0?policy.bookingFeeMinor:0;
- return {currency:"ZAR",amountMinor:fare.amountMinor+bookingFeeMinor,baseFareMinor:fare.amountMinor,bookingFeeMinor,route:{distanceKm:route.distanceKm,durationMinutes:route.durationMinutes},pricingVersion:policy.version,expiresAt:new Date(Date.now()+120000).toISOString()};
+ return {currency:"ZAR",amountMinor:fare.amountMinor+bookingFeeMinor,baseFareMinor:fare.amountMinor,bookingFeeMinor,route:{distanceKm:route.distanceKm,durationMinutes:route.durationMinutes},pricingVersion:policy.version,expiresAt:new Date(Date.now()+120000).toISOString(),pickup,dropoff,pickupLabel:pickupLabel.trim(),dropoffLabel:dropoffLabel.trim()};
 }
 async function driverProfile(tx,tenantId,subjectId){
  return rowsOf(await tx.query(`select d.id,d.account_id,d.nav_provider_id,d.vehicle_id,d.availability,
@@ -122,7 +127,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const canonical={pickup:body.pickup,dropoff:body.dropoff,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel};
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,canonical,async()=>{
      const passenger=await passengerFor(context,adapters,tx);const quote=await quoteFor(context,adapters,body);
-     const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,body.pickupLabel.trim(),body.pickup.lat,body.pickup.lng,body.dropoffLabel.trim(),body.dropoff.lat,body.dropoff.lng,quote.amountMinor]))[0];
+     const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,quote.pickupLabel,quote.pickup.lat,quote.pickup.lng,quote.dropoffLabel,quote.dropoff.lat,quote.dropoff.lng,quote.amountMinor]))[0];
      if(!trip)throw new RuntimeGateError("RIDE_CREATE_FAILED");
      await appendEvent(tx,context.tenantId,trip.id,passenger.id,"ride.requested",{pricingVersion:quote.pricingVersion});
      await tx.query("insert into ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id,details) values($1,$2,'ride.create','ride',$3,$4,$5::jsonb)",[context.tenantId,context.subjectId,trip.id,context.correlationId??key,JSON.stringify({amountMinor:quote.amountMinor})]);
