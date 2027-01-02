@@ -53,7 +53,7 @@ export async function requireCurrentNavProvider({ adapters, tenantId, providerId
   try { c = await adapters.nav.getProviderClearance({ tenantId, providerId }); }
   catch { throw new RuntimeGateError("NAV_UNAVAILABLE"); }
   const providerTypeAllowed = ["driver", "fleet", "subcontractor"].includes(c?.providerType);
-  if (!c || c.providerId !== providerId || !providerTypeAllowed || c.status !== "verified"
+  if (!c || c.tenantId !== tenantId || c.providerId !== providerId || !providerTypeAllowed || c.status !== "verified"
     || c.identityStatus !== "verified" || c.complianceStatus !== "active" || c.suspended !== false
     || c.agreementStatus !== "signed" || typeof c.agreementRef !== "string" || !c.agreementRef.trim()
     || typeof c.evidenceRef !== "string" || !c.evidenceRef.trim()
