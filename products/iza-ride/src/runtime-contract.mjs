@@ -39,16 +39,18 @@ export async function authorizeRuntimeRequest({ request, adapters, action, resou
   if (decision?.decision !== "allow") throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
   return Object.freeze({
     subjectId: principal.id, tenantId: principal.tenantId, role: principal.role, correlationId: principal.correlationId || null,
-    audit: async event => fortress.audit({ tenantId: principal.tenantId, actorSubject: principal.id, action, resource, correlationId: principal.correlationId || null, ...event }),
+    // Caller-supplied event fields are data only; trusted scope always wins.
+    audit: async event => fortress.audit({ ...(event && typeof event === "object" ? event : {}), tenantId: principal.tenantId, actorSubject: principal.id, action, resource, correlationId: principal.correlationId || null }),
   });
 }
 /** NAV is authoritative; the freshness and service-permission checks are repeated locally. */
 export async function requireCurrentNavProvider({ adapters, tenantId, providerId, now = new Date() }) {
   if (!isFunction(adapters?.nav?.getProviderClearance)) throw new RuntimeGateError("NAV_UNAVAILABLE");
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new RuntimeGateError("INVALID_CURRENT_TIME");
   const c = await adapters.nav.getProviderClearance({ tenantId, providerId });
   if (!c || c.status !== "verified" || c.agreementStatus !== "signed" || !Array.isArray(c.permissions) || !c.permissions.includes("iza_ride")
-    || !c.validUntil || !Number.isFinite(Date.parse(c.validUntil)) || Date.parse(c.validUntil) <= now.getTime()
-    || !c.lastCheckedAt || !Number.isFinite(Date.parse(c.lastCheckedAt)) || now.getTime() - Date.parse(c.lastCheckedAt) > 300000) {
+    || typeof c.validUntil !== "string" || !Number.isFinite(Date.parse(c.validUntil)) || Date.parse(c.validUntil) <= now.getTime()
+    || typeof c.lastCheckedAt !== "string" || !Number.isFinite(Date.parse(c.lastCheckedAt)) || now.getTime() - Date.parse(c.lastCheckedAt) > 300000 || Date.parse(c.lastCheckedAt) > now.getTime() + 30000) {
     throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
   }
   return c;
