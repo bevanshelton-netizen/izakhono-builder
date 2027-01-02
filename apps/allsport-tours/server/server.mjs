@@ -210,6 +210,31 @@ async function transitionSupplier(req,actor,requestIdValue,supplierId){
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
   finally{client.release();}
 }
+
+async function reviewSupplierEvidence(req,actor,requestIdValue,evidenceId){
+  requireUuid(evidenceId,"evidence_id");
+  assertPermission(actor.roles,"suppliers:evidence:review");
+  const body=await readBody(req);
+  const decision=cleanText(body.decision,20).toLowerCase();
+  const notes=cleanText(body.review_notes,1000)||null;
+  if(!["accepted","rejected"].includes(decision)||(decision==="rejected"&&(!notes||notes.length<5))){
+    throw Object.assign(new Error("supplier_evidence_decision_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  }
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const r=await client.query(
+      `UPDATE supplier_evidence SET review_state=$1,reviewed_by=$2,reviewed_at=now(),review_notes=$3
+        WHERE id=$4 AND review_state='pending' AND (expires_at IS NULL OR expires_at>=CURRENT_DATE)
+        RETURNING id,supplier_id,evidence_type,review_state,expires_at,reviewed_at`,
+      [decision,actor.id,notes,evidenceId]
+    );
+    if(!r.rowCount)throw Object.assign(new Error("pending_current_supplier_evidence_not_found"),{status:409,code:"EVIDENCE_NOT_REVIEWABLE"});
+    await audit(client,{actor:actor.id,action:"supplier.evidence.reviewed",entityType:"supplier_evidence",entityId:evidenceId,correlationId:requestIdValue,metadata:{decision}});
+    await client.query("COMMIT");return r.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
 async function approveSupplierScope(req,actor,requestIdValue,supplierId){
   requireUuid(supplierId,"supplier_id");assertOwner(actor.roles);
   const body=await readBody(req);
@@ -834,6 +859,12 @@ const server=http.createServer(async(req,res)=>{
       const actor=await authenticate(req,"suppliers:read");
       const approval=await approveSupplierScope(req,actor,id,supplierApproval[1]);
       return send(res,201,{ok:true,approval},id);
+    }
+    const supplierEvidenceReview=url.pathname.match(/^\/api\/v1\/ops\/supplier-evidence\/([0-9a-f-]{36})\/review$/i);
+    if(req.method==="POST"&&supplierEvidenceReview){
+      const actor=await authenticate(req,"suppliers:evidence:review");
+      const evidence=await reviewSupplierEvidence(req,actor,id,supplierEvidenceReview[1]);
+      return send(res,200,{ok:true,evidence},id);
     }
     const ticketReview=url.pathname.match(/^\/api\/v1\/ops\/ticket-rights\/([0-9a-f-]{36})\/review$/i);
     if(req.method==="POST"&&ticketReview){
