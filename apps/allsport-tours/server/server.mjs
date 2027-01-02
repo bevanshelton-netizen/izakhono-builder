@@ -32,6 +32,7 @@ function send(res,status,body,id){
   res.end(JSON.stringify(body));
 }
 async function readBody(req){
+  if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/json"))throw Object.assign(new Error("application_json_required"),{status:415,code:"UNSUPPORTED_MEDIA_TYPE"});
   const chunks=[];let size=0;
   for await(const chunk of req){
     size+=chunk.length;
@@ -79,8 +80,8 @@ async function overview(){
   return r.rows[0];
 }
 async function listSuppliers(url){
-  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")||50)));
-  const offset=Math.max(0,Number(url.searchParams.get("offset")||0));
+  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")||50)||50));
+  const offset=Math.max(0,Number(url.searchParams.get("offset")||0)||0);
   const state=cleanText(url.searchParams.get("state"),32);
   const search=cleanText(url.searchParams.get("q"),100);
   const r=await pool.query(
