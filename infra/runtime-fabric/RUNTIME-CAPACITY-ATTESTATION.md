@@ -15,7 +15,8 @@ The adapter supplies:
   "payload": {
     "schema": "izakhono.runtime-capacity-attestation/v1",
     "bindingId": "approved-binding-id",
-    "resourceId": "owned-execution-resource-id",\n    "capacityPoolId": "unique-allocatable-pool-id",
+    "resourceId": "owned-execution-resource-id",
+    "capacityPoolId": "unique-allocatable-pool-id",
     "logicalNodeId": "NODE01",
     "ownerApproved": true,
     "healthStatus": "healthy",
