@@ -86,6 +86,18 @@ BEGIN
 END;
 $supplier_access$;
 
+UPDATE suppliers SET lifecycle_state='SUSPENDED',lifecycle_change_reason='CI supplier portal suspension test'
+WHERE id='22000000-0000-4000-8000-000000000001';
+
+DO $supplier_access$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM supplier_principal_access
+    WHERE id='26000000-0000-4000-8000-000000000001' AND access_state='SUSPENDED'
+  ) THEN RAISE EXCEPTION 'Supplier lifecycle suspension did not suspend portal access'; END IF;
+END;
+$supplier_access$;
+
 UPDATE supplier_principal_access
 SET access_state='REVOKED',revoked_by='21000000-0000-4000-8000-000000000001',revoked_at=now()
 WHERE id='26000000-0000-4000-8000-000000000001';
