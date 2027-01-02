@@ -38,6 +38,7 @@ async function idempotent(tx,tenantId,key,canonical,operation){
   if(!inserted)prior=rowsOf(await tx.query("select request_hash,response_status,response_body from ride_idempotency where tenant_id=$1 and idempotency_key=$2 for update",[tenantId,key]))[0];
  }
  if(prior){if(prior.request_hash!==requestHash)throw new RuntimeGateError("IDEMPOTENCY_KEY_REUSED");if(prior.response_body!=null)return {status:prior.response_status??200,body:prior.response_body,replay:true};throw new RuntimeGateError("IDEMPOTENCY_REQUEST_IN_PROGRESS");}
+ if(!rowsOf(await tx.query("select idempotency_key from ride_idempotency where tenant_id=$1 and idempotency_key=$2",[tenantId,key]))[0])throw new RuntimeGateError("IDEMPOTENCY_REQUEST_IN_PROGRESS");
  const result=await operation();
  await tx.query("update ride_idempotency set response_status=$3,response_body=$4::jsonb where tenant_id=$1 and idempotency_key=$2",[tenantId,key,result.status,JSON.stringify(result.body)]);
  return {...result,replay:false};
