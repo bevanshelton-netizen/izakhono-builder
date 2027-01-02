@@ -36,6 +36,24 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Audit actor identity must be the actor bound by the trusted FORTRESS adapter.
+CREATE OR REPLACE FUNCTION ride_enforce_audit_context()
+RETURNS trigger LANGUAGE plpgsql AS $
+DECLARE
+  trusted_actor text;
+BEGIN
+  trusted_actor := nullif(current_setting('app.actor_subject', true), '');
+  IF trusted_actor IS NULL OR NEW.actor_subject IS DISTINCT FROM trusted_actor THEN
+    RAISE EXCEPTION 'RIDE_AUDIT_ACTOR_MISMATCH' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS ride_audit_actor_context ON ride_audit_events;
+CREATE TRIGGER ride_audit_actor_context
+  BEFORE INSERT ON ride_audit_events
+  FOR EACH ROW EXECUTE FUNCTION ride_enforce_audit_context();
+
 -- Audit history is append-only. Corrections must be represented by new events.
 CREATE OR REPLACE FUNCTION ride_reject_audit_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
