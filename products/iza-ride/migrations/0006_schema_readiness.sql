@@ -44,6 +44,8 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgname='ride_audit_no_update_delete' AND NOT tgisinternal
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_trigger WHERE tgname='ride_audit_no_truncate' AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: FORTRESS RLS/audit guards missing';
   END IF;
