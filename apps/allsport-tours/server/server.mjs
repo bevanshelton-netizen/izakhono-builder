@@ -482,6 +482,74 @@ async function groupPaymentSchedule(principal,groupId){
 }
 
 
+
+async function listSupplierPortalAccess(actor,supplierId){
+  requireUuid(supplierId,"supplier_id");assertOwner(actor.roles);
+  const r=await pool.query(
+    `SELECT spa.id,spa.principal_id,p.display_name,p.email_normalized,spa.access_role,spa.access_state,spa.granted_at,spa.valid_until,spa.revoked_at
+       FROM supplier_principal_access spa
+       JOIN app_principals p ON p.id=spa.principal_id
+      WHERE spa.supplier_id=$1 ORDER BY spa.granted_at DESC`,
+    [supplierId]
+  );
+  return {items:r.rows};
+}
+async function grantSupplierPortalAccess(req,actor,requestIdValue,supplierId){
+  requireUuid(supplierId,"supplier_id");assertOwner(actor.roles);
+  const body=await readBody(req);
+  const principalId=requireUuid(body.principal_id,"principal_id");
+  const accessRole=cleanText(body.access_role,30).toUpperCase();
+  const roles=new Set(["SUPPLIER_ADMIN","SALES","GROUPS","TICKETING","FINANCE","OPERATIONS","LEGAL","SAFETY","VIEW_ONLY"]);
+  const validUntil=cleanText(body.valid_until,10)||null;
+  if(!roles.has(accessRole)||(validUntil&&!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)))throw Object.assign(new Error("supplier_access_grant_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  const client=await pool.connect();const accessId=crypto.randomUUID();
+  try{
+    await client.query("BEGIN");
+    const supplier=await client.query("SELECT id FROM suppliers WHERE id=$1 AND lifecycle_state='ACTIVE' FOR UPDATE",[supplierId]);
+    if(!supplier.rowCount)throw Object.assign(new Error("supplier_must_be_active"),{status:409,code:"SUPPLIER_NOT_ACTIVE"});
+    const principal=await client.query(
+      `SELECT p.id,p.email_normalized FROM app_principals p
+        JOIN principal_roles pr ON pr.principal_id=p.id
+        JOIN app_roles r ON r.id=pr.role_id AND r.role_key='SUPPLIER_USER'
+       WHERE p.id=$1 AND p.status='active'`,
+      [principalId]
+    );
+    if(!principal.rowCount||!principal.rows[0].email_normalized)throw Object.assign(new Error("active_supplier_user_principal_required"),{status:409,code:"SUPPLIER_USER_NOT_READY"});
+    const contact=await client.query(
+      `SELECT id FROM supplier_contacts WHERE supplier_id=$1 AND lower(email_normalized)=lower($2) AND active=true AND principal_id IS NULL LIMIT 1 FOR UPDATE`,
+      [supplierId,principal.rows[0].email_normalized]
+    );
+    if(!contact.rowCount)throw Object.assign(new Error("matching_active_supplier_contact_required"),{status:409,code:"SUPPLIER_CONTACT_NOT_MATCHED"});
+    const grant=await client.query(
+      `INSERT INTO supplier_principal_access(id,supplier_id,principal_id,access_role,access_state,granted_by,valid_until)
+       VALUES($1,$2,$3,$4,'ACTIVE',$5,$6)
+       RETURNING id,supplier_id,principal_id,access_role,access_state,granted_at,valid_until`,
+      [accessId,supplierId,principalId,accessRole,actor.id,validUntil]
+    );
+    await client.query("UPDATE supplier_contacts SET principal_id=$1,updated_at=now() WHERE id=$2",[principalId,contact.rows[0].id]);
+    await audit(client,{actor:actor.id,action:"supplier.portal_access.granted",entityType:"supplier_principal_access",entityId:accessId,correlationId:requestIdValue,metadata:{supplier_id:supplierId,principal_id:principalId,access_role:accessRole}});
+    await client.query("COMMIT");return grant.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+async function revokeSupplierPortalAccess(req,actor,requestIdValue,accessId){
+  requireUuid(accessId,"access_id");assertOwner(actor.roles);
+  const body=await readBody(req);const reason=cleanText(body.reason,500);
+  if(reason.length<5)throw Object.assign(new Error("revocation_reason_required"),{status:400,code:"VALIDATION_ERROR"});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const r=await client.query(
+      `UPDATE supplier_principal_access SET access_state='REVOKED',revoked_by=$1,revoked_at=now()
+        WHERE id=$2 AND access_state='ACTIVE' RETURNING id,supplier_id,principal_id,access_state,revoked_at`,
+      [actor.id,accessId]
+    );
+    if(!r.rowCount)throw Object.assign(new Error("active_supplier_access_not_found"),{status:404,code:"NOT_FOUND"});
+    await audit(client,{actor:actor.id,action:"supplier.portal_access.revoked",entityType:"supplier_principal_access",entityId:accessId,correlationId:requestIdValue,metadata:{supplier_id:r.rows[0].supplier_id,principal_id:r.rows[0].principal_id,reason_present:true}});
+    await client.query("COMMIT");return r.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
 async function requireSupplierPrincipal(req){
   requirePool();
   const principal=await requireAllsportPrincipal(req,pool,process.env);
