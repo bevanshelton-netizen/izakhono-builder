@@ -1,4 +1,4 @@
-import {assertPermission,assertOwner} from "./access.mjs";
+import {assertPermission} from "./access.mjs";
 
 const SESSION_COOKIE="__Host-izakhono_session";
 const CSRF_COOKIE="__Host-izakhono_csrf";
@@ -82,7 +82,7 @@ export async function requireAllsportPrincipal(req,pool,env){
   if(roles.includes("OWNER")&&identity.role!=="OWNER"){
     throw Object.assign(new Error("fortress_owner_role_required"),{status:403,code:"OWNER_REQUIRED"});
   }
-  if(roles.some(role=>["OPERATIONS_ADMIN","SUPPLIER_REVIEWER","FINANCE","SAFETY_OFFICER"].includes(role))&&platformRank[identity.role]<1){
+  const internalRoles=["OWNER","OPERATIONS_ADMIN","TRAVEL_CONSULTANT","SUPPLIER_REVIEWER","FINANCE","CUSTOMER_SUPPORT","SAFETY_OFFICER","CONTENT_EDITOR"];\n  if(roles.some(role=>internalRoles.includes(role))&&platformRank[identity.role]<1){
     throw Object.assign(new Error("fortress_privileged_role_required"),{status:403,code:"PRIVILEGED_ROLE_REQUIRED"});
   }
   return {id:result.rows[0].id,fortressSubjectId:identity.id,displayName:result.rows[0].display_name,email:result.rows[0].email_normalized,roles,fortressRole:identity.role,tenantId:identity.tenantId};
