@@ -253,7 +253,7 @@ FOR EACH ROW EXECUTE FUNCTION allsport_record_supplier_lifecycle();
 
 
 CREATE FUNCTION allsport_validate_supplier_approval() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $supplier_guard$
 BEGIN
   IF NEW.approval_state = 'APPROVED' AND NOT EXISTS (
     SELECT 1 FROM principal_roles pr
@@ -265,14 +265,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$supplier_guard$;
 
 CREATE TRIGGER supplier_approval_owner_guard
 BEFORE INSERT OR UPDATE OF approval_state, approved_by ON supplier_approvals
 FOR EACH ROW EXECUTE FUNCTION allsport_validate_supplier_approval();
 
 CREATE FUNCTION allsport_validate_supplier_evidence_review() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $supplier_guard$
 BEGIN
   IF NEW.review_state IN ('accepted','rejected') THEN
     IF NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL THEN
@@ -290,7 +290,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$supplier_guard$;
 
 CREATE TRIGGER supplier_evidence_review_guard
 BEFORE INSERT OR UPDATE OF review_state, reviewed_by, reviewed_at ON supplier_evidence
