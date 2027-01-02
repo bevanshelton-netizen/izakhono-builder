@@ -612,6 +612,27 @@ const server=http.createServer(async(req,res)=>{
       const principal=await authenticate(req,"dashboard:read");
       return send(res,200,{ok:true,principal:{id:principal.id,display_name:principal.displayName,roles:principal.roles,fortress_role:principal.fortressRole}},id);
     }
+    if(req.method==="GET"&&url.pathname==="/api/v1/supplier/profile"){
+      const supplier=await requireSupplierPrincipal(req);
+      return send(res,200,{ok:true,...await supplierProfile(supplier)},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/supplier/evidence"){
+      const supplier=await requireSupplierPrincipal(req);
+      return send(res,200,{ok:true,...await supplierEvidence(supplier)},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/supplier/rates"){
+      const supplier=await requireSupplierPrincipal(req);
+      return send(res,200,{ok:true,...await supplierRates(supplier)},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/supplier/quote-requests"){
+      const supplier=await requireSupplierPrincipal(req);
+      return send(res,200,{ok:true,...await supplierQuoteRequests(supplier)},id);
+    }
+    if(req.method==="POST"&&url.pathname==="/api/v1/supplier/quote-responses"){
+      const supplier=await requireSupplierPrincipal(req);
+      const response=await submitSupplierQuoteResponse(req,supplier,id);
+      return send(res,201,{ok:true,response},id);
+    }
     if(req.method==="GET"&&url.pathname==="/api/v1/customer/profile"){
       const principal=await authenticate(req,"customer:self:read");
       return send(res,200,{ok:true,profile:{id:principal.id,display_name:principal.displayName,email:principal.email}},id);
