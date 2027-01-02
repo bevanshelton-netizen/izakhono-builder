@@ -22,7 +22,7 @@ async function showItinerary(booking,button,container){
     if(!items.length)panel.appendChild(node("p","customer-empty","Your itinerary components will appear here when confirmed."));
     items.forEach(item=>{
       const row=node("div","itinerary-line");
-      row.append(node("strong","",item.component_type),node("span","",item.description+" · "+item.quantity));
+      row.append(node("strong","",item.description),node("span","",item.quantity+" × "+item.currency_code+" "+Number(item.line_price).toLocaleString()));
       panel.appendChild(row);
     });
     container.appendChild(panel);
