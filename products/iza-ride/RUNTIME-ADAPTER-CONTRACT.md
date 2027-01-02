@@ -15,9 +15,16 @@ This contract is the boundary between the IZA RIDE HTTP application and IZAKHONO
 
 `audit(event)` durably records the event. The HTTP/database boundary independently sets `app.tenant_id` and `app.actor_subject` transaction-locally from the authenticated principal before tenant queries.
 
-## NAV and identity
+## NAV — mandatory provider network
 
-`nav.getProviderClearance({tenantId, providerId})` returns `status`, `agreementStatus`, `permissions`, `validUntil` and `lastCheckedAt`. Provider identifiers are resolved from the stored driver/fleet profile, never from a client-submitted provider ID. Clearance must be current, signed, verified and include `iza_ride`.
+NAV is the authoritative IZAKHONO provider registry and coordination layer for IZA RIDE. Driver, fleet and subcontracted providers are onboarded and verified in NAV first; IZA RIDE must not create a parallel provider identity or accept a provider ID supplied by a passenger, driver browser or fleet client. The provider ID is resolved from the tenant-scoped stored profile and the live NAV response must return that same ID.
+
+The live clearance response must establish all of the following before a provider can access IZA RIDE work: provider type (driver, fleet or subcontractor), verified identity, active compliance, no suspension, signed agreement reference, current evidence reference, explicit iza_ride permission, unexpired validity and a status check no older than five minutes. Any mismatch, missing field, suspension, expiry, stale response or NAV outage denies the action. NAV references are metadata only; identity documents, biometrics and other sensitive evidence stay in their protected source systems.
+
+NAV remains responsible for provider registration, document and business verification, agreements/SLAs, permissions, service-request traceability, performance/cost/quality monitoring, suspension and removal. IZA RIDE consumes NAV decisions and records trip/dispatch outcomes; it does not override NAV approval. This includes specialist providers such as tracking, communications, vehicle maintenance, hardware installation and emergency-response partners when those services are activated. No such specialist service is represented as active until its NAV registration, agreement, permission and operational readiness are verified.
+
+The native adapter method is nav.getProviderClearance({tenantId, providerId}). It returns providerId, providerType, status, identityStatus, complianceStatus, suspended, agreementStatus, agreementRef, evidenceRef, permissions, validUntil and lastCheckedAt. IZA RIDE verifies every field locally on every provider gate; a database snapshot alone is not sufficient.
+
 
 `identity.getPassengerIdentity({tenantId, subjectId})` returns a current verification status. Private identity evidence remains inside NAV/identity-controlled storage; IZA RIDE receives only status and evidence references needed for authorization.
 
