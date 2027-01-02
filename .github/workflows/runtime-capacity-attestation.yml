@@ -1,0 +1,36 @@
+name: IZAKHONO Runtime Capacity Attestation Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'autonomy/runtime-capacity-verifier.mjs'
+      - 'autonomy/runtime-capacity-verifier.test.mjs'
+      - 'infra/runtime-fabric/execution-host-binding.schema.json'
+      - '.github/workflows/runtime-capacity-attestation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'autonomy/runtime-capacity-verifier.mjs'
+      - 'autonomy/runtime-capacity-verifier.test.mjs'
+      - 'infra/runtime-fabric/execution-host-binding.schema.json'
+      - '.github/workflows/runtime-capacity-attestation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capacity-attestation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate verifier syntax
+        run: node --check autonomy/runtime-capacity-verifier.mjs
+      - name: Test capacity signature, freshness, binding and replay checks
+        run: node autonomy/runtime-capacity-verifier.test.mjs
