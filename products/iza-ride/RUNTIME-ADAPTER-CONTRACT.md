@@ -63,3 +63,6 @@ The product includes `src/postgres-adapter.mjs`. The HOST/NODE bootstrap injects
 
 
 The database ping must prove the application role is non-superuser, has no `BYPASSRLS`, and sees the complete ordered migration chain 0001–0006. An incomplete schema or unsafe role is a startup blocker.
+
+
+The least-privilege database role bootstrap is in ops/create-app-role.sql. It grants only the table operations used by the API, with append-only event, ledger, location and audit tables restricted to SELECT/INSERT. It deliberately creates a NOSUPERUSER NOBYPASSRLS role and embeds no password. Follow ops/README.md to apply it and configure authentication through the IZAKHONO secret store.
