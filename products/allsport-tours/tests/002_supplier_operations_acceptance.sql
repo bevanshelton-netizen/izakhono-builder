@@ -50,6 +50,27 @@ INSERT INTO supplier_evidence (
 UPDATE suppliers SET lifecycle_state = 'VERIFIED', lifecycle_change_reason = 'Accepted current business registration evidence'
 WHERE id = '22000000-0000-4000-8000-000000000001';
 
+
+DO $
+BEGIN
+  BEGIN
+    INSERT INTO supplier_approvals (
+      id, supplier_id, service_scope, territory_country_code, approval_state,
+      evidence_reference, approved_by, approved_at, valid_from, valid_until
+    ) VALUES (
+      '24000000-0000-4000-8000-000000000002',
+      '22000000-0000-4000-8000-000000000001',
+      'DESTINATION_MANAGEMENT','ZA','APPROVED',
+      'ci:unauthorised-approval','21000000-0000-4000-8000-000000000002',now(),
+      CURRENT_DATE,CURRENT_DATE + 180
+    );
+    RAISE EXCEPTION 'Expected non-owner supplier appointment approval to be rejected';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$;
+
 INSERT INTO supplier_approvals (
  id, supplier_id, service_scope, territory_country_code, approval_state,
  evidence_reference, approved_by, approved_at, valid_from, valid_until
@@ -63,7 +84,7 @@ INSERT INTO supplier_approvals (
 
 UPDATE suppliers SET lifecycle_state = 'APPROVED', lifecycle_change_reason = 'Owner approved scoped supplier relationship'
 WHERE id = '22000000-0000-4000-8000-000000000001';
-UPDATE suppliers SET lifecycle_state = 'ACTIVE'
+UPDATE suppliers SET lifecycle_state = 'ACTIVE', lifecycle_change_reason = 'Supplier activated within approved scope'
 WHERE id = '22000000-0000-4000-8000-000000000001';
 
 INSERT INTO supplier_contacts (
@@ -119,7 +140,7 @@ BEGIN
     RAISE EXCEPTION 'Supplier lifecycle did not reach ACTIVE';
   END IF;
   IF (SELECT count(*) FROM supplier_lifecycle_events WHERE supplier_id = '22000000-0000-4000-8000-000000000001') <> 7 THEN
-    RAISE EXCEPTION 'Expected five supplier lifecycle history records';
+    RAISE EXCEPTION 'Expected seven supplier lifecycle history records';
   END IF;
   IF (SELECT count(*) FROM supplier_quote_response_lines WHERE response_id = '28000000-0000-4000-8000-000000000001') <> 1 THEN
     RAISE EXCEPTION 'Supplier quote response line missing';
