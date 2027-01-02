@@ -5,7 +5,7 @@ const future="2027-12-31T23:59:59.000Z";
 function makeAdapters(overrides={}) {
  const calls=[];
  const a={
-  fortress:{authenticate:async()=>({id:"sub-1",tenantId:"tenant-1",role:"passenger",authenticated:true,verified:true,correlationId:"req-1"}),authorize:async()=>({decision:"allow"}),audit:async e=>calls.push(["audit",e])},
+  fortress:{authenticate:async()=>({id:"sub-1",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"passenger",authenticated:true,verified:true,correlationId:"req-1"}),authorize:async()=>({decision:"allow"}),audit:async e=>calls.push(["audit",e])},
   nav:{getProviderClearance:async()=>({status:"verified",agreementStatus:"signed",permissions:["iza_ride"],validUntil:future,lastCheckedAt:"2027-01-02T11:59:00.000Z"})},
   identity:{getPassengerIdentity:async()=>({status:"verified"})},
   database:{ping:async()=>({healthy:true,evidenceRef:"test"}),query:async()=>({rows:[{id:"acct-1",status:"active",identity_status:"verified"}]}),transaction:async fn=>fn({query:async(sql,params)=>{calls.push(["sql",sql,params]);if(sql.includes("select request_hash"))return {rows:[]};if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("insert into ride_trips"))return {rows:[{id:"ride-1",status:"requested",quoted_fare_minor:"5000",currency:"ZAR",requested_at:"2027-01-02T12:00:00Z"}]};return {rows:[]};}})},
@@ -50,7 +50,7 @@ test("emergency SOS creates an action and explicitly does not claim staffed resp
  assert.equal(h.status,202);const data=await h.json();assert.equal(data.responseStaffed,false);assert.equal(data.actionId,"sos-1");assert.equal(data.incidentId,"incident-1");assert.equal(data.escalationStatus,"submitted_unverified");
 });
 test("dispatch offer response requires a valid NAV-cleared driver and assigned offer",async()=>{
- const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"tenant-1",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async(sql,params)=>{
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async(sql,params)=>{
   if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("from ride_driver_profiles d"))return {rows:[{id:"driver-1",account_id:"driver-acct",nav_provider_id:"nav-uuid",nav_external_id:"NAV-DRIVER-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:"2027-12-31",last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",availability:"available",licence_valid_until:"2027-12-31",professional_permit_until:"2027-12-31",roadworthy_until:"2027-12-31",insurance_until:"2027-12-31",operating_permit_until:"2027-12-31"}]};
   if(sql.includes("from ride_dispatch_offers o"))return {rows:[{id:"offer-1",trip_id:"trip-1",driver_profile_id:"driver-1",status:"offered",expires_at:"2027-01-02T12:05:00.000Z",trip_status:"dispatching"}]};
   if(sql.includes("update ride_dispatch_offers set status=$3"))return {rows:[{id:"offer-1",status:"declined"}]};
@@ -63,7 +63,7 @@ test("dispatch offer response requires a valid NAV-cleared driver and assigned o
 test("operations dispatch creates expiring offers only for current NAV-cleared compliant drivers",async()=>{
  const sent=[];
  const a=makeAdapters({
-  fortress:{authenticate:async()=>({id:"dispatcher",tenantId:"tenant-1",role:"dispatcher",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},
+  fortress:{authenticate:async()=>({id:"dispatcher",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"dispatcher",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},
   notifications:{send:async payload=>sent.push(payload)},
   configuration:{getDispatchPolicy:async()=>({maxDistanceKm:15,offerTtlSeconds:30,maxCandidates:5})},
   database:{transaction:async fn=>fn({query:async(sql)=>{
