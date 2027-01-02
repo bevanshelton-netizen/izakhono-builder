@@ -66,7 +66,7 @@ export function createEd25519SigningService(input: {
       requirePurpose(purpose);
       const digest = payloadDigest(payload);
       const signature = sign(null, Buffer.from(digest, 'hex'), privateKey).toString('base64url');
-      return { signingKeyId: input.keyId, envelope: { algorithm: 'Ed25519', digest, signature } };
+      return { signingKeyId: input.keyId, envelope: { algorithm: 'Ed25519' as const, digest, signature } };
     },
     resolvePublicKey({ tenantId, keyId, purpose }) {
       if (!tenantId || keyId !== input.keyId) throw new Error('signing_key_not_available');
