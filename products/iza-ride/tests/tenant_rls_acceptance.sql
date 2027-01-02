@@ -45,6 +45,8 @@ BEGIN
     VALUES(trip_b,tenant_b,account_b,'requested','B pickup',-25.7,27.2,'B dropoff',-25.8,27.3,5000);
   INSERT INTO ride_payments(id,tenant_id,trip_id,provider,external_transaction_id,amount_minor,status)
     VALUES(payment_b,tenant_b,trip_b,'ikhokha','test-b',5000,'paid');
+  INSERT INTO ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id)
+    VALUES(tenant_b,'fortress-b','test.created','trip',trip_b::text,'req-b');
 
   SELECT count(*) INTO visible FROM ride_trips WHERE id=trip_a;
   IF visible <> 0 THEN RAISE EXCEPTION 'TENANT B READ TENANT A TRIP'; END IF;
@@ -60,14 +62,14 @@ BEGIN
 
   rejected := false;
   BEGIN
-    UPDATE ride_audit_events SET action='tampered' WHERE tenant_id=tenant_a;
+    UPDATE ride_audit_events SET action='tampered' WHERE tenant_id=tenant_b;
   EXCEPTION WHEN SQLSTATE '55000' THEN rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'AUDIT UPDATE WAS NOT REJECTED'; END IF;
 
   rejected := false;
   BEGIN
-    DELETE FROM ride_audit_events WHERE tenant_id=tenant_a;
+    DELETE FROM ride_audit_events WHERE tenant_id=tenant_b;
   EXCEPTION WHEN SQLSTATE '55000' THEN rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'AUDIT DELETE WAS NOT REJECTED'; END IF;
