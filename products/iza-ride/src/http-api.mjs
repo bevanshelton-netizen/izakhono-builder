@@ -66,9 +66,14 @@ async function driverProfile(tx,tenantId,subjectId){
  where d.tenant_id=$1 and a.fortress_subject_id=$2 for share of d,a,n`,[tenantId,subjectId]))[0]??null;
 }
 function navClearance(profile){return {status:profile.verification_status,agreementStatus:profile.agreement_status,permissions:profile.service_permissions,validUntil:profile.valid_until,lastCheckedAt:profile.last_checked_at};}
+function dateExpiry(value){
+ if(!value)return NaN;
+ const text=String(value);
+ return Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(text)?text+"T23:59:59.999Z":text);
+}
 function driverCompliance(profile,now=new Date()){
  if(profile.account_status!=="active"||profile.identity_status!=="verified"||!profile.vehicle_id||profile.vehicle_status!=="active"||profile.vehicle_verification!=="verified")return false;
- for(const value of [profile.licence_valid_until,profile.professional_permit_until,profile.roadworthy_until,profile.insurance_until,profile.operating_permit_until])if(!value||new Date(value).getTime()<=now.getTime())return false;
+ for(const value of [profile.licence_valid_until,profile.professional_permit_until,profile.roadworthy_until,profile.insurance_until,profile.operating_permit_until])if(!value||dateExpiry(value)<=now.getTime())return false;
  return true;
 }
 async function appendEvent(tx,tenantId,tripId,actorAccountId,eventType,payload={}){await tx.query("insert into ride_trip_events(tenant_id,trip_id,actor_account_id,event_type,payload) values($1,$2,$3,$4,$5::jsonb)",[tenantId,tripId,actorAccountId,eventType,JSON.stringify(payload)]);}
@@ -81,15 +86,16 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="POST"&&path==="/api/v1/payments/ikhokha/webhook"){
     const verified=await adapters.payments.verifyWebhook({request});
     if(verified?.verified!==true||!uuid(verified.tenantId)||typeof verified.eventId!=="string"||typeof verified.externalTransactionId!=="string"||!["paid","failed","refunded"].includes(verified.status))throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
-    const outcome=await withTenantTransaction(adapters.database,verified.tenantId,async tx=>{
+    if(!Number.isSafeInteger(verified.amountMinor)||verified.amountMinor<=0||verified.currency!=="ZAR")throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
+    const outcome=await withTenantTransaction(adapters.database,verified.tenantId,async tx=>idempotent(tx,verified.tenantId,"ikhokha:"+verified.eventId,verified,async()=>{
      const payment=rowsOf(await tx.query("select id,trip_id,amount_minor,status from ride_payments where tenant_id=$1 and external_transaction_id=$2 and provider='ikhokha' for update",[verified.tenantId,verified.externalTransactionId]))[0];
      if(!payment)throw new RuntimeGateError("PAYMENT_NOT_FOUND");
      if(Number(payment.amount_minor)!==verified.amountMinor)throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
      const updated=rowsOf(await tx.query("update ride_payments set status=$3,provider_payment_id=coalesce(provider_payment_id,$4),updated_at=now() where tenant_id=$1 and id=$2 returning id,status",[verified.tenantId,payment.id,verified.status,verified.providerPaymentId??null]))[0];
-     await tx.query("insert into ride_trip_events(tenant_id,trip_id,event_type,payload) values($1,$2,'payment."+verified.status+"',$3::jsonb) on conflict do nothing",[verified.tenantId,payment.trip_id,JSON.stringify({eventId:verified.eventId,paymentId:payment.id})]);
-     return updated;
-    });
-    return json({ok:true,processed:!!outcome},200);
+     await tx.query("insert into ride_trip_events(tenant_id,trip_id,event_type,payload) values($1,$2,$3,$4::jsonb)",[verified.tenantId,payment.trip_id,"payment."+verified.status,JSON.stringify({eventId:verified.eventId,paymentId:payment.id})]);
+     return {status:200,body:{processed:!!updated,paymentId:payment.id}};
+    }));
+    return json({ok:true,...outcome.body,replayed:outcome.replay},200);
    }
    let body={};if(["POST","PUT","PATCH"].includes(request.method))body=await readBody(request);
    if(request.method==="POST"&&path==="/api/v1/rides/quotes"){
