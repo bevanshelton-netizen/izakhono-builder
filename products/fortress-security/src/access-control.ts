@@ -1,4 +1,4 @@
-export type FortressRole = 'OWNER' | 'SECURITY_ADMIN' | 'ANALYST' | 'VIEWER';
+export type FortressRole = 'OWNER' | 'SECURITY_ADMIN' | 'ANALYST' | 'VIEWER' | 'GUARDIAN' | 'ASSURANCE_WORKER';
 
 export interface FortressPrincipal {
   id: string;
@@ -8,10 +8,12 @@ export interface FortressPrincipal {
 }
 
 const permissions: Record<FortressRole, ReadonlySet<string>> = {
-  OWNER: new Set(['asset:read','asset:write','scan:run','finding:read','finding:write','remediation:write','evidence:read','admin:access','creator:read','creator:write','creator:approve','creator:generate','creator:publish','recovery:read','recovery:request','recovery:approve','recovery:execute']),
-  SECURITY_ADMIN: new Set(['asset:read','asset:write','scan:run','finding:read','finding:write','remediation:write','evidence:read','creator:read','creator:write','creator:approve','creator:generate','creator:publish','recovery:read','recovery:request','recovery:approve','recovery:execute']),
-  ANALYST: new Set(['asset:read','scan:run','finding:read','finding:write','remediation:write','evidence:read','creator:read','creator:write','creator:approve','creator:generate','recovery:read','recovery:request']),
-  VIEWER: new Set(['asset:read','finding:read','evidence:read','creator:read','recovery:read'])
+  OWNER: new Set(['asset:read','asset:write','scan:run','finding:read','finding:write','remediation:write','evidence:read','admin:access','creator:read','creator:write','creator:approve','creator:generate','creator:publish','recovery:read','recovery:request','recovery:approve','recovery:execute','assurance:read','assurance:manage','assurance:risk-accept']),
+  SECURITY_ADMIN: new Set(['asset:read','asset:write','scan:run','finding:read','finding:write','remediation:write','evidence:read','creator:read','creator:write','creator:approve','creator:generate','creator:publish','recovery:read','recovery:request','recovery:approve','recovery:execute','assurance:read','assurance:manage']),
+  ANALYST: new Set(['asset:read','scan:run','finding:read','finding:write','remediation:write','evidence:read','creator:read','creator:write','creator:approve','creator:generate','recovery:read','recovery:request','assurance:read']),
+  VIEWER: new Set(['asset:read','finding:read','evidence:read','creator:read','recovery:read','assurance:read']),
+  GUARDIAN: new Set(['assurance:read','assurance:signal']),
+  ASSURANCE_WORKER: new Set(['assurance:read','assurance:manage'])
 };
 
 export function assertActive(principal: FortressPrincipal): void {
