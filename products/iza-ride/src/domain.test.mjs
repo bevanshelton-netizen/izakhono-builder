@@ -9,6 +9,10 @@ test('NAV clearance is mandatory and current',()=>{
  assert.throws(()=>assertNavProviderEligible({...cleared,permissions:[]},now),/NAV_SERVICE_PERMISSION_REQUIRED/);
  assert.throws(()=>assertNavProviderEligible({...cleared,lastCheckedAt:'2027-01-02T09:00:00.000Z'},now),/NAV_PROVIDER_STATUS_STALE/);
 });
+test('malformed, missing and future NAV timestamps fail closed',()=>{
+ for(const patch of [{validUntil:'not-a-date'},{validUntil:null},{lastCheckedAt:'not-a-date'},{lastCheckedAt:null},{lastCheckedAt:'2027-01-02T10:01:00.000Z'}])
+  assert.throws(()=>assertNavProviderEligible({...cleared,...patch},now));
+});
 test('passenger identity must be verified before booking',()=>{
  assert.equal(assertPassengerEligible({status:'active',identityStatus:'verified'}),true);
  assert.throws(()=>assertPassengerEligible({status:'active',identityStatus:'pending'}),/PASSENGER_IDENTITY_NOT_VERIFIED/);
