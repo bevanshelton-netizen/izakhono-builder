@@ -33,3 +33,9 @@ The server handler in `src/http-api.mjs` implements FORTRESS-gated quote and boo
 Every database transaction sets both `app.tenant_id` and `app.actor_subject` transaction-locally from the verified FORTRESS principal before tenant queries. The latter is required by the database audit-actor trigger. The signed iKhokha webhook uses a restricted system actor after signature verification. Dispatch candidates are checked against fresh NAV clearance, identity, licence, professional permit, vehicle verification, roadworthy status, insurance and operating permit. Radius, offer TTL and candidate cap come from IZAKHONO dispatch configuration, not browser input.
 
 The webhook adapter must verify the original request signature and return a verified event envelope. The handler validates tenant, event identity, currency, amount and payment reference, then applies the event idempotently. This is not proof of live merchant activation.
+
+## Implemented HTTP routes
+
+The current handler exposes `GET /api/health`; `POST /api/v1/rides/quotes`; `POST /api/v1/rides`; `GET /api/v1/rides/:id`; `POST /api/v1/rides/:id/transitions`; `POST /api/v1/rides/:id/payment-intent`; `POST /api/v1/driver/access`; `POST /api/v1/driver/availability`; `POST /api/v1/driver/location`; `POST /api/v1/dispatch/offers/:id/respond`; `POST /api/v1/ops/dispatch/:rideId/offers`; `GET /api/v1/ops/dispatch`; `POST /api/v1/fleet/access`; `GET /api/v1/fleet/compliance`; `POST /api/v1/rides/:id/emergency`; and `POST /api/v1/payments/ikhokha/webhook`. Address resolution and routing are delegated to IZAKHONO's routing adapter. Checkout URLs must match the configured iKhokha host allowlist.
+
+Migration 0004 enforces tenant-composite NAV provider references; migration 0005 stores ride class and passenger capacity. CI applies every migration in lexical order to disposable PostgreSQL 16 before the non-superuser RLS acceptance test.
