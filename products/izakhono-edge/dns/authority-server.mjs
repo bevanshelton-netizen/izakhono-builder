@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { timingSafeEqual, createPublicKey, isIP } from 'node:crypto';
+import { timingSafeEqual, createPublicKey } from 'node:crypto';
+import { isIP } from 'node:net';
 import { activateSignedZone } from './knot-activation.mjs';
 
 const execFileAsync=promisify(execFile);
@@ -15,7 +16,7 @@ function json(res,status,data){
 }
 function tokenMatches(header,expected){
   if(typeof expected!=='string'||expected.length<32||typeof header!=='string')return false;
-  const match=header.match(/^Bearer\\s+(.+)$/i);
+  const match=header.match(/^Bearer\s+(.+)$/i);
   if(!match)return false;
   const supplied=Buffer.from(match[1]);
   const actual=Buffer.from(expected);
@@ -32,11 +33,11 @@ async function readBody(req){
   catch{throw Object.assign(new Error('invalid JSON body'),{status:400});}
 }
 export function parseKdigSoa(output){
-  const lines=String(output||'').split(/\\r?\\n/);
+  const lines=String(output||'').split(/\r?\n/);
   const flagsLine=lines.find(line=>/flags:/i.test(line))||'';
-  const authoritative=/\\baa\\b/i.test(flagsLine);
-  const soaLine=lines.find(line=>/\\sIN\\s+SOA\\s+/i.test(line))||'';
-  const match=soaLine.match(/\\sIN\\s+SOA\\s+\\S+\\s+\\S+\\s+(\\d+)\\s+/i);
+  const authoritative=/\baa\b/i.test(flagsLine);
+  const soaLine=lines.find(line=>/\sIN\s+SOA\s+/i.test(line))||'';
+  const match=soaLine.match(/\sIN\s+SOA\s+\S+\s+\S+\s+(\d+)\s+/i);
   if(!match)return {authoritative,serial:null};
   return {authoritative,serial:Number(match[1])};
 }
@@ -67,7 +68,7 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
       const checks=await Promise.all(resolvers.map(async resolver=>{
         try{
           const result=await command(env.KDIG_PATH||'kdig',['+short','+time=2','+retry=1','@'+resolver,recordName,'TXT']);
-          const answers=String(result.stdout||'').split(/\\r?\\n/).map(line=>[...line.matchAll(/"([^"]*)"/g)].map(match=>match[1]).join('')).filter(Boolean);
+          const answers=String(result.stdout||'').split(/\r?\n/).map(line=>[...line.matchAll(/"([^"]*)"/g)].map(match=>match[1]).join('')).filter(Boolean);
           return {resolver,verified:answers.includes(expectedValue),answers};
         }catch{return {resolver,verified:false,answers:[]};}
       }));
@@ -81,7 +82,7 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
     try{payload=await readBody(req);}catch(error){return json(res,error.status||400,{ok:false,error:error.message});}
     if(!payload||typeof payload!=='object'||!payload.zone||!payload.envelope)return json(res,400,{ok:false,error:'zone_and_signature_required'});
     const zoneName=String(payload.zone.zone||'').toLowerCase();
-    if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(zoneName))return json(res,400,{ok:false,error:'invalid_zone_name'});
+    if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(zoneName))return json(res,400,{ok:false,error:'invalid_zone_name'});
     const root=path.resolve(env.EDGE_DNS_ZONE_DIR);
     const zoneFile=path.resolve(root,zoneName+'.zone');
     if(!zoneFile.startsWith(root+path.sep))return json(res,400,{ok:false,error:'invalid_zone_path'});
@@ -100,7 +101,7 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
     const audit={at:new Date().toISOString(),zone:zoneName,tenantId:payload.zone.tenantId||null,revision:payload.zone.revision||null,serial:payload.zone.serial||null,result};
     try{
       await fs.mkdir(root,{recursive:true,mode:0o700});
-      await fs.appendFile(env.EDGE_DNS_AUDIT_FILE||path.join(root,'activation-audit.jsonl'),JSON.stringify(audit)+'\\n',{encoding:'utf8',mode:0o600});
+      await fs.appendFile(env.EDGE_DNS_AUDIT_FILE||path.join(root,'activation-audit.jsonl'),JSON.stringify(audit)+'\n',{encoding:'utf8',mode:0o600});
     }catch{return json(res,500,{ok:false,error:'audit_write_failed',activation:result});}
     return json(res,result.activated?200:409,{ok:result.activated,...result});
   });
@@ -109,7 +110,7 @@ export function createAuthorityServer({env=process.env,activate=activateSignedZo
 if(process.argv[1]&&new URL(import.meta.url).pathname===path.resolve(process.argv[1])){
   const server=createAuthorityServer();
   const port=Number(process.env.PORT||8288);
-  server.listen(port,process.env.EDGE_DNS_BIND_HOST||'127.0.0.1',()=>process.stdout.write('IZAKHONO DNS Authority Agent listening on '+(process.env.EDGE_DNS_BIND_HOST||'127.0.0.1')+':'+port+'\\n'));
+  server.listen(port,process.env.EDGE_DNS_BIND_HOST||'127.0.0.1',()=>process.stdout.write('IZAKHONO DNS Authority Agent listening on '+(process.env.EDGE_DNS_BIND_HOST||'127.0.0.1')+':'+port+'\n'));
   const stop=()=>server.close(()=>process.exit(0));
   process.on('SIGTERM',stop);process.on('SIGINT',stop);
 }
