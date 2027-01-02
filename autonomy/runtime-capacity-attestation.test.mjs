@@ -8,7 +8,7 @@ const now = Date.parse('2027-01-02T14:00:00.000Z');
 const payload = {
   schema: 'izakhono.runtime-capacity-attestation/v1',
   bindingId: 'binding-node01-approved',
-  resourceId: 'owned-resource-001',
+  resourceId: 'owned-resource-001',\n  capacityPoolId: 'pool-node01',
   logicalNodeId: 'NODE01',
   ownerApproved: true,
   healthStatus: 'healthy',
