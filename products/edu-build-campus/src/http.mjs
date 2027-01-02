@@ -50,7 +50,8 @@ function sameOrigin(request, url) {
 }
 
 async function readJson(request, maxBytes = 8192) {
-  if (!(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) {
+  const mediaType = (request.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+  if (mediaType !== 'application/json') {
     throw new IdentityError('A JSON request body is required.', 415, 'JSON_REQUIRED');
   }
   const declaredLength = Number(request.headers.get('content-length') || '0');
