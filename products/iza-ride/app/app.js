@@ -3,7 +3,7 @@ const tabs=[...document.querySelectorAll('.tab')];
 tabs.forEach(tab=>tab.addEventListener('click',()=>{tabs.forEach(t=>t.classList.toggle('active',t===tab));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('hidden',p.id!==tab.dataset.panel));}));
 async function api(path,options={}){const response=await fetch('/api'+path,{...options,headers:{'content-type':'application/json',...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'SERVICE_UNAVAILABLE');return data;}
 async function check(){try{await api('/health');$('#connection').textContent='Preview · awaiting release verification';$('#connection').style.color='';return false;}catch{$('#connection').textContent='Preview · service offline';return false;}}
-let pendingBooking=null,pendingQuote=null,pendingIdempotencyKey=null;
+let pendingBooking=null,pendingQuote=null,pendingIdempotencyKey=null,currentRideId=null;
 function clearPendingBooking(){pendingBooking=null;pendingQuote=null;pendingIdempotencyKey=null;$('#confirm-ride')?.remove();}
 $('#quote-form').addEventListener('submit',async e=>{
  e.preventDefault();clearPendingBooking();
@@ -25,7 +25,8 @@ async function confirmRide(){
   const bookingKey=pendingIdempotencyKey;
   const result=await api('/v1/rides',{method:'POST',headers:{'idempotency-key':bookingKey},body:JSON.stringify(pendingBooking)});
   clearPendingBooking();
-  message.textContent='Ride request received · '+result.id+'. Your request is queued; no driver has been assigned yet.';
+  message.textContent='Ride request received · '+result.id+'. Your request is queued; no driver has been assigned yet.';currentRideId=result.id;
+  const track=document.createElement('button');track.className='secondary';track.type='button';track.textContent='Refresh ride status';track.addEventListener('click',refreshPassengerRide);message.append(document.createTextNode(' '),track);
   try{
    const payment=await api('/v1/rides/'+result.id+'/payment-intent',{method:'POST',headers:{'idempotency-key':'pay-'+bookingKey},body:'{}'});
    const link=document.createElement('a');link.href=payment.checkoutUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Continue to secure iKhokha payment';
@@ -36,6 +37,11 @@ async function confirmRide(){
   message.textContent=error.message==='PASSENGER_IDENTITY_NOT_VERIFIED'?'Passenger identity verification is required before a paid ride can be booked.':'Ride request was not confirmed. You may retry safely.';
   button.disabled=false;button.textContent='Retry ride request';
  }
+}
+async function refreshPassengerRide(){
+ if(!currentRideId)return;
+ try{const result=await api('/v1/rides/'+currentRideId);const ride=result.ride;$('#ride-message').textContent='Ride '+ride.id+' · '+ride.status.replaceAll('_',' ')+(ride.driver_profile_id?' · Driver assigned':'');}
+ catch{$('#ride-message').textContent='Ride status is temporarily unavailable. Your request remains recorded.';}
 }
 $('#driver-status').addEventListener('click',async()=>{try{const r=await api('/v1/driver/access',{method:'POST',body:'{}'});$('#driver-message').textContent=r.eligible?'Your NAV and vehicle checks currently permit driver access.':'Driver access is blocked pending compliance.';}catch{$('#driver-message').textContent='Driver access service is not connected or your account is not cleared.';}});
 async function setDriverAvailability(availability){
