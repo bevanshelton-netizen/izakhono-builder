@@ -31,6 +31,22 @@ async function showItinerary(booking,button,container){
     button.disabled=false;button.textContent="Try again";
   }
 }
+
+async function showReadiness(booking,button,container){
+  button.disabled=true;button.textContent="Loading…";
+  try{
+    const payload=await customerApi("/api/v1/customer/bookings/"+encodeURIComponent(booking.id)+"/readiness");
+    const panel=node("div","itinerary-details");
+    const items=payload.items||[];
+    if(!items.length)panel.appendChild(node("p","customer-empty","Traveller readiness items have not been added yet."));
+    items.forEach(item=>{
+      const row=node("div","consent-row");
+      row.append(node("strong","",item.full_name+" · "+item.item_key.replaceAll("_"," ")),node("span","",item.item_state+(item.due_at?" · due "+item.due_at:"")));
+      panel.appendChild(row);
+    });
+    container.appendChild(panel);button.remove();
+  }catch{button.disabled=false;button.textContent="Try again";}
+}
 function renderBookings(container,items){
   container.replaceChildren();
   if(!items.length){renderEmpty(container,"No bookings are linked to your account yet.");return;}
@@ -44,7 +60,7 @@ function renderBookings(container,items){
     card.appendChild(node("p","record-detail","Quote "+booking.quote_reference));
     const button=node("button","record-action","View trip components ↗");
     button.type="button";button.addEventListener("click",()=>showItinerary(booking,button,card));
-    card.appendChild(button);container.appendChild(card);
+    card.appendChild(button);\n    const readiness=node("button","record-action","View traveller readiness ↗");readiness.type="button";readiness.addEventListener("click",()=>showReadiness(booking,readiness,card));card.appendChild(readiness);\n    container.appendChild(card);
   });
 }
 function renderEnquiries(container,items){
