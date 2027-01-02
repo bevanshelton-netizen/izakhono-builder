@@ -1,5 +1,11 @@
 import {assertNavProviderEligible} from './domain.mjs';
 const radians = value => value * Math.PI / 180;
-const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + 'T00:00:00.000Z'));
+// Date.parse normalizes impossible dates (for example 2027-02-31) into March.
+// Require an exact ISO calendar-date round trip before using compliance evidence.
+const validDate = value => {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(value + 'T00:00:00.000Z');
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+};
 export function distanceKm(a,b){if(!a||!b||![a.lat,a.lng,b.lat,b.lng].every(Number.isFinite)||Math.abs(a.lat)>90||Math.abs(b.lat)>90||Math.abs(a.lng)>180||Math.abs(b.lng)>180)throw new Error('INVALID_COORDINATES');const dLat=radians(b.lat-a.lat),dLng=radians(b.lng-a.lng);const h=Math.sin(dLat/2)**2+Math.cos(radians(a.lat))*Math.cos(radians(b.lat))*Math.sin(dLng/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));}
 export function eligibleDispatchCandidates({drivers,pickup,now=new Date(),maxDistanceKm=15,seatsRequired=1}){if(!Array.isArray(drivers)||!(now instanceof Date)||!Number.isFinite(now.getTime())||!Number.isFinite(maxDistanceKm)||maxDistanceKm<=0||!Number.isSafeInteger(seatsRequired)||seatsRequired<1)throw new Error('INVALID_DISPATCH_INPUT');return drivers.flatMap(driver=>{try{assertNavProviderEligible(driver.nav,now);if(typeof driver.id!=='string'||!driver.id||driver.accountStatus!=='active'||driver.availability!=='available'||driver.identityStatus!=='verified')return [];if(driver.licenceStatus!=='valid'||!validDate(driver.licenceValidUntil)||Date.parse(driver.licenceValidUntil+'T23:59:59.999Z')<=now.getTime())return [];const v=driver.vehicle;if(!v||typeof v.id!=='string'||!v.id||v.status!=='active'||v.verificationStatus!=='verified'||!Number.isSafeInteger(v.seats)||v.seats<seatsRequired)return [];for(const k of ['roadworthyUntil','insuranceUntil','operatingPermitUntil'])if(!validDate(v[k])||Date.parse(v[k]+'T23:59:59.999Z')<=now.getTime())return [];const d=distanceKm(pickup,driver.location);if(d>maxDistanceKm)return [];return [{driverId:driver.id,vehicleId:v.id,distanceKm:Number(d.toFixed(3))}];}catch{return [];}}).sort((a,b)=>a.distanceKm-b.distanceKm||a.driverId.localeCompare(b.driverId));}
