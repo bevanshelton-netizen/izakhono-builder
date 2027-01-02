@@ -8,3 +8,10 @@ test('dispatch returns only compliant available nearby providers in stable order
 test('dispatch excludes expired vehicle compliance and insufficient seats',()=>{assert.equal(eligibleDispatchCandidates({drivers:[{...valid,vehicle:{...valid.vehicle,insuranceUntil:'2026-01-01'}}],pickup:valid.location,now}).length,0);assert.equal(eligibleDispatchCandidates({drivers:[valid],pickup:valid.location,now,seatsRequired:7}).length,0)});
 test('dispatch rejects malformed NAV, licence and vehicle expiry dates',()=>{assert.equal(eligibleDispatchCandidates({drivers:[{...valid,nav:{...valid.nav,lastCheckedAt:'not-a-date'}}],pickup:valid.location,now}).length,0);assert.equal(eligibleDispatchCandidates({drivers:[{...valid,licenceValidUntil:'not-a-date'}],pickup:valid.location,now}).length,0);assert.equal(eligibleDispatchCandidates({drivers:[{...valid,vehicle:{...valid.vehicle,insuranceUntil:'not-a-date'}}],pickup:valid.location,now}).length,0)});
 test('dispatch rejects invalid evaluation time',()=>{assert.throws(()=>eligibleDispatchCandidates({drivers:[valid],pickup:valid.location,now:new Date('invalid')}),/INVALID_DISPATCH_INPUT/)});
+
+test('dispatch rejects impossible calendar dates rather than normalizing them',()=>{
+ assert.equal(eligibleDispatchCandidates({drivers:[{...valid,licenceValidUntil:'2027-02-31'}],pickup:valid.location,now}).length,0);
+ assert.equal(eligibleDispatchCandidates({drivers:[{...valid,licenceValidUntil:'2027-02-29'}],pickup:valid.location,now}).length,0);
+ assert.equal(eligibleDispatchCandidates({drivers:[{...valid,vehicle:{...valid.vehicle,roadworthyUntil:'2027-02-31'}}],pickup:valid.location,now}).length,0);
+ assert.equal(eligibleDispatchCandidates({drivers:[{...valid,vehicle:{...valid.vehicle,operatingPermitUntil:'2027-02-29'}}],pickup:valid.location,now}).length,0);
+});
