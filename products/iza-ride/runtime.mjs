@@ -19,7 +19,7 @@ export function createIzaRideRuntime({Pool,databaseUrl,ssl,maxPoolSize=10,servic
   readiness,
   async verifyDatabase(){
    const result=await database.ping();
-   if(result.healthy!==true||!result.evidenceRef)throw new RuntimeGateError("OWNED_DATABASE_ROLE_UNSAFE");
+   if(result.healthy!==true||!result.evidenceRef)throw new RuntimeGateError("OWNED_DATABASE_NOT_READY");
    return result;
   },
   async close(){
