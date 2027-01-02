@@ -32,3 +32,11 @@ test("schema readiness migration records the entire ordered chain",async()=>{
  assert.match(sql,/IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE/);
  assert.match(sql,/GRANT SELECT ON ride_schema_migrations TO PUBLIC/);
 });
+
+test("application role script is least-privilege and cannot bypass RLS",async()=>{
+ const sql=await readFile(new URL("../ops/create-app-role.sql",import.meta.url),"utf8");
+ assert.match(sql,/NOSUPERUSER/);assert.match(sql,/NOBYPASSRLS/);
+ assert.match(sql,/GRANT SELECT,INSERT ON ride_trip_events,ride_ledger_entries,ride_audit_events,ride_location_updates/);
+ assert.doesNotMatch(sql,/GRANT ALL/);
+ assert.doesNotMatch(sql,/GRANT DELETE|GRANT TRUNCATE/);
+});
