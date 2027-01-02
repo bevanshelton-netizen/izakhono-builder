@@ -29,7 +29,8 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_fleets_tenant_nav_provider_fk')
      OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_driver_profiles_tenant_nav_provider_fk')
-     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_ledger_entries_payment_tenant_fk') THEN
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_ledger_entries_payment_tenant_fk')
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_payments_tenant_id_id_key') THEN
     RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: tenant-composite foreign keys missing';
   END IF;
 
@@ -40,6 +41,9 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgname='ride_audit_actor_context' AND NOT tgisinternal
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname='ride_audit_append_only' AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: FORTRESS RLS/audit guards missing';
   END IF;
