@@ -1,6 +1,6 @@
 # Runtime Fleet Capacity Aggregation
 
-**Status:** deterministic aggregation guard implemented; authenticated inventory API is still an external integration dependency.
+**Status:** signed inventory and capacity verification plus a durable monotonic version ledger are implemented; authenticated inventory API and IZAKHONO-owned durable storage integration remain unconnected.
 
 The signed attestation verifier proves who signed a fresh capacity observation. This module adds a second, independent check: every observation must match an approved binding returned by the authoritative IZAKHONO inventory, and every capacity pool may be counted only once.
 
@@ -15,7 +15,7 @@ Each authenticated inventory binding must include:
 - `logicalNodeId`: one recognized software NODE identity.
 - `ownerApproved: true` and `status: "approved"`.
 
-The inventory API must authenticate the caller, enforce owner authorization and return a consistent snapshot/version. The consuming control plane must persist the highest accepted version per inventory ID and reject version rollback or replay. This repository module verifies signatures and freshness; it does not impersonate the inventory API or maintain replay state.
+The inventory API must authenticate the caller, enforce owner authorization and return a consistent snapshot/version. `aggregateApprovedCapacity` now requires a durable `ledgerPath` and commits the highest accepted version per inventory ID only after the full inventory and capacity evidence set validates. Replays, equal-version conflicts and lower versions are rejected. The ledger uses an exclusive lock and atomic replacement; a leftover lock after abrupt process termination intentionally fails closed and requires operator recovery. The ledger directory must be on IZAKHONO-owned durable storage, restricted to the control-plane service identity, and retained across restart and failover. The module does not connect to or authenticate the inventory API itself.
 
 ## Aggregation guarantees
 
@@ -31,4 +31,4 @@ The output is a verified capacity snapshot for the supplied inventory snapshot. 
 
 ## Next gates
 
-The runtime adapter must fetch the authoritative inventory snapshot, validate its freshness/version, call this aggregator with signed attestations, then pass the resulting totalSlots to the plan-only scheduler. A separate executor must durably acknowledge every start, checkpoint, release and failure before actual slot accounting changes.
+The runtime adapter must fetch the authoritative inventory snapshot, call this aggregator with signed attestations and the protected durable ledger path, then pass the resulting totalSlots to the plan-only scheduler. A separate executor must durably acknowledge every start, checkpoint, release and failure before actual slot accounting changes.
