@@ -55,3 +55,8 @@ This contract is the boundary between the IZA RIDE HTTP application and IZAKHONO
 ## Fail-closed requirements
 
 Missing methods, invalid data, stale NAV status, denied FORTRESS decisions, unavailable routing, disabled pricing/payment policy, unknown checkout hosts, failed signature verification or database errors must reject the relevant action. Adapter presence is only `configured_unverified`; it does not establish deployment, production readiness, legal authorization or live service.
+
+
+## Owned PostgreSQL adapter
+
+The product includes `src/postgres-adapter.mjs`. The HOST/NODE bootstrap injects its PostgreSQL Pool implementation and the secret-backed private connection string. The adapter checks that the connected role is neither superuser nor `BYPASSRLS`, uses bounded statement/idle-transaction timeouts, and guarantees COMMIT/ROLLBACK and connection release. It does not create a new database or use an external managed database.
