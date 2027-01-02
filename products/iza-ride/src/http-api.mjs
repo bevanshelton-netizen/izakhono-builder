@@ -69,7 +69,7 @@ function navClearance(profile){return {status:profile.verification_status,agreem
 function dateExpiry(value){
  if(!value)return NaN;
  const text=String(value);
- return Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(text)?text+"T23:59:59.999Z":text);
+ return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(text)?text+"T23:59:59.999Z":text);
 }
 function driverCompliance(profile,now=new Date()){
  if(profile.account_status!=="active"||profile.identity_status!=="verified"||!profile.vehicle_id||profile.vehicle_status!=="active"||profile.vehicle_verification!=="verified")return false;
