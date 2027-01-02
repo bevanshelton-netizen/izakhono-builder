@@ -4,7 +4,8 @@
 INSERT INTO app_principals (id, fortress_subject_id, display_name)
 VALUES
  ('31000000-0000-4000-8000-000000000001','ci:group-owner','Group CI Owner'),
- ('31000000-0000-4000-8000-000000000002','ci:group-customer','Group CI Customer');
+ ('31000000-0000-4000-8000-000000000002','ci:group-customer','Group CI Customer'),
+ ('31000000-0000-4000-8000-000000000003','ci:group-invitee','Group CI Invitee','invitee@example.invalid');
 
 INSERT INTO principal_roles (principal_id, role_id)
 SELECT '31000000-0000-4000-8000-000000000001', id FROM app_roles WHERE role_key = 'OWNER';
@@ -33,12 +34,15 @@ INSERT INTO group_invitations (
  '34000000-0000-4000-8000-000000000001',
  '33000000-0000-4000-8000-000000000001','invitee@example.invalid','CI Invitee',
  'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
- 'SENT',now() + interval '2 days','31000000-0000-4000-8000-000000000002'
+ 'PENDING',now() + interval '2 days','31000000-0000-4000-8000-000000000002'
 );
+
+UPDATE group_invitations SET invitation_state = 'SENT'
+WHERE id = '34000000-0000-4000-8000-000000000001';
 
 UPDATE group_invitations
 SET invitation_state = 'ACCEPTED',
-    accepted_by = '31000000-0000-4000-8000-000000000002',
+    accepted_by = '31000000-0000-4000-8000-000000000003',
     accepted_at = now()
 WHERE id = '34000000-0000-4000-8000-000000000001';
 
@@ -46,7 +50,7 @@ INSERT INTO trip_group_members (
  group_id, principal_id, invited_email, member_name, member_state, joined_at
 ) VALUES (
  '33000000-0000-4000-8000-000000000001',
- '31000000-0000-4000-8000-000000000002','invitee@example.invalid',
+ '31000000-0000-4000-8000-000000000003','invitee@example.invalid',
  'CI Invitee','JOINED',now()
 );
 
@@ -65,21 +69,47 @@ DO $accept$
 BEGIN
   BEGIN
     UPDATE travel_payment_schedules
-    SET funded_amount = 12001.00
+    SET funded_amount = 12000.00, schedule_state = 'FUNDED'
     WHERE id = '35000000-0000-4000-8000-000000000001';
-    RAISE EXCEPTION 'Expected funded amount above schedule total to be rejected';
+    RAISE EXCEPTION 'Expected funding without a succeeded payment ledger entry to be rejected';
   EXCEPTION WHEN check_violation THEN
     NULL;
   END;
 END;
 $accept$;
 
+INSERT INTO payment_transactions (
+ id, group_id, provider_transaction_reference, idempotency_key, amount,
+ currency_code, transaction_state, provider_event_reference, initiated_at, settled_at
+) VALUES (
+ '38000000-0000-4000-8000-000000000001',
+ '33000000-0000-4000-8000-000000000001','CI-IKHOKHA-TXN-001',
+ 'ci-idempotency-group-001',12000.00,'ZAR','SUCCEEDED','CI-IKHOKHA-EVENT-001',now(),now()
+);
+
+INSERT INTO travel_schedule_funding (
+ id, schedule_id, payment_transaction_id, amount, currency_code, funding_state, recorded_by
+) VALUES (
+ '39000000-0000-4000-8000-000000000001',
+ '35000000-0000-4000-8000-000000000001',
+ '38000000-0000-4000-8000-000000000001',12000.00,'ZAR','SETTLED',
+ '31000000-0000-4000-8000-000000000001'
+);
+
+
+INSERT INTO customer_enquiries (
+ id, enquiry_reference, contact_name, contact_email, consent_recorded_at, privacy_notice_version
+) VALUES (
+ '3a000000-0000-4000-8000-000000000001','CI-ENQUIRY-001','Group CI Customer',
+ 'group-customer@example.invalid',now(),'privacy-v1'
+);
+
 INSERT INTO customer_support_cases (
  id, case_reference, principal_id, enquiry_id, case_category, severity, subject
 ) VALUES (
  '36000000-0000-4000-8000-000000000001',
  'CI-SUPPORT-001','31000000-0000-4000-8000-000000000002',
- (SELECT id FROM customer_enquiries LIMIT 1),
+ '3a000000-0000-4000-8000-000000000001',
  'GENERAL','NORMAL','CI customer support case'
 );
 
@@ -100,7 +130,7 @@ BEGIN
   IF (SELECT invitation_state FROM group_invitations WHERE id = '34000000-0000-4000-8000-000000000001') <> 'ACCEPTED' THEN
     RAISE EXCEPTION 'Group invitation acceptance missing';
   END IF;
-  IF (SELECT schedule_state FROM travel_payment_schedules WHERE id = '35000000-0000-4000-8000-000000000001') <> 'PLANNED' THEN
+  IF (SELECT schedule_state FROM travel_payment_schedules WHERE id = '35000000-0000-4000-8000-000000000001') <> 'FUNDED' THEN
     RAISE EXCEPTION 'Planned GroupPay schedule state changed unexpectedly';
   END IF;
   IF (SELECT count(*) FROM customer_support_messages WHERE case_id = '36000000-0000-4000-8000-000000000001') <> 1 THEN
