@@ -1,43 +1,47 @@
 # IZA RIDE — IZAKHONO Mobility
 
-IZA RIDE is IZAKHONO's own ride-hailing, fleet and passenger-mobility platform. It is a separate product from Ride2Real.
+IZA RIDE is IZAKHONO's own ride-hailing, fleet and passenger-mobility platform. It is separate from Ride2Real.
 
 ## Product surfaces
-- Passenger: account, identity verification, saved places, fare quote, booking, trip state, emergency support, receipts and trip history.
-- Driver: identity and licence checks, NAV provider clearance, vehicle assignment, availability, dispatch offers, trip lifecycle, earnings and payout statements.
+- Passenger: identity verification, saved places, fare quote, booking, trip state, emergency support, receipts and trip history.
+- Driver: identity and licence checks, NAV clearance, vehicle assignment, availability, dispatch offers, trip lifecycle and earnings.
 - Fleet partner: fleet onboarding, driver recruitment, vehicle roster, compliance expiry, trip performance and settlement reporting.
-- Operations: dispatch oversight, provider approval/suspension, safety incidents, fare configuration, refunds, audit trail and operational analytics.
+- Operations: dispatch oversight, provider approval/suspension, safety incidents, fare configuration, refunds and audit.
 
 ## Mandatory NAV provider gate
-NAV is the system of record for every service provider. Drivers, fleet operators and subcontracted transport providers must have a current NAV provider identity, verified identity and required documents, signed agreements, approved service permissions and active compliance status before they can receive trips or payments. Missing, expired, suspended or unverifiable NAV status fails closed.
+NAV is the system of record for every service provider. Drivers, fleet operators and subcontracted transport providers require a current NAV provider identity, verified identity and required documents, signed agreements, approved IZA RIDE service permission and active compliance status before receiving trips or payments. Missing, expired, suspended or unverifiable NAV status fails closed.
 
 Passenger identity must be verified before a paid booking. Sensitive identity evidence is never exposed to drivers or other passengers.
 
 ## Commercial rules
-The initial planning proposal was 8% platform commission and R2 passenger booking fee. These are configurable proposals, not hard-coded prices or approved production rates. All charges must be disclosed before booking confirmation. Tips are accounted for separately and credited in full to the driver, subject to payment-provider settlement capability.
+The initial planning proposal was 8% platform commission and R2 passenger booking fee. These are configurable proposals, not approved production rates. All charges must be disclosed before booking confirmation. Tips are accounted for separately and credited in full to the driver, subject to settlement capability.
 
 ## Architecture
 - IZAKHONO-owned runtime and PostgreSQL are the production target.
-- FORTRESS supplies authentication, authorization, tenant boundaries, secrets, audit and risk controls.
+- FORTRESS supplies authentication, authorization, tenant boundaries, secrets policy and audit.
 - NAV supplies mandatory provider onboarding and status.
 - IZAKHONO Pay / iKhokha is the preferred payment path; credentials remain server-side.
 - Dispatch, fare calculation, trip state and ledger posting are server-authoritative.
-- All money is stored in integer minor units (ZAR cents).
-- State-changing API operations require idempotency and an audit event.
-- No external hosting, maps, identity, payment or messaging service is assumed to be available. Integrations must be explicitly configured and health-checked by IZAKHONO.
+- Money is stored in integer minor units (ZAR cents); state changes require idempotency and audit.
+- No external hosting, maps, identity, payment or messaging service is assumed to be available.
+
+## IZAKHONO-native runtime contract
+`src/runtime-contract.mjs` defines provider-neutral adapter requirements for FORTRESS, NAV, PostgreSQL, routing, IZAKHONO Pay/iKhokha, safety, notifications and fare configuration. Tenant identity comes only from verified FORTRESS context. FORTRESS must explicitly allow each action; NAV freshness and service permission are checked again locally. Missing capabilities fail closed.
+
+Adapter presence or a database ping does not prove deployment. The runtime remains `configured_unverified` until the independent owned-runtime release verifier supplies durable evidence for the exact artifact, logical NODE identity and runtime-host reference.
 
 ## Initial service area
-Rustenburg is the proposed pilot area, subject to transport regulatory readiness and confirmed driver/vehicle supply. Do not enable public booking until operating licences, platform obligations, insurance, driver credentials, vehicle roadworthiness and safety processes have been independently verified.
+Rustenburg is the proposed pilot area, subject to regulatory readiness and confirmed driver/vehicle supply. Public booking remains disabled until operating licences, platform obligations, insurance, driver credentials, vehicle roadworthiness and safety processes are independently verified.
 
 ## Release gates
-1. Migrations applied and backup/restore tested on IZAKHONO-owned PostgreSQL.
-2. FORTRESS authentication and tenant/RBAC policy verified.
-3. NAV provider checks fail closed and have integration tests.
-4. Driver and vehicle compliance workflows verified.
-5. Dispatch, fare, cancellation, trip completion and settlement tested end-to-end.
-6. iKhokha live merchant credentials and signed webhook verification confirmed.
-7. Emergency support, incident handling, audit and refund workflows tested.
-8. South African regulatory/legal review completed for the operating model and pilot geography.
-9. Production DNS, TLS, monitoring, alerting and rollback verified on IZAKHONO-owned runtime.
+1. Apply migrations to IZAKHONO-owned PostgreSQL and test backup/restore.
+2. Verify FORTRESS authentication, tenant isolation and RBAC.
+3. Verify NAV provider checks and identity evidence.
+4. Test driver/vehicle compliance and transactional dispatch.
+5. Test fares, cancellation, trip completion and settlement end-to-end.
+6. Confirm iKhokha merchant credentials, signed webhooks, refunds and reconciliation.
+7. Staff and test safety escalation, SOS acknowledgement and incident handling.
+8. Complete South African transport-law, operating-licence, insurance and privacy review.
+9. Verify owned-runtime DNS, TLS, monitoring, alerting and rollback.
 
 A generated UI, passing unit tests or a preview URL is not proof of production readiness.
