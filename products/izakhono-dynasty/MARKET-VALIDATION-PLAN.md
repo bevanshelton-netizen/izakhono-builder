@@ -6,7 +6,7 @@ The buyer is a family-office principal, owner of a multi-generational operating 
 
 ## Problem to validate
 
-Can one trusted provider combine family knowledge preservation, document and asset-register organisation, succession readiness, adviser coordination and privacy controls into a service that wealthy families will pay to establish and maintain?
+Will wealthy families or their family-office advisers pay for a Family Continuity Operating System that maps people, responsibilities, entities, knowledge, decisions and succession dependencies, then helps the family rehearse and close continuity gaps? The Continuity Graph and Stewardship Rehearsal are hypotheses, not proven differentiators.
 
 Do not assume that a single platform can replace regulated legal, fiduciary, tax, investment or cybersecurity professionals.
 
@@ -17,8 +17,10 @@ Do not assume that a single platform can replace regulated legal, fiduciary, tax
 3. Ask how access is granted, reviewed and revoked across family members and advisers.
 4. Ask which parts of the current process are fragmented, duplicated or dependent on one person.
 5. Ask what evidence, certifications, insurance, contractual protections and recovery guarantees would be required before onboarding.
-6. Show the synthetic-data demonstration.
-7. Present a clearly scoped paid discovery engagement and test budget range only after understanding the problem.
+6. Show the synthetic-data demonstration, especially the proposed Continuity Graph and Stewardship Rehearsal.
+7. Ask whether the same problem is already solved by platforms such as Altoo, Masttro or their current adviser workflow; record the exact gap rather than dismissing competitors.
+8. Ask for a paid discovery/design engagement with a named budget owner, scope, assurance requirements and procurement route.
+9. Present a clearly scoped paid discovery engagement and test budget range only after understanding the problem.
 
 ## Price discovery
 
@@ -36,6 +38,8 @@ A qualified prospect has a decision-maker, a material continuity problem, an ide
 - Keep prospect access restricted and log access.
 - Honour access, correction and deletion requests under applicable law.
 - Do not scrape private contact details or send unsolicited bulk messages.
+- Do not send unsolicited electronic direct-marketing messages. POPIA section 69 restricts unsolicited electronic direct marketing; use a documented lawful route and obtain consent before promotional email/SMS/WhatsApp. A one-time consent request is not permission for a continuing campaign.
+- Prefer warm introductions, professional networks, in-person meetings or postal correspondence where appropriate.
 - Use a human-led, individually relevant introduction.
 
 ## Go / revise / stop gates
