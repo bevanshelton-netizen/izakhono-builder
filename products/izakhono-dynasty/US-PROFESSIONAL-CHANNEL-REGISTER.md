@@ -36,8 +36,8 @@
 | 25 | Oxford Harriman — Bloomfield Hills | Wealth and family-office advisory (existing shortlist) | dennis@oxfordharriman.com; +1 248-952-5208 | Potential channel / adjacent provider; confirm current remit |
 | 26 | Goodwin — Boston / New York | Family-office and private-equity investment counsel for founders and multigenerational families | John R. LeClaire, Boston; jleclaire@goodwinlaw.com; +1 617-570-1144 | Professional reviewer / potential channel |
 | 27 | Cresset — Boston | Family office for founders and multigenerational families | Official Boston office; +1 617-254-0011 | Adjacent/competitor |
-| 28 | The Boston Family Office — Boston | Family-office and trusted-adviser services for multigenerational trusts and families | Official firm contact; +1 617-933-3600 | Adjacent/competitor; possible market-learning interview |
-| 29 | Paul | McCoy Family Office Services — Boston | Multi-family office serving high-net-worth families | info@paul-mccoy.com; +1 617-933-3600 | Adjacent/competitor |
+| 28 | The Boston Family Office — Boston | Family-office and trusted-adviser services for multigenerational trusts and families | Official firm contact page | Adjacent/competitor; possible market-learning interview |
+| 29 | Paul McCoy Family Office Services — Boston | Multi-family office serving high-net-worth families | info@paul-mccoy.com; +1 617-933-3600 | Adjacent/competitor |
 | 30 | Boston Multi-Family Office — Boston | Family governance and liaison services | Official family-office service enquiry | Adjacent/competitor |
 | 31 | The Moses Group at Morgan Stanley — Boston / New York | Family-office services, family governance, legacy and multigenerational planning | Official advisor profile; +1 617-570-9409 / +1 212-903-7761 | Adjacent/competitor; verify suitability and jurisdictional permissions |
 | 32 | Waverly Advisors / Promus — Chicago | Family-office services for UHNW families; integrated tax, estate and administrative needs | Official Chicago office enquiry | Adjacent provider |
