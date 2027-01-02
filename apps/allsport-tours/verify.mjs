@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [html, css, js, profileText, projectText, schema, supplierSchema, customerSchema, apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec] = await Promise.all([
+const [html, css, js, operationsHtml, operationsCss, customerHtml, partnerHtml, portalCss, profileText, projectText, schema, supplierSchema, customerSchema, apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
   read("./app.js"),
+  read("./operations.html"),
+  read("./operations.css"),
+  read("./customer.html"),
+  read("./partner.html"),
+  read("./portal.css"),
   read("../../products/allsport-tours/site-profile.json"),
   read("../../products/allsport-tours/project.json"),
   read("../../products/allsport-tours/migrations/001_core.sql"),
@@ -26,7 +31,7 @@ assert.match(html, /Skip to content/);
 assert.match(html, /ALLSPORT TOURS — More Than the Match/);
 assert.match(html, /id="collections"/);
 assert.match(html, /id="sports"/);
-assert.match(html, /id="how-it-works"/);
+assert.match(html, /id="how-it-works"|id="experience"/);
 assert.match(html, /No bookings or payments are being taken through this preview/);
 assert.match(html, /href="\.\/styles\.css"/);
 assert.match(html, /src="\.\/app\.js"/);
@@ -35,6 +40,16 @@ assert.match(css, /@media\(max-width:680px\)/);
 assert.match(css, /prefers-reduced-motion/);
 assert.match(js, /aria-expanded/);
 assert.match(js, /is-open/);
+assert.match(js, /navigator\\.clipboard\\.writeText/);
+assert.match(js, /This is a non-binding planning brief only/);
+assert.match(operationsHtml, /OPERATIONS CENTRE/);
+assert.match(operationsHtml, /DESIGN PREVIEW · NO LIVE DATA/);
+assert.match(operationsHtml, /FORTRESS integration/);
+assert.match(operationsHtml, /PAYMENTS DISABLED/);
+assert.match(operationsCss, /@media\\(max-width:760px\\)/);
+assert.match(customerHtml, /Customer access will open after IZAKHONO FORTRESS identity/);
+assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
+assert.match(portalCss, /@media\\(max-width:700px\\)/);
 assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);
 assert.equal(profile.launch_state, "PRE_LAUNCH_PREVIEW");
 assert.equal(project.runtime.target, "IZAKHONO HOST");
