@@ -96,6 +96,28 @@ export function createRideApi({adapters,clock=()=>new Date()}){
   const path=url.pathname.replace(/\/+$/,"")||"/";
   if(request.method==="GET"&&path==="/api/health")return json({product:"IZA_RIDE",runtime_state:readiness.state,ready:false,production_verified:false,missing:readiness.missing});
   try{
+   const paymentMatch=path.match(/^\\/api\\/v1\\/rides\\/([0-9a-f-]{36})\\/payment-intent$/i);
+   if(request.method==="POST"&&paymentMatch){
+    const context=await authorizeRuntimeRequest({request,adapters,action:"ride.payment.create",resource:"ride:"+paymentMatch[1]});
+    const key=requireIdempotency(request);
+    const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{tripId:paymentMatch[1]},async()=>{
+     const passenger=await passengerFor(context,adapters,tx);
+     const trip=rowsOf(await tx.query("select id,status,coalesce(final_fare_minor,quoted_fare_minor) amount_minor from ride_trips where tenant_id=$1 and id=$2 and passenger_account_id=$3 for update",[context.tenantId,paymentMatch[1],passenger.id]))[0];
+     if(!trip||["cancelled","expired","disputed"].includes(trip.status))throw new RuntimeGateError("RIDE_NOT_FOUND");
+     const paymentPolicy=await adapters.configuration.getPaymentPolicy({tenantId:context.tenantId,provider:"ikhokha"});
+     if(!paymentPolicy||paymentPolicy.enabled!==true||!Array.isArray(paymentPolicy.checkoutHosts)||!paymentPolicy.checkoutHosts.length)throw new RuntimeGateError("PAYMENT_CONFIGURATION_UNAVAILABLE");
+     const externalTransactionId="iza_"+hashInput({tenantId:context.tenantId,tripId:trip.id,key}).slice(0,48);
+     const inserted=rowsOf(await tx.query("insert into ride_payments(tenant_id,trip_id,provider,external_transaction_id,amount_minor,status) values($1,$2,'ikhokha',$3,$4,'created') on conflict(tenant_id,external_transaction_id) do nothing returning id",[context.tenantId,trip.id,externalTransactionId,Number(trip.amount_minor)]))[0];
+     if(!inserted)throw new RuntimeGateError("PAYMENT_INTENT_ALREADY_EXISTS");
+     const intent=await adapters.payments.createIntent({tenantId:context.tenantId,tripId:trip.id,externalTransactionId,amountMinor:Number(trip.amount_minor),currency:"ZAR",idempotencyKey:externalTransactionId});
+     let checkout;try{checkout=new URL(intent?.checkoutUrl);}catch{throw new RuntimeGateError("PAYMENT_INTENT_INVALID");}
+     if(intent?.status!=="pending"||typeof intent.providerPaymentId!=="string"||!intent.providerPaymentId||checkout.protocol!=="https:"||!paymentPolicy.checkoutHosts.includes(checkout.hostname))throw new RuntimeGateError("PAYMENT_INTENT_INVALID");
+     await tx.query("update ride_payments set provider_payment_id=$3,status='pending',updated_at=now() where tenant_id=$1 and id=$2",[context.tenantId,inserted.id,intent.providerPaymentId]);
+     return {status:201,body:{paymentId:inserted.id,externalTransactionId,amountMinor:Number(trip.amount_minor),currency:"ZAR",status:"pending",checkoutUrl:checkout.toString()}};
+    }));
+    await context.audit({outcome:outcome.replay?"payment_intent_replay":"payment_intent_created",resourceId:outcome.body.paymentId});
+    return json({ok:true,...outcome.body,replayed:outcome.replay},outcome.status);
+   }
    if(request.method==="POST"&&path==="/api/v1/payments/ikhokha/webhook"){
     const verified=await adapters.payments.verifyWebhook({request});
     if(verified?.verified!==true||!uuid(verified.tenantId)||typeof verified.eventId!=="string"||typeof verified.externalTransactionId!=="string"||!["paid","failed","refunded"].includes(verified.status))throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
