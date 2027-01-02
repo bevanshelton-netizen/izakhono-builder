@@ -25,7 +25,7 @@
 - Versioned API contract and data/access model documented.
 - Static source validation workflow passed on the first public-site foundation PR; expanded premium-interface acceptance suite is pending CI.
 - Customer payment, customer-account activation and bookable inventory remain disabled.
-- Customer, supplier and Operations Centre pages are interface previews only; no FORTRESS login, live records or write actions are exposed.
+- Customer, supplier and Operations Centre pages remain previews until FORTRESS audience configuration, role provisioning and runtime deployment are accepted. The source contains protected APIs and forms, but they are not live.
 - PR #1208 merged after all source, PostgreSQL migration, full Builder CI, NODE01 architecture, application manifest, audit and independence checks passed.
 
 ## Not yet evidenced
