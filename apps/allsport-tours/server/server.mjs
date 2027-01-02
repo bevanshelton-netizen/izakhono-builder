@@ -2,7 +2,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import pg from "pg";
 import {assertPermission,assertCsrf,requireAllsportPrincipal} from "./fortress.mjs";
-import {assertOwner,assertGateReviewer} from "./access.mjs";
+import {can,assertOwner,assertGateReviewer} from "./access.mjs";
 
 const {Pool}=pg;
 const PORT=Number(process.env.PORT||8080);
@@ -339,6 +339,130 @@ async function withdrawPackage(req,actor,requestIdValue,packageId){
     await client.query("COMMIT");return withdrawn.rows[0];
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
   finally{client.release();}
+}
+
+
+async function authenticateAny(req,permissions){
+  requirePool();
+  const principal=await requireAllsportPrincipal(req,pool,process.env);
+  if(!permissions.some(permission=>can(principal.roles,permission)))throw Object.assign(new Error("permission_denied"),{status:403,code:"FORBIDDEN"});
+  return principal;
+}
+async function customerEnquiries(principal){
+  const r=await pool.query(
+    `SELECT e.id,e.enquiry_reference,e.enquiry_state,e.preferred_start,e.preferred_end,e.party_size,
+            e.collection_preference,e.created_at,e.updated_at,s.sport_name,ev.event_name,d.city_name,c.country_name
+       FROM customer_enquiries e
+       LEFT JOIN sports s ON s.id=e.sport_id
+       LEFT JOIN sporting_events ev ON ev.id=e.event_id
+       LEFT JOIN destinations d ON d.id=e.destination_id
+       LEFT JOIN countries c ON c.country_code=d.country_code
+      WHERE e.principal_id=$1 ORDER BY e.created_at DESC LIMIT 100`,
+    [principal.id]
+  );
+  return {items:r.rows};
+}
+async function customerBookings(principal){
+  const r=await pool.query(
+    `SELECT b.id,b.booking_reference,b.booking_state,b.accepted_at,b.created_at,b.updated_at,
+            q.quote_reference,q.customer_total,q.currency_code,p.package_code,p.public_name,
+            e.enquiry_reference
+       FROM bookings b
+       JOIN customer_enquiries e ON e.id=b.enquiry_id
+       JOIN customer_quotes q ON q.id=b.quote_id
+       LEFT JOIN travel_packages p ON p.id=b.package_id
+      WHERE e.principal_id=$1 ORDER BY b.created_at DESC LIMIT 100`,
+    [principal.id]
+  );
+  return {items:r.rows};
+}
+async function customerItinerary(principal,bookingId){
+  requireUuid(bookingId,"booking_id");
+  const r=await pool.query(
+    `SELECT b.id,b.booking_reference,b.booking_state,q.quote_reference,q.customer_total,q.currency_code,
+            p.public_name,p.package_code,
+            COALESCE(json_agg(json_build_object('component_type',pc.component_type,'description',pc.description,'quantity',pc.quantity)
+              ORDER BY pc.created_at) FILTER (WHERE pc.id IS NOT NULL),'[]'::json) AS components
+       FROM bookings b
+       JOIN customer_enquiries e ON e.id=b.enquiry_id
+       JOIN customer_quotes q ON q.id=b.quote_id
+       LEFT JOIN travel_packages p ON p.id=b.package_id
+       LEFT JOIN package_components pc ON pc.package_id=p.id
+      WHERE b.id=$1 AND e.principal_id=$2
+      GROUP BY b.id,q.id,p.id`,
+    [bookingId,principal.id]
+  );
+  if(!r.rowCount)throw Object.assign(new Error("booking_not_found"),{status:404,code:"NOT_FOUND"});
+  return r.rows[0];
+}
+async function customerReadiness(principal,bookingId){
+  requireUuid(bookingId,"booking_id");
+  const access=await pool.query(
+    `SELECT b.id FROM bookings b JOIN customer_enquiries e ON e.id=b.enquiry_id
+      WHERE b.id=$1 AND e.principal_id=$2`,
+    [bookingId,principal.id]
+  );
+  if(!access.rowCount)throw Object.assign(new Error("booking_not_found"),{status:404,code:"NOT_FOUND"});
+  const r=await pool.query(
+    `SELECT bt.traveller_id,tc.item_key,tc.item_state,tc.required,tc.due_at,tc.verified_at
+       FROM booking_travellers bt
+       LEFT JOIN traveller_checklist_items tc ON tc.booking_id=bt.booking_id AND tc.traveller_id=bt.traveller_id
+      WHERE bt.booking_id=$1 ORDER BY bt.added_at,tc.item_key`,
+    [bookingId]
+  );
+  return {items:r.rows};
+}
+async function customerConsents(principal){
+  const r=await pool.query(
+    `SELECT purpose_key,consent_state,privacy_notice_version,recorded_at,withdrawn_at,capture_source
+       FROM customer_consents WHERE principal_id=$1 ORDER BY recorded_at DESC`,
+    [principal.id]
+  );
+  return {items:r.rows};
+}
+async function groupAccess(principal,groupId){
+  requireUuid(groupId,"group_id");
+  const r=await pool.query(
+    `SELECT g.id,g.group_reference,g.group_name,g.target_size,g.group_state,g.created_at,
+            (g.organiser_principal_id=$2) AS is_organiser,
+            (SELECT gm.member_name FROM trip_group_members gm WHERE gm.group_id=g.id AND gm.principal_id=$2 AND gm.member_state='JOINED' LIMIT 1) AS member_name,
+            (SELECT count(*)::int FROM trip_group_members gm WHERE gm.group_id=g.id AND gm.member_state='JOINED') AS joined_members
+       FROM trip_groups g
+      WHERE g.id=$1 AND (g.organiser_principal_id=$2 OR EXISTS(
+        SELECT 1 FROM trip_group_members gm WHERE gm.group_id=g.id AND gm.principal_id=$2 AND gm.member_state='JOINED'
+      ))`,
+    [groupId,principal.id]
+  );
+  if(!r.rowCount)throw Object.assign(new Error("group_not_found"),{status:404,code:"NOT_FOUND"});
+  return r.rows[0];
+}
+async function groupContributions(principal,groupId){
+  const group=await groupAccess(principal,groupId);
+  if(group.is_organiser){
+    const r=await pool.query(
+      `SELECT entry_type,currency_code,sum(amount)::numeric(18,2) AS total,count(*)::int AS entries
+         FROM contribution_ledger WHERE group_id=$1 GROUP BY entry_type,currency_code ORDER BY currency_code,entry_type`,
+      [groupId]
+    );
+    return {view:"GROUP_TOTALS",items:r.rows};
+  }
+  if(!group.member_name)throw Object.assign(new Error("joined_group_member_required"),{status:403,code:"GROUP_MEMBER_REQUIRED"});
+  const r=await pool.query(
+    `SELECT entry_type,amount,currency_code,reference_note,created_at
+       FROM contribution_ledger WHERE group_id=$1 AND member_name=$2
+      ORDER BY created_at DESC LIMIT 100`,
+    [groupId,group.member_name]
+  );
+  return {view:"OWN_CONTRIBUTIONS",items:r.rows};
+}
+async function groupPaymentSchedule(principal,groupId){
+  const group=await groupAccess(principal,groupId);
+  const r=await pool.query(
+    `SELECT id,milestone_key,description,amount,funded_amount,currency_code,due_at,schedule_state
+       FROM travel_payment_schedules WHERE group_id=$1 ORDER BY due_at,milestone_key`,
+    [groupId]
+  );
+  return {group_reference:group.group_reference,items:r.rows};
 }
 
 const server=http.createServer(async(req,res)=>{
