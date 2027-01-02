@@ -191,6 +191,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      const updated=rowsOf(await tx.query("update ride_trips set status=$3,"+(stamp?stamp+"=now(),":"")+"driver_profile_id=driver_profile_id where tenant_id=$1 and id=$2 and status=$5 returning id,status",[context.tenantId,trip.id,body.nextStatus,context.subjectId,trip.status]))[0];
      if(!updated)throw new RuntimeGateError("INVALID_TRIP_TRANSITION");
      await appendEvent(tx,context.tenantId,trip.id,null,"ride."+body.nextStatus,{actor:context.subjectId});
+     if(["completed","cancelled"].includes(body.nextStatus)&&trip.driver_profile_id)await tx.query("update ride_driver_profiles set availability='offline' where tenant_id=$1 and id=$2 and availability='on_trip'",[context.tenantId,trip.driver_profile_id]);
      return {status:200,body:updated};
     }));
     await context.audit({outcome:"trip_transition",resourceId:transitionMatch[1],nextStatus:body.nextStatus,replayed:outcome.replay});
@@ -331,6 +332,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
       licenceStatus:"valid",licenceValidUntil:r.licence_valid_until,professionalPermitUntil:r.professional_permit_until,
       location:{lat:Number(r.latitude),lng:Number(r.longitude)}
      })),pickup:{lat:Number(trip.pickup_lat),lng:Number(trip.pickup_lng)},now:clock(),maxDistanceKm:policy.maxDistanceKm,seatsRequired:trip.seats_required??1}).slice(0,policy.maxCandidates);
+     await tx.query("update ride_dispatch_offers set status='expired' where tenant_id=$1 and trip_id=$2 and status='offered' and expires_at<=now()",[context.tenantId,trip.id]);
      await tx.query("update ride_trips set status='dispatching' where tenant_id=$1 and id=$2 and status in ('requested','dispatching')",[context.tenantId,trip.id]);
      const expiresAt=new Date(clock().getTime()+policy.offerTtlSeconds*1000).toISOString();
      const offers=[];
