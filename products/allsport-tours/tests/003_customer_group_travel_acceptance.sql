@@ -62,6 +62,34 @@ INSERT INTO trip_group_members (
  'CI Invitee','JOINED',now()
 );
 
+
+INSERT INTO group_invitations (
+ id, group_id, invited_email_normalized, invited_name, token_sha256,
+ invitation_state, expires_at, invited_by
+) VALUES (
+ '34000000-0000-4000-8000-000000000002',
+ '33000000-0000-4000-8000-000000000001','different@example.invalid','Wrong Invitee',
+ 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+ 'PENDING',now() + interval '2 days','31000000-0000-4000-8000-000000000002'
+);
+UPDATE group_invitations SET invitation_state = 'SENT'
+WHERE id = '34000000-0000-4000-8000-000000000002';
+
+DO $accept$
+BEGIN
+  BEGIN
+    UPDATE group_invitations
+    SET invitation_state = 'ACCEPTED',
+        accepted_by = '31000000-0000-4000-8000-000000000003',
+        accepted_at = now()
+    WHERE id = '34000000-0000-4000-8000-000000000002';
+    RAISE EXCEPTION 'Expected invitation email identity mismatch to be rejected';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$accept$;
+
 INSERT INTO travel_payment_schedules (
  id, group_id, milestone_key, description, amount, currency_code,
  due_at, supplier_due_at, schedule_state, created_by
@@ -117,9 +145,10 @@ INSERT INTO travel_schedule_funding (
 
 
 INSERT INTO customer_enquiries (
- id, enquiry_reference, contact_name, contact_email, consent_recorded_at, privacy_notice_version
+ id, enquiry_reference, principal_id, contact_name, contact_email, consent_recorded_at, privacy_notice_version
 ) VALUES (
- '3a000000-0000-4000-8000-000000000001','CI-ENQUIRY-001','Group CI Customer',
+ '3a000000-0000-4000-8000-000000000001','CI-ENQUIRY-001',
+ '31000000-0000-4000-8000-000000000002','Group CI Customer',
  'group-customer@example.invalid',now(),'privacy-v1'
 );
 
