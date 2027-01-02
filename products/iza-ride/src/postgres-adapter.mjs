@@ -4,7 +4,7 @@
  */
 export const REQUIRED_MIGRATIONS=Object.freeze([
  "0001_iza_ride_core","0002_dispatch_safety","0003_fortress_tenant_hardening",
- "0004_nav_tenant_foreign_keys","0005_ride_type_and_capacity","0006_schema_readiness"
+ "0004_nav_tenant_foreign_keys","0005_ride_type_and_capacity","0006_schema_readiness","0007_server_bound_quote_tokens"
 ]);
 export function createPostgresAdapter({Pool,connectionString,ssl,max=10}={}){
  if(typeof Pool!=="function")throw new Error("IZAKHONO_POSTGRES_POOL_REQUIRED");
