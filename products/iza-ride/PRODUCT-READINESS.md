@@ -5,7 +5,7 @@
 ### Product and passenger experience
 - Passenger, driver and fleet mobile-first PWA surfaces.
 - Address-based quote flow through an injected IZAKHONO-owned place-resolution/routing adapter.
-- Explicit fare confirmation before booking: accepted ZAR minor-unit amount, pricing version and expiry must match the server's recalculated quote.
+- Explicit fare confirmation before booking: a tenant- and passenger-bound database quote token is single-use and expiring; amount, pricing version, route and ride class are revalidated server-side.
 - Idempotent ride creation and retry-safe confirmation.
 - Post-booking iKhokha checkout-link handoff when the configured IZAKHONO Pay adapter returns an approved HTTPS checkout host.
 - Driver/fleet access status views. No fake live-driver or live-map state is shown.
@@ -24,7 +24,7 @@
 - src/postgres-adapter.mjs provides injected-Pool transactions with COMMIT/ROLLBACK, connection release and bounded query/transaction timeouts.
 - Every API transaction sets app.tenant_id and app.actor_subject from verified FORTRESS context.
 - PostgreSQL RLS is enabled and forced on tenant-owned tables; tenant-composite foreign keys protect payment and NAV references; audit events are append-only and actor-bound.
-- Migrations 0001–0006 create the product schema, security controls, ride type/capacity and schema-readiness marker.
+- Migrations 0001–0007 create the product schema, security controls, ride type/capacity, schema-readiness marker and tenant-scoped single-use fare quote tokens.
 - CI applies the complete migration chain to disposable PostgreSQL 16 and runs acceptance tests with a non-superuser, non-BYPASSRLS role.
 
 ## Still required before a live pilot
