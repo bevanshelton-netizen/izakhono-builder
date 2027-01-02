@@ -17,6 +17,7 @@ export class RuntimeGateError extends Error {
   constructor(code, message = code) { super(message); this.name = "RuntimeGateError"; this.code = code; }
 }
 const isFunction = value => typeof value === "function";
+const validTenantId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 export function inspectRuntimeAdapters(adapters = {}) {
   const missing = [];
   for (const [name, methods] of Object.entries(RUNTIME_CAPABILITIES)) {
@@ -34,7 +35,7 @@ export async function authorizeRuntimeRequest({ request, adapters, action, resou
   const fortress = adapters?.fortress;
   if (!fortress || !isFunction(fortress.authenticate) || !isFunction(fortress.authorize) || !isFunction(fortress.audit)) throw new RuntimeGateError("FORTRESS_UNAVAILABLE");
   const principal = await fortress.authenticate(request);
-  if (!principal || principal.authenticated !== true || principal.verified !== true || typeof principal.id !== "string" || !principal.id.trim() || typeof principal.tenantId !== "string" || !principal.tenantId.trim()) throw new RuntimeGateError("FORTRESS_AUTHENTICATION_REQUIRED");
+  if (!principal || principal.authenticated !== true || principal.verified !== true || typeof principal.id !== "string" || !principal.id.trim() || !validTenantId(principal.tenantId) || typeof principal.role !== "string" || !principal.role.trim()) throw new RuntimeGateError("FORTRESS_AUTHENTICATION_REQUIRED");
   const decision = await fortress.authorize({ principal, action, resource, sensitive });
   if (decision?.decision !== "allow") throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
   return Object.freeze({
