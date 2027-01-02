@@ -22,9 +22,15 @@ async function confirmRide(){
  if(Date.parse(pendingQuote.expiresAt)<=Date.now()){message.textContent='This quote has expired. Request a fresh fare estimate.';button.disabled=true;return;}
  button.disabled=true;button.textContent='Requesting ride…';
  try{
-  const result=await api('/v1/rides',{method:'POST',headers:{'idempotency-key':pendingIdempotencyKey},body:JSON.stringify(pendingBooking)});
-  message.textContent='Ride request received · '+result.id+'. Driver dispatch will begin when an eligible provider is available.';
+  const bookingKey=pendingIdempotencyKey;
+  const result=await api('/v1/rides',{method:'POST',headers:{'idempotency-key':bookingKey},body:JSON.stringify(pendingBooking)});
   clearPendingBooking();
+  message.textContent='Ride request received · '+result.id+'. Driver dispatch will begin when an eligible provider is available.';
+  try{
+   const payment=await api('/v1/rides/'+result.id+'/payment-intent',{method:'POST',headers:{'idempotency-key':'pay-'+bookingKey},body:'{}'});
+   const link=document.createElement('a');link.href=payment.checkoutUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Continue to secure iKhokha payment';
+   message.append(document.createTextNode(' '),link);
+  }catch{message.append(document.createTextNode(' Payment checkout is not yet enabled; your ride request is recorded but no payment was taken.'));}
  }catch(error){
   if(['QUOTE_CHANGED','QUOTE_EXPIRED','QUOTE_ACCEPTANCE_REQUIRED'].includes(error.message)){message.textContent='The fare changed or expired. Request a fresh estimate before booking.';clearPendingBooking();return;}
   message.textContent=error.message==='PASSENGER_IDENTITY_NOT_VERIFIED'?'Passenger identity verification is required before a paid ride can be booked.':'Ride request was not confirmed. You may retry safely.';
