@@ -20,6 +20,6 @@ jobs:
         with:
           node-version: 22
       - name: Test consent, validation and owner access boundaries
-        run: node --test products/izakhono-dynasty/src/public-interest.test.mjs
+        run: node --test products/izakhono-dynasty/src/*.test.mjs
       - name: Check pilot JavaScript syntax
         run: node --check public/dynasty/app.js

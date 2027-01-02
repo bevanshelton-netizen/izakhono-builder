@@ -9,3 +9,29 @@
 @media(max-width:680px){.continuity-map{padding:14px}.continuity-branches{grid-template-columns:1fr}.rehearsal-card{grid-template-columns:1fr}.rehearsal-actions{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}}
 
 .form-fields{border:0;padding:0;margin:0;display:grid;gap:13px;min-width:0}.submit-button:disabled{opacity:.48;cursor:not-allowed}
+
+/* Accessible synthetic Continuity Graph controls */
+.graph-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.graph-filter,.dependency-toggle{background:#121518;border:1px solid #39352d;color:#bdb7ad;padding:8px 10px;font:inherit;font-size:8px;cursor:pointer}
+.graph-filter.active,.graph-filter:hover,.dependency-toggle.active,.dependency-toggle:hover{border-color:var(--gold);color:var(--gold2);background:#c9a86a12}
+.graph-node{font:inherit;text-align:left;cursor:pointer;color:var(--text);transition:border-color .15s ease,background .15s ease}
+.graph-node:hover,.graph-node.selected,.graph-node:focus-visible{border-color:var(--gold);background:#211d16;outline:2px solid transparent}
+.graph-node[hidden]{display:none}
+.graph-detail{margin-top:14px;padding:15px 17px;border-left:2px solid var(--gold);background:#171a1d}
+.graph-detail small,.graph-detail b{display:block}
+.graph-detail small{font-size:7px;color:var(--gold);letter-spacing:.16em}
+.graph-detail b{font:normal 17px Georgia,serif;margin:5px 0}
+.graph-detail p,.dependency-note{font-size:9px;color:var(--muted);line-height:1.7;margin:0}
+.dependency-note{padding:11px 14px;border:1px dashed #8b7048;margin-top:10px}
+.rehearsal-run{margin-top:14px;background:transparent;border:1px solid #c9a86a88;color:var(--gold2);padding:9px 12px;font-size:8px;cursor:pointer}
+.rehearsal-run:hover{background:#c9a86a16}
+.rehearsal-result{font-size:8px!important;color:var(--green)!important;margin-top:10px!important}
+@media(prefers-reduced-motion:reduce){.graph-node{transition:none}}
+
+.graph-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;min-width:0;background:#171a1d;border:1px solid #34302a;padding:14px 12px}
+.graph-node:before{content:"";position:absolute;height:12px;top:-13px;left:50%;border-left:1px solid #c9a86a66}
+.graph-node small{font-size:7px;letter-spacing:.16em;color:var(--gold)}
+.graph-node b{font:normal 15px Georgia,serif}
+.graph-node span{font-size:8px;color:var(--muted)}
+.graph-node em{font-style:normal;font-size:7px;color:#d7b27b;letter-spacing:.04em}
+@media(max-width:900px){.graph-node:before{display:none}}
