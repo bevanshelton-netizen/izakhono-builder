@@ -25,7 +25,11 @@ async function confirmRide(){
   const result=await api('/v1/rides',{method:'POST',headers:{'idempotency-key':pendingIdempotencyKey},body:JSON.stringify(pendingBooking)});
   message.textContent='Ride request received · '+result.id+'. Driver dispatch will begin when an eligible provider is available.';
   clearPendingBooking();
- }catch(error){message.textContent=error.message==='QUOTE_CHANGED'||error.message==='QUOTE_EXPIRED'||error.message==='QUOTE_ACCEPTANCE_REQUIRED'?'The fare changed or expired. Request a new estimate before booking.':error.message==='PASSENGER_IDENTITY_NOT_VERIFIED'?'Passenger identity verification is required before a paid ride can be booked.':'Ride request was not confirmed. You may retry safely.';button.disabled=false;button.textContent='Retry ride request';}
+ }catch(error){
+  if(['QUOTE_CHANGED','QUOTE_EXPIRED','QUOTE_ACCEPTANCE_REQUIRED'].includes(error.message)){message.textContent='The fare changed or expired. Request a fresh estimate before booking.';clearPendingBooking();return;}
+  message.textContent=error.message==='PASSENGER_IDENTITY_NOT_VERIFIED'?'Passenger identity verification is required before a paid ride can be booked.':'Ride request was not confirmed. You may retry safely.';
+  button.disabled=false;button.textContent='Retry ride request';
+ }
 }
 $('#driver-status').addEventListener('click',async()=>{try{const r=await api('/v1/driver/access',{method:'POST',body:'{}'});$('#driver-message').textContent=r.eligible?'Your NAV and vehicle checks currently permit driver access.':'Driver access is blocked pending compliance.';}catch{$('#driver-message').textContent='Driver access service is not connected or your account is not cleared.';}});
 $('#fleet-status').addEventListener('click',async()=>{try{const r=await api('/v1/fleet/access',{method:'POST',body:'{}'});$('#fleet-message').textContent='Fleet status: '+r.fleet.status;}catch{$('#fleet-message').textContent='Fleet access service is not connected or NAV clearance is missing.';}});
