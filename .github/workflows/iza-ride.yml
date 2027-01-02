@@ -1,0 +1,23 @@
+name: IZA RIDE validation
+on:
+  pull_request:
+    paths:
+      - "products/iza-ride/**"
+      - ".github/workflows/iza-ride.yml"
+  push:
+    branches: ["feat/iza-ride-product"]
+    paths:
+      - "products/iza-ride/**"
+      - ".github/workflows/iza-ride.yml"
+permissions:
+  contents: read
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix products/iza-ride run check
+      - run: npm --prefix products/iza-ride test
