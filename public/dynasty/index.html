@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0c0e">
-  <meta name="description" content="IZAKHONO DYNASTY — private family continuity, knowledge preservation and legacy management.">
+  <meta name="description" content="IZAKHONO DYNASTY — family continuity, stewardship and institutional knowledge.">
   <title>IZAKHONO DYNASTY — A Legacy That Endures</title>
   <link rel="stylesheet" href="/dynasty/styles.css">
   <script src="/dynasty/app.js" defer></script>
@@ -20,9 +20,9 @@
       <div class="hero-copy">
         <p class="eyebrow"><span></span> A NEW STANDARD IN FAMILY CONTINUITY</p>
         <h1>What generations build deserves to <em>endure.</em></h1>
-        <p class="hero-lede">A Family Continuity Operating System that maps the people, responsibilities, decisions and knowledge behind a family institution — then prepares the next generation to carry it forward.</p>
+        <p class="hero-lede">A Family Continuity Operating System that helps authorised stewards map responsibilities, institutional knowledge and decision dependencies — then prepare thoughtful handovers for the next generation.</p>
         <div class="hero-actions"><a class="button button-gold" href="#platform">Explore the private demonstration <span>↗</span></a><a class="text-link" href="#principles">Our principles</a></div>
-        <div class="hero-proof"><div><b>PRIVATE BY DESIGN</b><span>Family-controlled access</span></div><div><b>GENERATIONS IN VIEW</b><span>Continuity beyond one lifetime</span></div></div>
+        <div class="hero-proof"><div><b>AUTHORISED ACCESS</b><span>Permission-led design</span></div><div><b>GENERATIONS IN VIEW</b><span>Continuity beyond one lifetime</span></div></div>
       </div>
       <div class="hero-art" aria-label="Abstract architectural representation of a private vault">
         <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="vault-core"><span>THE</span><b>LEGACY</b><i>VAULT</i><small>EST. FOR GENERATIONS</small></div>
@@ -54,16 +54,29 @@
           <div class="tab-panel" id="panel-assets"><div class="panel-intro"><small>OWNERSHIP RECORDS / ILLUSTRATIVE</small><h4>Asset and entity register</h4><p>A structured index of important interests and the records associated with them. This demo intentionally contains no valuations or account details.</p></div><div class="record-list"><div class="record"><span class="record-icon">⌂</span><div><b>Northwood Estate</b><small>Property · South Africa · Sample record</small></div><span class="record-state">DOCUMENTED</span></div><div class="record"><span class="record-icon">◇</span><div><b>Ashford Holdings</b><small>Operating company · Sample record</small></div><span class="record-state">DOCUMENTED</span></div><div class="record"><span class="record-icon">⌘</span><div><b>Family Heritage Collection</b><small>Intellectual property · Sample record</small></div><span class="record-state">IN REVIEW</span></div><div class="record"><span class="record-icon">⌂</span><div><b>Coastal Residence</b><small>Property · International · Sample record</small></div><span class="record-state">DOCUMENTED</span></div></div></div>
           <div class="tab-panel" id="panel-continuity">
             <div class="panel-intro"><small>DYNASTY CONTINUITY GRAPH / SYNTHETIC DATA</small><h4>Understand what keeps the family institution working.</h4><p>Connect people, responsibilities, entities, knowledge and decisions. The graph is designed to expose single-person dependencies and missing handovers before they become crises.</p></div>
-            <div class="continuity-map">
-              <div class="continuity-center"><small>THE FAMILY INSTITUTION</small><b>ASHFORD FAMILY</b><span>CONTINUITY CORE</span></div>
-              <div class="continuity-branches">
-                <article><small>01 / PEOPLE & ROLES</small><b>Family council</b><span>4 sample role records</span><em>1 deputy to confirm</em></article>
-                <article><small>02 / ENTITIES & INTERESTS</small><b>Family businesses</b><span>6 sample entity links</span><em>2 reviews scheduled</em></article>
-                <article><small>03 / KNOWLEDGE & PROCESS</small><b>Operating memory</b><span>12 sample knowledge records</span><em>3 handovers incomplete</em></article>
-                <article><small>04 / DECISIONS & AUTHORITY</small><b>Governance decisions</b><span>8 sample decision records</span><em>1 delegation review due</em></article>
-              </div>
+            <div class="graph-toolbar" role="group" aria-label="Filter continuity graph">
+              <button class="graph-filter active" type="button" data-graph-filter="all" aria-pressed="true">All connections</button>
+              <button class="graph-filter" type="button" data-graph-filter="people" aria-pressed="false">People & roles</button>
+              <button class="graph-filter" type="button" data-graph-filter="entities" aria-pressed="false">Entities</button>
+              <button class="graph-filter" type="button" data-graph-filter="knowledge" aria-pressed="false">Knowledge</button>
+              <button class="graph-filter" type="button" data-graph-filter="decisions" aria-pressed="false">Decisions</button>
+              <button class="dependency-toggle" id="dependency-toggle" type="button" aria-pressed="false">Show dependencies</button>
             </div>
-            <div class="rehearsal-card"><div><small>STEWARDSHIP REHEARSAL / EXAMPLE SCENARIO</small><h5>If a principal were unavailable for 30 days</h5><p>Can the family identify the authorised deputy, find the current operating instructions and contact the correct professional advisers without relying on one person's memory?</p></div><div class="rehearsal-actions"><span><b>3</b> sample dependencies to review</span><span><b>2</b> missing handover records</span><span><b>1</b> governance action to assign</span></div></div>
+            <div class="continuity-map" id="continuity-map">
+              <div class="continuity-center"><small>FICTIONAL FAMILY TENANT</small><b>ASHFORD FAMILY</b><span>CONTINUITY CORE · DEMO ONLY</span></div>
+              <div class="continuity-branches">
+                <button class="graph-node" type="button" data-graph-node="people" data-node-title="Family council" data-node-detail="Four fictional role records. One role has no deputy recorded in this example. A family-authorised governance process must appoint any deputy."><small>01 / PEOPLE & ROLES</small><b>Family council</b><span>4 sample role records</span><em>1 deputy to confirm</em></button>
+                <button class="graph-node" type="button" data-graph-node="entities" data-node-title="Family businesses" data-node-detail="Six fictional entity relationships. These links are illustrative and do not establish ownership, legal control or beneficial interest."><small>02 / ENTITIES & INTERESTS</small><b>Family businesses</b><span>6 sample entity links</span><em>2 reviews scheduled</em></button>
+                <button class="graph-node" type="button" data-graph-node="knowledge" data-node-title="Operating memory" data-node-detail="Twelve fictional knowledge records. Three are shown as having incomplete handover details; a human steward must confirm the correct record and access."><small>03 / KNOWLEDGE & PROCESS</small><b>Operating memory</b><span>12 sample knowledge records</span><em>3 handovers incomplete</em></button>
+                <button class="graph-node" type="button" data-graph-node="decisions" data-node-title="Governance decisions" data-node-detail="Eight fictional decisions. One delegation review is due. DYNASTY does not determine legal authority; the authorised governance body and professional advisers must verify it."><small>04 / DECISIONS & AUTHORITY</small><b>Governance decisions</b><span>8 sample decision records</span><em>1 delegation review due</em></button>
+              </div>
+              <div class="graph-detail" id="graph-detail" aria-live="polite"><small>SELECT A NODE</small><b>Explore a continuity relationship</b><p>Choose any fictional category above to inspect its role in the continuity model.</p></div>
+              <p class="dependency-note" id="dependency-note" hidden>Dependency view: the sample role, knowledge and decision records are connected for demonstration only. No real family relationships are represented.</p>
+            </div>
+            <div class="rehearsal-card">
+              <div><small>STEWARDSHIP REHEARSAL / FICTIONAL SCENARIO</small><h5>If the Operations Lead were unavailable for 30 days</h5><p>Follow the dependencies, identify what has no recorded deputy, and prepare a human-reviewed action register. This is a facilitated planning exercise, not a prediction or automated succession decision.</p><button class="rehearsal-run" id="rehearsal-run" type="button">Run sample rehearsal <span>→</span></button><p class="rehearsal-result" id="rehearsal-result" role="status" aria-live="polite">The sample scenario has not been run.</p></div>
+              <div class="rehearsal-actions" id="rehearsal-actions"><span><b>—</b> Awaiting rehearsal</span><span><b>—</b> No findings calculated</span><span><b>—</b> No action register generated</span></div>
+            </div>
             <p class="small-note">All relationships and readiness signals are fictional. This is a proposed continuity model, not a legal ownership register, authority determination or automated succession mechanism.</p>
           </div>
           <div class="tab-panel" id="panel-legacy"><div class="panel-intro"><small>MEMORY / KNOWLEDGE / HERITAGE</small><h4>Keep the story. Pass on the knowledge.</h4><p>A carefully organised archive for the people, decisions, milestones and principles that shaped a family.</p></div><div class="legacy-grid"><article><span>01</span><h5>Family history</h5><p>Stories, photographs, recordings and significant milestones.</p></article><article><span>02</span><h5>Business knowledge</h5><p>Institutional memory, key relationships and operating history.</p></article><article><span>03</span><h5>Family principles</h5><p>Values, constitution, traditions and shared responsibilities.</p></article><article><span>04</span><h5>Next generation</h5><p>Learning pathways and context for future stewards.</p></article></div></div>
