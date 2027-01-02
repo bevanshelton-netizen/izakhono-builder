@@ -93,5 +93,16 @@ async function refreshDriverOffers(){
  }catch{$('#driver-message').textContent='Driver offer inbox is unavailable or your NAV/provider access is not cleared.';}
 }
 $('#refresh-offers')?.addEventListener('click',refreshDriverOffers);
+$('#share-location')?.addEventListener('click',()=>{
+ if(!navigator.geolocation){$('#driver-message').textContent='This browser does not provide location services.';return;}
+ $('#driver-message').textContent='Requesting your permission to share one location update…';
+ navigator.geolocation.getCurrentPosition(async position=>{
+  try{
+   await api('/v1/driver/location',{method:'POST',body:JSON.stringify({location:{lat:position.coords.latitude,lng:position.coords.longitude},accuracyM:position.coords.accuracy,recordedAt:new Date(position.timestamp).toISOString()})});
+   $('#driver-message').textContent='Location update received. Sharing is one-time; press again when you want to refresh it.';
+  }catch{$('#driver-message').textContent='Location was not accepted. Confirm driver access and an active availability or trip state.';}
+ },error=>{$('#driver-message').textContent=error.code===1?'Location permission was not granted. No location was shared.':'Location could not be determined. Try again when GPS is available.';},{enableHighAccuracy:true,maximumAge:0,timeout:12000});
+});
+
 $('#fleet-status').addEventListener('click',async()=>{try{const r=await api('/v1/fleet/access',{method:'POST',body:'{}'});$('#fleet-message').textContent='Fleet status: '+r.fleet.status;}catch{$('#fleet-message').textContent='Fleet access service is not connected or NAV clearance is missing.';}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});check();
