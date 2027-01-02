@@ -1,0 +1,32 @@
+name: Business Studio Venture Edge Bridge
+
+on:
+  pull_request:
+    paths:
+      - 'products/izakhono-business-studio/venture-factory-bridge.mjs'
+      - 'products/izakhono-business-studio/venture-factory-edge-handler.test.mjs'
+      - 'supabase/functions/business-studio-venture-bridge/**'
+      - '.github/workflows/business-studio-venture-edge-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'products/izakhono-business-studio/venture-factory-bridge.mjs'
+      - 'products/izakhono-business-studio/venture-factory-edge-handler.test.mjs'
+      - 'supabase/functions/business-studio-venture-bridge/**'
+      - '.github/workflows/business-studio-venture-edge-ci.yml'
+
+jobs:
+  edge-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v1
+        with:
+          deno-version: v2.x
+      - run: node --check products/izakhono-business-studio/venture-factory-bridge.mjs
+      - run: node --check supabase/functions/business-studio-venture-bridge/handler.mjs
+      - run: node --test products/izakhono-business-studio/venture-factory-bridge.test.mjs products/izakhono-business-studio/venture-factory-edge-handler.test.mjs
+      - run: deno check supabase/functions/business-studio-venture-bridge/index.ts
