@@ -12,6 +12,7 @@ const SHELL=[
   "./customer.html",
   "./customer.js",
   "./partner.html",
+  "./partner.js",
   "./portal.css"
 ];
 self.addEventListener("install",event=>{
