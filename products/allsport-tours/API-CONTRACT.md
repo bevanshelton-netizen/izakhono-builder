@@ -2,6 +2,25 @@
 
 **Contract state:** design baseline; no public API is claimed live.
 
+## Implemented source API foundation (not deployed)
+
+The current Node 22 source implements the following protected operational routes:
+
+- GET /health — liveness only.
+- GET /ready — database/schema and FORTRESS configuration readiness.
+- GET /api/v1/me — current verified FORTRESS principal and ALLSPORT application roles.
+- GET /api/v1/ops/overview — aggregate operational counts.
+- GET /api/v1/ops/suppliers — safe supplier directory fields with bounded search/pagination.
+- POST /api/v1/ops/suppliers — creates a PROSPECT record only; cannot verify or appoint a supplier.
+- GET /api/v1/ops/events — internal event catalogue including verification state.
+- GET /api/v1/ops/packages — internal package catalogue and release state.
+
+The API resolves the signed session through the IZAKHONO-internal FORTRESS session introspection contract, checks the configured ALLSPORT tenant, maps the FORTRESS subject to an active app principal and explicit ALLSPORT role grants, and fails closed when FORTRESS is unavailable. Cookie-authenticated writes require exact-origin and CSRF cookie/header equality. Supplier prospect creation and its redacted audit event are one database transaction.
+
+**Audience gate:** the current FORTRESS Identity source defaults to the Creator audience. ALLSPORT must receive a separately registered `allsport-tours-api` audience or an equivalent FORTRESS-approved relying-party configuration. A Creator-only token must not be reused. No unsigned identity headers or browser-supplied roles are trusted.
+
+No endpoint is production-live. The API has not been deployed, its database migrations have not been applied through IZAKHONO, and the owner principal/role mapping has not been provisioned.
+
 ## Public read routes
 
 | Method | Route | Purpose | Exposure |
