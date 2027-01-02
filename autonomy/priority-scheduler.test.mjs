@@ -63,7 +63,7 @@ assert.throws(() => plan({ capacity: { totalSlots: 2 }, reservations: { ownerSlo
 
 {
   const result = plan({
-    capacity: { totalSlots: 8 },
+    capacity: { totalSlots: 6 },
     reservations: { ownerSlots: 2, controlPlaneSlots: 2 },
     queued: [
       { taskId: 'owner-a', priority: 'P0_OWNER' },
