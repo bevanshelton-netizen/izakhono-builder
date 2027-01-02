@@ -12,6 +12,7 @@ const validLabel=x=>typeof x==="string"&&x.trim().length>0&&x.trim().length<=160
 const hashInput=x=>createHash("sha256").update(JSON.stringify(x)).digest("hex");
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
 const statusCode=code=>({
+ INVALID_JSON:400,DISPATCH_POLICY_UNAVAILABLE:503,FLEET_NOT_FOUND:404,DRIVER_PROFILE_NOT_FOUND:404,
  FORTRESS_AUTHENTICATION_REQUIRED:401,FORTRESS_ACCESS_DENIED:403,FORTRESS_UNAVAILABLE:503,
  IZA_RIDE_RUNTIME_INCOMPLETE:503,NAV_UNAVAILABLE:503,NAV_PROVIDER_NOT_CLEARED:403,
  PASSENGER_IDENTITY_NOT_VERIFIED:403,DRIVER_IDENTITY_NOT_VERIFIED:403,
@@ -31,9 +32,12 @@ async function withTenantTransaction(database,tenantId,actorSubject,fn){
 }
 async function idempotent(tx,tenantId,key,canonical,operation){
  const requestHash=hashInput(canonical);
- const prior=rowsOf(await tx.query("select request_hash,response_status,response_body from ride_idempotency where tenant_id=$1 and idempotency_key=$2 for update",[tenantId,key]))[0];
+ let prior=rowsOf(await tx.query("select request_hash,response_status,response_body from ride_idempotency where tenant_id=$1 and idempotency_key=$2 for update",[tenantId,key]))[0];
+ if(!prior){
+  const inserted=rowsOf(await tx.query("insert into ride_idempotency(tenant_id,idempotency_key,request_hash) values($1,$2,$3) on conflict do nothing returning idempotency_key",[tenantId,key,requestHash]))[0];
+  if(!inserted)prior=rowsOf(await tx.query("select request_hash,response_status,response_body from ride_idempotency where tenant_id=$1 and idempotency_key=$2 for update",[tenantId,key]))[0];
+ }
  if(prior){if(prior.request_hash!==requestHash)throw new RuntimeGateError("IDEMPOTENCY_KEY_REUSED");if(prior.response_body!=null)return {status:prior.response_status??200,body:prior.response_body,replay:true};throw new RuntimeGateError("IDEMPOTENCY_REQUEST_IN_PROGRESS");}
- await tx.query("insert into ride_idempotency(tenant_id,idempotency_key,request_hash) values($1,$2,$3)",[tenantId,key,requestHash]);
  const result=await operation();
  await tx.query("update ride_idempotency set response_status=$3,response_body=$4::jsonb where tenant_id=$1 and idempotency_key=$2",[tenantId,key,result.status,JSON.stringify(result.body)]);
  return {...result,replay:false};
@@ -89,7 +93,8 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const verified=await adapters.payments.verifyWebhook({request});
     if(verified?.verified!==true||!uuid(verified.tenantId)||typeof verified.eventId!=="string"||typeof verified.externalTransactionId!=="string"||!["paid","failed","refunded"].includes(verified.status))throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
     if(!Number.isSafeInteger(verified.amountMinor)||verified.amountMinor<=0||verified.currency!=="ZAR")throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
-    const outcome=await withTenantTransaction(adapters.database,verified.tenantId,"system:ikhokha-webhook",async tx=>idempotent(tx,verified.tenantId,"ikhokha:"+verified.eventId,verified,async()=>{
+    const webhookCanonical={eventId:verified.eventId,externalTransactionId:verified.externalTransactionId,status:verified.status,amountMinor:verified.amountMinor,currency:verified.currency,providerPaymentId:verified.providerPaymentId??null};
+    const outcome=await withTenantTransaction(adapters.database,verified.tenantId,"system:ikhokha-webhook",async tx=>idempotent(tx,verified.tenantId,"ikhokha:"+verified.eventId,webhookCanonical,async()=>{
      const payment=rowsOf(await tx.query("select id,trip_id,amount_minor,status from ride_payments where tenant_id=$1 and external_transaction_id=$2 and provider='ikhokha' for update",[verified.tenantId,verified.externalTransactionId]))[0];
      if(!payment)throw new RuntimeGateError("PAYMENT_NOT_FOUND");
      if(Number(payment.amount_minor)!==verified.amountMinor)throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
