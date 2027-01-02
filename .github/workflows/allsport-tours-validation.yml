@@ -32,6 +32,7 @@ jobs:
           node --check apps/allsport-tours/server/server.mjs
           node --check apps/allsport-tours/server/fortress.mjs
           node --check apps/allsport-tours/operations.js
+          node --check apps/allsport-tours/customer.js
           node --check apps/allsport-tours/service-worker.js
       - name: Test ALLSPORT API permissions and FORTRESS boundary
         run: node --test apps/allsport-tours/server/access.test.mjs apps/allsport-tours/server/fortress.test.mjs
