@@ -28,3 +28,7 @@
 
 ## Explicit non-claims
 The PWA shell is not a live ride-hailing service. No public bookings, driver dispatch, live maps, payment collection, emergency response, production database migration or public deployment is claimed. Proposed pricing remains unapproved configuration.
+
+## API implementation still gated
+
+The authenticated handler and transactional dispatch routes are implemented and covered by tests. Still required: bind the adapter interfaces to the real IZAKHONO-owned FORTRESS, NAV, identity, PostgreSQL, routing, notification, safety, fare/dispatch configuration and IZAKHONO Pay services; verify actual runtime secrets and service health; execute migrations 0001–0004 against a staging database; run end-to-end payment, trip and dispatch acceptance tests; staff and test emergency escalation; and complete legal/regulatory sign-off. No live booking, dispatch, payment or SOS response is claimed.
