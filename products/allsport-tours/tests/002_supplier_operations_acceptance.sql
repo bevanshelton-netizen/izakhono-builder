@@ -10,6 +10,8 @@ VALUES
 
 INSERT INTO principal_roles (principal_id, role_id)
 SELECT '21000000-0000-4000-8000-000000000001', id FROM app_roles WHERE role_key = 'OWNER';
+INSERT INTO principal_roles (principal_id, role_id)
+SELECT '21000000-0000-4000-8000-000000000002', id FROM app_roles WHERE role_key = 'SUPPLIER_REVIEWER';
 
 INSERT INTO suppliers (id, legal_name, supplier_type, country_code)
 VALUES ('22000000-0000-4000-8000-000000000001','Example Travel Services (CI)','DMC','ZA');
@@ -17,7 +19,7 @@ VALUES ('22000000-0000-4000-8000-000000000001','Example Travel Services (CI)','D
 DO $$
 BEGIN
   BEGIN
-    UPDATE suppliers SET lifecycle_state = 'ACTIVE'
+    UPDATE suppliers SET lifecycle_state = 'ACTIVE', lifecycle_change_reason = 'Supplier activated within approved scope'
     WHERE id = '22000000-0000-4000-8000-000000000001';
     RAISE EXCEPTION 'Expected lifecycle skip to be rejected';
   EXCEPTION WHEN check_violation THEN
@@ -26,13 +28,13 @@ BEGIN
 END;
 $$;
 
-UPDATE suppliers SET lifecycle_state = 'CONTACTED'
+UPDATE suppliers SET lifecycle_state = 'CONTACTED', lifecycle_change_reason = 'Initial supplier contact sent'
 WHERE id = '22000000-0000-4000-8000-000000000001';
-UPDATE suppliers SET lifecycle_state = 'RESPONDED'
+UPDATE suppliers SET lifecycle_state = 'RESPONDED', lifecycle_change_reason = 'Supplier responded to initial outreach'
 WHERE id = '22000000-0000-4000-8000-000000000001';
-UPDATE suppliers SET lifecycle_state = 'DOCUMENTS_REQUESTED'
+UPDATE suppliers SET lifecycle_state = 'DOCUMENTS_REQUESTED', lifecycle_change_reason = 'Requested registration and operating evidence'
 WHERE id = '22000000-0000-4000-8000-000000000001';
-UPDATE suppliers SET lifecycle_state = 'UNDER_REVIEW'
+UPDATE suppliers SET lifecycle_state = 'UNDER_REVIEW', lifecycle_change_reason = 'Received evidence for verification'
 WHERE id = '22000000-0000-4000-8000-000000000001';
 
 INSERT INTO supplier_evidence (
@@ -45,7 +47,7 @@ INSERT INTO supplier_evidence (
  CURRENT_DATE + 365,'accepted','21000000-0000-4000-8000-000000000002',now()
 );
 
-UPDATE suppliers SET lifecycle_state = 'VERIFIED'
+UPDATE suppliers SET lifecycle_state = 'VERIFIED', lifecycle_change_reason = 'Accepted current business registration evidence'
 WHERE id = '22000000-0000-4000-8000-000000000001';
 
 INSERT INTO supplier_approvals (
@@ -59,7 +61,7 @@ INSERT INTO supplier_approvals (
  CURRENT_DATE,CURRENT_DATE + 180
 );
 
-UPDATE suppliers SET lifecycle_state = 'APPROVED'
+UPDATE suppliers SET lifecycle_state = 'APPROVED', lifecycle_change_reason = 'Owner approved scoped supplier relationship'
 WHERE id = '22000000-0000-4000-8000-000000000001';
 UPDATE suppliers SET lifecycle_state = 'ACTIVE'
 WHERE id = '22000000-0000-4000-8000-000000000001';
@@ -116,7 +118,7 @@ BEGIN
   IF (SELECT lifecycle_state FROM suppliers WHERE id = '22000000-0000-4000-8000-000000000001') <> 'ACTIVE' THEN
     RAISE EXCEPTION 'Supplier lifecycle did not reach ACTIVE';
   END IF;
-  IF (SELECT count(*) FROM supplier_lifecycle_events WHERE supplier_id = '22000000-0000-4000-8000-000000000001') <> 5 THEN
+  IF (SELECT count(*) FROM supplier_lifecycle_events WHERE supplier_id = '22000000-0000-4000-8000-000000000001') <> 7 THEN
     RAISE EXCEPTION 'Expected five supplier lifecycle history records';
   END IF;
   IF (SELECT count(*) FROM supplier_quote_response_lines WHERE response_id = '28000000-0000-4000-8000-000000000001') <> 1 THEN
