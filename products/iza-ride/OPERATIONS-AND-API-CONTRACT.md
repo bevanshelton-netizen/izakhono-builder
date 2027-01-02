@@ -25,3 +25,11 @@ These are contracts, not claims that deployed endpoints currently exist.
 
 ## Release sequence
 Build and test adapters against IZAKHONO FORTRESS, NAV, PostgreSQL, routing/location, notifications and iKhokha. Apply migrations in staging, validate rollback and backup restore, run security and tenant-isolation tests, then complete regulatory and safety sign-off before live passenger launch. No promotion on mock credentials or unverified dependencies.
+
+## Authenticated API and dispatch implementation
+
+The server handler in `src/http-api.mjs` implements FORTRESS-gated quote and booking routes, tenant-scoped PostgreSQL transactions, idempotent booking, participant-scoped ride reads, controlled trip transitions, driver and fleet access checks, driver availability and location, dispatch-offer generation and response, fleet compliance reads, operations dispatch queue, SOS action recording and signed iKhokha webhook verification/application. It uses injected IZAKHONO-native adapters and does not assume vendor endpoints or credentials.
+
+Every database transaction sets both `app.tenant_id` and `app.actor_subject` transaction-locally from the verified FORTRESS principal before tenant queries. The latter is required by the database audit-actor trigger. The signed iKhokha webhook uses a restricted system actor after signature verification. Dispatch candidates are checked against fresh NAV clearance, identity, licence, professional permit, vehicle verification, roadworthy status, insurance and operating permit. Radius, offer TTL and candidate cap come from IZAKHONO dispatch configuration, not browser input.
+
+The webhook adapter must verify the original request signature and return a verified event envelope. The handler validates tenant, event identity, currency, amount and payment reference, then applies the event idempotently. This is not proof of live merchant activation.
