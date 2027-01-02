@@ -15,7 +15,7 @@ The adapter supplies:
   "payload": {
     "schema": "izakhono.runtime-capacity-attestation/v1",
     "bindingId": "approved-binding-id",
-    "resourceId": "owned-execution-resource-id",
+    "resourceId": "owned-execution-resource-id",\n    "capacityPoolId": "unique-allocatable-pool-id",
     "logicalNodeId": "NODE01",
     "ownerApproved": true,
     "healthStatus": "healthy",
@@ -33,7 +33,7 @@ The signature is Ed25519 over UTF-8 JSON of the payload with recursively sorted 
 ## Verification rules
 
 - Schema and logical NODE identity must be recognized.
-- Binding and resource identifiers must be present.
+- Binding, resource, and unique allocatable capacity-pool identifiers must be present.
 - The binding must be owner-approved and report healthy.
 - Slot count must be a positive safe integer.
 - Signature must verify against the configured trusted Ed25519 public key.
