@@ -15,7 +15,7 @@ export function assertNavProviderEligible(provider,now=new Date()){
  if(!provider||provider.status!=='verified'||provider.agreementStatus!=='signed')throw new Error('NAV_PROVIDER_NOT_CLEARED');
  if(!Array.isArray(provider.permissions)||!provider.permissions.includes('iza_ride'))throw new Error('NAV_SERVICE_PERMISSION_REQUIRED');
  if(!validDate(provider.validUntil)||Date.parse(provider.validUntil)<=now.getTime())throw new Error('NAV_PROVIDER_CLEARANCE_EXPIRED');
- if(!validDate(provider.lastCheckedAt)||now.getTime()-Date.parse(provider.lastCheckedAt)>300000||Date.parse(provider.lastCheckedAt)>now.getTime()+30000)throw new Error('NAV_PROVIDER_STATUS_STALE');
+ if(!validTimestamp(provider.lastCheckedAt)||now.getTime()-Date.parse(provider.lastCheckedAt)>300000||Date.parse(provider.lastCheckedAt)>now.getTime()+30000)throw new Error('NAV_PROVIDER_STATUS_STALE');
  return true;
 }
 export function assertPassengerEligible(passenger){
