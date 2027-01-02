@@ -3,6 +3,8 @@
 -- This migration does not provision users, grant supplier access or activate commercial relationships.
 BEGIN;
 
+ALTER TABLE suppliers ADD COLUMN lifecycle_change_reason text;
+
 CREATE TABLE supplier_contacts (
   id uuid PRIMARY KEY,
   supplier_id uuid NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
@@ -177,6 +179,10 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF NEW.lifecycle_change_reason IS NULL OR length(trim(NEW.lifecycle_change_reason)) = 0 THEN
+    RAISE EXCEPTION 'Supplier lifecycle changes require a recorded reason' USING ERRCODE = 'check_violation';
+  END IF;
+
   transition_allowed := CASE OLD.lifecycle_state
     WHEN 'PROSPECT' THEN NEW.lifecycle_state IN ('CONTACTED','REJECTED')
     WHEN 'CONTACTED' THEN NEW.lifecycle_state IN ('RESPONDED','DOCUMENTS_REQUESTED','REJECTED')
@@ -234,7 +240,7 @@ BEGIN
       id, supplier_id, previous_state, new_state, reason
     ) VALUES (
       gen_random_uuid(), NEW.id, OLD.lifecycle_state, NEW.lifecycle_state,
-      'Lifecycle transition recorded; detailed reason must be captured in the application audit event'
+      NEW.lifecycle_change_reason
     );
   END IF;
   RETURN NEW;
@@ -244,6 +250,51 @@ $$;
 CREATE TRIGGER suppliers_lifecycle_history
 AFTER UPDATE OF lifecycle_state ON suppliers
 FOR EACH ROW EXECUTE FUNCTION allsport_record_supplier_lifecycle();
+
+
+CREATE FUNCTION allsport_validate_supplier_approval() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+  IF NEW.approval_state = 'APPROVED' AND NOT EXISTS (
+    SELECT 1 FROM principal_roles pr
+    JOIN app_roles r ON r.id = pr.role_id AND r.role_key = 'OWNER'
+    WHERE pr.principal_id = NEW.approved_by
+  ) THEN
+    RAISE EXCEPTION 'Supplier appointment approval must be granted by an OWNER principal'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER supplier_approval_owner_guard
+BEFORE INSERT OR UPDATE OF approval_state, approved_by ON supplier_approvals
+FOR EACH ROW EXECUTE FUNCTION allsport_validate_supplier_approval();
+
+CREATE FUNCTION allsport_validate_supplier_evidence_review() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+  IF NEW.review_state IN ('accepted','rejected') THEN
+    IF NEW.reviewed_by IS NULL OR NEW.reviewed_at IS NULL THEN
+      RAISE EXCEPTION 'Supplier evidence decisions require a reviewer and timestamp'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM principal_roles pr
+      JOIN app_roles r ON r.id = pr.role_id AND r.role_key IN ('OWNER','SUPPLIER_REVIEWER')
+      WHERE pr.principal_id = NEW.reviewed_by
+    ) THEN
+      RAISE EXCEPTION 'Supplier evidence decision requires OWNER or SUPPLIER_REVIEWER role'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER supplier_evidence_review_guard
+BEFORE INSERT OR UPDATE OF review_state, reviewed_by, reviewed_at ON supplier_evidence
+FOR EACH ROW EXECUTE FUNCTION allsport_validate_supplier_evidence_review();
 
 CREATE INDEX idx_supplier_contacts_supplier ON supplier_contacts (supplier_id, active);
 CREATE INDEX idx_supplier_coverage_scope ON supplier_service_coverage (supplier_id, country_code, destination_id);
