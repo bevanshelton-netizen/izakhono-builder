@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test src/*.test.mjs server.test.mjs",
-    "check": "node --check src/domain.mjs && node --check src/dispatch.mjs && node --check src/runtime-contract.mjs && node --check src/http-api.mjs && node --check server.mjs && node --check app/app.js && node --check src/postgres-adapter.mjs"
+    "check": "node --check src/domain.mjs && node --check src/dispatch.mjs && node --check src/runtime-contract.mjs && node --check src/http-api.mjs && node --check server.mjs && node --check app/app.js && node --check src/postgres-adapter.mjs && node --check runtime.mjs"
   }
 }
