@@ -129,3 +129,42 @@ test("booking rejects an expired accepted quote",async()=>{
  const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",acceptedAmountMinor:4500,acceptedPricingVersion:"v1",acceptedQuoteExpiresAt:"2020-01-01T00:00:00.000Z"},{"idempotency-key":"ride-request-expired-1"}));
  assert.equal(h.status,409);assert.equal((await h.json()).error,"QUOTE_EXPIRED");
 });
+
+
+test("driver location requires an active trip or explicit available session",async()=>{
+ const clock=()=>new Date("2027-01-02T12:00:00.000Z");
+ const profile={id:"driver-1",account_id:"acct-1",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"offline"};
+ let inserted=false;
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("from ride_driver_profiles d"))return {rows:[profile]};
+  if(sql.includes("select id from ride_trips"))return {rows:[]};
+  if(sql.includes("insert into ride_location_updates")){inserted=true;return {rows:[{id:1}]};}
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock})(request("/api/v1/driver/location",{location:{lat:-25.7,lng:27.2},accuracyM:10,recordedAt:"2027-01-02T12:00:00.000Z"}));
+ assert.equal(h.status,409);assert.equal((await h.json()).error,"DRIVER_NOT_AVAILABLE");assert.equal(inserted,false);
+});
+
+test("driver location is recorded for an explicitly available compliant driver",async()=>{
+ const clock=()=>new Date("2027-01-02T12:00:00.000Z");
+ const profile={id:"driver-1",account_id:"acct-1",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"available"};
+ let inserted=false;
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("from ride_driver_profiles d"))return {rows:[profile]};
+  if(sql.includes("select id from ride_trips"))return {rows:[]};
+  if(sql.includes("insert into ride_location_updates")){inserted=true;return {rows:[{id:1}]};}
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock})(request("/api/v1/driver/location",{location:{lat:-25.7,lng:27.2},accuracyM:10,recordedAt:"2027-01-02T12:00:00.000Z"}));
+ assert.equal(h.status,202);assert.equal(inserted,true);
+});
+
+test("fleet compliance reads include and enforce fleet and account status",async()=>{
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"fleet-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"fleet_admin",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("select f.id,f.status"))return {rows:[{id:"fleet-1",status:"active",nav_provider_id:"NAV-FLEET-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified"}]};
+  if(sql.includes("from ride_vehicles v"))return {rows:[{id:"vehicle-1",registration_number:"ABC123NW",status:"active",verification_status:"verified"}]};
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(new Request("https://iza.invalid/api/v1/fleet/compliance",{method:"GET"}));
+ assert.equal(h.status,200);assert.equal((await h.json()).records.length,1);
+});
