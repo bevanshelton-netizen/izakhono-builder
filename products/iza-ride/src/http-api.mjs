@@ -21,10 +21,11 @@ const statusCode=code=>({
  DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404
 }[code]??500);
 function requireIdempotency(request){const key=request.headers.get("idempotency-key")??"";if(key.length<12||key.length>128||!/^[A-Za-z0-9._:-]+$/.test(key))throw new RuntimeGateError("IDEMPOTENCY_KEY_REQUIRED");return key;}
-async function withTenantTransaction(database,tenantId,fn){
+async function withTenantTransaction(database,tenantId,actorSubject,fn){
  return database.transaction(async tx=>{
   if(typeof tx?.query!=="function")throw new RuntimeGateError("DATABASE_TRANSACTION_QUERY_UNAVAILABLE");
   await tx.query("select set_config('app.tenant_id',$1,true)",[tenantId]);
+  await tx.query("select set_config('app.actor_subject',$1,true)",[actorSubject]);
   return fn(tx);
  });
 }
@@ -88,7 +89,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const verified=await adapters.payments.verifyWebhook({request});
     if(verified?.verified!==true||!uuid(verified.tenantId)||typeof verified.eventId!=="string"||typeof verified.externalTransactionId!=="string"||!["paid","failed","refunded"].includes(verified.status))throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
     if(!Number.isSafeInteger(verified.amountMinor)||verified.amountMinor<=0||verified.currency!=="ZAR")throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
-    const outcome=await withTenantTransaction(adapters.database,verified.tenantId,async tx=>idempotent(tx,verified.tenantId,"ikhokha:"+verified.eventId,verified,async()=>{
+    const outcome=await withTenantTransaction(adapters.database,verified.tenantId,"system:ikhokha-webhook",async tx=>idempotent(tx,verified.tenantId,"ikhokha:"+verified.eventId,verified,async()=>{
      const payment=rowsOf(await tx.query("select id,trip_id,amount_minor,status from ride_payments where tenant_id=$1 and external_transaction_id=$2 and provider='ikhokha' for update",[verified.tenantId,verified.externalTransactionId]))[0];
      if(!payment)throw new RuntimeGateError("PAYMENT_NOT_FOUND");
      if(Number(payment.amount_minor)!==verified.amountMinor)throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
@@ -101,14 +102,14 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    let body={};if(["POST","PUT","PATCH"].includes(request.method))body=await readBody(request);
    if(request.method==="POST"&&path==="/api/v1/rides/quotes"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.quote",resource:"service:iza-ride"});
-    const quote=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{await passengerFor(context,adapters,tx);return quoteFor(context,adapters,body);});
+    const quote=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{await passengerFor(context,adapters,tx);return quoteFor(context,adapters,body);});
     await context.audit({outcome:"quoted",amountMinor:quote.amountMinor,pricingVersion:quote.pricingVersion});
     return json({ok:true,...quote});
    }
    if(request.method==="POST"&&path==="/api/v1/rides"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.create",resource:"service:iza-ride"});const key=requireIdempotency(request);
     const canonical={pickup:body.pickup,dropoff:body.dropoff,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel};
-    const outcome=await withTenantTransaction(adapters.database,context.tenantId,async tx=>idempotent(tx,context.tenantId,key,canonical,async()=>{
+    const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,canonical,async()=>{
      const passenger=await passengerFor(context,adapters,tx);const quote=await quoteFor(context,adapters,body);
      const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,body.pickupLabel.trim(),body.pickup.lat,body.pickup.lng,body.dropoffLabel.trim(),body.dropoff.lat,body.dropoff.lng,quote.amountMinor]))[0];
      if(!trip)throw new RuntimeGateError("RIDE_CREATE_FAILED");
@@ -122,7 +123,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    const rideMatch=path.match(/^\/api\/v1\/rides\/([0-9a-f-]{36})$/i);
    if(request.method==="GET"&&rideMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.read",resource:"ride:"+rideMatch[1]});
-    const ride=await withTenantTransaction(adapters.database,context.tenantId,async tx=>rowsOf(await tx.query(`select t.id,t.status,t.pickup_label,t.dropoff_label,t.quoted_fare_minor,t.final_fare_minor,t.currency,t.requested_at,t.accepted_at,t.started_at,t.completed_at,
+    const ride=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>rowsOf(await tx.query(`select t.id,t.status,t.pickup_label,t.dropoff_label,t.quoted_fare_minor,t.final_fare_minor,t.currency,t.requested_at,t.accepted_at,t.started_at,t.completed_at,
  pa.fortress_subject_id as passenger_subject,da.fortress_subject_id as driver_subject
  from ride_trips t join ride_accounts pa on pa.tenant_id=t.tenant_id and pa.id=t.passenger_account_id
  left join ride_driver_profiles d on d.tenant_id=t.tenant_id and d.id=t.driver_profile_id
@@ -135,7 +136,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    const transitionMatch=path.match(/^\/api\/v1\/rides\/([0-9a-f-]{36})\/transitions$/i);
    if(request.method==="POST"&&transitionMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.transition",resource:"ride:"+transitionMatch[1]});const key=requireIdempotency(request);
-    const outcome=await withTenantTransaction(adapters.database,context.tenantId,async tx=>idempotent(tx,context.tenantId,key,{rideId:transitionMatch[1],nextStatus:body.nextStatus},async()=>{
+    const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{rideId:transitionMatch[1],nextStatus:body.nextStatus},async()=>{
      const trip=rowsOf(await tx.query("select * from ride_trips where tenant_id=$1 and id=$2 for update",[context.tenantId,transitionMatch[1]]))[0];if(!trip)throw new RuntimeGateError("RIDE_NOT_FOUND");
      const allowed=rowsOf(await tx.query("select pa.fortress_subject_id passenger_subject,da.fortress_subject_id driver_subject from ride_trips t join ride_accounts pa on pa.tenant_id=t.tenant_id and pa.id=t.passenger_account_id left join ride_driver_profiles d on d.tenant_id=t.tenant_id and d.id=t.driver_profile_id left join ride_accounts da on da.tenant_id=d.tenant_id and da.id=d.account_id where t.tenant_id=$1 and t.id=$2",[context.tenantId,trip.id]))[0];
      const isPassenger=allowed?.passenger_subject===context.subjectId,isDriver=allowed?.driver_subject===context.subjectId,isOps=["owner","dispatcher"].includes(context.role);
@@ -153,7 +154,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    }
    if(request.method==="POST"&&path==="/api/v1/driver/access"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"driver.access",resource:"service:iza-ride"});
-    const result=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const profile=await driverProfile(tx,context.tenantId,context.subjectId);if(!profile)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:profile.nav_external_id,now:clock()});
      const eligible=driverCompliance(profile,clock());return {eligible,availability:eligible?profile.availability:"blocked"};
@@ -163,7 +164,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    }
    if(request.method==="POST"&&path==="/api/v1/driver/availability"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"driver.availability",resource:"driver:availability"});if(!["available","offline"].includes(body.availability))throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const result=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});
      if(body.availability==="available"&&!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
@@ -173,7 +174,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    }
    if(request.method==="POST"&&path==="/api/v1/fleet/access"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.access",resource:"fleet"});
-    const result=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const fleet=rowsOf(await tx.query("select f.id,f.status,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
      if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});return {id:fleet.id,status:fleet.status};
     });
@@ -183,7 +184,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="POST"&&offerMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.offer.respond",resource:"dispatch-offer:"+offerMatch[1]});const key=requireIdempotency(request);
     if(!["accept","decline"].includes(body.response))throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const outcome=await withTenantTransaction(adapters.database,context.tenantId,async tx=>idempotent(tx,context.tenantId,key,{offerId:offerMatch[1],response:body.response},async()=>{
+    const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{offerId:offerMatch[1],response:body.response},async()=>{
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
      const offer=rowsOf(await tx.query("select o.id,o.trip_id,o.driver_profile_id,o.status,o.expires_at,t.status trip_status from ride_dispatch_offers o join ride_trips t on t.tenant_id=o.tenant_id and t.id=o.trip_id where o.tenant_id=$1 and o.id=$2 for update of o,t",[context.tenantId,offerMatch[1]]))[0];
@@ -203,7 +204,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="POST"&&path==="/api/v1/driver/location"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"driver.location",resource:"driver:location",sensitive:true});
     if(!validPoint(body.location)||!Number.isFinite(body.accuracyM)||body.accuracyM<0||body.accuracyM>500||typeof body.recordedAt!=="string"||!Number.isFinite(Date.parse(body.recordedAt))||Math.abs(clock().getTime()-Date.parse(body.recordedAt))>120000)throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const result=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
      const trip=rowsOf(await tx.query("select id from ride_trips where tenant_id=$1 and driver_profile_id=$2 and status in ('accepted','driver_arriving','in_progress')",[context.tenantId,p.id]))[0]??null;
@@ -216,7 +217,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="POST"&&emergencyMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.emergency",resource:"ride:"+emergencyMatch[1],sensitive:true});
     if(!["sos","share_trip","call_support","safety_check"].includes(body.actionType)||(body.location&&!validPoint(body.location)))throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const action=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const action=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const ride=rowsOf(await tx.query("select t.id,t.passenger_account_id,d.account_id driver_account_id from ride_trips t left join ride_driver_profiles d on d.tenant_id=t.tenant_id and d.id=t.driver_profile_id where t.tenant_id=$1 and t.id=$2 for update",[context.tenantId,emergencyMatch[1]]))[0];
      if(!ride)throw new RuntimeGateError("RIDE_NOT_FOUND");
      const actor=await accountForSubject(tx,context.tenantId,context.subjectId);
@@ -230,7 +231,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    }
    if(request.method==="GET"&&path==="/api/v1/fleet/compliance"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.compliance.read",resource:"fleet:compliance",sensitive:true});
-    const records=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const records=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const fleet=rowsOf(await tx.query("select f.id,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
      if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});
      return rowsOf(await tx.query("select v.id,v.registration_number,v.make,v.model,v.seats,v.verification_status,v.status,v.roadworthy_until,v.insurance_until,v.operating_permit_until from ride_vehicles v join ride_fleets f on f.tenant_id=v.tenant_id and f.id=v.fleet_id where v.tenant_id=$1 and f.id=$2 order by v.registration_number",[context.tenantId,fleet.id]));
@@ -243,7 +244,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     if(!["owner","dispatcher"].includes(context.role))throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
     const policy=await adapters.configuration.getDispatchPolicy({tenantId:context.tenantId,service:"iza_ride"});
     if(!policy||!Number.isFinite(policy.maxDistanceKm)||policy.maxDistanceKm<=0||!Number.isSafeInteger(policy.offerTtlSeconds)||policy.offerTtlSeconds<10||policy.offerTtlSeconds>300||!Number.isSafeInteger(policy.maxCandidates)||policy.maxCandidates<1||policy.maxCandidates>20)throw new RuntimeGateError("DISPATCH_POLICY_UNAVAILABLE");
-    const created=await withTenantTransaction(adapters.database,context.tenantId,async tx=>{
+    const created=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
      const trip=rowsOf(await tx.query("select id,status,pickup_lat,pickup_lng from ride_trips where tenant_id=$1 and id=$2 for update",[context.tenantId,dispatchMatch[1]]))[0];
      if(!trip||!["requested","dispatching"].includes(trip.status))throw new RuntimeGateError("RIDE_NOT_FOUND");
      const rows=rowsOf(await tx.query(`select d.id,d.vehicle_id,d.availability,a.status account_status,a.identity_status,
@@ -287,7 +288,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="GET"&&path==="/api/v1/ops/dispatch"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.queue.read",resource:"dispatch:queue",sensitive:true});
     if(!["owner","dispatcher","support"].includes(context.role))throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
-    const queue=await withTenantTransaction(adapters.database,context.tenantId,async tx=>rowsOf(await tx.query("select t.id,t.status,t.pickup_label,t.dropoff_label,t.requested_at,t.quoted_fare_minor from ride_trips t where t.tenant_id=$1 and t.status in ('requested','dispatching','accepted','driver_arriving','in_progress') order by t.requested_at",[context.tenantId])));
+    const queue=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>rowsOf(await tx.query("select t.id,t.status,t.pickup_label,t.dropoff_label,t.requested_at,t.quoted_fare_minor from ride_trips t where t.tenant_id=$1 and t.status in ('requested','dispatching','accepted','driver_arriving','in_progress') order by t.requested_at",[context.tenantId])));
     await context.audit({outcome:"dispatch_queue_read",count:queue.length});return json({ok:true,queue});
    }
    return fail("NOT_FOUND",404);
