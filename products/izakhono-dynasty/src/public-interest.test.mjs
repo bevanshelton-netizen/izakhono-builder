@@ -28,6 +28,14 @@ function request(body, method = "POST", ip = "192.0.2.10") {
     body: method === "POST" ? JSON.stringify(body) : undefined,
   });
 }
+const enabledEnv = {
+  DYNASTY_ENQUIRIES_ENABLED: "true",
+  DYNASTY_PRIVACY_NOTICE_APPROVED: "true",
+  DYNASTY_PRIVACY_CONTACT: "privacy@example.invalid",
+  DYNASTY_RETENTION_POLICY_VERSION: "90-day-test",
+  DYNASTY_PROCESSING_LOCATION: "IZAKHONO-owned test environment",
+};
+
 const valid = {
   name: "Alex Example",
   organization: "Example Holdings",
@@ -41,7 +49,7 @@ const valid = {
 
 test("accepts a consented enquiry and stores only contact/interest data", async () => {
   const DB = mockDb();
-  const res = await dynastyInterestRoute(request(valid), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const res = await dynastyInterestRoute(request(valid), { DB, ...enabledEnv }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(res.status, 201);
   assert.equal((await res.json()).ok, true);
   assert.match(DB.calls[0].sql, /CREATE TABLE IF NOT EXISTS dynasty_interest_leads/);
@@ -52,7 +60,7 @@ test("accepts a consented enquiry and stores only contact/interest data", async 
 
 test("rejects missing consent and malformed email", async () => {
   const DB = mockDb();
-  const noConsent = await dynastyInterestRoute(request({ ...valid, consent: false }), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const noConsent = await dynastyInterestRoute(request({ ...valid, consent: false }), { DB, ...enabledEnv }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(noConsent.status, 400);
   const badEmail = await dynastyInterestRoute(request({ ...valid, email: "not-an-email" }), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(badEmail.status, 400);
@@ -110,6 +118,15 @@ test("applies a best-effort per-edge-IP submission throttle", async () => {
 test("does not collect enquiries unless the privacy release flag is explicitly enabled", async () => {
   const DB = mockDb();
   const res = await dynastyInterestRoute(request(valid, "POST", "198.51.100.99"), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  assert.equal(res.status, 503);
+  assert.equal(DB.calls.length, 0);
+});
+
+
+test("partial privacy configuration cannot enable lead collection", async () => {
+  const DB = mockDb();
+  const env = { DYNASTY_ENQUIRIES_ENABLED: "true", DYNASTY_PRIVACY_NOTICE_APPROVED: "true" };
+  const res = await dynastyInterestRoute(request(valid, "POST", "198.51.100.100"), { DB, ...env }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(res.status, 503);
   assert.equal(DB.calls.length, 0);
 });
