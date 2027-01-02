@@ -25,3 +25,10 @@ test("ride class and passenger capacity are constrained in the database",async()
  assert.match(sql,/seats_required smallint NOT NULL DEFAULT 1/);
  assert.match(sql,/seats_required BETWEEN 1 AND 20/);
 });
+
+test("schema readiness migration records the entire ordered chain",async()=>{
+ const sql=await readFile(new URL("../migrations/0006_schema_readiness.sql",import.meta.url),"utf8");
+ for(const version of ["0001_iza_ride_core","0002_dispatch_safety","0003_fortress_tenant_hardening","0004_nav_tenant_foreign_keys","0005_ride_type_and_capacity","0006_schema_readiness"])assert.ok(sql.includes(version));
+ assert.match(sql,/IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE/);
+ assert.match(sql,/GRANT SELECT ON ride_schema_migrations TO PUBLIC/);
+});
