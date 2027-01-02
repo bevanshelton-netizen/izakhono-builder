@@ -773,6 +773,22 @@ const server=http.createServer(async(req,res)=>{
       await authenticate(req,"approvals:read");
       return send(res,200,{ok:true,...await listApprovals()},id);
     }
+    const supplierPortalList=url.pathname.match(/^\/api\/v1\/ops\/suppliers\/([0-9a-f-]{36})\/portal-access$/i);
+    if(req.method==="GET"&&supplierPortalList){
+      const actor=await authenticate(req,"suppliers:read");
+      return send(res,200,{ok:true,...await listSupplierPortalAccess(actor,supplierPortalList[1])},id);
+    }
+    if(req.method==="POST"&&supplierPortalList){
+      const actor=await authenticate(req,"suppliers:read");
+      const grant=await grantSupplierPortalAccess(req,actor,id,supplierPortalList[1]);
+      return send(res,201,{ok:true,access:grant},id);
+    }
+    const supplierPortalRevoke=url.pathname.match(/^\/api\/v1\/ops\/supplier-portal-access\/([0-9a-f-]{36})\/revoke$/i);
+    if(req.method==="POST"&&supplierPortalRevoke){
+      const actor=await authenticate(req,"suppliers:read");
+      const access=await revokeSupplierPortalAccess(req,actor,id,supplierPortalRevoke[1]);
+      return send(res,200,{ok:true,access},id);
+    }
     const supplierTransition=url.pathname.match(/^\/api\/v1\/ops\/suppliers\/([0-9a-f-]{36})\/transition$/i);
     if(req.method==="POST"&&supplierTransition){
       const actor=await authenticate(req,"suppliers:transition");
