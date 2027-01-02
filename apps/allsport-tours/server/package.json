@@ -1,0 +1,15 @@
+{
+  "name": "@izakhono/allsport-tours-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "IZAKHONO-owned ALLSPORT TOURS operations API",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}
