@@ -94,6 +94,7 @@ async function refreshSupplierOptions(){
   const suppliers=data.items||[];
   fillSelect(document.querySelector('#supplier-transition-form [name="supplier_id"]'),suppliers,x=>x.legal_name+" · "+x.lifecycle_state,"Choose supplier");
   fillSelect(document.querySelector('#supplier-approval-form [name="supplier_id"]'),suppliers.filter(x=>x.lifecycle_state==="VERIFIED"),x=>x.legal_name,"Choose verified supplier");
+  fillSelect(document.querySelector('#supplier-portal-grant-form [name="supplier_id"]'),suppliers.filter(x=>x.lifecycle_state==="ACTIVE"),x=>x.legal_name,"Choose active supplier");
 }
 async function refreshPackageOptions(){
   const data=await apiRequest("/api/v1/ops/packages");
@@ -115,6 +116,8 @@ async function loadSecureWorkbench(){
     showForm("package-gate-form",owner||admin||supplierReviewer||finance);
     showForm("package-release-form",owner);
     showForm("package-withdraw-form",owner);
+    showForm("supplier-portal-grant-form",owner);
+    showForm("supplier-portal-revoke-form",owner);
     if(status)status.textContent="FORTRESS VERIFIED · "+roles.join(" / ");
     if(owner||admin||supplierReviewer){
       try{await refreshSupplierOptions()}catch(error){if(status)status.textContent="SUPPLIER DATA UNAVAILABLE · "+error.code}
@@ -124,7 +127,7 @@ async function loadSecureWorkbench(){
     }
   }catch(error){
     if(status)status.textContent=error.status===401?"FORTRESS SESSION REQUIRED":error.status===403?"ALLSPORT STAFF ROLE REQUIRED":"SECURE WORKSPACE UNAVAILABLE";
-    ["supplier-create-form","supplier-transition-form","supplier-approval-form","package-gate-form","package-release-form","package-withdraw-form"].forEach(id=>showForm(id,false));
+    ["supplier-create-form","supplier-transition-form","supplier-approval-form","package-gate-form","package-release-form","package-withdraw-form","supplier-portal-grant-form","supplier-portal-revoke-form"].forEach(id=>showForm(id,false));
   }
 }
 function bindActionForm(id,pathFor,bodyFor,onSuccess){
@@ -169,3 +172,10 @@ bindActionForm("package-withdraw-form",data=>"/api/v1/ops/packages/"+encodeURICo
 loadOperationalOverview();
 loadApprovalQueue();
 loadSecureWorkbench();
+
+bindActionForm("supplier-portal-grant-form",data=>"/api/v1/ops/suppliers/"+encodeURIComponent(data.supplier_id)+"/portal-access",data=>({
+  principal_id:data.principal_id,access_role:data.access_role,valid_until:data.valid_until
+}),async()=>{await refreshSupplierOptions();});
+bindActionForm("supplier-portal-revoke-form",data=>"/api/v1/ops/supplier-portal-access/"+encodeURIComponent(data.access_id)+"/revoke",data=>({
+  reason:data.reason
+}),async()=>{});
