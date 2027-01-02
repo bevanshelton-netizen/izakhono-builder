@@ -553,7 +553,7 @@ async function revokeSupplierPortalAccess(req,actor,requestIdValue,accessId){
     await client.query("BEGIN");
     const r=await client.query(
       `UPDATE supplier_principal_access SET access_state='REVOKED',revoked_by=$1,revoked_at=now()
-        WHERE id=$2 AND access_state='ACTIVE' RETURNING id,supplier_id,principal_id,access_state,revoked_at`,
+        WHERE id=$2 AND access_state IN ('ACTIVE','SUSPENDED') RETURNING id,supplier_id,principal_id,access_state,revoked_at`,
       [actor.id,accessId]
     );
     if(!r.rowCount)throw Object.assign(new Error("active_supplier_access_not_found"),{status:404,code:"NOT_FOUND"});
