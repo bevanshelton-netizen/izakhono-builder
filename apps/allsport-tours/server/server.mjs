@@ -412,6 +412,21 @@ async function customerReadiness(principal,bookingId){
   );
   return {items:r.rows};
 }
+
+async function customerGroups(principal){
+  const r=await pool.query(
+    `SELECT g.id,g.group_reference,g.group_name,g.group_state,g.target_size,
+            (g.organiser_principal_id=$1) AS is_organiser,
+            (SELECT count(*)::int FROM trip_group_members gm WHERE gm.group_id=g.id AND gm.member_state='JOINED') AS joined_members
+       FROM trip_groups g
+      WHERE g.organiser_principal_id=$1 OR EXISTS(
+        SELECT 1 FROM trip_group_members gm WHERE gm.group_id=g.id AND gm.principal_id=$1 AND gm.member_state='JOINED'
+      )
+      ORDER BY g.created_at DESC LIMIT 100`,
+    [principal.id]
+  );
+  return {items:r.rows};
+}
 async function customerConsents(principal){
   const r=await pool.query(
     `SELECT purpose_key,consent_state,privacy_notice_version,recorded_at,withdrawn_at,capture_source
@@ -493,6 +508,10 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/api/v1/customer/bookings"){
       const principal=await authenticate(req,"customer:self:read");
       return send(res,200,{ok:true,...await customerBookings(principal)},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/customer/groups"){
+      const principal=await authenticateAny(req,["group:self:read","customer:self:read"]);
+      return send(res,200,{ok:true,...await customerGroups(principal)},id);
     }
     if(req.method==="GET"&&url.pathname==="/api/v1/customer/consents"){
       const principal=await authenticate(req,"customer:self:read");
