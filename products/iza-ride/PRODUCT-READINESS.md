@@ -50,3 +50,8 @@
 ## Explicit non-claims
 
 The repository implementation and CI success are not a live ride-hailing service. No public deployment, live driver dispatch, live maps, payment collection, staffed emergency response, production migration or legal operating authority is claimed. Proposed commercial pricing remains unapproved configuration.
+
+
+## NAV binding clarification
+
+The IZAKHONO NAV product in `products/izakhono-nav` is a separate voice-navigation engine for routing, place search and map tiles. Its health or navigation APIs do not provide provider registration or provider-clearance evidence and must not be connected to IZA RIDE's `nav.getProviderClearance` adapter. The actual provider-network service binding remains unverified; see [NAV-PROVIDER-NETWORK-BINDING.md](./NAV-PROVIDER-NETWORK-BINDING.md). Until the authoritative provider-network interface is identified and bound, provider access remains fail-closed and the live pilot remains blocked.
