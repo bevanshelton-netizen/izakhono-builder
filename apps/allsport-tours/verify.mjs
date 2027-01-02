@@ -2,15 +2,22 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [html, css, js, operationsHtml, operationsCss, operationsJs, customerHtml, partnerHtml, portalCss, brandMark, profileText, projectText, schema, supplierSchema, customerSchema, apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec] = await Promise.all([
+const [
+  html, css, js, operationsHtml, operationsCss, operationsJs,
+  customerHtml, partnerHtml, portalCss, brandMark,
+  profileText, projectText, schema, supplierSchema, customerSchema,
+  apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
+] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
   read("./app.js"),
   read("./operations.html"),
   read("./operations.css"),
+  read("./operations.js"),
   read("./customer.html"),
   read("./partner.html"),
   read("./portal.css"),
+  read("./assets/allsport-mark.svg"),
   read("../../products/allsport-tours/site-profile.json"),
   read("../../products/allsport-tours/project.json"),
   read("../../products/allsport-tours/migrations/001_core.sql"),
@@ -31,14 +38,14 @@ assert.match(html, /Skip to content/);
 assert.match(html, /ALLSPORT TOURS — More Than the Match/);
 assert.match(html, /id="collections"/);
 assert.match(html, /id="sports"/);
-assert.match(html, /id="how-it-works"|id="experience"/);
+assert.match(html, /id="experience"/);
 assert.match(html, /not currently taking bookings or payments/);
 assert.match(html, /href="\.\/styles\.css"/);
 assert.match(html, /src="\.\/app\.js"/);
 assert.match(html, /id="journey-form"/);
 assert.match(html, /This preview does not submit or store your details/);
 assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com|type="password"|type="email"|passport number|credit card/i);
-assert.match(css, /@media\(max-width:680px\)/);
+assert.match(css, /@media\(max-width:720px\)/);
 assert.match(css, /prefers-reduced-motion/);
 assert.match(js, /aria-expanded/);
 assert.match(js, /is-open/);
@@ -48,10 +55,15 @@ assert.match(operationsHtml, /OPERATIONS CENTRE/);
 assert.match(operationsHtml, /DESIGN PREVIEW · NO LIVE DATA/);
 assert.match(operationsHtml, /Identity integration pending/);
 assert.match(operationsHtml, /PAYMENTS DISABLED/);
-assert.match(operationsCss, /@media\(max-width:760px\)/);\nassert.match(operationsJs, /IntersectionObserver/);\nassert.match(brandMark, /<svg/);
+assert.match(operationsHtml, /customer\.html/);
+assert.match(operationsHtml, /partner\.html/);
+assert.match(operationsCss, /@media\(max-width:760px\)/);
+assert.match(operationsJs, /IntersectionObserver/);
 assert.match(customerHtml, /Customer access will open after IZAKHONO FORTRESS identity/);
+assert.match(customerHtml, /passport, visa, insurance/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
 assert.match(portalCss, /@media\(max-width:700px\)/);
+assert.match(brandMark, /<svg/);
 assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);
 assert.equal(profile.launch_state, "PRE_LAUNCH_PREVIEW");
 assert.equal(project.runtime.target, "IZAKHONO HOST");
@@ -87,4 +99,4 @@ assert.match(customerSpec, /cross-customer/);
 assert.match(groupSpec, /Customer contributions are trip-specific liabilities/);
 assert.match(groupSpec, /payment collection is disabled/);
 
-console.log("ALLSPORT TOURS static preview checks passed.");
+console.log("ALLSPORT TOURS premium experience and source checks passed.");
