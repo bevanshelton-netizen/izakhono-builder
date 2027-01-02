@@ -6,7 +6,7 @@ const [
   html, css, js, operationsHtml, operationsCss, operationsJs,
   apiServer, apiFortress, apiAccess, apiAccessTests, apiFortressTests, apiPackage, apiDocker,
   manifestText, serviceWorker, customerHtml, customerJs, partnerHtml, portalCss, brandMark,
-  profileText, projectText, schema, supplierSchema, customerSchema,
+  profileText, projectText, schema, supplierSchema, customerSchema, supplierPortalSchema, supplierPortalTests,
   apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
 ] = await Promise.all([
   read("./index.html"),
@@ -34,6 +34,8 @@ const [
   read("../../products/allsport-tours/migrations/001_core.sql"),
   read("../../products/allsport-tours/migrations/002_supplier_operations.sql"),
   read("../../products/allsport-tours/migrations/003_customer_group_travel.sql"),
+  read("../../products/allsport-tours/migrations/004_supplier_portal_access.sql"),
+  read("../../products/allsport-tours/tests/004_supplier_portal_access_acceptance.sql"),
   read("../../products/allsport-tours/API-CONTRACT.md"),
   read("../../products/allsport-tours/OPERATIONS-WORKSPACE.md"),
   read("../../products/allsport-tours/SUPPLIER-MANAGEMENT.md"),
@@ -148,6 +150,10 @@ assert.match(customerSchema, /CREATE TABLE group_invitations/);
 assert.match(customerSchema, /CREATE TABLE travel_schedule_funding/);
 assert.match(customerSchema, /allsport_validate_group_contribution/);
 assert.match(customerSchema, /allsport_validate_group_invitation_acceptance/);
+assert.match(supplierPortalSchema, /CREATE TABLE supplier_principal_access/);
+assert.match(supplierPortalSchema, /allsport_validate_supplier_portal_grant/);
+assert.match(supplierPortalSchema, /allsport_validate_supplier_contact_principal/);
+assert.match(supplierPortalTests, /Expected non-owner supplier portal grant to be rejected/);
 assert.match(customerSpec, /FORTRESS login/);
 assert.match(customerSpec, /cross-customer/);
 assert.match(groupSpec, /Customer contributions are trip-specific liabilities/);
