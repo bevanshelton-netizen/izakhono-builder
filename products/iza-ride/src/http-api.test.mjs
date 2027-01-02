@@ -182,3 +182,17 @@ test("driver already on a trip cannot accept another dispatch offer",async()=>{
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/dispatch/offers/00000000-0000-4000-8000-000000000001/respond",{response:"accept"},{"idempotency-key":"dispatch-double-book-001"}));
  assert.equal(h.status,409);assert.equal((await h.json()).error,"DRIVER_NOT_AVAILABLE");
 });
+
+
+test("driver cannot change availability while an active trip is assigned",async()=>{
+ const profile={id:"driver-1",account_id:"driver-acct",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"on_trip"};
+ let updated=false;
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("from ride_driver_profiles d"))return {rows:[profile]};
+  if(sql.includes("select id from ride_trips"))return {rows:[{id:"active-trip"}]};
+  if(sql.includes("update ride_driver_profiles set availability")){updated=true;return {rows:[{id:"driver-1",availability:"available"}]};}
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/driver/availability",{availability:"available"}));
+ assert.equal(h.status,409);assert.equal((await h.json()).error,"DRIVER_NOT_AVAILABLE");assert.equal(updated,false);
+});
