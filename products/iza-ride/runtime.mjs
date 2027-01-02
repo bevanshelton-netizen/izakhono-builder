@@ -1,0 +1,42 @@
+import { assertRuntimeAdapters, inspectRuntimeAdapters, RuntimeGateError } from "./src/runtime-contract.mjs";
+import { createPostgresAdapter } from "./src/postgres-adapter.mjs";
+import { createIzaRideServer } from "./server.mjs";
+
+/**
+ * Composition root for IZAKHONO HOST/NODE. The caller injects the actual
+ * IZAKHONO-owned FORTRESS, NAV, identity, routing, I-Pay, safety, notification
+ * and configuration service adapters. No vendor defaults are provided.
+ */
+export function createIzaRideRuntime({Pool,databaseUrl,ssl,maxPoolSize=10,services}={}){
+ const database=createPostgresAdapter({Pool,connectionString:databaseUrl,ssl,max:maxPoolSize});
+ const adapters={...(services||{}),database};
+ const readiness=inspectRuntimeAdapters(adapters);
+ try{assertRuntimeAdapters(adapters);}catch(error){void database.close();throw error;}
+ const server=createIzaRideServer({adapters});
+ return Object.freeze({
+  server,
+  adapters,
+  readiness,
+  async verifyDatabase(){
+   const result=await database.ping();
+   if(result.healthy!==true||!result.evidenceRef)throw new RuntimeGateError("OWNED_DATABASE_ROLE_UNSAFE");
+   return result;
+  },
+  async close(){
+   if(server.listening)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   await database.close();
+  }
+ });
+}
+export async function startIzaRideRuntime(options={}){
+ const runtime=createIzaRideRuntime(options);
+ try{
+  await runtime.verifyDatabase();
+  const host=options.host||"127.0.0.1",port=Number.isSafeInteger(options.port)?options.port:Number(process.env.PORT||8099);
+  await new Promise((resolve,reject)=>{
+   runtime.server.once("error",reject);
+   runtime.server.listen(port,host,resolve);
+  });
+  return runtime;
+ }catch(error){await runtime.close().catch(()=>{});throw error;}
+}
