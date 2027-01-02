@@ -14,8 +14,15 @@ The current Node 22 source implements the following protected operational routes
 - POST /api/v1/ops/suppliers — creates a PROSPECT record only; cannot verify or appoint a supplier.
 - GET /api/v1/ops/events — internal event catalogue including verification state.
 - GET /api/v1/ops/packages — internal package catalogue and release state.
+- GET /api/v1/ops/approvals — pending supplier evidence, supplier scope, ticket-rights and package-gate review queue.
+- POST /api/v1/ops/suppliers/:supplier_id/transition — controlled supplier lifecycle transition with a recorded reason.
+- POST /api/v1/ops/suppliers/:supplier_id/approvals — OWNER-only, evidence-backed service/territory approval.
+- POST /api/v1/ops/ticket-rights/:right_id/review — authorised ticket-rights evidence decision.
+- POST /api/v1/ops/packages/:package_id/gates/:gate_key — gate-specific reviewer decision with evidence or rationale.
+- POST /api/v1/ops/packages/:package_id/release — OWNER-only BOOKABLE transition; the database trigger verifies all ten gates and owner-role evidence.
+- POST /api/v1/ops/packages/:package_id/withdraw — OWNER-only withdrawal from BOOKABLE and reset of owner release approval.
 
-The API resolves the signed session through the IZAKHONO-internal FORTRESS session introspection contract, checks the configured ALLSPORT tenant, maps the FORTRESS subject to an active app principal and explicit ALLSPORT role grants, and fails closed when FORTRESS is unavailable. Cookie-authenticated writes require exact-origin and CSRF cookie/header equality. Supplier prospect creation and its redacted audit event are one database transaction.
+The API resolves the signed session through the IZAKHONO-internal FORTRESS session introspection contract, checks the configured ALLSPORT tenant, maps the FORTRESS subject to an active app principal and explicit ALLSPORT role grants, and fails closed when FORTRESS is unavailable. Cookie-authenticated writes require exact-origin and CSRF cookie/header equality. Supplier prospect creation and its redacted audit event are one database transaction. Supplier transitions require reasons; VERIFIED requires accepted current evidence; APPROVED/ACTIVE require an OWNER-created scoped approval. Package gate reviews are separated by functional role, and BOOKABLE release is OWNER-only and remains subject to the PostgreSQL trigger.
 
 **Audience gate:** the current FORTRESS Identity source defaults to the Creator audience. ALLSPORT must receive a separately registered `allsport-tours-api` audience or an equivalent FORTRESS-approved relying-party configuration. A Creator-only token must not be reused. No unsigned identity headers or browser-supplied roles are trusted.
 
