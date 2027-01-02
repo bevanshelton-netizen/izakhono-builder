@@ -1,4 +1,4 @@
-import { verifyCapacityAttestation } from './runtime-capacity-attestation.mjs';
+import { verifyCapacityAttestation } from './runtime-capacity-attestation.mjs';\nimport { verifyInventorySnapshot } from './runtime-inventory-snapshot.mjs';
 
 /**
  * Aggregate only one signed observation per approved capacity pool.
@@ -73,6 +73,6 @@ export function aggregateApprovedCapacity({
     totalSlots,
     observedAt: new Date(now).toISOString(),
     evidence: verified,
-    source: 'authenticated-inventory-and-signed-capacity-attestations',
+    inventoryId: inventory.inventoryId,\n    inventoryVersion: inventory.version,\n    source: 'signed-authoritative-inventory-and-signed-capacity-attestations',
   });
 }
