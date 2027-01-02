@@ -27,6 +27,7 @@ BEGIN
   END IF;
 
   PERFORM set_config('app.tenant_id',tenant_a::text,true);
+  PERFORM set_config('app.actor_subject','fortress-a',true);
   INSERT INTO ride_tenants(id,name,slug) VALUES(tenant_a,'Tenant A','tenant-a');
   INSERT INTO ride_accounts(id,tenant_id,fortress_subject_id,role,display_name,identity_status)
     VALUES(account_a,tenant_a,'fortress-a','passenger','Passenger A','verified');
@@ -38,6 +39,7 @@ BEGIN
     VALUES(tenant_a,'fortress-a','test.created','trip',trip_a::text,'req-a');
 
   PERFORM set_config('app.tenant_id',tenant_b::text,true);
+  PERFORM set_config('app.actor_subject','fortress-b',true);
   INSERT INTO ride_tenants(id,name,slug) VALUES(tenant_b,'Tenant B','tenant-b');
   INSERT INTO ride_accounts(id,tenant_id,fortress_subject_id,role,display_name,identity_status)
     VALUES(account_b,tenant_b,'fortress-b','passenger','Passenger B','verified');
@@ -68,7 +70,7 @@ BEGIN
   rejected := false;
   BEGIN
     INSERT INTO ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id)
-      VALUES(tenant_a,'forged-actor','cross.tenant.write','trip',trip_a::text,'req-forged');
+      VALUES(tenant_a,'fortress-b','cross.tenant.write','trip',trip_a::text,'req-forged');
   EXCEPTION WHEN insufficient_privilege THEN rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'CROSS-TENANT AUDIT INSERT WAS ACCEPTED'; END IF;
