@@ -21,10 +21,10 @@ function mockDb() {
     },
   };
 }
-function request(body, method = "POST") {
+function request(body, method = "POST", ip = "192.0.2.10") {
   return new Request("https://pilot.example/api/public/dynasty-interest", {
     method,
-    headers: { "content-type": "application/json", "cf-connecting-ip": "192.0.2.10" },
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
     body: method === "POST" ? JSON.stringify(body) : undefined,
   });
 }
@@ -72,4 +72,36 @@ test("honeypot submissions are accepted without being stored", async () => {
   const res = await dynastyInterestRoute(request({ ...valid, website: "bot-filled" }), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(res.status, 202);
   assert.equal(DB.calls.length, 0);
+});
+
+
+test("rejects cross-origin requests before writing contact data", async () => {
+  const DB = mockDb();
+  const req = new Request("https://pilot.example/api/public/dynasty-interest", {
+    method: "POST",
+    headers: { "content-type": "application/json", "origin": "https://attacker.example", "cf-connecting-ip": "198.51.100.20" },
+    body: JSON.stringify(valid),
+  });
+  const res = await dynastyInterestRoute(req, { DB }, new URL(req.url), async () => false);
+  assert.equal(res.status, 403);
+  assert.equal(DB.calls.length, 0);
+});
+
+test("enforces the streaming request body limit", async () => {
+  const DB = mockDb();
+  const req = request({ ...valid, message: "x".repeat(9000) }, "POST", "198.51.100.21");
+  const res = await dynastyInterestRoute(req, { DB }, new URL(req.url), async () => false);
+  assert.equal(res.status, 413);
+  assert.equal(DB.calls.length, 0);
+});
+
+test("applies a best-effort per-edge-IP submission throttle", async () => {
+  const DB = mockDb();
+  const ip = "198.51.100.77";
+  for (let i = 0; i < 5; i++) {
+    const res = await dynastyInterestRoute(request(valid, "POST", ip), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+    assert.equal(res.status, 201);
+  }
+  const limited = await dynastyInterestRoute(request(valid, "POST", ip), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  assert.equal(limited.status, 429);
 });
