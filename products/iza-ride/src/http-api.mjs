@@ -206,6 +206,21 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     await context.audit({outcome:"trip_transition",resourceId:transitionMatch[1],nextStatus:body.nextStatus,replayed:outcome.replay});
     return json({ok:true,ride:outcome.body,replayed:outcome.replay},outcome.status);
    }
+   if(request.method==="GET"&&path==="/api/v1/driver/offers"){
+    const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.offers.read",resource:"driver:offers"});
+    const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
+     const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
+     await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});
+     if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
+     const offers=rowsOf(await tx.query(`select o.id,o.trip_id,o.distance_m,o.expires_at,t.pickup_label,t.dropoff_label,t.quoted_fare_minor,t.currency,t.seats_required
+      from ride_dispatch_offers o join ride_trips t on t.tenant_id=o.tenant_id and t.id=o.trip_id
+      where o.tenant_id=$1 and o.driver_profile_id=$2 and o.status='offered' and o.expires_at>now() and t.status='dispatching'
+      order by o.expires_at asc limit 20`,[context.tenantId,p.id]));
+     return {availability:p.availability,offers};
+    });
+    await context.audit({outcome:"driver_offers_read",count:result.offers.length});
+    return json({ok:true,...result});
+   }
    if(request.method==="POST"&&path==="/api/v1/driver/access"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"driver.access",resource:"service:iza-ride"});
     const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
