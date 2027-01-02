@@ -13,6 +13,18 @@ SELECT '21000000-0000-4000-8000-000000000001', id FROM app_roles WHERE role_key 
 INSERT INTO principal_roles (principal_id, role_id)
 SELECT '21000000-0000-4000-8000-000000000002', id FROM app_roles WHERE role_key = 'SUPPLIER_REVIEWER';
 
+DO $
+BEGIN
+  BEGIN
+    INSERT INTO suppliers (id, legal_name, supplier_type, country_code, lifecycle_state)
+    VALUES ('22000000-0000-4000-8000-000000000002','Invalid Initial State (CI)','DMC','ZA','ACTIVE');
+    RAISE EXCEPTION 'Expected supplier creation outside PROSPECT to be rejected';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$;
+
 INSERT INTO suppliers (id, legal_name, supplier_type, country_code)
 VALUES ('22000000-0000-4000-8000-000000000001','Example Travel Services (CI)','DMC','ZA');
 
