@@ -34,3 +34,35 @@ async function loadOperationalOverview(){
   }
 }
 loadOperationalOverview();
+
+async function loadApprovalQueue(){
+  const panel=document.querySelector("#approval-panel");
+  if(!panel)return;
+  try{
+    const response=await fetch("/api/v1/ops/approvals",{method:"GET",credentials:"same-origin",headers:{accept:"application/json"}});
+    if(!response.ok)return;
+    const payload=await response.json();
+    if(payload?.ok!==true||!Array.isArray(payload.items)||payload.items.length===0)return;
+    panel.replaceChildren();
+    const heading=document.createElement("div");
+    heading.className="approval-list-heading";
+    heading.textContent=payload.items.length+" items require review";
+    panel.appendChild(heading);
+    payload.items.forEach(item=>{
+      const row=document.createElement("article");
+      row.className="approval-item";
+      const main=document.createElement("div");
+      const title=document.createElement("strong");
+      title.textContent=String(item.entity_label||"Review item");
+      const detail=document.createElement("p");
+      detail.textContent=String(item.item_type||"").replaceAll("_"," ")+" · "+String(item.scope||"")+" · "+String(item.state||"");
+      main.append(title,detail);
+      const kind=document.createElement("span");
+      kind.className="lock-label";
+      kind.textContent=String(item.item_type||"REVIEW").replaceAll("_"," ");
+      row.append(main,kind);
+      panel.appendChild(row);
+    });
+  }catch{}
+}
+loadApprovalQueue();
