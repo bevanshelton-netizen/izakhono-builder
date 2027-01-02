@@ -44,10 +44,31 @@ async function setDriverAvailability(availability){
 }
 $('#driver-available')?.addEventListener('click',()=>setDriverAvailability('available'));
 $('#driver-offline')?.addEventListener('click',()=>setDriverAvailability('offline'));
+async function refreshCurrentDriverTrip(){
+ const panel=$('#driver-current-trip');panel.replaceChildren();
+ try{
+  const result=await api('/v1/driver/current-trip');if(!result.trip)return;
+  const card=document.createElement('article');card.className='offer-card';
+  const heading=document.createElement('b');heading.textContent='Active trip · '+result.trip.id;
+  const route=document.createElement('p');route.textContent=(result.trip.pickup_label||'Pickup')+' → '+(result.trip.dropoff_label||'Destination');
+  const state=document.createElement('p');state.textContent='Status: '+result.trip.status.replaceAll('_',' ');
+  card.append(heading,route,state);
+  const next={accepted:'driver_arriving',driver_arriving:'in_progress',in_progress:'completed'}[result.trip.status];
+  if(next){
+   const action=document.createElement('button');action.className='primary';action.type='button';action.textContent=({driver_arriving:'Mark as arriving',in_progress:'Start trip',completed:'Complete trip'})[next];
+   action.addEventListener('click',async()=>{
+    action.disabled=true;
+    try{await api('/v1/rides/'+result.trip.id+'/transitions',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({nextStatus:next})});await refreshCurrentDriverTrip();$('#driver-message').textContent='Trip status updated: '+next.replaceAll('_',' ')+'.';}
+    catch{action.disabled=false;$('#driver-message').textContent='Trip status could not be updated. Refresh and verify the current trip.';}
+   });card.append(action);
+  }
+  panel.append(card);
+ }catch{const note=document.createElement('p');note.className='notice';note.textContent='Current trip details are unavailable.';panel.append(note);}
+}
 async function refreshDriverOffers(){
  const list=$('#driver-offers');list.replaceChildren();$('#driver-message').textContent='Checking NAV clearance and available trip offers…';
  try{
-  const result=await api('/v1/driver/offers');$('#driver-message').textContent='Availability: '+result.availability+'. '+result.offers.length+' current offer(s).';
+  const result=await api('/v1/driver/offers');await refreshCurrentDriverTrip();$('#driver-message').textContent='Availability: '+result.availability+'. '+result.offers.length+' current offer(s).';
   if(!result.offers.length){const empty=document.createElement('p');empty.className='notice';empty.textContent='No active dispatch offers at the moment.';list.append(empty);return;}
   for(const offer of result.offers){
    const card=document.createElement('article');card.className='offer-card';
@@ -57,7 +78,7 @@ async function refreshDriverOffers(){
    const decline=document.createElement('button');decline.className='secondary';decline.type='button';decline.textContent='Decline';
    const respond=async response=>{
     accept.disabled=true;decline.disabled=true;
-    try{await api('/v1/dispatch/offers/'+offer.id+'/respond',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({response})});$('#driver-message').textContent=response==='accept'?'Trip accepted. Follow the assigned trip instructions.':'Offer declined.';await refreshDriverOffers();}
+    try{await api('/v1/dispatch/offers/'+offer.id+'/respond',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({response})});await refreshCurrentDriverTrip();$('#driver-message').textContent=response==='accept'?'Trip accepted. Follow the assigned trip instructions.':'Offer declined.';await refreshDriverOffers();}
     catch(error){$('#driver-message').textContent=error.message==='DRIVER_NOT_AVAILABLE'?'You already have an active trip or are not available.':'This offer is no longer available.';await refreshDriverOffers();}
    };
    accept.addEventListener('click',()=>respond('accept'));decline.addEventListener('click',()=>respond('decline'));
