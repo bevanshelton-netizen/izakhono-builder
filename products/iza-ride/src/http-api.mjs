@@ -97,7 +97,7 @@ export function createRideApi({ adapters, clock=()=>new Date() }) {
       if (driverAccess) {
         const context=await authorizeRuntimeRequest({request,adapters,action:"driver.access",resource:"service:iza-ride"});
         const clearance=await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:body.navProviderId,now:clock()});
-        const account=rowsOf(await adapters.database.query("select id,status,identity_status from ride_accounts where tenant_id=$1 and fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
+        const account=await withTenantTransaction(adapters.database,context.tenantId,async tx=>rowsOf(await tx.query("select id,status,identity_status from ride_accounts where tenant_id=$1 and fortress_subject_id=$2 for share",[context.tenantId,context.subjectId]))[0]);
         if (!account||account.status!=="active"||account.identity_status!=="verified") throw new RuntimeGateError("DRIVER_IDENTITY_NOT_VERIFIED");
         await context.audit({outcome:"eligible",navProviderId:body.navProviderId});
         return json({eligible:true,navStatus:clearance.status,validUntil:clearance.validUntil});
