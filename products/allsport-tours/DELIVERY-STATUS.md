@@ -25,6 +25,7 @@
 - Versioned API contract and data/access model documented.
 - Static source validation workflow passed on the first public-site foundation PR; expanded premium-interface acceptance suite is pending CI.
 - Customer payment, customer-account activation and bookable inventory remain disabled.
+- FORTRESS integration is deliberately fail-closed: the current FORTRESS Identity source has a Creator-specific audience and no enforced MFA. ALLSPORT production access requires an IZAKHONO-owned FORTRESS runtime, dedicated `allsport-tours-api` audience, MFA enforcement and explicit integration acceptance.
 - Customer, supplier and Operations Centre pages remain previews until FORTRESS audience configuration, role provisioning and runtime deployment are accepted. The source contains protected APIs and forms, but they are not live.
 - PR #1208 merged after all source, PostgreSQL migration, full Builder CI, NODE01 architecture, application manifest, audit and independence checks passed.
 
