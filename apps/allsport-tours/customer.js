@@ -121,7 +121,8 @@ async function loadCustomerWorkspace(){
       customerApi("/api/v1/customer/profile"),
       customerApi("/api/v1/customer/bookings"),
       customerApi("/api/v1/customer/enquiries"),
-      customerApi("/api/v1/customer/consents"),\n      customerApi("/api/v1/customer/groups")
+      customerApi("/api/v1/customer/consents"),
+      customerApi("/api/v1/customer/groups")
     ]);
     const live=document.querySelector("#customer-live-workspace");
     const gate=document.querySelector("#customer-preview-gate");
@@ -131,10 +132,12 @@ async function loadCustomerWorkspace(){
     const bookingItems=bookings.items||[],enquiryItems=enquiries.items||[],consentItems=consents.items||[],groupItems=groups.items||[];
     document.querySelector("#booking-count").textContent=bookingItems.length;
     document.querySelector("#enquiry-count").textContent=enquiryItems.length;
-    document.querySelector("#consent-count").textContent=consentItems.length;\n    document.querySelector("#group-count").textContent=groupItems.length;
+    document.querySelector("#consent-count").textContent=consentItems.length;
+    document.querySelector("#group-count").textContent=groupItems.length;
     renderBookings(document.querySelector("#customer-bookings"),bookingItems);
     renderEnquiries(document.querySelector("#customer-enquiries"),enquiryItems);
-    renderConsents(document.querySelector("#customer-consents"),consentItems);\n    renderGroups(document.querySelector("#customer-groups"),groupItems);
+    renderConsents(document.querySelector("#customer-consents"),consentItems);
+    renderGroups(document.querySelector("#customer-groups"),groupItems);
     gate.hidden=true;live.hidden=false;
   }catch(error){
     const message=document.querySelector("#customer-preview-gate .access-card p");
