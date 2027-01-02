@@ -4,7 +4,7 @@
   "slug": "allsport-tours",
   "operator": "IZAKHONO AFRICA (PTY) LTD",
   "trading_name": "ALLSPORT TOURS",
-  "project_status": "PREMIUM_SOURCE_AND_INTERFACE_PREVIEWS_PENDING_VALIDATION",
+  "project_status": "BUILT_SOURCE_PREVIEW_PENDING_VALIDATION",
   "build_context": "apps/allsport-tours",
   "entrypoint": "index.html",
   "runtime": {
@@ -60,14 +60,7 @@
     "custom_domain_required_for_live": true,
     "rollback_required": true,
     "backup_and_restore_evidence_required": true,
-    "public_live_requires_end_to_end_acceptance": true,
-    "experience_surfaces": [
-      "public_brand_experience",
-      "operations_centre_preview",
-      "customer_workspace_preview",
-      "supplier_workspace_preview"
-    ],
-    "interface_activation": "PREVIEW_ONLY_FORTRESS_AND_API_ACCEPTANCE_REQUIRED"
+    "public_live_requires_end_to_end_acceptance": true
   },
   "external_dependencies": [],
   "commercial_guardrails": {
