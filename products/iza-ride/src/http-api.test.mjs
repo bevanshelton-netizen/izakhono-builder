@@ -10,9 +10,9 @@ function makeAdapters(overrides={}) {
   identity:{getPassengerIdentity:async()=>({status:"verified"})},
   database:{ping:async()=>({healthy:true,evidenceRef:"test"}),query:async()=>({rows:[{id:"acct-1",status:"active",identity_status:"verified"}]}),transaction:async fn=>fn({query:async(sql,params)=>{calls.push(["sql",sql,params]);if(sql.includes("select request_hash"))return {rows:[]};if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("insert into ride_trips"))return {rows:[{id:"ride-1",status:"requested",quoted_fare_minor:"5000",currency:"ZAR",requested_at:"2027-01-02T12:00:00Z"}]};return {rows:[]};}})},
   routing:{getRoute:async()=>({distanceKm:5,durationMinutes:10}),resolvePlace:async({query})=>query==="A"?{lat:-25.7,lng:27.2}:{lat:-25.8,lng:27.3}},
-  payments:{createIntent:async()=>({}),verifyWebhook:async()=>({valid:false})},
+  payments:{createIntent:async()=>({status:"pending",providerPaymentId:"pay-1",checkoutUrl:"https://pay.ikhokha.com/checkout/1"}),verifyWebhook:async()=>({valid:false})},
   safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},
-  configuration:{getFarePolicy:async()=>({enabled:true,version:"v1",baseFareMinor:1000,perKmMinor:500,perMinuteMinor:100,minimumFareMinor:2000,surgeMultiplier:1}),getDispatchPolicy:async()=>({maxDistanceKm:15,offerTtlSeconds:30,maxCandidates:5})}
+  configuration:{getFarePolicy:async()=>({enabled:true,version:"v1",baseFareMinor:1000,perKmMinor:500,perMinuteMinor:100,minimumFareMinor:2000,surgeMultiplier:1}),getDispatchPolicy:async()=>({maxDistanceKm:15,offerTtlSeconds:30,maxCandidates:5}),getPaymentPolicy:async()=>({enabled:true,checkoutHosts:["pay.ikhokha.com"]})}
  };
  for(const [k,v] of Object.entries(overrides)) a[k]={...a[k],...v};
  a.calls=calls;return a;
@@ -83,4 +83,18 @@ test("address quote resolves places through IZAKHONO-owned routing",async()=>{
 test("booking rejects unsupported ride class or capacity",async()=>{
  const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",rideType:"aircraft",seatsRequired:2},{"idempotency-key":"ride-request-invalid"}));
  assert.equal(h.status,400);
+});
+
+test("payment intent is created only for the passenger and an approved iKhokha checkout host",async()=>{
+ const a=makeAdapters({database:{transaction:async fn=>fn({query:async(sql,params)=>{
+  if(sql.includes("select request_hash"))return {rows:[]};
+  if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+  if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+  if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};
+  if(sql.includes("select id,status,coalesce(final_fare_minor"))return {rows:[{id:"ride-1",status:"completed",amount_minor:"4500"}]};
+  if(sql.includes("insert into ride_payments"))return {rows:[{id:"payment-1"}]};
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a})(request("/api/v1/rides/00000000-0000-4000-8000-000000000001/payment-intent",{},{"idempotency-key":"payment-intent-0001"}));
+ const data=await h.json();assert.equal(h.status,201,JSON.stringify(data));assert.equal(data.checkoutUrl,"https://pay.ikhokha.com/checkout/1");
 });
