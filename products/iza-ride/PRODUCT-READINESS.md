@@ -13,7 +13,7 @@
 ### Server API
 - FORTRESS-authorized quote, booking, participant-scoped ride read and controlled trip transition routes.
 - Driver and fleet access checks; driver availability and location updates.
-- NAV-freshness-gated operations dispatch offer generation, offer acceptance/decline, expiry and nearest-first candidate filtering.
+- NAV-authoritative provider gates for drivers and fleets: live provider-ID match, provider type, identity verification, active compliance, explicit non-suspension, signed agreement/evidence references, iza_ride permission and five-minute freshness are checked before provider actions and dispatch eligibility.
 - Fleet compliance and operations dispatch queue reads.
 - iKhokha payment-intent creation, signed webhook verification/application, idempotent payment-event handling and gross/refund ledger entries.
 - Idempotent SOS action and incident persistence. The API reports responseStaffed=false; it does not claim human acknowledgement or staffed emergency response.
@@ -29,7 +29,7 @@
 
 ## Still required before a live pilot
 
-1. Bind the adapter contract to the actual IZAKHONO-owned FORTRESS, NAV provider-clearance, passenger identity, routing/geocoding, I-Pay/iKhokha, safety, notification and configuration services. The contract exists; these production bindings are not yet verified.
+1. Bind the adapter contract to the actual IZAKHONO-owned FORTRESS, NAV provider registry/clearance, passenger identity, routing/geocoding, I-Pay/iKhokha, safety, notification and configuration services. NAV decision enforcement is implemented in the product boundary; the actual live NAV service binding is not yet verified.
 2. Implement the automatic dispatch trigger/worker and operational retry policy. The operations dispatch endpoint can create offers; a scheduled/automatic dispatch worker is not yet claimed.
 3. Complete live driver/fleet onboarding, controlled document storage, provider suspensions and compliance renewal workflows.
 4. Complete route/ETA and live location streaming integration, including privacy retention and access policy.
