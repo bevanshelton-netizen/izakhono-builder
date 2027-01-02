@@ -2,7 +2,7 @@ name: IZAKHONO Builder CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -52,6 +52,9 @@ jobs:
             echo "[CI] Installing isolated dependencies in $dir"
             npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund
           done < <(find products -mindepth 2 -maxdepth 3 -name package.json -print | sort)
+
+      - name: Verify direct-to-FNB collection safeguards
+        run: npm run super-engine:payment:fnb-test && npm run super-engine:payment-events:test && npm run business-studio:order-provisioning:test
 
       - name: SUPER SEO V5 + typecheck + Wrangler dry run
         run: npm run validate:super-seo && npm run typecheck && npx --yes wrangler@4.127.1 deploy --dry-run

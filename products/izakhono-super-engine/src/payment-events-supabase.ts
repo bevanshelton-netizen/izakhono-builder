@@ -6,6 +6,11 @@ export type SupabasePaymentEventStoreConfig = {
   fetcher?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
+/**
+ * Maps the payment event contract onto the deployed iz_payment_events schema.
+ * event_key is the database-enforced idempotency key; payload_hash stores the
+ * SHA-256 digest of the serialized payload for integrity verification.
+ */
 export class SupabasePaymentEventStore implements PaymentEventStore {
   private readonly baseUrl: string;
   private readonly fetcher: NonNullable<SupabasePaymentEventStoreConfig['fetcher']>;
@@ -18,16 +23,27 @@ export class SupabasePaymentEventStore implements PaymentEventStore {
   }
 
   async record(event: PaymentEvent): Promise<boolean> {
+    const payload = {
+      id: event.id,
+      kind: event.kind,
+      paymentIntentId: event.paymentIntentId,
+      externalTransactionId: event.externalTransactionId,
+      provider: event.provider,
+      fingerprint: event.fingerprint,
+    };
+    const payloadHash = await sha256Hex(JSON.stringify(payload));
     const response = await this.fetcher(this.baseUrl, {
       method: 'POST',
       headers: this.headers({ Prefer: 'return=minimal' }),
       body: JSON.stringify({
         id: event.id,
-        kind: event.kind,
+        event_key: event.fingerprint,
         payment_intent_id: event.paymentIntentId,
-        external_transaction_id: event.externalTransactionId,
         provider: event.provider,
-        fingerprint: event.fingerprint,
+        event_type: event.kind,
+        external_transaction_id: event.externalTransactionId,
+        payload_hash: payloadHash,
+        payload,
         created_at: event.createdAt,
       }),
     });
@@ -38,10 +54,10 @@ export class SupabasePaymentEventStore implements PaymentEventStore {
   }
 
   async hasFingerprint(fingerprint: string): Promise<boolean> {
-    const url = `${this.baseUrl}?fingerprint=eq.${encodeURIComponent(fingerprint)}&select=fingerprint&limit=1`;
+    const url = `${this.baseUrl}?event_key=eq.${encodeURIComponent(fingerprint)}&select=event_key&limit=1`;
     const response = await this.fetcher(url, { method: 'GET', headers: this.headers() });
     if (!response.ok) throw new Error(`Supabase payment event lookup failed: HTTP ${response.status}`);
-    const rows = await response.json() as Array<{ fingerprint: string }>;
+    const rows = await response.json() as Array<{ event_key: string }>;
     return rows.length > 0;
   }
 
@@ -53,4 +69,9 @@ export class SupabasePaymentEventStore implements PaymentEventStore {
     headers.set('Accept', 'application/json');
     return headers;
   }
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }

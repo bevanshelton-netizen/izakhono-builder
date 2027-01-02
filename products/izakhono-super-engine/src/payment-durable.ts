@@ -1,4 +1,5 @@
 import type { FulfillmentJob, FulfillmentStore } from './payment-fulfillment.js';
+import type { LedgerTransaction, MerchantAccount, PaymentLedgerStore } from './payment-ledger.js';
 import type { ReconciliationRecord, ReconciliationStore } from './payment-reconciliation.js';
 import type { SettlementBatch, SettlementStore } from './payment-settlement.js';
 
@@ -65,6 +66,25 @@ export class SupabaseFulfillmentStore extends SupabaseRestStore implements Fulfi
     return rows[0] ? fromFulfillmentRow(rows[0]) : undefined;
   }
 
+  async claim(id: string): Promise<FulfillmentJob | undefined> {
+    const response = await this.request(`${this.restUrl}?id=eq.${encodeURIComponent(id)}&status=in.(queued,failed)`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ status: 'running', updated_at: new Date().toISOString() }),
+    });
+    const rows = await response.json() as FulfillmentRow[];
+    if (!rows[0]) return undefined;
+    // The status transition is the atomic claim. Only its winner increments attempts.
+    const incremented = await this.request(`${this.restUrl}?id=eq.${encodeURIComponent(id)}&status=eq.running`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ attempts: rows[0].attempts + 1, updated_at: new Date().toISOString() }),
+    });
+    const latest = await incremented.json() as FulfillmentRow[];
+    if (!latest[0]) throw new Error(`Claimed fulfillment job disappeared: ${id}`);
+    return fromFulfillmentRow(latest[0]);
+  }
+
   async update(id: string, patch: Partial<FulfillmentJob>): Promise<FulfillmentJob> {
     const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (patch.paymentIntentId !== undefined) payload.payment_intent_id = patch.paymentIntentId;
@@ -122,6 +142,123 @@ export class SupabaseSettlementStore extends SupabaseRestStore implements Settle
     if (!rows[0]) throw new Error(`Unknown settlement batch: ${id}`);
     return fromSettlementRow(rows[0]);
   }
+}
+
+
+/** Durable append-only double-entry ledger backed by the service-role-only ledger tables. */
+export class SupabasePaymentLedgerStore extends SupabaseRestStore implements PaymentLedgerStore {
+  private readonly accountsUrl: string;
+  private readonly linesUrl: string;
+  private readonly rpcUrl: string;
+
+  constructor(config: SupabasePaymentDurableStoreConfig) {
+    super(config, 'iz_payment_ledger_transactions');
+    const base = config.url.replace(/\/$/, '');
+    this.accountsUrl = `${base}/rest/v1/iz_payment_ledger_accounts`;
+    this.linesUrl = `${base}/rest/v1/iz_payment_ledger_lines`;
+    this.rpcUrl = `${base}/rest/v1/rpc/iz_append_payment_ledger_transaction`;
+  }
+
+  async createMerchantAccount(account: MerchantAccount): Promise<void> {
+    const payload = {
+      id: account.id, merchant_id: account.merchantId, currency: account.currency,
+      account_type: 'merchant-payable', status: account.status, created_at: account.createdAt,
+    };
+    try {
+      await this.request(this.accountsUrl, {
+        method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      const existing = await this.getMerchantAccount(account.merchantId, account.currency);
+      if (!existing || existing.id !== account.id) throw error;
+    }
+  }
+
+  async getMerchantAccount(merchantId: string, currency: string): Promise<MerchantAccount | undefined> {
+    const url = `${this.accountsUrl}?merchant_id=eq.${encodeURIComponent(merchantId)}&currency=eq.${encodeURIComponent(currency)}&account_type=eq.merchant-payable&select=*&limit=1`;
+    const rows = await (await this.request(url, { method: 'GET' })).json() as LedgerAccountRow[];
+    return rows[0] ? {
+      id: rows[0].id, merchantId: rows[0].merchant_id ?? '',
+      currency: rows[0].currency, status: rows[0].status, createdAt: rows[0].created_at,
+    } : undefined;
+  }
+
+  async hasTransaction(reference: string): Promise<boolean> {
+    return Boolean(await this.getTransactionByReference(reference));
+  }
+
+  async appendTransaction(transaction: LedgerTransaction): Promise<void> {
+    try {
+      await this.request(this.rpcUrl, {
+        method: 'POST',
+        body: JSON.stringify({ p_transaction: {
+          id: transaction.id, reference: transaction.reference, type: transaction.type,
+          currency: transaction.currency, paymentIntentId: transaction.paymentIntentId ?? null,
+          createdAt: transaction.createdAt,
+          lines: transaction.lines.map((line) => ({
+            accountId: line.accountId, direction: line.direction,
+            amountMinor: line.amountMinor, currency: line.currency,
+          })),
+        } }),
+      });
+    } catch (error) {
+      const existing = await this.getTransactionByReference(transaction.reference);
+      if (!existing || !sameLedgerTransaction(existing, transaction)) throw error;
+    }
+  }
+
+  async listTransactions(): Promise<readonly LedgerTransaction[]> {
+    const [transactionsResponse, linesResponse] = await Promise.all([
+      this.request(`${this.restUrl}?select=*&order=created_at.asc`, { method: 'GET' }),
+      this.request(`${this.linesUrl}?select=*&order=id.asc`, { method: 'GET' }),
+    ]);
+    const transactions = await transactionsResponse.json() as LedgerTransactionRow[];
+    const lines = await linesResponse.json() as LedgerLineRow[];
+    const grouped = new Map<string, LedgerLineRow[]>();
+    for (const line of lines) {
+      const bucket = grouped.get(line.transaction_id) ?? [];
+      bucket.push(line);
+      grouped.set(line.transaction_id, bucket);
+    }
+    return transactions.map((row) => ({
+      id: row.id, reference: row.reference, type: row.transaction_type,
+      currency: row.currency, paymentIntentId: row.payment_intent_id ?? undefined,
+      createdAt: row.created_at,
+      lines: (grouped.get(row.id) ?? []).map((line) => ({
+        accountId: line.account_id, direction: line.direction,
+        amountMinor: Number(line.amount_minor), currency: line.currency,
+      })),
+    }));
+  }
+
+  private async getTransactionByReference(reference: string): Promise<LedgerTransaction | undefined> {
+    const url = `${this.restUrl}?reference=eq.${encodeURIComponent(reference)}&select=*&limit=1`;
+    const rows = await (await this.request(url, { method: 'GET' })).json() as LedgerTransactionRow[];
+    if (!rows[0]) return undefined;
+    const lineUrl = `${this.linesUrl}?transaction_id=eq.${encodeURIComponent(rows[0].id)}&select=*&order=id.asc`;
+    const lines = await (await this.request(lineUrl, { method: 'GET' })).json() as LedgerLineRow[];
+    return {
+      id: rows[0].id, reference: rows[0].reference, type: rows[0].transaction_type,
+      currency: rows[0].currency, paymentIntentId: rows[0].payment_intent_id ?? undefined,
+      createdAt: rows[0].created_at,
+      lines: lines.map((line) => ({
+        accountId: line.account_id, direction: line.direction,
+        amountMinor: Number(line.amount_minor), currency: line.currency,
+      })),
+    };
+  }
+}
+
+type LedgerAccountRow = { id: string; merchant_id: string | null; currency: string; status: MerchantAccount['status']; created_at: string };
+type LedgerTransactionRow = { id: string; reference: string; transaction_type: LedgerTransaction['type']; currency: string; payment_intent_id: string | null; created_at: string };
+type LedgerLineRow = { id: string; transaction_id: string; account_id: string; direction: 'debit' | 'credit'; amount_minor: number | string; currency: string };
+
+function sameLedgerTransaction(a: LedgerTransaction, b: LedgerTransaction): boolean {
+  if (a.reference !== b.reference || a.type !== b.type || a.currency !== b.currency ||
+      a.paymentIntentId !== b.paymentIntentId || a.lines.length !== b.lines.length) return false;
+  const key = (line: LedgerTransaction['lines'][number]) =>
+    [line.accountId, line.direction, line.amountMinor, line.currency].join('|');
+  return [...a.lines].map(key).sort().join('~') === [...b.lines].map(key).sort().join('~');
 }
 
 export class SupabaseReconciliationStore extends SupabaseRestStore implements ReconciliationStore {

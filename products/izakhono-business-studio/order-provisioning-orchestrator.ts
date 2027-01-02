@@ -1,7 +1,9 @@
 import { createProvisionerJob, markValidated, startJob, recordEvidence, verifyLive, type Blueprint, type Capability, type ProvisionerJob } from './provisioner-runtime';
+import type { PaymentStore } from '../izakhono-super-engine/src/payment-core';
+import { FNB_DIRECT_PROVIDER } from '../izakhono-super-engine/src/payment-fnb-direct';
 import { advance, assertPublicActivation, createControlPlaneRecord, fail, type ControlPlaneRecord } from './provisioning-control-plane';
 
-export interface PaidOrder { orderId:string; customerId:string; blueprint:Blueprint; requestedCapabilities:Capability[]; payment:{verified:boolean;reference:string}; }
+export interface PaidOrder { orderId:string; customerId:string; blueprint:Blueprint; requestedCapabilities:Capability[]; payment:{paymentIntentId:string}; }
 export interface RuntimeAdapter {
   selectNode(order:PaidOrder):Promise<{nodeId:string;routeClass:'owned'|'external-resilience'|'external-auxiliary'}>;
   provisionNode(order:PaidOrder,nodeId:string):Promise<string>;
@@ -15,9 +17,13 @@ export interface RuntimeAdapter {
 }
 export interface ProvisioningResult { orderId:string; job:ProvisionerJob; controlPlane:ControlPlaneRecord; handover:{customerId:string;release:string;verifiedAt:string}; }
 
-export async function provisionPaidOrder(order:PaidOrder,adapter:RuntimeAdapter,now=new Date().toISOString()):Promise<ProvisioningResult> {
-  if(!order.payment.verified) throw new Error('payment must be verified before provisioning');
-  if(!order.payment.reference.trim()) throw new Error('payment verification reference is required');
+export async function provisionPaidOrder(order:PaidOrder,adapter:RuntimeAdapter,payments:PaymentStore,now=new Date().toISOString()):Promise<ProvisioningResult> {
+  if(!order.payment.paymentIntentId.trim()) throw new Error('verified payment intent ID is required');
+  const payment = await payments.getByExternalTransactionId(order.orderId);
+  if(!payment || payment.id !== order.payment.paymentIntentId) throw new Error('durable payment record does not match this order');
+  if(payment.status !== 'paid' || payment.provider !== FNB_DIRECT_PROVIDER || !payment.providerPaymentId?.trim()) {
+    throw new Error('order requires a cleared, verified direct FNB business-account credit before provisioning');
+  }
   const jobId=`order:${order.orderId}`;
   let job=createProvisionerJob(order.blueprint,order.requestedCapabilities,jobId,now);
   job=markValidated(job,now); job=startJob(job,now);
