@@ -69,6 +69,7 @@ assert.match(js, /navigator\.clipboard\.writeText/);
 assert.match(js, /This is a non-binding planning brief only/);
 assert.match(js, /serviceWorker\.register/);
 assert.match(serviceWorker, /url\.pathname\.includes\("\/api\/"\)/);
+assert.match(serviceWorker, /url\.pathname\.startsWith\("\/auth\/"\)/);
 assert.match(serviceWorker, /allsport-public-shell-v1/);
 assert.equal(JSON.parse(manifestText).display, "standalone");
 assert.match(operationsHtml, /OPERATIONS CENTRE/);
