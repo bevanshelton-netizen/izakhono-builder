@@ -11,6 +11,7 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - **THE 100 DYNASTIES** is the invitation-only founding-family programme. It is the relationship and qualification layer, not a second software platform. See [the founding programme](./THE-100-DYNASTIES-FOUNDING-PROGRAMME.md).
 - **IZAKHONO DYNASTY** is the core continuity platform and premium implementation service.
 - **LEGACY VOICE** is a complementary, separately governed family-heritage product. It is not required to purchase DYNASTY and does not share customer databases or default access. See [the integration and security boundary](./ECOSYSTEM-INTEGRATION-AND-LEGACY-VOICE-BOUNDARY.md).
+- The initial South African referral and research landscape is documented in [the channel research register](./100-DYNASTIES-SOUTH-AFRICAN-CHANNEL-RESEARCH.md).
 
 The 100-family target is a programme ambition, not a claim of 100 members or customers.
 
