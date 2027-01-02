@@ -13,6 +13,10 @@ This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAK
 - `GET /api/v1/ops/events` — event catalogue including verification state; requires `events:read`.
 - `GET /api/v1/ops/packages` — internal package catalogue; requires `packages:read`.
 - `GET /api/v1/ops/approvals` — evidence and release-gate review queue.
+- `GET /api/v1/customer/profile|enquiries|bookings|consents` — own customer records only.
+- `GET /api/v1/customer/bookings/:id/itinerary` — accepted quote lines, not internal supplier component data.
+- `GET /api/v1/customer/bookings/:id/readiness` — own traveller names and checklist states; no private document objects.
+- `GET /api/v1/customer/groups` and `GET /api/v1/groups/:id/summary|contributions|payment-schedule` — membership and organiser checks; organisers see group totals, members see only their own ledger entries.
 - `POST /api/v1/ops/suppliers/:id/transition` — lifecycle change with reason and DB trigger validation.
 - `POST /api/v1/ops/suppliers/:id/approvals` — OWNER-only, accepted-evidence-backed scoped approval.
 - `POST /api/v1/ops/ticket-rights/:id/review` — reviewer/owner ticket-rights decision.
