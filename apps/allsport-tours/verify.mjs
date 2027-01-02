@@ -167,6 +167,7 @@ assert.match(supplierPortalSchema, /CREATE TABLE supplier_principal_access/);
 assert.match(supplierPortalSchema, /allsport_validate_supplier_portal_grant/);
 assert.match(supplierPortalSchema, /allsport_validate_supplier_contact_principal/);
 assert.match(supplierPortalSchema, /supplier_portal_grant_guard/);
+assert.match(supplierPortalSchema, /supplier_portal_access_unbind_contact/);
 assert.match(supplierPortalTests, /Expected non-owner supplier portal grant to be rejected/);
 assert.match(customerSpec, /FORTRESS login/);
 assert.match(customerSpec, /cross-customer/);
