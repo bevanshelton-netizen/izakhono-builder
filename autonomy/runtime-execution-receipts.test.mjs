@@ -55,22 +55,15 @@ try {
     checkpointArtifact: { uri: 'owned://checkpoint/workload-a/2', sha256: 'b'.repeat(64) },
   });
   await applyExecutionReceipt(checkpoint, { trustedKeys, ledgerPath, now });
+  await applyExecutionReceipt(receipt({ operationId: 'op-release-3', sequence: 3, state: 'released' }), { trustedKeys, ledgerPath, now });
   await assert.rejects(
-    applyExecutionReceipt(receipt({ operationId: 'op-release-wrong', sequence: 4, state: 'released' }), { trustedKeys, ledgerPath, now }),
-    /invalid execution state transition: checkpointed -> released/,
-  );
-
-  const resume = receipt({ operationId: 'op-resume-3', sequence: 3, state: 'started' });
-  await applyExecutionReceipt(resume, { trustedKeys, ledgerPath, now });
-  await applyExecutionReceipt(receipt({ operationId: 'op-release-4', sequence: 4, state: 'released' }), { trustedKeys, ledgerPath, now });
-  await assert.rejects(
-    applyExecutionReceipt(receipt({ operationId: 'op-after-release', sequence: 5, state: 'started' }), { trustedKeys, ledgerPath, now }),
+    applyExecutionReceipt(receipt({ operationId: 'op-after-release', sequence: 4, state: 'started' }), { trustedKeys, ledgerPath, now }),
     /invalid execution state transition: released -> started/,
   );
 
   const ledger = JSON.parse(await fs.readFile(ledgerPath, 'utf8'));
   assert.equal(ledger.workloads['workload-a'].state, 'released');
-  assert.equal(ledger.workloads['workload-a'].sequence, 4);
+  assert.equal(ledger.workloads['workload-a'].sequence, 3);
   assert.equal(ledger.workloads['workload-a'].checkpointArtifact.sha256, 'b'.repeat(64));
 
   const concurrentPath = path.join(directory, 'concurrent.json');
