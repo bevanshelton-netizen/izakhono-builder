@@ -1,7 +1,8 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import pg from "pg";
-import {assertPermission,assertCsrf,requireAllsportPrincipal} from "./fortress.mjs";\nimport {assertOwner,assertGateReviewer} from "./access.mjs";
+import {assertPermission,assertCsrf,requireAllsportPrincipal} from "./fortress.mjs";
+import {assertOwner,assertGateReviewer} from "./access.mjs";
 
 const {Pool}=pg;
 const PORT=Number(process.env.PORT||8080);
