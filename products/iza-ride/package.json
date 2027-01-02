@@ -1,1 +1,1 @@
-{"name":"@izakhono/iza-ride","private":true,"version":"0.1.0","type":"module","scripts":{"test":"node --test src/*.test.mjs","check":"node --check src/domain.mjs"}}
+{"name":"@izakhono/iza-ride","private":true,"version":"0.2.0","type":"module","scripts":{"test":"node --test src/*.test.mjs","check":"node --check src/domain.mjs && node --check src/dispatch.mjs"}}
