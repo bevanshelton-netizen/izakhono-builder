@@ -8,7 +8,7 @@ function adapters(overrides = {}) {
   identity:{getPassengerIdentity:async()=>({status:"verified"})},
   database:{ping:async()=>({healthy:true,evidenceRef:"db-check-1"}),query:async()=>({rows:[]}),transaction:async fn=>fn({query:async()=>({rows:[]})})},
   routing:{getRoute:async()=>({})},payments:{createIntent:async()=>({}),verifyWebhook:async()=>({})},
-  safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},configuration:{getFarePolicy:async()=>({})}
+  safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},configuration:{getFarePolicy:async()=>({}),getDispatchPolicy:async()=>({})}
  };
  const merged={...value,...overrides};
  for(const key of Object.keys(overrides)) if(value[key] && overrides[key]) merged[key]={...value[key],...overrides[key]};
