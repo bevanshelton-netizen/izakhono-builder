@@ -12,7 +12,7 @@ function makeAdapters(overrides={}) {
   routing:{getRoute:async()=>({distanceKm:5,durationMinutes:10})},
   payments:{createIntent:async()=>({}),verifyWebhook:async()=>({valid:false})},
   safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},
-  configuration:{getFarePolicy:async()=>({enabled:true,version:"v1",baseFareMinor:1000,perKmMinor:500,perMinuteMinor:100,minimumFareMinor:2000,surgeMultiplier:1})}
+  configuration:{getFarePolicy:async()=>({enabled:true,version:"v1",baseFareMinor:1000,perKmMinor:500,perMinuteMinor:100,minimumFareMinor:2000,surgeMultiplier:1}),getDispatchPolicy:async()=>({maxDistanceKm:15,offerTtlSeconds:30,maxCandidates:5})}
  };
  for(const [k,v] of Object.entries(overrides)) a[k]={...a[k],...v};
  a.calls=calls;return a;
