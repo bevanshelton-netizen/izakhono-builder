@@ -18,6 +18,11 @@ export class RuntimeGateError extends Error {
 }
 const isFunction = value => typeof value === "function";
 const validTenantId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const validTimestamp = value => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false;
+  const timestamp = Date.parse(value), day = value.slice(0, 10), dayTimestamp = Date.parse(day + "T00:00:00.000Z");
+  return Number.isFinite(timestamp) && Number.isFinite(dayTimestamp) && new Date(dayTimestamp).toISOString().slice(0, 10) === day;
+};
 export function inspectRuntimeAdapters(adapters = {}) {
   const missing = [];
   for (const [name, methods] of Object.entries(RUNTIME_CAPABILITIES)) {
@@ -58,8 +63,8 @@ export async function requireCurrentNavProvider({ adapters, tenantId, providerId
     || c.agreementStatus !== "signed" || typeof c.agreementRef !== "string" || !c.agreementRef.trim()
     || typeof c.evidenceRef !== "string" || !c.evidenceRef.trim()
     || !Array.isArray(c.permissions) || !c.permissions.includes("iza_ride")
-    || typeof c.validUntil !== "string" || !Number.isFinite(Date.parse(c.validUntil)) || Date.parse(c.validUntil) <= now.getTime()
-    || typeof c.lastCheckedAt !== "string" || !Number.isFinite(Date.parse(c.lastCheckedAt)) || now.getTime() - Date.parse(c.lastCheckedAt) > 300000 || Date.parse(c.lastCheckedAt) > now.getTime() + 30000) {
+    || !validTimestamp(c.validUntil) || Date.parse(c.validUntil) <= now.getTime()
+    || !validTimestamp(c.lastCheckedAt) || now.getTime() - Date.parse(c.lastCheckedAt) > 300000 || Date.parse(c.lastCheckedAt) > now.getTime() + 30000) {
     throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
   }
   return c;
