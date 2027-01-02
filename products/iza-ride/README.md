@@ -8,8 +8,14 @@ IZA RIDE is IZAKHONO's own ride-hailing, fleet and passenger-mobility platform. 
 - Fleet partner: fleet onboarding, driver recruitment, vehicle roster, compliance expiry, trip performance and settlement reporting.
 - Operations: dispatch oversight, provider approval/suspension, safety incidents, fare configuration, refunds and audit.
 
-## Mandatory NAV provider gate
-NAV is the system of record for every service provider. Drivers, fleet operators and subcontracted transport providers require a current NAV provider identity, verified identity and required documents, signed agreements, approved IZA RIDE service permission and active compliance status before receiving trips or payments. Missing, expired, suspended or unverifiable NAV status fails closed.
+## NAV — mandatory provider network
+
+NAV is the authoritative IZAKHONO provider registry and coordination layer for IZA RIDE. Driver, fleet and subcontracted providers are onboarded and verified in NAV first; IZA RIDE must not create a parallel provider identity or accept a provider ID supplied by a passenger, driver browser or fleet client. The provider ID is resolved from the tenant-scoped stored profile and the live NAV response must return that same ID.
+
+The live clearance response must establish all of the following before a provider can access IZA RIDE work: provider type (driver, fleet or subcontractor), verified identity, active compliance, no suspension, signed agreement reference, current evidence reference, explicit iza_ride permission, unexpired validity and a status check no older than five minutes. Any mismatch, missing field, suspension, expiry, stale response or NAV outage denies the action. NAV references are metadata only; identity documents, biometrics and other sensitive evidence stay in their protected source systems.
+
+NAV remains responsible for provider registration, document and business verification, agreements/SLAs, permissions, service-request traceability, performance/cost/quality monitoring, suspension and removal. IZA RIDE consumes NAV decisions and records trip/dispatch outcomes; it does not override NAV approval. This includes specialist providers such as tracking, communications, vehicle maintenance, hardware installation and emergency-response partners when those services are activated. No such specialist service is represented as active until its NAV registration, agreement, permission and operational readiness are verified.
+
 
 Passenger identity must be verified before a paid booking. Sensitive identity evidence is never exposed to drivers or other passengers.
 
