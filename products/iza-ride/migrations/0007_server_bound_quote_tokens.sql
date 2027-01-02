@@ -31,5 +31,4 @@ CREATE POLICY ride_quote_tokens_tenant_policy ON ride_quote_tokens
  USING (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)
  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid);
 INSERT INTO ride_schema_migrations(version) VALUES ('0007_server_bound_quote_tokens') ON CONFLICT(version) DO NOTHING;
-GRANT SELECT,INSERT,UPDATE ON ride_quote_tokens TO iza_ride_app;
 COMMIT;
