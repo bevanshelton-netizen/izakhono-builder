@@ -6,7 +6,7 @@ This contract is the boundary between the IZA RIDE HTTP application and IZAKHONO
 
 `authenticate(request)` returns a verified principal containing:
 - `id`: stable FORTRESS subject identifier
-- `tenantId`: canonical tenant UUID
+- `tenantId`: canonical tenant UUID (must pass UUID validation) and `role`: trusted server role string
 - `role`: trusted server role
 - `authenticated: true` and `verified: true`
 - optional `correlationId`
