@@ -45,7 +45,7 @@ test("application role script is least-privilege and cannot bypass RLS",async()=
 test("server-bound quote tokens are tenant-scoped, expiring and single-use",async()=>{
  const sql=await readFile(new URL("../migrations/0007_server_bound_quote_tokens.sql",import.meta.url),"utf8");
  assert.match(sql,/CREATE TABLE ride_quote_tokens/);
- assert.match(sql,/FOREIGN KEY\(tenant_id,passenger_account_id\) REFERENCES ride_accounts\(tenant_id,id\)/);
+ assert.match(sql,/FOREIGN KEY\s*\(tenant_id,passenger_account_id\)\s*REFERENCES ride_accounts\(tenant_id,id\)/);
  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(sql,/FORCE ROW LEVEL SECURITY/);
  assert.match(sql,/ride_quote_tokens_tenant_policy/);assert.match(sql,/consumed_at timestamptz/);
  assert.match(sql,/0007_server_bound_quote_tokens/);
