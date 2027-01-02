@@ -25,3 +25,9 @@ These are contracts, not claims that deployed endpoints currently exist.
 
 ## Release sequence
 Build and test adapters against IZAKHONO FORTRESS, NAV, PostgreSQL, routing/location, notifications and iKhokha. Apply migrations in staging, validate rollback and backup restore, run security and tenant-isolation tests, then complete regulatory and safety sign-off before live passenger launch. No promotion on mock credentials or unverified dependencies.
+
+## PostgreSQL tenant isolation
+
+Migration `0003_tenant_isolation.sql` enables and forces row-level security on every tenant-owned ride table. The trusted API must begin a database transaction only after FORTRESS authorization, then set the verified tenant context transaction-locally with `SET LOCAL app.tenant_id = '<FORTRESS tenant UUID>'`. Never derive this setting from a request header, URL parameter or body. The application database role must not be a superuser and must not have `BYPASSRLS`; migrations and tenant bootstrap use a separate privileged role. A missing tenant setting returns no tenant rows. Ledger payment references are composite tenant/payment foreign keys to prevent cross-tenant payment linkage.
+
+The adapter contract is an integration boundary, not a deployed API. FORTRESS, NAV, identity, PostgreSQL, routing, IZAKHONO Pay, safety and notifications must be connected to their IZAKHONO-owned services and independently verified before any route can accept live requests.
