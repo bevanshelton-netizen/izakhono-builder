@@ -27,3 +27,11 @@
 .rehearsal-run:hover{background:#c9a86a16}
 .rehearsal-result{font-size:8px!important;color:var(--green)!important;margin-top:10px!important}
 @media(prefers-reduced-motion:reduce){.graph-node{transition:none}}
+
+.graph-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;min-width:0;background:#171a1d;border:1px solid #34302a;padding:14px 12px}
+.graph-node:before{content:"";position:absolute;height:12px;top:-13px;left:50%;border-left:1px solid #c9a86a66}
+.graph-node small{font-size:7px;letter-spacing:.16em;color:var(--gold)}
+.graph-node b{font:normal 15px Georgia,serif}
+.graph-node span{font-size:8px;color:var(--muted)}
+.graph-node em{font-style:normal;font-size:7px;color:#d7b27b;letter-spacing:.04em}
+@media(max-width:900px){.graph-node:before{display:none}}
