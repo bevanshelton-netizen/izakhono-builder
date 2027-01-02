@@ -254,6 +254,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
      const trip=rowsOf(await tx.query("select id from ride_trips where tenant_id=$1 and driver_profile_id=$2 and status in ('accepted','driver_arriving','in_progress')",[context.tenantId,p.id]))[0]??null;
+     if(!trip&&p.availability!=="available")throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
      const inserted=rowsOf(await tx.query("insert into ride_location_updates(tenant_id,driver_profile_id,trip_id,latitude,longitude,accuracy_m,recorded_at) values($1,$2,$3,$4,$5,$6,$7) returning id",[context.tenantId,p.id,trip?.id??null,body.location.lat,body.location.lng,body.accuracyM,body.recordedAt]))[0];
      return {recorded:!!inserted,tripId:trip?.id??null};
     });
@@ -293,7 +294,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="GET"&&path==="/api/v1/fleet/compliance"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.compliance.read",resource:"fleet:compliance",sensitive:true});
     const records=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
-     const fleet=rowsOf(await tx.query("select f.id,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
+     const fleet=rowsOf(await tx.query("select f.id,f.status,n.nav_provider_id,n.verification_status,n.agreement_status,n.service_permissions,n.valid_until,n.last_checked_at,a.status account_status,a.identity_status from ride_fleets f join ride_nav_providers n on n.tenant_id=f.tenant_id and n.id=f.nav_provider_id join ride_accounts a on a.tenant_id=n.tenant_id and a.id=n.account_id where f.tenant_id=$1 and a.fortress_subject_id=$2",[context.tenantId,context.subjectId]))[0];
      if(!fleet)throw new RuntimeGateError("FLEET_NOT_FOUND");if(fleet.status!=="active"||fleet.account_status!=="active"||fleet.identity_status!=="verified")throw new RuntimeGateError("FLEET_NOT_CLEARED");await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:fleet.nav_provider_id,now:clock()});
      return rowsOf(await tx.query("select v.id,v.registration_number,v.make,v.model,v.seats,v.verification_status,v.status,v.roadworthy_until,v.insurance_until,v.operating_permit_until from ride_vehicles v join ride_fleets f on f.tenant_id=v.tenant_id and f.id=v.fleet_id where v.tenant_id=$1 and f.id=$2 order by v.registration_number",[context.tenantId,fleet.id]));
     });
