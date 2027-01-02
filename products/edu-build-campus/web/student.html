@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10243a">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Secure EDU-BUILD student campus.">
+  <title>Student Campus | EDU-BUILD</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./student.css">
+  <script type="module" src="./student.js"></script>
+</head>
+<body class="student-body">
+  <a class="skip-link" href="#main">Skip to student campus</a>
+  <header class="site-header student-header">
+    <a class="wordmark" href="./index.html" aria-label="EDU-BUILD home">
+      <span class="mark" aria-hidden="true">E</span>
+      <span><strong>EDU-BUILD</strong><small>STUDENT CAMPUS</small></span>
+    </a>
+    <nav aria-label="Student navigation">
+      <a href="#overview">Overview</a>
+      <a href="#courses">My courses</a>
+      <a href="#assignments">Assignments</a>
+      <a href="#results">Results</a>
+      <a href="#support">Support</a>
+      <a href="#workplace">Workplace</a>
+    </nav>
+    <span class="student-private-label">PRIVATE STUDENT AREA</span>
+  </header>
+
+  <main id="main" class="student-main">
+    <section class="student-welcome" id="overview">
+      <div>
+        <p class="eyebrow">YOUR LEARNING SPACE</p>
+        <h1>Welcome to your <em>campus.</em></h1>
+        <p class="student-intro">Your learning, progress and institutional notices in one secure place.</p>
+      </div>
+      <div class="student-id-card">
+        <small>STUDENT NUMBER</small>
+        <strong id="student-number">—</strong>
+        <span id="student-status">Verifying institutional access…</span>
+      </div>
+    </section>
+
+    <section class="student-summary-grid" aria-label="Learning summary">
+      <article class="student-summary-card">
+        <small>ENROLMENTS</small><strong id="enrolment-count">—</strong><span>Programmes registered</span>
+      </article>
+      <article class="student-summary-card">
+        <small>ACTIVE COURSES</small><strong id="course-count">—</strong><span>Available through your cohorts</span>
+      </article>
+      <article class="student-summary-card">
+        <small>ASSIGNMENTS</small><strong id="assignment-count">—</strong><span>Awaiting your attention</span>
+      </article>
+      <article class="student-summary-card">
+        <small>RELEASED RESULTS</small><strong id="result-count">—</strong><span>Official results published</span>
+      </article>
+    </section>
+
+    <section class="student-section" id="courses">
+      <div class="student-section-heading">
+        <div><p class="eyebrow">LEARNING</p><h2>My courses</h2></div>
+        <span id="course-section-status" class="student-section-note">Loading your courses…</span>
+      </div>
+      <div id="course-list" class="student-course-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="student-section student-two-column">
+      <div id="assignments">
+        <div class="student-section-heading">
+          <div><p class="eyebrow">ASSESSMENT</p><h2>Assignments</h2></div>
+        </div>
+        <div id="assignment-list" class="student-list" aria-live="polite"></div>
+      </div>
+      <div id="results">
+        <div class="student-section-heading">
+          <div><p class="eyebrow">ACADEMIC RECORD</p><h2>Released results</h2></div>
+        </div>
+        <div id="result-list" class="student-list" aria-live="polite"></div>
+      </div>
+    </section>
+
+
+    <section class="student-section student-two-column">
+      <div id="support">
+        <div class="student-section-heading">
+          <div><p class="eyebrow">STUDENT SERVICES</p><h2>Support requests</h2></div>
+          <span class="student-section-note">Private conversation with your support team</span>
+        </div>
+        <form id="support-case-form" class="student-service-form">
+          <label>What do you need help with?
+            <select name="category" required>
+              <option value="academic">Academic support</option>
+              <option value="administrative">Administration</option>
+              <option value="technical">Technical access</option>
+              <option value="finance">Student finance</option>
+              <option value="accessibility">Accessibility</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Subject
+            <input name="subject" minlength="4" maxlength="160" required>
+          </label>
+          <button class="student-submit-button" type="submit">Create support request</button>
+          <p id="support-form-message" class="student-submission-feedback" role="status"></p>
+        </form>
+        <div id="support-case-list" class="student-list" aria-live="polite"></div>
+        <div id="support-conversation" class="student-conversation" aria-live="polite"></div>
+      </div>
+      <div id="workplace">
+        <div class="student-section-heading">
+          <div><p class="eyebrow">SUPERVISED EXPERIENCE</p><h2>Workplace learning</h2></div>
+          <span class="student-section-note">Approved placements and activity records</span>
+        </div>
+        <div id="workplace-placement-list" class="student-list" aria-live="polite"></div>
+        <div id="workplace-logbook" class="student-conversation" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="student-section">
+      <div class="student-section-heading">
+        <div><p class="eyebrow">INSTITUTIONAL UPDATES</p><h2>Notices</h2></div>
+      </div>
+      <div id="notice-list" class="student-notices" aria-live="polite"></div>
+    </section>
+
+    <p id="student-message" class="student-message" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer class="site-footer student-footer">
+    <span>EDU-BUILD INSTITUTE SHELTON CAMPUSES</span>
+    <span>Private student information · Keep your access secure</span>
+    <a href="mailto:info@edubuildshelton.org.za">Student support</a>
+  </footer>
+</body>
+</html>

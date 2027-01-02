@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10243a">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Academic Staff Workspace | EDU-BUILD</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./student.css">
+  <link rel="stylesheet" href="./staff.css">
+  <script type="module" src="./staff.js"></script>
+</head>
+<body class="student-body">
+  <a class="skip-link" href="#main">Skip to academic workspace</a>
+  <header class="site-header student-header">
+    <a class="wordmark" href="./index.html" aria-label="EDU-BUILD home">
+      <span class="mark" aria-hidden="true">E</span>
+      <span><strong>EDU-BUILD</strong><small>ACADEMIC STAFF</small></span>
+    </a>
+    <span id="staff-role" class="student-private-label">VERIFYING ACCESS</span>
+  </header>
+  <main id="main" class="student-main staff-main">
+    <section class="student-welcome staff-welcome">
+      <div>
+        <p class="eyebrow">INSTITUTIONAL OPERATIONS</p>
+        <h1>Academic <em>workspace.</em></h1>
+        <p class="student-intro">Manage assigned courses, learning materials, cohorts and assessment decisions within your authorised role.</p>
+      </div>
+      <div class="student-id-card">
+        <small>INSTITUTIONAL USER</small>
+        <strong id="staff-user">—</strong>
+        <span id="staff-access-status">Checking secure access…</span>
+      </div>
+    </section>
+
+    <section id="course-creation" class="staff-panel" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">PROGRAMME GOVERNANCE</p><h2>Create a course</h2></div></div>
+      <form id="create-course-form" class="staff-form">
+        <label>Programme code<input name="programme_code" required maxlength="80"></label>
+        <label>Course code<input name="course_code" required maxlength="80"></label>
+        <label>Course title<input name="title" required maxlength="200"></label>
+        <label>Delivery mode<select name="delivery_mode"><option value="online">Online</option><option value="blended">Blended</option><option value="workplace">Workplace</option><option value="in_person">In person</option></select></label>
+        <label class="staff-wide">Description<textarea name="description" rows="2" maxlength="4000"></textarea></label>
+        <button class="course-complete-button" type="submit">Create draft course</button>
+      </form>
+    </section>
+
+    <section class="staff-columns">
+      <section class="staff-panel">
+        <div class="student-section-heading"><div><p class="eyebrow">YOUR SCOPE</p><h2>Assigned courses</h2></div></div>
+        <div id="staff-course-list" class="staff-course-list" aria-live="polite"></div>
+      </section>
+      <section id="course-workspace" class="staff-panel">
+        <div class="student-section-heading"><div><p class="eyebrow">COURSE WORKSPACE</p><h2 id="selected-course-title">Select a course</h2></div></div>
+        <p id="course-workspace-message" class="student-empty">Choose a course to view its modules, lessons, cohorts and assignments.</p>
+        <div id="course-workspace-content"></div>
+      </section>
+    </section>
+
+
+    <section id="admissions-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">REGISTRY & ADMISSIONS</p><h2>Admissions conversion</h2></div></div>
+      <p class="partner-note">Accepted applicants can be converted into institutional student records. The system issues the student number and creates a pending enrolment only after identity, privacy and programme checks pass.</p>
+      <div id="staff-admissions-list" class="staff-service-list" aria-live="polite"></div>
+    </section>
+    <section id="partner-organisation-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">EMPLOYER & INDUSTRY RELATIONS</p><h2>Workplace partner organisations</h2></div></div>
+      <p class="partner-note">Register prospective employers and maintain the institutional partner register. Registration does not approve a workplace or authorise student placements.</p>
+      <form id="staff-partner-register-form" class="staff-form" hidden>
+        <label>Partner code<input name="partner_code" required maxlength="32" pattern="[A-Z0-9][A-Z0-9-]{2,31}"></label>
+        <label>Legal organisation name<input name="legal_name" required maxlength="200"></label>
+        <label>Industry<input name="industry" maxlength="120"></label>
+        <button class="course-complete-button" type="submit">Register prospective partner</button>
+      </form>
+      <div id="staff-partner-organisations" class="staff-service-list" aria-live="polite"></div>
+    </section>
+    <section id="partner-site-review-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">WORKPLACE QUALITY CONTROL</p><h2>Workplace site review</h2></div></div>
+      <p class="partner-note">Review proposed workplace sites. Approval is recorded against the institutionally approved employer and remains subject to placement-specific controls.</p>
+      <div id="staff-partner-site-register" class="staff-service-list" aria-live="polite"></div>
+    </section>
+    <section id="partner-membership-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">EMPLOYER PARTNER GOVERNANCE</p><h2>Partner membership approvals</h2></div></div>
+      <p class="partner-note">New partner identities remain inactive until authorised institutional staff verify and activate the organisation membership.</p>
+      <div id="staff-partner-memberships" class="staff-service-list" aria-live="polite"></div>
+    </section>
+    <section id="support-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">STUDENT SERVICES</p><h2>Support operations</h2></div></div>
+      <div class="staff-operations-grid">
+        <div class="staff-panel">
+          <h3 class="staff-subheading">Assigned to me</h3>
+          <div id="staff-support-assigned" class="staff-service-list" aria-live="polite"></div>
+        </div>
+        <div class="staff-panel">
+          <h3 class="staff-subheading">Unassigned queue</h3>
+          <div id="staff-support-unassigned" class="staff-service-list" aria-live="polite"></div>
+        </div>
+      </div>
+      <div id="staff-support-conversation" class="staff-panel" aria-live="polite"></div>
+    </section>
+    <section id="mentor-operations" class="student-section staff-operations" hidden>
+      <div class="student-section-heading"><div><p class="eyebrow">WORKPLACE LEARNING</p><h2>Mentor review workspace</h2></div></div>
+      <div id="mentor-placement-list" class="staff-service-list" aria-live="polite"></div>
+      <div id="mentor-logbook" class="staff-panel" aria-live="polite"></div>
+    </section>
+    <section class="student-section staff-assessments">
+      <div class="student-section-heading"><div><p class="eyebrow">ASSESSMENT CONTROL</p><h2>Submission and moderation queue</h2></div></div>
+      <div id="staff-submission-list" class="staff-submission-grid" aria-live="polite"></div>
+    </section>
+    <p id="staff-message" class="student-message" role="status" aria-live="polite"></p>
+  </main>
+  <footer class="site-footer student-footer">
+    <span>EDU-BUILD INSTITUTE SHELTON CAMPUSES</span>
+    <span>Authorised institutional access only</span>
+    <a href="mailto:info@edubuildshelton.org.za">Institutional support</a>
+  </footer>
+</body>
+</html>
