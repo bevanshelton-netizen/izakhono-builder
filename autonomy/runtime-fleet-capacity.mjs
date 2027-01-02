@@ -1,23 +1,32 @@
-import { verifyCapacityAttestation } from './runtime-capacity-attestation.mjs';\nimport { verifyInventorySnapshot } from './runtime-inventory-snapshot.mjs';
+import { verifyCapacityAttestation } from './runtime-capacity-attestation.mjs';
+import { verifyInventorySnapshot } from './runtime-inventory-snapshot.mjs';
+import { acceptInventoryVersion } from './runtime-inventory-version-ledger.mjs';
 
 /**
- * Aggregate only one signed observation per approved capacity pool.
- * approvedBindings must come from the authenticated IZAKHONO inventory API;
- * it must never be populated from the attestation request itself.
+ * Verify one signed authoritative inventory snapshot and exactly one signed
+ * capacity observation for each approved binding. The durable version ledger
+ * is updated only after all evidence has passed validation.
  */
-export function aggregateApprovedCapacity({
+export async function aggregateApprovedCapacity({
   attestations = [],
-  approvedBindings,
+  inventoryEnvelope,
   trustedKeys = {},
+  ledgerPath,
   now = Date.now(),
   maxAgeMs = 120_000,
 } = {}) {
-  if (!Array.isArray(approvedBindings)) {
-    throw new Error('authenticated approvedBindings inventory is required');
+  const inventory = verifyInventorySnapshot(inventoryEnvelope, { trustedKeys, now, maxAgeMs });
+  if (!Array.isArray(inventory.bindings)) {
+    throw new Error('signed inventory snapshot bindings must be an array');
+  }
+  if (typeof ledgerPath !== 'string' || !ledgerPath.trim()) {
+    throw new Error('durable inventory version ledgerPath is required');
   }
   if (!Array.isArray(attestations)) {
     throw new Error('capacity attestations must be an array');
   }
+
+  const approvedBindings = inventory.bindings;
   const bindingsById = new Map();
   const approvedResources = new Set();
   const approvedPools = new Set();
@@ -65,6 +74,9 @@ export function aggregateApprovedCapacity({
     verified.push(evidence);
   }
 
+  // Commit anti-replay state only after the complete inventory and capacity set validates.
+  await acceptInventoryVersion(inventory, { ledgerPath, now });
+
   return Object.freeze({
     contract: 'izakhono.runtime-fleet-capacity/v1',
     verified: true,
@@ -73,6 +85,8 @@ export function aggregateApprovedCapacity({
     totalSlots,
     observedAt: new Date(now).toISOString(),
     evidence: verified,
-    inventoryId: inventory.inventoryId,\n    inventoryVersion: inventory.version,\n    source: 'signed-authoritative-inventory-and-signed-capacity-attestations',
+    inventoryId: inventory.inventoryId,
+    inventoryVersion: inventory.version,
+    source: 'signed-authoritative-inventory-and-signed-capacity-attestations',
   });
 }
