@@ -1,4 +1,5 @@
 import secureApp from './secure';
+import { dynastyInterestRoute } from '../products/izakhono-dynasty/src/public-interest.mjs';
 import { jarvisExecutiveSnapshotRoute } from '../products/izakhono-jarvis/src/api';
 import { jarvisTasksRoute } from '../products/izakhono-jarvis/src/tasks';
 import { jarvisContextRoute, jarvisTaskContextRoute } from '../products/izakhono-jarvis/src/context';
@@ -38,6 +39,38 @@ function json(data: unknown, status = 200, source?: Response): Response {
 
 function safeJson(value: string | null | undefined, fallback: any): any {
   try { return JSON.parse(value || ''); } catch { return fallback; }
+}
+
+
+async function dynastyStaticRoute(req: Request, env: any, url: URL): Promise<Response | null> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return null;
+  const cleanPath = url.pathname.replace(/\/+$/, '') || '/';
+  const assetMap: Record<string, string> = {
+    '/dynasty': '/dynasty/index.html',
+    '/dynasty/index.html': '/dynasty/index.html',
+    '/dynasty/styles.css': '/dynasty/styles.css',
+    '/dynasty/app.js': '/dynasty/app.js',
+  };
+  const assetPath = assetMap[cleanPath];
+  if (!assetPath) return null;
+  const assetUrl = new URL(req.url);
+  assetUrl.pathname = assetPath;
+  assetUrl.search = '';
+  const asset = await env.ASSETS.fetch(new Request(assetUrl.toString(), req));
+  const headers = new Headers(asset.headers);
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+  headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set('cache-control', 'no-store');
+  if (assetPath.endsWith('.html')) {
+    headers.set('content-security-policy', "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  }
+  headers.delete('content-length');
+  return new Response(req.method === 'HEAD' ? null : asset.body, {
+    status: asset.status,
+    statusText: asset.statusText,
+    headers,
+  });
 }
 
 async function ownerAuthorized(req: Request, env: any): Promise<boolean> {
@@ -1327,6 +1360,12 @@ async function publicAiCoreHost(req: Request, env: any, url: URL): Promise<Respo
 export default {
   async fetch(req: Request, env: any): Promise<Response> {
     const url = new URL(req.url);
+
+    const dynastyPage = await dynastyStaticRoute(req, env, url);
+    if (dynastyPage) return dynastyPage;
+
+    const dynastyInterest = await dynastyInterestRoute(req, env, url, () => ownerAuthorized(req, env));
+    if (dynastyInterest) return dynastyInterest;
 
     // Owner portfolio command centre: static, dependency-free dashboard.
     if ((url.pathname === '/portfolio' || url.pathname === '/portfolio/') && req.method === 'GET') {
