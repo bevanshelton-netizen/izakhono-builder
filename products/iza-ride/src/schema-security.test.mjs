@@ -24,3 +24,11 @@ test("ledger payment references are constrained by tenant and payment identity",
   assert.match(migration, /FOREIGN KEY \(tenant_id, payment_id\) REFERENCES ride_payments \(tenant_id, id\)/);
   assert.match(migration, /DROP CONSTRAINT IF EXISTS ride_ledger_entries_payment_id_fkey/);
 });
+
+test("fleet and driver NAV references are tenant-composite foreign keys", async () => {
+  const navMigration = await readFile(new URL("../migrations/0004_nav_tenant_foreign_keys.sql", import.meta.url), "utf8");
+  assert.match(navMigration, /UNIQUE \(tenant_id,id\)/);
+  assert.match(navMigration, /FOREIGN KEY \(tenant_id,nav_provider_id\) REFERENCES ride_nav_providers\(tenant_id,id\)/g);
+  assert.match(navMigration, /ride_fleets_tenant_nav_provider_fk/);
+  assert.match(navMigration, /ride_driver_profiles_tenant_nav_provider_fk/);
+});
