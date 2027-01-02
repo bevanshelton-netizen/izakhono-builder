@@ -7,7 +7,7 @@ export const RUNTIME_CAPABILITIES = Object.freeze({
   nav: ["getProviderClearance"],
   identity: ["getPassengerIdentity"],
   database: ["ping", "transaction"],
-  routing: ["getRoute"],
+  routing: ["getRoute", "resolvePlace"],
   payments: ["createIntent", "verifyWebhook"],
   safety: ["createIncident", "notifyOnCall"],
   notifications: ["send"],
