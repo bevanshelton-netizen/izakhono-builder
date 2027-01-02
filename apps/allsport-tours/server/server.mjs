@@ -640,17 +640,17 @@ async function submitSupplierQuoteResponse(req,supplier,requestIdValue){
     if(!serviceCode||!description||!Number.isInteger(quantity)||quantity<1||quantity>10000||!Number.isFinite(unitRate)||unitRate<0||lineCurrency!==currency){
       throw Object.assign(new Error("quote_response_line_invalid"),{status:400,code:"VALIDATION_ERROR"});
     }
-    return {serviceCode,description,quantity,unitRate,lineTotal:Math.round(unitRate*quantity*100)/100,currency:lineCurrency,taxIncluded:Boolean(line.tax_included),mandatoryExtra:Boolean(line.mandatory_extra)};
+    return {serviceCode,description,quantity,unitRate,lineTotal:Math.round(unitRate*quantity*100)/100,currency:lineCurrency,taxIncluded:line.tax_included===true,mandatoryExtra:line.mandatory_extra===true};
   });
   const client=await pool.connect();const responseId=crypto.randomUUID();
   try{
     await client.query("BEGIN");
     const request=await client.query(
-      `SELECT id,request_state,response_deadline FROM supplier_quote_requests
+      `SELECT id,request_state,response_deadline,requested_currency FROM supplier_quote_requests
         WHERE id=$1 AND supplier_id=$2 FOR UPDATE`,
       [requestId,supplier.supplier_id]
     );
-    if(!request.rowCount||!["SENT","RESPONDED","UNDER_REVIEW"].includes(request.rows[0].request_state)||
+    if(!request.rowCount||request.rows[0].requested_currency!==currency||!["SENT","RESPONDED","UNDER_REVIEW"].includes(request.rows[0].request_state)||
       (request.rows[0].response_deadline&&new Date(request.rows[0].response_deadline).getTime()<Date.now())){
       throw Object.assign(new Error("supplier_quote_request_not_open"),{status:409,code:"QUOTE_REQUEST_CLOSED"});
     }
