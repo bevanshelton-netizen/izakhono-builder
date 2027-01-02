@@ -146,11 +146,11 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      const trip=rowsOf(await tx.query("select * from ride_trips where tenant_id=$1 and id=$2 for update",[context.tenantId,transitionMatch[1]]))[0];if(!trip)throw new RuntimeGateError("RIDE_NOT_FOUND");
      const allowed=rowsOf(await tx.query("select pa.fortress_subject_id passenger_subject,da.fortress_subject_id driver_subject from ride_trips t join ride_accounts pa on pa.tenant_id=t.tenant_id and pa.id=t.passenger_account_id left join ride_driver_profiles d on d.tenant_id=t.tenant_id and d.id=t.driver_profile_id left join ride_accounts da on da.tenant_id=d.tenant_id and da.id=d.account_id where t.tenant_id=$1 and t.id=$2",[context.tenantId,trip.id]))[0];
      const isPassenger=allowed?.passenger_subject===context.subjectId,isDriver=allowed?.driver_subject===context.subjectId,isOps=["owner","dispatcher"].includes(context.role);
-     const permission=(body.nextStatus==="cancelled"&&(isPassenger||isDriver||isOps))||(body.nextStatus==="driver_arriving"&&isDriver)||(body.nextStatus==="in_progress"&&isDriver)||(body.nextStatus==="completed"&&isDriver)||(body.nextStatus==="disputed"&&(isPassenger||isDriver||isOps))||(body.nextStatus==="accepted"&&isOps);
+     const permission=(body.nextStatus==="cancelled"&&(isPassenger||isDriver||isOps))||(body.nextStatus==="driver_arriving"&&isDriver)||(body.nextStatus==="in_progress"&&isDriver)||(body.nextStatus==="completed"&&isDriver)||(body.nextStatus==="disputed"&&(isPassenger||isDriver||isOps));
      if(!permission)throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
      transitionTrip(trip.status,body.nextStatus);
      const stamp=body.nextStatus==="accepted"?"accepted_at":body.nextStatus==="in_progress"?"started_at":body.nextStatus==="completed"?"completed_at":body.nextStatus==="cancelled"?"cancelled_at":null;
-     const updated=rowsOf(await tx.query("update ride_trips set status=$3,"+(stamp?stamp+"=now(),":"")+"driver_profile_id=case when $3='accepted' then coalesce(driver_profile_id,(select id from ride_driver_profiles where tenant_id=$1 and account_id=(select id from ride_accounts where tenant_id=$1 and fortress_subject_id=$4))) else driver_profile_id end where tenant_id=$1 and id=$2 and status=$5 returning id,status",[context.tenantId,trip.id,body.nextStatus,context.subjectId,trip.status]))[0];
+     const updated=rowsOf(await tx.query("update ride_trips set status=$3,"+(stamp?stamp+"=now(),":"")+"driver_profile_id=driver_profile_id where tenant_id=$1 and id=$2 and status=$5 returning id,status",[context.tenantId,trip.id,body.nextStatus,context.subjectId,trip.status]))[0];
      if(!updated)throw new RuntimeGateError("INVALID_TRIP_TRANSITION");
      await appendEvent(tx,context.tenantId,trip.id,null,"ride."+body.nextStatus,{actor:context.subjectId});
      return {status:200,body:updated};
@@ -193,6 +193,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{offerId:offerMatch[1],response:body.response},async()=>{
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
+     if(!["available","offered","on_trip"].includes(p.availability))throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
      const offer=rowsOf(await tx.query("select o.id,o.trip_id,o.driver_profile_id,o.status,o.expires_at,t.status trip_status from ride_dispatch_offers o join ride_trips t on t.tenant_id=o.tenant_id and t.id=o.trip_id where o.tenant_id=$1 and o.id=$2 for update of o,t",[context.tenantId,offerMatch[1]]))[0];
      if(!offer||offer.driver_profile_id!==p.id||offer.status!=="offered"||new Date(offer.expires_at)<=clock()||offer.trip_status!=="dispatching")throw new RuntimeGateError("OFFER_NOT_AVAILABLE");
      const updated=rowsOf(await tx.query("update ride_dispatch_offers set status=$3,responded_at=now() where tenant_id=$1 and id=$2 and status='offered' returning id,status",[context.tenantId,offer.id,body.response==="accept"?"accepted":"declined"]))[0];
