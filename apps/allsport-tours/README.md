@@ -16,6 +16,7 @@
 - Phone-first responsive layouts, keyboard focus styles, skip links and reduced-motion support.
 - Locally available system typography only; no remote font or JavaScript dependencies.
 - Original CSS illustration artwork; no external image host dependency.
+- Installable PWA manifest and offline public-shell service worker. API routes are explicitly network-only; customer documents and payment data are never cached.
 - Public journey brief runs locally in the browser. It does not submit, transmit or persist visitor details.
 - The brief is non-binding and cannot create a booking, reservation, supplier commitment or payment.
 - Operations metrics are intentionally blank until a real authenticated data source is connected.
