@@ -49,3 +49,11 @@ test("NAV transport failures are normalized to unavailable and deny provider acc
  const invalidScope=adapters();
  await assert.rejects(()=>requireCurrentNavProvider({adapters:invalidScope,tenantId:"not-a-tenant",providerId:"p"}),e=>e.code==="NAV_PROVIDER_NOT_CLEARED");
 });
+
+test("NAV rejects impossible calendar dates in clearance timestamps",async()=>{
+ const tenantId="cccccccc-cccc-4ccc-8ccc-cccccccccccc",providerId="p",now=new Date("2027-01-02T12:00:00.000Z");
+ for(const patch of [{validUntil:"2027-02-31T23:59:59.000Z"},{lastCheckedAt:"2027-02-31T11:59:00.000Z"}]){
+  const a=adapters({nav:{getProviderClearance:async()=>({tenantId,providerId,providerType:"driver",status:"verified",identityStatus:"verified",complianceStatus:"active",suspended:false,agreementStatus:"signed",agreementRef:"nav-agreement:test",evidenceRef:"nav-evidence:test",permissions:["iza_ride"],validUntil:"2027-12-31T23:59:59.000Z",lastCheckedAt:"2027-01-02T11:59:00.000Z",...patch})}});
+  await assert.rejects(()=>requireCurrentNavProvider({adapters:a,tenantId,providerId,now}),e=>e.code==="NAV_PROVIDER_NOT_CLEARED");
+ }
+});
