@@ -1,7 +1,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import pg from "pg";
-import {assertPermission,assertCsrf,requireAllsportPrincipal} from "./fortress.mjs";
+import {assertPermission,assertCsrf,requireAllsportPrincipal} from "./fortress.mjs";\nimport {assertOwner,assertGateReviewer} from "./access.mjs";
 
 const {Pool}=pg;
 const PORT=Number(process.env.PORT||8080);
@@ -160,6 +160,184 @@ async function listPackages(url){
   );
   return {items:r.rows};
 }
+
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function requireUuid(value,name){
+  if(typeof value!=="string"||!uuidPattern.test(value))throw Object.assign(new Error(name+"_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  return value;
+}
+async function listApprovals(){
+  const r=await pool.query(`
+    SELECT * FROM (
+      SELECT 'SUPPLIER_EVIDENCE'::text AS item_type,e.id AS item_id,s.legal_name AS entity_label,e.evidence_type AS scope,e.review_state AS state,e.created_at
+        FROM supplier_evidence e JOIN suppliers s ON s.id=e.supplier_id WHERE e.review_state='pending'
+      UNION ALL
+      SELECT 'SUPPLIER_APPROVAL'::text,a.id,s.legal_name,a.service_scope,a.approval_state,a.created_at
+        FROM supplier_approvals a JOIN suppliers s ON s.id=a.supplier_id WHERE a.approval_state='PENDING'
+      UNION ALL
+      SELECT 'TICKET_RIGHTS'::text,t.id,e.event_name,t.rights_scope,t.verification_state,t.created_at
+        FROM ticket_rights t JOIN sporting_events e ON e.id=t.event_id WHERE t.verification_state='pending'
+      UNION ALL
+      SELECT 'PACKAGE_GATE'::text,g.id,p.internal_name,g.gate_key,g.gate_state,p.updated_at
+        FROM package_release_gates g JOIN travel_packages p ON p.id=g.package_id WHERE g.gate_state='pending'
+    ) queue ORDER BY created_at ASC LIMIT 100
+  `);
+  return {items:r.rows};
+}
+async function transitionSupplier(req,actor,requestIdValue,supplierId){
+  requireUuid(supplierId,"supplier_id");
+  const body=await readBody(req);
+  const nextState=cleanText(body.next_state,40).toUpperCase();
+  const reason=cleanText(body.reason,500);
+  const states=new Set(["CONTACTED","RESPONDED","DOCUMENTS_REQUESTED","UNDER_REVIEW","VERIFIED","APPROVED","ACTIVE","PERFORMANCE_MONITORING","SUSPENDED","REJECTED","EXPIRED"]);
+  if(!states.has(nextState)||reason.length<5)throw Object.assign(new Error("valid_next_state_and_reason_required"),{status:400,code:"VALIDATION_ERROR"});
+  if(nextState==="VERIFIED")assertPermission(actor.roles,"suppliers:evidence:review");
+  else if(["APPROVED","ACTIVE","PERFORMANCE_MONITORING"].includes(nextState))assertOwner(actor.roles);
+  else assertPermission(actor.roles,"suppliers:transition");
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const result=await client.query(
+      `UPDATE suppliers SET lifecycle_state=$1,lifecycle_change_reason=$2,updated_at=now()
+        WHERE id=$3 RETURNING id,legal_name,trading_name,supplier_type,country_code,lifecycle_state,updated_at`,
+      [nextState,reason,supplierId]
+    );
+    if(!result.rowCount)throw Object.assign(new Error("supplier_not_found"),{status:404,code:"NOT_FOUND"});
+    await audit(client,{actor:actor.id,action:"supplier.lifecycle.changed",entityType:"supplier",entityId:supplierId,correlationId:requestIdValue,metadata:{next_state:nextState,reason}});
+    await client.query("COMMIT");
+    return result.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+async function approveSupplierScope(req,actor,requestIdValue,supplierId){
+  requireUuid(supplierId,"supplier_id");assertOwner(actor.roles);
+  const body=await readBody(req);
+  const evidenceId=requireUuid(body.evidence_id,"evidence_id");
+  const serviceScope=cleanText(body.service_scope,120);
+  const territory=cleanText(body.territory_country_code,2).toUpperCase()||null;
+  const validFrom=cleanText(body.valid_from,10)||null;
+  const validUntil=cleanText(body.valid_until,10)||null;
+  const restrictions=cleanText(body.restrictions,1000)||null;
+  if(serviceScope.length<2|| (territory&&!/^[A-Z]{2}$/.test(territory)) ||
+    (validFrom&&!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) ||
+    (validUntil&&!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) ||
+    (validFrom&&validUntil&&validUntil<validFrom)){
+    throw Object.assign(new Error("supplier_approval_scope_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  }
+  const client=await pool.connect();const approvalId=crypto.randomUUID();
+  try{
+    await client.query("BEGIN");
+    const supplier=await client.query("SELECT lifecycle_state FROM suppliers WHERE id=$1 FOR UPDATE",[supplierId]);
+    if(!supplier.rowCount)throw Object.assign(new Error("supplier_not_found"),{status:404,code:"NOT_FOUND"});
+    if(supplier.rows[0].lifecycle_state!=="VERIFIED")throw Object.assign(new Error("supplier_must_be_verified_before_approval"),{status:409,code:"SUPPLIER_NOT_VERIFIED"});
+    const evidence=await client.query(
+      "SELECT id FROM supplier_evidence WHERE id=$1 AND supplier_id=$2 AND review_state='accepted' AND (expires_at IS NULL OR expires_at>=CURRENT_DATE)",
+      [evidenceId,supplierId]
+    );
+    if(!evidence.rowCount)throw Object.assign(new Error("accepted_current_supplier_evidence_required"),{status:409,code:"EVIDENCE_NOT_ACCEPTED"});
+    const inserted=await client.query(
+      `INSERT INTO supplier_approvals(id,supplier_id,service_scope,territory_country_code,approval_state,evidence_reference,approved_by,approved_at,valid_from,valid_until,restrictions)
+       VALUES($1,$2,$3,$4,'APPROVED',$5,$6,now(),$7,$8,$9)
+       RETURNING id,supplier_id,service_scope,territory_country_code,approval_state,valid_from,valid_until,approved_at`,
+      [approvalId,supplierId,serviceScope,territory,evidenceId,actor.id,validFrom,validUntil,restrictions]
+    );
+    await audit(client,{actor:actor.id,action:"supplier.scope.approved",entityType:"supplier_approval",entityId:approvalId,correlationId:requestIdValue,metadata:{supplier_id:supplierId,service_scope:serviceScope,territory_country_code:territory,evidence_id:evidenceId}});
+    await client.query("COMMIT");return inserted.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+async function reviewTicketRight(req,actor,requestIdValue,rightId){
+  requireUuid(rightId,"ticket_right_id");
+  const body=await readBody(req);const decision=cleanText(body.decision,20).toLowerCase();
+  if(!["verified","rejected"].includes(decision))throw Object.assign(new Error("decision_must_be_verified_or_rejected"),{status:400,code:"VALIDATION_ERROR"});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const r=await client.query(
+      `UPDATE ticket_rights SET verification_state=$1,verified_by=$2,verified_at=now()
+        WHERE id=$3 AND verification_state IN ('pending','rejected') RETURNING id,supplier_id,event_id,rights_scope,verification_state,verified_at`,
+      [decision,rightId?actor.id:actor.id,rightId]
+    );
+    if(!r.rowCount)throw Object.assign(new Error("ticket_right_not_found_or_not_reviewable"),{status:404,code:"NOT_FOUND"});
+    await audit(client,{actor:actor.id,action:"ticket_rights.reviewed",entityType:"ticket_rights",entityId:rightId,correlationId:requestIdValue,metadata:{decision}});
+    await client.query("COMMIT");return r.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+async function reviewPackageGate(req,actor,requestIdValue,packageId,gateKey){
+  requireUuid(packageId,"package_id");
+  const gateKeys=new Set(["event_authority","ticket_rights","supplier_availability","travel_components","visa_feasibility","insurance","costing","customer_terms","payment_rails","owner_approval"]);
+  if(!gateKeys.has(gateKey))throw Object.assign(new Error("gate_key_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  assertGateReviewer(actor.roles,gateKey);
+  const body=await readBody(req);
+  const state=cleanText(body.gate_state,20).toLowerCase();
+  const evidence=cleanText(body.evidence_reference,500)||null;
+  const rationale=cleanText(body.rationale,1000)||null;
+  if(!["passed","failed","not_applicable","pending"].includes(state))throw Object.assign(new Error("gate_state_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  if(state==="passed"&&!evidence)throw Object.assign(new Error("passed_gate_requires_evidence"),{status:400,code:"EVIDENCE_REQUIRED"});
+  if(state==="not_applicable"&&!rationale)throw Object.assign(new Error("not_applicable_gate_requires_rationale"),{status:400,code:"RATIONALE_REQUIRED"});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const r=await client.query(
+      `UPDATE package_release_gates g SET gate_state=$1,evidence_reference=$2,reviewer_id=CASE WHEN $1='pending' THEN NULL ELSE $3 END,reviewed_at=CASE WHEN $1='pending' THEN NULL ELSE now() END,rationale=$4
+        FROM travel_packages p WHERE g.package_id=$5 AND g.gate_key=$6 AND p.id=g.package_id AND p.publication_state<>'BOOKABLE'
+        RETURNING g.id,g.package_id,g.gate_key,g.gate_state,g.evidence_reference,g.reviewer_id,g.reviewed_at,g.rationale`,
+      [state,evidence,actor.id,rationale,packageId,gateKey]
+    );
+    if(!r.rowCount)throw Object.assign(new Error("package_gate_not_found_or_package_bookable"),{status:409,code:"GATE_NOT_REVIEWABLE"});
+    await audit(client,{actor:actor.id,action:"package.release_gate.reviewed",entityType:"package_release_gate",entityId:r.rows[0].id,correlationId:requestIdValue,metadata:{package_id:packageId,gate_key:gateKey,gate_state:state}});
+    await client.query("COMMIT");return r.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+async function releasePackage(req,actor,requestIdValue,packageId){
+  requireUuid(packageId,"package_id");assertOwner(actor.roles);
+  const body=await readBody(req);const evidence=cleanText(body.evidence_reference,500);
+  if(evidence.length<8)throw Object.assign(new Error("owner_release_evidence_required"),{status:400,code:"EVIDENCE_REQUIRED"});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const gate=await client.query(
+      `UPDATE package_release_gates SET gate_state='passed',evidence_reference=$1,reviewer_id=$2,reviewed_at=now(),rationale=NULL
+        WHERE package_id=$3 AND gate_key='owner_approval' AND gate_state IN ('pending','failed') RETURNING id`,
+      [evidence,actor.id,packageId]
+    );
+    if(!gate.rowCount)throw Object.assign(new Error("owner_approval_gate_missing_or_not_reviewable"),{status:409,code:"OWNER_GATE_NOT_READY"});
+    const released=await client.query(
+      `UPDATE travel_packages SET publication_state='BOOKABLE',release_approved_by=$1,release_approved_at=now(),bookable_at=now(),updated_at=now()
+        WHERE id=$2 AND publication_state='READY_FOR_APPROVAL'
+        RETURNING id,package_code,public_name,publication_state,bookable_at`,
+      [actor.id,packageId]
+    );
+    if(!released.rowCount)throw Object.assign(new Error("package_not_ready_for_owner_release"),{status:409,code:"PACKAGE_NOT_READY"});
+    await audit(client,{actor:actor.id,action:"package.released.bookable",entityType:"travel_package",entityId:packageId,correlationId:requestIdValue,metadata:{release_evidence_reference:evidence}});
+    await client.query("COMMIT");return released.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+async function withdrawPackage(actor,requestIdValue,packageId){
+  requireUuid(packageId,"package_id");assertOwner(actor.roles);
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const withdrawn=await client.query(
+      `UPDATE travel_packages SET publication_state='READY_FOR_APPROVAL',release_approved_by=NULL,release_approved_at=NULL,bookable_at=NULL,updated_at=now()
+        WHERE id=$1 AND publication_state='BOOKABLE' RETURNING id,package_code,publication_state`,
+      [packageId]
+    );
+    if(!withdrawn.rowCount)throw Object.assign(new Error("bookable_package_not_found"),{status:404,code:"NOT_FOUND"});
+    await client.query(
+      `UPDATE package_release_gates SET gate_state='pending',evidence_reference=NULL,reviewer_id=NULL,reviewed_at=NULL,rationale='Package withdrawn for fresh owner review'
+        WHERE package_id=$1 AND gate_key='owner_approval'`,
+      [packageId]
+    );
+    await audit(client,{actor:actor.id,action:"package.withdrawn.for_review",entityType:"travel_package",entityId:packageId,correlationId:requestIdValue,metadata:{}});
+    await client.query("COMMIT");return withdrawn.rows[0];
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+
 const server=http.createServer(async(req,res)=>{
   const id=requestId(req);
   const url=new URL(req.url||"/","http://allsport.internal");
