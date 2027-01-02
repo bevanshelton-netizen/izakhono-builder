@@ -66,6 +66,7 @@ jobs:
           psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/migrations/001_core.sql
           psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/migrations/002_supplier_operations.sql
           psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/migrations/003_customer_group_travel.sql
+          psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/migrations/004_supplier_portal_access.sql
       - name: Verify bookability and gate-protection constraints
         env:
           PGPASSWORD: allsport_ci
@@ -73,3 +74,4 @@ jobs:
           psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/tests/001_core_acceptance.sql
           psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/tests/002_supplier_operations_acceptance.sql
           psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/tests/003_customer_group_travel_acceptance.sql
+          psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/tests/004_supplier_portal_access_acceptance.sql
