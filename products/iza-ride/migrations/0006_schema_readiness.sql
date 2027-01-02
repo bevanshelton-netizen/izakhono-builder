@@ -29,7 +29,7 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_fleets_tenant_nav_provider_fk')
      OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_driver_profiles_tenant_nav_provider_fk')
-     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_ledger_entries_payment_tenant_fk')
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_ledger_entries_tenant_payment_fkey')
      OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_payments_tenant_id_id_key') THEN
     RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: tenant-composite foreign keys missing';
   END IF;
