@@ -70,14 +70,16 @@ export function planPrioritySchedule({
   const start = [];
   const defer = [];
   const preempt = [];
+  const preemptRequested = new Set();
 
   for (const task of waiting) {
     if (totalFree <= 0) {
       if (task.priorityValue <= PRIORITY.CONTROL_PLANE) {
         const candidate = active
-          .filter(item => item.priorityValue > task.priorityValue && item.checkpointable === true)
+          .filter(item => item.priorityValue > task.priorityValue && item.checkpointable === true && !preemptRequested.has(item.taskId))
           .sort((a, b) => b.priorityValue - a.priorityValue)[0];
         if (candidate) {
+          preemptRequested.add(candidate.taskId);
           preempt.push({
             taskId: candidate.taskId,
             requestedBy: task.taskId,
