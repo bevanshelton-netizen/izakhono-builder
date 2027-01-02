@@ -12,8 +12,15 @@ This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAK
 - `POST /api/v1/ops/suppliers` — creates a PROSPECT only; requires `suppliers:create`, FORTRESS session and CSRF protection for cookie sessions.
 - `GET /api/v1/ops/events` — event catalogue including verification state; requires `events:read`.
 - `GET /api/v1/ops/packages` — internal package catalogue; requires `packages:read`.
+- `GET /api/v1/ops/approvals` — evidence and release-gate review queue.
+- `POST /api/v1/ops/suppliers/:id/transition` — lifecycle change with reason and DB trigger validation.
+- `POST /api/v1/ops/suppliers/:id/approvals` — OWNER-only, accepted-evidence-backed scoped approval.
+- `POST /api/v1/ops/ticket-rights/:id/review` — reviewer/owner ticket-rights decision.
+- `POST /api/v1/ops/packages/:id/gates/:gate_key` — gate-specific reviewer update.
+- `POST /api/v1/ops/packages/:id/release` — OWNER-only bookable release subject to all ten DB gates.
+- `POST /api/v1/ops/packages/:id/withdraw` — OWNER-only withdrawal and release re-review.
 
-The API does not create FORTRESS identities, grant application roles, verify suppliers, appoint suppliers, approve ticket rights, issue quotes, create bookings or collect payments. Supplier creation is only a prospect record and is audited.
+The API does not create FORTRESS identities, grant application roles, verify suppliers, appoint suppliers, approve ticket rights, issue quotes, create bookings or collect payments. Supplier creation is only a prospect record and is audited. Supplier verification and appointment are separate, evidence-backed actions. Package release requires a fresh OWNER action and the database-enforced ten-gate check.
 
 ## Required environment
 
