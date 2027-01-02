@@ -8,6 +8,7 @@
   "required": [
     "schema",
     "logicalNodeId",
+    "bindingId",
     "host",
     "authority",
     "capacity",
@@ -198,6 +199,11 @@
           "pattern": "^[a-f0-9]{64}$"
         }
       }
+    },
+    "bindingId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable unique identifier for this approved binding; referenced by capacity telemetry."
     }
   }
 }
