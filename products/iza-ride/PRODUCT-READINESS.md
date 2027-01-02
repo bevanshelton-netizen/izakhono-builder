@@ -9,6 +9,13 @@
 - Operations/API contract and IZAKHONO-native runtime adapter boundary.
 - Runtime tests for FORTRESS authentication/authorization/audit, server-derived tenant identity, NAV clearance freshness and fail-closed capability checks.
 
+## Security hardening in the follow-on review branch
+- Added a forward PostgreSQL migration that applies forced row-level security to all 16 IZA RIDE tenant tables; the server must set transaction-local `app.tenant_id` only after FORTRESS authorization.
+- Added composite tenant/payment referential integrity for ledger entries and append-only audit mutation guards.
+- Hardened NAV, driver-licence and vehicle-compliance timestamp validation; malformed or stale values fail closed.
+- Bound audit tenant, actor, action, resource and correlation fields to the authenticated FORTRESS principal, preventing caller-supplied event data from replacing trusted scope.
+- Added a disposable PostgreSQL 16 CI acceptance test using a non-superuser role. This validates source migrations only; it does not apply them to an IZAKHONO-owned production database.
+
 ## Still required before a live pilot
 1. Bind adapters to the actual IZAKHONO-owned FORTRESS, NAV, PostgreSQL, routing, notification, safety and IZAKHONO Pay services.
 2. Implement authenticated server endpoints; the browser shell currently expects endpoints and fails closed when absent.
