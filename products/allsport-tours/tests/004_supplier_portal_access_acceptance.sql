@@ -95,6 +95,11 @@ BEGIN
     SELECT 1 FROM supplier_principal_access
     WHERE id='26000000-0000-4000-8000-000000000001' AND access_state='SUSPENDED'
   ) THEN RAISE EXCEPTION 'Supplier lifecycle suspension did not suspend portal access'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM supplier_contacts
+    WHERE id='25000000-0000-4000-8000-000000000001'
+      AND principal_id='21000000-0000-4000-8000-000000000003'
+  ) THEN RAISE EXCEPTION 'Supplier contact remained linked after portal suspension'; END IF;
 END;
 $supplier_access$;
 
