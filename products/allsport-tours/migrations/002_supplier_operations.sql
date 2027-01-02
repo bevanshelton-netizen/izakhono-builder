@@ -170,6 +170,21 @@ CREATE TABLE supplier_lifecycle_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE FUNCTION allsport_supplier_initial_state() RETURNS trigger
+LANGUAGE plpgsql AS $supplier_guard$
+BEGIN
+  IF NEW.lifecycle_state <> 'PROSPECT' THEN
+    RAISE EXCEPTION 'New suppliers must enter through the PROSPECT state'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$supplier_guard$;
+
+CREATE TRIGGER suppliers_initial_state_guard
+BEFORE INSERT ON suppliers
+FOR EACH ROW EXECUTE FUNCTION allsport_supplier_initial_state();
+
 CREATE FUNCTION allsport_validate_supplier_transition() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
