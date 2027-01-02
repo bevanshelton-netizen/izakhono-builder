@@ -23,10 +23,11 @@ The market demonstration is deliberately separate from a production family vault
 8. Complete POPIA privacy notices, operator agreements, retention schedules, access/correction/deletion processes and cross-border transfer review.
 9. Establish contractual boundaries: IZAKHONO is not the family's lawyer, trustee, fiduciary, investment adviser or custodian by virtue of providing this software.
 10. Complete customer acceptance and written owner approval before production activation.
+11. Verify request-size enforcement, same-origin policy, trusted proxy identity and durable rate limits at the owned edge; do not rely on process-local memory throttles.
 
 ## Enquiry data controls
 
-The public enquiry route stores only name, organisation, business email, optional phone, enquiry category, short message, consent timestamp and notice version. The form warns users not to submit sensitive information. The owner-only retrieval route is not a substitute for a formal CRM retention/deletion process. Before public promotion, configure and test retention, deletion, access logging and an operational privacy contact.
+The public enquiry route stores only name, organisation, business email, optional phone, enquiry category, short message, consent timestamp and notice version. The form warns users not to submit sensitive information. The owner-only retrieval route is not a substitute for a formal CRM retention/deletion process. The in-process per-edge-IP throttle is best-effort only; it is not a durable abuse-control boundary and must not be represented as production-grade rate limiting. Before any public promotion, implement and test persistent edge/API throttling on IZAKHONO infrastructure, trusted client identity injection (strip untrusted forwarded-IP headers), retention/deletion workflows, access logging and an operational privacy contact.
 
 ## Release status
 
