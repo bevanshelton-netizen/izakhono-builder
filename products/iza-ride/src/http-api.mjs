@@ -19,7 +19,7 @@ const statusCode=code=>({
  RIDE_NOT_FOUND:404,DRIVER_PROFILE_NOT_FOUND:404,FLEET_NOT_FOUND:404,OFFER_NOT_AVAILABLE:409,
  IDEMPOTENCY_KEY_REQUIRED:400,IDEMPOTENCY_KEY_REUSED:409,IDEMPOTENCY_REQUEST_IN_PROGRESS:409,
  INVALID_TRIP_TRANSITION:409,QUOTE_ACCEPTANCE_REQUIRED:409,QUOTE_EXPIRED:409,INVALID_RIDE_INPUT:400,ROUTE_UNAVAILABLE:503,FARE_POLICY_UNAVAILABLE:503,
- DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404,PAYMENT_STATE_CONFLICT:409,PAYMENT_CONFIGURATION_UNAVAILABLE:503,PAYMENT_INTENT_INVALID:502,PAYMENT_INTENT_ALREADY_EXISTS:409
+ DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404,PAYMENT_STATE_CONFLICT:409,PAYMENT_CONFIGURATION_UNAVAILABLE:503,PAYMENT_INTENT_INVALID:502,PAYMENT_INTENT_ALREADY_EXISTS:409,SAFETY_INCIDENT_RECORD_FAILED:503
 }[code]??500);
 function requireIdempotency(request){const key=request.headers.get("idempotency-key")??"";if(key.length<12||key.length>128||!/^[A-Za-z0-9._:-]+$/.test(key))throw new RuntimeGateError("IDEMPOTENCY_KEY_REQUIRED");return key;}
 async function withTenantTransaction(database,tenantId,actorSubject,fn){
@@ -269,11 +269,25 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      const actor=await accountForSubject(tx,context.tenantId,context.subjectId);
      if(!actor||![ride.passenger_account_id,ride.driver_account_id].includes(actor.id))throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
      const created=rowsOf(await tx.query("insert into ride_emergency_actions(tenant_id,trip_id,reporter_account_id,action_type,location_lat,location_lng) values($1,$2,$3,$4,$5,$6) returning id,status",[context.tenantId,ride.id,actor.id,body.actionType,body.location?.lat??null,body.location?.lng??null]))[0];
-     if(body.actionType==="sos")await adapters.safety.createIncident({tenantId:context.tenantId,tripId:ride.id,reporterSubject:context.subjectId,severity:"critical",category:"sos",actionId:created.id});
-     return {status:202,body:{actionId:created.id,status:"received",responseStaffed:false}};
+     let incidentId=null;
+     if(body.actionType==="sos"){
+      const incident=rowsOf(await tx.query("insert into ride_safety_incidents(tenant_id,trip_id,reporter_account_id,severity,category,status,description) values($1,$2,$3,'critical','sos','open','SOS requested through IZA RIDE') returning id",[context.tenantId,ride.id,actor.id]))[0];
+      incidentId=incident?.id??null;
+      if(!incidentId)throw new RuntimeGateError("SAFETY_INCIDENT_RECORD_FAILED");
+     }
+     return {status:202,body:{actionId:created.id,incidentId,tripId:ride.id,reporterSubject:context.subjectId,status:"received",responseStaffed:false}};
     }));
-    await context.audit({outcome:outcome.replay?"emergency_action_replay":"emergency_action_created",resourceId:outcome.body.actionId,actionType:body.actionType});
-    return json({ok:true,...outcome.body,replayed:outcome.replay},outcome.status);
+    let escalationStatus="not_applicable";
+    if(outcome.body.incidentId){
+     try{
+      await adapters.safety.createIncident({tenantId:context.tenantId,incidentId:outcome.body.incidentId,tripId:outcome.body.tripId,reporterSubject:outcome.body.reporterSubject,severity:"critical",category:"sos",actionId:outcome.body.actionId,idempotencyKey:outcome.body.incidentId});
+      await adapters.safety.notifyOnCall({tenantId:context.tenantId,incidentId:outcome.body.incidentId,priority:"critical",idempotencyKey:outcome.body.incidentId});
+      escalationStatus="submitted_unverified";
+     }catch{escalationStatus="pending";}
+    }
+    await context.audit({outcome:outcome.replay?"emergency_action_replay":"emergency_action_created",resourceId:outcome.body.actionId,actionType:body.actionType,escalationStatus});
+    const {reporterSubject,...safeBody}=outcome.body;
+    return json({ok:true,...safeBody,escalationStatus,replayed:outcome.replay},outcome.status);
    }
    if(request.method==="GET"&&path==="/api/v1/fleet/compliance"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.compliance.read",resource:"fleet:compliance",sensitive:true});
