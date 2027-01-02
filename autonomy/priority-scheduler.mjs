@@ -103,12 +103,18 @@ export function planPrioritySchedule({
         ownerReservedFree -= 1;
       } else if (sharedFree > 0) {
         sharedFree -= 1;
+      } else {
+        defer.push({ taskId: task.taskId, reason: 'owner-reservation-and-shared-capacity-exhausted' });
+        continue;
       }
     } else if (task.priorityValue === PRIORITY.CONTROL_PLANE) {
       if (controlReservedFree > 0) {
         controlReservedFree -= 1;
       } else if (sharedFree > 0) {
         sharedFree -= 1;
+      } else {
+        defer.push({ taskId: task.taskId, reason: 'control-plane-reservation-and-shared-capacity-exhausted' });
+        continue;
       }
     }
 
