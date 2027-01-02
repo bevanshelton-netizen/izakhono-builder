@@ -265,3 +265,15 @@ test("driver offer inbox is tenant-scoped and NAV-gated",async()=>{
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(new Request("https://iza-ride.internal/api/v1/driver/offers"));
  assert.equal(h.status,200);const data=await h.json();assert.equal(data.offers.length,1);assert.equal(data.offers[0].id,"offer-1");
 });
+
+
+test("driver current-trip endpoint returns only the authenticated driver's active trip",async()=>{
+ const profile={id:"driver-1",account_id:"driver-acct",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"on_trip"};
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("from ride_driver_profiles d"))return {rows:[profile]};
+  if(sql.includes("from ride_trips where tenant_id=$1 and driver_profile_id=$2"))return {rows:[{id:"trip-1",status:"in_progress",pickup_label:"A",dropoff_label:"B"}]};
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(new Request("https://iza-ride.internal/api/v1/driver/current-trip"));
+ assert.equal(h.status,200);const data=await h.json();assert.equal(data.trip.id,"trip-1");assert.equal(data.trip.status,"in_progress");
+});
