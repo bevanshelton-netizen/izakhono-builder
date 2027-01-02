@@ -60,7 +60,9 @@ function renderBookings(container,items){
     card.appendChild(node("p","record-detail","Quote "+booking.quote_reference));
     const button=node("button","record-action","View trip components ↗");
     button.type="button";button.addEventListener("click",()=>showItinerary(booking,button,card));
-    card.appendChild(button);\n    const readiness=node("button","record-action","View traveller readiness ↗");readiness.type="button";readiness.addEventListener("click",()=>showReadiness(booking,readiness,card));card.appendChild(readiness);\n    container.appendChild(card);
+    card.appendChild(button);
+    const readiness=node("button","record-action","View traveller readiness ↗");readiness.type="button";readiness.addEventListener("click",()=>showReadiness(booking,readiness,card));card.appendChild(readiness);
+    container.appendChild(card);
   });
 }
 function renderEnquiries(container,items){
