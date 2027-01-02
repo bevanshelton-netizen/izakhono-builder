@@ -48,3 +48,8 @@ The function uses the service-role key only inside the Edge Function and never r
 
 
 The foundation migration is idempotent and seeds all 17 proposed campus records, their draft campaigns and draft QR identities. It also preserves the main institute campaign and QR as active. Campus records remain unverified and unconfirmed by default; no campus may be advertised as operational until EDU-BUILD confirms its details.
+
+
+## QR resolver source control
+
+The service-role-only `lead_connect_resolve_and_log_qr(text,text,text)` function is defined in the migration `supabase/migrations/20270102130000_source_control_lead_connect_qr_resolver.sql`. It rejects inactive or out-of-window campaigns, mismatched customer ownership, QR/campaign destination mismatches, and destinations outside the customer's approved HTTPS domains before recording a scan. Applying this migration to the target database and completing external HTTP redirect tests are still required before treating the source-controlled resolver as verified in production.
