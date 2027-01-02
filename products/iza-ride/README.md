@@ -45,3 +45,7 @@ Rustenburg is the proposed pilot area, subject to regulatory readiness and confi
 9. Verify owned-runtime DNS, TLS, monitoring, alerting and rollback.
 
 A generated UI, passing unit tests or a preview URL is not proof of production readiness.
+
+## Server API
+
+The server-side API contract is implemented in `src/http-api.mjs` with injected IZAKHONO-native adapters, FORTRESS authorization, tenant-scoped transactions, idempotency and fail-closed readiness. The production handler must be mounted by the IZAKHONO-owned HOST/NODE runtime only after adapter binding and independent release verification.
