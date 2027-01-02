@@ -1,0 +1,25 @@
+name: IZAKHONO DYNASTY pilot
+
+on:
+  pull_request:
+    paths:
+      - "products/izakhono-dynasty/**"
+      - "public/dynasty/**"
+      - "src/sovereign.ts"
+      - ".github/workflows/dynasty-pilot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pilot-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test consent, validation and owner access boundaries
+        run: node --test products/izakhono-dynasty/src/public-interest.test.mjs
+      - name: Check pilot JavaScript syntax
+        run: node --check public/dynasty/app.js
