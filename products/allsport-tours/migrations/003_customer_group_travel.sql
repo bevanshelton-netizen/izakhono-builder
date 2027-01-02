@@ -9,6 +9,54 @@ ALTER TABLE payment_transactions
 CREATE UNIQUE INDEX idx_contribution_payment_transaction_unique
   ON contribution_ledger (payment_transaction_id) WHERE payment_transaction_id IS NOT NULL;
 
+
+CREATE FUNCTION allsport_validate_group_contribution() RETURNS trigger
+LANGUAGE plpgsql AS $group_guard$
+DECLARE
+  payment_row payment_transactions%ROWTYPE;
+BEGIN
+  IF NEW.entry_type IN ('RECEIVED','REFUNDED') THEN
+    IF NEW.payment_transaction_id IS NULL THEN
+      RAISE EXCEPTION 'Received and refunded contributions require a payment transaction reference'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT * INTO payment_row FROM payment_transactions WHERE id = NEW.payment_transaction_id;
+    IF payment_row.group_id IS DISTINCT FROM NEW.group_id
+      OR payment_row.currency_code <> NEW.currency_code
+      OR payment_row.payer_principal_id IS NULL THEN
+      RAISE EXCEPTION 'Contribution must match its group, currency and identified payer'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.entry_type = 'RECEIVED' AND (
+      payment_row.transaction_state <> 'SUCCEEDED'
+      OR NEW.amount <> payment_row.amount
+      OR NOT EXISTS (
+        SELECT 1 FROM trip_group_members gm
+        WHERE gm.group_id = NEW.group_id
+          AND gm.principal_id = payment_row.payer_principal_id
+          AND gm.member_name = NEW.member_name
+          AND gm.member_state = 'JOINED'
+      )
+    ) THEN
+      RAISE EXCEPTION 'Received contribution requires a succeeded payment attributed to the joined member'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.entry_type = 'REFUNDED' AND payment_row.transaction_state <> 'REFUNDED' THEN
+      RAISE EXCEPTION 'Refunded contribution requires a refunded payment transaction'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF NEW.payment_transaction_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Expected and adjustment entries must not masquerade as payment transactions'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$group_guard$;
+
+CREATE TRIGGER group_contribution_payment_guard
+BEFORE INSERT OR UPDATE ON contribution_ledger
+FOR EACH ROW EXECUTE FUNCTION allsport_validate_group_contribution();
+
 CREATE TABLE customer_consents (
   id uuid PRIMARY KEY,
   principal_id uuid NOT NULL REFERENCES app_principals(id),
@@ -242,6 +290,14 @@ BEGIN
       OR payment_row.payer_principal_id IS NULL
       OR (schedule_row.group_id IS NOT NULL AND (
         payment_row.group_id IS DISTINCT FROM schedule_row.group_id
+        OR NOT EXISTS (
+          SELECT 1 FROM contribution_ledger cl
+          WHERE cl.payment_transaction_id = payment_row.id
+            AND cl.group_id = schedule_row.group_id
+            AND cl.entry_type = 'RECEIVED'
+            AND cl.currency_code = schedule_row.currency_code
+            AND cl.amount >= NEW.amount
+        )
         OR NOT EXISTS (
           SELECT 1 FROM trip_group_members gm
           WHERE gm.group_id = schedule_row.group_id
