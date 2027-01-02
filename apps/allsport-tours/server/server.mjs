@@ -317,8 +317,10 @@ async function releasePackage(req,actor,requestIdValue,packageId){
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
   finally{client.release();}
 }
-async function withdrawPackage(actor,requestIdValue,packageId){
+async function withdrawPackage(req,actor,requestIdValue,packageId){
   requireUuid(packageId,"package_id");assertOwner(actor.roles);
+  const body=await readBody(req);const reason=cleanText(body.reason,500);
+  if(reason.length<5)throw Object.assign(new Error("withdrawal_reason_required"),{status:400,code:"VALIDATION_ERROR"});
   const client=await pool.connect();
   try{
     await client.query("BEGIN");
@@ -415,7 +417,7 @@ const server=http.createServer(async(req,res)=>{
     const packageWithdraw=url.pathname.match(/^\/api\/v1\/ops\/packages\/([0-9a-f-]{36})\/withdraw$/i);
     if(req.method==="POST"&&packageWithdraw){
       const actor=await authenticate(req,"packages:read");
-      const packageRecord=await withdrawPackage(actor,id,packageWithdraw[1]);
+      const packageRecord=await withdrawPackage(req,actor,id,packageWithdraw[1]);
       return send(res,200,{ok:true,package:packageRecord},id);
     }
     return send(res,404,{ok:false,error:"not_found",request_id:id},id);
