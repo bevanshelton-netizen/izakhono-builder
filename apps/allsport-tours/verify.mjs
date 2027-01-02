@@ -7,7 +7,7 @@ const [
   apiServer, apiFortress, apiAccess, apiAccessTests, apiFortressTests, apiPackage, apiDocker,
   manifestText, serviceWorker, customerHtml, customerJs, partnerHtml, partnerJs, portalCss, brandMark,
   profileText, projectText, schema, supplierSchema, customerSchema, supplierPortalSchema, supplierPortalTests,
-  apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec
+  apiContract, authSpec, operationsSpec, supplierSpec, customerSpec, groupSpec
 ] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
@@ -38,6 +38,7 @@ const [
   read("../../products/allsport-tours/migrations/004_supplier_portal_access.sql"),
   read("../../products/allsport-tours/tests/004_supplier_portal_access_acceptance.sql"),
   read("../../products/allsport-tours/API-CONTRACT.md"),
+  read("../../products/allsport-tours/AUTHENTICATION-AND-SSO.md"),
   read("../../products/allsport-tours/OPERATIONS-WORKSPACE.md"),
   read("../../products/allsport-tours/SUPPLIER-MANAGEMENT.md"),
   read("../../products/allsport-tours/CUSTOMER-WORKSPACE.md"),
@@ -153,6 +154,9 @@ assert.match(schema, /provider text NOT NULL DEFAULT 'IKHOKHA'/);
 assert.match(schema, /encrypted boolean NOT NULL DEFAULT true CHECK \(encrypted = true\)/);
 assert.match(apiContract, /Contract state:\*\* design baseline/);
 assert.match(apiContract, /Payment routes — disabled until acceptance/);
+assert.match(authSpec, /same-origin IZAKHONO EDGE route/);
+assert.match(authSpec, /FORTRESS_MFA_ENFORCED=true/);
+assert.match(authSpec, /does not implement MFA enforcement/);
 assert.match(supplierSchema, /CREATE TABLE supplier_quote_requests/);
 assert.match(supplierSchema, /CREATE TABLE supplier_rate_cards/);
 assert.match(supplierSchema, /allsport_validate_supplier_transition/);
