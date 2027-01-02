@@ -75,6 +75,21 @@ CREATE TABLE group_invitations (
 );
 
 
+CREATE FUNCTION allsport_group_invitation_initial_state() RETURNS trigger
+LANGUAGE plpgsql AS $group_guard$
+BEGIN
+  IF NEW.invitation_state <> 'PENDING' THEN
+    RAISE EXCEPTION 'New group invitations must enter through PENDING'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$group_guard$;
+
+CREATE TRIGGER group_invitation_initial_state_guard
+BEFORE INSERT ON group_invitations
+FOR EACH ROW EXECUTE FUNCTION allsport_group_invitation_initial_state();
+
 CREATE FUNCTION allsport_validate_group_invitation_acceptance() RETURNS trigger
 LANGUAGE plpgsql AS $group_guard$
 DECLARE
@@ -187,13 +202,24 @@ BEGIN
   SELECT * INTO schedule_row FROM travel_payment_schedules WHERE id = NEW.schedule_id;
   SELECT * INTO payment_row FROM payment_transactions WHERE id = NEW.payment_transaction_id;
 
+  IF TG_OP = 'UPDATE' AND (
+    NEW.schedule_id IS DISTINCT FROM OLD.schedule_id
+    OR NEW.payment_transaction_id IS DISTINCT FROM OLD.payment_transaction_id
+    OR NEW.amount IS DISTINCT FROM OLD.amount
+    OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
+    OR OLD.funding_state = 'REVERSED'
+  ) THEN
+    RAISE EXCEPTION 'Funding ledger identity and amount are immutable; only SETTLED to REVERSED is permitted'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
   IF NEW.funding_state = 'SETTLED' THEN
     IF payment_row.transaction_state <> 'SUCCEEDED'
       OR payment_row.currency_code <> schedule_row.currency_code
       OR NEW.currency_code <> schedule_row.currency_code
       OR NEW.amount > payment_row.amount
-      OR (schedule_row.group_id IS NOT NULL AND payment_row.group_id <> schedule_row.group_id)
-      OR (schedule_row.booking_id IS NOT NULL AND payment_row.booking_id <> schedule_row.booking_id) THEN
+      OR (schedule_row.group_id IS NOT NULL AND payment_row.group_id IS DISTINCT FROM schedule_row.group_id)
+      OR (schedule_row.booking_id IS NOT NULL AND payment_row.booking_id IS DISTINCT FROM schedule_row.booking_id) THEN
       RAISE EXCEPTION 'Schedule funding requires a matching succeeded payment transaction'
         USING ERRCODE = 'check_violation';
     END IF;
