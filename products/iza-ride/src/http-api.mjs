@@ -237,7 +237,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     });
     await context.audit({outcome:"fleet_compliance_read",recordCount:records.length});return json({ok:true,records});
    }
-   const dispatchMatch=path.match(/^\\/api\\/v1\\/ops\\/dispatch\\/([0-9a-f-]{36})\\/offers$/i);
+   const dispatchMatch=path.match(/^\/api\/v1\/ops\/dispatch\/([0-9a-f-]{36})\/offers$/i);
    if(request.method==="POST"&&dispatchMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.offers.create",resource:"ride:"+dispatchMatch[1],sensitive:true});
     if(!["owner","dispatcher"].includes(context.role))throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
@@ -259,10 +259,11 @@ export function createRideApi({adapters,clock=()=>new Date()}){
        join lateral (select latitude,longitude from ride_location_updates l where l.tenant_id=d.tenant_id and l.driver_profile_id=d.id order by recorded_at desc limit 1) loc on true
        where d.tenant_id=$1 and d.availability='available' and a.status='active' and a.identity_status='verified'`,[context.tenantId]));
      const navFresh=[];
+     const fullyCompliant=navFresh.filter(r=>driverCompliance({account_status:r.account_status,identity_status:r.identity_status,vehicle_id:r.vehicle_id,vehicle_status:r.vehicle_status,vehicle_verification:r.vehicle_verification,licence_valid_until:r.licence_valid_until,professional_permit_until:r.professional_permit_until,roadworthy_until:r.roadworthy_until,insurance_until:r.insurance_until,operating_permit_until:r.operating_permit_until},clock()));
      for(const row of rows){
       try{await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:row.nav_external_id,now:clock()});navFresh.push(row);}catch{}
      }
-     const candidates=eligibleDispatchCandidates({drivers:navFresh.map(r=>({
+     const candidates=eligibleDispatchCandidates({drivers:fullyCompliant.map(r=>({
       id:r.id,vehicle:{id:r.vehicle_id,seats:r.seats,status:r.vehicle_status,verificationStatus:r.vehicle_verification,roadworthyUntil:r.roadworthy_until,insuranceUntil:r.insurance_until,operatingPermitUntil:r.operating_permit_until},
       nav:{status:r.verification_status,agreementStatus:r.agreement_status,permissions:r.service_permissions,validUntil:r.valid_until,lastCheckedAt:r.last_checked_at},
       accountStatus:r.account_status,availability:r.availability,identityStatus:r.identity_status,
