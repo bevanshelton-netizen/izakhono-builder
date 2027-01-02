@@ -3,70 +3,16 @@ if("IntersectionObserver" in window&&navLinks.length){
   const sections=navLinks.map(link=>document.querySelector(link.getAttribute("href"))).filter(Boolean);
   const observer=new IntersectionObserver(entries=>{
     entries.forEach(entry=>{
-      if(entry.isIntersecting){
-        navLinks.forEach(link=>link.classList.toggle("active",link.getAttribute("href")==="#"+entry.target.id));
-      }
+      if(entry.isIntersecting)navLinks.forEach(link=>link.classList.toggle("active",link.getAttribute("href")==="#"+entry.target.id));
     });
   },{rootMargin:"-20% 0px -68% 0px",threshold:0});
   sections.forEach(section=>observer.observe(section));
 }
-
 const workspaceStatus=document.querySelector("#workspace-status");
 const metricNodes=[...document.querySelectorAll("[data-metric]")];
-async function loadOperationalOverview(){
-  if(!metricNodes.length)return;
-  try{
-    const response=await fetch("/api/v1/ops/overview",{method:"GET",credentials:"same-origin",headers:{accept:"application/json"}});
-    if(!response.ok){
-      const states={401:"FORTRESS SESSION REQUIRED",403:"ALLSPORT ACCESS NOT GRANTED",503:"SECURE SERVICES NOT READY"};
-      if(workspaceStatus)workspaceStatus.lastChild.textContent=" "+(states[response.status]||"LIVE DATA UNAVAILABLE");
-      return;
-    }
-    const payload=await response.json();
-    if(payload?.ok!==true||!payload.metrics)throw new Error("invalid_overview");
-    metricNodes.forEach(node=>{
-      const value=payload.metrics[node.dataset.metric];
-      node.textContent=Number.isInteger(value)?value.toLocaleString(): "—";
-    });
-    if(workspaceStatus)workspaceStatus.lastChild.textContent=" FORTRESS VERIFIED · LIVE DATA";
-  }catch{
-    if(workspaceStatus)workspaceStatus.lastChild.textContent=" SECURE CONNECTION UNAVAILABLE";
-  }
+function setWorkspaceStatus(value){
+  if(workspaceStatus&&workspaceStatus.lastChild)workspaceStatus.lastChild.textContent=" "+value;
 }
-loadOperationalOverview();
-
-async function loadApprovalQueue(){
-  const panel=document.querySelector("#approval-panel");
-  if(!panel)return;
-  try{
-    const response=await fetch("/api/v1/ops/approvals",{method:"GET",credentials:"same-origin",headers:{accept:"application/json"}});
-    if(!response.ok)return;
-    const payload=await response.json();
-    if(payload?.ok!==true||!Array.isArray(payload.items)||payload.items.length===0)return;
-    panel.replaceChildren();
-    const heading=document.createElement("div");
-    heading.className="approval-list-heading";
-    heading.textContent=payload.items.length+" items require review";
-    panel.appendChild(heading);
-    payload.items.forEach(item=>{
-      const row=document.createElement("article");
-      row.className="approval-item";
-      const main=document.createElement("div");
-      const title=document.createElement("strong");
-      title.textContent=String(item.entity_label||"Review item");
-      const detail=document.createElement("p");
-      detail.textContent=String(item.item_type||"").replaceAll("_"," ")+" · "+String(item.scope||"")+" · "+String(item.state||"");
-      main.append(title,detail);
-      const kind=document.createElement("span");
-      kind.className="lock-label";
-      kind.textContent=String(item.item_type||"REVIEW").replaceAll("_"," ");
-      row.append(main,kind);
-      panel.appendChild(row);
-    });
-  }catch{}
-}
-loadApprovalQueue();
-
 function readCookie(name){
   for(const part of document.cookie.split(";")){
     const [key,...value]=part.trim().split("=");
@@ -102,20 +48,67 @@ function fillSelect(select,items,labelFor,emptyLabel){
   placeholder.value="";placeholder.textContent=emptyLabel;select.appendChild(placeholder);
   items.forEach(item=>{
     const option=document.createElement("option");
-    option.value=item.id;option.textContent=labelFor(item);
-    select.appendChild(option);
+    option.value=item.id;option.textContent=labelFor(item);select.appendChild(option);
   });
   if(items.some(item=>item.id===current))select.value=current;
+}
+async function loadOperationalOverview(){
+  if(!metricNodes.length)return;
+  try{
+    const payload=await apiRequest("/api/v1/ops/overview");
+    if(payload?.ok!==true||!payload.metrics)throw new Error("invalid_overview");
+    metricNodes.forEach(node=>{
+      const value=payload.metrics[node.dataset.metric];
+      node.textContent=Number.isInteger(value)?value.toLocaleString():"—";
+    });
+    setWorkspaceStatus("FORTRESS VERIFIED · LIVE DATA");
+  }catch(error){
+    const states={401:"FORTRESS SESSION REQUIRED",403:"ALLSPORT ACCESS NOT GRANTED",503:"SECURE SERVICES NOT READY"};
+    setWorkspaceStatus(states[error.status]||"LIVE DATA UNAVAILABLE");
+  }
+}
+async function loadApprovalQueue(){
+  const panel=document.querySelector("#approval-panel");
+  if(!panel)return;
+  try{
+    const payload=await apiRequest("/api/v1/ops/approvals");
+    if(payload?.ok!==true||!Array.isArray(payload.items)||payload.items.length===0)return;
+    panel.replaceChildren();
+    const heading=document.createElement("div");
+    heading.className="approval-list-heading";
+    heading.textContent=payload.items.length+" items require review";
+    panel.appendChild(heading);
+    payload.items.forEach(item=>{
+      const row=document.createElement("article");row.className="approval-item";
+      const main=document.createElement("div");
+      const title=document.createElement("strong");title.textContent=String(item.entity_label||"Review item");
+      const detail=document.createElement("p");detail.textContent=String(item.item_type||"").replaceAll("_"," ")+" · "+String(item.scope||"")+" · "+String(item.state||"");
+      main.append(title,detail);
+      const kind=document.createElement("span");kind.className="lock-label";kind.textContent=String(item.item_type||"REVIEW").replaceAll("_"," ");
+      row.append(main,kind);panel.appendChild(row);
+    });
+  }catch{}
+}
+async function refreshSupplierOptions(){
+  const data=await apiRequest("/api/v1/ops/suppliers");
+  const suppliers=data.items||[];
+  fillSelect(document.querySelector('#supplier-transition-form [name="supplier_id"]'),suppliers,x=>x.legal_name+" · "+x.lifecycle_state,"Choose supplier");
+  fillSelect(document.querySelector('#supplier-approval-form [name="supplier_id"]'),suppliers.filter(x=>x.lifecycle_state==="VERIFIED"),x=>x.legal_name,"Choose verified supplier");
+}
+async function refreshPackageOptions(){
+  const data=await apiRequest("/api/v1/ops/packages");
+  const packages=data.items||[];
+  fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
+  fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");
+  fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
 }
 async function loadSecureWorkbench(){
   const status=document.querySelector("#action-access-status");
   try{
     const me=await apiRequest("/api/v1/me");
     const roles=me.principal?.roles||[];
-    const owner=roles.includes("OWNER");
-    const admin=roles.includes("OPERATIONS_ADMIN");
-    const supplierReviewer=roles.includes("SUPPLIER_REVIEWER");
-    const finance=roles.includes("FINANCE");
+    const owner=roles.includes("OWNER"),admin=roles.includes("OPERATIONS_ADMIN");
+    const supplierReviewer=roles.includes("SUPPLIER_REVIEWER"),finance=roles.includes("FINANCE");
     showForm("supplier-create-form",owner||admin);
     showForm("supplier-transition-form",owner||admin||supplierReviewer);
     showForm("supplier-approval-form",owner);
@@ -123,27 +116,11 @@ async function loadSecureWorkbench(){
     showForm("package-release-form",owner);
     showForm("package-withdraw-form",owner);
     if(status)status.textContent="FORTRESS VERIFIED · "+roles.join(" / ");
-    if(workspaceStatus)workspaceStatus.lastChild.textContent=" FORTRESS VERIFIED · LIVE DATA";
     if(owner||admin||supplierReviewer){
-      try{
-        const data=await apiRequest("/api/v1/ops/suppliers");
-        const suppliers=data.items||[];
-        fillSelect(document.querySelector('#supplier-transition-form [name="supplier_id"]'),suppliers,x=>x.legal_name+" · "+x.lifecycle_state,"Choose supplier");
-        fillSelect(document.querySelector('#supplier-approval-form [name="supplier_id"]'),suppliers.filter(x=>x.lifecycle_state==="VERIFIED"),x=>x.legal_name,"Choose verified supplier");
-      }catch(error){
-        if(status)status.textContent="SUPPLIER DATA UNAVAILABLE · "+error.code;
-      }
+      try{await refreshSupplierOptions()}catch(error){if(status)status.textContent="SUPPLIER DATA UNAVAILABLE · "+error.code}
     }
     if(owner||admin||supplierReviewer||finance||roles.includes("TRAVEL_CONSULTANT")){
-      try{
-        const data=await apiRequest("/api/v1/ops/packages");
-        const packages=data.items||[];
-        fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
-        fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");
-  fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
-      }catch(error){
-        if(status)status.textContent="PACKAGE DATA UNAVAILABLE · "+error.code;
-      }
+      try{await refreshPackageOptions()}catch(error){if(status)status.textContent="PACKAGE DATA UNAVAILABLE · "+error.code}
     }
   }catch(error){
     if(status)status.textContent=error.status===401?"FORTRESS SESSION REQUIRED":error.status===403?"ALLSPORT STAFF ROLE REQUIRED":"SECURE WORKSPACE UNAVAILABLE";
@@ -161,42 +138,19 @@ function bindActionForm(id,pathFor,bodyFor,onSuccess){
     try{
       const data=Object.fromEntries(new FormData(form).entries());
       await apiRequest(pathFor(data),{method:"POST",body:bodyFor(data)});
-      setFormFeedback(form,"Saved. The operation has been recorded.");
-      form.reset();
-      await onSuccess?.();
+      form.reset();setFormFeedback(form,"Saved. The operation has been recorded.");
+      try{await onSuccess?.()}catch{}
     }catch(error){
-      const messages={
-        401:"Your FORTRESS session has expired. Sign in again.",
-        403:"Your current role is not authorised for this action.",
-        409:"The database safeguards rejected this transition. Check the evidence and lifecycle state.",
-        422:"A referenced country or evidence record could not be verified."
-      };
+      const messages={401:"Your FORTRESS session has expired. Sign in again.",403:"Your current role is not authorised for this action.",409:"The database safeguards rejected this transition. Check the evidence and lifecycle state.",422:"A referenced country or evidence record could not be verified."};
       setFormFeedback(form,messages[error.status]||"The operation was not completed ("+error.code+").",true);
     }finally{if(button)button.disabled=false;}
   });
 }
-async function refreshSupplierOptions(){
-  const data=await apiRequest("/api/v1/ops/suppliers");
-  const suppliers=data.items||[];
-  fillSelect(document.querySelector('#supplier-transition-form [name="supplier_id"]'),suppliers,x=>x.legal_name+" · "+x.lifecycle_state,"Choose supplier");
-  fillSelect(document.querySelector('#supplier-approval-form [name="supplier_id"]'),suppliers.filter(x=>x.lifecycle_state==="VERIFIED"),x=>x.legal_name,"Choose verified supplier");
-}
-async function refreshPackageOptions(){
-  const data=await apiRequest("/api/v1/ops/packages");
-  const packages=data.items||[];
-  fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
-  fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");async function refreshPackageOptions(){
-  const data=await apiRequest("/api/v1/ops/packages");
-  const packages=data.items||[];
-  fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
-  fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");
-  fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
-}
 bindActionForm("supplier-create-form",()=>"/api/v1/ops/suppliers",data=>({
   legal_name:data.legal_name,supplier_type:data.supplier_type,country_code:data.country_code,website_url:data.website_url
-}),async()=>{await refreshSupplierOptions();});
+}),async()=>{await refreshSupplierOptions();await loadApprovalQueue();});
 bindActionForm("supplier-transition-form",data=>"/api/v1/ops/suppliers/"+encodeURIComponent(data.supplier_id)+"/transition",data=>({next_state:data.next_state,reason:data.reason}),async()=>{
-  await refreshSupplierOptions();await loadApprovalQueue();
+  await refreshSupplierOptions();await loadApprovalQueue();await loadOperationalOverview();
 });
 bindActionForm("supplier-approval-form",data=>"/api/v1/ops/suppliers/"+encodeURIComponent(data.supplier_id)+"/approvals",data=>({
   evidence_id:data.evidence_id,service_scope:data.service_scope,territory_country_code:data.territory_country_code,
@@ -208,6 +162,10 @@ bindActionForm("package-gate-form",data=>"/api/v1/ops/packages/"+encodeURICompon
 bindActionForm("package-release-form",data=>"/api/v1/ops/packages/"+encodeURIComponent(data.package_id)+"/release",data=>({
   evidence_reference:data.evidence_reference
 }),async()=>{await refreshPackageOptions();await loadOperationalOverview();await loadApprovalQueue();});
-loadSecureWorkbench();
+bindActionForm("package-withdraw-form",data=>"/api/v1/ops/packages/"+encodeURIComponent(data.package_id)+"/withdraw",data=>({
+  reason:data.reason
+}),async()=>{await refreshPackageOptions();await loadOperationalOverview();await loadApprovalQueue();});
 
-bindActionForm("package-withdraw-form",data=>"/api/v1/ops/packages/"+encodeURIComponent(data.package_id)+"/withdraw",data=>({reason:data.reason}),async()=>{await refreshPackageOptions();await loadOperationalOverview();await loadApprovalQueue();});
+loadOperationalOverview();
+loadApprovalQueue();
+loadSecureWorkbench();
