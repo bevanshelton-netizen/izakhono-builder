@@ -34,3 +34,9 @@ test('NAV timestamps reject impossible calendar dates',()=>{
  assert.throws(()=>assertNavProviderEligible({...cleared,validUntil:'2027-02-31T00:00:00.000Z'},now),/NAV_PROVIDER_CLEARANCE_EXPIRED/);
  assert.throws(()=>assertNavProviderEligible({...cleared,lastCheckedAt:'2027-02-31T09:58:00.000Z'},now),/NAV_PROVIDER_STATUS_STALE/);
 });
+
+test('NAV accepts valid date-only expiry and rejects impossible calendar dates',()=>{
+ assert.equal(assertNavProviderEligible({...cleared,validUntil:'2027-12-31'},now),true);
+ assert.throws(()=>assertNavProviderEligible({...cleared,validUntil:'2027-02-31'},now),/NAV_PROVIDER_CLEARANCE_EXPIRED/);
+ assert.throws(()=>assertNavProviderEligible({...cleared,lastCheckedAt:'2027-02-31T09:58:00.000Z'},now),/NAV_PROVIDER_STATUS_STALE/);
+});
