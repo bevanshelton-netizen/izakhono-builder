@@ -20,7 +20,7 @@ function makeAdapters(overrides={}) {
 const request=(path,body,headers={})=>new Request("https://iza.invalid"+path,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
 test("health reports no production readiness even when adapters exist",async()=>{const h=await createRideApi({adapters:makeAdapters()})(new Request("https://iza.invalid/api/health"));const data=await h.json();assert.equal(data.ready,false);assert.equal(data.production_verified,false);});
 test("quote requires authenticated identity and server route/fare policy",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides/quotes",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3}}));assert.equal(h.status,200);assert.equal((await h.json()).amountMinor,4500);});
-test("booking requires idempotency and writes tenant-scoped ride atomically",async()=>{const a=makeAdapters();const h=await createRideApi({adapters:a})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B"},{"idempotency-key":"ride-request-0001"}));assert.equal(h.status,201);assert.equal((await h.json()).id,"ride-1");assert.ok(a.calls.some(c=>c[1].includes("set_config('app.tenant_id'")));assert.ok(a.calls.some(c=>c[1].includes("insert into ride_trip_events")));});
+test("booking requires idempotency and writes tenant-scoped ride atomically",async()=>{const a=makeAdapters();const h=await createRideApi({adapters:a})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",acceptedAmountMinor:4500,acceptedPricingVersion:"v1"},{"idempotency-key":"ride-request-0001"}));assert.equal(h.status,201);assert.equal((await h.json()).id,"ride-1");assert.ok(a.calls.some(c=>c[1].includes("set_config('app.tenant_id'")));assert.ok(a.calls.some(c=>c[1].includes("insert into ride_trip_events")));});
 test("booking rejects absent idempotency key",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides",{pickup:{lat:1,lng:1},dropoff:{lat:2,lng:2},pickupLabel:"A",dropoffLabel:"B"}));assert.equal(h.status,400);});
 test("booking rejects unverified passenger identity",async()=>{const a=makeAdapters({identity:{getPassengerIdentity:async()=>({status:"pending"})}});const h=await createRideApi({adapters:a})(request("/api/v1/rides",{pickup:{lat:1,lng:1},dropoff:{lat:2,lng:2},pickupLabel:"A",dropoffLabel:"B"},{"idempotency-key":"ride-request-0002"}));assert.equal(h.status,403);});
 test("unconfigured webhook cannot acknowledge payment",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/payments/ikhokha/webhook",{}));assert.equal(h.status,401);});
@@ -117,4 +117,9 @@ test("verified iKhokha webhook updates payment and appends ledger and audit in o
  const data=await h.json();assert.equal(h.status,200,JSON.stringify(data));assert.equal(data.processed,true);
  assert.ok(statements.some(x=>x.includes("insert into ride_ledger_entries")));
  assert.ok(statements.some(x=>x.includes("insert into ride_audit_events")));
+});
+
+test("booking rejects a fare or pricing version the passenger has not accepted",async()=>{
+ const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/rides",{pickup:{lat:-25.7,lng:27.2},dropoff:{lat:-25.8,lng:27.3},pickupLabel:"A",dropoffLabel:"B",acceptedAmountMinor:1,acceptedPricingVersion:"stale"},{"idempotency-key":"ride-request-stale-01"}));
+ assert.equal(h.status,409);assert.equal((await h.json()).error,"QUOTE_ACCEPTANCE_REQUIRED");
 });
