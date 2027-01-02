@@ -55,7 +55,7 @@ assert.match(supplierSchema, /supplier_approval_owner_guard/);
 assert.match(supplierSchema, /lifecycle_change_reason/);
 assert.match(operationsSpec, /application role, organisation\/record scope/);
 assert.match(operationsSpec, /ten release gates/);
-assert.match(supplierSpec, /written ticket\/hospitality rights/);
+assert.match(operationsSpec, /written ticket\/hospitality rights/);
 assert.match(supplierSpec, /Supplier appointment never means/);
 
 console.log("ALLSPORT TOURS static preview checks passed.");
