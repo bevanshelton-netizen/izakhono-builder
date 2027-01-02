@@ -2,6 +2,10 @@
  * IZAKHONO-owned PostgreSQL adapter. Pool implementation is injected by the
  * HOST/NODE runtime so this product package does not choose an external DB.
  */
+export const REQUIRED_MIGRATIONS=Object.freeze([
+ "0001_iza_ride_core","0002_dispatch_safety","0003_fortress_tenant_hardening",
+ "0004_nav_tenant_foreign_keys","0005_ride_type_and_capacity","0006_schema_readiness"
+]);
 export function createPostgresAdapter({Pool,connectionString,ssl,max=10}={}){
  if(typeof Pool!=="function")throw new Error("IZAKHONO_POSTGRES_POOL_REQUIRED");
  if(typeof connectionString!=="string"||!connectionString.trim())throw new Error("IZAKHONO_DATABASE_URL_REQUIRED");
@@ -16,10 +20,25 @@ export function createPostgresAdapter({Pool,connectionString,ssl,max=10}={}){
  });
  return Object.freeze({
   async ping(){
-   const result=await pool.query("select current_database() as database,current_setting('server_version') as version,r.rolsuper as is_superuser,r.rolbypassrls as bypass_rls from pg_roles r where r.rolname=current_user");
+   let result;
+   try{
+    result=await pool.query(
+     "select current_database() as database,current_setting('server_version') as version,r.rolsuper as is_superuser,r.rolbypassrls as bypass_rls,to_regclass('public.ride_trips') is not null as schema_ready,(select count(*)::int from ride_schema_migrations where version=any($1::text[])) as migration_count",
+     [REQUIRED_MIGRATIONS]
+    );
+   }catch(error){
+    return {healthy:false,evidenceRef:"",roleSafe:false,schemaReady:false,reason:"SCHEMA_OR_DATABASE_UNAVAILABLE"};
+   }
    const row=result.rows?.[0];
-   const safe=!!row&&row.is_superuser===false&&row.bypass_rls===false;
-   return {healthy:safe===true,evidenceRef:row?("postgres:"+row.database+":"+row.version):"" ,roleSafe:safe};
+   const roleSafe=!!row&&row.is_superuser===false&&row.bypass_rls===false;
+   const schemaReady=!!row&&row.schema_ready===true&&row.migration_count===REQUIRED_MIGRATIONS.length;
+   return {
+    healthy:roleSafe&&schemaReady,
+    evidenceRef:row?("postgres:"+row.database+":"+row.version+":"+row.migration_count+"/"+REQUIRED_MIGRATIONS.length):"",
+    roleSafe,
+    schemaReady,
+    migrationCount:row?.migration_count??0,
+   };
   },
   async transaction(callback){
    if(typeof callback!=="function")throw new TypeError("transaction callback required");
