@@ -87,6 +87,7 @@ async function appendEvent(tx,tenantId,tripId,actorAccountId,eventType,payload={
 export function createRideApi({adapters,clock=()=>new Date()}){
  const readiness=inspectRuntimeAdapters(adapters);
  return async function handle(request){
+  const url=new URL(request.url);
   const path=url.pathname.replace(/\/+$/,"")||"/";
   if(request.method==="GET"&&path==="/api/health")return json({product:"IZA_RIDE",runtime_state:readiness.state,ready:false,production_verified:false,missing:readiness.missing});
   try{
