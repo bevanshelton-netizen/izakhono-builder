@@ -17,7 +17,7 @@ The current Node 22 source implements the following protected operational routes
 - GET /api/v1/ops/approvals — pending supplier evidence, supplier scope, ticket-rights and package-gate review queue.
 - POST /api/v1/ops/suppliers/:supplier_id/transition — controlled supplier lifecycle transition with a recorded reason.
 - POST /api/v1/ops/suppliers/:supplier_id/approvals — OWNER-only, evidence-backed service/territory approval.
-- GET/POST /api/v1/ops/suppliers/:supplier_id/portal-access — OWNER-only access listing and grant for an existing FORTRESS principal with SUPPLIER_USER role and matching supplier contact email.
+- GET/POST /api/v1/ops/suppliers/:supplier_id/portal-access — OWNER-only access listing and grant for an existing FORTRESS-linked ALLSPORT app principal with SUPPLIER_USER role and matching supplier contact email.
 - POST /api/v1/ops/supplier-portal-access/:access_id/revoke — OWNER-only revocation with reason.
 - POST /api/v1/ops/ticket-rights/:right_id/review — authorised ticket-rights evidence decision.
 - POST /api/v1/ops/packages/:package_id/gates/:gate_key — gate-specific reviewer decision with evidence or rationale.
