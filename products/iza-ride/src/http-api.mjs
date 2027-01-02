@@ -18,7 +18,7 @@ const statusCode=code=>({
  PASSENGER_IDENTITY_NOT_VERIFIED:403,DRIVER_IDENTITY_NOT_VERIFIED:403,
  RIDE_NOT_FOUND:404,DRIVER_PROFILE_NOT_FOUND:404,FLEET_NOT_FOUND:404,OFFER_NOT_AVAILABLE:409,
  IDEMPOTENCY_KEY_REQUIRED:400,IDEMPOTENCY_KEY_REUSED:409,IDEMPOTENCY_REQUEST_IN_PROGRESS:409,
- INVALID_TRIP_TRANSITION:409,INVALID_RIDE_INPUT:400,ROUTE_UNAVAILABLE:503,FARE_POLICY_UNAVAILABLE:503,
+ INVALID_TRIP_TRANSITION:409,QUOTE_ACCEPTANCE_REQUIRED:409,INVALID_RIDE_INPUT:400,ROUTE_UNAVAILABLE:503,FARE_POLICY_UNAVAILABLE:503,
  DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404,PAYMENT_STATE_CONFLICT:409,PAYMENT_CONFIGURATION_UNAVAILABLE:503,PAYMENT_INTENT_INVALID:502,PAYMENT_INTENT_ALREADY_EXISTS:409
 }[code]??500);
 function requireIdempotency(request){const key=request.headers.get("idempotency-key")??"";if(key.length<12||key.length>128||!/^[A-Za-z0-9._:-]+$/.test(key))throw new RuntimeGateError("IDEMPOTENCY_KEY_REQUIRED");return key;}
@@ -150,9 +150,10 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.create",resource:"service:iza-ride"});const key=requireIdempotency(request);
     const seatsRequired=body.seatsRequired??1;const rideType=body.rideType??"standard";
     if(!Number.isSafeInteger(seatsRequired)||seatsRequired<1||seatsRequired>20||!["standard","comfort","xl"].includes(rideType))throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const canonical={pickup:body.pickup,pickupAddress:body.pickupAddress,dropoff:body.dropoff,dropoffAddress:body.dropoffAddress,destination:body.destination,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel,seatsRequired,rideType};
+    const canonical={pickup:body.pickup,pickupAddress:body.pickupAddress,dropoff:body.dropoff,dropoffAddress:body.dropoffAddress,destination:body.destination,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel,seatsRequired,rideType,acceptedAmountMinor:body.acceptedAmountMinor,acceptedPricingVersion:body.acceptedPricingVersion};
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,canonical,async()=>{
      const passenger=await passengerFor(context,adapters,tx);const quote=await quoteFor(context,adapters,body);
+     if(!Number.isSafeInteger(body.acceptedAmountMinor)||body.acceptedAmountMinor!==quote.amountMinor||body.acceptedPricingVersion!==quote.pricingVersion)throw new RuntimeGateError("QUOTE_ACCEPTANCE_REQUIRED");
      const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,ride_type,seats_required,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,quote.pickupLabel,quote.pickup.lat,quote.pickup.lng,quote.dropoffLabel,quote.dropoff.lat,quote.dropoff.lng,quote.amountMinor,rideType,seatsRequired]))[0];
      if(!trip)throw new RuntimeGateError("RIDE_CREATE_FAILED");
      await appendEvent(tx,context.tenantId,trip.id,passenger.id,"ride.requested",{pricingVersion:quote.pricingVersion});
