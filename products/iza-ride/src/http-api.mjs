@@ -53,8 +53,8 @@ async function passengerFor(context,adapters,tx){
  return account;
 }
 async function quoteFor(context,adapters,body){
- const pickupLabel=body.pickupLabel??body.pickupAddress??(typeof body.pickup==="string"?body.pickup:null);
- const dropoffLabel=body.dropoffLabel??body.dropoffAddress??body.destination??(typeof body.dropoff==="string"?body.dropoff:null);
+ const pickupLabel=body.pickupLabel??body.pickupAddress??(typeof body.pickup==="string"?body.pickup:(validPoint(body.pickup)?"Pickup pin":null));
+ const dropoffLabel=body.dropoffLabel??body.dropoffAddress??body.destination??(typeof body.dropoff==="string"?body.dropoff:(validPoint(body.dropoff)?"Destination pin":null));
  if(!validLabel(pickupLabel)||!validLabel(dropoffLabel))throw new RuntimeGateError("INVALID_RIDE_INPUT");
  const pickup=validPoint(body.pickup)?body.pickup:await adapters.routing.resolvePlace({tenantId:context.tenantId,query:pickupLabel});
  const dropoff=validPoint(body.dropoff)?body.dropoff:await adapters.routing.resolvePlace({tenantId:context.tenantId,query:dropoffLabel});
@@ -124,10 +124,12 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    }
    if(request.method==="POST"&&path==="/api/v1/rides"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.create",resource:"service:iza-ride"});const key=requireIdempotency(request);
-    const canonical={pickup:body.pickup,dropoff:body.dropoff,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel};
+    const seatsRequired=body.seatsRequired??1;const rideType=body.rideType??"standard";
+    if(!Number.isSafeInteger(seatsRequired)||seatsRequired<1||seatsRequired>20||!["standard","comfort","xl"].includes(rideType))throw new RuntimeGateError("INVALID_RIDE_INPUT");
+    const canonical={pickup:body.pickup,pickupAddress:body.pickupAddress,dropoff:body.dropoff,dropoffAddress:body.dropoffAddress,destination:body.destination,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel,seatsRequired,rideType};
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,canonical,async()=>{
      const passenger=await passengerFor(context,adapters,tx);const quote=await quoteFor(context,adapters,body);
-     const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,quote.pickupLabel,quote.pickup.lat,quote.pickup.lng,quote.dropoffLabel,quote.dropoff.lat,quote.dropoff.lng,quote.amountMinor]))[0];
+     const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,ride_type,seats_required,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,quote.pickupLabel,quote.pickup.lat,quote.pickup.lng,quote.dropoffLabel,quote.dropoff.lat,quote.dropoff.lng,quote.amountMinor,rideType,seatsRequired]))[0];
      if(!trip)throw new RuntimeGateError("RIDE_CREATE_FAILED");
      await appendEvent(tx,context.tenantId,trip.id,passenger.id,"ride.requested",{pricingVersion:quote.pricingVersion});
      await tx.query("insert into ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id,details) values($1,$2,'ride.create','ride',$3,$4,$5::jsonb)",[context.tenantId,context.subjectId,trip.id,context.correlationId??key,JSON.stringify({amountMinor:quote.amountMinor})]);
@@ -262,7 +264,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const policy=await adapters.configuration.getDispatchPolicy({tenantId:context.tenantId,service:"iza_ride"});
     if(!policy||!Number.isFinite(policy.maxDistanceKm)||policy.maxDistanceKm<=0||!Number.isSafeInteger(policy.offerTtlSeconds)||policy.offerTtlSeconds<10||policy.offerTtlSeconds>300||!Number.isSafeInteger(policy.maxCandidates)||policy.maxCandidates<1||policy.maxCandidates>20)throw new RuntimeGateError("DISPATCH_POLICY_UNAVAILABLE");
     const created=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
-     const trip=rowsOf(await tx.query("select id,status,pickup_lat,pickup_lng from ride_trips where tenant_id=$1 and id=$2 for update",[context.tenantId,dispatchMatch[1]]))[0];
+     const trip=rowsOf(await tx.query("select id,status,pickup_lat,pickup_lng,seats_required from ride_trips where tenant_id=$1 and id=$2 for update",[context.tenantId,dispatchMatch[1]]))[0];
      if(!trip||!["requested","dispatching"].includes(trip.status))throw new RuntimeGateError("RIDE_NOT_FOUND");
      const rows=rowsOf(await tx.query(`select d.id,d.vehicle_id,d.availability,a.status account_status,a.identity_status,
        d.licence_valid_until,d.professional_permit_until,n.nav_provider_id nav_external_id,
@@ -287,7 +289,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
       accountStatus:r.account_status,availability:r.availability,identityStatus:r.identity_status,
       licenceStatus:"valid",licenceValidUntil:r.licence_valid_until,professionalPermitUntil:r.professional_permit_until,
       location:{lat:Number(r.latitude),lng:Number(r.longitude)}
-     })),pickup:{lat:Number(trip.pickup_lat),lng:Number(trip.pickup_lng)},now:clock(),maxDistanceKm:policy.maxDistanceKm,seatsRequired:1}).slice(0,policy.maxCandidates);
+     })),pickup:{lat:Number(trip.pickup_lat),lng:Number(trip.pickup_lng)},now:clock(),maxDistanceKm:policy.maxDistanceKm,seatsRequired:trip.seats_required??1}).slice(0,policy.maxCandidates);
      await tx.query("update ride_trips set status='dispatching' where tenant_id=$1 and id=$2 and status in ('requested','dispatching')",[context.tenantId,trip.id]);
      const expiresAt=new Date(clock().getTime()+policy.offerTtlSeconds*1000).toISOString();
      const offers=[];
