@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {can,assertPermission,assertOwner,allowedRoles} from "./access.mjs";
+import {can,assertPermission,assertOwner,assertGateReviewer,canReviewGate,allowedRoles} from "./access.mjs";
 
 test("ALLSPORT OWNER has all application permissions",()=>{
   assert.equal(can(["OWNER"],"supplier:appointment:approve"),true);
@@ -27,4 +27,14 @@ test("unknown and empty role sets fail closed",()=>{
   assert.equal(can(["UNKNOWN"],"dashboard:read"),false);
   assert.throws(()=>assertPermission([],"dashboard:read"),{code:"FORBIDDEN"});
   assert.deepEqual(allowedRoles(),["OWNER","OPERATIONS_ADMIN","TRAVEL_CONSULTANT","SUPPLIER_REVIEWER","FINANCE","CUSTOMER_SUPPORT","SAFETY_OFFICER","CONTENT_EDITOR","SUPPLIER_USER","CUSTOMER","GROUP_ORGANISER"]);
+});
+
+test("package release gates have separated reviewer authority",()=>{
+  assert.equal(canReviewGate(["FINANCE"],"costing"),true);
+  assert.equal(canReviewGate(["FINANCE"],"payment_rails"),true);
+  assert.equal(canReviewGate(["SUPPLIER_REVIEWER"],"ticket_rights"),true);
+  assert.equal(canReviewGate(["SUPPLIER_REVIEWER"],"costing"),false);
+  assert.equal(canReviewGate(["OPERATIONS_ADMIN"],"owner_approval"),false);
+  assert.throws(()=>assertGateReviewer(["OPERATIONS_ADMIN"],"owner_approval"),{code:"GATE_REVIEW_FORBIDDEN"});
+  assert.doesNotThrow(()=>assertGateReviewer(["OWNER"],"owner_approval"));
 });
