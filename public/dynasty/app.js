@@ -23,7 +23,7 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     status.classList.remove("error");
-    status.textContent = "Submitting your request securely…";
+    status.textContent = "Sending your request…";
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
     const values = Object.fromEntries(new FormData(form).entries());
