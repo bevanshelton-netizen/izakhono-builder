@@ -106,7 +106,7 @@ async function refreshPackageOptions(){
 
 async function refreshSupplierPortalAccess(){
   const data=await apiRequest("/api/v1/ops/supplier-portal-access");
-  fillSelect(document.querySelector('#supplier-portal-revoke-form [name="access_id"]'),data.items||[],x=>x.legal_name+" · "+x.email_normalized+" · "+x.access_state,x=>"Choose access record");
+  fillSelect(document.querySelector('#supplier-portal-revoke-form [name="access_id"]'),data.items||[],x=>x.legal_name+" · "+x.email_normalized+" · "+x.access_state,"Choose access record");
 }
 async function loadSecureWorkbench(){
   const status=document.querySelector("#action-access-status");
