@@ -481,6 +481,120 @@ async function groupPaymentSchedule(principal,groupId){
   return {group_reference:group.group_reference,items:r.rows};
 }
 
+
+async function requireSupplierPrincipal(req){
+  requirePool();
+  const principal=await requireAllsportPrincipal(req,pool,process.env);
+  assertPermission(principal.roles,"supplier:self:read");
+  if(!principal.email)throw Object.assign(new Error("supplier_contact_email_required"),{status:403,code:"SUPPLIER_CONTACT_NOT_LINKED"});
+  const r=await pool.query(
+    `SELECT s.id AS supplier_id,s.legal_name,s.trading_name,s.supplier_type,s.country_code,s.website_url,s.lifecycle_state,
+            spa.access_role,sc.id AS contact_id,sc.contact_name,sc.email_normalized
+       FROM supplier_principal_access spa
+       JOIN suppliers s ON s.id=spa.supplier_id
+       JOIN supplier_contacts sc ON sc.supplier_id=s.id AND sc.principal_id=spa.principal_id
+      WHERE spa.principal_id=$1 AND spa.access_state='ACTIVE'
+        AND (spa.valid_until IS NULL OR spa.valid_until>=CURRENT_DATE)
+        AND s.lifecycle_state='ACTIVE' AND sc.active=true
+        AND lower(sc.email_normalized)=lower($2)
+      LIMIT 1`,
+    [principal.id,principal.email]
+  );
+  if(!r.rowCount)throw Object.assign(new Error("active_supplier_portal_access_not_found"),{status:403,code:"SUPPLIER_ACCESS_DENIED"});
+  return {...principal,...r.rows[0]};
+}
+async function supplierProfile(supplier){
+  return {supplier:{id:supplier.supplier_id,legal_name:supplier.legal_name,trading_name:supplier.trading_name,supplier_type:supplier.supplier_type,country_code:supplier.country_code,website_url:supplier.website_url,lifecycle_state:supplier.lifecycle_state,access_role:supplier.access_role,contact_name:supplier.contact_name,contact_email:supplier.email_normalized}};
+}
+async function supplierEvidence(supplier){
+  const r=await pool.query(
+    `SELECT id,evidence_type,issued_by,issued_at,expires_at,review_state,reviewed_at,created_at
+       FROM supplier_evidence WHERE supplier_id=$1 ORDER BY created_at DESC LIMIT 100`,
+    [supplier.supplier_id]
+  );
+  return {items:r.rows};
+}
+async function supplierRates(supplier){
+  const r=await pool.query(
+    `SELECT id,service_code,service_description,rate_basis,currency_code,unit_rate,minimum_quantity,maximum_quantity,
+            rate_state,valid_from,valid_until,cancellation_terms,updated_at
+       FROM supplier_rate_cards WHERE supplier_id=$1 ORDER BY updated_at DESC LIMIT 100`,
+    [supplier.supplier_id]
+  );
+  return {items:r.rows};
+}
+async function supplierQuoteRequests(supplier){
+  const r=await pool.query(
+    `SELECT id,request_reference,service_scope,travel_start,travel_end,party_size,requested_currency,response_deadline,
+            request_state,non_sensitive_requirements,created_at,updated_at
+       FROM supplier_quote_requests
+      WHERE supplier_id=$1 AND request_state IN ('SENT','RESPONDED','UNDER_REVIEW')
+      ORDER BY response_deadline NULLS LAST,created_at DESC LIMIT 100`,
+    [supplier.supplier_id]
+  );
+  return {items:r.rows};
+}
+async function submitSupplierQuoteResponse(req,supplier,requestIdValue){
+  if(!["SUPPLIER_ADMIN","SALES","GROUPS","TICKETING","OPERATIONS"].includes(supplier.access_role)){
+    throw Object.assign(new Error("supplier_access_role_cannot_submit_quotes"),{status:403,code:"SUPPLIER_ACTION_FORBIDDEN"});
+  }
+  const body=await readBody(req);
+  const requestId=requireUuid(body.request_id,"request_id");
+  const availability=cleanText(body.availability_state,20).toUpperCase();
+  const currency=cleanText(body.response_currency,3).toUpperCase();
+  const validUntil=cleanText(body.valid_until,40)||null;
+  const cancellationTerms=cleanText(body.cancellation_terms,2000)||null;
+  const paymentTerms=cleanText(body.payment_terms,2000)||null;
+  const validAvailability=new Set(["AVAILABLE","LIMITED","ON_REQUEST","UNAVAILABLE"]);
+  if(!validAvailability.has(availability)||! /^[A-Z]{3}$/.test(currency)||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>30){
+    throw Object.assign(new Error("quote_response_fields_invalid"),{status:400,code:"VALIDATION_ERROR"});
+  }
+  let expiry=null;
+  if(validUntil){expiry=new Date(validUntil);if(Number.isNaN(expiry.getTime())||expiry.getTime()<=Date.now())throw Object.assign(new Error("valid_until_must_be_future_date"),{status:400,code:"VALIDATION_ERROR"});}
+  const lines=body.lines.map(line=>{
+    const serviceCode=cleanText(line.service_code,80);
+    const description=cleanText(line.description,500);
+    const quantity=Number(line.quantity);
+    const unitRate=Number(line.unit_rate);
+    const lineCurrency=cleanText(line.currency_code,3).toUpperCase();
+    if(!serviceCode||!description||!Number.isInteger(quantity)||quantity<1||quantity>10000||!Number.isFinite(unitRate)||unitRate<0||lineCurrency!==currency){
+      throw Object.assign(new Error("quote_response_line_invalid"),{status:400,code:"VALIDATION_ERROR"});
+    }
+    return {serviceCode,description,quantity,unitRate,lineTotal:Math.round(unitRate*quantity*100)/100,currency:lineCurrency,taxIncluded:Boolean(line.tax_included),mandatoryExtra:Boolean(line.mandatory_extra)};
+  });
+  const client=await pool.connect();const responseId=crypto.randomUUID();
+  try{
+    await client.query("BEGIN");
+    const request=await client.query(
+      `SELECT id,request_state,response_deadline FROM supplier_quote_requests
+        WHERE id=$1 AND supplier_id=$2 FOR UPDATE`,
+      [requestId,supplier.supplier_id]
+    );
+    if(!request.rowCount||!["SENT","RESPONDED","UNDER_REVIEW"].includes(request.rows[0].request_state)||
+      (request.rows[0].response_deadline&&new Date(request.rows[0].response_deadline).getTime()<Date.now())){
+      throw Object.assign(new Error("supplier_quote_request_not_open"),{status:409,code:"QUOTE_REQUEST_CLOSED"});
+    }
+    const version=await client.query("SELECT COALESCE(MAX(response_version),0)::int+1 AS next_version FROM supplier_quote_responses WHERE request_id=$1",[requestId]);
+    await client.query(
+      `INSERT INTO supplier_quote_responses(id,request_id,response_version,response_currency,response_state,availability_state,valid_until,cancellation_terms,payment_terms,submitted_by_contact_id)
+       VALUES($1,$2,$3,$4,'SUBMITTED',$5,$6,$7,$8,$9)`,
+      [responseId,requestId,version.rows[0].next_version,currency,availability,expiry,cancellationTerms,paymentTerms,supplier.contact_id]
+    );
+    for(const line of lines){
+      await client.query(
+        `INSERT INTO supplier_quote_response_lines(id,response_id,service_code,description,quantity,unit_rate,line_total,currency_code,tax_included,mandatory_extra)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [crypto.randomUUID(),responseId,line.serviceCode,line.description,line.quantity,line.unitRate,line.lineTotal,line.currency,line.taxIncluded,line.mandatoryExtra]
+      );
+    }
+    await client.query("UPDATE supplier_quote_requests SET request_state='RESPONDED',updated_at=now() WHERE id=$1",[requestId]);
+    await audit(client,{actor:supplier.id,action:"supplier.quote_response.submitted",entityType:"supplier_quote_response",entityId:responseId,correlationId:requestIdValue,metadata:{request_id:requestId,line_count:lines.length,availability_state:availability}});
+    await client.query("COMMIT");
+    return {id:responseId,request_id:requestId,response_version:version.rows[0].next_version,response_state:"SUBMITTED",availability_state:availability,response_currency:currency,valid_until:expiry,submitted_at:new Date().toISOString()};
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+  finally{client.release();}
+}
+
 const server=http.createServer(async(req,res)=>{
   const id=requestId(req);
   const url=new URL(req.url||"/","http://allsport.internal");
