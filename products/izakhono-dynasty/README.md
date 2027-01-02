@@ -11,10 +11,12 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - **THE 100 DYNASTIES** is the invitation-only founding-family programme. It is the relationship and qualification layer, not a second software platform. See [the founding programme](./THE-100-DYNASTIES-FOUNDING-PROGRAMME.md).
 - **IZAKHONO DYNASTY** is the core continuity platform and premium implementation service.
 - **LEGACY VOICE** is a complementary, separately governed family-heritage product. It is not required to purchase DYNASTY and does not share customer databases or default access. See [the integration and security boundary](./ECOSYSTEM-INTEGRATION-AND-LEGACY-VOICE-BOUNDARY.md).
-- The initial South African referral and research landscape is documented in [the channel research register](./100-DYNASTIES-SOUTH-AFRICAN-CHANNEL-RESEARCH.md).
-- The market execution sequence and named target roles are in the [founding market playbook](./FOUNDING-MARKET-EXECUTION-PLAYBOOK.md).
+- South African channel research is documented in [the South African channel research register](./100-DYNASTIES-SOUTH-AFRICAN-CHANNEL-RESEARCH.md).
+- The US market and city strategy is in [the United States legacy-family market strategy](./US-LEGACY-FAMILY-MARKET-STRATEGY.md).
+- Named, publicly verified US professional contacts are in the [US first-contact shortlist](./US-FIRST-CONTACT-SHORTLIST.md).
+- The market execution sequence and named South African target roles are in the [founding market playbook](./FOUNDING-MARKET-EXECUTION-PLAYBOOK.md).
 - The customer-facing proposition is in the [founding offer one-pager](./FOUNDING-OFFER-ONE-PAGER.md).
-- Tailored, permission-based first-contact drafts are in [outreach messages](./OUTREACH-MESSAGES-AND-INTRODUCTION-REQUESTS.md).
+- Tailored South African permission-based first-contact drafts are in [outreach messages](./OUTREACH-MESSAGES-AND-INTRODUCTION-REQUESTS.md).
 - The [eight-minute demo narrative and discovery call guide](./DEMO-NARRATIVE-AND-DISCOVERY-CALL.md) standardise sales conversations.
 
 The 100-family target is a programme ambition, not a claim of 100 members or customers.
@@ -70,11 +72,11 @@ node --test products/izakhono-dynasty/src/public-interest.test.mjs
 | Dynasty Executive | USD 75,000 initial implementation hypothesis |
 | Dynasty Family Office | USD 150,000+ bespoke implementation hypothesis |
 
-These are initial implementation/founding-scope hypotheses, not annual subscriptions, published offers or quotes. The proposed paid Family Continuity Diagnostic is separately scoped and currently has a ZAR 75,000–150,000 price-test hypothesis documented in the founding-programme plan. Any recurring annual platform, stewardship, support and recovery service must be priced separately after cost and buyer validation.
+These are initial implementation/founding-scope hypotheses, not annual subscriptions, published offers or quotes. The proposed paid Family Continuity Diagnostic is separately scoped and currently has a ZAR 75,000–150,000 price-test hypothesis documented in the founding-programme plan. The US diagnostic test range is documented separately in the US market strategy. Recurring platform, stewardship, support and recovery services must be priced separately after cost and buyer validation.
 
 ## Pilot success criteria
 
-- 30 qualified target organisations researched.
+- 30 qualified target organisations researched in the initial market.
 - 15 warm introductions or permission-based conversations.
 - 10 decision-maker discovery meetings.
 - 5 written diagnostic scopes requested.
