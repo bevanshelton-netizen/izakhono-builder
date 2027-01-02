@@ -8,7 +8,7 @@ function makeAdapters(overrides={}) {
   fortress:{authenticate:async()=>({id:"sub-1",tenantId:"tenant-1",role:"passenger",authenticated:true,verified:true,correlationId:"req-1"}),authorize:async()=>({decision:"allow"}),audit:async e=>calls.push(["audit",e])},
   nav:{getProviderClearance:async()=>({status:"verified",agreementStatus:"signed",permissions:["iza_ride"],validUntil:future,lastCheckedAt:"2027-01-02T11:59:00.000Z"})},
   identity:{getPassengerIdentity:async()=>({status:"verified"})},
-  database:{ping:async()=>({healthy:true,evidenceRef:"test"}),query:async()=>({rows:[{id:"acct-1",status:"active",identity_status:"verified"}]}),transaction:async fn=>fn({query:async(sql,params)=>{calls.push(["sql",sql,params]);if(sql.includes("select request_hash"))return {rows:[]};if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("insert into ride_trips"))return {rows:[{id:"ride-1",status:"requested",quoted_fare_minor:"5000",currency:"ZAR",requested_at:"2027-01-02T12:00:00Z"}]};return {rows:[]};}})},
+  database:{ping:async()=>({healthy:true,evidenceRef:"test"}),query:async()=>({rows:[{id:"acct-1",status:"active",identity_status:"verified"}]}),transaction:async fn=>fn({query:async(sql,params)=>{calls.push(["sql",sql,params]);if(sql.includes("select request_hash"))return {rows:[]};if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("insert into ride_trips"))return {rows:[{id:"ride-1",status:"requested",quoted_fare_minor:"5000",currency:"ZAR",requested_at:"2027-01-02T12:00:00Z"}]};return {rows:[]};}})},
   routing:{getRoute:async()=>({distanceKm:5,durationMinutes:10})},
   payments:{createIntent:async()=>({}),verifyWebhook:async()=>({valid:false})},
   safety:{createIncident:async()=>({}),notifyOnCall:async()=>({})},notifications:{send:async()=>({})},
@@ -33,7 +33,7 @@ test("driver access derives NAV identity from the stored profile, not request in
  assert.equal(h.status,200);assert.equal((await h.json()).eligible,true);
 });
 test("expired NAV provider blocks driver access",async()=>{
- const a=makeAdapters({database:{transaction:async fn=>fn({query:async sql=>sql.includes("from ride_driver_profiles d")?{rows:[{id:"d",nav_external_id:"NAV-X",verification_status:"expired",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:"2027-12-31",last_checked_at:"2027-01-02T11:59:00.000Z"}]}:{rows:[]}})}});
+ const a=makeAdapters({nav:{getProviderClearance:async()=>({status:"expired",agreementStatus:"signed",permissions:["iza_ride"],validUntil:"2027-12-31",lastCheckedAt:"2027-01-02T11:59:00.000Z"})},database:{transaction:async fn=>fn({query:async sql=>sql.includes("from ride_driver_profiles d")?{rows:[{id:"d",nav_external_id:"NAV-X",verification_status:"expired",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:"2027-12-31",last_checked_at:"2027-01-02T11:59:00.000Z"}]}:{rows:[]}})}});
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/driver/access",{}));
  assert.equal(h.status,403);
 });
