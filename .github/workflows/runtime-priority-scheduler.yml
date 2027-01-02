@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'autonomy/runtime-fleet-capacity.mjs'\n      - 'autonomy/runtime-fleet-capacity.test.mjs'\n      - 'infra/runtime-fabric/RUNTIME-FLEET-CAPACITY.md'\n      - 'autonomy/runtime-capacity-attestation.mjs'\n      - 'autonomy/runtime-capacity-attestation.test.mjs'\n      - 'infra/runtime-fabric/RUNTIME-CAPACITY-ATTESTATION.md'\n      - 'autonomy/priority-scheduler.mjs'
+      - 'autonomy/runtime-inventory-snapshot.mjs'\n      - 'autonomy/runtime-inventory-snapshot.test.mjs'\n      - 'autonomy/runtime-fleet-capacity.mjs'\n      - 'autonomy/runtime-fleet-capacity.test.mjs'\n      - 'infra/runtime-fabric/RUNTIME-FLEET-CAPACITY.md'\n      - 'autonomy/runtime-capacity-attestation.mjs'\n      - 'autonomy/runtime-capacity-attestation.test.mjs'\n      - 'infra/runtime-fabric/RUNTIME-CAPACITY-ATTESTATION.md'\n      - 'autonomy/priority-scheduler.mjs'
       - 'autonomy/priority-scheduler.test.mjs'
       - '.github/workflows/runtime-priority-scheduler.yml'
   push:
@@ -28,7 +28,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate capacity attestation syntax\n        run: node --check autonomy/runtime-capacity-attestation.mjs\n      - name: Test signed capacity attestation\n        run: node autonomy/runtime-capacity-attestation.test.mjs\n      - name: Validate fleet capacity aggregation syntax\n        run: node --check autonomy/runtime-fleet-capacity.mjs\n      - name: Test fleet capacity aggregation\n        run: node autonomy/runtime-fleet-capacity.test.mjs\n      - name: Validate scheduler syntax
+      - name: Validate capacity attestation syntax\n        run: node --check autonomy/runtime-capacity-attestation.mjs\n      - name: Test signed capacity attestation\n        run: node autonomy/runtime-capacity-attestation.test.mjs\n      - name: Validate signed inventory snapshot syntax\n        run: node --check autonomy/runtime-inventory-snapshot.mjs\n      - name: Test signed inventory snapshot\n        run: node autonomy/runtime-inventory-snapshot.test.mjs\n      - name: Validate fleet capacity aggregation syntax\n        run: node --check autonomy/runtime-fleet-capacity.mjs\n      - name: Test fleet capacity aggregation\n        run: node autonomy/runtime-fleet-capacity.test.mjs\n      - name: Validate scheduler syntax
         run: node --check autonomy/priority-scheduler.mjs
       - name: Test owner and control-plane reservations
         run: node autonomy/priority-scheduler.test.mjs
