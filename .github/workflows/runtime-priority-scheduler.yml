@@ -1,0 +1,34 @@
+name: IZAKHONO Runtime Priority Scheduler Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'autonomy/priority-scheduler.mjs'
+      - 'autonomy/priority-scheduler.test.mjs'
+      - '.github/workflows/runtime-priority-scheduler.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'autonomy/priority-scheduler.mjs'
+      - 'autonomy/priority-scheduler.test.mjs'
+      - '.github/workflows/runtime-priority-scheduler.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  priority-scheduler:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate scheduler syntax
+        run: node --check autonomy/priority-scheduler.mjs
+      - name: Test owner and control-plane reservations
+        run: node autonomy/priority-scheduler.test.mjs
