@@ -20,8 +20,8 @@ function json(data, status = 200) {
   });
 }
 function allowed(req) {
-  const forwarded = req.headers.get("x-izakhono-client-ip") || req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for");
-  const ip = clean(forwarded || "unknown", 80);
+  const trustedEdgeIp = req.headers.get("cf-connecting-ip");
+  const ip = clean(trustedEdgeIp || "shared-unknown", 80);
   const now = Date.now();
   const active = (buckets.get(ip) || []).filter((time) => now - time < WINDOW_MS);
   if (active.length >= LIMIT) {
@@ -48,17 +48,48 @@ async function ensureTable(db) {
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
 }
+
+async function readJsonLimited(req, maxBytes) {
+  if (!req.body) throw new Error("missing-body");
+  const reader = req.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      const error = new Error("body-too-large");
+      error.code = "BODY_TOO_LARGE";
+      throw error;
+    }
+    chunks.push(part.value);
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(joined));
+}
+
 function validEmail(value) {
   return value.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
   if (url.pathname === "/api/public/dynasty-interest") {
     if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
+    const origin = req.headers.get("origin");
+    if (origin) { try { if (new URL(origin).origin !== url.origin) return json({ ok: false, error: "Cross-origin request rejected." }, 403); } catch { return json({ ok: false, error: "Invalid origin." }, 403); } }
+    if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) return json({ ok: false, error: "Expected JSON." }, 415);
     if (!allowed(req)) return json({ ok: false, error: "Please try again later." }, 429);
     const length = Number(req.headers.get("content-length") || 0);
     if (length > 8000) return json({ ok: false, error: "Request is too large." }, 413);
     let input;
-    try { input = await req.json(); } catch { return json({ ok: false, error: "Expected JSON." }, 400); }
+    try { input = await readJsonLimited(req, 8000); }
+    catch (error) { return json({ ok: false, error: error?.code === "BODY_TOO_LARGE" ? "Request is too large." : "Expected valid JSON." }, error?.code === "BODY_TOO_LARGE" ? 413 : 400); }
     if (clean(input.website, 160)) return json({ ok: true }, 202);
     if (input.consent !== true) return json({ ok: false, error: "Please accept the privacy notice before submitting." }, 400);
 
