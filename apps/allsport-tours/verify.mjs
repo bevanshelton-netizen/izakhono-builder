@@ -66,7 +66,7 @@ assert.match(operationsHtml, /PAYMENTS DISABLED/);
 assert.match(operationsHtml, /customer\.html/);
 assert.match(operationsHtml, /partner\.html/);
 assert.match(operationsCss, /@media\(max-width:760px\)/);
-assert.match(operationsJs, /IntersectionObserver/);
+assert.match(operationsJs, /IntersectionObserver/);\nassert.match(operationsJs, /api\\/v1\\/ops\\/overview/);\nassert.match(operationsHtml, /data-metric="active_groups"/);
 assert.match(customerHtml, /Customer access will open after IZAKHONO FORTRESS identity/);
 assert.match(customerHtml, /passport, visa, insurance/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
