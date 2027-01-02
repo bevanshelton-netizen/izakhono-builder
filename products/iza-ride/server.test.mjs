@@ -19,7 +19,7 @@ test("owned Node HTTP adapter serves only the explicit PWA asset allowlist",asyn
  const server=createIzaRideServer({adapters:adapters()});server.listen(0,"127.0.0.1");await once(server,"listening");
  try{
   const base="http://127.0.0.1:"+server.address().port;
-  const home=await fetch(base+"/");assert.equal(home.status,200);assert.match(await home.text(),/IZA RIDE/);
+  const home=await fetch(base+"/");assert.equal(home.status,200);assert.match(await home.text(),/IZA RIDE/);assert.match(home.headers.get("permissions-policy"),/geolocation=\(self\)/);assert.match(home.headers.get("content-security-policy"),/default-src 'self'/);
   const hidden=await fetch(base+"/src/http-api.mjs");assert.equal(hidden.status,404);
   const health=await fetch(base+"/api/health");assert.equal(health.status,200);const data=await health.json();assert.equal(data.production_verified,false);
  }finally{server.close();}
