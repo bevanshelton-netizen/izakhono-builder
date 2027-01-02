@@ -11,6 +11,8 @@ INSERT INTO principal_roles (principal_id, role_id)
 SELECT '31000000-0000-4000-8000-000000000001', id FROM app_roles WHERE role_key = 'OWNER';
 INSERT INTO principal_roles (principal_id, role_id)
 SELECT '31000000-0000-4000-8000-000000000002', id FROM app_roles WHERE role_key = 'CUSTOMER';
+INSERT INTO principal_roles (principal_id, role_id)
+SELECT '31000000-0000-4000-8000-000000000003', id FROM app_roles WHERE role_key = 'CUSTOMER';
 
 INSERT INTO customer_consents (
  id, principal_id, purpose_key, consent_state, privacy_notice_version, capture_source
@@ -27,6 +29,19 @@ INSERT INTO customer_consents (
  '31000000-0000-4000-8000-000000000003',
  'GROUP_SHARING','GRANTED','privacy-v1','CUSTOMER_PORTAL'
 );
+
+DO $accept$
+BEGIN
+  BEGIN
+    UPDATE customer_consents
+    SET consent_state = 'WITHDRAWN', withdrawn_at = now()
+    WHERE id = '32000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'Expected consent history mutation to be rejected';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END;
+$accept$;
 
 INSERT INTO trip_groups (
  id, group_reference, group_name, organiser_principal_id, target_size
