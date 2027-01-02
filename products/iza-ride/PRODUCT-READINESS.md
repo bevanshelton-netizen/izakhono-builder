@@ -14,7 +14,7 @@
 ### Server API
 - FORTRESS-authorized quote, booking, participant-scoped ride read and controlled trip transition routes.
 - Driver and fleet access checks; driver availability and location updates.
-- NAV-authoritative provider gates for drivers and fleets: live provider-ID match, provider type, identity verification, active compliance, explicit non-suspension, signed agreement/evidence references, iza_ride permission and five-minute freshness are checked before provider actions and dispatch eligibility.
+- NAV-authoritative provider gates for drivers and fleets: exact tenant-ID and provider-ID match, provider type, identity verification, active compliance, explicit non-suspension, signed agreement/evidence references, iza_ride permission and five-minute freshness are checked before provider actions and dispatch eligibility.
 - Fleet compliance and operations dispatch queue reads.
 - iKhokha payment-intent creation, signed webhook verification/application, idempotent payment-event handling and gross/refund ledger entries.
 - Idempotent SOS action and incident persistence. The API reports responseStaffed=false; it does not claim human acknowledgement or staffed emergency response.
