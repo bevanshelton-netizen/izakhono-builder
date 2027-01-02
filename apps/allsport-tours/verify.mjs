@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [html, css, js, profileText, projectText, schema, apiContract] = await Promise.all([
+const [html, css, js, profileText, projectText, schema, supplierSchema, apiContract, operationsSpec, supplierSpec] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
   read("./app.js"),
   read("../../products/allsport-tours/site-profile.json"),
   read("../../products/allsport-tours/project.json"),
   read("../../products/allsport-tours/migrations/001_core.sql"),
-  read("../../products/allsport-tours/API-CONTRACT.md")
+  read("../../products/allsport-tours/migrations/002_supplier_operations.sql"),
+  read("../../products/allsport-tours/API-CONTRACT.md"),
+  read("../../products/allsport-tours/OPERATIONS-WORKSPACE.md"),
+  read("../../products/allsport-tours/SUPPLIER-MANAGEMENT.md")
 ]);
 const profile = JSON.parse(profileText);
 const project = JSON.parse(projectText);
@@ -45,5 +48,14 @@ assert.match(schema, /provider text NOT NULL DEFAULT 'IKHOKHA'/);
 assert.match(schema, /encrypted boolean NOT NULL DEFAULT true CHECK \(encrypted = true\)/);
 assert.match(apiContract, /Contract state:\*\* design baseline/);
 assert.match(apiContract, /Payment routes — disabled until acceptance/);
+assert.match(supplierSchema, /CREATE TABLE supplier_quote_requests/);
+assert.match(supplierSchema, /CREATE TABLE supplier_rate_cards/);
+assert.match(supplierSchema, /allsport_validate_supplier_transition/);
+assert.match(supplierSchema, /supplier_approval_owner_guard/);
+assert.match(supplierSchema, /lifecycle_change_reason/);
+assert.match(operationsSpec, /server-side least-privilege checks/);
+assert.match(operationsSpec, /ten release gates/);
+assert.match(supplierSpec, /written ticket\/hospitality rights/);
+assert.match(supplierSpec, /Supplier appointment never means/);
 
 console.log("ALLSPORT TOURS static preview checks passed.");
