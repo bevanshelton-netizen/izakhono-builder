@@ -1,3 +1,5 @@
+import { createPublicKey, verify as verifySignature } from 'node:crypto';
+
 export const PROVISIONING_STATES = Object.freeze([
   'PLANNED',
   'PAYMENT_VERIFIED',
@@ -49,11 +51,12 @@ export function retryDelay(attempt) {
   return RETRY_DELAYS_MS[index];
 }
 
-export function newProvisioningRecord({ id, customerId = null, domain, idempotencyKey }) {
-  if (!id || !domain || !idempotencyKey) throw new Error('id, domain and idempotencyKey are required');
+export function newProvisioningRecord({ id, tenantId, customerId = null, domain, idempotencyKey }) {
+  if (!id || !tenantId || !domain || !idempotencyKey) throw new Error('id, tenantId, domain and idempotencyKey are required');
   const now = new Date().toISOString();
   return {
     id,
+    tenant_id: tenantId,
     customer_id: customerId,
     domain: String(domain).toLowerCase(),
     idempotency_key: idempotencyKey,
@@ -68,7 +71,68 @@ export function newProvisioningRecord({ id, customerId = null, domain, idempoten
   };
 }
 
+const liveAuthorizationTokens = new WeakMap();
+
+export function createLiveEvidenceAuthorizer({ fortressPublicKey, expectedIssuer = 'fortress-evidence-registry', clock = () => new Date() } = {}) {
+  if (!fortressPublicKey) throw new TypeError('A pinned FORTRESS public verification key is required');
+  const publicKey = fortressPublicKey?.type === 'public' ? fortressPublicKey : createPublicKey(fortressPublicKey);
+  return async function authorizeLiveEvidence(record, evidence, proof) {
+    assertLiveEvidence(evidence);
+    if (!record?.id || !record?.domain) throw new Error('A provisioning record is required for evidence authorization');
+    const payload = proof?.payload;
+    if (!payload || typeof proof.signature !== 'string') throw new Error('A signed FORTRESS acceptance proof is required');
+    const domain = String(record.domain).toLowerCase();
+    if (payload.version !== 1 || payload.issuer !== expectedIssuer
+      || payload.tenantId !== record.tenant_id
+      || payload.provisioningId !== record.id
+      || String(payload.domain || '').toLowerCase() !== domain
+      || !Number.isFinite(Date.parse(payload.issuedAt))
+      || !Number.isFinite(Date.parse(payload.expiresAt))
+      || Date.parse(payload.issuedAt) > clock().getTime()
+      || Date.parse(payload.expiresAt) <= clock().getTime()) {
+      throw new Error('FORTRESS proof is expired, not yet valid or scope mismatched');
+    }
+    const signedBytes = Buffer.from(JSON.stringify(payload));
+    const signature = Buffer.from(proof.signature, 'base64');
+    if (!signature.length || !verifySignature(null, signedBytes, publicKey, signature)) {
+      throw new Error('FORTRESS acceptance proof signature is invalid');
+    }
+    for (const channel of ACCEPTANCE_CHANNELS) {
+      const proofItem = payload.evidence?.[channel];
+      const evidenceItem = evidence[channel];
+      if (!proofItem || proofItem.evidenceRef !== evidenceItem.evidenceRef
+        || proofItem.verifiedAt !== evidenceItem.verifiedAt) {
+        throw new Error(`FORTRESS proof does not bind the supplied ${channel} evidence`);
+      }
+    }
+    const token = Object.freeze({});
+    liveAuthorizationTokens.set(token, Object.freeze({
+      tenantId: record.tenant_id,
+      provisioningId: record.id,
+      domain,
+      evidence: Object.freeze(Object.fromEntries(ACCEPTANCE_CHANNELS.map(channel => [
+        channel, Object.freeze({ ...evidence[channel] })
+      ])))
+    }));
+    return token;
+  };
+}
+
 export function transition(record, next, metadata = {}) {
+  if (next === 'LIVE') {
+    const authorization = metadata.evidenceAuthorization;
+    const authorized = authorization && liveAuthorizationTokens.get(authorization);
+    if (!authorized || authorized.tenantId !== record.tenant_id || authorized.provisioningId !== record.id
+      || authorized.domain !== String(record.domain).toLowerCase()) {
+      throw new Error('LIVE requires authoritative FORTRESS evidence authorization for this provisioning record');
+    }
+    assertLiveEvidence(metadata.evidence);
+    for (const channel of ACCEPTANCE_CHANNELS) {
+      if (metadata.evidence[channel].evidenceRef !== authorized.evidence[channel].evidenceRef) {
+        throw new Error('LIVE evidence does not match the authoritative authorization');
+      }
+    }
+  }
   if (!canEnter(record.state, next)) {
     throw new Error(`Invalid provisioning transition: ${record.state} -> ${next}`);
   }
@@ -97,8 +161,18 @@ export function recordAttempt(record) {
   };
 }
 
+const ACCEPTANCE_CHANNELS = Object.freeze(['https', 'dns', 'content', 'mail']);
+
 export function acceptanceComplete(evidence = {}) {
-  return evidence.https === true && evidence.dns === true && evidence.content === true && evidence.mail === true;
+  const refs = [];
+  for (const channel of ACCEPTANCE_CHANNELS) {
+    const item = evidence[channel];
+    if (!item || item.verified !== true) return false;
+    if (typeof item.evidenceRef !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{2,159}$/.test(item.evidenceRef)) return false;
+    if (typeof item.verifiedAt !== 'string' || !Number.isFinite(Date.parse(item.verifiedAt))) return false;
+    refs.push(item.evidenceRef);
+  }
+  return new Set(refs).size === ACCEPTANCE_CHANNELS.length;
 }
 
 export function assertLiveEvidence(evidence = {}) {
