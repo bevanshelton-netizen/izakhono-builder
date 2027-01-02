@@ -21,6 +21,8 @@ This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAK
 - `GET /api/v1/customer/groups` and `GET /api/v1/groups/:id/summary|contributions|payment-schedule` — membership and organiser checks; organisers see group totals, members see only their own ledger entries.
 - `POST /api/v1/ops/suppliers/:id/transition` — lifecycle change with reason and DB trigger validation.
 - `POST /api/v1/ops/suppliers/:id/approvals` — OWNER-only, accepted-evidence-backed scoped approval.
+- `GET/POST /api/v1/ops/suppliers/:id/portal-access` — OWNER-only supplier login grant management.
+- `POST /api/v1/ops/supplier-portal-access/:id/revoke` — OWNER-only revocation with reason.
 - `POST /api/v1/ops/ticket-rights/:id/review` — reviewer/owner ticket-rights decision.
 - `POST /api/v1/ops/packages/:id/gates/:gate_key` — gate-specific reviewer update.
 - `POST /api/v1/ops/packages/:id/release` — OWNER-only bookable release subject to all ten DB gates.
