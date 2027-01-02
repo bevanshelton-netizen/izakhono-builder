@@ -25,7 +25,7 @@ self.addEventListener("fetch",event=>{
   const request=event.request;
   if(request.method!=="GET")return;
   const url=new URL(request.url);
-  if(url.origin!==self.location.origin||url.pathname.includes("/api/"))return;
+  if(url.origin!==self.location.origin||url.pathname.includes("/api/")||url.pathname.startsWith("/auth/"))return;
   const shellUrl=new URL("./",self.registration.scope);
   if(!url.href.startsWith(shellUrl.href))return;
   if(request.mode==="navigate"){
