@@ -482,6 +482,48 @@ const server=http.createServer(async(req,res)=>{
       const principal=await authenticate(req,"dashboard:read");
       return send(res,200,{ok:true,principal:{id:principal.id,display_name:principal.displayName,roles:principal.roles,fortress_role:principal.fortressRole}},id);
     }
+    if(req.method==="GET"&&url.pathname==="/api/v1/customer/profile"){
+      const principal=await authenticate(req,"customer:self:read");
+      return send(res,200,{ok:true,profile:{id:principal.id,display_name:principal.displayName,email:principal.email}},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/customer/enquiries"){
+      const principal=await authenticate(req,"customer:self:read");
+      return send(res,200,{ok:true,...await customerEnquiries(principal)},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/customer/bookings"){
+      const principal=await authenticate(req,"customer:self:read");
+      return send(res,200,{ok:true,...await customerBookings(principal)},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/customer/consents"){
+      const principal=await authenticate(req,"customer:self:read");
+      return send(res,200,{ok:true,...await customerConsents(principal)},id);
+    }
+    const customerItineraryMatch=url.pathname.match(/^\/api\/v1\/customer\/bookings\/([0-9a-f-]{36})\/itinerary$/i);
+    if(req.method==="GET"&&customerItineraryMatch){
+      const principal=await authenticate(req,"customer:self:read");
+      return send(res,200,{ok:true,itinerary:await customerItinerary(principal,customerItineraryMatch[1])},id);
+    }
+    const customerReadinessMatch=url.pathname.match(/^\/api\/v1\/customer\/bookings\/([0-9a-f-]{36})\/readiness$/i);
+    if(req.method==="GET"&&customerReadinessMatch){
+      const principal=await authenticate(req,"customer:self:read");
+      return send(res,200,{ok:true,...await customerReadiness(principal,customerReadinessMatch[1])},id);
+    }
+    const groupSummaryMatch=url.pathname.match(/^\/api\/v1\/groups\/([0-9a-f-]{36})\/summary$/i);
+    if(req.method==="GET"&&groupSummaryMatch){
+      const principal=await authenticateAny(req,["group:self:read","customer:self:read"]);
+      const group=await groupAccess(principal,groupSummaryMatch[1]);
+      return send(res,200,{ok:true,group:{id:group.id,group_reference:group.group_reference,group_name:group.group_name,target_size:group.target_size,group_state:group.group_state,joined_members:group.joined_members,is_organiser:group.is_organiser}},id);
+    }
+    const groupContributionsMatch=url.pathname.match(/^\/api\/v1\/groups\/([0-9a-f-]{36})\/contributions$/i);
+    if(req.method==="GET"&&groupContributionsMatch){
+      const principal=await authenticateAny(req,["group:self:read","customer:self:read"]);
+      return send(res,200,{ok:true,...await groupContributions(principal,groupContributionsMatch[1])},id);
+    }
+    const groupScheduleMatch=url.pathname.match(/^\/api\/v1\/groups\/([0-9a-f-]{36})\/payment-schedule$/i);
+    if(req.method==="GET"&&groupScheduleMatch){
+      const principal=await authenticateAny(req,["group:self:read","customer:self:read"]);
+      return send(res,200,{ok:true,...await groupPaymentSchedule(principal,groupScheduleMatch[1])},id);
+    }
     if(req.method==="GET"&&url.pathname==="/api/v1/ops/overview"){
       const principal=await authenticate(req,"dashboard:read");
       const metrics=await overview();
