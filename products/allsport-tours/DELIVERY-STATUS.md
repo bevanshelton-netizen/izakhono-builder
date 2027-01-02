@@ -1,11 +1,15 @@
 # ALLSPORT TOURS — Delivery Status
 
-**Last updated:** 2027-01-01  
-**Current status:** BUILT SOURCE PREVIEW + DATABASE DESIGN — MIGRATIONS 001–003 VALIDATED IN CI
+**Last updated:** 2027-01-02  
+**Current status:** PREMIUM PUBLIC EXPERIENCE + OPERATIONS/CUSTOMER/SUPPLIER INTERFACE PREVIEWS — VALIDATION PENDING
 
 ## Evidence recorded
 - Product and delivery specification committed.
-- Responsive public pre-launch site source added under apps/allsport-tours.
+- Premium responsive public experience built with a bespoke navy/champagne visual system, editorial typography, original CSS destination/stadium artwork and mobile navigation.
+- Added private in-browser journey brief builder; it does not transmit or persist visitor details and cannot create a booking.
+- Added Operations Centre interface preview with lifecycle, supplier, costing, approvals, GroupPay, traveller readiness, safety and compliance modules. Live metrics remain blank until authenticated data is connected.
+- Added separate customer and supplier workspace previews with clear FORTRESS/onboarding activation boundaries.
+- Added shared brand mark asset, responsive portal styling, reduced-motion support and interface documentation.
 - Brand, collection, sport and content guardrails recorded in site-profile.json.
 - IZAKHONO-owned service intent and evidence-gated delivery policy recorded in project.json.
 - PostgreSQL core schema drafted, including supplier evidence, ticket rights, package release gates, quotes, groups, contribution ledger, iKhokha transaction records, traveller-document references and audit events.
@@ -19,8 +23,9 @@
 - Group invitations are bound to an active principal matching the invited email and require recorded group-sharing consent.
 - Database trigger requires ten release gates and a recorded OWNER-role approval before a package can become BOOKABLE; bookable gates cannot be weakened without withdrawing the package.
 - Versioned API contract and data/access model documented.
-- Static source validation workflow passed on the first public-site foundation PR.
+- Static source validation workflow passed on the first public-site foundation PR; expanded premium-interface acceptance suite is pending CI.
 - Customer payment, customer-account activation and bookable inventory remain disabled.
+- Customer, supplier and Operations Centre pages are interface previews only; no FORTRESS login, live records or write actions are exposed.
 - PR #1208 merged after all source, PostgreSQL migration, full Builder CI, NODE01 architecture, application manifest, audit and independence checks passed.
 
 ## Not yet evidenced
