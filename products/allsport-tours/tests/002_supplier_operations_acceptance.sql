@@ -13,7 +13,7 @@ SELECT '21000000-0000-4000-8000-000000000001', id FROM app_roles WHERE role_key 
 INSERT INTO principal_roles (principal_id, role_id)
 SELECT '21000000-0000-4000-8000-000000000002', id FROM app_roles WHERE role_key = 'SUPPLIER_REVIEWER';
 
-DO $
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO suppliers (id, legal_name, supplier_type, country_code, lifecycle_state)
@@ -23,7 +23,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$test$;
 
 INSERT INTO suppliers (id, legal_name, supplier_type, country_code)
 VALUES ('22000000-0000-4000-8000-000000000001','Example Travel Services (CI)','DMC','ZA');
@@ -63,7 +63,7 @@ UPDATE suppliers SET lifecycle_state = 'VERIFIED', lifecycle_change_reason = 'Ac
 WHERE id = '22000000-0000-4000-8000-000000000001';
 
 
-DO $
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO supplier_approvals (
@@ -81,7 +81,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$test$;
 
 INSERT INTO supplier_approvals (
  id, supplier_id, service_scope, territory_country_code, approval_state,
