@@ -1,6 +1,6 @@
 # IZA RIDE PostgreSQL runtime setup
 
-1. Apply migrations 0001–0006 as the IZAKHONO database migration owner.
+1. Apply migrations 0001–0007 as the IZAKHONO database migration owner.
 2. Run create-app-role.sql as the PostgreSQL administrator.
 3. Configure the iza_ride_app password or certificate authentication through the IZAKHONO secret store. Do not commit a connection string or password.
 4. Inject the private PostgreSQL connection string and TLS settings into the HOST/NODE runtime.
