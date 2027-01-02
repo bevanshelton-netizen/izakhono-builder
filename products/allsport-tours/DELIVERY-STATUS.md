@@ -1,7 +1,7 @@
 # ALLSPORT TOURS — Delivery Status
 
 **Last updated:** 2027-01-01  
-**Current status:** BUILT SOURCE PREVIEW + DATABASE DESIGN — SUPPLIER OPERATIONS VALIDATION IN CI
+**Current status:** BUILT SOURCE PREVIEW + DATABASE DESIGN — MIGRATIONS 001–003 VALIDATED IN CI
 
 ## Evidence recorded
 - Product and delivery specification committed.
@@ -21,9 +21,10 @@
 - Versioned API contract and data/access model documented.
 - Static source validation workflow passed on the first public-site foundation PR.
 - Customer payment, customer-account activation and bookable inventory remain disabled.
+- PR #1208 merged after all source, PostgreSQL migration, full Builder CI, NODE01 architecture, application manifest, audit and independence checks passed.
 
 ## Not yet evidenced
-- PostgreSQL migration 003 and customer/GroupPay acceptance tests are pending the new CI run; migrations 001 and 002 have passed ephemeral PostgreSQL 15 acceptance.
+- PostgreSQL migrations 001–003 and their package-release, supplier, customer and GroupPay acceptance suites have passed against disposable PostgreSQL 15 in CI.
 - Migration applied through IZAKHONO migration runner.
 - FORTRESS-backed owner bootstrap and role grants provisioned.
 - Native Builder registration/build execution for this application.
