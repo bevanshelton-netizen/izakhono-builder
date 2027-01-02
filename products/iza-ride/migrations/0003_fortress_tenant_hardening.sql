@@ -38,7 +38,7 @@ END $$;
 
 -- Audit actor identity must be the actor bound by the trusted FORTRESS adapter.
 CREATE OR REPLACE FUNCTION ride_enforce_audit_context()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   trusted_actor text;
 BEGIN
@@ -48,7 +48,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS ride_audit_actor_context ON ride_audit_events;
 CREATE TRIGGER ride_audit_actor_context
   BEFORE INSERT ON ride_audit_events
