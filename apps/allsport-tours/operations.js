@@ -103,6 +103,11 @@ async function refreshPackageOptions(){
   fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");
   fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
 }
+
+async function refreshSupplierPortalAccess(){
+  const data=await apiRequest("/api/v1/ops/supplier-portal-access");
+  fillSelect(document.querySelector('#supplier-portal-revoke-form [name="access_id"]'),data.items||[],x=>x.legal_name+" · "+x.email_normalized+" · "+x.access_state,x=>"Choose access record");
+}
 async function loadSecureWorkbench(){
   const status=document.querySelector("#action-access-status");
   try{
@@ -122,6 +127,7 @@ async function loadSecureWorkbench(){
     if(owner||admin||supplierReviewer){
       try{await refreshSupplierOptions()}catch(error){if(status)status.textContent="SUPPLIER DATA UNAVAILABLE · "+error.code}
     }
+    if(owner){try{await refreshSupplierPortalAccess()}catch(error){if(status)status.textContent="SUPPLIER ACCESS DATA UNAVAILABLE · "+error.code}}
     if(owner||admin||supplierReviewer||finance||roles.includes("TRAVEL_CONSULTANT")){
       try{await refreshPackageOptions()}catch(error){if(status)status.textContent="PACKAGE DATA UNAVAILABLE · "+error.code}
     }
@@ -175,7 +181,7 @@ loadSecureWorkbench();
 
 bindActionForm("supplier-portal-grant-form",data=>"/api/v1/ops/suppliers/"+encodeURIComponent(data.supplier_id)+"/portal-access",data=>({
   principal_id:data.principal_id,access_role:data.access_role,valid_until:data.valid_until
-}),async()=>{await refreshSupplierOptions();});
+}),async()=>{await refreshSupplierOptions();await refreshSupplierPortalAccess();});
 bindActionForm("supplier-portal-revoke-form",data=>"/api/v1/ops/supplier-portal-access/"+encodeURIComponent(data.access_id)+"/revoke",data=>({
   reason:data.reason
 }),async()=>{});
