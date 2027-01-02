@@ -27,7 +27,6 @@ BEGIN
     RAISE EXCEPTION 'IZA_RIDE_SCHEMA_CHAIN_INCOMPLETE: ride class migration missing';
   END IF;
 
-    EXISTS(SELECT 1 FROM pg_constraint WHERE conname='ride_payments_tenant_id_id_key');
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_fleets_tenant_nav_provider_fk')
      OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_driver_profiles_tenant_nav_provider_fk')
      OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ride_ledger_entries_tenant_payment_fkey')
