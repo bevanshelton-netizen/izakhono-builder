@@ -1,0 +1,33 @@
+name: IZAKHONO Software NODE Authenticated Heartbeat CI
+
+on:
+  pull_request:
+    paths:
+      - 'autonomy/software-node.mjs'
+      - 'autonomy/software-node.test.mjs'
+      - 'autonomy/node-registry.mjs'
+      - '.github/workflows/software-node-auth-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'autonomy/software-node.mjs'
+      - 'autonomy/software-node.test.mjs'
+      - 'autonomy/node-registry.mjs'
+      - '.github/workflows/software-node-auth-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  authenticated-heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test signed NODE software heartbeat and registry acceptance
+        run: node autonomy/software-node.test.mjs
+      - name: Test registry signature and freshness policy
+        run: node autonomy/node-registry.test.mjs
