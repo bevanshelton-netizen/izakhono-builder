@@ -35,7 +35,7 @@
 4. Complete route/ETA and live location streaming integration, including privacy retention and access policy.
 5. Verify live iKhokha merchant binding, payment-link round trip, signed webhook, refunds, settlement and reconciliation. No real-money transaction is claimed.
 6. Staff the safety escalation path, verify acknowledgement channels and test incident handling. SOS database recording alone is not emergency response.
-7. Apply migrations 0001–0006 to IZAKHONO-owned staging PostgreSQL; verify backup/restore, tenant isolation, idempotency, load, monitoring and rollback.
+7. Apply migrations 0001–0007 to IZAKHONO-owned staging PostgreSQL; verify backup/restore, tenant isolation, idempotency, load, monitoring and rollback.
 8. Complete South African transport-law, operating-licence, driver permit, vehicle roadworthiness, insurance, POPIA and consumer-pricing review for the Rustenburg pilot.
 9. Mount the server on the owned HOST/NODE runtime, verify exact artifact and service bindings, and complete independent release acceptance before public access.
 
