@@ -45,3 +45,7 @@ Rustenburg is the proposed pilot area, subject to regulatory readiness and confi
 9. Verify owned-runtime DNS, TLS, monitoring, alerting and rollback.
 
 A generated UI, passing unit tests or a preview URL is not proof of production readiness.
+
+## Server API
+
+The authenticated server handler is implemented in `src/http-api.mjs`. It requires FORTRESS, NAV, identity, PostgreSQL, routing, payment, safety, notification and fare/dispatch configuration adapters. Tenant and actor context are transaction-local and server-derived. Migration 0004 strengthens NAV provider foreign-key isolation across tenants. The handler must be mounted on IZAKHONO-owned HOST/NODE only after real adapter binding and independent release verification.
