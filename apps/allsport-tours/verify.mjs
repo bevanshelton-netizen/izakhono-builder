@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [html, css, js, operationsHtml, operationsCss, customerHtml, partnerHtml, portalCss, profileText, projectText, schema, supplierSchema, customerSchema, apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec] = await Promise.all([
+const [html, css, js, operationsHtml, operationsCss, operationsJs, customerHtml, partnerHtml, portalCss, brandMark, profileText, projectText, schema, supplierSchema, customerSchema, apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
   read("./app.js"),
@@ -46,12 +46,12 @@ assert.match(js, /navigator\.clipboard\.writeText/);
 assert.match(js, /This is a non-binding planning brief only/);
 assert.match(operationsHtml, /OPERATIONS CENTRE/);
 assert.match(operationsHtml, /DESIGN PREVIEW · NO LIVE DATA/);
-assert.match(operationsHtml, /FORTRESS identity integration pending/);
+assert.match(operationsHtml, /Identity integration pending/);
 assert.match(operationsHtml, /PAYMENTS DISABLED/);
-assert.match(operationsCss, /@media\(max-width:760px\)/);
+assert.match(operationsCss, /@media\(max-width:760px\)/);\nassert.match(operationsJs, /IntersectionObserver/);\nassert.match(brandMark, /<svg/);
 assert.match(customerHtml, /Customer access will open after IZAKHONO FORTRESS identity/);
 assert.match(partnerHtml, /does not create a supplier account or appoint a partner/);
-assert.match(portalCss, /@media\\(max-width:700px\\)/);
+assert.match(portalCss, /@media\(max-width:700px\)/);
 assert.deepEqual(profile.collections, ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"]);
 assert.equal(profile.launch_state, "PRE_LAUNCH_PREVIEW");
 assert.equal(project.runtime.target, "IZAKHONO HOST");
