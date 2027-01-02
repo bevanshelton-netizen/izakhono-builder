@@ -33,32 +33,34 @@ CREATE TABLE supplier_principal_access (
 CREATE FUNCTION allsport_validate_supplier_portal_grant() RETURNS trigger
 LANGUAGE plpgsql AS $supplier_portal_guard$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM principal_roles pr
-    JOIN app_roles r ON r.id=pr.role_id AND r.role_key='OWNER'
-    WHERE pr.principal_id=NEW.granted_by
-  ) THEN
-    RAISE EXCEPTION 'Supplier portal access must be granted by an ALLSPORT OWNER'
-      USING ERRCODE='check_violation';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM principal_roles pr
-    JOIN app_roles r ON r.id=pr.role_id AND r.role_key='SUPPLIER_USER'
-    WHERE pr.principal_id=NEW.principal_id
-  ) THEN
-    RAISE EXCEPTION 'Supplier portal principal must have SUPPLIER_USER application role'
-      USING ERRCODE='check_violation';
-  END IF;
-  IF NEW.access_state='ACTIVE' AND NOT EXISTS (
-    SELECT 1 FROM suppliers s
-    WHERE s.id=NEW.supplier_id AND s.lifecycle_state='ACTIVE'
-  ) THEN
-    RAISE EXCEPTION 'Active supplier portal access requires an ACTIVE supplier'
-      USING ERRCODE='check_violation';
-  END IF;
-  IF NEW.access_state='ACTIVE' AND NEW.valid_until IS NOT NULL AND NEW.valid_until<CURRENT_DATE THEN
-    RAISE EXCEPTION 'Supplier portal access cannot be activated after expiry'
-      USING ERRCODE='check_violation';
+  IF TG_OP='INSERT' OR NEW.access_state='ACTIVE' THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM principal_roles pr
+      JOIN app_roles r ON r.id=pr.role_id AND r.role_key='OWNER'
+      WHERE pr.principal_id=NEW.granted_by
+    ) THEN
+      RAISE EXCEPTION 'Supplier portal access must be granted by an ALLSPORT OWNER'
+        USING ERRCODE='check_violation';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM principal_roles pr
+      JOIN app_roles r ON r.id=pr.role_id AND r.role_key='SUPPLIER_USER'
+      WHERE pr.principal_id=NEW.principal_id
+    ) THEN
+      RAISE EXCEPTION 'Supplier portal principal must have SUPPLIER_USER application role'
+        USING ERRCODE='check_violation';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM suppliers s
+      WHERE s.id=NEW.supplier_id AND s.lifecycle_state='ACTIVE'
+    ) THEN
+      RAISE EXCEPTION 'Active supplier portal access requires an ACTIVE supplier'
+        USING ERRCODE='check_violation';
+    END IF;
+    IF NEW.valid_until IS NOT NULL AND NEW.valid_until<CURRENT_DATE THEN
+      RAISE EXCEPTION 'Supplier portal access cannot be activated after expiry'
+        USING ERRCODE='check_violation';
+    END IF;
   END IF;
   RETURN NEW;
 END;
