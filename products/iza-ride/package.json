@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test src/*.test.mjs",
-    "check": "node --check src/domain.mjs && node --check src/dispatch.mjs && node --check src/runtime-contract.mjs"
+    "check": "node --check src/domain.mjs && node --check src/dispatch.mjs && node --check src/runtime-contract.mjs && node --check src/http-api.mjs"
   }
 }
