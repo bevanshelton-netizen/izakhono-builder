@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [html, css, js, profileText, projectText, schema, supplierSchema, apiContract, operationsSpec, supplierSpec] = await Promise.all([
+const [html, css, js, profileText, projectText, schema, supplierSchema, customerSchema, apiContract, operationsSpec, supplierSpec, customerSpec, groupSpec] = await Promise.all([
   read("./index.html"),
   read("./styles.css"),
   read("./app.js"),
@@ -10,9 +10,12 @@ const [html, css, js, profileText, projectText, schema, supplierSchema, apiContr
   read("../../products/allsport-tours/project.json"),
   read("../../products/allsport-tours/migrations/001_core.sql"),
   read("../../products/allsport-tours/migrations/002_supplier_operations.sql"),
+  read("../../products/allsport-tours/migrations/003_customer_group_travel.sql"),
   read("../../products/allsport-tours/API-CONTRACT.md"),
   read("../../products/allsport-tours/OPERATIONS-WORKSPACE.md"),
-  read("../../products/allsport-tours/SUPPLIER-MANAGEMENT.md")
+  read("../../products/allsport-tours/SUPPLIER-MANAGEMENT.md"),
+  read("../../products/allsport-tours/CUSTOMER-WORKSPACE.md"),
+  read("../../products/allsport-tours/GROUP-TRAVEL-GROUPPAY.md")
 ]);
 const profile = JSON.parse(profileText);
 const project = JSON.parse(projectText);
@@ -57,5 +60,14 @@ assert.match(operationsSpec, /application role, organisation\/record scope/);
 assert.match(operationsSpec, /ten release gates/);
 assert.match(operationsSpec, /written ticket\/hospitality rights/);
 assert.match(supplierSpec, /Supplier appointment never means/);
+assert.match(customerSchema, /CREATE TABLE customer_consents/);
+assert.match(customerSchema, /CREATE TABLE group_invitations/);
+assert.match(customerSchema, /CREATE TABLE travel_schedule_funding/);
+assert.match(customerSchema, /allsport_validate_group_contribution/);
+assert.match(customerSchema, /allsport_validate_group_invitation_acceptance/);
+assert.match(customerSpec, /FORTRESS login/);
+assert.match(customerSpec, /cross-customer/);
+assert.match(groupSpec, /Customer contributions are trip-specific liabilities/);
+assert.match(groupSpec, /payment collection is disabled/);
 
 console.log("ALLSPORT TOURS static preview checks passed.");

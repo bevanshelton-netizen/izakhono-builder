@@ -81,6 +81,33 @@ OWNER-only operations include supplier appointment approval, scope changes, non-
 
 Supplier portal principals may access only their own organisation, permitted profile fields, their own evidence submissions and quote requests explicitly assigned to that organisation. They must not access internal notes, approval deliberations, other suppliers' rates, customer document references, internal margins or package release controls.
 
+
+## Customer and group travel routes (planned)
+
+Customer routes require a FORTRESS principal and strict own-record checks. Group organiser permissions do not grant access to another traveller's private documents or profile data.
+
+- GET/PATCH /api/v1/customer/profile
+- GET/POST /api/v1/customer/enquiries
+- GET /api/v1/customer/quotes/:quote_id
+- POST /api/v1/customer/quotes/:quote_id/accept
+- GET /api/v1/customer/bookings
+- GET /api/v1/customer/bookings/:booking_id/itinerary
+- GET/POST /api/v1/customer/bookings/:booking_id/travellers
+- GET /api/v1/customer/bookings/:booking_id/readiness
+- GET/POST /api/v1/customer/bookings/:booking_id/support-cases
+- GET/POST /api/v1/customer/consents
+- GET /api/v1/groups/:group_id/summary
+- POST /api/v1/groups/:group_id/invitations
+- POST /api/v1/group-invitations/:token/accept
+- GET /api/v1/groups/:group_id/contributions
+- GET /api/v1/groups/:group_id/payment-schedule
+
+Invitation tokens are random, single-use, hashed at rest, time-limited and bound to the invited email and accepting FORTRESS principal. Group-sharing consent is required before membership acceptance. Raw invitation tokens must never appear in logs.
+
+## GroupPay funding rules (planned)
+
+A schedule is a dated obligation, not evidence of money received. Schedule funded amounts must be derived from an append-only funding ledger linked to succeeded iKhokha transaction records. Each group contribution must identify a joined group member, match the payment transaction's amount and currency, and be attributed to that member. A schedule cannot be marked funded or paid to a supplier without a complete funding ledger and supplier settlement evidence respectively.
+
 ## Payment routes — disabled until acceptance
 
 - /api/v1/payments/ikhokha/intent
