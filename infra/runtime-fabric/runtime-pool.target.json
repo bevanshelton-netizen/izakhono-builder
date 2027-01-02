@@ -1,0 +1,52 @@
+{
+  "schema": "izakhono.runtime-pool/v1",
+  "name": "IZAKHONO Runtime Fabric Elastic Pool",
+  "status": "design-target-not-provisioned",
+  "target": {
+    "initialLogicalSlots": 50,
+    "minimumHealthySlots": 4,
+    "maximumLogicalSlots": null,
+    "maximumPolicy": "limited-only-by-verified-approved-execution-capacity"
+  },
+  "reservations": {
+    "ownerInteractiveSlots": 2,
+    "controlPlaneAndSecuritySlots": 2,
+    "backgroundMayConsumeReservedSlots": false
+  },
+  "expansion": {
+    "mode": "elastic",
+    "discoverOwnedCapacityFirst": true,
+    "requireFreshCapacityTelemetry": true,
+    "requireResourceHeadroom": true,
+    "requireOwnerApprovedRuntimeBinding": true,
+    "allowAutomaticPurchase": false,
+    "allowUnapprovedExternalCapacity": false,
+    "pauseWhenCapacityUnverified": true
+  },
+  "scheduling": {
+    "priorities": [
+      "P0_OWNER",
+      "P1_CONTROL_PLANE",
+      "P2_PRODUCTION_CRITICAL",
+      "P3_BACKGROUND",
+      "P4_BEST_EFFORT"
+    ],
+    "checkpointBeforePreemption": true,
+    "acknowledgeCheckpointBeforeSlotReuse": true,
+    "perProjectConcurrencyLimits": true,
+    "weightedFairQueuingWithinPriority": true
+  },
+  "scaleIn": {
+    "drainBeforeRelease": true,
+    "checkpointOrFinishActiveJobs": true,
+    "preserveOwnerAndControlPlaneReservations": true,
+    "requireDurableStateOutsideEphemeralWorkers": true
+  },
+  "evidence": {
+    "activeSlotCountSource": "runtime-observation-only",
+    "configurationIsNotRuntimeEvidence": true,
+    "ciIsNotRuntimeEvidence": true,
+    "publicLiveRequiresIndependentAcceptance": true
+  },
+  "externalFallback": "disabled"
+}
