@@ -11,7 +11,7 @@ export const RUNTIME_CAPABILITIES = Object.freeze({
   payments: ["createIntent", "verifyWebhook"],
   safety: ["createIncident", "notifyOnCall"],
   notifications: ["send"],
-  configuration: ["getFarePolicy", "getDispatchPolicy"],
+  configuration: ["getFarePolicy", "getDispatchPolicy", "getPaymentPolicy"],
 });
 export class RuntimeGateError extends Error {
   constructor(code, message = code) { super(message); this.name = "RuntimeGateError"; this.code = code; }
