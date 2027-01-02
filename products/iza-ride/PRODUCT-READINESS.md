@@ -8,7 +8,7 @@
 - Explicit fare confirmation before booking: a tenant- and passenger-bound database quote token is single-use and expiring; amount, pricing version, route and ride class are revalidated server-side.
 - Idempotent ride creation and retry-safe confirmation.
 - Post-booking iKhokha checkout-link handoff when the configured IZAKHONO Pay adapter returns an approved HTTPS checkout host.
-- Driver/fleet access status views. No fake live-driver or live-map state is shown.
+- Driver access, availability controls and a live NAV-gated dispatch offer inbox with accept/decline actions; fleet access status view. No fake live-driver or live-map state is shown.
 
 ### Server API
 - FORTRESS-authorized quote, booking, participant-scoped ride read and controlled trip transition routes.
