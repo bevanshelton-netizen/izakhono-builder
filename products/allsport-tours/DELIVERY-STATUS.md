@@ -1,7 +1,7 @@
 # ALLSPORT TOURS — Delivery Status
 
 **Last updated:** 2027-01-01  
-**Current status:** BUILT SOURCE PREVIEW + DATABASE DESIGN — VALIDATION PARTIAL
+**Current status:** BUILT SOURCE PREVIEW + DATABASE DESIGN — SUPPLIER OPERATIONS VALIDATION IN CI
 
 ## Evidence recorded
 - Product and delivery specification committed.
@@ -9,13 +9,17 @@
 - Brand, collection, sport and content guardrails recorded in site-profile.json.
 - IZAKHONO-owned service intent and evidence-gated delivery policy recorded in project.json.
 - PostgreSQL core schema drafted, including supplier evidence, ticket rights, package release gates, quotes, groups, contribution ledger, iKhokha transaction records, traveller-document references and audit events.
+- Supplier operations extension drafted: scoped approvals, contacts, territories, rate cards, availability, supplier quote requests/responses and lifecycle history.
+- Supplier lifecycle transitions require recorded reasons; VERIFIED requires accepted current evidence; APPROVED/ACTIVE require a current scoped owner approval.
+- Operations workspace and supplier-management workflows documented, including role boundaries, quote controls and supplier portal privacy rules.
+- PostgreSQL CI expanded to apply both migrations and run supplier lifecycle/quote acceptance tests in a disposable database.
 - Database trigger requires ten release gates and a recorded OWNER-role approval before a package can become BOOKABLE; bookable gates cannot be weakened without withdrawing the package.
 - Versioned API contract and data/access model documented.
 - Static source validation workflow passed on the first public-site foundation PR.
 - Customer payment, customer-account activation and bookable inventory remain disabled.
 
 ## Not yet evidenced
-- PostgreSQL migration syntax and semantics validated against the actual IZAKHONO PostgreSQL version.
+- PostgreSQL migration syntax and semantics for migration 002 are pending the new CI run; migration 001 has passed ephemeral PostgreSQL 15 acceptance.
 - Migration applied through IZAKHONO migration runner.
 - FORTRESS-backed owner bootstrap and role grants provisioned.
 - Native Builder registration/build execution for this application.
