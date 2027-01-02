@@ -57,7 +57,8 @@
     "Hockey",
     "Cycling",
     "Volleyball",
-    "Combat sports"
+    "Combat sports",
+    "Badminton"
   ],
   "content_guardrails": [
     "Do not claim official event or ticketing authority without written appointment.",
