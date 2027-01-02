@@ -23,8 +23,9 @@ export function createIzaRideRuntime({Pool,databaseUrl,ssl,maxPoolSize=10,servic
    return result;
   },
   async close(){
-   if(server.listening)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
-   await database.close();
+   try{
+    if(server.listening)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   }finally{await database.close();}
   }
  });
 }
