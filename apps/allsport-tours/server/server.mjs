@@ -502,7 +502,7 @@ async function grantSupplierPortalAccess(req,actor,requestIdValue,supplierId){
   const roles=new Set(["SUPPLIER_ADMIN","SALES","GROUPS","TICKETING","FINANCE","OPERATIONS","LEGAL","SAFETY","VIEW_ONLY"]);
   const validUntil=cleanText(body.valid_until,10)||null;
   if(!roles.has(accessRole)||(validUntil&&!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)))throw Object.assign(new Error("supplier_access_grant_invalid"),{status:400,code:"VALIDATION_ERROR"});
-  const client=await pool.connect();const accessId=crypto.randomUUID();
+  const client=await pool.connect();let accessId=crypto.randomUUID();
   try{
     await client.query("BEGIN");
     const supplier=await client.query("SELECT id FROM suppliers WHERE id=$1 AND lifecycle_state='ACTIVE' FOR UPDATE",[supplierId]);
@@ -516,16 +516,28 @@ async function grantSupplierPortalAccess(req,actor,requestIdValue,supplierId){
     );
     if(!principal.rowCount||!principal.rows[0].email_normalized)throw Object.assign(new Error("active_supplier_user_principal_required"),{status:409,code:"SUPPLIER_USER_NOT_READY"});
     const contact=await client.query(
-      `SELECT id FROM supplier_contacts WHERE supplier_id=$1 AND lower(email_normalized)=lower($2) AND active=true AND principal_id IS NULL LIMIT 1 FOR UPDATE`,
-      [supplierId,principal.rows[0].email_normalized]
+      `SELECT id FROM supplier_contacts WHERE supplier_id=$1 AND lower(email_normalized)=lower($2) AND active=true AND (principal_id IS NULL OR principal_id=$3) LIMIT 1 FOR UPDATE`,
+      [supplierId,principal.rows[0].email_normalized,principalId]
     );
     if(!contact.rowCount)throw Object.assign(new Error("matching_active_supplier_contact_required"),{status:409,code:"SUPPLIER_CONTACT_NOT_MATCHED"});
-    const grant=await client.query(
-      `INSERT INTO supplier_principal_access(id,supplier_id,principal_id,access_role,access_state,granted_by,valid_until)
-       VALUES($1,$2,$3,$4,'ACTIVE',$5,$6)
-       RETURNING id,supplier_id,principal_id,access_role,access_state,granted_at,valid_until`,
-      [accessId,supplierId,principalId,accessRole,actor.id,validUntil]
-    );
+    const existing=await client.query("SELECT id,supplier_id,access_state FROM supplier_principal_access WHERE principal_id=$1 FOR UPDATE",[principalId]);
+    let grant;
+    if(existing.rowCount){
+      if(existing.rows[0].supplier_id!==supplierId||existing.rows[0].access_state==="ACTIVE")throw Object.assign(new Error("supplier_principal_already_assigned"),{status:409,code:"SUPPLIER_ACCESS_CONFLICT"});
+      accessId=existing.rows[0].id;
+      grant=await client.query(
+        `UPDATE supplier_principal_access SET access_role=$1,access_state='ACTIVE',granted_by=$2,granted_at=now(),valid_until=$3,revoked_by=NULL,revoked_at=NULL
+          WHERE id=$4 RETURNING id,supplier_id,principal_id,access_role,access_state,granted_at,valid_until`,
+        [accessRole,actor.id,validUntil,accessId]
+      );
+    }else{
+      grant=await client.query(
+        `INSERT INTO supplier_principal_access(id,supplier_id,principal_id,access_role,access_state,granted_by,valid_until)
+         VALUES($1,$2,$3,$4,'ACTIVE',$5,$6)
+         RETURNING id,supplier_id,principal_id,access_role,access_state,granted_at,valid_until`,
+        [accessId,supplierId,principalId,accessRole,actor.id,validUntil]
+      );
+    }
     await client.query("UPDATE supplier_contacts SET principal_id=$1,updated_at=now() WHERE id=$2",[principalId,contact.rows[0].id]);
     await audit(client,{actor:actor.id,action:"supplier.portal_access.granted",entityType:"supplier_principal_access",entityId:accessId,correlationId:requestIdValue,metadata:{supplier_id:supplierId,principal_id:principalId,access_role:accessRole}});
     await client.query("COMMIT");return grant.rows[0];
