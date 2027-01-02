@@ -93,3 +93,9 @@ document.querySelectorAll("[data-collection]").forEach(link=>link.addEventListen
   const field=document.querySelector("#collection-select");
   if(field)field.value=link.dataset.collection;
 }));
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./service-worker.js",{scope:"./"}).catch(()=>{});
+  },{once:true});
+}
