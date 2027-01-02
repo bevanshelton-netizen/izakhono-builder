@@ -133,7 +133,7 @@ async function createSupplier(req,actor,id){
   }finally{client.release();}
 }
 async function listEvents(url){
-  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")||50)));
+  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")||50)||50));
   const r=await pool.query(
     `SELECT e.id,e.event_name,e.organiser_name,e.starts_at,e.ends_at,e.verification_state,e.publication_state,
             e.source_checked_at,e.official_event_url,s.sport_name,d.city_name,c.country_name
@@ -147,7 +147,7 @@ async function listEvents(url){
   return {items:r.rows};
 }
 async function listPackages(url){
-  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")||50)));
+  const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")||50)||50));
   const r=await pool.query(
     `SELECT p.id,p.package_code,p.public_name,p.internal_name,p.collection_key,p.publication_state,p.quote_currency,p.quote_valid_until,
             e.event_name,d.city_name,c.country_name,p.updated_at
@@ -167,7 +167,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/health")return send(res,200,{ok:true,service:"allsport-api",version:VERSION},id);
     if(req.method==="GET"&&url.pathname==="/ready"){
       if(!pool||!process.env.FORTRESS_IDENTITY_URL||!process.env.FORTRESS_TENANT_ID)return send(res,503,{ok:false,status:"not_configured",request_id:id},id);
-      try{await pool.query("SELECT 1");return send(res,200,{ok:true,status:"ready",version:VERSION},id);}
+      try{const ready=await pool.query("SELECT to_regclass('public.app_principals') IS NOT NULL AS principals, to_regclass('public.principal_roles') IS NOT NULL AS grants, to_regclass('public.audit_events') IS NOT NULL AS audit");if(!ready.rows[0].principals||!ready.rows[0].grants||!ready.rows[0].audit)return send(res,503,{ok:false,status:"schema_not_ready",request_id:id},id);return send(res,200,{ok:true,status:"ready",version:VERSION},id);}
       catch{return send(res,503,{ok:false,status:"database_unavailable",request_id:id},id);}
     }
     if(!url.pathname.startsWith("/api/v1/"))return send(res,404,{ok:false,error:"not_found",request_id:id},id);
