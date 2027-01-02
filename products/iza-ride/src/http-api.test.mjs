@@ -235,3 +235,21 @@ test("signed iKhokha webhook cannot replace a different stored provider payment 
  const h=await createRideApi({adapters:a})(request("/api/v1/payments/ikhokha/webhook",{}));
  assert.equal(h.status,401);assert.equal((await h.json()).error,"PAYMENT_WEBHOOK_INVALID");assert.equal(paymentUpdated,false);
 });
+
+
+test("stale available flag cannot double-book a driver with an active trip",async()=>{
+ const profile={id:"driver-1",account_id:"driver-acct",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"available"};
+ let assigned=false,lockedDriver=false;
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async(sql,params)=>{
+  if(sql.includes("select request_hash"))return {rows:[]};
+  if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+  if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
+  if(sql.includes("from ride_driver_profiles d")){lockedDriver=sql.includes("for update of d");return {rows:[profile]};}
+  if(sql.includes("select id from ride_trips where tenant_id=$1 and driver_profile_id=$2"))return {rows:[{id:"active-trip"}]};
+  if(sql.includes("from ride_dispatch_offers o"))return {rows:[{id:"offer-1",trip_id:"trip-1",driver_profile_id:"driver-1",status:"offered",expires_at:future,trip_status:"dispatching"}]};
+  if(sql.includes("update ride_dispatch_offers set status")){assigned=true;return {rows:[{id:"offer-1",status:"accepted"}]};}
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/dispatch/offers/00000000-0000-4000-8000-000000000001/respond",{response:"accept"},{"idempotency-key":"dispatch-stale-availability-01"}));
+ assert.equal(h.status,409);assert.equal((await h.json()).error,"DRIVER_NOT_AVAILABLE");assert.equal(lockedDriver,true);assert.equal(assigned,false);
+});
