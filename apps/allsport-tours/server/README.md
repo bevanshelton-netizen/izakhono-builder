@@ -13,6 +13,8 @@ This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAK
 - `GET /api/v1/ops/events` — event catalogue including verification state; requires `events:read`.
 - `GET /api/v1/ops/packages` — internal package catalogue; requires `packages:read`.
 - `GET /api/v1/ops/approvals` — evidence and release-gate review queue.
+- `GET /api/v1/supplier/profile|evidence|rates|quote-requests` — restricted to an OWNER-granted supplier principal/contact on an ACTIVE supplier.
+- `POST /api/v1/supplier/quote-responses` — scoped supplier response; server calculates line totals and excludes customer personal information.
 - `GET /api/v1/customer/profile|enquiries|bookings|consents` — own customer records only.
 - `GET /api/v1/customer/bookings/:id/itinerary` — accepted quote lines, not internal supplier component data.
 - `GET /api/v1/customer/bookings/:id/readiness` — own traveller names and checklist states; no private document objects.
@@ -24,7 +26,7 @@ This Node 22 API is designed to run behind the IZAKHONO EDGE/Caddy route on IZAK
 - `POST /api/v1/ops/packages/:id/release` — OWNER-only bookable release subject to all ten DB gates.
 - `POST /api/v1/ops/packages/:id/withdraw` — OWNER-only withdrawal and release re-review.
 
-The API does not create FORTRESS identities, grant application roles, verify suppliers, appoint suppliers, approve ticket rights, issue quotes, create bookings or collect payments. Supplier creation is only a prospect record and is audited. Supplier verification and appointment are separate, evidence-backed actions. Package release requires a fresh OWNER action and the database-enforced ten-gate check.
+The API does not create FORTRESS identities or grant supplier portal access. Supplier portal access is OWNER-granted only after the supplier is ACTIVE and the principal has the SUPPLIER_USER role. Supplier users cannot verify themselves, appoint themselves, approve ticket rights, accept their own quotes, create bookings or collect payments. Supplier creation is only a prospect record and is audited. Supplier verification and appointment are separate, evidence-backed actions. Package release requires a fresh OWNER action and the database-enforced ten-gate check.
 
 ## Required environment
 
