@@ -25,3 +25,35 @@ test("booking rejects absent idempotency key",async()=>{const h=await createRide
 test("booking rejects unverified passenger identity",async()=>{const a=makeAdapters({identity:{getPassengerIdentity:async()=>({status:"pending"})}});const h=await createRideApi({adapters:a})(request("/api/v1/rides",{pickup:{lat:1,lng:1},dropoff:{lat:2,lng:2},pickupLabel:"A",dropoffLabel:"B"},{"idempotency-key":"ride-request-0002"}));assert.equal(h.status,403);});
 test("unconfigured webhook cannot acknowledge payment",async()=>{const h=await createRideApi({adapters:makeAdapters()})(request("/api/v1/payments/ikhokha/webhook",{}));assert.equal(h.status,401);});
 test("unknown routes fail closed",async()=>{const h=await createRideApi({adapters:makeAdapters()})(new Request("https://iza.invalid/nope"));assert.equal(h.status,404);});
+
+test("driver access derives NAV identity from the stored profile, not request input",async()=>{
+ const future="2027-12-31";
+ const a=makeAdapters({database:{transaction:async fn=>fn({query:async(sql)=>{if(sql.includes("from ride_driver_profiles d"))return {rows:[{id:"driver-1",account_id:"acct-1",nav_provider_id:"nav-uuid",nav_external_id:"NAV-DRIVER-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:future,last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:future,professional_permit_until:future,roadworthy_until:future,insurance_until:future,operating_permit_until:future,availability:"available"}]};return {rows:[]};}})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/driver/access",{navProviderId:"ATTACKER"}));
+ assert.equal(h.status,200);assert.equal((await h.json()).eligible,true);
+});
+test("expired NAV provider blocks driver access",async()=>{
+ const a=makeAdapters({database:{transaction:async fn=>fn({query:async sql=>sql.includes("from ride_driver_profiles d")?{rows:[{id:"d",nav_external_id:"NAV-X",verification_status:"expired",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:"2027-12-31",last_checked_at:"2027-01-02T11:59:00.000Z"}]}:{rows:[]}})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/driver/access",{}));
+ assert.equal(h.status,403);
+});
+test("emergency SOS creates an action and explicitly does not claim staffed response",async()=>{
+ const a=makeAdapters({database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("select t.id,t.passenger_account_id"))return {rows:[{id:"ride-1",passenger_account_id:"acct-1",driver_account_id:null}]};
+  if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};
+  if(sql.includes("insert into ride_emergency_actions"))return {rows:[{id:"sos-1",status:"open"}]};
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a})(request("/api/v1/rides/00000000-0000-4000-8000-000000000001/emergency",{actionType:"sos",location:{lat:-25.7,lng:27.2}}));
+ assert.equal(h.status,202);const data=await h.json();assert.equal(data.responseStaffed,false);assert.equal(data.actionId,"sos-1");
+});
+test("dispatch offer response requires a valid NAV-cleared driver and assigned offer",async()=>{
+ const a=makeAdapters({fortress:{authenticate:async()=>({id:"driver-sub",tenantId:"tenant-1",role:"driver",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},database:{transaction:async fn=>fn({query:async sql=>{
+  if(sql.includes("from ride_driver_profiles d"))return {rows:[{id:"driver-1",account_id:"driver-acct",nav_provider_id:"nav-uuid",nav_external_id:"NAV-DRIVER-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:"2027-12-31",last_checked_at:"2027-01-02T11:59:00.000Z",account_status:"active",identity_status:"verified",vehicle_id:"veh-1",vehicle_status:"active",vehicle_verification:"verified",licence_valid_until:"2027-12-31",professional_permit_until:"2027-12-31",roadworthy_until:"2027-12-31",insurance_until:"2027-12-31",operating_permit_until:"2027-12-31"}]};
+  if(sql.includes("from ride_dispatch_offers o"))return {rows:[{id:"offer-1",trip_id:"trip-1",driver_profile_id:"driver-1",status:"offered",expires_at:"2027-01-02T12:05:00.000Z",trip_status:"dispatching"}]};
+  if(sql.includes("update ride_dispatch_offers set status=$3"))return {rows:[{id:"offer-1",status:"declined"}]};
+  return {rows:[]};
+ }})}});
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/dispatch/offers/00000000-0000-4000-8000-000000000001/respond",{response:"decline"},{"idempotency-key":"dispatch-offer-0001"}));
+ assert.equal(h.status,200);assert.equal((await h.json()).offer.status,"declined");
+});
