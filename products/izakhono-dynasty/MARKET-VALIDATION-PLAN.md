@@ -24,7 +24,7 @@ Do not assume that a single platform can replace regulated legal, fiduciary, tax
 
 ## Price discovery
 
-Test the three indicative tiers (USD 25k / 75k / 150k) as alternative scopes, not as fixed list prices. Record objections, procurement requirements, decision authority, expected implementation scope and time-to-decision. Never imply that the product already has certifications or production controls that have not been independently verified.
+Test the three indicative initial implementation scopes (USD 25k / 75k / 150k+) as alternatives, not fixed list prices. Recurring platform, support, stewardship and recovery services are separate and must be priced only after service costs and buyer requirements are understood. Record objections, procurement requirements, decision authority, expected implementation scope and time-to-decision. Never imply that the product already has certifications or production controls that have not been independently verified.
 
 ## Qualification
 
