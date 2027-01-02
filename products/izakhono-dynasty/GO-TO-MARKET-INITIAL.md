@@ -4,7 +4,7 @@ Research snapshot: 1 January 2027. This is a prospecting and interview list, not
 
 ## Positioning wedge
 
-Lead with **family knowledge continuity and private governance workspace**, not portfolio performance, investment advice or wealth management. Existing family offices already provide reporting, fiduciary, tax, investment and succession services. DYNASTY should complement their professional relationships and provide a secure family-controlled information and continuity layer.
+Lead with a **Family Continuity Operating System**: the Continuity Graph maps people, responsibilities, entities, institutional knowledge, decisions and succession dependencies; Stewardship Rehearsal helps a family test whether it can continue when a key person is unavailable. Do not position DYNASTY as another wealth aggregator or accounting platform. Altoo and Masttro already offer sophisticated wealth aggregation, document and collaboration capabilities. DYNASTY must prove that its continuity graph and rehearsal workflows solve a separate, paid problem. See `COMPETITIVE-POSITION.md`.
 
 ## Priority discovery targets
 
@@ -17,7 +17,22 @@ Lead with **family knowledge continuity and private governance workspace**, not 
 | African Family Firms | Network focused on education, peer connection and multigenerational family-business development. | https://www.africanfamilyfirms.org/african-family-firms-what-we-do | Seek a structured product-feedback session or educational demonstration to family-business decision-makers. |
 | Robert Cowen Investments | Specialist family-wealth manager with a stated multi-generational client base. | https://rcinv.co.za/ | Test the need for a family knowledge and continuity layer that complements investment services. |
 | Investhouse | Offers family-office services, family-business accounting, tax and outsourced CFO capabilities. | wealth@investhouse.co.za; https://investhouse.co.za/wealth-invest/ | Test whether a continuity workspace can reduce fragmented records and manual coordination. |
-| Juno Wealth | Describes itself as a family-office wealth manager serving entrepreneurs, HNW individuals, families and corporates. | practice@junowealth.co.za; https://www.junowealth.co.za/ | Interview on client onboarding, family records, adviser access and succession workflows. |
+| Juno Wealth | Describes itself as a family-office wealth manager serving entrepreneurs, HNW individuals, families and corporates. | https://www.junowealth.co.za/ | Interview on client onboarding, family records, adviser access and succession workflows. |
+| The Office | South African family-office and lifestyle-management service with governance, fiduciary, tax and estate support. | https://www.theoffices.co.za/your-family-office | Test whether a continuity graph complements its existing client service. |
+| BlackLeaf | Corporate advisory and family-office services, including governance, entity/trust coordination and succession readiness. | https://www.blackleaf.co.za/ | Test a specialist partner or referral relationship. |
+| Garde Capital | Boutique multi-family-office advisory for high-net-worth and multigenerational families. | https://gardecapital.co.za/about/ | Interview on family complexity, governance and continuity pain points. |
+| IQ-EQ South Africa | Family-office services include governance, structures, asset protection, reporting and luxury assets. | https://iqeq.com/za/services/family-office-services/ | Explore whether continuity knowledge and steward handover add value. |
+| PwC South Africa | Family-business and private-wealth advisory covering governance, succession, family offices and estate planning. | https://www.pwc.co.za/en/services/private-company-services/family-business-services.html | Benchmark assurance requirements and adviser channel interest. |
+
+## Product competitors and benchmarks
+
+- Altoo: https://altoo.io/ — wealth aggregation, documents, collaboration, non-bank assets, succession support and curated data.
+- Masttro: https://masttro.com/family-office-software — family-office wealth visibility, data aggregation, document intelligence and AI.
+- Addepar: https://addepar.com/ — wealth data, analytics and reporting for institutions and family offices.
+- Eton Solutions: https://eton-solutions.com/ — family-office operations and enterprise workflows.
+- FundCount: https://fundcount.com/ — accounting and investment administration.
+
+Do not claim these capabilities are absent from competitors. Validate the proposed Continuity Graph and Stewardship Rehearsal as a distinct problem category.
 
 ## Strategic benchmarks / possible ecosystem conversations
 
