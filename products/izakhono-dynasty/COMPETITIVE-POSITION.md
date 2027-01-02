@@ -12,7 +12,7 @@ DYNASTY must not claim that family wealth dashboards, secure document libraries,
 - **Eton Solutions** and **FundCount** address complex family-office operations, accounting and investment administration. https://eton-solutions.com/ and https://fundcount.com/
 - South African advisory providers already offer family-office coordination, governance, succession, asset oversight and adviser liaison. Examples include HLB CBS, RSM, BDO, KPMG, PwC, The Office, BlackLeaf, Garde Capital and IQ-EQ.
 
-This validates the existence of a sophisticated market, not demand for DYNASTY. Product differentiation and willingness to pay still require direct buyer evidence.
+Altoo's public FAQ states an annual software licence of CHF 15,000 excluding banking connections, with overall pricing also affected by complexity and data handling: https://docs.altoo.io/en/About/FAQ. This is a vendor-published reference, not a like-for-like comparison with DYNASTY's proposed implementation packages. Masttro and several other vendors quote privately. This validates the existence of a sophisticated market, not demand for DYNASTY. Product differentiation and willingness to pay still require direct buyer evidence.
 
 ## Proposed wedge: the Family Continuity Operating System
 
