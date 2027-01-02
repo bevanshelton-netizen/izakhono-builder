@@ -14,6 +14,8 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - South African channel research is documented in [the South African channel research register](./100-DYNASTIES-SOUTH-AFRICAN-CHANNEL-RESEARCH.md).
 - The US market and city strategy is in [the United States legacy-family market strategy](./US-LEGACY-FAMILY-MARKET-STRATEGY.md).
 - Named, publicly verified US professional contacts are in the [US first-contact shortlist](./US-FIRST-CONTACT-SHORTLIST.md).
+- The US buyer-facing offer is in the [US Family Continuity Diagnostic one-pager](./US-FAMILY-CONTINUITY-DIAGNOSTIC-ONE-PAGER.md).
+- The expanded [US professional channel register](./US-PROFESSIONAL-CHANNEL-REGISTER.md) tracks 35 organisations, their publicly described relevance, official contact routes, fit and approach cautions.
 - The market execution sequence and named South African target roles are in the [founding market playbook](./FOUNDING-MARKET-EXECUTION-PLAYBOOK.md).
 - The customer-facing proposition is in the [founding offer one-pager](./FOUNDING-OFFER-ONE-PAGER.md).
 - Tailored South African permission-based first-contact drafts are in [outreach messages](./OUTREACH-MESSAGES-AND-INTRODUCTION-REQUESTS.md).
