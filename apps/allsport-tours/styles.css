@@ -6,3 +6,4 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
 .sport-basketball{background:linear-gradient(140deg,#4b3c32,#0d2030)}.sport-golf{background:linear-gradient(140deg,#365b48,#0d2030)}.sport-athletics{background:linear-gradient(140deg,#59444b,#0d2030)}.sport-swimming{background:linear-gradient(140deg,#315d73,#0d2030)}.sport-netball{background:linear-gradient(140deg,#514b68,#0d2030)}.sport-hockey{background:linear-gradient(140deg,#445a52,#0d2030)}.sport-cycling{background:linear-gradient(140deg,#555b4c,#0d2030)}.sport-volleyball{background:linear-gradient(140deg,#70573d,#0d2030)}.sport-combat{background:linear-gradient(140deg,#5d3e3b,#0d2030)}
+.sport-badminton{background:linear-gradient(140deg,#5c6547,#0d2030)}
