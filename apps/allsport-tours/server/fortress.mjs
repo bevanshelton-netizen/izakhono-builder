@@ -32,6 +32,7 @@ export function assertCsrf(req,env){
   }
 }
 function identityEndpoint(env){
+  if(env.FORTRESS_AUDIENCE!=="allsport-tours-api"||env.FORTRESS_INTEGRATION_ACCEPTED!=="true"||env.FORTRESS_MFA_ENFORCED!=="true")throw Object.assign(new Error("fortress_all_sport_relying_party_acceptance_required"),{status:503,code:"IDENTITY_NOT_ACCEPTED"});
   if(!env.FORTRESS_IDENTITY_URL)throw Object.assign(new Error("fortress_identity_not_configured"),{status:503,code:"IDENTITY_UNAVAILABLE"});
   let base;
   try{base=new URL(env.FORTRESS_IDENTITY_URL)}catch{throw Object.assign(new Error("fortress_identity_configuration_invalid"),{status:503,code:"IDENTITY_UNAVAILABLE"})}
