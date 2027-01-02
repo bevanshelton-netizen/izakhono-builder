@@ -1,0 +1,115 @@
+{
+  "product": "ALLSPORT TOURS",
+  "tagline": "MORE THAN THE MATCH.",
+  "owner": "IZAKHONO AFRICA (PTY) LTD — division; legal ownership/registration details to be confirmed by owner",
+  "market": "South Africa origin; worldwide multi-sport travel",
+  "promise": "The match is the centrepiece. The city is part of the experience. The journey is the product.",
+  "sports": [
+    "football",
+    "rugby",
+    "cricket",
+    "tennis",
+    "Formula 1 and motorsport",
+    "athletics",
+    "swimming",
+    "basketball",
+    "netball",
+    "golf",
+    "hockey",
+    "cycling",
+    "volleyball",
+    "boxing and combat sports"
+  ],
+  "segments": [
+    "individuals",
+    "couples",
+    "families",
+    "friends",
+    "supporter clubs",
+    "schools",
+    "universities",
+    "academies",
+    "teams",
+    "corporates",
+    "sponsors",
+    "VIP and luxury travellers"
+  ],
+  "tiers": [
+    {
+      "name": "DISCOVERY",
+      "positioning": "Accessible group travel; practical accommodation and transport."
+    },
+    {
+      "name": "COMFORT",
+      "positioning": "Good hotels, convenient travel and organised transfers."
+    },
+    {
+      "name": "PREMIUM",
+      "positioning": "Upgraded stays, premium seating and curated experiences."
+    },
+    {
+      "name": "LUXURY",
+      "positioning": "Five-star stays, VIP hospitality and private transfers."
+    },
+    {
+      "name": "BESPOKE",
+      "positioning": "Private aviation, charters, yachts, private residences and concierge."
+    }
+  ],
+  "modules": [
+    "public discovery",
+    "events and destinations",
+    "customer enquiries",
+    "package and itinerary builder",
+    "supplier CRM",
+    "ticket rights and inventory",
+    "quote comparison",
+    "pricing and profitability",
+    "booking operations",
+    "customer CRM",
+    "group travel and GroupPay",
+    "payment reconciliation",
+    "visa support workflow",
+    "traveller safety",
+    "compliance and audit",
+    "owner analytics"
+  ],
+  "payments": {
+    "preferred": "iKhokha",
+    "status": "not connected; requires merchant and webhook verification",
+    "rules": [
+      "no use of customer instalments as unrestricted working capital",
+      "payment schedules aligned to supplier due dates",
+      "refund and cancellation exposure priced before sale",
+      "no credit/loan functionality without legal approval"
+    ]
+  },
+  "commercial": {
+    "minimumOrdinaryPackageGrossMarginTarget": 20,
+    "tiers": [
+      "DISCOVERY",
+      "COMFORT",
+      "PREMIUM",
+      "LUXURY",
+      "BESPOKE"
+    ],
+    "note": "Targets are internal planning thresholds only; all actual supplier costs, taxes, fees, FX, chargebacks and cancellation exposure must be calculated per quote."
+  },
+  "gates": {
+    "supplierApprovalRequired": true,
+    "ticketResaleRightsRequired": true,
+    "inventoryEvidenceRequired": true,
+    "visaFeasibilityRequired": true,
+    "ownerApprovalForFinancialCommitments": true
+  },
+  "infrastructure": {
+    "builder": "IZAKHONO native Builder",
+    "runtime": "IZAKHONO HOST",
+    "database": "IZAKHONO DATA / PostgreSQL",
+    "security": "FORTRESS",
+    "payments": "IZAKHONO PAY adapter; iKhokha preferred",
+    "externalHosting": "not authorised as default"
+  },
+  "status": "FOUNDATION_IN_PROGRESS",
+  "productionReady": false
+}

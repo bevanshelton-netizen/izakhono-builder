@@ -1,0 +1,30 @@
+name: ALLSPORT TOURS foundation checks
+on:
+  push:
+    branches: [allsport-tours-foundation-2027]
+    paths:
+      - 'products/allsport-tours/**'
+      - '.github/workflows/allsport-tours-foundation.yml'
+  pull_request:
+    paths:
+      - 'products/allsport-tours/**'
+      - '.github/workflows/allsport-tours-foundation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate product brief and schema invariants
+        run: node products/allsport-tours/self-test.mjs
+      - name: Check server syntax
+        run: node --check products/allsport-tours/server/index.mjs && node --check products/allsport-tours/server/auth.mjs && node --check products/allsport-tours/server/http.mjs && node --check products/allsport-tours/server/domain.mjs
+      - name: Run domain, HTTP, authentication and operations workspace checks
+        run: cd products/allsport-tours && npm run check
+      - name: Validate standalone operations workspace source
+        run: node --check products/allsport-tours/operations/operations.js
