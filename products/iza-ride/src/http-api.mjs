@@ -206,6 +206,20 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     await context.audit({outcome:"trip_transition",resourceId:transitionMatch[1],nextStatus:body.nextStatus,replayed:outcome.replay});
     return json({ok:true,ride:outcome.body,replayed:outcome.replay},outcome.status);
    }
+   if(request.method==="GET"&&path==="/api/v1/driver/current-trip"){
+    const context=await authorizeRuntimeRequest({request,adapters,action:"ride.current.read",resource:"driver:current-trip"});
+    const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
+     const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
+     await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});
+     if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
+     const trip=rowsOf(await tx.query(`select id,status,pickup_label,dropoff_label,quoted_fare_minor,final_fare_minor,currency,requested_at,accepted_at,started_at
+      from ride_trips where tenant_id=$1 and driver_profile_id=$2 and status in ('accepted','driver_arriving','in_progress')
+      order by accepted_at desc limit 1 for update`,[context.tenantId,p.id]))[0]??null;
+     return {availability:p.availability,trip};
+    });
+    await context.audit({outcome:"driver_current_trip_read",resourceId:result.trip?.id??null});
+    return json({ok:true,...result});
+   }
    if(request.method==="GET"&&path==="/api/v1/driver/offers"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"dispatch.offers.read",resource:"driver:offers"});
     const result=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
