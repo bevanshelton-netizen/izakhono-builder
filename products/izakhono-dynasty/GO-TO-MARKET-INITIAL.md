@@ -1,6 +1,6 @@
 # IZAKHONO DYNASTY — Initial South African market map
 
-Research snapshot: 1 January 2027. This is a prospecting and interview list, not an endorsement, customer list or claim of commercial interest. Public contact routes should be rechecked before outreach.
+Research snapshot: 1 January 2027. This is a prospecting and interview list, not an endorsement, customer list or claim of commercial interest. The roster intentionally mixes potential pilot-design partners, referral channels, professional advisers, networks and competitors; not every organisation is a likely buyer. Public contact routes should be rechecked before any approach.
 
 ## Positioning wedge
 
@@ -43,7 +43,7 @@ Do not claim these capabilities are absent from competitors. Validate the propos
 ## Family-business networks and specialist channels
 
 - FABASA (Family Business Association of South Africa): https://fabasa.co.za/ — family-business development, governance, succession and service-provider ecosystem.
-- African Family Firms: https://www.africanfamilyfirms.org/ — membership network for established African family businesses and next-generation leaders.
+- African Family Firms: https://www.africanfamilyfirms.org/ — membership network for established African family businesses and next-generation leaders. Its membership is restricted to family businesses, not professional service providers; do not solicit members or treat its directory as a lead list.
 - Africa Family Business Summit network: https://www.afbsummit.org/ — peer learning, governance, succession and partnership access.
 - Family Business Hub: https://familybusinesshub.co/ — African family-business owner community and advisory network.
 - VQS Family Business: https://www.vqs.co.za/ — specialist family-business governance and advisory.
