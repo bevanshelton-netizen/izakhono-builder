@@ -52,7 +52,7 @@ async function passengerFor(context,adapters,tx){
  if(account.identity_status!=="verified")throw new RuntimeGateError("PASSENGER_IDENTITY_NOT_VERIFIED");
  return account;
 }
-async function quoteFor(context,adapters,body){
+async function quoteFor(context,adapters,body,now=new Date()){
  const pickupLabel=body.pickupLabel??body.pickupAddress??(typeof body.pickup==="string"?body.pickup:(validPoint(body.pickup)?"Pickup pin":null));
  const dropoffLabel=body.dropoffLabel??body.dropoffAddress??body.destination??(typeof body.dropoff==="string"?body.dropoff:(validPoint(body.dropoff)?"Destination pin":null));
  const rideType=body.rideType??"standard";const seatsRequired=body.seatsRequired??1;
@@ -66,7 +66,7 @@ async function quoteFor(context,adapters,body){
  if(!policy||policy.enabled!==true||typeof policy.version!=="string")throw new RuntimeGateError("FARE_POLICY_UNAVAILABLE");
  const fare=quoteFare({...policy,distanceKm:route.distanceKm,durationMinutes:route.durationMinutes});
  const bookingFeeMinor=Number.isSafeInteger(policy.bookingFeeMinor)&&policy.bookingFeeMinor>=0?policy.bookingFeeMinor:0;
- return {currency:"ZAR",amountMinor:fare.amountMinor+bookingFeeMinor,baseFareMinor:fare.amountMinor,bookingFeeMinor,route:{distanceKm:route.distanceKm,durationMinutes:route.durationMinutes},pricingVersion:policy.version,rideType,seatsRequired,expiresAt:new Date(Date.now()+120000).toISOString(),pickup,dropoff,pickupLabel:pickupLabel.trim(),dropoffLabel:dropoffLabel.trim()};
+ return {currency:"ZAR",amountMinor:fare.amountMinor+bookingFeeMinor,baseFareMinor:fare.amountMinor,bookingFeeMinor,route:{distanceKm:route.distanceKm,durationMinutes:route.durationMinutes},pricingVersion:policy.version,rideType,seatsRequired,expiresAt:new Date(now.getTime()+120000).toISOString(),pickup,dropoff,pickupLabel:pickupLabel.trim(),dropoffLabel:dropoffLabel.trim()};
 }
 async function driverProfile(tx,tenantId,subjectId){
  return rowsOf(await tx.query(`select d.id,d.account_id,d.nav_provider_id,d.vehicle_id,d.availability,
@@ -142,19 +142,28 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    let body={};if(["POST","PUT","PATCH"].includes(request.method))body=await readBody(request);
    if(request.method==="POST"&&path==="/api/v1/rides/quotes"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.quote",resource:"service:iza-ride"});
-    const quote=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{await passengerFor(context,adapters,tx);return quoteFor(context,adapters,body);});
-    await context.audit({outcome:"quoted",amountMinor:quote.amountMinor,pricingVersion:quote.pricingVersion});
+    const quote=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
+     const passenger=await passengerFor(context,adapters,tx);const value=await quoteFor(context,adapters,body,clock());
+     const stored=rowsOf(await tx.query("insert into ride_quote_tokens(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,amount_minor,base_fare_minor,booking_fee_minor,pricing_version,ride_type,seats_required,distance_km,duration_minutes,expires_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning id,expires_at",[context.tenantId,passenger.id,value.pickupLabel,value.pickup.lat,value.pickup.lng,value.dropoffLabel,value.dropoff.lat,value.dropoff.lng,value.amountMinor,value.baseFareMinor,value.bookingFeeMinor,value.pricingVersion,value.rideType,value.seatsRequired,value.route.distanceKm,value.route.durationMinutes,value.expiresAt]))[0];
+     if(!stored)throw new RuntimeGateError("QUOTE_ACCEPTANCE_REQUIRED");
+     return {...value,quoteId:stored.id,expiresAt:stored.expires_at};
+    });
+    await context.audit({outcome:"quoted",amountMinor:quote.amountMinor,pricingVersion:quote.pricingVersion,quoteId:quote.quoteId});
     return json({ok:true,...quote});
    }
    if(request.method==="POST"&&path==="/api/v1/rides"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.create",resource:"service:iza-ride"});const key=requireIdempotency(request);
     const seatsRequired=body.seatsRequired??1;const rideType=body.rideType??"standard";
     if(!Number.isSafeInteger(seatsRequired)||seatsRequired<1||seatsRequired>20||!["standard","comfort","xl"].includes(rideType))throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const canonical={pickup:body.pickup,pickupAddress:body.pickupAddress,dropoff:body.dropoff,dropoffAddress:body.dropoffAddress,destination:body.destination,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel,seatsRequired,rideType,acceptedAmountMinor:body.acceptedAmountMinor,acceptedPricingVersion:body.acceptedPricingVersion,acceptedQuoteExpiresAt:body.acceptedQuoteExpiresAt};
+    const canonical={pickup:body.pickup,pickupAddress:body.pickupAddress,dropoff:body.dropoff,dropoffAddress:body.dropoffAddress,destination:body.destination,pickupLabel:body.pickupLabel,dropoffLabel:body.dropoffLabel,seatsRequired,rideType,acceptedQuoteId:body.acceptedQuoteId,acceptedAmountMinor:body.acceptedAmountMinor,acceptedPricingVersion:body.acceptedPricingVersion,acceptedQuoteExpiresAt:body.acceptedQuoteExpiresAt};
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,canonical,async()=>{
-     const passenger=await passengerFor(context,adapters,tx);const quote=await quoteFor(context,adapters,body);
-     if(!Number.isSafeInteger(body.acceptedAmountMinor)||body.acceptedAmountMinor!==quote.amountMinor||body.acceptedPricingVersion!==quote.pricingVersion)throw new RuntimeGateError("QUOTE_ACCEPTANCE_REQUIRED");
-     if(typeof body.acceptedQuoteExpiresAt!=="string"||!Number.isFinite(Date.parse(body.acceptedQuoteExpiresAt))||Date.parse(body.acceptedQuoteExpiresAt)<=clock().getTime())throw new RuntimeGateError("QUOTE_EXPIRED");
+     const passenger=await passengerFor(context,adapters,tx);const quote=await quoteFor(context,adapters,body,clock());
+     if(!uuid(body.acceptedQuoteId)||!Number.isSafeInteger(body.acceptedAmountMinor)||typeof body.acceptedPricingVersion!=="string")throw new RuntimeGateError("QUOTE_ACCEPTANCE_REQUIRED");
+     const stored=rowsOf(await tx.query("select id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,amount_minor,pricing_version,ride_type,seats_required,expires_at from ride_quote_tokens where tenant_id=$1 and id=$2 and passenger_account_id=$3 and consumed_at is null for update",[context.tenantId,body.acceptedQuoteId,passenger.id]))[0];
+     if(!stored||!stored.expires_at||!Number.isFinite(Date.parse(stored.expires_at))||Date.parse(stored.expires_at)<=clock().getTime()||typeof body.acceptedQuoteExpiresAt!=="string"||!Number.isFinite(Date.parse(body.acceptedQuoteExpiresAt))||Date.parse(body.acceptedQuoteExpiresAt)!==Date.parse(stored.expires_at))throw new RuntimeGateError("QUOTE_EXPIRED");
+     if(Number(stored.amount_minor)!==body.acceptedAmountMinor||body.acceptedAmountMinor!==quote.amountMinor||stored.pricing_version!==body.acceptedPricingVersion||body.acceptedPricingVersion!==quote.pricingVersion||stored.ride_type!==rideType||Number(stored.seats_required)!==seatsRequired||stored.pickup_label!==quote.pickupLabel||stored.dropoff_label!==quote.dropoffLabel||Number(stored.pickup_lat)!==quote.pickup.lat||Number(stored.pickup_lng)!==quote.pickup.lng||Number(stored.dropoff_lat)!==quote.dropoff.lat||Number(stored.dropoff_lng)!==quote.dropoff.lng)throw new RuntimeGateError("QUOTE_ACCEPTANCE_REQUIRED");
+     const consumed=rowsOf(await tx.query("update ride_quote_tokens set consumed_at=now() where tenant_id=$1 and id=$2 and passenger_account_id=$3 and consumed_at is null and expires_at>$4 returning id",[context.tenantId,stored.id,passenger.id,clock().toISOString()]))[0];
+     if(!consumed)throw new RuntimeGateError("QUOTE_EXPIRED");
      const trip=rowsOf(await tx.query("insert into ride_trips(tenant_id,passenger_account_id,pickup_label,pickup_lat,pickup_lng,dropoff_label,dropoff_lat,dropoff_lng,quoted_fare_minor,ride_type,seats_required,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'requested') returning id,status,quoted_fare_minor,currency,requested_at",[context.tenantId,passenger.id,quote.pickupLabel,quote.pickup.lat,quote.pickup.lng,quote.dropoffLabel,quote.dropoff.lat,quote.dropoff.lng,quote.amountMinor,rideType,seatsRequired]))[0];
      if(!trip)throw new RuntimeGateError("RIDE_CREATE_FAILED");
      await appendEvent(tx,context.tenantId,trip.id,passenger.id,"ride.requested",{pricingVersion:quote.pricingVersion});
