@@ -3,6 +3,12 @@
 -- No customer portal, payment collection or credit facility is activated by this migration.
 BEGIN;
 
+ALTER TABLE payment_transactions
+  ADD COLUMN payer_principal_id uuid REFERENCES app_principals(id);
+
+CREATE UNIQUE INDEX idx_contribution_payment_transaction_unique
+  ON contribution_ledger (payment_transaction_id) WHERE payment_transaction_id IS NOT NULL;
+
 CREATE TABLE customer_consents (
   id uuid PRIMARY KEY,
   principal_id uuid NOT NULL REFERENCES app_principals(id),
@@ -95,6 +101,7 @@ LANGUAGE plpgsql AS $group_guard$
 DECLARE
   invitee_email text;
   principal_state text;
+  sharing_consent text;
 BEGIN
   IF OLD.invitation_state = 'ACCEPTED' AND (
     NEW.accepted_by IS DISTINCT FROM OLD.accepted_by OR NEW.accepted_at IS DISTINCT FROM OLD.accepted_at
@@ -111,6 +118,14 @@ BEGIN
     FROM app_principals WHERE id = NEW.accepted_by;
     IF invitee_email IS NULL OR lower(invitee_email) <> NEW.invited_email_normalized OR principal_state <> 'active' THEN
       RAISE EXCEPTION 'Group invitation must be accepted by the active principal matching the invited email'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT consent_state INTO sharing_consent
+    FROM customer_consents
+    WHERE principal_id = NEW.accepted_by AND purpose_key = 'GROUP_SHARING'
+    ORDER BY recorded_at DESC LIMIT 1;
+    IF sharing_consent IS DISTINCT FROM 'GRANTED' THEN
+      RAISE EXCEPTION 'Group invitation acceptance requires current group-sharing consent'
         USING ERRCODE = 'check_violation';
     END IF;
   END IF;
@@ -208,15 +223,15 @@ BEGIN
   SELECT * INTO schedule_row FROM travel_payment_schedules WHERE id = NEW.schedule_id;
   SELECT * INTO payment_row FROM payment_transactions WHERE id = NEW.payment_transaction_id;
 
-  IF TG_OP = 'UPDATE' AND (
-    NEW.schedule_id IS DISTINCT FROM OLD.schedule_id
-    OR NEW.payment_transaction_id IS DISTINCT FROM OLD.payment_transaction_id
-    OR NEW.amount IS DISTINCT FROM OLD.amount
-    OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
-    OR OLD.funding_state = 'REVERSED'
-  ) THEN
-    RAISE EXCEPTION 'Funding ledger identity and amount are immutable; only SETTLED to REVERSED is permitted'
-      USING ERRCODE = 'check_violation';
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.schedule_id IS DISTINCT FROM OLD.schedule_id
+      OR NEW.payment_transaction_id IS DISTINCT FROM OLD.payment_transaction_id
+      OR NEW.amount IS DISTINCT FROM OLD.amount
+      OR NEW.currency_code IS DISTINCT FROM OLD.currency_code
+      OR OLD.funding_state = 'REVERSED' THEN
+      RAISE EXCEPTION 'Funding ledger identity and amount are immutable; only SETTLED to REVERSED is permitted'
+        USING ERRCODE = 'check_violation';
+    END IF;
   END IF;
 
   IF NEW.funding_state = 'SETTLED' THEN
@@ -224,8 +239,24 @@ BEGIN
       OR payment_row.currency_code <> schedule_row.currency_code
       OR NEW.currency_code <> schedule_row.currency_code
       OR NEW.amount > payment_row.amount
-      OR (schedule_row.group_id IS NOT NULL AND payment_row.group_id IS DISTINCT FROM schedule_row.group_id)
-      OR (schedule_row.booking_id IS NOT NULL AND payment_row.booking_id IS DISTINCT FROM schedule_row.booking_id) THEN
+      OR payment_row.payer_principal_id IS NULL
+      OR (schedule_row.group_id IS NOT NULL AND (
+        payment_row.group_id IS DISTINCT FROM schedule_row.group_id
+        OR NOT EXISTS (
+          SELECT 1 FROM trip_group_members gm
+          WHERE gm.group_id = schedule_row.group_id
+            AND gm.principal_id = payment_row.payer_principal_id
+            AND gm.member_state = 'JOINED'
+        )
+      ))
+      OR (schedule_row.booking_id IS NOT NULL AND (
+        payment_row.booking_id IS DISTINCT FROM schedule_row.booking_id
+        OR NOT EXISTS (
+          SELECT 1 FROM bookings b
+          JOIN customer_enquiries e ON e.id = b.enquiry_id
+          WHERE b.id = schedule_row.booking_id AND e.principal_id = payment_row.payer_principal_id
+        )
+      )) THEN
       RAISE EXCEPTION 'Schedule funding requires a matching succeeded payment transaction'
         USING ERRCODE = 'check_violation';
     END IF;
