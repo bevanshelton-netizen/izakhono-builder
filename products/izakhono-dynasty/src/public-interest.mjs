@@ -81,6 +81,7 @@ function validEmail(value) {
 export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
   if (url.pathname === "/api/public/dynasty-interest") {
     if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
+    if (env?.DYNASTY_ENQUIRIES_ENABLED !== "true") return json({ ok: false, error: "Private briefing requests are not yet enabled." }, 503);
     const origin = req.headers.get("origin");
     if (origin) { try { if (new URL(origin).origin !== url.origin) return json({ ok: false, error: "Cross-origin request rejected." }, 403); } catch { return json({ ok: false, error: "Invalid origin." }, 403); } }
     if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) return json({ ok: false, error: "Expected JSON." }, 415);
@@ -90,7 +91,7 @@ export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
     let input;
     try { input = await readJsonLimited(req, 8000); }
     catch (error) { return json({ ok: false, error: error?.code === "BODY_TOO_LARGE" ? "Request is too large." : "Expected valid JSON." }, error?.code === "BODY_TOO_LARGE" ? 413 : 400); }
-    if (clean(input.website, 160)) return json({ ok: true }, 202);
+    if (clean(input.website, 160)) return json({ ok: true, reference: "received" }, 202);
     if (input.consent !== true) return json({ ok: false, error: "Please accept the privacy notice before submitting." }, 400);
 
     const name = clean(input.name, 120);
