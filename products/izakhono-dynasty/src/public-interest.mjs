@@ -75,13 +75,21 @@ async function readJsonLimited(req, maxBytes) {
   return JSON.parse(new TextDecoder().decode(joined));
 }
 
+function enquiryCollectionEnabled(env) {
+  return env?.DYNASTY_ENQUIRIES_ENABLED === "true"
+    && env?.DYNASTY_PRIVACY_NOTICE_APPROVED === "true"
+    && typeof env?.DYNASTY_PRIVACY_CONTACT === "string" && env.DYNASTY_PRIVACY_CONTACT.trim().length > 0
+    && typeof env?.DYNASTY_RETENTION_POLICY_VERSION === "string" && env.DYNASTY_RETENTION_POLICY_VERSION.trim().length > 0
+    && typeof env?.DYNASTY_PROCESSING_LOCATION === "string" && env.DYNASTY_PROCESSING_LOCATION.trim().length > 0;
+}
+
 function validEmail(value) {
   return value.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 export async function dynastyInterestRoute(req, env, url, ownerAuthorized) {
   if (url.pathname === "/api/public/dynasty-interest") {
     if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
-    if (env?.DYNASTY_ENQUIRIES_ENABLED !== "true") return json({ ok: false, error: "Private briefing requests are not yet enabled." }, 503);
+    if (!enquiryCollectionEnabled(env)) return json({ ok: false, error: "Private briefing requests are not yet enabled." }, 503);
     const origin = req.headers.get("origin");
     if (origin) { try { if (new URL(origin).origin !== url.origin) return json({ ok: false, error: "Cross-origin request rejected." }, 403); } catch { return json({ ok: false, error: "Invalid origin." }, 403); } }
     if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json")) return json({ ok: false, error: "Expected JSON." }, 415);
