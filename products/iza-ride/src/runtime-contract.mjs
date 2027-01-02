@@ -18,8 +18,11 @@ export class RuntimeGateError extends Error {
 }
 const isFunction = value => typeof value === "function";
 const validTenantId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-const validTimestamp = value => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false;
+const validTimestamp = (value, allowDateOnly = false) => {
+  if (typeof value !== "string") return false;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (dateOnly && !allowDateOnly) return false;
+  if (!dateOnly && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false;
   const timestamp = Date.parse(value), day = value.slice(0, 10), dayTimestamp = Date.parse(day + "T00:00:00.000Z");
   return Number.isFinite(timestamp) && Number.isFinite(dayTimestamp) && new Date(dayTimestamp).toISOString().slice(0, 10) === day;
 };
