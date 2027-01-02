@@ -72,7 +72,8 @@ async function loadApprovalQueue(){
   if(!panel)return;
   try{
     const payload=await apiRequest("/api/v1/ops/approvals");
-    if(payload?.ok!==true||!Array.isArray(payload.items)||payload.items.length===0)return;
+    if(payload?.ok!==true||!Array.isArray(payload.items))return;
+    if(payload.items.length===0){panel.replaceChildren();panel.appendChild(document.createTextNode("No approvals are currently waiting for review."));return;}
     panel.replaceChildren();
     const heading=document.createElement("div");
     heading.className="approval-list-heading";
@@ -104,6 +105,13 @@ async function refreshPackageOptions(){
   fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
 }
 
+
+async function refreshApprovalOptions(){
+  const data=await apiRequest("/api/v1/ops/approvals");
+  const items=data.items||[];
+  fillSelect(document.querySelector('#supplier-evidence-review-form [name="evidence_id"]'),items.filter(x=>x.item_type==="SUPPLIER_EVIDENCE"),x=>x.entity_label+" · "+x.scope+" · "+x.item_id,"No pending supplier evidence");
+  fillSelect(document.querySelector('#ticket-rights-review-form [name="ticket_right_id"]'),items.filter(x=>x.item_type==="TICKET_RIGHTS"),x=>x.entity_label+" · "+x.scope+" · "+x.item_id,"No pending ticket-rights records");
+}
 async function refreshSupplierPortalAccess(){
   const data=await apiRequest("/api/v1/ops/supplier-portal-access");
   fillSelect(document.querySelector('#supplier-portal-revoke-form [name="access_id"]'),data.items||[],x=>x.legal_name+" · "+x.email_normalized+" · "+x.access_state,"Choose access record");
@@ -117,6 +125,8 @@ async function loadSecureWorkbench(){
     const supplierReviewer=roles.includes("SUPPLIER_REVIEWER"),finance=roles.includes("FINANCE");
     showForm("supplier-create-form",owner||admin);
     showForm("supplier-transition-form",owner||admin||supplierReviewer);
+    showForm("supplier-evidence-review-form",owner||supplierReviewer);
+    showForm("ticket-rights-review-form",owner||supplierReviewer);
     showForm("supplier-approval-form",owner);
     showForm("package-gate-form",owner||admin||supplierReviewer||finance);
     showForm("package-release-form",owner);
@@ -128,12 +138,13 @@ async function loadSecureWorkbench(){
       try{await refreshSupplierOptions()}catch(error){if(status)status.textContent="SUPPLIER DATA UNAVAILABLE · "+error.code}
     }
     if(owner){try{await refreshSupplierPortalAccess()}catch(error){if(status)status.textContent="SUPPLIER ACCESS DATA UNAVAILABLE · "+error.code}}
+    if(owner||supplierReviewer){try{await refreshApprovalOptions()}catch(error){if(status)status.textContent="APPROVAL QUEUE UNAVAILABLE · "+error.code}}
     if(owner||admin||supplierReviewer||finance||roles.includes("TRAVEL_CONSULTANT")){
       try{await refreshPackageOptions()}catch(error){if(status)status.textContent="PACKAGE DATA UNAVAILABLE · "+error.code}
     }
   }catch(error){
     if(status)status.textContent=error.status===401?"FORTRESS SESSION REQUIRED":error.status===403?"ALLSPORT STAFF ROLE REQUIRED":"SECURE WORKSPACE UNAVAILABLE";
-    ["supplier-create-form","supplier-transition-form","supplier-approval-form","package-gate-form","package-release-form","package-withdraw-form","supplier-portal-grant-form","supplier-portal-revoke-form"].forEach(id=>showForm(id,false));
+    ["supplier-create-form","supplier-transition-form","supplier-approval-form","supplier-evidence-review-form","ticket-rights-review-form","package-gate-form","package-release-form","package-withdraw-form","supplier-portal-grant-form","supplier-portal-revoke-form"].forEach(id=>showForm(id,false));
   }
 }
 function bindActionForm(id,pathFor,bodyFor,onSuccess){
@@ -185,3 +196,10 @@ bindActionForm("supplier-portal-grant-form",data=>"/api/v1/ops/suppliers/"+encod
 bindActionForm("supplier-portal-revoke-form",data=>"/api/v1/ops/supplier-portal-access/"+encodeURIComponent(data.access_id)+"/revoke",data=>({
   reason:data.reason
 }),async()=>{});
+
+bindActionForm("supplier-evidence-review-form",data=>"/api/v1/ops/supplier-evidence/"+encodeURIComponent(data.evidence_id)+"/review",data=>({
+  decision:data.decision,review_notes:data.review_notes
+}),async()=>{await refreshApprovalOptions();await loadApprovalQueue();});
+bindActionForm("ticket-rights-review-form",data=>"/api/v1/ops/ticket-rights/"+encodeURIComponent(data.ticket_right_id)+"/review",data=>({
+  decision:data.decision
+}),async()=>{await refreshApprovalOptions();await loadApprovalQueue();});
