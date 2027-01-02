@@ -276,7 +276,7 @@ async function reviewPackageGate(req,actor,requestIdValue,packageId,gateKey){
   const rationale=cleanText(body.rationale,1000)||null;
   if(!["passed","failed","not_applicable","pending"].includes(state))throw Object.assign(new Error("gate_state_invalid"),{status:400,code:"VALIDATION_ERROR"});
   if(state==="passed"&&!evidence)throw Object.assign(new Error("passed_gate_requires_evidence"),{status:400,code:"EVIDENCE_REQUIRED"});
-  if(state==="not_applicable"&&!rationale)throw Object.assign(new Error("not_applicable_gate_requires_rationale"),{status:400,code:"RATIONALE_REQUIRED"});
+  if(["not_applicable","failed"].includes(state)&&!rationale)throw Object.assign(new Error("gate_decision_requires_rationale"),{status:400,code:"RATIONALE_REQUIRED"});
   const client=await pool.connect();
   try{
     await client.query("BEGIN");
