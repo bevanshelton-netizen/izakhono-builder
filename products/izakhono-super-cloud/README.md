@@ -130,7 +130,7 @@ A component is not called **LIVE** merely because its source code exists. Produc
 - traffic steering
 - disaster recovery
 
-## Current state
+## IZAKHONO EDGE gateway\n\nThe native Layer-7 gateway is owned by the separate IZAKHONO EDGE product and integrated into the HOST Compose ingress. SUPER CLOUD supplies shared infrastructure services; EDGE owns public traffic policy and delivery. It provides explicit host/path routing, unknown-host denial, request-size and rate controls, fixed-origin proxying, static response caching and authenticated cache purge. CI tests cover its routing and request controls. The gateway is a single-region ingress component; it is not yet a global CDN or volumetric DDoS scrubbing network.\n\n## Current state
 
 The repository already contains IZAKHONO HOST runtime components for authoritative DNS, contact gateway, control plane, mail bridge and provisioning. The Super Cloud layer formalizes these into one cloud operating model instead of isolated projects.
 

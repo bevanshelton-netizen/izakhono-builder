@@ -32,3 +32,10 @@ jobs:
           set -euo pipefail
           grep -q 'recursion no' products/izakhono-dns/bootstrap/install-authoritative.sh
           grep -q 'allow-transfer { none; }' products/izakhono-dns/bootstrap/install-authoritative.sh
+      - name: Require authenticated secondary transfer configuration
+        run: |
+          set -euo pipefail
+          grep -q 'IZAKHONO_DNS_TSIG_SECRET' products/izakhono-dns/bootstrap/install-secondary.sh
+          grep -q 'algorithm hmac-sha256' products/izakhono-dns/bootstrap/install-secondary.sh
+          grep -q 'masters { ${MASTER_IP} key "${TSIG_KEY_NAME}"; }' products/izakhono-dns/bootstrap/install-secondary.sh
+          grep -q 'chmod 0640 /etc/bind/named.conf.keys' products/izakhono-dns/bootstrap/install-secondary.sh

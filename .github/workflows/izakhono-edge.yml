@@ -1,0 +1,89 @@
+name: IZAKHONO EDGE CI
+on:
+  push:
+    branches: [main, feat/sovereign-platform-stack-v2]
+    paths:
+      - "products/izakhono-edge/gateway/**"
+      - "products/izakhono-edge/dns/**"
+      - "products/izakhono-host/docker-compose.owned.yml"
+      - "products/izakhono-host/authority/**"
+      - "products/izakhono-host/src/dns.ts"
+      - "products/izakhono-host/edge/Caddyfile"
+      - ".github/workflows/izakhono-edge.yml"
+  pull_request:
+    paths:
+      - "products/izakhono-edge/gateway/**"
+      - "products/izakhono-edge/dns/**"
+      - "products/izakhono-host/docker-compose.owned.yml"
+      - "products/izakhono-host/authority/**"
+      - "products/izakhono-host/src/dns.ts"
+      - "products/izakhono-host/edge/Caddyfile"
+      - ".github/workflows/izakhono-edge.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  HOST_RUNTIME_TOKEN: ci-host-runtime-token
+  TLS_EMAIL: ci@example.com
+  POSTGRES_PASSWORD: ci-postgres-password
+  MINIO_ROOT_USER: ci-minio-admin
+  MINIO_ROOT_PASSWORD: ci-minio-password
+  IZAKHONO_MAIL_API_TOKEN: ci-mail-api-token-0123456789abcdef0123456789abcdef
+  IZAKHONO_MAIL_TENANTS_JSON: '{"izakhono":{"token":"ci-mail-api-token-0123456789abcdef0123456789abcdef","allowedFrom":["info@izakhono.africa"]}}'
+  EDGE_ADMIN_TOKEN: ci-edge-admin-token
+  EDGE_TRUSTED_PROXY_SECRET: ci-edge-proxy-secret
+  EDGE_ROUTES_JSON: '{"izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]},"www.izakhono.africa":{"upstream":"http://host-runtime:8080","pathRoutes":[{"prefix":"/api/contact","upstream":"http://contact-gateway:8090"}]}}'
+  EDGE_CONFIG_PUBLIC_KEY_B64: ""
+  EDGE_DNS_ADMIN_TOKEN: ci-edge-dns-admin-token-0123456789abcdef
+  EDGE_DNS_PUBLIC_KEY_B64: Y2ktcHVibGljLWtleQ==
+  EDGE_DNS_BIND_HOST: 127.0.0.1
+  DNS_AUTHORITY_URL: http://127.0.0.1:8288
+jobs:
+  edge-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: |
+          node --check products/izakhono-edge/gateway/server.mjs
+          node --check products/izakhono-edge/dns/authority-server.mjs
+      - name: Edge security and routing tests
+        run: node --test products/izakhono-edge/gateway/*.test.mjs products/izakhono-edge/dns/*.test.mjs products/izakhono-edge/src/*.test.mjs
+      - name: Validate DNS zone renderer syntax
+        run: node --check products/izakhono-edge/dns/zone-renderer.mjs
+      - name: Validate owned HOST ingress Compose
+        run: |
+          docker compose -f products/izakhono-host/docker-compose.owned.yml config >/dev/null
+          docker compose -f products/izakhono-host/authority/docker-compose.yml config >/dev/null
+      - name: Build native EDGE gateway image
+        run: docker build -f products/izakhono-edge/gateway/Dockerfile -t izakhono-edge-gateway-ci products/izakhono-edge
+      - name: Build existing HOST DNS Authority image
+        run: docker build -f products/izakhono-host/authority/Dockerfile -t izakhono-host-dns-authority-ci .
+      - name: Prepare ephemeral DNS authority test credentials
+        run: |
+          openssl genpkey -algorithm ED25519 -out /tmp/edge-dns-ci-private.pem
+          openssl pkey -in /tmp/edge-dns-ci-private.pem -pubout -out /tmp/edge-dns-ci-public.pem
+          echo "EDGE_DNS_ADMIN_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "EDGE_DNS_PUBLIC_KEY_B64=$(base64 -w0 /tmp/edge-dns-ci-public.pem)" >> "$GITHUB_ENV"
+          echo "EDGE_DNS_TEST_PRIVATE_KEY=/tmp/edge-dns-ci-private.pem" >> "$GITHUB_ENV"
+      - name: Start and health-check the existing HOST DNS Authority v1
+        run: |
+          docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml up -d --build knot dns-agent
+          for attempt in $(seq 1 40); do
+            if docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml exec -T dns-agent node -e "fetch('http://127.0.0.1:8288/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml logs knot dns-agent
+          exit 1
+      - name: Exercise signed zone registration, reload and authoritative SOA proof
+        env:
+          EDGE_DNS_TEST_PRIVATE_KEY: /tmp/edge-dns-ci-private.pem
+        run: node products/izakhono-edge/dns/authority-smoke.mjs
+      - name: Stop DNS authority smoke services
+        if: always()
+        run: docker compose -f products/izakhono-host/authority/docker-compose.yml -f products/izakhono-host/authority/docker-compose.ci.yml down -v --remove-orphans

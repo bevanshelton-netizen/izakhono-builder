@@ -1,13 +1,62 @@
 services:
   knot:
-    image: cznic/knot:3.4
+    build:
+      context: ../../..
+      dockerfile: products/izakhono-host/authority/Dockerfile
+    command: ["knotd", "-c", "/etc/knot/knot.conf"]
     restart: unless-stopped
     network_mode: host
     read_only: true
-    cap_drop:
-      - ALL
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     volumes:
       - ./knot.conf:/etc/knot/knot.conf:ro
-      - ./zones:/var/lib/knot/zones:ro
+      - ./zones:/var/lib/knot/zones:rw
+      - ./data:/var/lib/knot:rw
       - ./run:/run/knot:rw
       - ./log:/var/log/knot:rw
+    healthcheck:
+      test: ["CMD-SHELL", "knotc status >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  dns-agent:
+    build:
+      context: ../../..
+      dockerfile: products/izakhono-host/authority/Dockerfile
+    entrypoint: ["node"]
+    command: ["dns/authority-server.mjs"]
+    user: node
+    group_add: ["knot"]
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      PORT: 8288
+      EDGE_DNS_BIND_HOST: \${EDGE_DNS_BIND_HOST:-127.0.0.1}
+      EDGE_DNS_ADMIN_TOKEN: \${EDGE_DNS_ADMIN_TOKEN:?Set EDGE_DNS_ADMIN_TOKEN through FORTRESS secret injection}
+      EDGE_DNS_PUBLIC_KEY_B64: \${EDGE_DNS_PUBLIC_KEY_B64:?Set EDGE_DNS_PUBLIC_KEY_B64 from the FORTRESS signing key}
+      EDGE_DNS_ZONE_DIR: /var/lib/knot/zones
+      EDGE_DNS_AUDIT_FILE: /var/lib/knot/zones/activation-audit.jsonl
+      EDGE_DNS_QUERY_SERVER: 127.0.0.1
+      EDGE_DNS_SECONDARY_IP: \${EDGE_DNS_SECONDARY_IP:-}
+      EDGE_DNS_TSIG_KEY_NAME: \${EDGE_DNS_TSIG_KEY_NAME:-izakhono-xfr}
+      EDGE_DNS_TSIG_SECRET_B64: \${EDGE_DNS_TSIG_SECRET_B64:-}
+      KNOTC_PATH: knotc
+      KDIG_PATH: kdig
+    volumes:
+      - ./knot.conf:/etc/knot/knot.conf:ro
+      - ./zones:/var/lib/knot/zones:rw
+      - ./data:/var/lib/knot:rw
+      - ./run:/run/knot:rw
+      - ./log:/var/log/knot:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8288/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      knot:
+        condition: service_healthy

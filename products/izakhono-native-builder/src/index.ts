@@ -6,6 +6,21 @@
  * worker isolation and deployment adapters are injected by the host runtime.
  */
 
+import {
+  createApplicationBlueprint,
+  type ApplicationBlueprint,
+} from "./application-factory.js";
+import {
+  compileApplicationBlueprint,
+  type ApplicationArtifactBundle,
+} from "./application-artifacts.js";
+import {
+  createPlatformStackPlan,
+  type ApplicationKind,
+  type PlatformServiceId,
+  type PlatformStackPlan,
+} from "./platform-stack.js";
+
 export type ProjectStatus =
   | "discovered" | "imported" | "editable" | "validated"
   | "release_candidate" | "deployed_owned" | "verified_owned" | "retired";
@@ -18,6 +33,8 @@ export type JobStatus =
 export type RiskClass = "routine" | "sensitive" | "destructive" | "financial" | "external";
 
 export interface BuilderProject {
+  /** Trusted tenant scope assigned by the store/runtime, never taken from a browser payload. */
+  tenantId?: string;
   id: string;
   name: string;
   description: string;
@@ -35,9 +52,18 @@ export interface BuildRequest {
   requestedBy: string;
   risk: RiskClass;
   productionRelease?: boolean;
+  /** Supply tenant scope to attach a governed service plan to this build. */
+  tenantId?: string;
+  applicationKind?: ApplicationKind;
+  requestedFeatures?: PlatformServiceId[];
+  /** Optional customer-facing product name and full natural-language brief. */
+  applicationName?: string;
+  applicationBrief?: string;
 }
 
 export interface BuildJob {
+  /** Tenant boundary copied from the owning project at job creation. */
+  tenantId?: string;
   id: string;
   projectId: string;
   instruction: string;
@@ -45,12 +71,20 @@ export interface BuildJob {
   status: JobStatus;
   requiresApproval: boolean;
   approvedBy?: string;
+  /** Snapshot of the platform services this application requires. */
+  platformStack?: PlatformStackPlan;
+  /** Structured application specification generated from the natural-language brief. */
+  applicationBlueprint?: ApplicationBlueprint;
+  /** Portable manifests and static preview scaffold compiled from the blueprint. */
+  applicationArtifacts?: ApplicationArtifactBundle;
   events: Array<{ at: string; status: JobStatus; detail: string }>;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface BuilderStore {
+  /** The store instance is created per authenticated tenant scope. */
+  readonly tenantId: string;
   getProject(id: string): Promise<BuilderProject | null>;
   saveProject(project: BuilderProject): Promise<void>;
   getJob(id: string): Promise<BuildJob | null>;
@@ -87,20 +121,38 @@ const TRANSITIONS: Record<JobStatus, JobStatus[]> = {
   cancelled: [],
 };
 
+export interface PlatformStackCapabilityResolver {
+  /** Trusted server-side lookup; never accept gateway readiness from a browser request. */
+  isPaymentGatewayConfigured(tenantId: string): Promise<boolean>;
+}
+
+const noConfiguredPaymentGateway: PlatformStackCapabilityResolver = {
+  isPaymentGatewayConfigured: async () => false,
+};
+
 export class NativeBuilderCore {
   constructor(
     private readonly store: BuilderStore,
     private readonly clock: BuilderClock,
+    private readonly platformCapabilities: PlatformStackCapabilityResolver = noConfiguredPaymentGateway,
   ) {}
 
   async registerProject(input: Omit<BuilderProject, "createdAt" | "updatedAt">): Promise<BuilderProject> {
     if (!input.id.trim() || !input.name.trim()) {
       throw new BuilderError("Project id and name are required.", "INVALID_PROJECT");
     }
+    if (input.tenantId && input.tenantId !== this.store.tenantId) {
+      throw new BuilderError("Project tenant does not match the authenticated store scope.", "TENANT_SCOPE_MISMATCH");
+    }
     const existing = await this.store.getProject(input.id);
     if (existing) throw new BuilderError("Project already exists.", "PROJECT_EXISTS");
     const now = this.clock.now();
-    const project: BuilderProject = { ...input, createdAt: now, updatedAt: now };
+    const project: BuilderProject = {
+      ...input,
+      tenantId: this.store.tenantId,
+      createdAt: now,
+      updatedAt: now,
+    };
     await this.store.saveProject(project);
     return project;
   }
@@ -115,14 +167,60 @@ export class NativeBuilderCore {
       throw new BuilderError("Instruction and requester are required.", "INVALID_REQUEST");
     }
 
+    const projectTenantId = project.tenantId ?? "izakhono-owner";
+    const effectiveTenantId = input.tenantId ?? this.store.tenantId;
+    if ((input.tenantId && !input.applicationKind) || (input.applicationKind && !effectiveTenantId)) {
+      throw new BuilderError(
+        "A trusted tenant scope and application kind must be supplied together.",
+        "INCOMPLETE_PLATFORM_SCOPE",
+      );
+    }
+    if (projectTenantId !== this.store.tenantId || effectiveTenantId !== this.store.tenantId) {
+      throw new BuilderError("Project is not available in the authenticated tenant scope.", "TENANT_SCOPE_MISMATCH");
+    }
+
+    const applicationBlueprint = effectiveTenantId && input.applicationKind
+      ? createApplicationBlueprint({
+          applicationId: input.projectId,
+          tenantId: effectiveTenantId,
+          kind: input.applicationKind,
+          name: input.applicationName || project.name,
+          brief: input.applicationBrief || input.instruction,
+          requestedFeatures: input.requestedFeatures,
+        })
+      : undefined;
+    const applicationArtifacts = applicationBlueprint
+      ? compileApplicationBlueprint(applicationBlueprint)
+      : undefined;
+    const paymentGatewayConfigured = effectiveTenantId
+      ? await this.platformCapabilities.isPaymentGatewayConfigured(effectiveTenantId)
+      : false;
+    const platformStack = effectiveTenantId && input.applicationKind && applicationBlueprint
+      ? createPlatformStackPlan({
+          applicationId: input.projectId,
+          tenantId: effectiveTenantId,
+          kind: input.applicationKind,
+          features: applicationBlueprint.platformFeatures,
+          // This value comes only from the trusted server-side capability resolver.
+          paymentGatewayConfigured,
+          productionRelease: input.productionRelease,
+        })
+      : undefined;
+
     const now = this.clock.now();
     const job: BuildJob = {
+      tenantId: projectTenantId,
       id: this.clock.id(),
       projectId: input.projectId,
       instruction: input.instruction.trim(),
       requestedBy: input.requestedBy,
       status: "queued",
-      requiresApproval: Boolean(input.productionRelease) || APPROVAL_RISKS.has(input.risk),
+      requiresApproval: Boolean(input.productionRelease)
+        || APPROVAL_RISKS.has(input.risk)
+        || Boolean(platformStack?.approvalRequired),
+      ...(platformStack ? { platformStack } : {}),
+      ...(applicationBlueprint ? { applicationBlueprint } : {}),
+      ...(applicationArtifacts ? { applicationArtifacts } : {}),
       events: [{ at: now, status: "queued", detail: "Build request accepted into the controlled queue." }],
       createdAt: now,
       updatedAt: now,
@@ -144,10 +242,14 @@ export class NativeBuilderCore {
 
   async advance(jobId: string, next: JobStatus, detail: string): Promise<BuildJob> {
     const job = await this.requireJob(jobId);
-    if (job.requiresApproval && !job.approvedBy && next !== "awaiting_approval" && next !== "cancelled") {
-      if (job.status === "queued" || job.status === "planning") {
-        throw new BuilderError("Approval is required before execution.", "APPROVAL_REQUIRED");
-      }
+    if (
+      job.requiresApproval
+      && !job.approvedBy
+      && next !== "planning"
+      && next !== "awaiting_approval"
+      && next !== "cancelled"
+    ) {
+      throw new BuilderError("Approval is required before execution.", "APPROVAL_REQUIRED");
     }
     if (job.status === "queued" && next !== "planning" && next !== "cancelled") {
       throw new BuilderError("A queued job must enter planning first.", "INVALID_TRANSITION");
@@ -191,6 +293,7 @@ export class NativeBuilderCore {
 
 /** In-memory adapter for unit tests and local development only. */
 export class MemoryBuilderStore implements BuilderStore {
+  constructor(readonly tenantId = "izakhono-owner") {}
   private projects = new Map<string, BuilderProject>();
   private jobs = new Map<string, BuildJob>();
   async getProject(id: string) { return this.projects.get(id) ?? null; }

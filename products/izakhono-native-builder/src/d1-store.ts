@@ -4,6 +4,7 @@ import type { BuilderProject, BuildJob, BuilderStore } from "./index.js";
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
   run(): Promise<unknown>;
 }
 export interface D1Database {
@@ -15,16 +16,44 @@ export interface D1Database {
  * The same BuilderStore contract can be implemented by PostgreSQL or IZAKHONO-owned SQL.
  */
 export class D1BuilderStore implements BuilderStore {
-  constructor(private readonly db: D1Database) {}
+  constructor(
+    private readonly db: D1Database,
+    readonly tenantId: string,
+  ) {
+    if (!tenantId.trim()) throw new Error("tenantId is required");
+  }
+
+  private storageId(kind: "project" | "job", id: string): string {
+    return `tenant:${encodeURIComponent(this.tenantId)}:${kind}:${encodeURIComponent(id)}`;
+  }
 
   async getProject(id: string): Promise<BuilderProject | null> {
-    const row = await this.db.prepare(
+    const key = this.storageId("project", id);
+    let row = await this.db.prepare(
       "SELECT payload_json FROM native_builder_projects WHERE id = ?1",
-    ).bind(id).first<{ payload_json: string }>();
-    return row ? parsePayload<BuilderProject>(row.payload_json, "project") : null;
+    ).bind(key).first<{ payload_json: string }>();
+    let legacyRecord = false;
+    // Owner-only compatibility for records created before tenant-keyed storage.
+    if (!row && this.tenantId === "izakhono-owner") {
+      row = await this.db.prepare(
+        "SELECT payload_json FROM native_builder_projects WHERE id = ?1",
+      ).bind(id).first<{ payload_json: string }>();
+      legacyRecord = Boolean(row);
+    }
+    if (!row) return null;
+    const project = parsePayload<BuilderProject>(row.payload_json, "project");
+    const storedTenant = project.tenantId ?? "izakhono-owner";
+    if (storedTenant !== this.tenantId) return null;
+    const scopedProject = { ...project, tenantId: this.tenantId };
+    if (legacyRecord) await this.saveProject(scopedProject);
+    return scopedProject;
   }
 
   async saveProject(project: BuilderProject): Promise<void> {
+    if (project.tenantId && project.tenantId !== this.tenantId) {
+      throw new Error("Project tenant does not match D1 store scope.");
+    }
+    const scopedProject = { ...project, tenantId: this.tenantId };
     await this.db.prepare(`
       INSERT INTO native_builder_projects
         (id, name, status, source_of_truth, updated_at, payload_json)
@@ -36,19 +65,34 @@ export class D1BuilderStore implements BuilderStore {
         updated_at=excluded.updated_at,
         payload_json=excluded.payload_json
     `).bind(
-      project.id, project.name, project.status, project.sourceOfTruth,
-      project.updatedAt, JSON.stringify(project),
+      this.storageId("project", project.id), scopedProject.name, scopedProject.status, scopedProject.sourceOfTruth,
+      scopedProject.updatedAt, JSON.stringify(scopedProject),
     ).run();
   }
 
   async getJob(id: string): Promise<BuildJob | null> {
-    const row = await this.db.prepare(
+    const key = this.storageId("job", id);
+    let row = await this.db.prepare(
       "SELECT payload_json FROM native_builder_jobs WHERE id = ?1",
-    ).bind(id).first<{ payload_json: string }>();
-    return row ? parsePayload<BuildJob>(row.payload_json, "job") : null;
+    ).bind(key).first<{ payload_json: string }>();
+    if (!row && this.tenantId === "izakhono-owner") {
+      row = await this.db.prepare(
+        "SELECT payload_json FROM native_builder_jobs WHERE id = ?1",
+      ).bind(id).first<{ payload_json: string }>();
+    }
+    if (!row) return null;
+    const job = parsePayload<BuildJob>(row.payload_json, "job");
+    const storedTenant = job.tenantId ?? job.platformStack?.tenantId ?? "izakhono-owner";
+    if (storedTenant !== this.tenantId) return null;
+    return { ...job, tenantId: this.tenantId };
   }
 
   async saveJob(job: BuildJob): Promise<void> {
+    const jobTenantId = job.tenantId ?? job.platformStack?.tenantId ?? this.tenantId;
+    if (jobTenantId !== this.tenantId) {
+      throw new Error("Build job tenant does not match D1 store scope.");
+    }
+    const scopedJob = { ...job, tenantId: this.tenantId };
     await this.db.prepare(`
       INSERT INTO native_builder_jobs
         (id, project_id, status, requires_approval, requested_by, approved_by,
@@ -63,9 +107,9 @@ export class D1BuilderStore implements BuilderStore {
         updated_at=excluded.updated_at,
         payload_json=excluded.payload_json
     `).bind(
-      job.id, job.projectId, job.status, job.requiresApproval ? 1 : 0,
-      job.requestedBy, job.approvedBy ?? null, job.createdAt, job.updatedAt,
-      JSON.stringify(job),
+      this.storageId("job", job.id), this.storageId("project", job.projectId), scopedJob.status, scopedJob.requiresApproval ? 1 : 0,
+      scopedJob.requestedBy, scopedJob.approvedBy ?? null, scopedJob.createdAt, scopedJob.updatedAt,
+      JSON.stringify(scopedJob),
     ).run();
   }
 }

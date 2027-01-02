@@ -1,0 +1,12 @@
+# CI-only override: keep DNS inside an isolated bridge network and publish only the local agent test port.
+services:
+  knot:
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:8288:8288/tcp"
+
+  dns-agent:
+    network_mode: service:knot
+    environment:
+      EDGE_DNS_BIND_HOST: 0.0.0.0
+      EDGE_DNS_QUERY_SERVER: 127.0.0.1

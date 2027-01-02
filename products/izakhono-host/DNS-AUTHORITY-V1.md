@@ -21,9 +21,15 @@ At minimum:
 - DNSSEC signing planned before broad customer migration;
 - monitoring from multiple external resolvers;
 - automated serial increments and record validation;
-- zone backups and immutable audit events.
+- zone backups and immutable audit events;
+- a private signed-bundle activation agent integrated with the existing Knot authority;
+- TSIG-authenticated secondary transfer with independent SOA verification.
 
 Do **not** use a web/serverless function as the authoritative DNS server. HTTP hosting and authoritative DNS are different protocols and failure domains.
+
+## Existing authority runtime
+
+The HOST D1 DNS control plane remains the single customer/zone/record source of truth. The dedicated authority deployment under `authority/` runs Knot and a private activation agent. EDGE supplies the deterministic zone compiler, signed-bundle contract and rollback-safe Knot adapter; FORTRESS owns the signing key. Do not create a second DNS records database or expose the agent's HTTP administration port publicly.
 
 ## Migration policy
 

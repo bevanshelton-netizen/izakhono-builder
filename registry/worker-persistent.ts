@@ -24,7 +24,7 @@ async function nativeBuilderFetch(request:Request,env:Env){
  const path=new URL(request.url).pathname;
  if(!env.REGISTRY_TOKEN_SHA256)return json({ok:false,error:'native builder API is disabled until REGISTRY_TOKEN_SHA256 is configured'},503);
  if(!await bearerValid(request.headers.get('authorization')||undefined,env.REGISTRY_TOKEN_SHA256))return json({ok:false,error:'unauthorized'},401);
- const core=new NativeBuilderCore(new D1BuilderStore(env.DB),systemBuilderClock);
+ const core=new NativeBuilderCore(new D1BuilderStore(env.DB,'izakhono-owner'),systemBuilderClock);
  try{
   if(path==='/native-builder/projects'&&request.method==='POST'){
    const body=await request.json() as {id?:string;name?:string;description?:string;repository?:string;sourceOfTruth?:'izakhono_internal'|'git_mirror'|'external_pending_import';status?:'discovered'|'imported'|'editable'|'validated'|'release_candidate'|'deployed_owned'|'verified_owned'|'retired';dependencies?:string[]};
@@ -34,7 +34,7 @@ async function nativeBuilderFetch(request:Request,env:Env){
   }
   if(path.startsWith('/native-builder/projects/')&&request.method==='GET'){
    const id=decodeURIComponent(path.slice('/native-builder/projects/'.length));
-   const project=await new D1BuilderStore(env.DB).getProject(id);
+   const project=await new D1BuilderStore(env.DB,'izakhono-owner').getProject(id);
    return project?json({ok:true,project}):json({ok:false,error:'project not found'},404);
   }
   if(path==='/native-builder/jobs'&&request.method==='POST'){
@@ -53,7 +53,7 @@ async function nativeBuilderFetch(request:Request,env:Env){
   }
   if(path.startsWith('/native-builder/jobs/')&&request.method==='GET'){
    const id=decodeURIComponent(path.slice('/native-builder/jobs/'.length));
-   const job=await new D1BuilderStore(env.DB).getJob(id);
+   const job=await new D1BuilderStore(env.DB,'izakhono-owner').getJob(id);
    return job?json({ok:true,job}):json({ok:false,error:'job not found'},404);
   }
   return json({ok:false,error:'not found'},404);

@@ -1,10 +1,12 @@
+export interface CustomerAuthStatement {
+  bind(...values: unknown[]): CustomerAuthStatement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
+  run(): Promise<unknown>;
+}
+
 export interface CustomerAuthDB {
-  prepare(sql: string): {
-    bind(...values: unknown[]): {
-      first<T = Record<string, unknown>>(): Promise<T | null>;
-      run(): Promise<unknown>;
-    };
-  };
+  prepare(sql: string): CustomerAuthStatement;
 }
 
 export interface CustomerIdentity {
@@ -37,7 +39,16 @@ function randomHex(bytes = 16): string {
 
 async function derive(password: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
   const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, material, KEY_BYTES * 8);
+  // WebCrypto's BufferSource typing requires an ArrayBuffer-backed view.
+  // Copy caller-provided bytes so SharedArrayBuffer-backed views cannot leak
+  // into the crypto API contract under newer TypeScript DOM definitions.
+  const saltBuffer = new ArrayBuffer(salt.byteLength);
+  new Uint8Array(saltBuffer).set(salt);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: saltBuffer, iterations },
+    material,
+    KEY_BYTES * 8,
+  );
   return new Uint8Array(bits);
 }
 
@@ -150,4 +161,100 @@ export async function consumeEmailVerificationToken(
     "SELECT id FROM builder_customers WHERE id=? AND status='active' AND email_verified_at=?",
   ).bind(consumed.customer_id, now.toISOString()).first<{ id: string }>();
   return check?.id || null;
+}
+
+
+export interface CustomerTenantMembership {
+  tenant_id: string;
+  tenant_name: string;
+  role: "owner" | "admin" | "member" | "viewer";
+}
+
+/**
+ * Creates a tenant for a verified, active, subscribed customer and grants the
+ * creating customer the owner role. Call only from a server-side onboarding flow.
+ */
+export async function createCustomerTenant(
+  db: CustomerAuthDB,
+  customerId: string,
+  tenantName: string,
+  now = new Date(),
+): Promise<string> {
+  const name = tenantName.trim().slice(0, 120);
+  if (!customerId.trim() || !name) throw new Error("Customer ID and tenant name are required.");
+  const eligible = await db.prepare(
+    `SELECT c.id
+     FROM builder_customers c
+     JOIN builder_subscriptions s ON s.customer_id=c.id
+     WHERE c.id=? AND c.status='active' AND s.status='active'
+       AND (s.current_period_end IS NULL OR s.current_period_end>?)
+     ORDER BY s.updated_at DESC
+     LIMIT 1`,
+  ).bind(customerId, now.toISOString()).first<{ id: string }>();
+  if (!eligible) throw new Error("An active, verified customer subscription is required to create a tenant.");
+
+  const tenantId = `btn_${randomHex(16)}`;
+  await db.prepare(
+    "INSERT INTO builder_tenants(id,name,owner_customer_id,status,created_at,updated_at) VALUES(?,?,?,'active',?,?)",
+  ).bind(tenantId, name, customerId, now.toISOString(), now.toISOString()).run();
+  try {
+    await db.prepare(
+      "INSERT INTO builder_tenant_memberships(id,tenant_id,customer_id,role,status,created_at,updated_at) VALUES(?,?,?,'owner','active',?,?)",
+    ).bind(`btm_${randomHex(16)}`, tenantId, customerId, now.toISOString(), now.toISOString()).run();
+  } catch (error) {
+    await db.prepare("DELETE FROM builder_tenants WHERE id=? AND owner_customer_id=?")
+      .bind(tenantId, customerId).run();
+    throw error;
+  }
+  return tenantId;
+}
+
+/** Lists only active tenant memberships for a verified customer identity. */
+export async function listCustomerTenantMemberships(
+  db: CustomerAuthDB,
+  identity: CustomerIdentity,
+  now = new Date(),
+): Promise<CustomerTenantMembership[]> {
+  if (identity.status !== "active" || !identity.id) return [];
+  const result = await db.prepare(
+    `SELECT t.id AS tenant_id,t.name AS tenant_name,m.role
+     FROM builder_tenant_memberships m
+     JOIN builder_tenants t ON t.id=m.tenant_id
+     JOIN builder_customers c ON c.id=m.customer_id AND c.status='active'
+     WHERE m.customer_id=? AND m.status='active' AND t.status='active'
+       AND EXISTS (
+         SELECT 1 FROM builder_subscriptions s
+         WHERE s.customer_id=t.owner_customer_id AND s.status='active'
+           AND (s.current_period_end IS NULL OR s.current_period_end>?)
+       )
+     ORDER BY t.created_at,t.id`,
+  ).bind(identity.id, now.toISOString()).all<CustomerTenantMembership>();
+  return result.results || [];
+}
+
+/**
+ * Resolves a requested tenant only when the verified customer has an active
+ * membership. The requested tenant ID is a selector, never proof of access.
+ */
+export async function resolveCustomerTenantScope(
+  db: CustomerAuthDB,
+  identity: CustomerIdentity,
+  tenantId: string,
+  now = new Date(),
+): Promise<CustomerTenantMembership | null> {
+  if (identity.status !== "active" || !identity.id || !tenantId.trim()) return null;
+  return db.prepare(
+    `SELECT t.id AS tenant_id,t.name AS tenant_name,m.role
+     FROM builder_tenant_memberships m
+     JOIN builder_tenants t ON t.id=m.tenant_id
+     JOIN builder_customers c ON c.id=m.customer_id AND c.status='active'
+     WHERE m.customer_id=? AND m.tenant_id=?
+       AND m.status='active' AND t.status='active'
+       AND EXISTS (
+         SELECT 1 FROM builder_subscriptions s
+         WHERE s.customer_id=t.owner_customer_id AND s.status='active'
+           AND (s.current_period_end IS NULL OR s.current_period_end>?)
+       )
+     LIMIT 1`,
+  ).bind(identity.id, tenantId, now.toISOString()).first<CustomerTenantMembership>();
 }

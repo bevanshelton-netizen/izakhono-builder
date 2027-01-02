@@ -50,11 +50,47 @@ services:
       timeout: 5s
       retries: 5
 
+  edge-gateway:
+    build:
+      context: ../izakhono-edge
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 8188
+      EDGE_ADMIN_TOKEN: ${EDGE_ADMIN_TOKEN:?set EDGE_ADMIN_TOKEN}
+      EDGE_TRUSTED_PROXY_SECRET: ${EDGE_TRUSTED_PROXY_SECRET:?set EDGE_TRUSTED_PROXY_SECRET}
+      EDGE_CONFIG_DIR: /etc/izakhono-edge/configs
+      EDGE_CONFIG_PUBLIC_KEY_B64: ${EDGE_CONFIG_PUBLIC_KEY_B64:-}
+      EDGE_VALKEY_URL: ${EDGE_VALKEY_URL:-redis://valkey:6379/0}
+      EDGE_ROUTES_JSON: ${EDGE_ROUTES_JSON:?set EDGE_ROUTES_JSON}
+      EDGE_MAX_BODY_BYTES: ${EDGE_MAX_BODY_BYTES:-2097152}
+      EDGE_RATE_WINDOW_MS: ${EDGE_RATE_WINDOW_MS:-60000}
+      EDGE_RATE_MAX: ${EDGE_RATE_MAX:-240}
+      EDGE_UPSTREAM_TIMEOUT_MS: ${EDGE_UPSTREAM_TIMEOUT_MS:-15000}
+      EDGE_CACHE_MAX_BYTES: ${EDGE_CACHE_MAX_BYTES:-16777216}
+      EDGE_CACHE_MAX_ITEM_BYTES: ${EDGE_CACHE_MAX_ITEM_BYTES:-2097152}
+    expose:
+      - "8188"
+    volumes:
+      - ./edge/configs:/etc/izakhono-edge/configs:ro
+    networks: [izakhono]
+    depends_on:
+      host-runtime:
+        condition: service_healthy
+      contact-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8188/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   edge:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
       TLS_EMAIL: ${TLS_EMAIL:?set TLS_EMAIL}
+      EDGE_TRUSTED_PROXY_SECRET: ${EDGE_TRUSTED_PROXY_SECRET:?set EDGE_TRUSTED_PROXY_SECRET}
     ports:
       - "80:80"
       - "443:443"
@@ -68,6 +104,8 @@ services:
         condition: service_healthy
       contact-gateway:
         condition: service_healthy
+      edge-gateway:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/" ]
       interval: 15s
@@ -75,6 +113,7 @@ services:
       retries: 5
 
   authoritative-dns:
+    profiles: ['local-dns']
     image: coredns/coredns:1.12.1
     restart: unless-stopped
     command: -conf /etc/coredns/Corefile
@@ -85,6 +124,30 @@ services:
       - ./runtime/authoritative-dns/Corefile:/etc/coredns/Corefile:ro
       - ./runtime/authoritative-dns/db.izakhono.local:/zones/db.izakhono.local:ro
     networks: [izakhono]
+
+  fortress-signing:
+    profiles: ['fortress-signing']
+    build:
+      context: ../..
+      dockerfile: products/fortress-security/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      PORT: 8290
+      FORTRESS_SIGNING_BIND_HOST: 0.0.0.0
+      FORTRESS_SIGNING_API_TOKEN: \${FORTRESS_SIGNING_API_TOKEN:-}
+      FORTRESS_EDGE_DNS_SIGNING_KEY_ID: \${FORTRESS_EDGE_DNS_SIGNING_KEY_ID:-}
+      FORTRESS_EDGE_DNS_SIGNING_PRIVATE_KEY_B64: \${FORTRESS_EDGE_DNS_SIGNING_PRIVATE_KEY_B64:-}
+      FORTRESS_EDGE_DNS_SIGNING_PUBLIC_KEY_B64: \${FORTRESS_EDGE_DNS_SIGNING_PUBLIC_KEY_B64:-}
+    expose: ['8290']
+    networks: [izakhono]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8290/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   postgres:
     image: postgres:17-alpine
@@ -115,6 +178,7 @@ services:
 
   valkey:
     image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     restart: unless-stopped
     volumes:
       - valkey-data:/data
