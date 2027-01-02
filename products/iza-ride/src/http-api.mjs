@@ -111,6 +111,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      if(verified.status==="paid")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'fare_gross',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,Number(payment.amount_minor),"payment:"+payment.id+":gross"]);
      if(verified.status==="refunded")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'refund',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,-Number(payment.amount_minor),"payment:"+payment.id+":refund"]);
      await tx.query("insert into ride_trip_events(tenant_id,trip_id,event_type,payload) values($1,$2,$3,$4::jsonb)",[verified.tenantId,payment.trip_id,"payment."+verified.status,JSON.stringify({eventId:verified.eventId,paymentId:payment.id})]);
+     await tx.query("insert into ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id,details) values($1,$2,'payment.webhook','payment',$3,$4,$5::jsonb)",[verified.tenantId,"system:ikhokha-webhook",payment.id,verified.eventId,JSON.stringify({status:verified.status,amountMinor:verified.amountMinor})]);
      return {status:200,body:{processed:!!updated,paymentId:payment.id}};
     }));
     return json({ok:true,...outcome.body,replayed:outcome.replay},200);
