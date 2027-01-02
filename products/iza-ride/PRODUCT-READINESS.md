@@ -35,3 +35,13 @@
 
 ## Explicit non-claims
 The PWA shell is not a live ride-hailing service. No public bookings, driver dispatch, live maps, payment collection, emergency response, production database migration or public deployment is claimed. Proposed pricing remains unapproved configuration.
+
+## Server API and dispatch foundation added
+
+- Implemented FORTRESS-gated quote, booking, ride read and transition endpoints using tenant-scoped PostgreSQL transactions.
+- Added idempotent booking and payment-webhook processing, including concurrent-key conflict handling.
+- Added driver/fleet access, driver availability/location, NAV-gated dispatch offer generation/acceptance, fleet compliance and operations queue routes.
+- Added SOS action recording while explicitly returning `responseStaffed: false`; no staffed emergency response is claimed.
+- Added tenant-composite NAV-provider foreign keys in migration 0004.
+
+Still required before a live pilot: bind all adapters to real IZAKHONO-owned services; run migrations 0001–0004 in staging; verify iKhokha live merchant credentials and reconciliation; test end-to-end dispatch/payment/settlement; staff and test emergency escalation; verify NODE/HOST release, backup/restore and rollback; and complete South African regulatory, insurance and privacy review. No live service is claimed.
