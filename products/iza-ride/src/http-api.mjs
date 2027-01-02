@@ -232,7 +232,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
     const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{offerId:offerMatch[1],response:body.response},async()=>{
      const p=await driverProfile(tx,context.tenantId,context.subjectId);if(!p)throw new RuntimeGateError("DRIVER_PROFILE_NOT_FOUND");
      await requireCurrentNavProvider({adapters,tenantId:context.tenantId,providerId:p.nav_external_id,now:clock()});if(!driverCompliance(p,clock()))throw new RuntimeGateError("NAV_PROVIDER_NOT_CLEARED");
-     if(!["available","offered","on_trip"].includes(p.availability))throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
+     if(!["available","offered"].includes(p.availability))throw new RuntimeGateError("DRIVER_NOT_AVAILABLE");
      const offer=rowsOf(await tx.query("select o.id,o.trip_id,o.driver_profile_id,o.status,o.expires_at,t.status trip_status from ride_dispatch_offers o join ride_trips t on t.tenant_id=o.tenant_id and t.id=o.trip_id where o.tenant_id=$1 and o.id=$2 for update of o,t",[context.tenantId,offerMatch[1]]))[0];
      if(!offer||offer.driver_profile_id!==p.id||offer.status!=="offered"||new Date(offer.expires_at)<=clock()||offer.trip_status!=="dispatching")throw new RuntimeGateError("OFFER_NOT_AVAILABLE");
      const updated=rowsOf(await tx.query("update ride_dispatch_offers set status=$3,responded_at=now() where tenant_id=$1 and id=$2 and status='offered' returning id,status",[context.tenantId,offer.id,body.response==="accept"?"accepted":"declined"]))[0];
