@@ -327,13 +327,13 @@ async function withdrawPackage(req,actor,requestIdValue,packageId){
     const withdrawn=await client.query(
       `UPDATE travel_packages SET publication_state='READY_FOR_APPROVAL',release_approved_by=NULL,release_approved_at=NULL,bookable_at=NULL,updated_at=now()
         WHERE id=$1 AND publication_state='BOOKABLE' RETURNING id,package_code,publication_state`,
-      [packageId,reason]
+      [packageId]
     );
     if(!withdrawn.rowCount)throw Object.assign(new Error("bookable_package_not_found"),{status:404,code:"NOT_FOUND"});
     await client.query(
       `UPDATE package_release_gates SET gate_state='pending',evidence_reference=NULL,reviewer_id=NULL,reviewed_at=NULL,rationale=$2
         WHERE package_id=$1 AND gate_key='owner_approval'`,
-      [packageId]
+      [packageId,reason]
     );
     await audit(client,{actor:actor.id,action:"package.withdrawn.for_review",entityType:"travel_package",entityId:packageId,correlationId:requestIdValue,metadata:{withdrawal_reason_present:true}});
     await client.query("COMMIT");return withdrawn.rows[0];
