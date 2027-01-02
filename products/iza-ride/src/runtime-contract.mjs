@@ -4,7 +4,8 @@
  */
 export const RUNTIME_CAPABILITIES = Object.freeze({
   fortress: ["authenticate", "authorize", "audit"],
-  nav: ["getProviderClearance", "getPassengerIdentity"],
+  nav: ["getProviderClearance"],
+  identity: ["getPassengerIdentity"],
   database: ["ping", "transaction"],
   routing: ["getRoute"],
   payments: ["createIntent", "verifyWebhook"],
