@@ -121,7 +121,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    }
    if(request.method==="POST"&&path==="/api/v1/payments/ikhokha/webhook"){
     const verified=await adapters.payments.verifyWebhook({request});
-    if(verified?.verified!==true||!uuid(verified.tenantId)||typeof verified.eventId!=="string"||typeof verified.externalTransactionId!=="string"||!["paid","failed","refunded"].includes(verified.status))throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
+    if(verified?.verified!==true||!uuid(verified.tenantId)||typeof verified.eventId!=="string"||verified.eventId.length<1||verified.eventId.length>128||typeof verified.externalTransactionId!=="string"||verified.externalTransactionId.length<1||verified.externalTransactionId.length>128||typeof verified.providerPaymentId!=="string"||verified.providerPaymentId.length<1||verified.providerPaymentId.length>128||!["paid","failed","refunded"].includes(verified.status))throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
     if(!Number.isSafeInteger(verified.amountMinor)||verified.amountMinor<=0||verified.currency!=="ZAR")throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
     const webhookCanonical={eventId:verified.eventId,externalTransactionId:verified.externalTransactionId,status:verified.status,amountMinor:verified.amountMinor,currency:verified.currency,providerPaymentId:verified.providerPaymentId??null};
     const outcome=await withTenantTransaction(adapters.database,verified.tenantId,"system:ikhokha-webhook",async tx=>idempotent(tx,verified.tenantId,"ikhokha:"+verified.eventId,webhookCanonical,async()=>{
