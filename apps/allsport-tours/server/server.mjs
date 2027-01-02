@@ -203,7 +203,7 @@ async function transitionSupplier(req,actor,requestIdValue,supplierId){
       [nextState,reason,supplierId]
     );
     if(!result.rowCount)throw Object.assign(new Error("supplier_not_found"),{status:404,code:"NOT_FOUND"});
-    await audit(client,{actor:actor.id,action:"supplier.lifecycle.changed",entityType:"supplier",entityId:supplierId,correlationId:requestIdValue,metadata:{next_state:nextState,reason}});
+    await audit(client,{actor:actor.id,action:"supplier.lifecycle.changed",entityType:"supplier",entityId:supplierId,correlationId:requestIdValue,metadata:{next_state:nextState}});
     await client.query("COMMIT");
     return result.rows[0];
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
@@ -256,7 +256,7 @@ async function reviewTicketRight(req,actor,requestIdValue,rightId){
     const r=await client.query(
       `UPDATE ticket_rights SET verification_state=$1,verified_by=$2,verified_at=now()
         WHERE id=$3 AND verification_state IN ('pending','rejected') RETURNING id,supplier_id,event_id,rights_scope,verification_state,verified_at`,
-      [decision,rightId?actor.id:actor.id,rightId]
+      [decision,actor.id,rightId]
     );
     if(!r.rowCount)throw Object.assign(new Error("ticket_right_not_found_or_not_reviewable"),{status:404,code:"NOT_FOUND"});
     await audit(client,{actor:actor.id,action:"ticket_rights.reviewed",entityType:"ticket_rights",entityId:rightId,correlationId:requestIdValue,metadata:{decision}});
@@ -286,7 +286,7 @@ async function reviewPackageGate(req,actor,requestIdValue,packageId,gateKey){
       [state,evidence,actor.id,rationale,packageId,gateKey]
     );
     if(!r.rowCount)throw Object.assign(new Error("package_gate_not_found_or_package_bookable"),{status:409,code:"GATE_NOT_REVIEWABLE"});
-    await audit(client,{actor:actor.id,action:"package.release_gate.reviewed",entityType:"package_release_gate",entityId:r.rows[0].id,correlationId:requestIdValue,metadata:{package_id:packageId,gate_key:gateKey,gate_state:state}});
+    await audit(client,{actor:actor.id,action:"package.release_gate.reviewed",entityType:"package_release_gate",entityId:r.rows[0].id,correlationId:requestIdValue,metadata:{package_id:packageId,gate_key:gateKey,gate_state:state,evidence_present:Boolean(evidence)}});
     await client.query("COMMIT");return r.rows[0];
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
   finally{client.release();}
@@ -311,7 +311,7 @@ async function releasePackage(req,actor,requestIdValue,packageId){
       [actor.id,packageId]
     );
     if(!released.rowCount)throw Object.assign(new Error("package_not_ready_for_owner_release"),{status:409,code:"PACKAGE_NOT_READY"});
-    await audit(client,{actor:actor.id,action:"package.released.bookable",entityType:"travel_package",entityId:packageId,correlationId:requestIdValue,metadata:{release_evidence_reference:evidence}});
+    await audit(client,{actor:actor.id,action:"package.released.bookable",entityType:"travel_package",entityId:packageId,correlationId:requestIdValue,metadata:{release_evidence_present:true}});
     await client.query("COMMIT");return released.rows[0];
   }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
   finally{client.release();}
