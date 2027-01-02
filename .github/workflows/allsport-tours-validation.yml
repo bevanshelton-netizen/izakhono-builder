@@ -27,6 +27,8 @@ jobs:
           node-version: 22
       - name: Validate static preview and owned-first project policy
         run: node apps/allsport-tours/verify.mjs
+      - name: Test ALLSPORT API permissions and FORTRESS boundary
+        run: node --test apps/allsport-tours/server/access.test.mjs apps/allsport-tours/server/fortress.test.mjs
 
   postgres-migration:
     runs-on: ubuntu-latest
