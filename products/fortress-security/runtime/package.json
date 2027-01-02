@@ -1,0 +1,20 @@
+{
+  "name": "@izakhono/fortress-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node server.mjs",
+    "migrate": "node bootstrap-db.mjs",
+    "test": "node session.test.mjs && node approval.test.mjs && node guardian.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/pg": "^8.15.5",
+    "typescript": "^5.9.2"
+  }
+}

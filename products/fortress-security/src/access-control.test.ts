@@ -11,5 +11,11 @@ assert.throws(() => authorize({ ...analyst, active: false }, 'tenant-a', 'findin
 assert.doesNotThrow(() => authorize(analyst, 'tenant-a', 'creator:generate'));
 assert.throws(() => authorize(viewer, 'tenant-a', 'creator:write'), /lacks creator:write/);
 assert.throws(() => authorize(analyst, 'tenant-b', 'creator:read'), /cross-tenant/);
+assert.doesNotThrow(() => authorize(analyst, 'tenant-a', 'cycle:read'));
+assert.throws(() => authorize(analyst, 'tenant-a', 'cycle:advance'), /lacks cycle:advance/);
+assert.throws(() => authorize(viewer, 'tenant-a', 'cycle:reopen'), /lacks cycle:reopen/);
+const owner = { id: 'owner-1', tenantId: 'tenant-a', role: 'OWNER' as const, active: true };
+assert.doesNotThrow(() => authorize(owner, 'tenant-a', 'cycle:reopen'));
+assert.throws(() => authorize(owner, 'tenant-b', 'cycle:read'), /cross-tenant/);
 
 console.log('FORTRESS access-control tests: PASS');

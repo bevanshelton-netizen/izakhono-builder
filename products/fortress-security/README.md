@@ -8,6 +8,10 @@ FORTRESS SECURITY is the defensive scanning layer of the IZAKHONO security fabri
 
 **Flow:** `AUTHORIZE → DISCOVER → ASSESS → PRIORITIZE → REMEDIATE → RESCAN → VERIFY → EVIDENCE`
 
+## Recursive onion-cycle (governing operating model)
+
+FORTRESS must continuously examine the system from the outermost layer inward. Every layer passes through DISCOVER, INSPECT, TEST, VALIDATE, HARDEN, RETEST, DOCUMENT and VERIFY. After the innermost layer is verified, the next cycle automatically restarts at external exposure. New findings can reopen any earlier layer without discarding historical evidence. There is no permanent-finished state. The deterministic implementation and full operating standard are in [ONION-CYCLE.md](./ONION-CYCLE.md) and `src/onion-cycle.ts`. The append-only hash-chained journal records accountable actors, stores each phase-evidence item once rather than copying the full history into every state snapshot, and its PostgreSQL adapter is in `src/cycle-journal.ts`; cycle orchestration is in `src/cycle-service.ts`; authenticated role and tenant enforcement is in `src/cycle-access-service.ts`; the framework-neutral authenticated HTTP handler is in `src/cycle-api.ts`; signature-verified high-confidence GUARDIAN event reopening is handled by `src/guardian-cycle-bridge.ts`. The owned runtime package in [`runtime/`](./runtime/README.md) compiles and serves the API behind IZAKHONO HOST/Caddy, verifies short-lived Ed25519 access sessions and revocations, consumes independently signed one-time change approvals, and accepts signed GUARDIAN events with tenant-scoped replay protection. The PostgreSQL migration and role bootstrap are included; they must be executed and verified by the IZAKHONO migration controller before the service is started.
+
 ## Persistent security history
 
 The v1.4 persistence layer stores every completed scan under a timestamped record, the current remediation ledger, and evidence digests for traceability. This enables later comparisons and regression detection.
@@ -37,4 +41,4 @@ The v1.4 persistence layer stores every completed scan under a timestamped recor
 
 `AUTHORIZE → SCOPE → SCAN → STORE → REMEDIATE → RESCAN → VERIFY → STORE → AUDIT`
 
-Production deployment, encryption-at-rest guarantees and multi-tenant isolation are not claimed by this reference store. Those controls must be implemented and verified before production security data is used.
+The reference file store is not a production multi-tenant database. The owned PostgreSQL runtime includes tenant row-level security and append-only journal controls, but its migration, key integrations, encryption-at-rest configuration and deployment have not yet been executed or independently verified. Do not place production customer security data in the reference file store.
