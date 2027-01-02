@@ -35,3 +35,9 @@ test("pool receives bounded timeouts and an application identity",()=>{
  const {Pool,state}=fakePoolFactory();createPostgresAdapter({Pool,connectionString:"postgres://private",max:4});
  assert.equal(state.options.application_name,"iza-ride");assert.equal(state.options.max,4);assert.equal(state.options.statement_timeout,15000);assert.equal(state.options.idle_in_transaction_session_timeout,15000);
 });
+
+test("database health rejects an incomplete migration chain",async()=>{
+ const {Pool}=fakePoolFactory({pingRow:{database:"iza_ride",version:"17",is_superuser:false,bypass_rls:false,schema_ready:true,migration_count:5}});
+ const db=createPostgresAdapter({Pool,connectionString:"postgres://private"});
+ const health=await db.ping();assert.equal(health.healthy,false);assert.equal(health.schemaReady,false);assert.equal(health.migrationCount,5);await db.close();
+});
