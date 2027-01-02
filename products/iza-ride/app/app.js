@@ -13,7 +13,7 @@ $('#quote-form').addEventListener('submit',async e=>{
   const result=await api('/v1/rides/quotes',{method:'POST',body:JSON.stringify(payload)});
   const amount=new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(result.amountMinor/100);
   message.textContent='Estimated fare: '+amount+' · '+result.route.distanceKm.toFixed(1)+' km. Review the fare and confirm within two minutes.';
-  pendingQuote=result;pendingBooking={...payload,acceptedAmountMinor:result.amountMinor,acceptedPricingVersion:result.pricingVersion,acceptedQuoteExpiresAt:result.expiresAt};pendingIdempotencyKey=crypto.randomUUID();
+  pendingQuote=result;pendingBooking={...payload,acceptedQuoteId:result.quoteId,acceptedAmountMinor:result.amountMinor,acceptedPricingVersion:result.pricingVersion,acceptedQuoteExpiresAt:result.expiresAt};pendingIdempotencyKey=crypto.randomUUID();
   const button=document.createElement('button');button.id='confirm-ride';button.className='primary';button.type='button';button.textContent='Confirm and request ride';button.addEventListener('click',confirmRide);e.currentTarget.append(button);
  }catch(error){message.textContent=error.message==='ROUTE_UNAVAILABLE'?'We could not verify this route. Check the addresses and try again.':'Live fare service is not connected. No fare or booking has been created.';}
 });
