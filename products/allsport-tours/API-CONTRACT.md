@@ -58,6 +58,29 @@ Supplier users are scoped to their own organisation and assigned quote requests.
 
 Self-submitted evidence remains unverified until an authorised reviewer records a decision.
 
+
+### Supplier operations routes (planned)
+
+Internal routes require FORTRESS authentication, role and supplier-scope checks, CSRF protection for cookie-authenticated writes, idempotency on retryable writes and redacted audit events.
+
+- GET/POST /api/v1/ops/suppliers
+- GET/PATCH /api/v1/ops/suppliers/:supplier_id
+- GET/POST /api/v1/ops/suppliers/:supplier_id/contacts
+- GET/POST /api/v1/ops/suppliers/:supplier_id/evidence
+- POST /api/v1/ops/suppliers/:supplier_id/evidence/:evidence_id/review
+- GET/POST /api/v1/ops/suppliers/:supplier_id/approvals
+- GET/POST /api/v1/ops/suppliers/:supplier_id/rate-cards
+- GET/POST /api/v1/ops/suppliers/:supplier_id/availability
+- POST /api/v1/ops/supplier-quote-requests
+- GET /api/v1/ops/supplier-quote-requests/:request_id/responses
+- POST /api/v1/ops/supplier-quote-responses/:response_id/review
+
+OWNER-only operations include supplier appointment approval, scope changes, non-standard commercial commitments and package release. Evidence review is limited to OWNER or SUPPLIER_REVIEWER. The API must not permit a supplier user to approve its own evidence, appointment, rates or quote response.
+
+### Supplier portal scope
+
+Supplier portal principals may access only their own organisation, permitted profile fields, their own evidence submissions and quote requests explicitly assigned to that organisation. They must not access internal notes, approval deliberations, other suppliers' rates, customer document references, internal margins or package release controls.
+
 ## Payment routes — disabled until acceptance
 
 - /api/v1/payments/ikhokha/intent
