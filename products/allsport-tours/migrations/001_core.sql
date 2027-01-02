@@ -281,27 +281,27 @@ FOR EACH ROW EXECUTE FUNCTION allsport_assert_package_bookable();
 
 
 CREATE FUNCTION allsport_protect_bookable_gates() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 DECLARE
-  target_package_id uuid;
-  current_state text;
+  old_package_state text;
+  new_package_state text;
 BEGIN
-  target_package_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.package_id ELSE NEW.package_id END;
-  SELECT publication_state INTO current_state FROM travel_packages WHERE id = target_package_id;
-  IF current_state = 'BOOKABLE' THEN
-    IF TG_OP = 'DELETE' THEN
-      RAISE EXCEPTION 'Release gates for BOOKABLE package % cannot be deleted; withdraw package first', target_package_id
-        USING ERRCODE = 'check_violation';
-    ELSIF NEW.package_id <> OLD.package_id OR NEW.gate_key <> OLD.gate_key OR
-          NEW.gate_state NOT IN ('passed','not_applicable') OR
-          NEW.evidence_reference IS NULL OR NEW.reviewer_id IS NULL OR NEW.reviewed_at IS NULL THEN
-      RAISE EXCEPTION 'Release gates for BOOKABLE package % cannot be weakened; withdraw package first', target_package_id
-        USING ERRCODE = 'check_violation';
-    END IF;
+  SELECT publication_state INTO old_package_state
+  FROM travel_packages WHERE id = OLD.package_id;
+
+  IF TG_OP = 'UPDATE' THEN
+    SELECT publication_state INTO new_package_state
+    FROM travel_packages WHERE id = NEW.package_id;
   END IF;
+
+  IF old_package_state = 'BOOKABLE' OR new_package_state = 'BOOKABLE' THEN
+    RAISE EXCEPTION 'Release gates attached to a BOOKABLE package cannot be changed or moved; withdraw the package first'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END;
-$;
+$$;
 
 CREATE TRIGGER package_release_gates_protect_bookable
 BEFORE UPDATE OR DELETE ON package_release_gates

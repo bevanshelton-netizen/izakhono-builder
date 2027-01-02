@@ -3,7 +3,7 @@ name: ALLSPORT TOURS source validation
 on:
   push:
     branches:
-      - build/allsport-tours-foundation
+      - main
     paths:
       - "apps/allsport-tours/**"
       - "products/allsport-tours/**"
@@ -27,3 +27,36 @@ jobs:
           node-version: 22
       - name: Validate static preview and owned-first project policy
         run: node apps/allsport-tours/verify.mjs
+
+  postgres-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: allsport_ci
+          POSTGRES_PASSWORD: allsport_ci
+          POSTGRES_DB: allsport_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U allsport_ci -d allsport_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply migration to ephemeral PostgreSQL
+        env:
+          PGPASSWORD: allsport_ci
+        run: |
+          psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/migrations/001_core.sql
+      - name: Verify bookability and gate-protection constraints
+        env:
+          PGPASSWORD: allsport_ci
+        run: |
+          psql "postgresql://allsport_ci@127.0.0.1:5432/allsport_ci" -v ON_ERROR_STOP=1 -f products/allsport-tours/tests/001_core_acceptance.sql
