@@ -185,7 +185,12 @@ async function refreshPackageOptions(){
   const data=await apiRequest("/api/v1/ops/packages");
   const packages=data.items||[];
   fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
+  fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");async function refreshPackageOptions(){
+  const data=await apiRequest("/api/v1/ops/packages");
+  const packages=data.items||[];
+  fillSelect(document.querySelector('#package-gate-form [name="package_id"]'),packages.filter(x=>x.publication_state!=="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled")+" · "+x.publication_state,"Choose non-bookable package");
   fillSelect(document.querySelector('#package-release-form [name="package_id"]'),packages.filter(x=>x.publication_state==="READY_FOR_APPROVAL"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No packages ready for release");
+  fillSelect(document.querySelector('#package-withdraw-form [name="package_id"]'),packages.filter(x=>x.publication_state==="BOOKABLE"),x=>(x.package_code||"Package")+" · "+(x.public_name||x.internal_name||"Untitled"),"No bookable packages");
 }
 bindActionForm("supplier-create-form",()=>"/api/v1/ops/suppliers",data=>({
   legal_name:data.legal_name,supplier_type:data.supplier_type,country_code:data.country_code,website_url:data.website_url
