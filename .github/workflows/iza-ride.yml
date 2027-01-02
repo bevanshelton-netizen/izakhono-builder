@@ -5,7 +5,7 @@ on:
       - "products/iza-ride/**"
       - ".github/workflows/iza-ride.yml"
   push:
-    branches: ["feat/iza-ride-product"]
+    branches: ["feat/iza-ride-product", "fix/iza-ride-fortress-tenant-hardening"]
     paths:
       - "products/iza-ride/**"
       - ".github/workflows/iza-ride.yml"
@@ -14,6 +14,19 @@ permissions:
 jobs:
   domain:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: iza_ride_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d iza_ride_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,3 +34,12 @@ jobs:
           node-version: 22
       - run: npm --prefix products/iza-ride run check
       - run: npm --prefix products/iza-ride test
+      - name: Apply complete PostgreSQL migration chain
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/migrations/0001_iza_ride_core.sql
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/migrations/0002_dispatch_safety.sql
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/migrations/0003_fortress_tenant_hardening.sql
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -c "CREATE ROLE iza_ride_test LOGIN PASSWORD 'test-only'; GRANT USAGE ON SCHEMA public TO iza_ride_test; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO iza_ride_test; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO iza_ride_test;"
+          PGPASSWORD=test-only psql -h localhost -U iza_ride_test -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/tests/tenant_rls_acceptance.sql
