@@ -4,12 +4,33 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'autonomy/runtime-inventory-snapshot.mjs'
+      - 'autonomy/runtime-inventory-snapshot.test.mjs'
+      - 'autonomy/runtime-fleet-capacity.mjs'
+      - 'autonomy/runtime-fleet-capacity.test.mjs'
+      - 'autonomy/runtime-inventory-version-ledger.mjs'
+      - 'autonomy/runtime-inventory-version-ledger.test.mjs'
+      - 'autonomy/runtime-execution-receipts.mjs'
+      - 'autonomy/runtime-execution-receipts.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-EXECUTION-RECEIPTS.md'
+      - 'infra/runtime-fabric/RUNTIME-FLEET-CAPACITY.md'
+      - 'autonomy/runtime-capacity-attestation.mjs'
+      - 'autonomy/runtime-capacity-attestation.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-CAPACITY-ATTESTATION.md'
       - 'autonomy/priority-scheduler.mjs'
       - 'autonomy/priority-scheduler.test.mjs'
       - '.github/workflows/runtime-priority-scheduler.yml'
   push:
     branches: [main]
     paths:
+      - 'autonomy/runtime-inventory-snapshot.mjs'
+      - 'autonomy/runtime-inventory-snapshot.test.mjs'
+      - 'autonomy/runtime-fleet-capacity.mjs'
+      - 'autonomy/runtime-fleet-capacity.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-FLEET-CAPACITY.md'
+      - 'autonomy/runtime-capacity-attestation.mjs'
+      - 'autonomy/runtime-capacity-attestation.test.mjs'
+      - 'infra/runtime-fabric/RUNTIME-CAPACITY-ATTESTATION.md'
       - 'autonomy/priority-scheduler.mjs'
       - 'autonomy/priority-scheduler.test.mjs'
       - '.github/workflows/runtime-priority-scheduler.yml'
@@ -28,6 +49,26 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate capacity attestation syntax
+        run: node --check autonomy/runtime-capacity-attestation.mjs
+      - name: Test signed capacity attestation
+        run: node autonomy/runtime-capacity-attestation.test.mjs
+      - name: Validate signed inventory snapshot syntax
+        run: node --check autonomy/runtime-inventory-snapshot.mjs
+      - name: Test signed inventory snapshot
+        run: node autonomy/runtime-inventory-snapshot.test.mjs
+      - name: Validate durable inventory version ledger syntax
+        run: node --check autonomy/runtime-inventory-version-ledger.mjs
+      - name: Test durable inventory version replay protection
+        run: node autonomy/runtime-inventory-version-ledger.test.mjs
+      - name: Validate fleet capacity aggregation syntax
+        run: node --check autonomy/runtime-fleet-capacity.mjs
+      - name: Test fleet capacity aggregation
+        run: node autonomy/runtime-fleet-capacity.test.mjs
+      - name: Validate execution receipt ledger syntax
+        run: node --check autonomy/runtime-execution-receipts.mjs
+      - name: Test signed execution receipt ledger
+        run: node autonomy/runtime-execution-receipts.test.mjs
       - name: Validate scheduler syntax
         run: node --check autonomy/priority-scheduler.mjs
       - name: Test owner and control-plane reservations
