@@ -59,6 +59,27 @@ const plan = (input) => planPrioritySchedule(input);
 
 assert.throws(() => plan({ capacity: { totalSlots: 0 } }), /positive integer/);
 assert.throws(() => plan({ capacity: { totalSlots: 3 } }), /reservations/);
-assert.throws(() => plan({ capacity: { totalSlots: 2 }, running: [{ taskId: 'x', priority: 'unknown' }] }), /Unknown or missing/);
+assert.throws(() => plan({ capacity: { totalSlots: 2 }, reservations: { ownerSlots: 1, controlPlaneSlots: 1 }, running: [{ taskId: 'x', priority: 'unknown' }] }), /Unknown or missing/);
+
+{
+  const result = plan({
+    capacity: { totalSlots: 8 },
+    reservations: { ownerSlots: 2, controlPlaneSlots: 2 },
+    queued: [
+      { taskId: 'owner-a', priority: 'P0_OWNER' },
+      { taskId: 'owner-b', priority: 'P0_OWNER' },
+      { taskId: 'owner-c', priority: 'P0_OWNER' },
+      { taskId: 'control-a', priority: 'P1_CONTROL_PLANE' },
+      { taskId: 'control-b', priority: 'P1_CONTROL_PLANE' },
+      { taskId: 'control-c', priority: 'P1_CONTROL_PLANE' },
+      { taskId: 'background-a', priority: 'P3_BACKGROUND' },
+      { taskId: 'background-b', priority: 'P3_BACKGROUND' },
+    ],
+  });
+  assert.deepEqual(result.start.map(item => item.taskId), [
+    'owner-a', 'owner-b', 'owner-c', 'control-a', 'control-b', 'control-c',
+  ]);
+  assert.deepEqual(result.defer.map(item => item.taskId), ['background-a', 'background-b']);
+}
 
 console.log('Runtime priority scheduling tests passed.');
