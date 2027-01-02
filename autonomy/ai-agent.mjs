@@ -30,6 +30,7 @@ export function createPlan(request = {}) {
         status: 'queued',
         dependsOn: step.dependsOn || (index ? [request.steps[index - 1].id || `${planId}-step-${index}`] : []),
         evidence: step.evidence || [],
+        parallelSafe: step.parallelSafe === true,
       }))
     : inferPlanSteps(request.goal);
 

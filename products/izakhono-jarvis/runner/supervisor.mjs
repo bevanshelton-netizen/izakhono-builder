@@ -1,6 +1,7 @@
 // J.A.R.V.I.S. bounded multi-agent supervisor.
 // One invocation processes at most one task per configured agent, then exits.
 import { runJarvisWorkerOnce } from "./worker.mjs";
+import { resolveConcurrency, runBoundedPool } from "../../../autonomy/workforce-scheduler.mjs";
 
 export const JARVIS_WORKER_AGENTS = Object.freeze([
   "coordinator",
@@ -24,39 +25,30 @@ function parseAgents(value) {
 }
 
 function parseConcurrency(value, agentCount) {
-  if (value === undefined || value === "") return Math.min(agentCount, 3);
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > JARVIS_WORKER_AGENTS.length) {
-    throw new Error("JARVIS_WORKER_CONCURRENCY must be an integer between 1 and 5");
-  }
-  return Math.min(parsed, agentCount);
+  const configured = resolveConcurrency(value, {
+    min: 1,
+    max: JARVIS_WORKER_AGENTS.length,
+    defaultValue: Math.min(agentCount, 4),
+  });
+  return Math.min(configured, agentCount);
 }
 
 export async function runJarvisSupervisor(env = process.env, worker = runJarvisWorkerOnce) {
   const agents = parseAgents(env.JARVIS_WORKER_AGENTS);
   const concurrency = parseConcurrency(env.JARVIS_WORKER_CONCURRENCY, agents.length);
-  const results = new Array(agents.length);
-  let cursor = 0;
-
-  async function lane() {
-    while (true) {
-      const index = cursor++;
-      if (index >= agents.length) return;
-      const agentId = agents[index];
-      try {
-        results[index] = await worker({ ...env, JARVIS_AGENT_ID: agentId });
-      } catch (error) {
-        results[index] = {
-          status: "failed",
-          claimed: false,
-          agent_id: agentId,
-          error: String(error instanceof Error ? error.message : error).replace(/[\r\n\t]+/g, " ").slice(0, 1000),
-        };
-      }
+  const results = await runBoundedPool(agents, concurrency, async (agentId) => {
+    try {
+      return await worker({ ...env, JARVIS_AGENT_ID: agentId });
+    } catch (error) {
+      return {
+        status: "failed",
+        claimed: false,
+        agent_id: agentId,
+        error: String(error instanceof Error ? error.message : error).replace(/[\r\n\t]+/g, " ").slice(0, 1000),
+      };
     }
-  }
+  });
 
-  await Promise.all(Array.from({ length: concurrency }, () => lane()));
   const summary = results.reduce((acc, result) => {
     const status = result?.status || "failed";
     acc[status] = (acc[status] || 0) + 1;

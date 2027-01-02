@@ -26,6 +26,20 @@ assert.equal(result.summary.completed, 3);
 assert.equal(result.results[4].agent_id, "reporting");
 assert.equal(result.results[4].error, "simulated isolated worker failure");
 
+// The shared workforce policy raises J.A.R.V.I.S.'s safe default to four lanes.
+let defaultActive = 0;
+let defaultPeak = 0;
+const defaultResult = await runJarvisSupervisor({ JARVIS_WORKER_AGENTS: env.JARVIS_WORKER_AGENTS }, async () => {
+  defaultActive++;
+  defaultPeak = Math.max(defaultPeak, defaultActive);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  defaultActive--;
+  return { status: "completed", claimed: true };
+});
+assert.equal(defaultResult.concurrency, 4);
+assert.ok(defaultPeak <= 4);
+assert.ok(defaultPeak >= 3);
+
 await assert.rejects(() => runJarvisSupervisor({ ...env, JARVIS_WORKER_AGENTS: "coordinator,coordinator" }), /duplicate/);
 await assert.rejects(() => runJarvisSupervisor({ ...env, JARVIS_WORKER_AGENTS: "root" }), /Unapproved/);
 await assert.rejects(() => runJarvisSupervisor({ ...env, JARVIS_WORKER_CONCURRENCY: "0" }), /between 1 and 5/);
