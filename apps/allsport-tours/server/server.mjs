@@ -483,6 +483,18 @@ async function groupPaymentSchedule(principal,groupId){
 
 
 
+
+async function listAllSupplierPortalAccess(actor){
+  assertOwner(actor.roles);
+  const r=await pool.query(
+    `SELECT spa.id,spa.supplier_id,s.legal_name,p.display_name,p.email_normalized,spa.access_role,spa.access_state,spa.granted_at,spa.valid_until,spa.revoked_at
+       FROM supplier_principal_access spa
+       JOIN suppliers s ON s.id=spa.supplier_id
+       JOIN app_principals p ON p.id=spa.principal_id
+      ORDER BY s.legal_name,spa.granted_at DESC LIMIT 500`
+  );
+  return {items:r.rows};
+}
 async function listSupplierPortalAccess(actor,supplierId){
   requireUuid(supplierId,"supplier_id");assertOwner(actor.roles);
   const r=await pool.query(
@@ -784,6 +796,10 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/api/v1/ops/approvals"){
       await authenticate(req,"approvals:read");
       return send(res,200,{ok:true,...await listApprovals()},id);
+    }
+    if(req.method==="GET"&&url.pathname==="/api/v1/ops/supplier-portal-access"){
+      const actor=await authenticate(req,"suppliers:read");
+      return send(res,200,{ok:true,...await listAllSupplierPortalAccess(actor)},id);
     }
     const supplierPortalList=url.pathname.match(/^\/api\/v1\/ops\/suppliers\/([0-9a-f-]{36})\/portal-access$/i);
     if(req.method==="GET"&&supplierPortalList){
