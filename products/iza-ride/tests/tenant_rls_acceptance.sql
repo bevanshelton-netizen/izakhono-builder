@@ -48,6 +48,11 @@ BEGIN
   INSERT INTO ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id)
     VALUES(tenant_b,'fortress-b','test.created','trip',trip_b::text,'req-b');
 
+  PERFORM set_config('app.tenant_id','',true);
+  SELECT count(*) INTO visible FROM ride_trips;
+  IF visible <> 0 THEN RAISE EXCEPTION 'MISSING TENANT CONTEXT EXPOSED TRIP ROWS'; END IF;
+  PERFORM set_config('app.tenant_id',tenant_b::text,true);
+
   SELECT count(*) INTO visible FROM ride_trips WHERE id=trip_a;
   IF visible <> 0 THEN RAISE EXCEPTION 'TENANT B READ TENANT A TRIP'; END IF;
   SELECT count(*) INTO visible FROM ride_payments WHERE id=payment_a;
@@ -59,6 +64,14 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'CROSS-TENANT LEDGER PAYMENT REFERENCE WAS ACCEPTED'; END IF;
+
+  rejected := false;
+  BEGIN
+    INSERT INTO ride_audit_events(tenant_id,actor_subject,action,resource_type,resource_id,request_id)
+      VALUES(tenant_a,'forged-actor','cross.tenant.write','trip',trip_a::text,'req-forged');
+  EXCEPTION WHEN insufficient_privilege THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'CROSS-TENANT AUDIT INSERT WAS ACCEPTED'; END IF;
 
   rejected := false;
   BEGIN
