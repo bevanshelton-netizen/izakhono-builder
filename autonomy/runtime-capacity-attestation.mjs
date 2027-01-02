@@ -40,7 +40,7 @@ export function verifyCapacityAttestation(attestation, {
   if (typeof signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) {
     throw new Error('capacity attestation signature is malformed');
   }
-  for (const field of ['bindingId', 'resourceId', 'logicalNodeId']) {
+  for (const field of ['bindingId', 'resourceId', 'capacityPoolId', 'logicalNodeId']) {
     if (typeof payload[field] !== 'string' || !payload[field].trim()) {
       throw new Error(`capacity attestation ${field} is required`);
     }
