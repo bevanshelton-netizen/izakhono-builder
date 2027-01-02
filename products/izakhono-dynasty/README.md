@@ -6,6 +6,14 @@ A premium **Family Continuity Operating System** proposition for family offices,
 
 The first release is a **demonstration and demand-validation product**, not a production repository for confidential family records.
 
+## Commercial ecosystem
+
+- **THE 100 DYNASTIES** is the invitation-only founding-family programme. It is the relationship and qualification layer, not a second software platform. See [the founding programme](./THE-100-DYNASTIES-FOUNDING-PROGRAMME.md).
+- **IZAKHONO DYNASTY** is the core continuity platform and premium implementation service.
+- **LEGACY VOICE** is a complementary, separately governed family-heritage product. It is not required to purchase DYNASTY and does not share customer databases or default access. See [the integration and security boundary](./ECOSYSTEM-INTEGRATION-AND-LEGACY-VOICE-BOUNDARY.md).
+
+The 100-family target is a programme ambition, not a claim of 100 members or customers.
+
 ## Included in this pilot
 
 - A responsive, mobile-first premium product page and interactive demonstration.
@@ -35,6 +43,7 @@ The first release is a **demonstration and demand-validation product**, not a pr
 - AI access to customer records.
 - Continuity graph over real family records or automated stewardship decisions.
 - Customer account registration or production family tenancy.
+- Any live DYNASTY ↔ LEGACY VOICE data integration.
 
 Those capabilities require authenticated tenant-scoped services, encryption/key management, recovery tests, independent security review, legal review and verified operational controls.
 
@@ -56,14 +65,16 @@ node --test products/izakhono-dynasty/src/public-interest.test.mjs
 | Dynasty Executive | USD 75,000 initial implementation hypothesis |
 | Dynasty Family Office | USD 150,000+ bespoke implementation hypothesis |
 
-These are initial implementation/founding-scope hypotheses, not annual subscriptions, published offers or quotes. Any recurring annual platform, stewardship, support and recovery service must be priced separately after cost and buyer validation. Final pricing depends on scope, security assurance, legal structure, integrations, service levels and willingness-to-pay evidence.
+These are initial implementation/founding-scope hypotheses, not annual subscriptions, published offers or quotes. The proposed paid Family Continuity Diagnostic is separately scoped and currently has a ZAR 75,000–150,000 price-test hypothesis documented in the founding-programme plan. Any recurring annual platform, stewardship, support and recovery service must be priced separately after cost and buyer validation.
 
 ## Pilot success criteria
 
-- 30 qualified target organisations identified.
-- 10 decision-maker demonstrations completed.
-- 5 scoped proposals requested.
+- 30 qualified target organisations researched.
+- 15 warm introductions or permission-based conversations.
+- 10 decision-maker discovery meetings.
+- 5 written diagnostic scopes requested.
 - 3 paid discovery/design engagements.
 - No confidential family information accepted through the demo.
+- No production family onboarding until security and legal release gates pass.
 
 A positive reaction is not purchase validation. A paid engagement or signed procurement commitment is the meaningful signal.
