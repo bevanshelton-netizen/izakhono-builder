@@ -10,6 +10,7 @@ const SHELL=[
   "./operations.css",
   "./operations.js",
   "./customer.html",
+  "./customer.js",
   "./partner.html",
   "./portal.css"
 ];
