@@ -40,7 +40,7 @@ async function confirmRide(){
 }
 async function refreshPassengerRide(){
  if(!currentRideId)return;
- try{const result=await api('/v1/rides/'+currentRideId);const ride=result.ride;$('#ride-message').textContent='Ride '+ride.id+' · '+ride.status.replaceAll('_',' ')+(ride.driver_profile_id?' · Driver assigned':'');}
+ try{const result=await api('/v1/rides/'+currentRideId);const ride=result.ride;$('#ride-message').textContent='Ride '+ride.id+' · '+ride.status.replaceAll('_',' ')+(ride.accepted_at?' · Driver assigned':' · Awaiting driver');}
  catch{$('#ride-message').textContent='Ride status is temporarily unavailable. Your request remains recorded.';}
 }
 $('#driver-status').addEventListener('click',async()=>{try{const r=await api('/v1/driver/access',{method:'POST',body:'{}'});$('#driver-message').textContent=r.eligible?'Your NAV and vehicle checks currently permit driver access.':'Driver access is blocked pending compliance.';}catch{$('#driver-message').textContent='Driver access service is not connected or your account is not cleared.';}});
