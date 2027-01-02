@@ -1,0 +1,49 @@
+name: IZA RIDE validation
+on:
+  pull_request:
+    paths:
+      - "products/iza-ride/**"
+      - ".github/workflows/iza-ride.yml"
+  push:
+    branches: ["feat/iza-ride-product", "fix/iza-ride-fortress-tenant-hardening"]
+    paths:
+      - "products/iza-ride/**"
+      - ".github/workflows/iza-ride.yml"
+permissions:
+  contents: read
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: iza_ride_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d iza_ride_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix products/iza-ride run check
+      - run: npm --prefix products/iza-ride test
+      - name: Apply complete PostgreSQL migration chain
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for migration in products/iza-ride/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -c "CREATE ROLE iza_ride_rls_test LOGIN PASSWORD 'test-only'; GRANT USAGE ON SCHEMA public TO iza_ride_rls_test; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO iza_ride_rls_test; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO iza_ride_rls_test;"
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/ops/create-app-role.sql
+          psql -h localhost -U postgres -d iza_ride_test -v ON_ERROR_STOP=1 -c "ALTER ROLE iza_ride_app PASSWORD 'app-test-only';"
+          PGPASSWORD=app-test-only psql -h localhost -U iza_ride_app -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/tests/app_role_acceptance.sql
+          PGPASSWORD=test-only psql -h localhost -U iza_ride_rls_test -d iza_ride_test -v ON_ERROR_STOP=1 -f products/iza-ride/tests/tenant_rls_acceptance.sql
