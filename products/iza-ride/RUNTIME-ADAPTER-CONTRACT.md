@@ -69,7 +69,7 @@ Missing methods, invalid data, stale NAV status, denied FORTRESS decisions, unav
 The product includes `src/postgres-adapter.mjs`. The HOST/NODE bootstrap injects its PostgreSQL Pool implementation and the secret-backed private connection string. The adapter checks that the connected role is neither superuser nor `BYPASSRLS`, uses bounded statement/idle-transaction timeouts, and guarantees COMMIT/ROLLBACK and connection release. It does not create a new database or use an external managed database.
 
 
-The database ping must prove the application role is non-superuser, has no `BYPASSRLS`, and sees the complete ordered migration chain 0001–0006. An incomplete schema or unsafe role is a startup blocker.
+The database ping must prove the application role is non-superuser, has no `BYPASSRLS`, and sees the complete ordered migration chain 0001–0007. An incomplete schema or unsafe role is a startup blocker.
 
 
 The least-privilege database role bootstrap is in ops/create-app-role.sql. It grants only the table operations used by the API, with append-only event, ledger, location and audit tables restricted to SELECT/INSERT. It deliberately creates a NOSUPERUSER NOBYPASSRLS role and embeds no password. Follow ops/README.md to apply it and configure authentication through the IZAKHONO secret store.
