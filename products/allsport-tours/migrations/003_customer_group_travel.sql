@@ -7,7 +7,7 @@ ALTER TABLE payment_transactions
   ADD COLUMN payer_principal_id uuid REFERENCES app_principals(id);
 
 CREATE UNIQUE INDEX idx_contribution_payment_transaction_unique
-  ON contribution_ledger (payment_transaction_id) WHERE payment_transaction_id IS NOT NULL;
+  ON contribution_ledger (payment_transaction_id, entry_type) WHERE payment_transaction_id IS NOT NULL;
 
 
 CREATE FUNCTION allsport_validate_group_contribution() RETURNS trigger
