@@ -11,7 +11,7 @@ export function createIzaRideRuntime({Pool,databaseUrl,ssl,maxPoolSize=10,servic
  const database=createPostgresAdapter({Pool,connectionString:databaseUrl,ssl,max:maxPoolSize});
  const adapters={...(services||{}),database};
  const readiness=inspectRuntimeAdapters(adapters);
- try{assertRuntimeAdapters(adapters);}catch(error){void database.close();throw error;}
+ try{assertRuntimeAdapters(adapters);}catch(error){void database.close().catch(()=>{});throw error;}
  const server=createIzaRideServer({adapters});
  return Object.freeze({
   server,
@@ -32,7 +32,7 @@ export async function startIzaRideRuntime(options={}){
  const runtime=createIzaRideRuntime(options);
  try{
   await runtime.verifyDatabase();
-  const host=options.host||"127.0.0.1",port=Number.isSafeInteger(options.port)?options.port:Number(process.env.PORT||8099);
+  const envPort=Number(process.env.PORT||8099);const host=options.host||"127.0.0.1",port=Number.isSafeInteger(options.port)&&options.port>=0&&options.port<=65535?options.port:(Number.isSafeInteger(envPort)&&envPort>=0&&envPort<=65535?envPort:8099);
   await new Promise((resolve,reject)=>{
    runtime.server.once("error",reject);
    runtime.server.listen(port,host,resolve);
