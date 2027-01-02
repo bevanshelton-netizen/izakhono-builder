@@ -41,7 +41,7 @@ const valid = {
 
 test("accepts a consented enquiry and stores only contact/interest data", async () => {
   const DB = mockDb();
-  const res = await dynastyInterestRoute(request(valid), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const res = await dynastyInterestRoute(request(valid), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(res.status, 201);
   assert.equal((await res.json()).ok, true);
   assert.match(DB.calls[0].sql, /CREATE TABLE IF NOT EXISTS dynasty_interest_leads/);
@@ -52,16 +52,16 @@ test("accepts a consented enquiry and stores only contact/interest data", async 
 
 test("rejects missing consent and malformed email", async () => {
   const DB = mockDb();
-  const noConsent = await dynastyInterestRoute(request({ ...valid, consent: false }), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const noConsent = await dynastyInterestRoute(request({ ...valid, consent: false }), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(noConsent.status, 400);
-  const badEmail = await dynastyInterestRoute(request({ ...valid, email: "not-an-email" }), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const badEmail = await dynastyInterestRoute(request({ ...valid, email: "not-an-email" }), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(badEmail.status, 400);
 });
 
 test("owner lead list requires owner authorisation", async () => {
   const DB = mockDb();
   const req = new Request("https://pilot.example/api/owner/dynasty-interest");
-  const denied = await dynastyInterestRoute(req, { DB }, new URL(req.url), async () => false);
+  const denied = await dynastyInterestRoute(req, { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL(req.url), async () => false);
   assert.equal(denied.status, 401);
   const allowed = await dynastyInterestRoute(req, { DB }, new URL(req.url), async () => true);
   assert.equal(allowed.status, 200);
@@ -69,7 +69,7 @@ test("owner lead list requires owner authorisation", async () => {
 
 test("honeypot submissions are accepted without being stored", async () => {
   const DB = mockDb();
-  const res = await dynastyInterestRoute(request({ ...valid, website: "bot-filled" }), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const res = await dynastyInterestRoute(request({ ...valid, website: "bot-filled" }), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(res.status, 202);
   assert.equal(DB.calls.length, 0);
 });
@@ -82,7 +82,7 @@ test("rejects cross-origin requests before writing contact data", async () => {
     headers: { "content-type": "application/json", "origin": "https://attacker.example", "cf-connecting-ip": "198.51.100.20" },
     body: JSON.stringify(valid),
   });
-  const res = await dynastyInterestRoute(req, { DB }, new URL(req.url), async () => false);
+  const res = await dynastyInterestRoute(req, { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL(req.url), async () => false);
   assert.equal(res.status, 403);
   assert.equal(DB.calls.length, 0);
 });
@@ -99,9 +99,17 @@ test("applies a best-effort per-edge-IP submission throttle", async () => {
   const DB = mockDb();
   const ip = "198.51.100.77";
   for (let i = 0; i < 5; i++) {
-    const res = await dynastyInterestRoute(request(valid, "POST", ip), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+    const res = await dynastyInterestRoute(request(valid, "POST", ip), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
     assert.equal(res.status, 201);
   }
-  const limited = await dynastyInterestRoute(request(valid, "POST", ip), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  const limited = await dynastyInterestRoute(request(valid, "POST", ip), { DB, DYNASTY_ENQUIRIES_ENABLED: "true" }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
   assert.equal(limited.status, 429);
+});
+
+
+test("does not collect enquiries unless the privacy release flag is explicitly enabled", async () => {
+  const DB = mockDb();
+  const res = await dynastyInterestRoute(request(valid, "POST", "198.51.100.99"), { DB }, new URL("https://pilot.example/api/public/dynasty-interest"), async () => false);
+  assert.equal(res.status, 503);
+  assert.equal(DB.calls.length, 0);
 });
