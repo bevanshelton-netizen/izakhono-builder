@@ -60,7 +60,7 @@ The authenticated server handler is implemented in `src/http-api.mjs`. It requir
 
 `server.mjs` provides an owned Node HTTP adapter for the mobile PWA and authenticated API. It serves a strict asset allowlist, forwards API requests to `createRideApi`, and requires the actual IZAKHONO-native adapters to be injected by the owned HOST/NODE runtime. It does not bundle external hosting or payment credentials.
 
-The current database migration chain is 0001–0006. CI applies the full ordered chain to disposable PostgreSQL 16 and runs the tenant RLS acceptance test using a non-superuser role.
+The current database migration chain is 0001–0007, including tenant-scoped single-use fare quote tokens. CI applies the full ordered chain to disposable PostgreSQL 16 and runs the tenant RLS acceptance test using a non-superuser role.
 
 
 ## Owned PostgreSQL
