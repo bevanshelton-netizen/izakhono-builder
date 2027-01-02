@@ -237,17 +237,18 @@ export function createRideApi({adapters,clock=()=>new Date()}){
    if(request.method==="POST"&&emergencyMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.emergency",resource:"ride:"+emergencyMatch[1],sensitive:true});
     if(!["sos","share_trip","call_support","safety_check"].includes(body.actionType)||(body.location&&!validPoint(body.location)))throw new RuntimeGateError("INVALID_RIDE_INPUT");
-    const action=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>{
+    const key=requireIdempotency(request);
+    const outcome=await withTenantTransaction(adapters.database,context.tenantId,context.subjectId,async tx=>idempotent(tx,context.tenantId,key,{rideId:emergencyMatch[1],actionType:body.actionType,location:body.location??null},async()=>{
      const ride=rowsOf(await tx.query("select t.id,t.passenger_account_id,d.account_id driver_account_id from ride_trips t left join ride_driver_profiles d on d.tenant_id=t.tenant_id and d.id=t.driver_profile_id where t.tenant_id=$1 and t.id=$2 for update",[context.tenantId,emergencyMatch[1]]))[0];
      if(!ride)throw new RuntimeGateError("RIDE_NOT_FOUND");
      const actor=await accountForSubject(tx,context.tenantId,context.subjectId);
      if(!actor||![ride.passenger_account_id,ride.driver_account_id].includes(actor.id))throw new RuntimeGateError("FORTRESS_ACCESS_DENIED");
      const created=rowsOf(await tx.query("insert into ride_emergency_actions(tenant_id,trip_id,reporter_account_id,action_type,location_lat,location_lng) values($1,$2,$3,$4,$5,$6) returning id,status",[context.tenantId,ride.id,actor.id,body.actionType,body.location?.lat??null,body.location?.lng??null]))[0];
      if(body.actionType==="sos")await adapters.safety.createIncident({tenantId:context.tenantId,tripId:ride.id,reporterSubject:context.subjectId,severity:"critical",category:"sos",actionId:created.id});
-     return created;
-    });
-    await context.audit({outcome:"emergency_action_created",resourceId:action.id,actionType:body.actionType});
-    return json({ok:true,actionId:action.id,status:"received",responseStaffed:false},202);
+     return {status:202,body:{actionId:created.id,status:"received",responseStaffed:false}};
+    }));
+    await context.audit({outcome:outcome.replay?"emergency_action_replay":"emergency_action_created",resourceId:outcome.body.actionId,actionType:body.actionType});
+    return json({ok:true,...outcome.body,replayed:outcome.replay},outcome.status);
    }
    if(request.method==="GET"&&path==="/api/v1/fleet/compliance"){
     const context=await authorizeRuntimeRequest({request,adapters,action:"fleet.compliance.read",resource:"fleet:compliance",sensitive:true});
