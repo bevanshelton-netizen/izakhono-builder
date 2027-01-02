@@ -13,7 +13,7 @@ Inventory is supplied as an Ed25519-signed `izakhono.runtime-inventory-snapshot/
 - `logicalNodeId`: one recognized software NODE identity.
 - `ownerApproved: true` and `status: "approved"`.
 
-The inventory API must authenticate the caller, enforce owner authorization, return a consistent snapshot/version, and be protected against replay or stale reads. This repository module does not impersonate that API.
+The inventory API must authenticate the caller, enforce owner authorization and return a consistent snapshot/version. The consuming control plane must persist the highest accepted version per inventory ID and reject version rollback or replay. This repository module verifies signatures and freshness; it does not impersonate the inventory API or maintain replay state.
 
 ## Aggregation guarantees
 
