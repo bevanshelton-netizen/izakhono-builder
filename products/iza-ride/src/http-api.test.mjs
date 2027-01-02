@@ -38,13 +38,14 @@ test("expired NAV provider blocks driver access",async()=>{
  assert.equal(h.status,403);
 });
 test("emergency SOS creates an action and explicitly does not claim staffed response",async()=>{
- const a=makeAdapters({database:{transaction:async fn=>fn({query:async sql=>{
+ const a=makeAdapters({database:{transaction:async fn=>fn({query:async(sql,params)=>{
+  if(sql.includes("select request_hash"))return {rows:[]};if(sql.includes("insert into ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};if(sql.includes("select idempotency_key from ride_idempotency"))return {rows:[{idempotency_key:params[1]}]};
   if(sql.includes("select t.id,t.passenger_account_id"))return {rows:[{id:"ride-1",passenger_account_id:"acct-1",driver_account_id:null}]};
   if(sql.includes("select id,status,identity_status from ride_accounts"))return {rows:[{id:"acct-1",status:"active",identity_status:"verified"}]};
   if(sql.includes("insert into ride_emergency_actions"))return {rows:[{id:"sos-1",status:"open"}]};
   return {rows:[]};
  }})}});
- const h=await createRideApi({adapters:a})(request("/api/v1/rides/00000000-0000-4000-8000-000000000001/emergency",{actionType:"sos",location:{lat:-25.7,lng:27.2}}));
+ const h=await createRideApi({adapters:a})(request("/api/v1/rides/00000000-0000-4000-8000-000000000001/emergency",{actionType:"sos",location:{lat:-25.7,lng:27.2}},{"idempotency-key":"sos-request-000001"}));
  assert.equal(h.status,202);const data=await h.json();assert.equal(data.responseStaffed,false);assert.equal(data.actionId,"sos-1");
 });
 test("dispatch offer response requires a valid NAV-cleared driver and assigned offer",async()=>{
