@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A premium **Family Continuity Operating System** proposition for family offices, established business families, private clients and professional advisers. The proposed differentiator is the DYNASTY Continuity Graph: a permission-aware map of people, responsibilities, entities, knowledge, decisions and succession dependencies. See `COMPETITIVE-POSITION.md`.
+A premium **Family Continuity Operating System** proposition for family offices, established business families, private clients and professional advisers. The proposed differentiator is the DYNASTY Continuity Graph: a permission-aware map of people, responsibilities, entities, knowledge, decisions and succession dependencies. See `COMPETITIVE-POSITION.md`, `DISCOVERY-INTERVIEW-GUIDE.md` and `GO-TO-MARKET-INITIAL.md`.
 
 The first release is a **demonstration and demand-validation product**, not a production repository for confidential family records.
 
