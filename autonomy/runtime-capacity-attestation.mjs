@@ -89,6 +89,7 @@ export function verifyCapacityAttestation(attestation, {
     totalSlots: payload.totalSlots,
     bindingId: payload.bindingId,
     resourceId: payload.resourceId,
+    capacityPoolId: payload.capacityPoolId,
     logicalNodeId: payload.logicalNodeId,
     observedAt: payload.observedAt,
     expiresAt: payload.expiresAt,
