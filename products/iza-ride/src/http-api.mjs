@@ -96,7 +96,7 @@ export function createRideApi({adapters,clock=()=>new Date()}){
   const path=url.pathname.replace(/\/+$/,"")||"/";
   if(request.method==="GET"&&path==="/api/health")return json({product:"IZA_RIDE",runtime_state:readiness.state,ready:false,production_verified:false,missing:readiness.missing});
   try{
-   const paymentMatch=path.match(/^\\/api\\/v1\\/rides\\/([0-9a-f-]{36})\\/payment-intent$/i);
+   const paymentMatch=path.match(/^\/api\/v1\/rides\/([0-9a-f-]{36})\/payment-intent$/i);
    if(request.method==="POST"&&paymentMatch){
     const context=await authorizeRuntimeRequest({request,adapters,action:"ride.payment.create",resource:"ride:"+paymentMatch[1]});
     const key=requireIdempotency(request);
