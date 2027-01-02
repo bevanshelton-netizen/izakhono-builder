@@ -301,7 +301,7 @@ async function releasePackage(req,actor,requestIdValue,packageId){
     await client.query("BEGIN");
     const gate=await client.query(
       `UPDATE package_release_gates SET gate_state='passed',evidence_reference=$1,reviewer_id=$2,reviewed_at=now(),rationale=NULL
-        WHERE package_id=$3 AND gate_key='owner_approval' AND gate_state IN ('pending','failed') RETURNING id`,
+        WHERE package_id=$3 AND gate_key='owner_approval' AND gate_state IN ('pending','failed','passed') RETURNING id`,
       [evidence,actor.id,packageId]
     );
     if(!gate.rowCount)throw Object.assign(new Error("owner_approval_gate_missing_or_not_reviewable"),{status:409,code:"OWNER_GATE_NOT_READY"});
