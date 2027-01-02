@@ -57,3 +57,20 @@ test("dispatch offer response requires a valid NAV-cleared driver and assigned o
  const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/dispatch/offers/00000000-0000-4000-8000-000000000001/respond",{response:"decline"},{"idempotency-key":"dispatch-offer-0001"}));
  assert.equal(h.status,200);assert.equal((await h.json()).offer.status,"declined");
 });
+
+test("operations dispatch creates expiring offers only for current NAV-cleared compliant drivers",async()=>{
+ const sent=[];
+ const a=makeAdapters({
+  fortress:{authenticate:async()=>({id:"dispatcher",tenantId:"tenant-1",role:"dispatcher",authenticated:true,verified:true}),authorize:async()=>({decision:"allow"}),audit:async()=>{}},
+  notifications:{send:async payload=>sent.push(payload)},
+  configuration:{getDispatchPolicy:async()=>({maxDistanceKm:15,offerTtlSeconds:30,maxCandidates:5})},
+  database:{transaction:async fn=>fn({query:async(sql)=>{
+   if(sql.includes("select id,status,pickup_lat,pickup_lng from ride_trips"))return {rows:[{id:"00000000-0000-4000-8000-000000000001",status:"requested",pickup_lat:-25.7,pickup_lng:27.2}]};
+   if(sql.includes("from ride_driver_profiles d"))return {rows:[{id:"driver-1",vehicle_id:"veh-1",availability:"available",account_status:"active",identity_status:"verified",licence_valid_until:"2027-12-31",professional_permit_until:"2027-12-31",nav_external_id:"NAV-1",verification_status:"verified",agreement_status:"signed",service_permissions:["iza_ride"],valid_until:"2027-12-31",last_checked_at:"2027-01-02T11:59:00.000Z",vehicle_status:"active",vehicle_verification:"verified",seats:4,roadworthy_until:"2027-12-31",insurance_until:"2027-12-31",operating_permit_until:"2027-12-31",latitude:-25.701,longitude:27.201}]};
+   if(sql.includes("insert into ride_dispatch_offers"))return {rows:[{id:"offer-1",driver_profile_id:"driver-1",expires_at:"2027-01-02T12:00:30.000Z"}]};
+   return {rows:[]};
+  }})}
+ });
+ const h=await createRideApi({adapters:a,clock:()=>new Date("2027-01-02T12:00:00.000Z")})(request("/api/v1/ops/dispatch/00000000-0000-4000-8000-000000000001/offers",{}));
+ assert.equal(h.status,200);assert.equal((await h.json()).offersCreated,1);assert.equal(sent.length,1);
+});
