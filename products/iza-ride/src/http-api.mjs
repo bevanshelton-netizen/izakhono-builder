@@ -19,7 +19,7 @@ const statusCode=code=>({
  RIDE_NOT_FOUND:404,DRIVER_PROFILE_NOT_FOUND:404,FLEET_NOT_FOUND:404,OFFER_NOT_AVAILABLE:409,
  IDEMPOTENCY_KEY_REQUIRED:400,IDEMPOTENCY_KEY_REUSED:409,IDEMPOTENCY_REQUEST_IN_PROGRESS:409,
  INVALID_TRIP_TRANSITION:409,INVALID_RIDE_INPUT:400,ROUTE_UNAVAILABLE:503,FARE_POLICY_UNAVAILABLE:503,
- DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404
+ DATABASE_TRANSACTION_QUERY_UNAVAILABLE:503,PAYMENT_WEBHOOK_INVALID:401,PAYMENT_NOT_FOUND:404,PAYMENT_STATE_CONFLICT:409
 }[code]??500);
 function requireIdempotency(request){const key=request.headers.get("idempotency-key")??"";if(key.length<12||key.length>128||!/^[A-Za-z0-9._:-]+$/.test(key))throw new RuntimeGateError("IDEMPOTENCY_KEY_REQUIRED");return key;}
 async function withTenantTransaction(database,tenantId,actorSubject,fn){
@@ -100,9 +100,11 @@ export function createRideApi({adapters,clock=()=>new Date()}){
      const payment=rowsOf(await tx.query("select id,trip_id,amount_minor,status from ride_payments where tenant_id=$1 and external_transaction_id=$2 and provider='ikhokha' for update",[verified.tenantId,verified.externalTransactionId]))[0];
      if(!payment)throw new RuntimeGateError("PAYMENT_NOT_FOUND");
      if(Number(payment.amount_minor)!==verified.amountMinor)throw new RuntimeGateError("PAYMENT_WEBHOOK_INVALID");
-     const updated=rowsOf(await tx.query("update ride_payments set status=$3,provider_payment_id=coalesce(provider_payment_id,$4),updated_at=now() where tenant_id=$1 and id=$2 returning id,status",[verified.tenantId,payment.id,verified.status,verified.providerPaymentId??null]))[0];
-     if(verified.status==="paid")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'fare_gross',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,Number(payment.amount_minor),"ikhokha:"+verified.eventId+":gross"]);
-     if(verified.status==="refunded")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'refund',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,-Number(payment.amount_minor),"ikhokha:"+verified.eventId+":refund"]);
+     const allowedFrom=verified.status==="paid"?["created","pending","paid"]:verified.status==="failed"?["created","pending","failed"]:["paid","refunded"];
+     const updated=rowsOf(await tx.query("update ride_payments set status=$3,provider_payment_id=coalesce(provider_payment_id,$4),updated_at=now() where tenant_id=$1 and id=$2 and status=any($5::text[]) returning id,status",[verified.tenantId,payment.id,verified.status,verified.providerPaymentId??null,allowedFrom]))[0];
+     if(!updated)throw new RuntimeGateError("PAYMENT_STATE_CONFLICT");
+     if(verified.status==="paid")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'fare_gross',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,Number(payment.amount_minor),"payment:"+payment.id+":gross"]);
+     if(verified.status==="refunded")await tx.query("insert into ride_ledger_entries(tenant_id,trip_id,payment_id,entry_type,amount_minor,idempotency_key) values($1,$2,$3,'refund',$4,$5) on conflict(tenant_id,idempotency_key) do nothing",[verified.tenantId,payment.trip_id,payment.id,-Number(payment.amount_minor),"payment:"+payment.id+":refund"]);
      await tx.query("insert into ride_trip_events(tenant_id,trip_id,event_type,payload) values($1,$2,$3,$4::jsonb)",[verified.tenantId,payment.trip_id,"payment."+verified.status,JSON.stringify({eventId:verified.eventId,paymentId:payment.id})]);
      return {status:200,body:{processed:!!updated,paymentId:payment.id}};
     }));
