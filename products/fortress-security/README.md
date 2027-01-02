@@ -38,3 +38,9 @@ The v1.4 persistence layer stores every completed scan under a timestamped recor
 `AUTHORIZE → SCOPE → SCAN → STORE → REMEDIATE → RESCAN → VERIFY → STORE → AUDIT`
 
 Production deployment, encryption-at-rest guarantees and multi-tenant isolation are not claimed by this reference store. Those controls must be implemented and verified before production security data is used.
+
+## Recovery approval persistence
+
+`createPostgresFortressRecoveryGate` composes the recovery authorization gate with `createPostgresRecoveryAuditStore`, the IZAKHONO-owned PostgreSQL adapter for durable recovery requests, approvals and audit events. Apply `migrations/0001_recovery_audit.sql` only through the approved database migration process. The migration enforces tenant row-level security using the transaction-local `app.fortress_tenant_id`, append-only triggers, row-level security on both ledgers, and an atomic unique consumption record so an approval must follow a recorded request and can be consumed for execution only once. The application connection must use a least-privilege role without `BYPASSRLS`; migration ownership and grants must be managed separately. The adapter does not install the schema, configure credentials, or claim that a live database has been connected.
+
+Recovery execution remains fail-closed unless a matching allowed approval is durably present and atomically consumed for the same tenant, request, resource, requester and authenticated approver.

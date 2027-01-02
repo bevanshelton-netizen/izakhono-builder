@@ -10,6 +10,9 @@ export interface AuditEvent {
   outcome: 'ALLOWED' | 'DENIED';
   reason?: string;
   evidenceDigest?: string;
+  requestId?: string;
+  requesterId?: string;
+  approverId?: string;
 }
 
 export function createAuditEvent(input: Omit<AuditEvent, 'id' | 'occurredAt'>): AuditEvent {
