@@ -22,8 +22,8 @@ BEGIN
     WHERE relnamespace='public'::regnamespace AND relname LIKE 'ride_%' AND relkind='r' AND relforcerowsecurity;
   SELECT count(*) INTO policy_count FROM pg_policies
     WHERE schemaname='public' AND tablename LIKE 'ride_%' AND policyname LIKE '%_tenant_policy';
-  IF forced_count <> 16 OR policy_count <> 16 THEN
-    RAISE EXCEPTION 'EXPECTED 16 FORCE-RLS TABLES AND POLICIES; GOT % AND %',forced_count,policy_count;
+  IF forced_count <> 17 OR policy_count <> 17 THEN
+    RAISE EXCEPTION 'EXPECTED 17 FORCE-RLS TABLES AND POLICIES; GOT % AND %',forced_count,policy_count;
   END IF;
 
   PERFORM set_config('app.tenant_id',tenant_a::text,true);
