@@ -15,15 +15,45 @@
     "public_route": "NOT_YET_VERIFIED"
   },
   "services": {
-    "hosting": {"provider": "IZAKHONO HOST", "activation": "evidence-gated"},
-    "database": {"provider": "IZAKHONO PostgreSQL", "required_for_public_preview": false, "required_for_operations": true},
-    "object_storage": {"provider": "IZAKHONO-owned MinIO-compatible storage", "required_for_public_preview": false, "required_for_traveller_documents": true},
-    "cache_and_jobs": {"provider": "IZAKHONO Valkey", "required_for_public_preview": false},
-    "edge_and_tls": {"provider": "IZAKHONO EDGE / Caddy", "activation": "evidence-gated"},
-    "dns": {"provider": "IZAKHONO authoritative DNS", "activation": "evidence-gated"},
-    "identity_and_policy": {"provider": "FORTRESS / GUARDIAN", "activation": "required_before_customer_accounts"},
-    "payments": {"provider": "iKhokha", "enabled": false, "reason": "Merchant/API/webhook/refund/reconciliation acceptance pending"},
-    "email": {"provider": "IZAKHONO MAIL", "activation": "evidence-gated"}
+    "hosting": {
+      "provider": "IZAKHONO HOST",
+      "activation": "evidence-gated"
+    },
+    "database": {
+      "provider": "IZAKHONO PostgreSQL",
+      "required_for_public_preview": false,
+      "required_for_operations": true
+    },
+    "object_storage": {
+      "provider": "IZAKHONO-owned MinIO-compatible storage",
+      "required_for_public_preview": false,
+      "required_for_traveller_documents": true
+    },
+    "cache_and_jobs": {
+      "provider": "IZAKHONO Valkey",
+      "required_for_public_preview": false
+    },
+    "edge_and_tls": {
+      "provider": "IZAKHONO EDGE / Caddy",
+      "activation": "evidence-gated"
+    },
+    "dns": {
+      "provider": "IZAKHONO authoritative DNS",
+      "activation": "evidence-gated"
+    },
+    "identity_and_policy": {
+      "provider": "FORTRESS / GUARDIAN",
+      "activation": "required_before_customer_accounts"
+    },
+    "payments": {
+      "provider": "iKhokha",
+      "enabled": false,
+      "reason": "Merchant/API/webhook/refund/reconciliation acceptance pending"
+    },
+    "email": {
+      "provider": "IZAKHONO MAIL",
+      "activation": "evidence-gated"
+    }
   },
   "delivery": {
     "preview_required": true,

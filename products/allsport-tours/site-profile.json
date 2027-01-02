@@ -8,29 +8,64 @@
   "theme": {
     "direction": "premium editorial sports travel",
     "palette": {
-      "midnight": "#07121d",
-      "deep_navy": "#0b1a29",
-      "champagne_gold": "#d8b36a",
-      "warm_white": "#f5f3ee"
+      "midnight": "#071522",
+      "deep_navy": "#0c1e2d",
+      "champagne_gold": "#d9b66e",
+      "warm_white": "#f1efe8"
     },
     "typography": {
-      "display": "Manrope",
-      "body": "DM Sans"
+      "display": "Georgia / system serif",
+      "body": "system-ui sans-serif; locally available fonts only"
     }
   },
   "pages": [
-    {"path": "/", "purpose": "Brand story, journey proposition and launch notice"},
-    {"path": "/sports", "purpose": "Sport category discovery; no unverified event inventory"},
-    {"path": "/collections", "purpose": "Discovery, Comfort, Premium, Luxury and Bespoke"},
-    {"path": "/how-it-works", "purpose": "Customer journey and quote process"},
-    {"path": "/enquire", "purpose": "Pre-launch information and non-binding interest path"}
+    {
+      "path": "/",
+      "purpose": "Premium public brand experience, sports, collections, destinations and private in-browser journey brief builder"
+    },
+    {
+      "path": "/operations.html",
+      "purpose": "Operations Centre interface preview; no live data or enabled approvals"
+    },
+    {
+      "path": "/customer.html",
+      "purpose": "Customer journey workspace preview; FORTRESS access not activated"
+    },
+    {
+      "path": "/partner.html",
+      "purpose": "Supplier partner workspace preview; onboarding and appointment not activated"
+    }
   ],
-  "collections": ["Discovery", "Comfort", "Premium", "Luxury", "Bespoke"],
-  "sports": ["Football", "Rugby", "Cricket", "Tennis", "Motorsport", "Athletics", "Swimming", "Basketball", "Netball", "Golf", "Hockey", "Cycling", "Volleyball", "Combat sports"],
+  "collections": [
+    "Discovery",
+    "Comfort",
+    "Premium",
+    "Luxury",
+    "Bespoke"
+  ],
+  "sports": [
+    "Football",
+    "Rugby",
+    "Cricket",
+    "Tennis",
+    "Motorsport",
+    "Athletics",
+    "Swimming",
+    "Basketball",
+    "Netball",
+    "Golf",
+    "Hockey",
+    "Cycling",
+    "Volleyball",
+    "Combat sports",
+    "Badminton"
+  ],
   "content_guardrails": [
     "Do not claim official event or ticketing authority without written appointment.",
     "Do not publish bookable packages until all supplier, ticket, travel, visa, insurance, costing and approval gates pass.",
     "Do not imply that company registration or supplier accreditation is complete.",
-    "Do not collect customer identity or payment data on the pre-launch site."
+    "Do not collect customer identity or payment data on the pre-launch site.",
+    "The journey brief is created locally in the visitor's browser and is not submitted or stored.",
+    "Operations, customer and supplier screens are interface previews until FORTRESS, APIs and production data are accepted."
   ]
 }

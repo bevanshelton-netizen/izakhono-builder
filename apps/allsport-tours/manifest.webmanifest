@@ -1,0 +1,22 @@
+{
+  "id": "./index.html",
+  "name": "ALLSPORT TOURS — More Than the Match",
+  "short_name": "ALLSPORT",
+  "description": "Sport-led journeys. Extraordinary destinations. More than the match.",
+  "lang": "en-ZA",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#071522",
+  "theme_color": "#071522",
+  "categories": ["travel", "sports", "lifestyle"],
+  "icons": [
+    {
+      "src": "./assets/allsport-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
